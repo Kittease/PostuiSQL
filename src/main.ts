@@ -12,7 +12,7 @@ process.exitCode = await runCli(process.argv.slice(2), {
   commands,
   openUi: async ({ target, demo, color }) => {
     if (demo) {
-      await runUi(createFakeServices(), { color })
+      await runUi(createFakeServices(), { color, theme: "dark" })
       return
     }
     if (target !== undefined) {

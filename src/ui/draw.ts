@@ -10,7 +10,9 @@ export interface Area {
 
 /**
  * Writes one line and returns the column after it. Columns and rows are counted from the top left
- * of the area. What the style leaves out is the text and background colours of the theme.
+ * of the area. What the style leaves out is the text and background colours of the theme. Text
+ * that would have the colour of its background is drawn as plain text: in the terminal theme,
+ * `muted` and `selection` are the same grey.
  */
 export function put(
   area: Area,
@@ -23,7 +25,9 @@ export function put(
   if (row < 0 || row >= rect.rows || column >= rect.columns) {
     return column
   }
-  const whole = mergeStyles({ fg: theme.text, bg: theme.background }, style)
+  const { fg = theme.text, bg = theme.background } = style
+  const hidden = fg === bg && fg !== "default"
+  const whole = mergeStyles(style, { fg: hidden ? theme.text : fg, bg })
   return text(frame, rect.x + column, rect.y + row, value, whole, rect) - rect.x
 }
 

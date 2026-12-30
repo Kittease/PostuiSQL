@@ -1,5 +1,6 @@
 // The changes of the shell's own state. They take the state and do nothing else, so that keys,
 // commands and tests share them.
+import type { ThemeName } from "../core/index.ts"
 import {
   type AppState,
   type Notification,
@@ -8,6 +9,7 @@ import {
   sidebarPanels,
   type TabId,
 } from "./state.ts"
+import { themes } from "./theme.ts"
 
 /** Gives the focus to a panel. While zoomed, that panel takes the work area. */
 export function focusPanel(state: AppState, id: PanelId): void {
@@ -32,6 +34,11 @@ export function showTab(state: AppState, id: TabId): void {
 export function openObject(state: AppState, open: OpenObject): void {
   state.open = open
   state.tab = "results"
+}
+
+/** Draws everything in the colours of a built-in theme from the next frame on. */
+export function setTheme(state: AppState, name: ThemeName): void {
+  state.theme = themes[name]
 }
 
 /** Shows a message in the status line, in place of the previous one. */

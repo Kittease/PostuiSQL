@@ -1,6 +1,6 @@
-import type { Profile, RelationRef } from "../core/index.ts"
+import type { Profile, RelationRef, ThemeName } from "../core/index.ts"
 import type { Mode } from "./keymap/keymap.ts"
-import { darkTheme, type Theme } from "./theme.ts"
+import { type Theme, themes } from "./theme.ts"
 
 /** The panels of the sidebar, from top to bottom. */
 export const sidebarPanels = ["profiles", "schema", "changes", "queries"] as const
@@ -54,9 +54,9 @@ export interface AppState {
 }
 
 /** The state of the app when it starts. */
-export function createState(): AppState {
+export function createState(theme: ThemeName): AppState {
   return {
-    theme: darkTheme,
+    theme: themes[theme],
     mode: "normal",
     focus: "profiles",
     lastSidebar: "profiles",

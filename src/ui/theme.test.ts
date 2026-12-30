@@ -1,0 +1,251 @@
+import assert from "node:assert/strict"
+import { globSync, readFileSync } from "node:fs"
+import { sep } from "node:path"
+import { describe, test } from "node:test"
+import { fileURLToPath } from "node:url"
+import type { Color } from "tui"
+import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
+import { type ThemeName, themeNames } from "../core/index.ts"
+import { focusPanel, notify, openObject, setTheme } from "./actions.ts"
+import { put } from "./draw.ts"
+import { type AppState, mainPanels, type PanelId, sidebarPanels } from "./state.ts"
+import { type Theme, themes } from "./theme.ts"
+
+/** The shell with everything it can paint: tabs, the read-only badge and a notification. */
+function showEverything(state: AppState): void {
+  state.profile = state.profiles.items[2] ?? null
+  openObject(state, { kind: "table", relation: { schema: "public", name: "orders" } })
+  focusPanel(state, "results")
+  notify(state, "Nothing is written until you apply.", "warning")
+}
+
+async function openShell(theme: ThemeName, columns = 80, rows = 24): Promise<UiTest> {
+  const ui = openUiTest({ theme, columns, rows })
+  await ui.settle()
+  ui.update(showEverything)
+  return ui
+}
+
+function cellsOf({ terminal }: UiTest) {
+  const { columns, rows } = terminal.frame.rect
+  return Array.from({ length: columns * rows }, (_, index) =>
+    terminal.cell(index % columns, Math.floor(index / columns)),
+  )
+}
+
+for (const name of themeNames) {
+  const theme = themes[name]
+  for (const [columns, rows] of [
+    [80, 24],
+    [160, 50],
+  ] as const) {
+    describe(`${name} at ${columns}x${rows}`, () => {
+      test("what is painted differs from every cell around it", async () => {
+        const ui = await openShell(name, columns, rows)
+        for (const [label, color] of [
+          [" Results ", theme.focus],
+          [" NORMAL ", theme.focus],
+          [" READ-ONLY ", theme.warning],
+        ] as const) {
+          const at = ui.terminal.find(label)
+          assert.ok(at, `${label} is not on the screen`)
+          const end = at.x + label.length
+          for (let x = at.x; x < end; x++) {
+            assert.equal(ui.terminal.cell(x, at.y).bg, color, label)
+            for (const y of [at.y - 1, at.y + 1].filter((row) => row >= 0)) {
+              assert.notEqual(ui.terminal.cell(x, y).bg, color, `${label} and row ${y}`)
+            }
+          }
+          for (const x of [at.x - 1, end]) {
+            assert.notEqual(ui.terminal.cell(x, at.y).bg, color, `${label} and column ${x}`)
+          }
+        }
+      })
+
+      test("a border separates the panels, in a colour that differs from both sides", async () => {
+        const ui = await openShell(name, columns, rows)
+        const order: readonly PanelId[] = [...sidebarPanels, ...mainPanels]
+        for (const focused of order) {
+          ui.update((state) => focusPanel(state, focused))
+          const borders = cellsOf(ui).filter((cell) => /[╭╮╰╯│─]/.test(cell.text))
+          assert.ok(borders.length > 2 * (columns + rows))
+          const colors = new Set(borders.map((cell) => cell.fg))
+          assert.deepEqual(colors, new Set([theme.border, theme.focus]))
+          assert.deepEqual(new Set(borders.map((cell) => cell.bg)), new Set([theme.background]))
+          assert.ok(!colors.has(theme.background))
+        }
+      })
+
+      test("no text has the colour of its background", async () => {
+        const cells = cellsOf(await openShell(name, columns, rows))
+        for (const cell of cells.filter(({ text }) => text.trim() !== "")) {
+          assert.ok(cell.fg !== cell.bg || cell.fg === "default", JSON.stringify(cell))
+        }
+      })
+    })
+  }
+}
+
+test("every theme has its name in the settings", () => {
+  assert.deepEqual(Object.keys(themes), themeNames)
+})
+
+/** The surfaces that can touch each other. */
+function surfacesOf(theme: Theme): Color[] {
+  const { background, overlay, currentRow, selection, cursor, focus, match } = theme
+  return [background, overlay, currentRow, selection, cursor, focus, match]
+}
+
+test("every surface of the dark and light themes has its own colour", () => {
+  for (const theme of [themes.dark, themes.light]) {
+    const surfaces = surfacesOf(theme)
+    assert.equal(new Set(surfaces).size, surfaces.length)
+  }
+})
+
+test("the terminal theme only uses the 16 colours, and leaves the background alone", async () => {
+  const { background, overlay, currentRow, selection, cursor, focus, match } = themes.terminal
+  assert.deepEqual([background, overlay, currentRow], ["default", "default", "default"])
+  assert.equal(new Set([background, selection, cursor, focus, match]).size, 5)
+  const { syntax, ...colors } = themes.terminal
+  for (const color of [...Object.values(colors), ...Object.values(syntax)]) {
+    assert.ok(color === "default" || (typeof color === "number" && color < 16), String(color))
+  }
+  const ui = await openShell("terminal")
+  const { columns, rows } = ui.terminal.frame.rect
+  assert.equal(ui.terminal.cell(columns - 1, rows - 1).bg, "default")
+})
+
+/** The contrast of two `#rrggbb` colours, from 1 to 21, as WCAG defines it. */
+function contrast(one: Color, other: Color): number {
+  const [light = 0, dark = 0] = [one, other]
+    .map((color) => {
+      const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => {
+        const channel = Number.parseInt(String(color).slice(at, at + 2), 16) / 255
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    })
+    .toSorted((a, b) => b - a)
+  return (light + 0.05) / (dark + 0.05)
+}
+
+test("text is readable on every surface of the dark and light themes", () => {
+  for (const name of ["dark", "light"] as const) {
+    const theme = themes[name]
+    const { text, onCursor, onAccent, cursor, focus, muted, match, syntax } = theme
+    const { success, warning, error, added, changed, removed } = theme
+    const status = { success, warning, error, added, changed, removed }
+    for (const surface of ["background", "overlay", "currentRow", "selection"] as const) {
+      const ratio = contrast(text, theme[surface])
+      assert.ok(ratio >= 7, `${name}: text on ${surface} is ${ratio.toFixed(1)}`)
+      for (const [token, color] of Object.entries({ focus, ...status, ...syntax, muted })) {
+        // Selected text can lose its colours; `muted` is kept weak by the approved palette.
+        const least = surface === "selection" || color === muted ? 2.4 : 4.5
+        const found = contrast(color, theme[surface])
+        assert.ok(found >= least, `${name}: ${token} on ${surface} is ${found.toFixed(1)}`)
+      }
+    }
+    assert.ok(contrast(onCursor, cursor) >= 4.5, `${name}: onCursor`)
+    for (const [token, color] of Object.entries({ focus, match, ...status, muted })) {
+      const least = color === muted ? 3 : 4.5
+      const ratio = contrast(onAccent, color)
+      assert.ok(ratio >= least, `${name}: onAccent on ${token} is ${ratio.toFixed(1)}`)
+    }
+  }
+})
+
+describe("switching theme while the app runs", () => {
+  for (const from of themeNames) {
+    for (const to of themeNames.filter((name) => name !== from)) {
+      test(`${from} to ${to} redraws every cell as if it had started there`, async () => {
+        const ui = await openShell(from)
+        const before = cellsOf(ui)
+        const text = ui.screen()
+        ui.update((state) => setTheme(state, to))
+        const after = cellsOf(ui)
+        assert.deepEqual(after, cellsOf(await openShell(to)))
+        assert.equal(ui.screen(), text)
+        for (const [index, cell] of after.entries()) {
+          const old = before[index]
+          assert.notDeepEqual([cell.fg, cell.bg], [old?.fg, old?.bg], `cell ${index}`)
+        }
+      })
+    }
+  }
+
+  test("the components of tui follow", async () => {
+    const ui = await openShell("dark")
+    ui.update((state) => setTheme(state, "light"))
+    const { highlight, surface } = ui.terminal.frame.theme
+    const { cursor, onCursor, text, overlay } = themes.light
+    assert.deepEqual(highlight, { fg: onCursor, bg: cursor })
+    assert.deepEqual(surface, { fg: text, bg: overlay })
+  })
+})
+
+test("text in the colour of its background is drawn as plain text", () => {
+  const ui = openUiTest({ theme: "terminal" })
+  const { frame } = ui.terminal
+  const theme = themes.terminal
+  const area = { frame, theme, rect: frame.rect }
+  put(area, 0, 0, "a", { fg: theme.muted, bg: theme.selection, italic: true })
+  put(area, 1, 0, "b", { fg: theme.added, bg: theme.selection })
+  const [plain, added] = [ui.terminal.cell(0, 0), ui.terminal.cell(1, 0)]
+  assert.deepEqual([plain.fg, plain.bg, plain.italic], [theme.text, theme.selection, true])
+  assert.deepEqual([added.fg, added.bg], [theme.added, theme.selection])
+})
+
+/** Finds colours written in a source file: hex, palette indexes, `default` and escape codes. */
+function colorLiterals(source: string): string[] {
+  const patterns = [
+    /["'`]#[0-9a-f]{3,8}["'`]/gi,
+    // The value of `fg` and `bg`, alone or as a branch of a condition.
+    /\b(?:fg|bg)\s*[:=](?:[^,;{}]*[?:])?\s*(?:\d+\b|["'`]\w)[^,;}\n]*/g,
+    /:\s*Color(?:\[\])?\s*=\s*\[?\s*(?:\d|["'`])[^\n]*/g,
+    /\bstyles\.(?:rgb|colors)\([^\n]*/g,
+    /\\(?:x1b|u001b|u\{1b\}|e)\[[\d;]*m/gi,
+    /\b(?:defaultTheme|classicTheme)\b/g,
+  ]
+  return patterns.flatMap((pattern) => source.match(pattern) ?? [])
+}
+
+describe("colour literals", () => {
+  test("are only in the theme module", () => {
+    const root = fileURLToPath(new URL(".", import.meta.url))
+    const files = globSync("**/*.ts", { cwd: root })
+      .map((file) => file.split(sep).join("/"))
+      .filter((file) => file !== "theme.ts" && !file.endsWith(".test.ts"))
+    assert.ok(files.length > 25)
+    const found = files.flatMap((file) =>
+      colorLiterals(readFileSync(`${root}/${file}`, "utf8")).map((text) => `${file}: ${text}`),
+    )
+    assert.deepEqual(found, [], "Use a token of src/ui/theme.ts instead.")
+  })
+
+  test("are recognised however they are written", () => {
+    for (const source of [
+      `const accent = "#5b9cf5"`,
+      `put(area, 0, 0, "x", { fg: 3 })`,
+      `paint(frame, rect, { bg: "default" })`,
+      `{ bold: true, fg: focused ? theme.focus : 8 }`,
+      `{ fg: focused ? 6 : theme.muted }`,
+      `const color: Color = 12`,
+      `const cycle: Color[] = [1, 2]`,
+      `frame.styles.rgb(0xffffff, 0)`,
+      `write("\\x1b[31mred")`,
+      `import { defaultTheme } from "tui"`,
+    ]) {
+      assert.equal(colorLiterals(source).length, 1, source)
+    }
+    for (const source of [
+      `{ fg: theme.muted, bg: theme.background }`,
+      `{ fg: level === "info" ? theme.muted : theme[level] }`,
+      `{ fg: theme.series[0] }`,
+      `put(area, 2, 0, "# 12", { fg: theme.text, bold: true })`,
+      `const { fg = theme.text, bg = theme.background } = style`,
+    ]) {
+      assert.deepEqual(colorLiterals(source), [], source)
+    }
+  })
+})

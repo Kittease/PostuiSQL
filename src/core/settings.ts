@@ -10,6 +10,12 @@ export interface KeyOverride {
   readonly file: string
 }
 
+/** A built-in theme. `terminal` keeps the colours and the background of the terminal. */
+export type ThemeName = "dark" | "light" | "terminal"
+
+/** Every built-in theme, the default one first. */
+export const themeNames: readonly ThemeName[] = ["dark", "light", "terminal"]
+
 /** The colour given to one theme token. */
 export interface ThemeOverride {
   readonly token: string

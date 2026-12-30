@@ -1,5 +1,6 @@
 import { createTestApp } from "tui"
 import { createFakeServices, type FakeServices } from "../../src/core/fakes/index.ts"
+import type { ThemeName } from "../../src/core/index.ts"
 import { type AppShell, createApp } from "../../src/ui/app.ts"
 import type { AppState } from "../../src/ui/state.ts"
 
@@ -10,6 +11,8 @@ export interface UiTestOptions {
   rows?: number
   /** Fakes prepared by the test, for instance to delay or fail a call. */
   services?: FakeServices
+  /** The theme to start with: the dark one unless given. */
+  theme?: ThemeName
 }
 
 /** The whole app on fakes, on a screen in memory. */
@@ -42,8 +45,8 @@ export interface UiTest {
  * ```
  */
 export function openUiTest(options: UiTestOptions = {}): UiTest {
-  const { columns = 80, rows = 24, services = createFakeServices() } = options
-  const app = createApp(services)
+  const { columns = 80, rows = 24, services = createFakeServices(), theme = "dark" } = options
+  const app = createApp(services, theme)
   const terminal = createTestApp({ columns, rows, view: app.view, keys: app.keys })
   let stops = 0
   app.start({

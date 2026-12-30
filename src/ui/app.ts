@@ -1,5 +1,5 @@
 import { type Frame, type Key, matchesShortcut, paint, runApp } from "tui"
-import { isCancelled, type Services } from "../core/index.ts"
+import { isCancelled, type Services, type ThemeName } from "../core/index.ts"
 import { notify } from "./actions.ts"
 import type { Area } from "./draw.ts"
 import { drawPanelFrame, drawTooSmall, layoutOf } from "./layout.ts"
@@ -7,6 +7,7 @@ import type { App, PanelArea } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 import { type AppState, createState } from "./state.ts"
 import { drawHints, drawStatus } from "./status.ts"
+import { componentTheme } from "./theme.ts"
 
 /** What the app needs from the terminal, or from the screen of a test. */
 export interface Host {
@@ -31,6 +32,7 @@ export interface AppShell extends App {
 function drawApp(frame: Frame, state: AppState): void {
   const { theme } = state
   frame.cursor = null
+  frame.theme = componentTheme(theme)
   paint(frame, frame.rect, { bg: theme.background, fg: theme.text })
   const screen: Area = { frame, theme, rect: frame.rect }
   const layout = layoutOf(frame.rect, {
@@ -67,8 +69,8 @@ function drawApp(frame: Frame, state: AppState): void {
 }
 
 /** Creates the app on the given services. Nothing runs until `start`. */
-export function createApp(services: Services): AppShell {
-  const state = createState()
+export function createApp(services: Services, theme: ThemeName): AppShell {
+  const state = createState(theme)
   const running = new Set<Promise<void>>()
   let host: Host | null = null
 
@@ -124,11 +126,13 @@ export function createApp(services: Services): AppShell {
 export interface UiOptions {
   /** Whether colours are allowed. The terminal may still not have any. */
   color: boolean
+  /** The theme to start with. */
+  theme: ThemeName
 }
 
 /** Runs the interface in the terminal, and resolves when the user leaves it. */
-export async function runUi(services: Services, { color }: UiOptions): Promise<void> {
-  const app = createApp(services)
+export async function runUi(services: Services, { color, theme }: UiOptions): Promise<void> {
+  const app = createApp(services, theme)
   const { view, keys } = app
   const terminal = color ? runApp({ view, keys }) : runApp({ view, keys, colors: "none" })
   app.start({ redraw: () => terminal.redraw(), stop: () => terminal.stop() })

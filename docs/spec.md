@@ -243,7 +243,10 @@ Rules that keep parallel work from colliding:
 - A panel is a file of `src/ui/panels/` and a results tab a file of `src/ui/tabs/`, each with one line in the `index.ts` beside it. The shell draws the frame around them. They never import each other: they share the state (`src/ui/state.ts`), and a test enforces it.
 - The UI is one state object, actions that mutate it, and async effects that go through `Services` and then redraw.
 - Every key binding is a registered action with an id and a description. Help, hints, documentation and remapping are generated from that registry.
-- Components draw with theme tokens, never literal colours.
+- Components draw with theme tokens, never literal colours. `src/ui/theme.ts` is the only module that names colours, and a test enforces it.
+- There are three built-in themes: `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
+- Text that would have the colour of its background, such as `muted` on `selection` in `terminal`, is drawn as plain text by `put`.
+- The theme is in the state. `setTheme` changes it, and the next frame draws everything in the new colours, the components of `tui` included.
 - Before an editing action runs, it asks the single capability check (read-only profile, editability reason).
 
 ### Why our own Postgres client
