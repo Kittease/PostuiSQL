@@ -1,0 +1,7 @@
+// Used by npm run typecheck: tsconfig.json plus the options that only our own code satisfies.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": true
+  }
+}

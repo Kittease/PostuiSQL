@@ -17,7 +17,7 @@
     "test:int": "node --test \"src/**/*.int.test.ts\" \"test/**/*.int.test.ts\"",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --project tsconfig.check.json",
     "build": "node scripts/build.ts",
     "smoke": "node scripts/smoke.ts",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build && npm run smoke"

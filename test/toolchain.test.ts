@@ -1,7 +1,15 @@
 // Proves that the checks refuse what they are there to refuse.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { after, describe, test } from "node:test"
@@ -9,7 +17,6 @@ import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const biome = fileURLToPath(import.meta.resolve("@biomejs/biome/bin/biome"))
-const tsc = join(root, "node_modules/typescript/bin/tsc")
 const temporary: string[] = []
 
 /** Writes files in a new temporary directory and returns its path. */
@@ -35,14 +42,14 @@ after(() => {
 })
 
 describe("typecheck", { concurrency: true }, () => {
+  /** Runs the typecheck script of package.json on a copy of the project holding one source file. */
   function typecheck(source: string) {
-    const project = { extends: join(root, "tsconfig.json"), compilerOptions: { types: [] } }
-    const directory = fixture({
-      "package.json": '{ "type": "module" }',
-      "tsconfig.json": JSON.stringify({ ...project, include: ["*.ts"] }),
-      "a.ts": source,
-    })
-    return node(directory, [tsc, "--noEmit"])
+    const directory = fixture({ "src/a.ts": source })
+    for (const name of ["package.json", "tsconfig.json", "tsconfig.check.json"]) {
+      copyFileSync(join(root, name), join(directory, name))
+    }
+    symlinkSync(join(root, "node_modules"), join(directory, "node_modules"), "junction")
+    return node(directory, ["--run", "typecheck"])
   }
 
   const refused = {
@@ -57,6 +64,21 @@ describe("typecheck", { concurrency: true }, () => {
       assert.match(output, /TS1294/)
     })
   }
+
+  test("refuses an unchecked indexed access", () => {
+    const { status, output } = typecheck(
+      "export function first(names: string[]): string {\n  return names[0]\n}\n",
+    )
+    assert.notEqual(status, 0)
+    assert.match(output, /src\/a\.ts.*TS2322/)
+  })
+
+  test("accepts a checked indexed access", () => {
+    const { status, output } = typecheck(
+      'export function first(names: string[]): string {\n  return names[0] ?? ""\n}\n',
+    )
+    assert.equal(status, 0, output)
+  })
 
   test("accepts erasable syntax", () => {
     const { status, output } = typecheck(
