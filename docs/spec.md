@@ -189,7 +189,9 @@ How rows become a chart:
 - `value` shows the total of the first `y` column over all the rows. A second `y` column is what it is compared with: the difference, its share of the other number, and an arrow. A decrease has a minus sign and the colour of errors, an increase a plus sign and the colour of success. The number is never cut.
 - `table` shows the first rows, and a last line counts the others: `+12 more`. It has the columns of `x`, `series` and `y`, or all of them when none is given. Numbers are on the right, and recognised by the type of their column. A `y` column that only holds numbers counts as one too.
 - Both write numbers with thousands separators and `decimals` decimals. Without it, they have the decimals the server wrote, two at most. In a table, columns of whole numbers have none. The other types do not use `decimals`.
-- When there are more categories than columns, the first ones are drawn and a line says how many: `60 of 1,500 shown`. As the area gets smaller, a chart writes fewer labels, then leaves out its axis, then says `too small`.
+- `line` and `area` go through the numbers of each series, and stop where one is missing. The series of an `area` are not added up: each has its own fill down to zero, the lowest one in front.
+- When every `x` of a `line` or an `area` is a date or a timestamp, the points are in the order of time and as far apart as in time, with round dates under them. The hours are those of the rows: a time zone changes nothing. With any other `x`, NULL included, the points are at the same distance, in the order of the rows.
+- When there are more categories than columns, `line` and `area` still draw them all. In the other types, the first ones are drawn and a line says how many: `60 of 1,500 shown`. As the area gets smaller, a chart writes fewer labels, then leaves out its axis, then says `too small`.
 
 ## CLI
 
