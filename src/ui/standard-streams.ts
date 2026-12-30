@@ -16,9 +16,9 @@ const escapeByte = 0x1b
 const erase = 0x7f
 
 /**
- * The bytes of a key, with the one of Backspace in place of the one of Ctrl+H. The console of
- * Windows sends the second for both keys, and so do some terminals. The rest of a paste, which can
- * have any byte, stays as it is.
+ * The bytes of a key, with the one of Backspace in place of the one of Ctrl+H. Some terminals send
+ * the second for both keys, and so does the console of Windows to a program that does not ask it for
+ * sequences. The rest of a paste, which can have any byte, stays as it is.
  */
 export function backspaceIn(chunk: Uint8Array): Uint8Array {
   const start = chunk[0] === escapeByte ? 1 : 0

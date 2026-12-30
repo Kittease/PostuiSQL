@@ -1,7 +1,8 @@
 // The console of Windows, for the native executable. The runtime of scriptc 0.6.0 is not enough
-// there: it does not ask for the keys that are not characters, its read blocks the whole program
-// when the console has an event that is not a character, such as a key going up, and it does not
-// tell when the window changes size. So this module calls the system itself. Node needs none of it.
+// there: arrows, Esc, function keys, the mouse and the letters that are not ASCII do not arrive, and it
+// does not tell when the window changes size. Its source also starts a read that waits for a character
+// on any event, such as a key going up. So this module calls the system itself, and never waits.
+// `test/windows-console.int.test.ts` shows what arrives with it and without.
 import { ConsoleRecords, recordSize } from "./console-records.ts"
 
 // Bound by windows-console.ffi.json, which scripts/build.ts gives to scriptc for Windows only.
