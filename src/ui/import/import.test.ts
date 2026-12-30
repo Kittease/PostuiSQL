@@ -21,16 +21,25 @@ const hints = (ui: UiTest) => ui.terminal.screen().at(-1)?.trim() ?? ""
 const message = (ui: UiTest) => ui.app.state.notifications.at(0)?.message
 const count = (ui: UiTest) => ui.services.shop.records("customers").length
 
-/** What the dialog says, without its border and its line breaks. */
-function dialogText(ui: UiTest): string {
+/** The lines of the dialog and its border, without what is around it. */
+function dialogLines(ui: UiTest): readonly string[] {
   const lines = ui.terminal.screen()
-  const top = lines.findIndex((line) => /╭─ (?:Import|Columns to)/.test(line))
-  const left = lines[top]?.search(/╭─ (?:Import|Columns to)/) ?? -1
+  const title = /╭─ (?:Import|Columns to)/
+  const top = lines.findIndex((line) => title.test(line))
+  const left = lines[top]?.search(title) ?? -1
   assert.ok(left >= 0, `No dialog in:\n${lines.join("\n")}`)
   const right = lines[top]?.indexOf("╮", left) ?? -1
   const bottom = lines.findIndex((line, row) => row > top && line.charAt(left) === "╰")
-  const inside = lines.slice(top + 1, bottom).map((line) => line.slice(left + 1, right))
-  return inside.join(" ").replace(/\s+/g, " ")
+  return lines.slice(top, bottom + 1).map((line) => line.slice(left, right + 1))
+}
+
+/** What the dialog says, without its border and its line breaks. */
+function dialogText(ui: UiTest): string {
+  const inside = dialogLines(ui).slice(1, -1)
+  return inside
+    .map((line) => line.slice(1, -1))
+    .join(" ")
+    .replace(/\s+/g, " ")
 }
 
 interface ImportTest {
@@ -71,7 +80,7 @@ for (const [columns, rows] of sizes) {
     test("the first rows are shown before anything is written", async (t) => {
       const ui = await start({ text: people(1200), columns, rows })
       await ui.settle()
-      t.assert.snapshot(ui.screen(), asText)
+      t.assert.snapshot(dialogLines(ui).join("\n"), asText)
       const before = count(ui)
       assert.match(ui.screen(), /Import into public\.customers/)
       assert.match(dialogText(ui), /1,200 rows of people\.csv will be added to public\.customers\./)
@@ -90,7 +99,7 @@ for (const [columns, rows] of sizes) {
       const ui = await start({ text, columns, rows })
       const before = count(ui)
       await ui.settle()
-      t.assert.snapshot(ui.screen(), asText)
+      t.assert.snapshot(dialogLines(ui).join("\n"), asText)
       assert.match(ui.screen(), /id +9001 +✗ x/)
       assert.match(ui.screen(), /email .*✗ NULL/)
       assert.match(ui.screen(), /country +FR +✗ FRA/)
@@ -232,4 +241,53 @@ test("a path starts from the working directory, and the home folder is left to t
   assert.equal(pathOf('"/data/a.csv"'), resolve("/data/a.csv"))
   assert.equal(pathOf("~/a.csv"), "~/a.csv")
   assert.equal(pathOf("~old/a.csv"), resolve("~old/a.csv"))
+})
+
+test(":import adds the rows of a file to the open table", async () => {
+  const ui = openUiTest()
+  await ui.settle()
+  ui.app.run(() => openSample(ui.app))
+  await ui.settle()
+  const before = ui.services.shop.records("orders").length
+  const rows = "customer_id,status,total,currency,items\n1,paid,12.50,EUR,[]"
+  ui.services.files.contents.set(resolve("my orders.csv"), rows)
+  ui.press(":")
+  ui.terminal.type("import my orders.csv")
+  ui.press("enter")
+  await ui.settle()
+  assert.match(dialogText(ui), /1 row of my orders\.csv will be added to public\.orders\./)
+  ui.press("enter")
+  await ui.settle()
+  assert.equal(message(ui), "1 row imported into public.orders.")
+  assert.equal(ui.services.shop.records("orders").length, before + 1)
+})
+
+test(":import needs an open table and a path", async () => {
+  const ui = openUiTest()
+  await ui.settle()
+  ui.press(":")
+  ui.terminal.type("import a.csv")
+  ui.press("enter")
+  assert.equal(message(ui), "Open the table to import into, then type :import again.")
+  assert.deepEqual(ui.app.state.dialogs, [])
+  ui.press("escape", ":")
+  ui.terminal.type("import")
+  ui.press("enter")
+  assert.match(message(ui) ?? "", /<path>/)
+})
+
+test(":import is refused on a read-only profile, before anything is read", async () => {
+  const ui = openUiTest()
+  await ui.settle()
+  ui.app.run(() => openSample(ui.app))
+  await ui.settle()
+  const { value } = await ui.services.config.profiles.list()
+  ui.app.state.profile = value.find(({ readOnly }) => readOnly) ?? null
+  ui.services.files.failNext(new Error("It was read."))
+  ui.press(":")
+  ui.terminal.type("import a.csv")
+  ui.press("enter")
+  await ui.settle()
+  assert.match(message(ui) ?? "", /^This profile is read-only\./)
+  assert.deepEqual(ui.app.state.dialogs, [])
 })

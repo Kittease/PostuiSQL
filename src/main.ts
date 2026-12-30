@@ -3,6 +3,7 @@ import { usageError } from "./cli/errors.ts"
 import { processIo } from "./cli/io.ts"
 import { runCli } from "./cli/run.ts"
 import { createExternalEditor } from "./config/external-editor.ts"
+import { createFileService } from "./config/file-service.ts"
 import { configLocations, systemEnvironment } from "./config/paths.ts"
 import { loadSettings } from "./config/settings.ts"
 import { createFakeServices } from "./core/fakes/index.ts"
@@ -20,11 +21,29 @@ const io = processIo()
  */
 function demoServices(projectDir: string | undefined): Services {
   const { connections, catalog, data, config, secrets, files } = createFakeServices()
-  config.loadedSettings = loadSettings(configLocations(systemEnvironment(), projectDir))
+  const environment = systemEnvironment()
+  config.loadedSettings = loadSettings(configLocations(environment, projectDir))
   const clock = systemClock
   const clipboard = createSystemClipboard()
   const externalEditor = createExternalEditor({ platform: process.platform, env: process.env })
-  return { connections, catalog, data, config, secrets, clipboard, externalEditor, clock, files }
+  return {
+    connections,
+    catalog,
+    data,
+    config,
+    secrets,
+    clipboard,
+    externalEditor,
+    clock,
+    files: {
+      // What the user names is read, so that `:import` can be tried. Nothing is written to the disk.
+      readText: (path) => createFileService(environment).readText(path),
+      writeText: (path, text) => files.writeText(path, text),
+      appendText: (path, text) => files.appendText(path, text),
+      list: (path) => files.list(path),
+      remove: (path) => files.remove(path),
+    },
+  }
 }
 
 /** The real services. A project directory that cannot be used is a mistake in the command line. */
