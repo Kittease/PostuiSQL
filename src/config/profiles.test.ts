@@ -11,16 +11,8 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, test } from "node:test"
-import type { Profile } from "../core/profile.ts"
-import { findByName } from "../core/scope.ts"
-import type { ScopedStore } from "../core/services.ts"
-import { sslModes } from "../pg/params.ts"
-import {
-  createProfileStore,
-  type ProfileStore,
-  profileSslModes,
-  type ResolvedProfile,
-} from "./profiles.ts"
+import { findByName, type Profile, type ScopedStore } from "../core/index.ts"
+import { createProfileStore, type ProfileStore, type ResolvedProfile } from "./profiles.ts"
 
 let root = ""
 let directories = { user: "", repo: "" }
@@ -474,9 +466,4 @@ test("can serve as the profiles of ConfigService", async () => {
   }
   await profiles.save(shop)
   assert.deepEqual((await profiles.list()).value, [shop])
-})
-
-test("knows the same SSL modes as the connection code", () => {
-  // The configuration may not import the client, so the list is written twice.
-  assert.deepEqual(profileSslModes, sslModes)
 })

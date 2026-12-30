@@ -1,10 +1,16 @@
 // Saved connections: `profiles.toml` in the user scope and in the repository scope.
 import { readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
-import type { SslMode } from "../core/connection.ts"
-import type { Profile } from "../core/profile.ts"
-import type { Scope, ScopedRef } from "../core/scope.ts"
-import type { ConfigProblem, Loaded } from "../core/services.ts"
+import {
+  type ConfigProblem,
+  isSslMode,
+  type Loaded,
+  type Profile,
+  type Scope,
+  type ScopedRef,
+  type SslMode,
+  sslModes,
+} from "../core/index.ts"
 import { writeConfigFile } from "./files.ts"
 import { formatKey, isTable } from "./toml/format.ts"
 import { lineOfKey } from "./toml/locate.ts"
@@ -18,15 +24,6 @@ import {
   withoutMark,
 } from "./toml/parse.ts"
 import { patchToml, renameTomlKey } from "./toml/patch.ts"
-
-/** The values of `sslmode`, from the least to the most strict. */
-export const profileSslModes = [
-  "disable",
-  "prefer",
-  "require",
-  "verify-ca",
-  "verify-full",
-] as const satisfies readonly SslMode[]
 
 /**
  * A profile to save, with the password the user typed, if any. A relative `sslRootCert` is saved
@@ -330,9 +327,9 @@ function readProfile(
 
   const certificate = text("sslrootcert", false)
   const mode = value.sslmode ?? defaultSslMode(certificate)
-  const sslMode = profileSslModes.find((known) => known === mode)
+  const sslMode = typeof mode === "string" && isSslMode(mode) ? mode : undefined
   if (sslMode === undefined) {
-    refuse([...path, "sslmode"], `must be one of ${profileSslModes.join(", ")}, in quotes.`)
+    refuse([...path, "sslmode"], `must be one of ${sslModes.join(", ")}, in quotes.`)
   } else if (certificate === "system" && sslMode !== "verify-full") {
     refuse([...path, "sslmode"], 'must be "verify-full" when sslrootcert is "system".')
   }
