@@ -3,6 +3,7 @@ import { type Color, truncate, widthOf } from "tui"
 import { type Area, put, putMessage } from "../draw.ts"
 import { drawRow, type Part } from "./blocks.ts"
 import { type ChartData, foldSeries, type Series, totalOf } from "./data.ts"
+import { onOneLine } from "./labels.ts"
 import { drawLegend, type LegendEntry, legendLines, seriesColor } from "./legend.ts"
 import { apportion, formatNumber, formatShort } from "./numbers.ts"
 
@@ -82,7 +83,7 @@ export function drawShares(area: Area, data: ChartData): boolean {
   const values = sizes.map((size) => formatShort(size))
   const widest = (texts: readonly string[]) =>
     texts.reduce((most, text) => Math.max(most, widthOf(text)), 0)
-  const names = parts.map((part) => part.name.replace(/\s+/g, " ").trim())
+  const names = parts.map((part) => onOneLine(part.name))
   const numbers = 2 + widest(percents) + 2 + widest(values)
   const nameRoom = Math.min(widest(names), columns - 2 - numbers)
   const listed = rows >= parts.length + 2 && nameRoom >= Math.min(8, widest(names))

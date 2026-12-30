@@ -1,6 +1,7 @@
 // Turns the rows of a result into what a chart draws: categories, and series of numbers.
 import type { ChartSpec, Field, Row } from "../../core/index.ts"
 import { isNumeric, parseNumber } from "./numbers.ts"
+import { type TileData, tileData } from "./tile-data.ts"
 
 /** The numbers of one colour of a chart. */
 export interface Series {
@@ -14,12 +15,14 @@ export interface ChartData {
   /** The labels of the `x` column, or a single empty one when the chart has no such column. */
   readonly categories: readonly string[]
   readonly series: readonly Series[]
+  /** What a `value` tile shows, or null for the other types. */
+  readonly tile: TileData | null
   /** Why there is nothing to draw, as a sentence for the user, or null. */
   readonly problem: string | null
 }
 
 function nothing(problem: string): ChartData {
-  return { categories: [], series: [], problem }
+  return { categories: [], series: [], tile: null, problem }
 }
 
 /** Adds a number to those already in a cell of a series. A NULL changes nothing. */
@@ -49,7 +52,7 @@ function seriesOfColumns(
     }
     return { name: names[at] ?? "", values }
   })
-  return { categories, series, problem: null }
+  return { categories, series, tile: null, problem: null }
 }
 
 /** Gives each text a position, in the order they first appear. */
@@ -91,7 +94,7 @@ function seriesOfValues(
       }),
     ),
   )
-  return { categories: [...categories.keys()], series, problem: null }
+  return { categories: [...categories.keys()], series, tile: null, problem: null }
 }
 
 /**
@@ -100,6 +103,8 @@ function seriesOfValues(
  * Each row is a category, and each `y` column a series. With a `series` column, its values are the
  * series instead, and rows with the same `x` make one category. Numbers that fall in the same
  * place are added.
+ *
+ * A `value` tile adds up all the rows.
  */
 export function chartData(
   fields: readonly Field[],
@@ -129,6 +134,12 @@ export function chartData(
     if (filled.length > 0 && !filled.some((row) => isNumeric(row[column] ?? null))) {
       return nothing(`The column ${spec.y[at] ?? ""} does not hold numbers. Choose another one.`)
     }
+  }
+  if (spec.type === "value") {
+    const tile = tileData(rows, y, spec)
+    return typeof tile === "string"
+      ? nothing(tile)
+      : { categories: [], series: [], tile, problem: null }
   }
   const x = spec.x === null ? null : indexOf(spec.x)
   const data =

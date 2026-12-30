@@ -35,6 +35,7 @@ function numbers(...series: readonly (readonly (number | null)[])[]): ChartData 
   return {
     categories: (series[0] ?? []).map((_, index) => `c${index}`),
     series: series.map((values, index) => ({ name: `s${index}`, values })),
+    tile: null,
     problem: null,
   }
 }
@@ -405,7 +406,7 @@ test("a chart stays inside its area", () => {
     ["漢字漢字漢字漢字", "7"],
   ]
   const theme = themes.dark
-  for (const type of ["bar", "stacked-bar", "hbar-stacked", "line"] as const) {
+  for (const type of ["bar", "stacked-bar", "hbar-stacked", "line", "value"] as const) {
     for (let columns = 1; columns <= 30; columns++) {
       const rect = { x: 3, y: 2, columns, rows: 1 + (columns % 9) }
       const given = type === "hbar-stacked" ? statusRows : rows

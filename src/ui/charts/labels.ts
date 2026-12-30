@@ -10,8 +10,9 @@ export interface PlacedLabel {
 /** The shortest a label can be cut to and still say something. */
 const shortest = 3
 
-function onOneLine(label: string): string {
-  return label.replace(/\s+/g, " ").trim()
+/** Puts a text on one line, without control characters. */
+export function onOneLine(label: string): string {
+  return label.replace(/[\s\p{Cc}]+/gu, " ").trim()
 }
 
 /**

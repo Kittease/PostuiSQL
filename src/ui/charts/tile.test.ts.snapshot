@@ -1,0 +1,115 @@
+exports[`snapshots > a number alone at 120x30 1`] = `
+
+
+
+
+
+
+
+
+
+
+
+
+                                                        revenue
+
+                                            ▄█    ▀▀█ ▀▀█ █ █   █▀▀ █▀▀ ▀▀█
+                                             █    █▀▀ ▀▀█ ▀▀█   ▀▀█ █▀█   █
+                                            ▀▀▀ █ ▀▀▀ ▀▀▀   ▀ █ ▀▀▀ ▀▀▀   ▀
+
+
+
+
+
+
+
+
+
+
+
+
+
+`;
+
+exports[`snapshots > a number alone at 20x5 1`] = `
+
+      revenue
+     1,234,567
+
+
+`;
+
+exports[`snapshots > a number alone at 54x14 1`] = `
+
+
+
+
+                       revenue
+
+           ▄█    ▀▀█ ▀▀█ █ █   █▀▀ █▀▀ ▀▀█
+            █    █▀▀ ▀▀█ ▀▀█   ▀▀█ █▀█   █
+           ▀▀▀ █ ▀▀▀ ▀▀▀   ▀ █ ▀▀▀ ▀▀▀   ▀
+
+
+
+
+
+`;
+
+exports[`snapshots > a number that went down at 120x30 1`] = `
+
+
+
+
+
+
+
+
+
+
+
+                                                        revenue
+
+                                          █▀█ █▀█ █ █   ▄█  ▀▀█ █▀█   █▀▀ █▀█
+                                          █▀█ █▀█ ▀▀█    █  █▀▀ █ █   ▀▀█ █ █
+                                          ▀▀▀ ▀▀▀   ▀ █ ▀▀▀ ▀▀▀ ▀▀▀ ▀ ▀▀▀ ▀▀▀
+
+                                            ▼ -47,079.75 (-5.1%) vs previous
+
+
+
+
+
+
+
+
+
+
+
+
+`;
+
+exports[`snapshots > a number that went down at 20x5 1`] = `
+
+      revenue
+     884,120.50
+▼ -47,079.75 (-5.1%)
+
+`;
+
+exports[`snapshots > a number that went down at 54x14 1`] = `
+
+
+
+                       revenue
+
+         █▀█ █▀█ █ █   ▄█  ▀▀█ █▀█   █▀▀ █▀█
+         █▀█ █▀█ ▀▀█    █  █▀▀ █ █   ▀▀█ █ █
+         ▀▀▀ ▀▀▀   ▀ █ ▀▀▀ ▀▀▀ ▀▀▀ ▀ ▀▀▀ ▀▀▀
+
+           ▼ -47,079.75 (-5.1%) vs previous
+
+
+
+
+`;
