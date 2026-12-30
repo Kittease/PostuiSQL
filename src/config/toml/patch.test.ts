@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { parseToml, TomlList, type TomlTable, type TomlValue } from "./parse.ts"
+import { maxDepth, parseToml, TomlList, type TomlTable, type TomlValue } from "./parse.ts"
 import { patchToml, renameTomlKey } from "./patch.ts"
 
 const parse = (text: string) => parseToml(text, "config.toml")
@@ -257,6 +257,26 @@ z = 1
 
 test("a file with a syntax error is refused, not overwritten", () => {
   assert.throws(() => patchToml("a = \n", { a: 1 }, "config.toml"), /^TomlError: config.toml:1:5: /)
+})
+
+describe("a file nested as deep as allowed", () => {
+  const names = (count: number) => Array.from({ length: count }, () => "a").join(".")
+  const cases: [name: string, text: string][] = [
+    ["lists", `a = ${"[".repeat(maxDepth)}1${"]".repeat(maxDepth)} # deep\n`],
+    ["inline tables", `a = ${"{ a = ".repeat(maxDepth)}1${" }".repeat(maxDepth)} # deep\n`],
+    ["a dotted key", `${names(maxDepth + 1)} = 1 # deep\n`],
+    ["a header", `[${names(maxDepth)}]\na = 1 # deep\n`],
+    ["a list of tables", `[[${names(maxDepth - 1)}]]\na = 1 # deep\n`],
+  ]
+  for (const [name, text] of cases) {
+    test(name, () => {
+      const next = parse(text.replace("1", "2"))
+      assert.equal(patchToml(text, next, "config.toml"), text.replace("1", "2"))
+      // Written again from nothing, in another notation, it is not deeper.
+      assert.deepEqual(parse(patchToml("", next, "config.toml")), next)
+      assert.equal(patchToml(text, {}, "config.toml"), "")
+    })
+  }
 })
 
 describe("renaming", () => {

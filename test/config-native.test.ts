@@ -37,5 +37,8 @@ test("the configuration code gives the same results natively and with Node", (t)
   const expected = run(process.execPath, [join(root, program)])
   assert.equal(expected.status, 0, expected.stderr)
   assert.match(expected.stdout, /TomlError 2 5 profiles\.toml:2:5: nope is not a value/)
+  // Four notations, one level past the limit and far past it.
+  const refused = expected.stdout.match(/^true nested\.toml:2:\d+: This is nested too deep\./gm)
+  assert.equal(refused?.length, 8)
   assert.deepEqual(run(executable, []), expected)
 })

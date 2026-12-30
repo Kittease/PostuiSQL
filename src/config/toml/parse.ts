@@ -114,6 +114,13 @@ interface Key {
   span: Span
 }
 
+/**
+ * How many tables and lists can be inside one another in a file. `[a.b]` counts for two, and so
+ * does `[[a]]`: a list and the table in it. What reads and changes a file calls itself once per
+ * level, and a Windows program whose stack overflows ends without a message.
+ */
+export const maxDepth = 100
+
 /** Matches a key that needs no quotes. */
 export const bareKey = /^[A-Za-z0-9_-]+$/
 
@@ -222,6 +229,8 @@ class Parser {
   private readonly root = newTable("root", [])
   /** The table that `key = value` lines are added to. */
   private current = this.root
+  /** How many tables and lists `current` is inside of, itself included and the root left out. */
+  private currentDepth = 0
 
   constructor(text: string, file: string) {
     this.text = text
@@ -291,9 +300,13 @@ class Parser {
       this.fail("Expected a name.")
     }
     let parent = this.root
+    let depth = 0
     for (const key of keys.slice(0, -1)) {
+      const isList = parent.children.get(key.name)?.kind === "table-array"
+      depth = this.deeper(depth, isList ? 2 : 1, key.span.start)
       parent = this.enter(parent, key)
     }
+    depth = this.deeper(depth, isArray ? 2 : 1, last.span.start)
     recordName(parent.names, last)
 
     const existing = parent.children.get(last.name)
@@ -320,6 +333,7 @@ class Parser {
     table.section = { start, end: this.position }
     table.insertAt = this.position
     this.current = table
+    this.currentDepth = depth
   }
 
   /** Goes from a table to one of its children, on the way to the last name of a header. */
@@ -342,8 +356,9 @@ class Parser {
 
   private pair(start: number): void {
     const keys = this.keys()
+    const depth = this.depthOf(keys, this.currentDepth)
     this.equals()
-    const value = this.value()
+    const value = this.value(depth)
     this.endLine()
 
     let table = this.current
@@ -372,6 +387,26 @@ class Parser {
     if (this.current.section !== undefined) {
       this.current.section.end = this.position
     }
+  }
+
+  /** Returns the depth of the table that `a.b.c = value` adds `c` to, from the one it starts in. */
+  private depthOf(keys: Key[], start: number): number {
+    let depth = start
+    for (const key of keys.slice(0, -1)) {
+      depth = this.deeper(depth, 1, key.span.start)
+    }
+    return depth
+  }
+
+  /** Adds levels to a depth, and refuses to go past the limit. */
+  private deeper(depth: number, levels: number, position: number): number {
+    if (depth + levels > maxDepth) {
+      this.fail(
+        `This is nested too deep. At most ${maxDepth} tables and lists can be inside one another.`,
+        position,
+      )
+    }
+    return depth + levels
   }
 
   private equals(): void {
@@ -420,7 +455,8 @@ class Parser {
     return { name, span: { start, end: this.position } }
   }
 
-  private value(): InlineNode {
+  /** Reads a value. `depth` is how many tables and lists it is inside of. */
+  private value(depth: number): InlineNode {
     const start = this.position
     switch (this.text[start]) {
       case '"': {
@@ -434,9 +470,9 @@ class Parser {
         return { kind: "scalar", span: { start, end: this.position }, value }
       }
       case "[":
-        return this.array()
+        return this.array(this.deeper(depth, 1, start))
       case "{":
-        return this.inlineTable()
+        return this.inlineTable(this.deeper(depth, 1, start))
       default: {
         const value = this.word()
         return { kind: "scalar", span: { start, end: this.position }, value }
@@ -485,7 +521,7 @@ class Parser {
     )
   }
 
-  private array(): ArrayNode {
+  private array(depth: number): ArrayNode {
     const start = this.position
     const items: InlineNode[] = []
     this.position++
@@ -495,7 +531,7 @@ class Parser {
         break
       }
       this.failAtEnd("This list is never closed. Add the missing ].", start)
-      items.push(this.value())
+      items.push(this.value(depth))
       this.skipLines()
       if (this.text[this.position] === ",") {
         this.position++
@@ -508,14 +544,14 @@ class Parser {
     return { kind: "array", span: { start, end: this.position }, items }
   }
 
-  private inlineTable(): InlineTableNode {
+  private inlineTable(depth: number): InlineTableNode {
     const start = this.position
     const table = newInlineTable(false)
     this.position++
     this.skipSpaces()
     if (this.text[this.position] !== "}") {
       for (;;) {
-        this.inlinePair(table)
+        this.inlinePair(table, depth)
         this.skipSpaces()
         if (this.text[this.position] === "}") {
           break
@@ -531,10 +567,11 @@ class Parser {
     return table
   }
 
-  private inlinePair(table: InlineTableNode): void {
+  private inlinePair(table: InlineTableNode, tableDepth: number): void {
     const keys = this.keys()
+    const depth = this.depthOf(keys, tableDepth)
     this.equals()
-    const value = this.value()
+    const value = this.value(depth)
     let parent = table
     keys.forEach((key, index) => {
       const child = parent.children.get(key.name)

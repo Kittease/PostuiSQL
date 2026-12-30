@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { parseToml, TomlError, TomlList, type TomlValue } from "./parse.ts"
+import { maxDepth, parseToml, TomlError, TomlList, type TomlValue } from "./parse.ts"
 
 const parse = (text: string) => parseToml(text, "config.toml")
 const list = (...items: TomlValue[]) => new TomlList(items)
@@ -126,4 +126,62 @@ describe("errors", () => {
       )
     })
   }
+})
+
+describe("depth", () => {
+  const nested = (open: string, close: string, count: number) =>
+    `${open.repeat(count)}1${close.repeat(count)}`
+  const names = (count: number) => Array.from({ length: count }, () => "a").join(".")
+  // Each text holds `depth` tables and lists inside one another, on its last line.
+  const cases: [name: string, text: (depth: number) => string, column: number][] = [
+    ["lists", (depth) => `v = ${nested("[", "]", depth)}\n`, 105],
+    ["inline tables", (depth) => `v = ${nested("{a=", "}", depth)}\n`, 305],
+    ["a dotted key", (depth) => `${names(depth + 1)} = 1\n`, 201],
+    ["a dotted key in braces", (depth) => `v = { ${names(depth)} = 1 }\n`, 205],
+    ["a header", (depth) => `[${names(depth)}]\n`, 202],
+    ["a list of tables", (depth) => `[[${names(depth - 1)}]]\n`, 201],
+    ["a table in a list of tables", (depth) => `[[a]]\n[${names(depth - 1)}]\n`, 200],
+    ["a list in a table", (depth) => `[a.a]\na.a = ${nested("[", "]", depth - 3)}\n`, 104],
+    ["a list in a list of tables", (depth) => `[[a]]\nb = ${nested("[", "]", depth - 2)}\n`, 103],
+  ]
+
+  const tooDeep = /^config\.toml:\d+:\d+: This is nested too deep\. At most 100 /
+
+  function errorOf(text: string): TomlError {
+    try {
+      parse(text)
+    } catch (error) {
+      assert.ok(error instanceof TomlError, String(error))
+      return error
+    }
+    return assert.fail("The text was read.")
+  }
+
+  function depthOf(value: TomlValue): number {
+    if (typeof value !== "object") {
+      return 0
+    }
+    const items = value instanceof TomlList ? value.items : Object.values(value)
+    return 1 + Math.max(0, ...items.map((item) => depthOf(item)))
+  }
+
+  for (const [name, text, column] of cases) {
+    test(`${name} at the limit`, () => {
+      // The file itself is a table that does not count.
+      assert.equal(depthOf(parse(text(maxDepth))) - 1, maxDepth)
+    })
+
+    test(`${name} past the limit`, () => {
+      const error = errorOf(text(maxDepth + 1))
+      const line = text(maxDepth + 1).split("\n").length - 1
+      assert.deepEqual([error.line, error.column], [line, column], error.message)
+      assert.match(error.message, tooDeep)
+      assert.match(errorOf(text(50_000)).message, tooDeep)
+    })
+  }
+
+  test("a new header starts again from the top", () => {
+    const deep = `[${names(maxDepth)}]\n`
+    assert.deepEqual(parse(`${deep}[b]\nc = [1]\n`).b, { c: list(1) })
+  })
 })

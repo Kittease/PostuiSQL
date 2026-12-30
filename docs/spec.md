@@ -304,7 +304,7 @@ Rules that keep parallel work from colliding:
 
 ### Why our own TOML code
 
-Saving must keep the comments and the order of a hand-written file. The npm package that does this (`@decimalturn/toml-patch`) does not compile without Node islands, and `smol-toml` loses comments. `src/config/toml/` reads TOML 1.0 without dates, and `patchToml` rewrites only the values that changed.
+Saving must keep the comments and the order of a hand-written file. The npm package that does this (`@decimalturn/toml-patch`) does not compile without Node islands, and `smol-toml` loses comments. `src/config/toml/` reads TOML 1.0 without dates, and `patchToml` rewrites only the values that changed. A file nested more than 100 levels deep is refused with an error: on Windows, a native program that overflows its stack ends without a message.
 
 ### Native build rules
 

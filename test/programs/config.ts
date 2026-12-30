@@ -9,7 +9,7 @@ import { createReportStore, reportRows } from "../../src/config/reports.ts"
 import { loadSettings } from "../../src/config/settings.ts"
 import { parseSnippetHeader, patchSnippetHeader } from "../../src/config/snippet-header.ts"
 import { createSnippetStore, parseSnippet, snippetTree } from "../../src/config/snippets.ts"
-import { parseToml, TomlError, TomlList } from "../../src/config/toml/parse.ts"
+import { maxDepth, parseToml, TomlError, TomlList } from "../../src/config/toml/parse.ts"
 import { patchToml, renameTomlKey } from "../../src/config/toml/patch.ts"
 import type { Report, ReportBlock, Scope } from "../../src/core/index.ts"
 
@@ -60,14 +60,18 @@ const patched = patchToml(
 const renamed = renameTomlKey(patched, ["profiles", "shop"], "my shop", "profiles.toml")
 console.log(renamed)
 
-// Deep enough to overflow the stack of a program that gets less of it than Node on some system.
-const depth = 500
-for (const nested of [
+// As deep as a file can be, then so deep that it would overflow the stack without a limit.
+const deepTexts = (depth: number) => [
   `a = ${"[".repeat(depth)}1${"]".repeat(depth)}\n`,
   `a = ${"{ b = ".repeat(depth)}1${" }".repeat(depth)}\n`,
-]) {
+  `a${".b".repeat(depth)} = 1\n`,
+  `[a${".b".repeat(depth - 1)}]\nc = 1\n`,
+]
+for (const nested of deepTexts(maxDepth)) {
   const table = parseToml(nested, "nested.toml")
   console.log(patchToml(nested, table, "nested.toml") === nested)
+  const changed = parseToml(nested.replace("1", "2"), "nested.toml")
+  console.log(patchToml(nested, changed, "nested.toml") === nested.replace("1", "2"))
   console.log(patchToml(nested, { a: new TomlList([table, 2]) }, "nested.toml"))
   // An async function has a stack of its own in the native build.
   const patchLater = async () => {
@@ -75,6 +79,14 @@ for (const nested of [
     return patchToml("", parseToml(nested, "nested.toml"), "nested.toml")
   }
   console.log((await patchLater()).length)
+}
+for (const nested of [...deepTexts(maxDepth + 1), ...deepTexts(100_000)]) {
+  try {
+    parseToml(`# deep\n${nested}`, "nested.toml")
+    console.log("read")
+  } catch (error) {
+    console.log(error instanceof TomlError, error instanceof Error ? error.message : "")
+  }
 }
 
 const { user } = configLocations(system)
