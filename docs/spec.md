@@ -244,6 +244,9 @@ Rules that keep parallel work from colliding:
 - A panel is a file of `src/ui/panels/` and a results tab a file of `src/ui/tabs/`, each with one line in the `index.ts` beside it. The shell draws the frame around them. They never import each other: they share the state (`src/ui/state.ts`), and a test enforces it.
 - The UI is one state object, actions that mutate it, and async effects that go through `Services` and then redraw.
 - Every key binding is a registered action with an id and a description. Help, hints, documentation and remapping are generated from that registry.
+- A feature exports its actions as a function of the app, with one line in `src/ui/action-sets.ts`. An action with a `hint` is in the hint line wherever its keys work. The help lists every action, starting with the contexts of the focus.
+- A panel says which of its components has the focus (`component`), so that `component:<name>` bindings apply.
+- Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.
 - Components draw with theme tokens, never literal colours. `src/ui/theme.ts` is the only module that names colours, and a test enforces it.
 - There are three built-in themes: `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
 - Text that would have the colour of its background, such as `muted` on `selection` in `terminal`, is drawn as plain text by `put`.
