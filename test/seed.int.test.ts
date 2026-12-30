@@ -18,7 +18,7 @@ const relations = `
   FROM pg_class AS c
   WHERE c.relnamespace IN ('public'::regnamespace, 'audit'::regnamespace)
     AND c.relkind IN ('r', 'v', 'm')
-  ORDER BY 1::text`
+  ORDER BY c.oid::regclass::text`
 
 /** One line per table, view and materialized view, with a checksum of its rows. */
 function checksums(database: string): string {
