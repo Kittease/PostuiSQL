@@ -1,11 +1,13 @@
 // The interface on the real services, for the integration tests: profiles in files, the keychain of
-// the system, and a server.
+// the system, and a server. Only the clipboard is a fake, as the one of the system belongs to whoever
+// runs the tests.
 import assert from "node:assert/strict"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after } from "node:test"
 import { createTestApp } from "tui"
+import { FakeClipboard } from "../../src/core/fakes/index.ts"
 import { createServices } from "../../src/services.ts"
 import { type AppShell, createApp } from "../../src/ui/app.ts"
 
@@ -13,6 +15,7 @@ import { type AppShell, createApp } from "../../src/ui/app.ts"
 export interface TestInterface {
   readonly app: AppShell
   readonly terminal: ReturnType<typeof createTestApp>
+  readonly clipboard: FakeClipboard
   /** Presses keys one after the other, then waits for what they started. */
   press: (...keys: string[]) => Promise<void>
   /** Waits until nothing runs, or until a dialog waits for the user. */
@@ -63,7 +66,9 @@ export function createTestProject(profiles: string): TestProject {
     profiles: file,
     directory,
     open: async ({ columns = 80, rows = 24, home } = {}) => {
-      const services = servicesOf(directory, home ?? mkdtempSync(join(directory, "home-")))
+      const clipboard = new FakeClipboard()
+      const real = servicesOf(directory, home ?? mkdtempSync(join(directory, "home-")))
+      const services = { ...real, clipboard }
       const app = createApp(services, "dark", await services.config.settings())
       const terminal = createTestApp({ columns, rows, view: app.view, keys: app.keys })
       app.start({ redraw: () => terminal.frame.redraw(), stop: () => {}, lend: (work) => work() })
@@ -78,6 +83,7 @@ export function createTestProject(profiles: string): TestProject {
       return {
         app,
         terminal,
+        clipboard,
         press: async (...keys) => {
           for (const key of keys) {
             terminal.press(key)
