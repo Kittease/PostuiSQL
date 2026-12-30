@@ -6,6 +6,7 @@ import type {
   ConfigProblem,
   ConfigService,
   Loaded,
+  SavedProfiles,
   ScopedStore,
 } from "../services.ts"
 import { defaultSettings, type Settings } from "../settings.ts"
@@ -65,7 +66,7 @@ export class FakeStore<T extends ScopedRef> extends Gate implements ScopedStore<
     this.items = this.items.filter((_, index) => index !== at)
   }
 
-  private find(scope: Scope, name: string): number {
+  protected find(scope: Scope, name: string): number {
     return this.items.findIndex((item) => item.scope === scope && item.name === name)
   }
 }
@@ -210,14 +211,28 @@ function reportWithName(report: Report, name: string): Report {
   }
 }
 
+/**
+ * Profiles kept in memory. The class says that it is a `SavedProfiles`: the native build leaves
+ * `create` out of an object that is only used as one.
+ */
+export class FakeProfiles extends FakeStore<Profile> implements SavedProfiles {
+  async create(profile: Profile): Promise<void> {
+    await this.pass()
+    if (this.find(profile.scope, profile.name) >= 0) {
+      throw new Error(`The name ${profile.name} is already used. Choose another one.`)
+    }
+    this.items = [...this.items, profile]
+  }
+}
+
 /** Configuration kept in memory, filled with the samples. */
 export class FakeConfig extends Gate implements ConfigService {
-  readonly directories: ConfigDirectories = {
+  directories: ConfigDirectories = {
     user: "/home/ada/.postuisql",
     repo: "/work/shop/.postuisql",
     state: "/home/ada/.postuisql/state",
   }
-  readonly profiles = new FakeStore<Profile>(sampleProfiles, profileWithName)
+  readonly profiles = new FakeProfiles(sampleProfiles, profileWithName)
   readonly snippets = new FakeStore<Snippet>(sampleSnippets, snippetWithName)
   readonly reports = new FakeStore<Report>(sampleReports, reportWithName)
   /** What `settings` returns. */

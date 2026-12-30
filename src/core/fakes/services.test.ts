@@ -433,6 +433,9 @@ describe("config", () => {
       "user/shop-local",
     ])
     assert.equal(findByName((await profiles.list()).value, "shop-local")?.port, 5433)
+    await assert.rejects(profiles.create(local), /already used/)
+    await profiles.create({ ...local, name: "new" })
+    await profiles.remove({ scope: "repo", name: "new" })
     await assert.rejects(profiles.rename(local, "shop-staging"), /already used/)
     await assert.rejects(profiles.rename({ scope: "user", name: "nope" }, "x"), /no nope/)
     await profiles.rename(local, "shop-dev")

@@ -34,6 +34,8 @@ test("the service reads and writes the files of both scopes", async (t) => {
   const config = createConfigService({ user, repo })
   assert.deepEqual(config.directories, { user, repo, state: join(user, "state") })
 
+  await config.profiles.create(shop)
+  await assert.rejects(config.profiles.create(shop), /already has a profile named shop/)
   await config.profiles.save(shop)
   assert.deepEqual((await config.profiles.list()).value, [shop])
   await config.profiles.rename(shop, "store")
@@ -46,11 +48,11 @@ test("the service reads and writes the files of both scopes", async (t) => {
   assert.deepEqual((await config.reports.list()).value, [])
 })
 
-test("outside a repository there is only the user scope", async (t) => {
+test("in the home directory there is only the user scope", async (t) => {
   const { user } = directories(t)
   const config = createConfigService({ user, repo: undefined })
   assert.equal(config.directories.repo, null)
-  await assert.rejects(config.profiles.save(shop), /no \.postuisql directory/)
+  await assert.rejects(config.profiles.save(shop), /no repository in the home/)
 })
 
 test("problems in the files are passed on", async (t) => {

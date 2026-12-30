@@ -27,6 +27,38 @@ export function activeProfile(profile: Profile): ActiveProfile {
   }
 }
 
+/** Whether a text has characters that cannot be shown as they are, such as a line break. */
+export function hasControlCharacter(text: string): boolean {
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index)
+    if (code < 32 || code === 127) {
+      return true
+    }
+  }
+  return false
+}
+
+/** Says why a profile cannot have that name, as the end of a sentence, or null when it can. */
+export function profileNameRule(name: string): string | null {
+  if (name === "" || name !== name.trim() || hasControlCharacter(name)) {
+    return "is not a valid name. Use a name without spaces around it or control characters."
+  }
+  // Keychain entries are filed under `<directory>/<name>`: with a slash in the name, a repository
+  // could ask for the password of another one that is inside it.
+  if (name.includes("/")) {
+    return "is not a valid name. Use a name without a slash."
+  }
+  return name === "__proto__" ? "is not a valid name. Choose another one." : null
+}
+
+// A host name, an IPv6 address, or the directory of a Unix socket.
+const hostPattern = /^([^\s/@,:[\]]+|[0-9a-f]*:[0-9a-f]*:[0-9a-f:.]*(%[^\s/@,:[\]]+)?|\/.*)$/i
+
+/** Whether a profile can have that host: one name, an address or the directory of a socket. */
+export function isProfileHost(host: string): boolean {
+  return hostPattern.test(host) && !hasControlCharacter(host)
+}
+
 /**
  * Keeps only what says where to connect. Use it to pass a `Profile` where a `ConnectionTarget` is
  * expected: the native build copies an object that changes type, and this makes the copy explicit.

@@ -403,9 +403,29 @@ read_only = false
     )
   })
 
-  test("says what to do when there is no repository directory", async () => {
+  test("says what to do in the home directory, which has no repository scope", async () => {
     const outside = createProfileStore({ user: directories.user, repo: null })
-    await assert.rejects(outside.save(shop), /no \.postuisql directory.*Create one/)
+    await assert.rejects(outside.save(shop), /no repository in the home directory. Save/)
+  })
+})
+
+describe("create", () => {
+  test("adds the profile, and creates the directory and the file when they are missing", async () => {
+    assert.equal(existsSync(directories.repo), false)
+    const saved = await store.create({ ...shop, password: "hunter2" })
+    assert.deepEqual(saved, { profile: shop, password: "hunter2" })
+    assert.doesNotMatch(read("repo"), /hunter2/)
+    assert.deepEqual((await store.list()).value, [shop])
+    assert.equal(existsSync(fileOf("user")), false)
+  })
+
+  test("refuses a name taken in the same scope, also by a refused profile", async () => {
+    const refused = "[profiles.shop]\nhost = 1\n"
+    put("repo", refused)
+    await assert.rejects(store.create(shop), /already has a profile named shop\. Choose another/)
+    assert.equal(read("repo"), refused)
+    await store.create({ ...shop, scope: "user" })
+    await assert.rejects(store.create({ ...shop, scope: "user" }), /already has a profile/)
   })
 })
 

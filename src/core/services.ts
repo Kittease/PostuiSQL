@@ -107,11 +107,20 @@ export interface ScopedStore<T extends ScopedRef> {
   remove(item: ScopedRef): Promise<void>
 }
 
+/** The saved profiles. */
+export interface SavedProfiles extends ScopedStore<Profile> {
+  /**
+   * Adds a profile. Rejects when its name is taken in its scope, also by a profile that `list`
+   * leaves out because of a mistake.
+   */
+  create(profile: Profile): Promise<void>
+}
+
 /** The folders PostuiSQL uses, as absolute paths. They may not exist yet. */
 export interface ConfigDirectories {
   /** The user scope, `~/.postuisql`. */
   readonly user: string
-  /** The repository scope, or null outside a repository that has one. */
+  /** The repository scope, or null in the home directory, which only has a user scope. */
   readonly repo: string | null
   /** History and last session. Always in the user scope. */
   readonly state: string
@@ -120,7 +129,7 @@ export interface ConfigDirectories {
 /** Everything read from and written to `.postuisql/`. */
 export interface ConfigService {
   readonly directories: ConfigDirectories
-  readonly profiles: ScopedStore<Profile>
+  readonly profiles: SavedProfiles
   readonly snippets: ScopedStore<Snippet>
   readonly reports: ScopedStore<Report>
   /** The settings of both scopes over the defaults. Never rejects because of their content. */

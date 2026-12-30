@@ -1,8 +1,8 @@
 // Everything PostuiSQL reads from and writes to `.postuisql/`, as the rest of the program sees it.
 import { join } from "node:path"
-import type { ConfigService, Profile, ScopedStore } from "../core/index.ts"
+import type { ConfigService, Profile, SavedProfiles } from "../core/index.ts"
 import type { ConfigLocations } from "./paths.ts"
-import { createProfileStore, type ProfileDirectories } from "./profiles.ts"
+import { createProfileStore, type ProfileDirectories, type ProfileDraft } from "./profiles.ts"
 import { createReportStore } from "./reports.ts"
 import { loadSettings } from "./settings.ts"
 import { createSnippetStore } from "./snippets.ts"
@@ -21,28 +21,26 @@ export function createConfigService(locations: ConfigLocations): ConfigService {
 }
 
 /** The profile store without what only it can tell: the password it left out of the file. */
-function savedProfiles(directories: ProfileDirectories): ScopedStore<Profile> {
+function savedProfiles(directories: ProfileDirectories): SavedProfiles {
   const store = createProfileStore(directories)
   return {
     list: async () => {
       const { value, problems } = await store.list()
       return { value, problems }
     },
+    create: async (profile) => {
+      await store.create(draftOf(profile))
+    },
     save: async (profile) => {
-      const { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly } = profile
-      await store.save({
-        scope,
-        name,
-        host,
-        port,
-        database,
-        user,
-        sslMode,
-        sslRootCert,
-        readOnly,
-      })
+      await store.save(draftOf(profile))
     },
     rename: (profile, name) => store.rename(profile, name),
     remove: (profile) => store.remove(profile),
   }
+}
+
+/** The native build copies an object that changes type, and this makes the copy explicit. */
+function draftOf(profile: Profile): ProfileDraft {
+  const { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly } = profile
+  return { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
 }

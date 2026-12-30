@@ -3,9 +3,12 @@ import { readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import {
   type ConfigProblem,
+  hasControlCharacter,
+  isProfileHost,
   isSslMode,
   type Loaded,
   type Profile,
+  profileNameRule,
   type Scope,
   type ScopedRef,
   type SslMode,
@@ -68,6 +71,11 @@ export interface ProfileStore {
   /** Never rejects because of the content of the files: see `problems`. */
   list(): Promise<LoadedProfiles>
   /**
+   * Adds the profile, as `save` does. Rejects when its name is taken in its scope, also by a profile
+   * that is refused because of a mistake.
+   */
+  create(draft: ProfileDraft): Promise<SavedProfile>
+  /**
    * Creates the profile, or replaces the one with the same scope and name. The password is not
    * written: it is returned, to be put in the keychain. Rejects when a value is not valid.
    */
@@ -81,7 +89,7 @@ export interface ProfileStore {
 /** The `.postuisql` directory of each scope. They may not exist yet. */
 export interface ProfileDirectories {
   readonly user: string
-  /** Null outside a repository that has one. */
+  /** Null in the home directory, which only has a user scope. */
   readonly repo: string | null
 }
 
@@ -97,16 +105,13 @@ const passwordLine = /(^|[^A-Za-z0-9_-])((pg)?pass(word|wd)?|pwd)["']?\s*=/i
 const passwordRule =
   "is not allowed, because passwords are never kept in a file. Remove it: PostuiSQL asks for the password and can save it in the system keychain."
 
-// A host name, an IPv6 address, or the directory of a Unix socket.
-const hostPattern = /^([^\s/@,:[\]]+|[0-9a-f]*:[0-9a-f]*:[0-9a-f:.]*(%[^\s/@,:[\]]+)?|\/.*)$/i
-
 /** Opens the profiles of both scopes. The files are read again by every operation. */
 export function createProfileStore(directories: ProfileDirectories): ProfileStore {
   function directoryOf(scope: Scope): string {
     const directory = scope === "repo" ? directories.repo : directories.user
     if (directory === null) {
       throw new Error(
-        "There is no .postuisql directory for this repository. Create one at its root, or save the profile for yourself only.",
+        "There is no repository in the home directory. Save the profile for yourself only, or open PostuiSQL in the directory of a project.",
       )
     }
     return directory
@@ -116,6 +121,30 @@ export function createProfileStore(directories: ProfileDirectories): ProfileStor
     if (after !== before) {
       writeConfigFile(file, after, scope)
     }
+  }
+
+  function put(draft: ProfileDraft, isNew: boolean): SavedProfile {
+    const { scope, name } = draft
+    const directory = directoryOf(scope)
+    const file = join(directory, "profiles.toml")
+    const text = readText(file) ?? ""
+    const values = tableOf(parseFile(text, file))
+    const profiles = profilesIn(values, file)
+    const current = Object.hasOwn(profiles, name) ? profiles[name] : undefined
+    if (isNew && current !== undefined) {
+      throw new Error(`${file} already has a profile named ${name}. Choose another name.`)
+    }
+    const table = toTable(draft, isTable(current) ? current : null, directory)
+    const faults: Fault[] = []
+    const profile = readProfile({ scope, name }, table, directory, faults)
+    if (profile === null) {
+      throw new Error(faults.map((fault) => fault.message).join("\n"))
+    }
+    // Not a spread with a new key: scriptc then stops compiling `TomlValue` to static code.
+    profiles[name] = table
+    values.profiles = profiles
+    write(scope, file, text, patchToml(text, values, file))
+    return { profile, password: draft.password || null }
   }
 
   return {
@@ -140,30 +169,13 @@ export function createProfileStore(directories: ProfileDirectories): ProfileStor
       }
     },
 
-    async save(draft) {
-      const { scope, name } = draft
-      const directory = directoryOf(scope)
-      const file = join(directory, "profiles.toml")
-      const text = readText(file) ?? ""
-      const values = tableOf(parseFile(text, file))
-      const profiles = profilesIn(values, file)
-      const current = Object.hasOwn(profiles, name) ? profiles[name] : undefined
-      const table = toTable(draft, isTable(current) ? current : null, directory)
-      const faults: Fault[] = []
-      const profile = readProfile({ scope, name }, table, directory, faults)
-      if (profile === null) {
-        throw new Error(faults.map((fault) => fault.message).join("\n"))
-      }
-      // Not a spread with a new key: scriptc then stops compiling `TomlValue` to static code.
-      profiles[name] = table
-      values.profiles = profiles
-      write(scope, file, text, patchToml(text, values, file))
-      return { profile, password: draft.password || null }
-    },
+    create: async (draft) => put(draft, true),
+
+    save: async (draft) => put(draft, false),
 
     async rename(profile, name) {
       const file = join(directoryOf(profile.scope), "profiles.toml")
-      const rule = nameRule(name)
+      const rule = profileNameRule(name)
       if (rule !== null) {
         throw new Error(`${formatKey(["profiles", name])} ${rule}`)
       }
@@ -279,7 +291,7 @@ function readProfile(
     )
     return null
   }
-  const rule = nameRule(name)
+  const rule = profileNameRule(name)
   if (rule !== null) {
     refuse(path, rule)
   }
@@ -307,7 +319,7 @@ function readProfile(
   }
 
   const host = text("host", true)
-  if (host !== null && !hostPattern.test(host)) {
+  if (host !== null && !isProfileHost(host)) {
     refuse(
       [...path, "host"],
       "must be one host name, an IP address without brackets, or the absolute path of a socket directory. The port has its own key.",
@@ -347,19 +359,6 @@ function readProfile(
   }
   const sslRootCert = certificate === null ? null : certificatePath(certificate, directory)
   return { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
-}
-
-/** Says why a name cannot be used, or returns null when it can. */
-function nameRule(name: string): string | null {
-  if (name === "" || name !== name.trim() || hasControlCharacter(name)) {
-    return "is not a valid name. Use a name without spaces around it or control characters."
-  }
-  // Keychain entries are filed under `<directory>/<name>`: with a slash in the name, a repository
-  // could ask for the password of another one that is inside it.
-  if (name.includes("/")) {
-    return "is not a valid name. Use a name without a slash."
-  }
-  return name === "__proto__" ? "is not a valid name. Choose another one." : null
 }
 
 /** Returns the lines to write for a profile. `current` is what the file already says about it. */
@@ -465,14 +464,4 @@ function profilesIn(values: TomlTable, file: string): TomlTable {
     throw new Error(`${file}: ${notATable}`)
   }
   return profiles
-}
-
-function hasControlCharacter(text: string): boolean {
-  for (let index = 0; index < text.length; index++) {
-    const code = text.charCodeAt(index)
-    if (code < 32 || code === 127) {
-      return true
-    }
-  }
-  return false
 }
