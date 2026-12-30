@@ -82,11 +82,6 @@ export async function warn(
   }
 }
 
-/** The SQL of a snippet, without the mark that some Windows editors write first: servers refuse it. */
-export function sqlOf({ text }: Snippet): string {
-  return text.startsWith("\uFEFF") ? text.slice(1) : text
-}
-
 /** The values that a snippet gives to its parameters. */
 export function defaultsOf({ params }: Snippet): ParameterDefault[] {
   return params.map((param) => ({ name: param.name, value: param.defaultValue }))

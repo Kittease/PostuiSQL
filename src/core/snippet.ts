@@ -22,3 +22,8 @@ export interface Snippet extends ScopedRef {
   readonly params: readonly SnippetParam[]
   readonly chart: ChartSpec | null
 }
+
+/** The SQL of a snippet, without the mark that some Windows editors write first: servers refuse it. */
+export function snippetSql({ text }: Snippet): string {
+  return text.startsWith("\uFEFF") ? text.slice(1) : text
+}

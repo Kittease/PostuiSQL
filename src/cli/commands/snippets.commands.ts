@@ -1,7 +1,7 @@
 import { pathOfItem } from "../../config/scoped-files.ts"
 import { formatChart, formatParam } from "../../config/snippet-header.ts"
 import { snippetFiles } from "../../config/snippets.ts"
-import { type Snippet, visible, visibleLines } from "../../core/index.ts"
+import { type Snippet, snippetSql, visible, visibleLines } from "../../core/index.ts"
 import type { Column, Row } from "../../io/rows.ts"
 import type { CommandContext } from "../context.ts"
 import type { Command, OutputKey } from "../definition.ts"
@@ -9,7 +9,7 @@ import { withDefaults } from "../parameters.ts"
 import { findProfile } from "../profile.ts"
 import { flagWording, runQuery } from "../query.ts"
 import { jsonOid, textColumns } from "../rows.ts"
-import { defaultsOf, findItem, sqlOf, usableItems } from "../saved.ts"
+import { defaultsOf, findItem, usableItems } from "../saved.ts"
 
 const nameArgument = {
   name: "name",
@@ -115,7 +115,7 @@ const snippetsShowCommand: Command = {
   ],
   run: async (context) => {
     const snippet = await findSnippet(context)
-    const sql = sqlOf(snippet)
+    const sql = snippetSql(snippet)
     if (context.format === "table") {
       // The rest is in the comments at the top of the file.
       const heading = visible(`${snippet.name} (${snippet.scope}, ${pathOf(context, snippet)})`)
@@ -159,7 +159,7 @@ const snippetsRunCommand: Command = {
     const { input } = context
     const snippet = await findSnippet(context)
     const profile = await findProfile(context, input.required("profile"))
-    const sql = sqlOf(snippet)
+    const sql = snippetSql(snippet)
     await runQuery(context, profile, {
       sql,
       params: withDefaults(sql, input.list("param"), defaultsOf(snippet)),

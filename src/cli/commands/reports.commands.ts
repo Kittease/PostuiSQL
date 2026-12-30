@@ -8,6 +8,7 @@ import {
   type Report,
   type ReportBlock,
   type Snippet,
+  snippetSql,
   visible,
 } from "../../core/index.ts"
 import type { Column, Row } from "../../io/rows.ts"
@@ -17,7 +18,7 @@ import type { ParameterDefault } from "../parameters.ts"
 import { findProfile } from "../profile.ts"
 import { type RunnableBlock, runReport } from "../report.ts"
 import { integerOid, jsonOid, textColumns } from "../rows.ts"
-import { defaultsOf, findItem, problemsOf, sqlOf, usableItems, warn } from "../saved.ts"
+import { defaultsOf, findItem, problemsOf, usableItems, warn } from "../saved.ts"
 import { printSection } from "../sections.ts"
 
 const nameArgument = {
@@ -266,7 +267,7 @@ function runnable(
   if (snippet === null) {
     return { block, sql: null, defaults: values }
   }
-  return { block, sql: sqlOf(snippet), defaults: [...values, ...defaultsOf(snippet)] }
+  return { block, sql: snippetSql(snippet), defaults: [...values, ...defaultsOf(snippet)] }
 }
 
 /** The commands about reports. */
