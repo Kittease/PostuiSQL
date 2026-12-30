@@ -3,85 +3,13 @@
 // A mistake in a file never stops the app. It is reported, and the value it concerns is ignored.
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { type ConfigProblem, defaultSettings, type Loaded, type Settings } from "../core/index.ts"
 import type { ConfigLocations, ConfigScope } from "./paths.ts"
 import { formatKey, isTable } from "./toml/format.ts"
 import { parseToml, TomlError, type TomlTable, type TomlValue } from "./toml/parse.ts"
 
 /** The name of the settings file in each configuration directory. */
 export const settingsFileName = "config.toml"
-
-/** The colour given to one theme token. */
-export interface ThemeOverride {
-  readonly token: string
-  /** As written in the file. Whether it is a colour is for the theme to say. */
-  readonly color: string
-  /** The file it comes from, to name it when the token or the colour is refused. */
-  readonly file: string
-}
-
-/** Changes the keys of one action. */
-export interface KeyOverride {
-  /** `global`, `panel:<name>` or `component:<name>`, or null for every context of the action. */
-  readonly context: string | null
-  /** The id of the action, such as `grid.delete-row`. */
-  readonly action: string
-  /** The sequences that replace the default ones. Empty to unbind the action. */
-  readonly keys: readonly string[]
-  /** The file it comes from, to name it when the action or the keys are refused. */
-  readonly file: string
-}
-
-/** The content of `config.toml`, completed with the defaults. */
-export interface Settings {
-  readonly ui: {
-    readonly mouse: boolean
-    /** The name of a built-in theme. */
-    readonly theme: string
-    /** What the grid draws for NULL. */
-    readonly nullText: string
-  }
-  /** At most one for each token. */
-  readonly theme: readonly ThemeOverride[]
-  /**
-   * At most one for each action and context. Those for one context come last, so that applying
-   * them in order lets them win over those for every context.
-   */
-  readonly keys: readonly KeyOverride[]
-  readonly editor: {
-    /** The external editor, or null to follow `$VISUAL` and `$EDITOR`. */
-    readonly command: string | null
-  }
-  readonly grid: {
-    /** How many rows are read at a time. */
-    readonly windowSize: number
-  }
-}
-
-/** The settings used when no file changes them. */
-export const defaultSettings: Settings = {
-  ui: { mouse: true, theme: "dark", nullText: "NULL" },
-  theme: [],
-  keys: [],
-  editor: { command: null },
-  grid: { windowSize: 200 },
-}
-
-/** Something wrong in a settings file. The rest of the file still applies. */
-export interface SettingsProblem {
-  readonly file: string
-  /** Counted from 1, or null when only the key is known. */
-  readonly line: number | null
-  /** The key at fault, such as `ui.mouse`, or null when the whole file is. */
-  readonly key: string | null
-  /** A sentence for the user that names the file and the key. */
-  readonly message: string
-}
-
-/** The settings in force, and what was ignored to obtain them. */
-export interface LoadedSettings {
-  readonly value: Settings
-  readonly problems: readonly SettingsProblem[]
-}
 
 /** A setting with a fixed name. `[theme]` and `[keys]` hold names of their own instead. */
 export interface SettingDefinition {
@@ -169,8 +97,8 @@ const sections = ["ui", "theme", "keys", "editor", "grid"]
  * It never throws because of a file: a missing one is normal, and anything wrong in the others is
  * listed in `problems`.
  */
-export function loadSettings(locations: ConfigLocations): LoadedSettings {
-  const problems: SettingsProblem[] = []
+export function loadSettings(locations: ConfigLocations): Loaded<Settings> {
+  const problems: ConfigProblem[] = []
   let settings = readScope(defaultSettings, locations.user, "user", problems)
   if (locations.repository !== undefined) {
     settings = readScope(settings, locations.repository, "repository", problems)
@@ -182,14 +110,14 @@ function readScope(
   settings: Settings,
   directory: string,
   scope: ConfigScope,
-  problems: SettingsProblem[],
+  problems: ConfigProblem[],
 ): Settings {
   const file = join(directory, settingsFileName)
   const table = readTable(file, problems)
   return table === undefined ? settings : new Reader(settings, file, scope, problems).read(table)
 }
 
-function readTable(file: string, problems: SettingsProblem[]): TomlTable | undefined {
+function readTable(file: string, problems: ConfigProblem[]): TomlTable | undefined {
   let text: string
   try {
     text = readFileSync(file, "utf8")
@@ -232,9 +160,9 @@ class Reader {
   private settings: Settings
   private readonly file: string
   private readonly scope: ConfigScope
-  private readonly problems: SettingsProblem[]
+  private readonly problems: ConfigProblem[]
 
-  constructor(settings: Settings, file: string, scope: ConfigScope, problems: SettingsProblem[]) {
+  constructor(settings: Settings, file: string, scope: ConfigScope, problems: ConfigProblem[]) {
     this.settings = settings
     this.file = file
     this.scope = scope

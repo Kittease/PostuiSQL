@@ -1,17 +1,22 @@
 /** Changes the keys of one action. */
 export interface KeyOverride {
-  /** The context the keys apply to, such as `grid`, or null for all those of the action. */
+  /** `global`, `panel:<name>` or `component:<name>`, or null for every context of the action. */
   readonly context: string | null
   /** The id of the action, such as `grid.delete-row`. */
   readonly action: string
   /** The sequences that replace the default ones. Empty to unbind the action. */
   readonly keys: readonly string[]
+  /** The file it comes from, to name it when the action or the keys are refused. */
+  readonly file: string
 }
 
 /** The colour given to one theme token. */
 export interface ThemeOverride {
   readonly token: string
+  /** As written in the file. Whether it is a colour is for the theme to say. */
   readonly color: string
+  /** The file it comes from, to name it when the token or the colour is refused. */
+  readonly file: string
 }
 
 /** The content of `config.toml`, completed with the defaults. */
@@ -23,7 +28,12 @@ export interface Settings {
     /** What the grid draws for NULL. */
     readonly nullText: string
   }
+  /** At most one for each token. */
   readonly theme: readonly ThemeOverride[]
+  /**
+   * At most one for each action and context. Those for one context come last, so that applying
+   * them in order lets them win over those for every context.
+   */
   readonly keys: readonly KeyOverride[]
   readonly editor: {
     /** The external editor, or null to follow `$VISUAL` and `$EDITOR`. */
