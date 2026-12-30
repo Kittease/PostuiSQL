@@ -32,14 +32,13 @@ export function fakeColumn(name: string, typeName: string, options: ColumnOption
     throw new Error(`The fakes have no type ${typeName}.`)
   }
   return {
-    nullable: false,
-    defaultValue: null,
-    identity: null,
-    generated: false,
-    ...options,
     name,
     typeOid,
     typeName,
+    nullable: options.nullable ?? false,
+    defaultValue: options.defaultValue ?? null,
+    identity: options.identity ?? null,
+    generated: options.generated ?? false,
   }
 }
 
@@ -98,7 +97,16 @@ export function fakeTable(options: FakeTableOptions): FakeTable {
       name,
       kind: options.kind ?? "table",
       estimatedRows: options.estimatedRows ?? null,
-      columns: options.columns.map((column, position) => ({ number: position + 1, ...column })),
+      columns: options.columns.map((column, position) => ({
+        number: position + 1,
+        name: column.name,
+        typeOid: column.typeOid,
+        typeName: column.typeName,
+        nullable: column.nullable,
+        defaultValue: column.defaultValue,
+        identity: column.identity,
+        generated: column.generated,
+      })),
       primaryKey,
       uniqueKeys: unique,
     },
