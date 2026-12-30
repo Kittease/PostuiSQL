@@ -76,6 +76,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Editor, insert | text · `Ctrl+Space` suggest names at the cursor · `Esc` normal mode |
 | Suggestions in the editor | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` or `Enter` accept · `Esc` close, and stay in insert mode |
 | Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in the SQL panel, in place of the report · `r` refresh · `Esc` dismiss an error, then close |
+| History | text to filter · `Enter` put the statement in the SQL panel · `Down` / `Up` or `Ctrl+n` / `Ctrl+p` · `Ctrl+d`, `PageDown` / `PageUp` · `Ctrl+w` / `Ctrl+u` erase a word / everything · `Esc` or `Ctrl+c` close |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
 | Relations | `h j k l` go to the table on that side, with counts · `Enter` put it in the centre · `gd` open it · `]d` / `[d` raise / lower the depth · `[[` `]]` results tabs, since `[` and `]` start other keys here |
@@ -95,6 +96,14 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 - Opening a table runs its statement and puts the focus on the rows. It asks before it replaces a statement that was typed.
 - While a statement runs, the connection cannot be closed or replaced. Leaving the connection or PostuiSQL with an open transaction asks first, since that rolls it back.
 
+`:history` lists what was run on the profile, each statement once, the newest first, and filters it as you type. `Enter` puts the statement in the SQL panel, as a scratch text, and does not run it.
+
+- Every statement that was sent from the SQL panel is recorded with its time, duration and outcome, those that failed or were cancelled and those of a read-only profile included. Nothing is recorded on a connection from a URL, which has no profile.
+- The statement of a table that is opened is recorded too, and one that `R` runs again. The rows read while scrolling and their count are not, nor the blocks of a report.
+- A statement is recorded with the names of its parameters, as `:since`, and never with their values. An error that quotes one of the values is recorded without its message.
+- The history of each profile keeps its last 1,000 statements, and one million characters. The size is checked now and then, so a file can be a little longer. A statement of more than 100,000 characters is not recorded.
+- A statement that seems to hold a password, as `ALTER ROLE ada PASSWORD '...'` does, is not recorded. A password that nothing names, as in `VALUES ('...')`, cannot be recognised.
+
 `gg=G` and `:format` format the whole text. `=` with a motion or a selection formats those lines, and `==` the whole statement under the cursor, or the statements of several lines with a count. The cursor goes to the first formatted line, and one `u` undoes it all. The editor gutter shows the absolute number on the cursor line and relative numbers elsewhere.
 
 ## Files
@@ -108,6 +117,7 @@ Two scopes with the same layout. The repository scope is the nearest `.postuisql
   queries/**/*.sql     # snippets
   reports/*.toml       # dashboards
 ~/.postuisql/state/    # history, last session (user scope only)
+  history/*.jsonl      # one file for each profile, one JSON object for each statement
 ```
 
 `state/session.json` holds the last profile that was connected to and the table that was open. The table is opened again when that profile is the next one connected to, if it still exists and the SQL panel is empty. Its rows are read too, and the focus stays where it is. A repository profile is remembered with the path of its `.postuisql`. A connection from a URL changes nothing in this file. A missing or damaged file counts as no last session.
@@ -346,6 +356,7 @@ Contracts that every module relies on (`src/core/index.ts`):
 - A connection that cannot be opened or is gone is a `ConnectionError`, whose `problem` tells why: `password-missing` means that the user has to be asked. What the server refuses is a `PgError`, a wrong password included (`28P01`). COPY to or from the client is a `RefusedError`, and the connection stays usable.
 - `state.run` (`src/ui/run/run.state.ts`) holds what the last run gave: for each statement its text, fields, command tag, time and notices, and the `DataSource` of the last one. `closeResults` of `src/ui/run/run.ts` is the only way to drop it with the grid.
 - `showRows` in `src/ui/run/rows.ts` makes the grid of a result. The rows are drawn before the catalog is read: the keys of the columns, the key that the selection knows the rows by and `state.sources` come after, and never when the grid was closed meanwhile.
+- The history (`src/ui/history/`) is written by `recordStatement` through `Services.files`, for its owner only. The name of a file has a hash of the scope, the repository and the name of the profile, so two repositories never share one. A failure to write is told once and never stops a run.
 - `src/db/catalog.ts` reads a snapshot of the whole catalog in one request and keeps it for the connection until `refresh`; indexes, checks and triggers are read for one relation when it is looked at. The snapshot includes the system schemas, for completion: what lists relations hides them with `withoutSystemSchemas` unless the user asks. A generated column has no `defaultValue`.
 - `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. Commands receive theirs in `CommandContext.services`, find a profile and connect with `src/cli/profile.ts`, find a snippet or a report with `src/cli/saved.ts`, and run SQL with `src/cli/query.ts`.
 - The real `ConnectionService` connects where the target says. `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` add to it, and `PGSSLROOTCERT` when it names no authorities.
@@ -386,7 +397,7 @@ Rules that keep parallel work from colliding:
   - `drawList` keeps the size of the view and its first row in the list. Only `drawList`, `drawEditor`, which keeps `editor.scroll`, `drawGrid` and `drawDetail` write to the state while drawing.
   - `drawList` keeps the size of the view and its first row in the list. Only `drawList`, `drawEditor`, which keeps `editor.scroll`, `drawDialog`, which keeps the size of its body, `drawGrid` and `drawDashboard`, which keeps its width and its first line, write to the state while drawing.
   - A row is drawn with the theme it receives, whose colours suit its background, the cursor included.
-- While a search is typed, `state.searching` takes every key. Whatever can be searched gives its own `TypedSearch` to `openSearch`, and the keys that edit the text are the same everywhere. `modeOf` gives the mode of the next key; `state.mode` is only that of the panels.
+- While a search is typed, `state.searching` takes every key. Whatever can be searched gives its own `TypedSearch` to `openSearch`, and the keys that edit the text are the same everywhere. With a `component`, the keys of that component work too and go first, as in the history. `modeOf` gives the mode of the next key; `state.mode` is only that of the panels.
 - Commands typed after `:` are registered like actions: a feature exports them as a function of the app, in a `<name>.commands.ts` file of `src/ui/`. The help lists them.
   - A `Command` has a name, aliases, an argument hint and `run(argument)`, which gets all that follows the name as one text. A hint that starts with `<` is an argument that must be given; without a hint, nothing may follow the name. The command line checks both before `run`. `q!` is a command of its own, not an option of `q`.
   - The line is closed before the command runs, so it can open a dialog or the help. A dialog opened meanwhile by an effect goes first, and the line is there again after it.
