@@ -160,5 +160,9 @@ export interface ResultsTab {
   component?: (state: AppState) => string | null
   /** The mode of that component, or null, as for a panel. */
   mode?: (state: AppState) => Mode | null
+  /** The list of the tab, whose keys then work on it, or null, as for a panel. */
+  list?: (state: AppState) => ListState | null
+  /** Opens an item of that list, as for a panel. */
+  openItem?: (app: App, item: ListItem) => void
   draw: (area: PanelArea) => void
 }

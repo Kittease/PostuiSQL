@@ -34,6 +34,8 @@ export const resultsPanel: Panel = {
   component: (state) =>
     state.report.opened === null ? (activeTab(state).component?.(state) ?? null) : reportComponent,
   mode: (state) => (state.report.opened === null ? (activeTab(state).mode?.(state) ?? null) : null),
+  list: (state) => (state.report.opened === null ? (activeTab(state).list?.(state) ?? null) : null),
+  openItem: (app, item) => activeTab(app.state).openItem?.(app, item),
   draw: (area) => {
     const { opened } = area.state.report
     if (opened === null) {
