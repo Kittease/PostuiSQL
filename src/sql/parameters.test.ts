@@ -1,6 +1,11 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { bindNamedParameters, namedParameters, positionBeforeBinding } from "./parameters.ts"
+import {
+  bindNamedParameters,
+  messageBeforeBinding,
+  namedParameters,
+  positionBeforeBinding,
+} from "./parameters.ts"
 
 describe("bindNamedParameters", () => {
   const cases: [name: string, sql: string, bound: string, names: string[], positional?: number][] =
@@ -62,4 +67,27 @@ describe("positionBeforeBinding", () => {
     const { length } = bindNamedParameters(sql).sql
     assert.equal(positionBeforeBinding(sql, length + 1), sql.length + 1)
   })
+})
+
+describe("messageBeforeBinding", () => {
+  const bound = { names: ["since", "status"], positional: 1 }
+  for (const [message, expected] of [
+    ['$2: "x" is not a valid date.', ':since: "x" is not a valid date.'],
+    [
+      "could not determine data type of parameter $3",
+      "could not determine data type of parameter :status",
+    ],
+    ['syntax error at or near "$2"', 'syntax error at or near ":since"'],
+    [
+      "could not determine data type of parameter $1",
+      "could not determine data type of parameter $1",
+    ],
+    ["there is no parameter $4", "there is no parameter $4"],
+    [
+      'invalid input value for enum order_status: "$2"',
+      'invalid input value for enum order_status: "$2"',
+    ],
+  ] as const) {
+    test(message, () => assert.equal(messageBeforeBinding(message, bound), expected))
+  }
 })

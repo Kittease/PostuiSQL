@@ -83,6 +83,25 @@ export function positionBeforeBinding(sql: string, position: number): number {
   return original + position - sent
 }
 
+/**
+ * Puts the names back in a message about `$1`, `$2`... of a statement that was sent as
+ * `bindNamedParameters` returns it. A number that was typed stays, and so do the values that a
+ * message quotes.
+ */
+export function messageBeforeBinding(
+  message: string,
+  { names, positional }: Pick<BoundSql, "names" | "positional">,
+): string {
+  return message.replace(
+    /^\$(\d+)(?=: )|(\bparameter |\bat or near ")\$(\d+)\b/g,
+    (found: string, first?: string, before?: string, second?: string) => {
+      const name = names.at(Number(first ?? second) - positional - 1)
+      const known = Number(first ?? second) > positional && name !== undefined
+      return known ? `${before ?? ""}:${name}` : found
+    },
+  )
+}
+
 /** Lists the names of the parameters, each once, in order of appearance. */
 export function namedParameters(sql: string): string[] {
   return bindNamedParameters(sql).names
