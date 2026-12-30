@@ -7,6 +7,8 @@ export interface GridColumn {
   readonly name: string
   /** What its values are, which decides how they are drawn. */
   readonly kind: ValueKind
+  /** Its type as the user reads it, such as `timestamptz`. */
+  readonly typeName: string
   readonly align: "left" | "right"
   /** What the header says of the keys it belongs to. The primary key wins. */
   readonly key: "pk" | "fk" | null
@@ -22,11 +24,20 @@ export interface ColumnKeys {
   readonly foreign: boolean
 }
 
-/** Describes a column that the rows are not sorted by. Numbers are aligned on the right. */
-export function columnOf(name: string, kind: ValueKind, keys: ColumnKeys): GridColumn {
+/**
+ * Describes a column that the rows are not sorted by. Numbers are aligned on the right. Take the
+ * kind and the name of the type from its codec: without a name, the kind stands for it.
+ */
+export function columnOf(
+  name: string,
+  kind: ValueKind,
+  keys: ColumnKeys,
+  typeName: string = kind,
+): GridColumn {
   return {
     name,
     kind,
+    typeName,
     align: kind === "number" ? "right" : "left",
     key: keys.primary ? "pk" : keys.foreign ? "fk" : null,
     reference: keys.foreign,
@@ -34,7 +45,7 @@ export function columnOf(name: string, kind: ValueKind, keys: ColumnKeys): GridC
   }
 }
 
-/** The widest a column gets by itself. Longer values are cut. */
+/** The widest a column gets by itself. Longer values are cut, unless the user widens it. */
 export const maxColumnWidth = 28
 
 /** The empty screen columns between two columns. */
@@ -64,7 +75,7 @@ export interface PlacedColumn {
   readonly width: number
 }
 
-/** What decides which columns are on the screen. */
+/** What decides which columns are on the screen. Hidden columns are not counted. */
 export interface ColumnFit {
   /** The first column shown until now. */
   readonly left: number

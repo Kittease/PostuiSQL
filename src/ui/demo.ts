@@ -36,12 +36,11 @@ export async function openSample(app: App): Promise<void> {
   const sql = `SELECT * FROM ${quoteIdentifier(schema)}.${quoteIdentifier(name)};`
   const source = await services.data.open(connection, sql)
   const types = createTypeRegistry(connection.types)
-  const columns = source.fields.map((field) =>
-    columnOf(field.name, types.codec(field.typeOid).kind, {
-      primary: primary.includes(field.name),
-      foreign: foreign.includes(field.name),
-    }),
-  )
+  const columns = source.fields.map(({ name: field, typeOid }) => {
+    const { kind, typeName } = types.codec(typeOid)
+    const keys = { primary: primary.includes(field), foreign: foreign.includes(field) }
+    return columnOf(field, kind, keys, typeName)
+  })
   state.profile = profile
   openObject(state, { kind: "table", relation: sample }, sql)
   const { windowSize } = defaultSettings.grid
