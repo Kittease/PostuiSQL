@@ -90,6 +90,23 @@ describe("the temporary file", () => {
     assert.deepEqual(left(), [])
   })
 
+  test("is named after what the text is written in", async (t) => {
+    const names: string[] = []
+    const editor = createExternalEditor({
+      platform: process.platform,
+      env: {},
+      directory: workspace(t).directory,
+      run: async (_command, file) => {
+        names.push(basename(file))
+        return ended
+      },
+    })
+    for (const language of ["sql", "json", "text"] as const) {
+      await editor.edit("1", null, language)
+    }
+    assert.deepEqual(names, ["query.sql", "value.json", "value.txt"])
+  })
+
   test("gives back the same text when nothing is changed", async (t) => {
     for (const text of ["", "select 1;", "select 1;\n", "\n\n", "  a\n\tb  "]) {
       assert.deepEqual(await edit(t, text, (content) => content), { saved: true, text })

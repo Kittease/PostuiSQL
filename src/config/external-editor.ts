@@ -3,7 +3,7 @@ import { spawn } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { EditedText, ExternalEditor } from "../core/index.ts"
+import type { EditedText, ExternalEditor, TextLanguage } from "../core/index.ts"
 
 /** How a program ended: with a status, or stopped by a signal. */
 export type ProgramEnd = {
@@ -22,6 +22,11 @@ export interface ExternalEditorOptions {
   run?: EditorRunner
   /** Where the temporary files go: the directory of the system unless given. */
   directory?: string
+}
+
+/** The temporary file of a text. Editors tell the language by the extension. */
+function fileNameOf(language: TextLanguage): string {
+  return language === "sql" ? "query.sql" : language === "json" ? "value.json" : "value.txt"
 }
 
 /** The status of a shell that did not find the command. */
@@ -87,12 +92,16 @@ function failureOf({ status, signal }: ProgramEnd, { command, decidedBy }: Choic
 export function createExternalEditor(options: ExternalEditorOptions): ExternalEditor {
   const { run = runEditor(options.platform), directory = tmpdir() } = options
 
-  async function edit(text: string, chosen: string | null): Promise<EditedText> {
+  async function edit(
+    text: string,
+    chosen: string | null,
+    language: TextLanguage = "sql",
+  ): Promise<EditedText> {
     const choice = chooseEditor(chosen, options)
     // A folder of its own, that only the user can open: some editors write copies beside the file.
     const folder = mkdtempSync(join(directory, "postuisql-"))
     try {
-      const file = join(folder, "query.sql")
+      const file = join(folder, fileNameOf(language))
       // Editors end the last line of a file, so it has a line break that the text does not have.
       writeFileSync(file, `${text}\n`, { mode: 0o600 })
       const failure = failureOf(await run(choice.command, file), choice)

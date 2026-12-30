@@ -11,6 +11,7 @@ import type {
   FoundPassword,
   SecretService,
   SecretStatus,
+  TextLanguage,
 } from "../services.ts"
 import { Gate } from "./gate.ts"
 
@@ -69,14 +70,21 @@ export class FakeClipboard extends Gate implements Clipboard {
 export class FakeExternalEditor extends Gate implements ExternalEditor {
   /** The texts it was given, with the command of the settings. */
   readonly calls: { readonly text: string; readonly command: string | null }[] = []
+  /** The language of the last text it was given. */
+  language: TextLanguage | null = null
   /** What the user does in the editor. By default, nothing. */
   answer: (text: string, command: string | null) => EditedText | Promise<EditedText> = (text) => ({
     saved: true,
     text,
   })
 
-  async edit(text: string, command: string | null): Promise<EditedText> {
+  async edit(
+    text: string,
+    command: string | null,
+    language: TextLanguage = "sql",
+  ): Promise<EditedText> {
     this.calls.push({ text, command })
+    this.language = language
     await this.pass()
     return this.answer(text, command)
   }

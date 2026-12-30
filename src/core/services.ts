@@ -183,6 +183,9 @@ export type EditedText =
       readonly reason: string
     }
 
+/** What a text given to the external editor is written in. */
+export type TextLanguage = "sql" | "json" | "text"
+
 /** The text editor of the user, another program that takes the terminal. */
 export interface ExternalEditor {
   /**
@@ -190,8 +193,9 @@ export interface ExternalEditor {
    * terminal back before. Rejects when the text cannot be handed over, such as on a full disk.
    *
    * @param command the command line of the editor, or null to follow `$VISUAL` and `$EDITOR`.
+   * @param language what the text is, so that the editor colours it: SQL unless given.
    */
-  edit(text: string, command: string | null): Promise<EditedText>
+  edit(text: string, command: string | null, language?: TextLanguage): Promise<EditedText>
 }
 
 /** Time, so that tests decide how fast it passes. */

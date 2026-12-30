@@ -1,18 +1,20 @@
-// The text of the SQL panel in the editor of the user, such as vim or VS Code.
+// The text of the SQL panel, or of another editor, in the program of the user, such as vim or VS Code.
+import type { TextLanguage } from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import type { Action } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
+import type { Vim } from "./vim.ts"
 
 /** After the other keys of the editor. */
 export const order = 35
 
-/** Opens the text of the SQL panel in the external editor, and takes back what was saved there. */
-async function editOutside(app: App): Promise<void> {
+/** Opens the text of an editor in the external one, and takes back what was saved there. */
+async function editOutside(app: App, vim: Vim, language: TextLanguage): Promise<void> {
   const { state, services } = app
-  const { vim } = state.editor
   const before = vim.buffer.text
   await app.lendTerminal(async () => {
-    const edited = await services.externalEditor.edit(before, state.settings.editor.command)
+    const { command } = state.settings.editor
+    const edited = await services.externalEditor.edit(before, command, language)
     if (!edited.saved) {
       notify(state, edited.reason, "warning")
       return
@@ -25,28 +27,37 @@ async function editOutside(app: App): Promise<void> {
   })
 }
 
+/**
+ * Makes what `Ctrl+e` runs: it opens the text of an editor in the external one, a single time until
+ * that one is closed.
+ */
+export function outsideEditor(app: App): (vim: Vim, language: TextLanguage) => void {
+  let open = false
+  return (vim, language) => {
+    if (open) {
+      return
+    }
+    open = true
+    app.run(async () => {
+      try {
+        await editOutside(app, vim, language)
+      } finally {
+        open = false
+      }
+    })
+  }
+}
+
 /** The action that opens the external editor. */
 export function externalEditorActions(app: App): readonly Action[] {
-  let open = false
+  const open = outsideEditor(app)
   return [
     {
       id: "editor.open-external",
       description: "open the text in $EDITOR",
       hint: { label: "$EDITOR" },
       bindings: [{ context: "component:editor", keys: "ctrl+e" }],
-      run: () => {
-        if (open) {
-          return
-        }
-        open = true
-        app.run(async () => {
-          try {
-            await editOutside(app)
-          } finally {
-            open = false
-          }
-        })
-      },
+      run: () => open(app.state.editor.vim, "sql"),
     },
   ]
 }
