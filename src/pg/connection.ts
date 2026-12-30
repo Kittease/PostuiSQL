@@ -14,6 +14,7 @@ import { Authenticator } from "./auth/authenticator.ts"
 import { AuthenticationError } from "./auth/errors.ts"
 import { sendCancelRequest } from "./cancel.ts"
 import { Channel } from "./channel.ts"
+import { ServerPortal } from "./portal.ts"
 import { encodeCopyFail, encodeQuery, encodeStartup } from "./protocol/encode.ts"
 import { maxTimeoutMs, Requests } from "./requests.ts"
 import { copyRefusal, ResultCollector, toPgError } from "./results.ts"
@@ -273,7 +274,7 @@ function parameterTypes(types: readonly TypeDefinition[]): TypeRegistry {
   return registry
 }
 
-/** A session on a real server. Not there yet: portals, which reject. */
+/** A session on a real server. */
 class ServerConnection implements Connection {
   readonly target: ConnectionTarget
   readonly server: ServerInfo
@@ -322,11 +323,17 @@ class ServerConnection implements Connection {
   }
 
   async openPortal(
-    _sql: string,
-    _params: readonly Value[],
-    _options?: RequestOptions,
+    sql: string,
+    params: readonly Value[],
+    options: RequestOptions = {},
   ): Promise<Portal> {
-    throw new RefusedError("Reading rows in pages is not supported yet.")
+    this.#channel.checkOpen()
+    const types = this.#parameterTypes
+    const portal = new ServerPortal(this.#channel, this.#requests, sql, params, types)
+    const endTurn = await this.#turns.take(options.signal)
+    void portal.released.then(endTurn)
+    await portal.open(options)
+    return portal
   }
 
   async cancel(): Promise<void> {

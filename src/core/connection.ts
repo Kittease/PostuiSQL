@@ -65,12 +65,20 @@ export interface PortalPage {
   readonly done: boolean
 }
 
-/** A running statement whose rows are read a page at a time. */
+/**
+ * A running statement whose rows are read a page at a time.
+ *
+ * Its error rejects the call that meets it, after which the portal is closed. Outside of a
+ * transaction block, the statement is only committed when the portal is done or closed.
+ */
 export interface Portal {
   readonly fields: readonly Field[]
   /** Reads at most `limit` rows. Once the portal is done, returns no rows. */
   fetch(limit: number, options?: RequestOptions): Promise<PortalPage>
-  /** Drops the rows not read yet. Does nothing on a portal that is done. */
+  /**
+   * Drops the rows not read yet, and cancels the page that is being read. Does nothing on a portal
+   * that is done. Rejects when the statement failed since the last page: what it wrote is undone.
+   */
   close(): Promise<void>
 }
 
@@ -109,7 +117,11 @@ export interface Connection {
    * or when values are missing or left over.
    */
   execute(sql: string, params: readonly Value[], options?: RequestOptions): Promise<ResultSet>
-  /** Starts one statement and leaves its rows on the server, to be read in pages. */
+  /**
+   * Starts one statement and leaves its rows on the server, to be read in pages. A statement that
+   * returns no rows runs at once, and its portal is done. Another one may only run with the first
+   * page.
+   */
   openPortal(sql: string, params: readonly Value[], options?: RequestOptions): Promise<Portal>
   /**
    * Cancels the statement that is running; its call rejects with an error `isCancelled` accepts.

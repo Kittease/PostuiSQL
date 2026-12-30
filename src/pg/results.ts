@@ -50,6 +50,18 @@ export class ResultCollector {
     this.#error ??= error
   }
 
+  /**
+   * Gives the rows received since the last call, for a request with one statement. Nothing of
+   * them is kept, nor of the notices that came with them.
+   */
+  takeRows(): readonly Row[] {
+    const rows = this.#results[0]?.rows ?? this.#rows
+    this.#results.length = 0
+    this.#rows = []
+    this.#notices = []
+    return rows
+  }
+
   /** Returns one result for each statement, or throws the first error. */
   finish(): readonly ResultSet[] {
     if (this.#beforeCopy !== null) {

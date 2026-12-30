@@ -523,6 +523,64 @@ describe("cancelling a statement", () => {
   })
 })
 
+describe("a portal", () => {
+  /** The answers to Parse, Bind and Describe, for one column. */
+  const opened = Buffer.concat([
+    serverMessage("1", ""),
+    serverMessage("2", ""),
+    serverMessage("T", `\0\x01n\0${"\0".repeat(18)}`),
+  ])
+  const suspended = Buffer.concat([serverMessage("D", "\0\x01\0\0\0\x015"), serverMessage("s", "")])
+  const ended = Buffer.concat([ready, serverMessage("3", ""), ready])
+  const answer = Buffer.concat([serverMessage("C", "SELECT 0\0"), ready])
+
+  test("an error that comes between two pages does not shift the next answers", async () => {
+    // The server fails while it waits, says it is ready, then refuses the page asked meanwhile.
+    const failure = Buffer.concat([
+      serverError("ERROR", "57014", "statement timeout"),
+      ready,
+      serverError("ERROR", "34000", "portal does not exist"),
+    ])
+    const port = await script(welcome, ready, opened, suspended, failure, ended, answer)
+    const connection = await connect(target(port), null)
+    const portal = await connection.openPortal("select n", [])
+    assert.deepEqual(await portal.fetch(1), { rows: [["5"]], done: false })
+    await assert.rejects(portal.fetch(1), isCancelled)
+    assert.equal((await connection.query("select 1"))[0]?.command, "SELECT 0")
+    await connection.close()
+  })
+
+  test("a page that cannot be cancelled gives up, and the next call waits for its end", async () => {
+    let suspend = () => {}
+    const port = await listen((socket) => {
+      const left = [welcome, ready, opened, null, ended, answer]
+      socket.on("data", () => {
+        const reply = left.shift() ?? null
+        if (reply === null) {
+          suspend = () => socket.write(suspended)
+        } else {
+          socket.write(reply)
+        }
+      })
+    })
+    const connection = await connect(target(port), null)
+    const portal = await connection.openPortal("select n", [])
+    // This server gave no key.
+    await assert.rejects(portal.fetch(1, { timeoutMs: 20 }), RefusedError)
+    let answered = false
+    const next = connection.query("select 1").then(([result]) => {
+      answered = true
+      return result?.command
+    })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    assert.equal(answered, false)
+    suspend()
+    assert.equal(await next, "SELECT 0")
+    await portal.close()
+    await connection.close()
+  })
+})
+
 test("versions are numbered as the server does", () => {
   for (const [version, number] of [
     ["18.1", 180001],
