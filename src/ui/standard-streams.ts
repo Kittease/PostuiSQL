@@ -5,10 +5,38 @@
 import { writeSync } from "node:fs"
 import type { TerminalInput, TerminalOutput } from "tui"
 
+const controlH = 0x08
+const escapeByte = 0x1b
+const erase = 0x7f
+
+/**
+ * The bytes of a key, with the one of Backspace in place of the one of Ctrl+H. The console of
+ * Windows sends the second for both keys, and so do some terminals. The rest of a paste, which can
+ * have any byte, stays as it is.
+ */
+export function backspaceIn(chunk: Uint8Array): Uint8Array {
+  const start = chunk[0] === escapeByte ? 1 : 0
+  const keys = chunk.subarray(start)
+  if (keys.length === 0 || keys.some((byte) => byte !== controlH)) {
+    return chunk
+  }
+  const changed = new Uint8Array(chunk.length).fill(erase)
+  if (start === 1) {
+    changed[0] = escapeByte
+  }
+  return changed
+}
+
 /** The keyboard: `process.stdin`, with one listener however many times an app starts. */
 export class StandardInput implements TerminalInput {
+  readonly #typing: () => boolean
   #listener: ((chunk: Uint8Array) => void) | null = null
   #watched = false
+
+  /** @param typing whether a text takes the keys: Ctrl+H is then Backspace, as in a shell. */
+  constructor(typing: () => boolean) {
+    this.#typing = typing
+  }
 
   get isTTY(): boolean {
     return process.stdin.isTTY === true
@@ -22,7 +50,9 @@ export class StandardInput implements TerminalInput {
     this.#listener = listener
     if (!this.#watched) {
       this.#watched = true
-      process.stdin.on("data", (chunk: Buffer) => this.#listener?.(chunk))
+      process.stdin.on("data", (chunk: Buffer) => {
+        this.#listener?.(this.#typing() ? backspaceIn(chunk) : chunk)
+      })
     }
   }
 

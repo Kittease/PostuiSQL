@@ -2,8 +2,13 @@
 // docs/terminals.md says how the bytes of each terminal were found.
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { fakeTerminal } from "../../test/helpers/fake-terminal.ts"
 import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
 import { focusPanel } from "./actions.ts"
+import { terminalOptions } from "./app.ts"
+import { prompt } from "./components/dialog.ts"
+import { StandardInput } from "./standard-streams.ts"
+import { openTerminal } from "./terminal.ts"
 
 /** The bytes of the keys, in the three forms that terminals use. */
 const forms = {
@@ -95,5 +100,64 @@ describe("keys for a terminal that keeps the usual ones, or does not tell them a
     ui.terminal.input("\x0e")
     assert.match(ui.screen(), /SELECT/)
     assert.equal(ui.app.state.editor.vim.buffer.text, text)
+  })
+})
+
+/** The app in a terminal that sends what it is told to through stdin. */
+async function openOnStdin(t: { after: (work: () => void) => void }) {
+  const ui = openUiTest()
+  await ui.settle()
+  const input = new StandardInput(ui.app.typing)
+  input.setRawMode = () => {}
+  input.resume = () => {}
+  Object.defineProperty(input, "isTTY", { value: true })
+  const { output } = fakeTerminal()
+  output.columns = 80
+  output.rows = 24
+  const session = openTerminal(terminalOptions(ui.app, input, output, true))
+  t.after(() => {
+    session.stop()
+    process.stdin.removeAllListeners("data")
+    process.stdin.pause()
+  })
+  const send = async (bytes: string) => {
+    // What the test changed is on the screen before the key: a dialog takes its keys once drawn.
+    session.redraw()
+    await new Promise((resolve) => setImmediate(resolve))
+    process.stdin.emit("data", Buffer.from(bytes))
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  return { ui, send }
+}
+
+describe("a terminal that sends the byte of Ctrl+H for Backspace, as the console of Windows", () => {
+  test("erases in the command line, in the editor and in a dialog", async (t) => {
+    const { ui, send } = await openOnStdin(t)
+    await send(":")
+    await send("helpp")
+    await send("\b")
+    assert.equal(ui.app.state.commandLine.typed?.text, "help")
+    await send("\x15")
+    await send("\b")
+    assert.equal(ui.app.state.commandLine.typed, null)
+
+    ui.update((state) => focusPanel(state, "sql"))
+    await send("i")
+    await send("ab")
+    await send("\b")
+    assert.equal(ui.app.state.editor.vim.buffer.text, "a")
+
+    const answer = prompt(ui.app, { title: "Name" })
+    await send("xyz")
+    await send("\b\b")
+    await send("\r")
+    assert.equal(await answer, "x")
+  })
+
+  test("still moves to the panel on the left where nothing is typed", async (t) => {
+    const { ui, send } = await openOnStdin(t)
+    ui.update((state) => focusPanel(state, "sql"))
+    await send("\b")
+    assert.equal(ui.app.state.focus, "profiles")
   })
 })

@@ -21,7 +21,7 @@ import type { Area } from "./draw.ts"
 import { editorOptions } from "./editor/editor.actions.ts"
 import { featureInFront, focusOf, isTypingCommand, modeOf } from "./focus.ts"
 import { hintLine } from "./hints.ts"
-import { type Context, createKeymap } from "./keymap/keymap.ts"
+import { type Context, createKeymap, isTyping } from "./keymap/keymap.ts"
 import { typedText } from "./keymap/keys.ts"
 import { applyKeyOverrides } from "./keymap/remap.ts"
 import { drawPanelFrame, drawTooSmall, type Layout, layoutOf } from "./layout.ts"
@@ -52,6 +52,8 @@ export interface AppShell extends App {
   view: (frame: Frame) => void
   /** Takes the keys no component took. Returns whether the key did something. */
   keys: (key: Key) => boolean
+  /** Whether the next key is typed in a text. */
+  typing: () => boolean
   /** Connects the app to its screen and loads what the panels show. */
   start: (host: Host) => void
   /** Disconnects the app from its screen: work that ends later no longer draws. */
@@ -332,6 +334,7 @@ export function createApp(
       }
       return key.mouse === undefined ? takeKey(key) : pointer.take(key.mouse)
     },
+    typing: () => isTyping(modeOf(state, panels, features)),
     start: (connected) => {
       host = connected
       for (const panel of panels) {
@@ -414,7 +417,7 @@ export async function runUi(services: Services, options: UiOptions): Promise<voi
     await note(problem.message)
   }
   const terminal = openTerminal(
-    terminalOptions(app, new StandardInput(), new StandardOutput(), color),
+    terminalOptions(app, new StandardInput(app.typing), new StandardOutput(), color),
   )
   app.start(terminal)
   if (open !== undefined) {
