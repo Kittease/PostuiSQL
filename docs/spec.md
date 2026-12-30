@@ -76,7 +76,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
 | Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:ls` `:bd` `:new` `:theme <name>` `:set <key> <value>` `:copy <fmt>` `:help` |
 
-`gg=G` formats the whole query. The editor gutter shows the absolute number on the cursor line and relative numbers elsewhere.
+`gg=G` and `:format` format the whole text. `=` with a motion or a selection formats those lines, and `==` the whole statement under the cursor, or the statements of several lines with a count. The cursor goes to the first formatted line, and one `u` undoes it all. The editor gutter shows the absolute number on the cursor line and relative numbers elsewhere.
 
 ## Files
 
