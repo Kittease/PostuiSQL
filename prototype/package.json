@@ -1,0 +1,12 @@
+{
+  "name": "postuisql-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node app.ts",
+    "snap": "node snap.ts"
+  },
+  "dependencies": {
+    "tui": "^0.5.3"
+  }
+}
