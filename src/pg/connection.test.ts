@@ -11,11 +11,18 @@ import {
   serverError,
   serverMessage,
   welcome,
+  welcomeWithKey,
 } from "../../test/helpers/servers.ts"
 import type { ConnectionTarget } from "../core/connection.ts"
-import { ConnectionError, type ConnectionProblem, isCancelled, PgError } from "../core/errors.ts"
+import {
+  ConnectionError,
+  type ConnectionProblem,
+  isCancelled,
+  PgError,
+  RefusedError,
+} from "../core/errors.ts"
 import { connect, parseVersion } from "./connection.ts"
-import { encodeSslRequest } from "./protocol/encode.ts"
+import { encodeCancelRequest, encodeSslRequest } from "./protocol/encode.ts"
 
 const password = "s3cret-é"
 
@@ -390,6 +397,129 @@ describe("an open connection", () => {
     await connection.close()
     await running
     assert.ok(Date.now() - started < 5000)
+  })
+})
+
+describe("cancelling a statement", () => {
+  const cancelRequest = encodeCancelRequest(7, Buffer.from("KEY!"))
+  const cancelled = Buffer.concat([serverError("ERROR", "57014", "canceling statement"), ready])
+
+  /** Lets a call that was just made take its turn. */
+  const sent = () => new Promise(setImmediate)
+
+  /**
+   * A server that never ends a statement by itself. `onCancel` gets the sockets that ask to cancel,
+   * with a function that ends the statement.
+   */
+  function stubborn(onCancel: (socket: Socket, stop: () => void) => void): Promise<number> {
+    let stop = () => {}
+    return listen((socket) => {
+      socket.once("data", (chunk: Buffer) => {
+        if (chunk.equals(cancelRequest)) {
+          onCancel(socket, stop)
+          return
+        }
+        stop = () => socket.write(cancelled)
+        socket.write(welcomeWithKey)
+        socket.once("data", () => socket.write(ready))
+      })
+    })
+  }
+
+  test("asks again when the server ignored it", async () => {
+    let requests = 0
+    const port = await stubborn((socket, stop) => {
+      requests++
+      if (requests === 3) {
+        stop()
+      }
+      socket.destroy()
+    })
+    const connection = await connect(target(port), null)
+    const running = assert.rejects(connection.query("select 1"), isCancelled)
+    await sent()
+    await connection.cancel()
+    await running
+    assert.equal(requests, 3)
+    await connection.close()
+  })
+
+  test("the next statement waits until the cancellation is delivered", async () => {
+    let deliver = () => {}
+    const port = await stubborn((socket, stop) => {
+      deliver = () => socket.destroy()
+      stop()
+    })
+    const connection = await connect(target(port), null)
+    const abort = new AbortController()
+    const running = connection.query("select 1", { signal: abort.signal })
+    const next = connection.query("select 2", { timeoutMs: 1 })
+    let nextEnded = false
+    const nextCancelled = assert.rejects(next, isCancelled).then(() => {
+      nextEnded = true
+    })
+    await sent()
+    abort.abort()
+    await assert.rejects(running, isCancelled)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    assert.equal(nextEnded, false)
+    deliver()
+    await nextCancelled
+    deliver()
+    await connection.close()
+  })
+
+  test("says when the server cannot be asked, and the statement goes on", async () => {
+    let connections = 0
+    let finish = () => {}
+    // Like a server that lets no other connection in: the second one gets no encryption.
+    const plain = await listen((socket) => {
+      socket.once("data", () => {
+        socket.write(welcomeWithKey)
+        socket.once("data", () => {
+          socket.write(ready)
+          finish = () => socket.write(Buffer.concat([serverMessage("C", "SELECT 0\0"), ready]))
+        })
+      })
+    })
+    const encryptedPort = await listenWithTls(plain)
+    const port = await listen((socket) => {
+      connections++
+      if (connections > 1) {
+        socket.once("data", () => socket.write("N"))
+        return
+      }
+      const upstream = dial(encryptedPort, "127.0.0.1")
+      upstream.on("error", () => {})
+      upstream.pipe(socket)
+      socket.pipe(upstream)
+    })
+    const connection = await connect(target(port, { sslMode: "prefer" }), null)
+    assert.equal(connection.server.encrypted, true)
+    const abort = new AbortController()
+    const running = connection.query("select 1", { signal: abort.signal })
+    const next = connection.query("select 2")
+    const refused = failsWith("tls", /could not be cancelled and may still be running\. The server/)
+    await sent()
+    await assert.rejects(connection.cancel(), refused)
+    await assert.rejects(connection.cancel(), refused)
+    abort.abort()
+    await assert.rejects(running, refused)
+    assert.equal(connection.closed, false)
+    finish()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    finish()
+    assert.equal((await next)[0]?.command, "SELECT 0")
+    await connection.close()
+  })
+
+  test("a server without a key cannot cancel", async () => {
+    const connection = await connect(target(await script(welcome, ready)), null)
+    const running = assert.rejects(connection.query("select 1", { timeoutMs: 1 }), RefusedError)
+    await running
+    await assert.rejects(connection.cancel(), RefusedError)
+    await connection.close()
+    await connection.cancel()
   })
 })
 

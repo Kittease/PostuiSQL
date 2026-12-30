@@ -56,11 +56,6 @@ export class Channel {
     return this.#backendKey
   }
 
-  /** Whether a request is waiting for its answer. */
-  get busy(): boolean {
-    return this.#exchange !== null
-  }
-
   /** Whether the connection is gone, for any reason. */
   get ended(): boolean {
     return this.#problem !== null

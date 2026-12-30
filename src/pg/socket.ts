@@ -15,6 +15,37 @@ export interface OpenSocket {
   readonly encrypted: boolean
 }
 
+/** The sockets opened for one purpose. Once destroyed, it lets no other one live. */
+export class SocketList {
+  /** Functions, since scriptc has no typed array of sockets. */
+  #destroyers: (() => void)[] = []
+  #destroyed = false
+
+  get destroyed(): boolean {
+    return this.#destroyed
+  }
+
+  add(socket: net.Socket): void {
+    this.#destroyers.push(() => socket.destroy())
+    if (this.#destroyed) {
+      this.clear()
+    }
+  }
+
+  /** Destroys the sockets opened so far, before another try. */
+  clear(): void {
+    for (const destroy of this.#destroyers) {
+      destroy()
+    }
+    this.#destroyers = []
+  }
+
+  destroy(): void {
+    this.#destroyed = true
+    this.clear()
+  }
+}
+
 /** Whether the host is the directory of a Unix socket, which stays on this machine. */
 export function isLocalSocket(target: ConnectionTarget): boolean {
   return target.host.startsWith("/")

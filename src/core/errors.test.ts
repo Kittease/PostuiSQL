@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { ConnectionError, cancelledError, isCancelled, PgError } from "./index.ts"
+import { ConnectionError, cancelledError, isCancelled, PgError, timedOutError } from "./index.ts"
 
 test("PgError keeps the fields of the server and sets the others to null", () => {
   const error = new PgError({
@@ -22,6 +22,8 @@ test("PgError keeps the fields of the server and sets the others to null", () =>
 
 test("isCancelled accepts only the error of a cancelled statement", () => {
   assert.equal(isCancelled(cancelledError()), true)
+  assert.equal(isCancelled(timedOutError(200)), true)
+  assert.match(timedOutError(200).message, /time limit of 200 ms/)
   assert.equal(isCancelled(new PgError({ severity: "ERROR", code: "42601", message: "no" })), false)
   assert.equal(isCancelled(new ConnectionError("lost", "The server closed the connection.")), false)
   assert.equal(isCancelled(null), false)

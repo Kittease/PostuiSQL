@@ -1,4 +1,3 @@
-import type { Socket } from "node:net"
 import type {
   Connection,
   ConnectionTarget,
@@ -13,19 +12,19 @@ import type { ResultSet, Value } from "../core/result.ts"
 import type { TypeDefinition } from "../core/type-definition.ts"
 import { Authenticator } from "./auth/authenticator.ts"
 import { AuthenticationError } from "./auth/errors.ts"
+import { sendCancelRequest } from "./cancel.ts"
 import { Channel } from "./channel.ts"
 import { encodeCopyFail, encodeQuery, encodeStartup } from "./protocol/encode.ts"
+import { maxTimeoutMs, Requests } from "./requests.ts"
 import { copyRefusal, ResultCollector, toPgError } from "./results.ts"
 import { Secret } from "./secret.ts"
 import { type SessionSetup, setUpSession } from "./session.ts"
-import { isLocalSocket, openSocket, timeoutError } from "./socket.ts"
+import { isLocalSocket, openSocket, SocketList, timeoutError } from "./socket.ts"
 import { executeStatement } from "./statement.ts"
 import { Turns } from "./turns.ts"
 import { createTypeRegistry, type TypeRegistry } from "./types/index.ts"
 
 const defaultTimeoutMs = 10_000
-/** A longer delay would overflow the timer, which then fires at once. */
-const maxTimeoutMs = 2 ** 31 - 1
 
 /** Options of `connect`. */
 export interface ConnectOptions extends RequestOptions {
@@ -75,37 +74,6 @@ export async function connect(
     throw error
   } finally {
     cleanUp()
-  }
-}
-
-/** The sockets opened by one call to `connect`. Once destroyed, it lets no other one live. */
-class SocketList {
-  /** Functions, since scriptc has no typed array of sockets. */
-  #destroyers: (() => void)[] = []
-  #destroyed = false
-
-  get destroyed(): boolean {
-    return this.#destroyed
-  }
-
-  add(socket: Socket): void {
-    this.#destroyers.push(() => socket.destroy())
-    if (this.#destroyed) {
-      this.clear()
-    }
-  }
-
-  /** Destroys the sockets opened so far, before another try. */
-  clear(): void {
-    for (const destroy of this.#destroyers) {
-      destroy()
-    }
-    this.#destroyers = []
-  }
-
-  destroy(): void {
-    this.#destroyed = true
-    this.clear()
   }
 }
 
@@ -291,12 +259,7 @@ function parameterTypes(types: readonly TypeDefinition[]): TypeRegistry {
   return registry
 }
 
-/**
- * A session on a real server.
- *
- * Not there yet: portals, which reject, and cancelling a statement that was sent (`cancel`,
- * `signal`, `timeoutMs`). A signal does cancel a statement that waits for its turn.
- */
+/** A session on a real server. Not there yet: portals, which reject. */
 class ServerConnection implements Connection {
   readonly target: ConnectionTarget
   readonly server: ServerInfo
@@ -305,6 +268,7 @@ class ServerConnection implements Connection {
   readonly #channel: Channel
   readonly #parameterTypes: TypeRegistry
   readonly #turns = new Turns()
+  readonly #requests = new Requests(() => this.#sendCancel())
 
   constructor(
     channel: Channel,
@@ -330,7 +294,7 @@ class ServerConnection implements Connection {
   }
 
   async query(sql: string, options: RequestOptions = {}): Promise<readonly ResultSet[]> {
-    return this.#inTurn(options.signal, () => runQuery(this.#channel, sql))
+    return this.#inTurn(options, () => runQuery(this.#channel, sql))
   }
 
   async execute(
@@ -338,7 +302,7 @@ class ServerConnection implements Connection {
     params: readonly Value[],
     options: RequestOptions = {},
   ): Promise<ResultSet> {
-    return this.#inTurn(options.signal, () =>
+    return this.#inTurn(options, () =>
       executeStatement(this.#channel, sql, params, this.#parameterTypes),
     )
   }
@@ -352,24 +316,29 @@ class ServerConnection implements Connection {
   }
 
   async cancel(): Promise<void> {
-    if (!this.#channel.busy) {
-      return
-    }
-    throw new RefusedError("Cancelling a statement is not supported yet.")
+    await this.#requests.cancel()
   }
 
   async close(): Promise<void> {
     await this.#channel.close()
   }
 
-  /** Does `work` once the calls made before are over. */
-  async #inTurn<T>(signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
+  /** Does `work` once the calls made before are over, within the limits of `options`. */
+  async #inTurn<T>(options: RequestOptions, work: () => Promise<T>): Promise<T> {
     this.#channel.checkOpen()
-    const endTurn = await this.#turns.take(signal)
-    try {
-      return await work()
-    } finally {
-      endTurn()
+    const endTurn = await this.#turns.take(options.signal)
+    const { outcome, settled } = this.#requests.start(options, work)
+    void settled.then(endTurn)
+    return outcome
+  }
+
+  async #sendCancel(): Promise<void> {
+    const key = this.#channel.backendKey
+    if (key === null) {
+      throw new RefusedError(
+        "This server does not let a statement be cancelled. Wait for its end, or close the connection.",
+      )
     }
+    await sendCancelRequest(this.target, this.server.encrypted, key)
   }
 }

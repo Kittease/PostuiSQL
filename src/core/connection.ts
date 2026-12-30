@@ -48,7 +48,10 @@ export type TransactionState = "idle" | "in-transaction" | "failed"
 export interface RequestOptions {
   /** Aborting it cancels this request only, even if it still waits for its turn. */
   readonly signal?: AbortSignal
-  /** Cancels the request when it runs for longer than this. */
+  /**
+   * Cancels the request when it runs for longer than this, the wait for its turn not included.
+   * There is no limit without it or with 0.
+   */
   readonly timeoutMs?: number
 }
 
@@ -110,7 +113,8 @@ export interface Connection {
   openPortal(sql: string, params: readonly Value[], options?: RequestOptions): Promise<Portal>
   /**
    * Cancels the statement that is running; its call rejects with an error `isCancelled` accepts.
-   * Does nothing when none is running.
+   * Does nothing when none is running. Resolves once the statement is over, and rejects when the
+   * server cannot be asked: the statement then goes on.
    */
   cancel(): Promise<void>
   /** Closes the connection. Statements not finished reject. Safe to call twice. */

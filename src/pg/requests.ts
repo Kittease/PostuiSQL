@@ -1,0 +1,162 @@
+import type { RequestOptions } from "../core/connection.ts"
+import { cancelledError, isCancelled, timedOutError } from "../core/errors.ts"
+
+/** A longer delay would overflow the timer, which then fires at once. */
+export const maxTimeoutMs = 2 ** 31 - 1
+
+/** How long the server has to stop before it is asked again, at first and at most. */
+const firstRetryMs = 250
+const maxRetryMs = 4000
+
+/** A request that was started. */
+export interface StartedRequest<T> {
+  /**
+   * What the request gives. It rejects as cancelled when the server stopped it, and with the
+   * reason when the server could not be asked to: the request then still runs.
+   */
+  readonly outcome: Promise<T>
+  /** Settles when another request can be sent. A cancellation on its way would stop that one. */
+  readonly settled: Promise<void>
+}
+
+/** Keeps track of the request a connection is running, to stop it before its end. */
+export class Requests {
+  readonly #sendCancel: () => Promise<void>
+  #running: Stopper | null = null
+
+  /** @param sendCancel asks the server once to stop what the connection is doing. */
+  constructor(sendCancel: () => Promise<void>) {
+    this.#sendCancel = sendCancel
+  }
+
+  /**
+   * Does `work`, one request to the server, and stops it when the signal or the time limit of
+   * `options` says so. The previous request must be settled.
+   */
+  start<T>(options: RequestOptions, work: () => Promise<T>): StartedRequest<T> {
+    if (options.signal?.aborted) {
+      return { outcome: Promise.reject(cancelledError()), settled: Promise.resolve() }
+    }
+    const stopper = new Stopper(this.#sendCancel)
+    this.#running = stopper
+    const result = work()
+    const finish = async () => {
+      await stopper.finish()
+      this.#running = null
+    }
+    return { outcome: limit(result, stopper, options), settled: result.then(finish, finish) }
+  }
+
+  /**
+   * Stops the request that is running, if any. Resolves once it is over, and rejects when the
+   * server cannot be asked.
+   */
+  async cancel(): Promise<void> {
+    await this.#running?.stop()
+  }
+}
+
+/** Follows `result`, and stops the request when `options` says so. */
+function limit<T>(result: Promise<T>, stopper: Stopper, options: RequestOptions): Promise<T> {
+  const { signal, timeoutMs = 0 } = options
+  return new Promise<T>((resolve, reject) => {
+    let timedOut = false
+    const stop = () => {
+      stopper.stop().catch(reject)
+    }
+    const expire = () => {
+      timedOut = !stopper.stopping
+      stop()
+    }
+    const timer = timeoutMs > 0 ? setTimeout(expire, Math.min(timeoutMs, maxTimeoutMs)) : undefined
+    signal?.addEventListener("abort", stop)
+    const cleanUp = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener("abort", stop)
+    }
+    result.then(
+      (value) => {
+        cleanUp()
+        resolve(value)
+      },
+      (error: unknown) => {
+        cleanUp()
+        reject(timedOut && isCancelled(error) ? timedOutError(timeoutMs) : error)
+      },
+    )
+  })
+}
+
+/** Asks the server to stop one request until it is over. */
+class Stopper {
+  readonly #sendCancel: () => Promise<void>
+  #over = false
+  #stopping: Promise<void> | null = null
+  /** Ends the wait before the next try. */
+  #wake = () => {}
+
+  constructor(sendCancel: () => Promise<void>) {
+    this.#sendCancel = sendCancel
+  }
+
+  get stopping(): boolean {
+    return this.#stopping !== null
+  }
+
+  /** Resolves once the request is over. Rejects when the server cannot be asked. */
+  stop(): Promise<void> {
+    this.#stopping ??= this.#askUntilOver()
+    return this.#stopping
+  }
+
+  /** Says that the request is over, and waits for the cancellation on its way. */
+  async finish(): Promise<void> {
+    this.#over = true
+    this.#wake()
+    const stopping = this.#stopping
+    if (stopping === null) {
+      return
+    }
+    try {
+      await stopping
+    } catch {
+      // Whoever asked to stop was told.
+    }
+  }
+
+  /**
+   * Asking once is not enough: the server ignores it between two messages of a request, while it
+   * waits for the second one.
+   */
+  async #askUntilOver(): Promise<void> {
+    let delay = firstRetryMs
+    while (!this.#over) {
+      try {
+        await this.#sendCancel()
+      } catch (error) {
+        if (this.#over) {
+          return
+        }
+        // The next call tries again.
+        this.#stopping = null
+        throw error
+      }
+      await this.#overWithin(delay)
+      delay = Math.min(delay * 2, maxRetryMs)
+    }
+  }
+
+  #overWithin(delay: number): Promise<void> {
+    return new Promise((resolve) => {
+      if (this.#over) {
+        resolve()
+        return
+      }
+      const timer = setTimeout(resolve, delay)
+      this.#wake = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+    })
+  }
+}

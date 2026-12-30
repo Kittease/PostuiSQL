@@ -89,5 +89,12 @@ export const welcome: Buffer = Buffer.concat([
   serverMessage("Z", "I"),
 ])
 
+/** The same, from a server that lets statements be cancelled with the key `KEY!` of process 7. */
+export const welcomeWithKey: Buffer = Buffer.concat([
+  serverMessage("R", "\0\0\0\0"),
+  serverMessage("K", "\0\0\0\x07KEY!"),
+  serverMessage("Z", "I"),
+])
+
 /** The end of a request without a result. It also answers what we send once the login is done. */
 export const ready: Buffer = serverMessage("Z", "I")

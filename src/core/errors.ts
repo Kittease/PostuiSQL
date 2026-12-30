@@ -115,6 +115,15 @@ export function cancelledError(): PgError {
   })
 }
 
+/** The error for work that ran longer than the time limit its caller gave. */
+export function timedOutError(timeoutMs: number): PgError {
+  return new PgError({
+    severity: "ERROR",
+    code: canceled,
+    message: `canceling statement due to the time limit of ${timeoutMs} ms`,
+  })
+}
+
 /** Tells whether an error means the work was cancelled or timed out, here or on the server. */
 export function isCancelled(error: unknown): boolean {
   return error instanceof PgError && error.code === canceled
