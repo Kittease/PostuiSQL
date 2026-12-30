@@ -214,9 +214,10 @@ describe("the bytes that a program receives from the console of Windows", { skip
     }
   }
 
-  // The runtime alone is there to compare: it says what our own reading brings, and proves nothing.
+  // The runtime alone is there to compare, and its result is only printed: once it reads every key,
+  // `src/ui/windows-console.ts` is not needed any more. One form is enough for it.
   for (const reader of ["console", "runtime"] as const) {
-    for (const { form, title } of forms) {
+    for (const { form, title } of reader === "console" ? forms : forms.slice(0, 1)) {
       test(`${reader}: ${title}`, { timeout: 300_000 }, async () => {
         build()
         const file = join(home, `${reader}-${form}.log`)
@@ -226,7 +227,7 @@ describe("the bytes that a program receives from the console of Windows", { skip
           env: environment(),
         })
         try {
-          const failures = await readBytes(program, form, file)
+          const failures = await readBytes(program, form, file, reader === "console" ? 5000 : 500)
           if (reader === "console") {
             assert.deepEqual(failures, [])
             assert.equal(await program.ended, 0)
@@ -242,11 +243,16 @@ describe("the bytes that a program receives from the console of Windows", { skip
 const pause = (milliseconds: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
 
-/** Sends every key, and gives those whose bytes were not the expected ones. */
+/**
+ * Sends every key, and gives those whose bytes were not the expected ones.
+ *
+ * @param patience how many milliseconds something has to arrive.
+ */
 async function readBytes(
   program: ConsoleProgram,
   form: "windows" | "plain",
   file: string,
+  patience: number,
 ): Promise<string[]> {
   const failures: string[] = []
   const noted = () => (existsSync(file) ? readFileSync(file, "utf8").split("\n") : [])
@@ -270,23 +276,31 @@ async function readBytes(
     }
   }
 
+  /** A read that waits for a key stops the program, and with it the lines that count time. */
+  const checkTime = async (when: string) => {
+    const before = ticks()
+    await until(() => ticks() >= before + 4, 5000)
+    check(`time passes ${when}`, ticks() >= before + 4, `${ticks() - before} ticks`)
+  }
+
   assert.ok(await until(() => noted().length > 1, 60_000), "The program did not start.")
   console.log(noted()[0])
   for (const [name, sent, expected] of bytes) {
     const before = received().length
     const news = () => received().slice(before).trim()
     program.type(sent[form])
-    await until(() => news().length >= expected.length, 3000)
+    await until(() => news().length >= expected.length, patience)
     // What comes in excess comes at once.
     await pause(100)
     check(name, news() === expected, `expected ${expected}, received ${news()}`)
+    if (name === "Up") {
+      await checkTime("after an arrow")
+    }
   }
 
-  const before = ticks()
-  await until(() => ticks() >= before + 4, 5000)
-  check("time passes without a key", ticks() >= before + 4, `${ticks() - before} ticks`)
+  await checkTime("after a paste")
   program.resize(90, 30)
-  await until(() => noted().includes("size 90x30"), 5000)
+  await until(() => noted().includes("size 90x30"), patience)
   const sizes = noted().filter((line) => line.startsWith("size "))
   check("a change of size", sizes.includes("size 90x30"), sizes.join(", "))
   program.type(keys.q[form])
