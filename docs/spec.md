@@ -69,7 +69,6 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Lists | `j k` with counts · `gg` `G` · `Ctrl+d/u` · `/` `n` `N` · `Enter` or `l` open or unfold · `h` fold |
 | Search in a list or in the loaded rows | text · `Enter` stay on the match · `Esc` or `Ctrl+c` go back and forget the search · `Ctrl+w` / `Ctrl+u` erase a word / everything |
 | Grid | `h j k l` with counts · `gg` `G` `0` `$` · `Ctrl+d/u/f/b` · `Space` select · `V` visual rows · `i` or `Enter` edit · `o` new row · `dd` delete · `y` `yy` copy · `p` paste rows as inserts · `u` / `Ctrl+r` undo / redo the queue · `s` sort · `f` filter by value · `F` filter builder · `X` clear filters · `/` find in loaded rows, `n` `N` next and previous match, `Esc` clear the highlights, or else dismiss a message · `gd` follow foreign key · `gr` referencing rows · `Ctrl+o` / `Ctrl+i` jump back / forward · `K` cell detail · `<` `>` column width, `z=` reset them · `zc` `zo` hide / show columns · `R` re-run |
-| Search in a list | text · `Enter` stay on the match · `Esc` or `Ctrl+c` go back and forget the search · `Ctrl+w` / `Ctrl+u` erase a word / everything |
 | Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
 | Editor, insert | text · `Ctrl+n/p` and `Tab` for autocomplete · `Ctrl+Space` force it · `Esc` |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
@@ -331,7 +330,7 @@ Rules that keep parallel work from colliding:
   - `state.sources` says which tables the rows of `state.grid` come from. Whoever sets the grid sets both, and gives the grid `queueGutter(queue, sources)`.
   - Quitting while changes are queued asks to review and apply them, to discard them, or to stay.
   - Columns are as wide as the widest content seen, up to 28, and do not shrink while scrolling. `<` and `>` choose another width, from 2 to 160 and never more than the panel; `z=` goes back to the width of what is in view.
-  - `zc` hides a column, but not the last one shown. `zo` lists every column with its type: picking one goes to it, and shows it if it was hidden. The border of the panel counts the hidden columns.
+  - `zc` hides a column, but not the last one shown. `zo` lists every column with its type: picking one goes to it, and shows it if it was hidden. `/` does not look in hidden columns. The border of the panel counts the hidden columns.
   - `Grid.column` is always an index in `Grid.columns`, hidden ones included. Move with `moveColumns` and `goToColumn`, which skip them.
   - The widths and the hidden columns are in `Grid.choices`, by the name of the columns. They belong to a buffer: what replaces the grid of a buffer, such as a new run of its statement, passes them to the next one.
 - Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.

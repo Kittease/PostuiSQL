@@ -15,11 +15,12 @@ function inGrid(keys: string): Binding {
 }
 
 /** Says that nothing matches, and why a value the table has may be missing. */
-function missMessage({ search, loadedCount, rowCount }: Grid): string {
+function missMessage({ search, loadedCount, rowCount, hiddenCount }: Grid): string {
   const { pattern } = search
+  const hidden = hiddenCount === 0 ? "" : " Hidden columns are not searched."
   return loadedCount === rowCount
-    ? `No row matches "${pattern}".`
-    : `No loaded row matches "${pattern}". Scroll to load others.`
+    ? `No row matches "${pattern}".${hidden}`
+    : `No loaded row matches "${pattern}". Scroll to load others.${hidden}`
 }
 
 /** The actions that find a text in the loaded rows of the Results tab. */

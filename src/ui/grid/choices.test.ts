@@ -324,3 +324,28 @@ test("the picker starts on the column of the cursor when none is hidden, and can
   await go("enter")
   assert.equal(grid.column, 57)
 })
+
+test("a search skips the hidden columns, and looks in one that is shown again", async () => {
+  const { ui, grid, go } = await showGrid(openUiTest(), new SyntheticSource(3, 4))
+  await go("/ c 2 enter")
+  assert.deepEqual([grid.row, grid.column, grid.search.count], [0, 2, 3])
+  await go("z c")
+  assert.deepEqual([grid.column, grid.search.count], [3, 0])
+  assert.match(ui.screen(), /no match · row 1 of 3 · 1 hidden column/)
+  await go("n")
+  assert.match(ui.screen(), /No row matches "c2". Hidden columns are not/)
+
+  // The second row matches in every column, and the cursor only goes through those shown.
+  await go("/ r 1 enter")
+  assert.equal(grid.search.count, 3)
+  const visited: number[] = []
+  for (let match = 0; match < 3; match++) {
+    visited.push(grid.column)
+    await go("n")
+  }
+  assert.deepEqual(visited.sort(), [0, 1, 3])
+
+  await go("z o")
+  await go("enter")
+  assert.deepEqual([grid.column, grid.hiddenCount, grid.search.count], [2, 0, 4])
+})

@@ -117,7 +117,13 @@ export class Grid {
     this.columns = options.columns
     const { columns, source, run, windowSize } = options
     this.rows = new LoadedRows(source, run, windowSize, () => this.search.resume())
-    this.search = new RowSearch(this.rows, columns, run, () => this.seek())
+    this.search = new RowSearch(
+      this.rows,
+      columns,
+      run,
+      () => this.seek(),
+      (index) => this.isHidden(index),
+    )
     this.cell = options.cell ?? cellRenderer(defaultSettings.ui.nullText)
     this.gutter = options.gutter ?? null
     this.widths = this.headerWidths()
@@ -321,14 +327,19 @@ export class Grid {
     }
     this.listShown()
     this.wantedColumn = this.shownAt(position)
+    this.searchShown()
     return true
   }
 
   /** Shows a column if it is hidden, and moves the cursor to it. */
   showColumn(index: number): void {
+    const wasHidden = this.isHidden(index)
     this.choices.show(this.keys[index] ?? "")
     this.listShown()
     this.goToColumn(index)
+    if (wasHidden) {
+      this.searchShown()
+    }
   }
 
   /** Cancels the requests and closes the source. The rows in memory can still be drawn. */
@@ -401,6 +412,13 @@ export class Grid {
       this.seeking = false
       this.goToRow(match.row)
       this.goToColumn(match.column)
+    }
+  }
+
+  /** Searches again, once other columns are shown. The cursor stays where it is. */
+  private searchShown(): void {
+    if (this.search.pattern !== "") {
+      this.search.start(this.search.pattern, { row: this.row, column: this.column })
     }
   }
 

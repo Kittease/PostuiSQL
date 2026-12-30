@@ -50,23 +50,29 @@ export class RowSearch {
   private readonly columns: readonly GridColumn[]
   private readonly run: RunEffect
   private readonly onProgress: () => void
+  private readonly isHidden: (column: number) => boolean
   private text = ""
   /** Where the search started: the rows after it are searched first. */
   private from = 0
   /** Whether the next turn waits for the screen to be drawn. */
   private waiting = false
 
-  /** `onProgress` is called after each turn that is not run by `start`. */
+  /**
+   * `onProgress` is called after each turn that is not run by `start`. The columns for which
+   * `isHidden` says so are not searched: call `start` again when it changes.
+   */
   constructor(
     rows: LoadedRows,
     columns: readonly GridColumn[],
     run: RunEffect,
     onProgress: () => void,
+    isHidden: (column: number) => boolean = () => false,
   ) {
     this.rows = rows
     this.columns = columns
     this.run = run
     this.onProgress = onProgress
+    this.isHidden = isHidden
   }
 
   /** What is looked for, or an empty string. */
@@ -224,6 +230,7 @@ export class RowSearch {
     if (text === "") {
       return
     }
+    const hidden = columns.map((_column, index) => this.isHidden(index))
     let left = characters
     for (const window of this.inOrder()) {
       const { offset, rows, matches } = window
@@ -234,6 +241,9 @@ export class RowSearch {
         const row = rows[window.tested] ?? []
         const first = (offset + window.tested) * columns.length
         for (const [index, column] of columns.entries()) {
+          if (hidden[index] === true) {
+            continue
+          }
           const value = searchedText(row[index] ?? null, column)
           left -= cellCharacters
           if (value !== null) {
