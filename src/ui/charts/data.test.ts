@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import type { ChartSpec, Row } from "../../core/index.ts"
-import { chartData, foldSeries, parseNumber } from "./data.ts"
+import { chartData, foldSeries } from "./data.ts"
+import { parseNumber } from "./numbers.ts"
 import { fieldsOf } from "./testing.ts"
 
 function spec(options: Partial<ChartSpec>): ChartSpec {

@@ -1,6 +1,13 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
-import { apportion, formatNumber, formatShort, tickFormat } from "./numbers.ts"
+import { describe, test } from "node:test"
+import {
+  apportion,
+  decimalsOf,
+  formatDigits,
+  formatNumber,
+  formatShort,
+  tickFormat,
+} from "./numbers.ts"
 
 test("numbers have thousands separators and fixed decimals", () => {
   const cases: readonly [number, number, string][] = [
@@ -55,4 +62,45 @@ test("units are split in proportion and none is lost", () => {
       assert.ok(Math.abs(part - ((sizes[index] ?? 0) / sum) * 640) < 1)
     }
   }
+})
+
+describe("numbers written from the text of the server", () => {
+  test("have separators and a fixed number of decimals", () => {
+    const cases: readonly [string, number, string][] = [
+      ["1204", 0, "1,204"],
+      ["1204", 2, "1,204.00"],
+      ["-1204.5", 2, "-1,204.50"],
+      ["0.125", 2, "0.13"],
+      ["-0.125", 2, "-0.13"],
+      ["999.995", 2, "1,000.00"],
+      ["9.5", 0, "10"],
+      ["0.049", 1, "0.0"],
+      ["-0.004", 2, "0.00"],
+      ["1e-07", 2, "0.00"],
+      ["1.5e+06", 1, "1,500,000.0"],
+    ]
+    for (const [text, decimals, expected] of cases) {
+      assert.equal(formatDigits(text, decimals), expected, text)
+    }
+  })
+
+  test("keep every digit", () => {
+    assert.equal(formatDigits("9223372036854775807", 0), "9,223,372,036,854,775,807")
+    assert.equal(formatDigits("90071992547409931.005", 2), "90,071,992,547,409,931.01")
+  })
+
+  test("stay as they are when they are not finite", () => {
+    for (const text of ["NaN", "Infinity", "-Infinity", ""]) {
+      assert.equal(formatDigits(text, 2), text)
+    }
+  })
+})
+
+test("without a mapping, numbers have the decimals of the server, two at most", () => {
+  assert.equal(decimalsOf(["1", "20"]), 0)
+  assert.equal(decimalsOf(["1", "2.5", "NaN"]), 1)
+  assert.equal(decimalsOf(["10.50"]), 2)
+  assert.equal(decimalsOf(["1.3333333333333333"]), 2)
+  assert.equal(decimalsOf(["1e-07"]), 2)
+  assert.equal(decimalsOf([]), 0)
 })

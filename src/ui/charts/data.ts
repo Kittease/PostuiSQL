@@ -1,5 +1,6 @@
 // Turns the rows of a result into what a chart draws: categories, and series of numbers.
-import type { ChartSpec, Field, Row, Value } from "../../core/index.ts"
+import type { ChartSpec, Field, Row } from "../../core/index.ts"
+import { isNumeric, parseNumber } from "./numbers.ts"
 
 /** The numbers of one colour of a chart. */
 export interface Series {
@@ -15,29 +16,6 @@ export interface ChartData {
   readonly series: readonly Series[]
   /** Why there is nothing to draw, as a sentence for the user, or null. */
   readonly problem: string | null
-}
-
-/** Beyond these, scales cannot be computed. No real measure comes close. */
-const largest = 1e300
-const smallest = 1e-300
-
-/**
- * Reads a number as the server writes it. Null for what is not one, and for `NaN` and `Infinity`,
- * which have no place on an axis.
- */
-export function parseNumber(value: Value): number | null {
-  if (value === null || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value)) {
-    return null
-  }
-  const number = Number(value)
-  if (Math.abs(number) > largest) {
-    return null
-  }
-  return Math.abs(number) < smallest ? 0 : number
-}
-
-function isNumeric(value: Value): boolean {
-  return parseNumber(value) !== null || /^(?:nan|[+-]?infinity)$/i.test(value ?? "")
 }
 
 function nothing(problem: string): ChartData {
