@@ -1,0 +1,462 @@
+// Saved connections: `profiles.toml` in the user scope and in the repository scope.
+import { readFileSync, statSync } from "node:fs"
+import { join, resolve } from "node:path"
+import type { SslMode } from "../core/connection.ts"
+import type { Profile } from "../core/profile.ts"
+import type { Scope, ScopedRef } from "../core/scope.ts"
+import type { ConfigProblem, Loaded } from "../core/services.ts"
+import { writeConfigFile } from "./files.ts"
+import { formatKey, isTable } from "./toml/format.ts"
+import { lineOfKey } from "./toml/locate.ts"
+import {
+  nodeValue,
+  parseTomlTree,
+  type TableNode,
+  TomlError,
+  type TomlTable,
+  type TomlValue,
+  withoutMark,
+} from "./toml/parse.ts"
+import { patchToml, renameTomlKey } from "./toml/patch.ts"
+
+/** The values of `sslmode`, from the least to the most strict. */
+export const profileSslModes = [
+  "disable",
+  "prefer",
+  "require",
+  "verify-ca",
+  "verify-full",
+] as const satisfies readonly SslMode[]
+
+/**
+ * A profile to save, with the password the user typed, if any. A relative `sslRootCert` is saved
+ * as it is and starts from the `.postuisql` directory of the profile.
+ */
+export interface ProfileDraft extends Profile {
+  readonly password?: string | null
+}
+
+/** What `save` wrote, and the password it left out. */
+export interface SavedProfile {
+  readonly profile: Profile
+  /** To be kept in the system keychain. Null when the draft had none. Never log or print it. */
+  readonly password: string | null
+}
+
+/** The profile that a name stands for. */
+export interface ResolvedProfile {
+  readonly profile: Profile
+  /** The user profile hidden by a repository profile of the same name, or null. */
+  readonly shadowed: Profile | null
+}
+
+/**
+ * What was read from the files of both scopes. `value` has every profile that can be used, those of
+ * the repository first, and `problems` says what was refused and why.
+ *
+ * A user profile is left out when the repository profile of that name is refused, so that a name
+ * never leads to another server than the one the repository meant.
+ */
+export interface LoadedProfiles extends Loaded<readonly Profile[]> {
+  /** One entry per name, with what it hides. `findByName` picks the same profiles. */
+  readonly resolved: readonly ResolvedProfile[]
+}
+
+/**
+ * Reads and writes the saved profiles. It is the `ScopedStore` of `ConfigService`, except that
+ * `save` also returns the password. The keychain is left to the caller, also after `rename` and
+ * `remove`.
+ */
+export interface ProfileStore {
+  /** Never rejects because of the content of the files: see `problems`. */
+  list(): Promise<LoadedProfiles>
+  /**
+   * Creates the profile, or replaces the one with the same scope and name. The password is not
+   * written: it is returned, to be put in the keychain. Rejects when a value is not valid.
+   */
+  save(draft: ProfileDraft): Promise<SavedProfile>
+  /** Rejects when the profile does not exist or when the new name is taken in its scope. */
+  rename(profile: ScopedRef, name: string): Promise<void>
+  /** Does nothing when the profile does not exist. */
+  remove(profile: ScopedRef): Promise<void>
+}
+
+/** The `.postuisql` directory of each scope. They may not exist yet. */
+export interface ProfileDirectories {
+  readonly user: string
+  /** Null outside a repository that has one. */
+  readonly repo: string | null
+}
+
+/** A value that is not valid. The message starts with the key and never shows the value. */
+interface Fault {
+  path: string[]
+  message: string
+}
+
+const profileKeys = ["host", "port", "database", "user", "sslmode", "sslrootcert", "read_only"]
+const passwordKey = /^(pg)?pass(word|wd)?$|^pwd$/i
+const passwordLine = /(^|[^A-Za-z0-9_-])((pg)?pass(word|wd)?|pwd)["']?\s*=/i
+const passwordRule =
+  "is not allowed, because passwords are never kept in a file. Remove it: PostuiSQL asks for the password and can save it in the system keychain."
+
+// A host name, an IPv6 address, or the directory of a Unix socket.
+const hostPattern = /^([^\s/@,:[\]]+|[0-9a-f]*:[0-9a-f]*:[0-9a-f:.]*(%[^\s/@,:[\]]+)?|\/.*)$/i
+
+/** Opens the profiles of both scopes. The files are read again by every operation. */
+export function createProfileStore(directories: ProfileDirectories): ProfileStore {
+  function directoryOf(scope: Scope): string {
+    const directory = scope === "repo" ? directories.repo : directories.user
+    if (directory === null) {
+      throw new Error(
+        "There is no .postuisql directory for this repository. Create one at its root, or save the profile for yourself only.",
+      )
+    }
+    return directory
+  }
+
+  function write(scope: Scope, file: string, before: string, after: string): void {
+    if (after !== before) {
+      writeConfigFile(file, after, scope === "repo" ? "repository" : "user")
+    }
+  }
+
+  return {
+    async list() {
+      const repo = directories.repo === null ? emptyScope() : readScope("repo", directories.repo)
+      const user = readScope("user", directories.user)
+      const refused = repo.names.filter((name) => findIn(repo.profiles, name) === null)
+      const profiles = user.profiles.filter((profile) => !refused.includes(profile.name))
+      const resolved: ResolvedProfile[] = repo.profiles.map((profile) => ({
+        profile,
+        shadowed: findIn(profiles, profile.name),
+      }))
+      for (const profile of profiles) {
+        if (findIn(repo.profiles, profile.name) === null) {
+          resolved.push({ profile, shadowed: null })
+        }
+      }
+      return {
+        value: [...repo.profiles, ...profiles],
+        resolved,
+        problems: [...repo.problems, ...user.problems],
+      }
+    },
+
+    async save(draft) {
+      const { scope, name } = draft
+      const directory = directoryOf(scope)
+      const file = join(directory, "profiles.toml")
+      const text = readText(file) ?? ""
+      const values = tableOf(parseFile(text, file))
+      const profiles = profilesIn(values, file)
+      const current = Object.hasOwn(profiles, name) ? profiles[name] : undefined
+      const table = toTable(draft, isTable(current) ? current : null, directory)
+      const faults: Fault[] = []
+      const profile = readProfile({ scope, name }, table, directory, faults)
+      if (profile === null) {
+        throw new Error(faults.map((fault) => fault.message).join("\n"))
+      }
+      // Not a spread with a new key: scriptc then stops compiling `TomlValue` to static code.
+      profiles[name] = table
+      values.profiles = profiles
+      write(scope, file, text, patchToml(text, values, file))
+      return { profile, password: draft.password || null }
+    },
+
+    async rename(profile, name) {
+      const file = join(directoryOf(profile.scope), "profiles.toml")
+      const rule = nameRule(name)
+      if (rule !== null) {
+        throw new Error(`${formatKey(["profiles", name])} ${rule}`)
+      }
+      const text = readText(file) ?? ""
+      parseFile(text, file)
+      write(profile.scope, file, text, renameTomlKey(text, ["profiles", profile.name], name, file))
+    },
+
+    async remove(profile) {
+      const file = join(directoryOf(profile.scope), "profiles.toml")
+      const text = readText(file)
+      if (text === null) {
+        return
+      }
+      const values = tableOf(parseFile(text, file))
+      const profiles = profilesIn(values, file)
+      if (!Object.hasOwn(profiles, profile.name)) {
+        return
+      }
+      delete profiles[profile.name]
+      if (Object.keys(profiles).length === 0) {
+        delete values.profiles
+      }
+      write(profile.scope, file, text, patchToml(text, values, file))
+    },
+  }
+}
+
+/** The content of one file. */
+interface ScopeContent {
+  profiles: Profile[]
+  /** The names of all its profiles, including the refused ones. */
+  names: string[]
+  problems: ConfigProblem[]
+}
+
+function emptyScope(): ScopeContent {
+  return { profiles: [], names: [], problems: [] }
+}
+
+function findIn(profiles: Profile[], name: string): Profile | null {
+  return profiles.find((profile) => profile.name === name) ?? null
+}
+
+/** Reads the profiles of one scope. Whatever is wrong becomes a problem. */
+function readScope(scope: Scope, directory: string): ScopeContent {
+  const content = emptyScope()
+  const file = join(directory, "profiles.toml")
+  let text: string
+  let tree: TableNode
+  try {
+    text = readText(file) ?? ""
+    tree = parseFile(text, file)
+  } catch (error) {
+    const line = error instanceof TomlError ? error.line : null
+    const message = error instanceof Error ? error.message : String(error)
+    content.problems.push({ file, line, key: null, message })
+    return content
+  }
+
+  const faults: Fault[] = []
+  const values = tableOf(tree)
+  for (const key of Object.keys(values)) {
+    if (key !== "profiles") {
+      const rule = passwordKey.test(key)
+        ? passwordRule
+        : "is not used in this file. Write each profile under [profiles.<name>]."
+      faults.push({ path: [key], message: `${formatKey([key])} ${rule}` })
+    }
+  }
+  const { profiles } = values
+  if (isTable(profiles)) {
+    for (const [name, value] of Object.entries(profiles)) {
+      const profile = readProfile({ scope, name }, value, directory, faults)
+      content.names.push(name)
+      if (profile !== null) {
+        content.profiles.push(profile)
+      }
+    }
+  } else if (profiles !== undefined) {
+    faults.push({ path: ["profiles"], message: notATable })
+  }
+
+  const source = withoutMark(text)
+  for (const { path, message } of faults) {
+    const line = lineOfKey(source, tree, path)
+    const place = line === null ? file : `${file}:${line}`
+    content.problems.push({ file, line, key: formatKey(path), message: `${place}: ${message}` })
+  }
+  return content
+}
+
+const notATable = "profiles must hold tables. Write each profile under [profiles.<name>]."
+
+/** Checks one profile. Returns null, and adds to `faults`, when something is wrong. */
+function readProfile(
+  { scope, name }: ScopedRef,
+  value: TomlValue,
+  directory: string,
+  faults: Fault[],
+): Profile | null {
+  const count = faults.length
+  const refuse = (path: string[], rule: string) => {
+    faults.push({ path, message: `${formatKey(path)} ${rule}` })
+  }
+  const path = ["profiles", name]
+  if (!isTable(value)) {
+    refuse(
+      path,
+      passwordKey.test(name)
+        ? passwordRule
+        : "must be a table. Write its keys under [profiles.<name>].",
+    )
+    return null
+  }
+  const rule = nameRule(name)
+  if (rule !== null) {
+    refuse(path, rule)
+  }
+  // An ignored typo in `read_only` or `sslmode` would silently make a connection less safe.
+  for (const key of Object.keys(value)) {
+    if (!profileKeys.includes(key)) {
+      const unknown = `is not a key of a profile. Use ${profileKeys.join(", ")}.`
+      refuse([...path, key], passwordKey.test(key) ? passwordRule : unknown)
+    }
+  }
+
+  const text = (key: string, isRequired: boolean): string | null => {
+    const field = value[key]
+    if (field === undefined) {
+      if (isRequired) {
+        refuse([...path, key], "is missing. Add it to the profile.")
+      }
+      return null
+    }
+    if (typeof field !== "string" || field === "" || hasControlCharacter(field)) {
+      refuse([...path, key], "must be text in quotes, not empty and without control characters.")
+      return null
+    }
+    return field
+  }
+
+  const host = text("host", true)
+  if (host !== null && !hostPattern.test(host)) {
+    refuse(
+      [...path, "host"],
+      "must be one host name, an IP address without brackets, or the absolute path of a socket directory. The port has its own key.",
+    )
+  }
+  const database = text("database", true)
+  const user = text("user", true)
+
+  const port = value.port ?? 5432
+  if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535) {
+    refuse([...path, "port"], "must be a whole number from 1 to 65535, without quotes.")
+  }
+  const readOnly = value.read_only ?? false
+  if (typeof readOnly !== "boolean") {
+    refuse([...path, "read_only"], "must be true or false, without quotes.")
+  }
+
+  const certificate = text("sslrootcert", false)
+  const mode = value.sslmode ?? defaultSslMode(certificate)
+  const sslMode = profileSslModes.find((known) => known === mode)
+  if (sslMode === undefined) {
+    refuse([...path, "sslmode"], `must be one of ${profileSslModes.join(", ")}, in quotes.`)
+  } else if (certificate === "system" && sslMode !== "verify-full") {
+    refuse([...path, "sslmode"], 'must be "verify-full" when sslrootcert is "system".')
+  }
+
+  if (
+    faults.length > count ||
+    host === null ||
+    database === null ||
+    user === null ||
+    sslMode === undefined ||
+    typeof port !== "number" ||
+    typeof readOnly !== "boolean"
+  ) {
+    return null
+  }
+  const sslRootCert = certificate === null ? null : certificatePath(certificate, directory)
+  return { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+}
+
+/** Says why a name cannot be used, or returns null when it can. */
+function nameRule(name: string): string | null {
+  if (name === "" || name !== name.trim() || hasControlCharacter(name)) {
+    return "is not a valid name. Use a name without spaces around it or control characters."
+  }
+  // Keychain entries are filed under `<directory>/<name>`: with a slash in the name, a repository
+  // could ask for the password of another one that is inside it.
+  if (name.includes("/")) {
+    return "is not a valid name. Use a name without a slash."
+  }
+  return name === "__proto__" ? "is not a valid name. Choose another one." : null
+}
+
+/** Returns the lines to write for a profile. `current` is what the file already says about it. */
+function toTable(profile: Profile, current: TomlTable | null, directory: string): TomlTable {
+  const table: TomlTable = {}
+  // A default is written in a new profile, but not added to one that does without it.
+  const add = (key: string, value: TomlValue, byDefault: TomlValue | null) => {
+    if (current === null || Object.hasOwn(current, key) || value !== byDefault) {
+      table[key] = value
+    }
+  }
+  const { sslRootCert } = profile
+  add("host", profile.host, null)
+  add("port", profile.port, 5432)
+  add("database", profile.database, null)
+  add("user", profile.user, null)
+  add("sslmode", profile.sslMode, defaultSslMode(sslRootCert))
+  if (sslRootCert !== null) {
+    // Reading made the path absolute: keep what the file says when it is still the same place.
+    const written = current?.sslrootcert
+    const isSame =
+      typeof written === "string" && certificatePath(written, directory) === sslRootCert
+    table.sslrootcert = isSame ? written : sslRootCert
+  }
+  add("read_only", profile.readOnly, false)
+  return table
+}
+
+/** `prefer`, except that the authorities of the system only make sense with a full check. */
+function defaultSslMode(certificate: string | null): SslMode {
+  return certificate === "system" ? "verify-full" : "prefer"
+}
+
+function certificatePath(certificate: string, directory: string): string {
+  return certificate === "system" ? certificate : resolve(directory, certificate)
+}
+
+/** Reads a file, or returns null when it does not exist. */
+function readText(file: string): string | null {
+  let bytes: Buffer
+  try {
+    if (statSync(file, { throwIfNoEntry: false }) === undefined) {
+      return null
+    }
+    bytes = readFileSync(file)
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new Error(`Could not read ${file}: ${reason}`, { cause: error })
+  }
+  const text = bytes.toString("utf8")
+  // Saving would replace the characters that could not be read, also in the other profiles.
+  if (!Buffer.from(text, "utf8").equals(bytes)) {
+    throw new Error(`${file} is not UTF-8 text. Save it again with that encoding.`)
+  }
+  return text
+}
+
+/** Reads the TOML of a file. Its errors never show a password. */
+function parseFile(text: string, file: string): TableNode {
+  const source = withoutMark(text)
+  try {
+    return parseTomlTree(source, file)
+  } catch (error) {
+    // The message may quote the wrong word, which is the password in `password = secret`.
+    if (error instanceof TomlError) {
+      const line = source.split("\n")[error.line - 1] ?? ""
+      if (passwordLine.test(line)) {
+        throw new TomlError(`The password here ${passwordRule}`, file, error.line, error.column)
+      }
+    }
+    throw error
+  }
+}
+
+function tableOf(tree: TableNode): TomlTable {
+  const values = nodeValue(tree)
+  return isTable(values) ? values : {}
+}
+
+/** Returns the `profiles` table of a file, empty when there is none. */
+function profilesIn(values: TomlTable, file: string): TomlTable {
+  const profiles = values.profiles ?? {}
+  if (!isTable(profiles)) {
+    throw new Error(`${file}: ${notATable}`)
+  }
+  return profiles
+}
+
+function hasControlCharacter(text: string): boolean {
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index)
+    if (code < 32 || code === 127) {
+      return true
+    }
+  }
+  return false
+}
