@@ -25,6 +25,7 @@ function demoServices(projectDir: string | undefined): Services {
   const { connections, catalog, data, config, secrets, files } = createFakeServices()
   const environment = systemEnvironment()
   config.loadedSettings = loadSettings(configLocations(environment, projectDir))
+  const disk = createFileService(environment)
   const clock = systemClock
   const clipboard = createSystemClipboard()
   const externalEditor = createExternalEditor({ platform: process.platform, env: process.env })
@@ -38,8 +39,11 @@ function demoServices(projectDir: string | undefined): Services {
     externalEditor,
     clock,
     files: {
-      // What the user names is read, so that `:import` can be tried. Nothing is written to the disk.
-      readText: (path) => createFileService(environment).readText(path),
+      // What the user names is on the disk, so that `:import` and `:export` can be tried. The state of
+      // the app is not.
+      readText: (path) => disk.readText(path),
+      openWriter: (path, options) => disk.openWriter(path, options),
+      kindOf: (path) => disk.kindOf(path),
       writeText: (path, text) => files.writeText(path, text),
       appendText: (path, text) => files.appendText(path, text),
       list: (path) => files.list(path),

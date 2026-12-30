@@ -29,26 +29,95 @@ export function writeConfigFile(path: string, content: string, scope: Scope): vo
  * @param ownerOnly makes the file readable by its owner only (`0600`, new directories `0700`).
  */
 export function replaceFile(path: string, content: string, ownerOnly: boolean): void {
-  let temporary: string | undefined
+  const replacement = new FileReplacement(path, ownerOnly)
   try {
-    mkdirSync(dirname(path), { recursive: true, mode: directoryMode(ownerOnly) })
-    // Renaming over a symbolic link would replace the link, so write beside the file it leads to.
-    const target = resolveLink(path)
-    const mode = ownerOnly ? 0o600 : permissions(target)
-    const suffix = randomBytes(6).toString("hex")
-    temporary = join(dirname(target), `.${basename(target)}.${suffix}.tmp`)
-    writeDurably(temporary, content, mode ?? 0o666)
-    if (mode !== undefined) {
-      // The process umask applies to a new file, and may have removed some of the permissions.
-      chmodSync(temporary, mode)
-    }
-    renameSync(temporary, target)
+    replacement.write(content)
+    replacement.finish()
   } catch (error) {
-    if (temporary !== undefined) {
-      rmSync(temporary, { force: true })
+    replacement.discard()
+    throw error
+  }
+}
+
+/**
+ * The new content of a file, written in parts beside it, then put in its place in one step. It ends
+ * with `finish` or `discard`, also after an error. See `replaceFile`.
+ */
+export class FileReplacement {
+  readonly #path: string
+  /** Where the file really is: renaming over a symbolic link would replace the link. */
+  readonly #target: string
+  readonly #temporary: string
+  /** The permissions to give, or undefined for the usual ones of a new file. */
+  readonly #mode: number | undefined
+  /** The open file, or null once closed. */
+  #file: number | null = null
+  #isOver = false
+
+  /** Creates the temporary file, and the directories that are missing. */
+  constructor(path: string, ownerOnly: boolean) {
+    this.#path = path
+    try {
+      mkdirSync(dirname(path), { recursive: true, mode: directoryMode(ownerOnly) })
+      this.#target = resolveLink(path)
+      this.#mode = ownerOnly ? 0o600 : permissions(this.#target)
+      const suffix = randomBytes(6).toString("hex")
+      this.#temporary = join(dirname(this.#target), `.${basename(this.#target)}.${suffix}.tmp`)
+      this.#file = openSync(this.#temporary, "wx", this.#mode ?? 0o666)
+    } catch (error) {
+      throw notSaved(path, error)
     }
-    const reason = error instanceof Error ? error.message : String(error)
-    throw new Error(`Could not save ${path}: ${reason}`, { cause: error })
+  }
+
+  /** Adds to the end. */
+  write(content: string): void {
+    try {
+      if (this.#file === null) {
+        throw new Error("it is already closed.")
+      }
+      writeFileSync(this.#file, content)
+    } catch (error) {
+      throw notSaved(this.#path, error)
+    }
+  }
+
+  /** Waits until the content is on the disk, then replaces the file. */
+  finish(): void {
+    try {
+      if (this.#file !== null) {
+        fsyncSync(this.#file)
+      }
+      this.#close()
+      if (this.#mode !== undefined) {
+        // The process umask applies to a new file, and may have removed some of the permissions.
+        chmodSync(this.#temporary, this.#mode)
+      }
+      renameSync(this.#temporary, this.#target)
+      this.#isOver = true
+    } catch (error) {
+      throw notSaved(this.#path, error)
+    }
+  }
+
+  /** Deletes what was written, unless it replaced the file. */
+  discard(): void {
+    if (this.#isOver) {
+      return
+    }
+    this.#isOver = true
+    try {
+      this.#close()
+    } finally {
+      rmSync(this.#temporary, { force: true })
+    }
+  }
+
+  #close(): void {
+    const file = this.#file
+    this.#file = null
+    if (file !== null) {
+      closeSync(file)
+    }
   }
 }
 
@@ -70,25 +139,18 @@ export function addToFile(path: string, content: string, ownerOnly: boolean): vo
       closeSync(file)
     }
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
-    throw new Error(`Could not save ${path}: ${reason}`, { cause: error })
+    throw notSaved(path, error)
   }
+}
+
+function notSaved(path: string, error: unknown): Error {
+  const reason = error instanceof Error ? error.message : String(error)
+  return new Error(`Could not save ${path}: ${reason}`, { cause: error })
 }
 
 /** The permissions of the directories to create. */
 function directoryMode(ownerOnly: boolean): number {
   return ownerOnly ? 0o700 : 0o777
-}
-
-/** Creates a file and waits until its content is on the disk. */
-function writeDurably(path: string, content: string, mode: number): void {
-  const file = openSync(path, "wx", mode)
-  try {
-    writeFileSync(file, content)
-    fsyncSync(file)
-  } finally {
-    closeSync(file)
-  }
 }
 
 function resolveLink(path: string): string {

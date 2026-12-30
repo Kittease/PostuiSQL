@@ -214,6 +214,16 @@ export interface WriteOptions {
   readonly private?: boolean
 }
 
+/** A file that is being written in parts. Nobody sees it at its path before `finish`. */
+export interface FileWriter {
+  /** Adds to the end. */
+  write(text: string): Promise<void>
+  /** Puts the file at its path in one step, in place of the one that is there. */
+  finish(): Promise<void>
+  /** Drops what was written: what is at the path stays as it is. Does nothing after `finish`. */
+  discard(): Promise<void>
+}
+
 /**
  * Files chosen by the user, and the state of the app. Paths are absolute, or start from the home
  * directory with `~`. A call that fails rejects with a sentence that names the file.
@@ -225,6 +235,13 @@ export interface FileService {
   writeText(path: string, text: string, options?: WriteOptions): Promise<void>
   /** Adds to the end of the file, creating it and its folders when needed. */
   appendText(path: string, text: string, options?: WriteOptions): Promise<void>
+  /**
+   * Starts a file that is too long to be in memory at once, and creates the folders it needs. Call
+   * `finish` or `discard` in the end, also when `write` fails.
+   */
+  openWriter(path: string, options?: WriteOptions): Promise<FileWriter>
+  /** What is at a path, through symbolic links, or null when there is nothing. */
+  kindOf(path: string): Promise<FileEntry["kind"] | null>
   /** Sorted by name, hidden files included. Empty when the folder does not exist. */
   list(path: string): Promise<readonly FileEntry[]>
   /** Does nothing when the file does not exist. Rejects for a folder. */

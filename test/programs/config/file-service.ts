@@ -6,6 +6,8 @@ import { systemEnvironment } from "../../../src/config/paths.ts"
 export const expected: readonly string[] = [
   'read "Zoë\\t🐘\\r\\nmore"',
   "list folder directory, out.csv file",
+  "written 200000 null directory file",
+  "discarded 200000",
   "missing null 0",
   "Could not save",
   "folder kept",
@@ -21,6 +23,22 @@ export async function run(): Promise<void> {
   console.log("read", JSON.stringify(await files.readText("~/out/out.csv")))
   const entries = await files.list("~/out")
   console.log("list", entries.map(({ name, kind }) => `${name} ${kind}`).join(", "))
+
+  // Longer than what is written at once.
+  const writer = await files.openWriter("~/parts/long.csv")
+  for (let part = 0; part < 100; part++) {
+    await writer.write("é🐘".repeat(500) + "x".repeat(500))
+  }
+  const before = await files.kindOf("~/parts/long.csv")
+  await writer.finish()
+  const kinds = [await files.kindOf("~/parts"), await files.kindOf("~/parts/long.csv")]
+  const long = await files.readText("~/parts/long.csv")
+  console.log("written", long?.length, before, ...kinds)
+  const other = await files.openWriter("~/parts/long.csv")
+  await other.write("short")
+  await other.discard()
+  console.log("discarded", (await files.readText("~/parts/long.csv"))?.length)
+  console.log((await files.list("~/parts")).map(({ name }) => name).join())
 
   const missing = "~/nowhere/file"
   console.log("missing", await files.readText(missing), (await files.list("~/nowhere")).length)

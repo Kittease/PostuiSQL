@@ -7,6 +7,7 @@ import type {
   ExternalEditor,
   FileEntry,
   FileService,
+  FileWriter,
   FoundPassword,
   SecretService,
   SecretStatus,
@@ -127,6 +128,8 @@ export class FakeClock implements Clock {
 export class FakeFiles extends Gate implements FileService {
   /** The content of each file by path. */
   readonly contents = new Map<string, string>()
+  /** How many files are being written, neither finished nor discarded. */
+  writing = 0
 
   async readText(path: string): Promise<string | null> {
     await this.pass()
@@ -141,6 +144,39 @@ export class FakeFiles extends Gate implements FileService {
   async appendText(path: string, text: string): Promise<void> {
     await this.pass()
     this.contents.set(path, (this.contents.get(path) ?? "") + text)
+  }
+
+  /** `pause` and `failNext` also work on each part that is written. */
+  async openWriter(path: string): Promise<FileWriter> {
+    await this.pass()
+    const parts: string[] = []
+    this.writing++
+    let isOver = false
+    const end = () => {
+      this.writing -= isOver ? 0 : 1
+      isOver = true
+    }
+    return {
+      write: async (text) => {
+        await this.pass()
+        parts.push(text)
+      },
+      finish: async () => {
+        await this.pass()
+        this.contents.set(path, parts.join(""))
+        end()
+      },
+      discard: async () => end(),
+    }
+  }
+
+  async kindOf(path: string): Promise<FileEntry["kind"] | null> {
+    await this.pass()
+    if (this.contents.has(path)) {
+      return "file"
+    }
+    const isFolder = [...this.contents.keys()].some((file) => file.startsWith(`${path}/`))
+    return isFolder ? "directory" : null
   }
 
   async list(path: string): Promise<readonly FileEntry[]> {

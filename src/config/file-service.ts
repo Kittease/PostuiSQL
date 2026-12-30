@@ -1,8 +1,8 @@
 // The files the user names, and those that keep the state of the app, on the disk.
-import { readdirSync, rmSync, statSync } from "node:fs"
+import { lstatSync, readdirSync, rmSync, statSync } from "node:fs"
 import { join } from "node:path"
-import type { FileEntry, FileService } from "../core/index.ts"
-import { addToFile, replaceFile } from "./files.ts"
+import type { FileEntry, FileService, FileWriter } from "../core/index.ts"
+import { addToFile, FileReplacement, replaceFile } from "./files.ts"
 import { expandHome, type PathEnvironment } from "./paths.ts"
 import { createTextFiles } from "./text-files.ts"
 
@@ -19,6 +19,16 @@ export function createFileService(environment: PathEnvironment): FileService {
     appendText: async (path, text, options) => {
       addToFile(place(path), text, options?.private === true)
     },
+    openWriter: async (path, options) => writerOf(place(path), options?.private === true),
+    kindOf: async (path) => {
+      const file = place(path)
+      try {
+        const entry = lstatSync(file, { throwIfNoEntry: false })
+        return entry === undefined ? null : kindOf(file)
+      } catch (error) {
+        throw failure("look at", file, error)
+      }
+    },
     list: async (path) => listDirectory(place(path)),
     remove: async (path) => {
       const file = place(path)
@@ -28,6 +38,15 @@ export function createFileService(environment: PathEnvironment): FileService {
         throw failure("delete", file, error)
       }
     },
+  }
+}
+
+function writerOf(path: string, ownerOnly: boolean): FileWriter {
+  const replacement = new FileReplacement(path, ownerOnly)
+  return {
+    write: async (text) => replacement.write(text),
+    finish: async () => replacement.finish(),
+    discard: async () => replacement.discard(),
   }
 }
 

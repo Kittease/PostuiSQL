@@ -84,6 +84,79 @@ describe("appendText", () => {
   })
 })
 
+describe("openWriter", () => {
+  test("shows the file only once it is finished", async () => {
+    const file = join(root, "a", "out.csv")
+    const writer = await files.openWriter(file)
+    await writer.write("Zoë\t")
+    await writer.write("🐘\r\n")
+    assert.equal(await files.kindOf(file), null)
+    await writer.write("last line without an end")
+    await writer.finish()
+    await writer.discard()
+    assert.equal(readFileSync(file, "utf8"), sample)
+    assert.deepEqual(readdirSync(join(root, "a")), ["out.csv"])
+  })
+
+  test("discard keeps what was there, and leaves nothing else", async () => {
+    const file = join(root, "out.csv")
+    writeFileSync(file, "the old text")
+    const writer = await files.openWriter(file)
+    await writer.write("new")
+    assert.equal(readFileSync(file, "utf8"), "the old text")
+    await writer.discard()
+    await writer.discard()
+    assert.equal(readFileSync(file, "utf8"), "the old text")
+    assert.deepEqual(readdirSync(root), ["out.csv"])
+    await assert.rejects(writer.write("more"), { message: /^Could not save .*out\.csv: / })
+  })
+
+  test("a file that cannot take its place is dropped by discard", async () => {
+    const file = join(root, "out.csv")
+    const writer = await files.openWriter(file)
+    await writer.write("new")
+    mkdirSync(join(file, "kept"), { recursive: true })
+    await assert.rejects(writer.finish(), { message: /^Could not save .*out\.csv: / })
+    await writer.discard()
+    assert.deepEqual(readdirSync(root), ["out.csv"])
+    assert.deepEqual(readdirSync(file), ["kept"])
+  })
+
+  test("a failure at the start names the file", async () => {
+    writeFileSync(join(root, "file"), "")
+    const file = join(root, "file", "out.csv")
+    await assert.rejects(files.openWriter(file), (error: Error) =>
+      error.message.startsWith(`Could not save ${file}: `),
+    )
+  })
+
+  test("keeps the permissions of the file it replaces", { skip: onWindows }, async () => {
+    const file = join(root, "out.csv")
+    writeFileSync(file, "")
+    chmodSync(file, 0o640)
+    const writer = await files.openWriter(file)
+    await writer.finish()
+    assert.equal(mode(file), 0o640)
+  })
+})
+
+describe("kindOf", () => {
+  test("tells files, folders and nothing apart, in the home directory too", async () => {
+    mkdirSync(join(root, "home"))
+    writeFileSync(join(root, "home", "out.csv"), "")
+    assert.equal(await files.kindOf("~/out.csv"), "file")
+    assert.equal(await files.kindOf("~"), "directory")
+    assert.equal(await files.kindOf(join(root, "missing", "out.csv")), null)
+  })
+
+  test("follows links, and sees one that leads nowhere", { skip: onWindows }, async () => {
+    symlinkSync(root, join(root, "link"))
+    symlinkSync(join(root, "missing"), join(root, "broken"))
+    assert.equal(await files.kindOf(join(root, "link")), "directory")
+    assert.equal(await files.kindOf(join(root, "broken")), "file")
+  })
+})
+
 describe("permissions", { skip: onWindows }, () => {
   for (const method of ["writeText", "appendText"] as const) {
     test(`${method} makes a private file that only its owner reads`, async () => {
