@@ -47,7 +47,7 @@ export interface Source {
 }
 
 /** A query named by `WITH`. */
-interface NamedQuery {
+export interface NamedQuery {
   readonly name: string
   readonly columnNames: readonly string[]
   readonly body: Frame
@@ -414,7 +414,8 @@ function readSource(frame: Frame, index: number, names: Names, depth: number): S
   return { ...source, name: alias.name, columns }
 }
 
-function findNamedQuery(frame: Frame, name: string): NamedQuery | null {
+/** Finds the query that a name stands for in a frame, or in those around it. */
+export function findNamedQuery(frame: Frame, name: string): NamedQuery | null {
   const found = namedQueriesOf(frame).find((query) => query.name === name)
   return found ?? (frame.parent ? findNamedQuery(frame.parent, name) : null)
 }
