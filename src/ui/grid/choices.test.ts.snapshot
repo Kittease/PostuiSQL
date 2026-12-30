@@ -1,0 +1,79 @@
+exports[`at 160x50, zo lists every column with its type, and shows a hidden one 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ○ shop-local              repo ││ 1                                                                                                                          │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ No tables yet                  ││                                                                                                                            │
+│                                │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│                                │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                ││   ◻ c0    c1    c4                                                                                                         │
+│                                ││   ◻ r0c0  r0c1  r0c4                                                                                                       │
+│                                ││   ◻ r1c0  r1c1  r1c4                                                                                                       │
+│                                ││   ◻ r2c0  r2c1  r2c4                                                                                                       │
+│                                ││   ◻ r3c0  r3c1  r3c4                                                                                                       │
+│                                ││   ◻ r4c0  r4c1  r4c4                                                                                                       │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││               ╭─ Columns (2 hidden) ────────────────────────────────────╮                                                  │
+│                                ││               │ Pick a column to go to it. A hidden one is shown again. │                                                  │
+│                                ││               │                                                         │                                                  │
+│                                ││               │   c0  bigint                                            │                                                  │
+│                                ││               │   c1  text                                              │                                                  │
+│                                ││               │ › c2  numeric(10,2)             hidden                  │                                                  │
+╰────────────────────────────────╯│               │   c3  timestamp with time zone  hidden                  │                                                  │
+╭─ 3 Changes ────────────────────╮│               │   c4  text                                              │                                                  │
+│ Nothing queued                 ││               ╰─────────────────────────────────────────────────────────╯                                                  │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────── row 1 of 5 · 2 hidden columns · c4 ─╯
+  NORMAL  not connected
+ Enter open · / search · Esc cancel
+`;
+
+exports[`at 80x24, zo lists every column with its type, and shows a hidden one 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
+│ ○ shop-local      repo ││ 1                                                  │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│         ╭─ Columns (2 hidden) ────────────────────────────────────╮          │
+│         │ Pick a column to go to it. A hidden one is shown again. │──────────╯
+│         │                                                         │──────────╮
+│         │   c0  bigint                                            │          │
+│         │   c1  text                                              │          │
+│         │ › c2  numeric(10,2)             hidden                  │          │
+╰─────────│   c3  timestamp with time zone  hidden                  │          │
+╭─ 2 Schem│   c4  text                                              │          │
+│ No table╰─────────────────────────────────────────────────────────╯          │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰─────────────── row 1 of 5 · 2 hidden columns · c4 ─╯
+  NORMAL  not connected
+ Enter open · / search · Esc cancel
+`;

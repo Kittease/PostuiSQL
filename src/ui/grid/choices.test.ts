@@ -3,7 +3,7 @@ import { test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { focusPanel } from "../actions.ts"
 import { ColumnChoices, columnKeys, maxChosenWidth, minChosenWidth } from "./choices.ts"
-import { columnGap, maxColumnWidth } from "./columns.ts"
+import { columnGap, columnOf, maxColumnWidth } from "./columns.ts"
 import { Grid, type GridOptions } from "./grid.ts"
 import { plainColumns, SyntheticSource, valueAt } from "./testing.ts"
 
@@ -255,4 +255,72 @@ test("without columns, the keys do nothing", async () => {
     assert.deepEqual([grid.column, grid.hiddenCount], [0, 0], keys)
   }
   assert.match(ui.screen(), /No rows/)
+})
+
+/** The lines of the picker, without its border, its message and its marks. */
+function pickerLines(ui: UiTest): string[] {
+  const at = ui.terminal.find("╭─ Columns")
+  assert.ok(at, "The picker is not open")
+  const lines = ui.terminal.screen().slice(at.y + 1)
+  const end = lines.findIndex((line) => line.charAt(at.x) !== "│")
+  return lines.slice(2, end).map((line) => line.slice(at.x + 1, line.indexOf("│", at.x + 1)).trim())
+}
+
+for (const [columns, rows] of sizes) {
+  test(`at ${columns}x${rows}, zo lists every column with its type, and shows a hidden one`, async (t) => {
+    const source = new SyntheticSource(5, 5)
+    const types = ["bigint", "text", "numeric(10,2)", "timestamp with time zone", "text"]
+    const { ui, grid, go } = await showGrid(openUiTest({ columns, rows }), source, {
+      columns: types.map((type, index) =>
+        columnOf(`c${index}`, "text", { primary: false, foreign: false }, type),
+      ),
+    })
+    await go("2 l")
+    await go("2 z c")
+    await go("z o")
+    t.assert.snapshot(ui.screen(), { serializers: [(value: string) => value] })
+    assert.deepEqual(pickerLines(ui), [
+      "c0  bigint",
+      "c1  text",
+      "› c2  numeric(10,2)             hidden",
+      "c3  timestamp with time zone  hidden",
+      "c4  text",
+    ])
+    await go("j")
+    await go("enter")
+    assert.deepEqual(headerOf(ui), ["c0", "c1", "c3", "c4"])
+    assert.equal(grid.column, 3)
+    assert.match(ui.screen(), /1 hidden column · c3/)
+
+    // Escape changes nothing, and a column that is shown is only gone to.
+    await go("z o")
+    await go("escape")
+    assert.deepEqual([grid.column, grid.hiddenCount], [3, 1])
+    await go("z o")
+    await go("g g")
+    await go("enter")
+    assert.deepEqual([grid.column, grid.hiddenCount], [0, 1])
+  })
+}
+
+test("a column shown again keeps the width chosen for it", async () => {
+  const { ui, go } = await showGrid(openUiTest(), new SyntheticSource(500, 4))
+  await go("7 >")
+  await go("z c")
+  await go("z o")
+  await go("enter")
+  // As wide as `r10c0`, and 7 more.
+  assert.equal(widthOnScreen(ui, 0, 1), 12)
+})
+
+test("the picker starts on the column of the cursor when none is hidden, and can be searched", async () => {
+  const { ui, grid, go } = await showGrid(openUiTest(), new SyntheticSource(5, 60))
+  await go("4 l")
+  await go("z o")
+  assert.ok(pickerLines(ui).some((line) => line === "› c4   text"))
+  await go("/")
+  await go("c 5 7")
+  await go("enter")
+  await go("enter")
+  assert.equal(grid.column, 57)
 })
