@@ -167,20 +167,19 @@ test("check constraints, domains and triggers name the row", async () => {
 
 test("what is not about the rows is an error", async () => {
   await withConnection(targetWith(), async (connection) => {
+    const nobody = db.createRole()
     db.psql(`
       CREATE TABLE late (a int UNIQUE DEFERRABLE INITIALLY DEFERRED);
-      CREATE ROLE import_nobody;
       CREATE TABLE forbidden (a int)`)
     const late = await pgErrorOf(importText(connection, "late", "a\n1\n1"))
     assert.equal(late.code, "23505")
     assert.equal(db.psql("SELECT count(*) FROM late"), "0")
     try {
-      await connection.query("SET ROLE import_nobody")
+      await connection.query(`SET ROLE ${nobody}`)
       const denied = await pgErrorOf(importText(connection, "forbidden", "a\n1\n1"))
       assert.equal(denied.code, "42501")
     } finally {
       await connection.query("RESET ROLE")
-      db.psql("DROP ROLE import_nobody")
     }
   })
 })
