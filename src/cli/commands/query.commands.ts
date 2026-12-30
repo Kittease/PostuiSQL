@@ -3,7 +3,7 @@ import type { CommandContext } from "../context.ts"
 import type { Command } from "../definition.ts"
 import { usageError } from "../errors.ts"
 import { findProfile } from "../profile.ts"
-import { runQuery } from "../query.ts"
+import { flagWording, runQuery } from "../query.ts"
 
 /** Stands for stdin, as an argument or as the value of `--file`. */
 const stdin = "-"
@@ -57,6 +57,7 @@ const queryCommand: Command = {
       params: input.list("param"),
       limit: input.integer("limit"),
       write: input.has("write"),
+      wording: flagWording("queries can only read by default. Add --write to run it."),
     })
   },
 }

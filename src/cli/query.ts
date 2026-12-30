@@ -1,6 +1,8 @@
 // Runs one statement on the server of a profile and prints what it returns, for the commands that
 // take SQL.
 import {
+  type Clock,
+  type Connection,
   type Notice,
   PgError,
   type Portal,
@@ -16,7 +18,38 @@ import { splitStatements } from "../sql/statements.ts"
 import type { CommandContext } from "./context.ts"
 import { CliError, exitCodes, usageError } from "./errors.ts"
 import { withConnection } from "./profile.ts"
+import type { Format, RowPrinter } from "./rows.ts"
 import { closest } from "./suggest.ts"
+
+/** How messages name what the user can change, which depends on where the statement comes from. */
+export interface QueryWording {
+  /** Why it can only read and what to do about it, after `The statement writes, and`. */
+  readonly write: string
+  /** What gives a parameter a value, such as `--param id`. */
+  readonly param: (name: string) => string
+  /** How to give a value to a parameter that has none, as a sentence. */
+  readonly addParam: (name: string) => string
+}
+
+/** The wording of a command that takes `--param`. */
+export function flagWording(write: string): QueryWording {
+  return {
+    write,
+    param: (name) => `--param ${name}`,
+    addParam: (name) => `Add --param ${name}=<value>.`,
+  }
+}
+
+/** Where the result of a statement goes. */
+export interface QueryOutput {
+  readonly format: Format
+  /** Starts the rows. */
+  readonly rows: (columns: readonly Column[]) => RowPrinter
+  /** Receives the notices, then the count of rows and the time. */
+  readonly note: (line: string) => Promise<void>
+  /** Measures the time. */
+  readonly clock: Clock
+}
 
 /** A statement to run, and how. */
 export interface QueryRequest {
@@ -28,6 +61,7 @@ export interface QueryRequest {
   readonly limit: number | undefined
   /** Lets the statement write. Without it, it runs in a read-only transaction. */
   readonly write: boolean
+  readonly wording: QueryWording
 }
 
 /** What is sent to the server. */
@@ -49,7 +83,7 @@ const readOnlyTransaction = "25006"
 
 /**
  * Runs a statement and prints its rows on stdout as they come, a page at a time. Notices, the count
- * of rows and the time go to stderr.
+ * of rows and the time go to stderr. What is wrong in the request is told before connecting.
  *
  * With `write` the statement is committed as soon as it is over, and also when nobody reads the
  * output to its end: a write must not be undone without an error.
@@ -59,42 +93,61 @@ export async function runQuery(
   profile: Profile,
   request: QueryRequest,
 ): Promise<void> {
-  const { sql, limit, write } = request
+  const prepared = prepare(request, profile)
+  const { format, rows, note, services } = context
+  await withConnection(context, profile, (connection) =>
+    execute(connection, profile, request, prepared, { format, rows, note, clock: services.clock }),
+  )
+}
+
+/** Does the same as `runQuery` on a connection that is already open. */
+export async function runStatement(
+  connection: Connection,
+  profile: Profile,
+  request: QueryRequest,
+  output: QueryOutput,
+): Promise<void> {
+  await execute(connection, profile, request, prepare(request, profile), output)
+}
+
+async function execute(
+  connection: Connection,
+  profile: Profile,
+  request: QueryRequest,
+  prepared: Prepared,
+  output: QueryOutput,
+): Promise<void> {
+  const { limit, write } = request
+  const { types } = connection
+  try {
+    if (write) {
+      // Not in a transaction of ours: VACUUM and some others refuse to run in one.
+      await printResult(output, types, limit, (options) =>
+        connection.openPortal(prepared.sql, prepared.values, options),
+      )
+    } else {
+      await connection.transaction(
+        (transaction) =>
+          printResult(output, types, limit, (options) =>
+            transaction.openPortal(prepared.sql, prepared.values, options),
+          ),
+        { readOnly: true },
+      )
+    }
+  } catch (error) {
+    throw explain(error, request, prepared, profile)
+  }
+}
+
+/** Checks the statement and its values before anything is sent. */
+function prepare(request: QueryRequest, profile: Profile): Prepared {
+  const { sql, params, write, wording } = request
   if (write && profile.readOnly) {
     throw new CliError(
       `The profile "${profile.name}" is read-only, so --write is refused. Use another profile to write.`,
       exitCodes.refused,
     )
   }
-  const prepared = prepare(request)
-  if (!write && splitStatements(sql).some((statement) => statement.writes)) {
-    throw writeRefused("The statement writes", profile)
-  }
-  await withConnection(context, profile, async (connection) => {
-    const { types } = connection
-    try {
-      if (write) {
-        // Not in a transaction of ours: VACUUM and some others refuse to run in one.
-        await printResult(context, types, limit, (options) =>
-          connection.openPortal(prepared.sql, prepared.values, options),
-        )
-      } else {
-        await connection.transaction(
-          (transaction) =>
-            printResult(context, types, limit, (options) =>
-              transaction.openPortal(prepared.sql, prepared.values, options),
-            ),
-          { readOnly: true },
-        )
-      }
-    } catch (error) {
-      throw explain(error, request, prepared, profile)
-    }
-  })
-}
-
-/** Checks the statement and its values before anything is sent. */
-function prepare({ sql, params }: QueryRequest): Prepared {
   const statements = splitStatements(sql)
   if (statements.length === 0) {
     throw usageError("The SQL is empty. Give one statement to run.")
@@ -113,14 +166,17 @@ function prepare({ sql, params }: QueryRequest): Prepared {
   const bound = bindNamedParameters(sql)
   if (bound.positional > 0) {
     throw usageError(
-      `The SQL has the parameter $${bound.positional}, which cannot be given a value. Write it as :name and add --param name=value.`,
+      `The SQL has the parameter $${bound.positional}, which cannot be given a value. Write it as :name. ${wording.addParam("name")}`,
     )
   }
   const given = readParams(params, bound.names)
   const missing = bound.names.filter((name) => !given.has(name))
   if (missing.length > 0) {
     const names = missing.map((name) => `:${name}`).join(", ")
-    throw usageError(`The SQL needs a value for ${names}. Add --param ${missing[0]}=<value>.`)
+    throw usageError(`The SQL needs a value for ${names}. ${wording.addParam(missing[0] ?? "")}`)
+  }
+  if (!write && statements.some((statement) => statement.writes)) {
+    throw writeRefused("The statement writes", profile, wording)
   }
   return {
     sql: bound.sql,
@@ -152,38 +208,38 @@ function readParams(params: readonly string[], names: readonly string[]): Map<st
 
 /** Prints the result of a statement that `open` starts. */
 async function printResult(
-  context: CommandContext,
+  output: QueryOutput,
   types: readonly TypeDefinition[],
   limit: number | undefined,
   open: (options: PortalOptions) => Promise<Portal>,
 ): Promise<void> {
-  const { clock } = context.services
+  const { clock } = output
   const start = clock.now()
   let noted = Promise.resolve()
   let summary: string
   try {
     const portal = await open({
       onNotice: (notice) => {
-        noted = context.note(describeNotice(notice))
+        noted = output.note(describeNotice(notice))
       },
     })
-    summary = await printPortal(context, types, limit, portal)
+    summary = await printPortal(output, types, limit, portal)
   } finally {
     // Before an error, which is about what came after them.
     await noted
   }
-  await context.note(`${summary} in ${duration(clock.now() - start)}`)
+  await output.note(`${summary} in ${duration(clock.now() - start)}`)
 }
 
 /** Prints the rows of a portal, closes it, and returns what it did in a few words. */
 async function printPortal(
-  context: CommandContext,
+  output: QueryOutput,
   types: readonly TypeDefinition[],
   limit: number | undefined,
   portal: Portal,
 ): Promise<string> {
   const { fields } = portal
-  const rows = context.rows(
+  const rows = output.rows(
     fields.map(({ name, typeOid }): Column => {
       const elementOid = elementOf(typeOid, types)
       return elementOid === undefined ? { name, typeOid } : { name, typeOid, elementOid }
@@ -214,7 +270,7 @@ async function printPortal(
     await portal.close()
   }
   // Without columns there is nothing to show, but JSON must stay JSON.
-  if (fields.length > 0 || context.format === "json") {
+  if (fields.length > 0 || output.format === "json") {
     await rows.end()
   }
   if (isCut) {
@@ -297,30 +353,28 @@ function withDetails(message: string, details: readonly [string, string | null][
   return lines.join("\n")
 }
 
-function writeRefused(reason: string, profile: Profile): CliError {
-  const advice = profile.readOnly
-    ? `the profile "${profile.name}" is read-only.`
-    : "queries can only read by default. Add --write to run it."
+function writeRefused(reason: string, profile: Profile, wording: QueryWording): CliError {
+  const advice = profile.readOnly ? `the profile "${profile.name}" is read-only.` : wording.write
   return new CliError(`${reason}, and ${advice}`, exitCodes.refused)
 }
 
 /** Says an error in the terms of the command line: its flags, and the SQL as it was written. */
 function explain(
   error: unknown,
-  { sql, write }: QueryRequest,
+  { sql, write, wording }: QueryRequest,
   { names }: Prepared,
   profile: Profile,
 ): unknown {
   if (error instanceof RefusedError) {
     const [, number, reason] = /^\$(\d+): (.*)$/s.exec(error.message) ?? []
     const name = number === undefined ? undefined : names[Number(number) - 1]
-    return name === undefined ? error : usageError(`--param ${name}: ${reason}`)
+    return name === undefined ? error : usageError(`${wording.param(name)}: ${reason}`)
   }
   if (!(error instanceof PgError)) {
     return error
   }
   if (error.code === readOnlyTransaction && !write) {
-    return writeRefused(`The server refused to write (${error.message})`, profile)
+    return writeRefused(`The server refused to write (${error.message})`, profile, wording)
   }
   const position = error.position === null ? null : positionBeforeBinding(sql, error.position)
   return new CliError(
