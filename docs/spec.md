@@ -92,6 +92,31 @@ sslmode = "prefer"
 read_only = false
 ```
 
+```toml
+# config.toml, with the defaults
+[ui]
+mouse = true
+theme = "dark"
+null_text = "NULL"
+
+[theme]                    # colours of single theme tokens
+# muted = "#808080"
+
+[keys]                     # action id = keys, a list of them, or [] to unbind
+# grid.delete-row = "x"
+
+[keys."component:grid"]    # only in one context: global, panel:<name> or component:<name>
+# grid.copy = ["y", "ctrl+c"]
+
+[editor]
+# command = "code --wait"  # user scope only; without it, $VISUAL then $EDITOR
+
+[grid]
+window_size = 200          # rows read at a time
+```
+
+Repository settings replace the user's key by key. The one exception is `editor.command`, which a repository cannot set, so that a cloned repository cannot choose a program to run. A mistake in `config.toml` is reported as a warning naming the file and the key, and never prevents start-up.
+
 ```sql
 -- queries/revenue-by-month.sql
 -- @title Revenue by month
