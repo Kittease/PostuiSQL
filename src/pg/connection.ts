@@ -42,7 +42,7 @@ export interface ConnectOptions extends RequestOptions {
 }
 
 /**
- * Opens a session on a server, as `ConnectionService.connect` describes.
+ * Opens a session on a server. `openConnection` gives one that connects again when it drops.
  *
  * With `sslMode` `prefer`, a server that offers encryption but fails to set it up, or that refuses
  * this user when encrypted, is tried again without encryption.
@@ -51,7 +51,7 @@ export async function connect(
   target: ConnectionTarget,
   password: string | null,
   options: ConnectOptions = {},
-): Promise<Connection> {
+): Promise<Session> {
   const { signal, timeoutMs = defaultTimeoutMs } = options
   if (signal?.aborted) {
     throw cancelledError()
@@ -60,7 +60,7 @@ export async function connect(
   const sockets = new SocketList()
   let cleanUp = () => {}
   try {
-    return await new Promise<Connection>((resolve, reject) => {
+    return await new Promise<Session>((resolve, reject) => {
       // Rejecting comes first: destroying a socket also makes `open` reject, for a lesser reason.
       const abort = () => reject(cancelledError())
       const timer =
@@ -88,7 +88,7 @@ async function open(
   password: Secret | undefined,
   options: ConnectOptions,
   sockets: SocketList,
-): Promise<Connection> {
+): Promise<Session> {
   if (target.sslMode !== "prefer") {
     return openWith(target.sslMode, target, password, options, sockets)
   }
@@ -123,7 +123,7 @@ async function openWith(
   password: Secret | undefined,
   options: ConnectOptions,
   sockets: SocketList,
-): Promise<Connection> {
+): Promise<Session> {
   const { socket, encrypted } = await openSocket(target, sslMode, (opened) => sockets.add(opened))
   const channel = new Channel(socket)
   try {
@@ -259,8 +259,17 @@ function parameterTypes(types: readonly TypeDefinition[]): TypeRegistry {
   return registry
 }
 
+/** A `Connection` that never connects again: it is closed once it has dropped. */
+export interface Session extends Connection {
+  /**
+   * Whether it dropped inside a transaction of the user and between two statements, so that no
+   * call could tell.
+   */
+  readonly lostTransaction: boolean
+}
+
 /** A session on a real server. */
-class ServerSession implements Connection {
+class ServerSession implements Session {
   readonly target: ConnectionTarget
   readonly server: ServerInfo
   readonly warnings: readonly string[]
@@ -295,6 +304,10 @@ class ServerSession implements Connection {
 
   get closed(): boolean {
     return this.#channel.ended
+  }
+
+  get lostTransaction(): boolean {
+    return this.#channel.droppedInTransaction
   }
 
   async query(sql: string, options?: RequestOptions): Promise<readonly ResultSet[]> {

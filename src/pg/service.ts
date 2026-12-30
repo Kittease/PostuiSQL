@@ -1,7 +1,7 @@
 // Opens connections for the rest of the program, with what the `PG*` variables add to a profile.
 import type { ConnectionService } from "../core/index.ts"
-import { connect } from "./connection.ts"
 import { currentSystem, resolveParams, type System } from "./params.ts"
+import { openConnection } from "./reconnect.ts"
 
 /**
  * Creates the service that connects to real servers.
@@ -20,7 +20,7 @@ export function createConnectionService(system: System = currentSystem()): Conne
       )
       const { connectTimeout } = params
       const fromEnvironment = connectTimeout === undefined ? undefined : connectTimeout * 1000
-      return connect(
+      return openConnection(
         {
           host: params.host,
           port: params.port,

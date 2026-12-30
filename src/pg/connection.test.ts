@@ -384,7 +384,7 @@ describe("an open connection", () => {
     const connection = await connect(target(port), null)
     await assert.rejects(
       connection.query("select 1"),
-      failsWith("lost", /^The connection to the server was lost.*Connect again\.$/),
+      failsWith("lost", /^The connection to the server was lost.*Try again\.$/),
     )
     assert.equal(connection.closed, true)
   })

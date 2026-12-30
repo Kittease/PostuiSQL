@@ -83,19 +83,27 @@ export interface Portal {
 }
 
 /**
- * An open session on a server.
+ * A connection to a server.
  *
  * It runs one statement at a time: a call made meanwhile waits for its turn, and an open portal
  * keeps the turn until it is done or closed. A call rejects with a `PgError` when the server
- * refuses the statement, after which the connection is still usable, and with a `ConnectionError`
- * when the connection is gone.
+ * refuses the statement, after which the connection is still usable.
+ *
+ * When the server drops the connection, the calls already made reject with a `ConnectionError`:
+ * nothing is sent twice, since it may have run. The next call connects again, once, and rejects if
+ * it cannot. The one exception is a drop between two statements of a transaction opened with
+ * `BEGIN`: the next call only reports it, so that the rest does not run outside of a transaction.
+ *
+ * When the target is read-only, the server refuses every write (`25006`), and a statement that
+ * would lift that or change the role is a `RefusedError`.
  */
 export interface Connection {
   readonly target: ConnectionTarget
   readonly server: ServerInfo
   /**
    * What the user should know about the way it was opened, as sentences to show: the password was
-   * sent without encryption, for example. Usually empty.
+   * sent without encryption, for example. Usually empty. After a reconnection, it also says that
+   * what the user had set for the session is gone.
    */
   readonly warnings: readonly string[]
   /**
@@ -104,7 +112,7 @@ export interface Connection {
    */
   readonly types: readonly TypeDefinition[]
   readonly transactionState: TransactionState
-  /** True after `close`, or once the connection is known to have dropped. */
+  /** True after `close`. A connection that dropped is not closed: the next call opens it again. */
   readonly closed: boolean
   /**
    * Runs one or more statements separated by semicolons and returns one result for each. The

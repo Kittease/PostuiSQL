@@ -16,6 +16,7 @@ for (const file of [
   "src/pg/cancel.int.test.ts",
   "src/pg/portal.int.test.ts",
   "src/pg/read-only.int.test.ts",
+  "src/pg/reconnect.int.test.ts",
   "src/db/catalog.int.test.ts",
   "src/db/editability.int.test.ts",
   "src/db/ddl.int.test.ts",

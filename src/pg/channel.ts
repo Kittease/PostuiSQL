@@ -40,6 +40,7 @@ export class Channel {
   #reason = ""
   /** The error after which the server closes the connection. */
   #lastWords = ""
+  #droppedIdle = false
 
   constructor(socket: Socket) {
     this.#socket = socket
@@ -61,6 +62,14 @@ export class Channel {
   /** Whether the connection is gone, for any reason. */
   get ended(): boolean {
     return this.#problem !== null
+  }
+
+  /**
+   * Whether the connection dropped inside a transaction and between two requests, so that no
+   * request could tell.
+   */
+  get droppedInTransaction(): boolean {
+    return this.#droppedIdle
   }
 
   /** Throws the `ConnectionError` that says why the connection is gone, if it is. */
@@ -148,6 +157,10 @@ export class Channel {
     }
     const exchange = this.#exchange
     if (exchange === null) {
+      if (this.#lastWords !== "") {
+        // The server leaves. Waiting for the socket to close would let a statement be sent.
+        this.#drop("")
+      }
       return
     }
     try {
@@ -163,9 +176,18 @@ export class Channel {
 
   /** The socket is gone, and we did not close it. */
   #drop(cause: string): void {
+    if (this.#problem !== null) {
+      this.#socket.destroy()
+      return
+    }
     const words = this.#lastWords || cause
     const reason = words === "" ? "" : `: ${words}`
-    this.#end("lost", `The connection to the server was lost${reason}. Connect again.`)
+    const isOpen = this.#transactionState !== "idle" && !this.implicit
+    this.#droppedIdle = isOpen && this.#exchange === null
+    // Nobody knows whether a COMMIT that was sent went through.
+    const doubt = this.#droppedIdle ? "" : ", unless it was being committed"
+    const undone = isOpen ? ` The transaction that was open is rolled back${doubt}.` : ""
+    this.#end("lost", `The connection to the server was lost${reason}.${undone} Try again.`)
     this.#socket.destroy()
   }
 

@@ -253,7 +253,7 @@ test("notices that the server closed the connection, busy or idle", async () => 
     assert.equal(error.problem, "lost")
     assert.equal(
       error.message,
-      "The connection to the server was lost: terminating connection due to administrator command. Connect again.",
+      "The connection to the server was lost: terminating connection due to administrator command. Try again.",
     )
     assert.equal(connection.closed, true)
     await connection.close()
