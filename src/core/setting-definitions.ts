@@ -1,0 +1,144 @@
+// The settings with a fixed name: what they accept and how they change the others. `config.toml`,
+// `:set` and the documentation all follow this list.
+import { defaultSettings, type Settings, type ThemeName, themeNames } from "./settings.ts"
+
+/** The value of a setting with a fixed name. */
+export type SettingValue = string | number | boolean
+
+/** A setting with a fixed name. `[theme]` and `[keys]` hold names of their own instead. */
+export interface SettingDefinition {
+  readonly section: string
+  readonly name: string
+  /** What it does, for the documentation. */
+  readonly description: string
+  /** The values it accepts, to follow "must be". */
+  readonly expected: string
+  /** Its value in `defaultSettings`. A setting whose default is null is a text. */
+  readonly defaultValue: SettingValue | null
+  /** Set when a repository may not choose it. */
+  readonly userOnly: boolean
+  /** Its value in some settings. */
+  readonly read: (settings: Settings) => SettingValue | null
+  /** Returns the settings with this one changed, or undefined when the value is not accepted. */
+  readonly apply: (settings: Settings, value: SettingValue) => Settings | undefined
+}
+
+const maxWindowSize = 10_000
+
+// Changed settings are written in full, never as `{ ...settings, ui }`: the native build has to
+// know the order of their keys.
+function withUi(settings: Settings, mouse: boolean, theme: ThemeName, nullText: string): Settings {
+  return {
+    ui: { mouse, theme, nullText },
+    theme: settings.theme,
+    keys: settings.keys,
+    editor: settings.editor,
+    grid: settings.grid,
+  }
+}
+
+/** The settings with another built-in theme. */
+export function withThemeName(settings: Settings, name: ThemeName): Settings {
+  return withUi(settings, settings.ui.mouse, name, settings.ui.nullText)
+}
+
+/** The settings with a colour given to one theme token, in place of the one it was given before. */
+export function withThemeColor(
+  settings: Settings,
+  token: string,
+  color: string,
+  file: string,
+): Settings {
+  const others = settings.theme.filter((other) => other.token !== token)
+  return {
+    ui: settings.ui,
+    theme: [...others, { token, color, file }],
+    keys: settings.keys,
+    editor: settings.editor,
+    grid: settings.grid,
+  }
+}
+
+/** Every setting with a fixed name, in the order of the documentation. */
+export const settingDefinitions: readonly SettingDefinition[] = [
+  {
+    section: "ui",
+    name: "mouse",
+    description:
+      "Whether PostuiSQL takes the mouse. When it does not, the terminal selects text as usual.",
+    expected: "true or false",
+    defaultValue: defaultSettings.ui.mouse,
+    userOnly: false,
+    read: (settings) => settings.ui.mouse,
+    apply: (settings, value) =>
+      typeof value === "boolean"
+        ? withUi(settings, value, settings.ui.theme, settings.ui.nullText)
+        : undefined,
+  },
+  {
+    section: "ui",
+    name: "theme",
+    description: "The built-in theme. `--theme` wins over it.",
+    expected: `${themeNames.slice(0, -1).join(", ")} or ${themeNames.at(-1) ?? ""}`,
+    defaultValue: defaultSettings.ui.theme,
+    userOnly: false,
+    read: (settings) => settings.ui.theme,
+    apply: (settings, value) => {
+      const name = themeNames.find((theme) => theme === value)
+      return name === undefined ? undefined : withThemeName(settings, name)
+    },
+  },
+  {
+    section: "ui",
+    name: "null_text",
+    description: "What the grid shows for NULL.",
+    expected: "text",
+    defaultValue: defaultSettings.ui.nullText,
+    userOnly: false,
+    read: (settings) => settings.ui.nullText,
+    apply: (settings, value) =>
+      typeof value === "string"
+        ? withUi(settings, settings.ui.mouse, settings.ui.theme, value)
+        : undefined,
+  },
+  {
+    section: "editor",
+    name: "command",
+    description:
+      "The external editor, with its arguments. Without it, `$VISUAL` then `$EDITOR` are followed.",
+    expected: "a command",
+    defaultValue: defaultSettings.editor.command,
+    // Otherwise a cloned repository could choose a program that runs on the user's computer.
+    userOnly: true,
+    read: (settings) => settings.editor.command,
+    apply: (settings, value) =>
+      typeof value === "string" && value.trim() !== ""
+        ? {
+            ui: settings.ui,
+            theme: settings.theme,
+            keys: settings.keys,
+            editor: { command: value },
+            grid: settings.grid,
+          }
+        : undefined,
+  },
+  {
+    section: "grid",
+    name: "window_size",
+    description: "How many rows are read at a time. A change applies to what is opened after it.",
+    expected: `a whole number from 1 to ${maxWindowSize}`,
+    defaultValue: defaultSettings.grid.windowSize,
+    userOnly: false,
+    read: (settings) => settings.grid.windowSize,
+    apply: (settings, value) =>
+      typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= maxWindowSize
+        ? {
+            ui: settings.ui,
+            theme: settings.theme,
+            keys: settings.keys,
+            editor: settings.editor,
+            grid: { windowSize: value },
+          }
+        : undefined,
+  },
+]

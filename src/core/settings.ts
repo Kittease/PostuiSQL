@@ -21,16 +21,15 @@ export interface ThemeOverride {
   readonly token: string
   /** As written in the file. Whether it is a colour is for the theme to say. */
   readonly color: string
-  /** The file it comes from, to name it when the token or the colour is refused. */
+  /** The file it comes from, to name it when the token or the colour is refused, or `:set`. */
   readonly file: string
 }
 
-/** The content of `config.toml`, completed with the defaults. */
+/** The content of `config.toml`, completed with the defaults, or what the session made of it. */
 export interface Settings {
   readonly ui: {
     readonly mouse: boolean
-    /** The name of a built-in theme. */
-    readonly theme: string
+    readonly theme: ThemeName
     /** What the grid draws for NULL. */
     readonly nullText: string
   }

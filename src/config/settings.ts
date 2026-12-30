@@ -8,7 +8,10 @@ import {
   defaultSettings,
   type Loaded,
   type Scope,
+  type SettingDefinition,
   type Settings,
+  settingDefinitions,
+  withThemeColor,
 } from "../core/index.ts"
 import type { ConfigLocations } from "./paths.ts"
 import { formatKey, isTable } from "./toml/format.ts"
@@ -16,113 +19,6 @@ import { parseToml, TomlError, TomlList, type TomlTable, type TomlValue } from "
 
 /** The name of the settings file in each configuration directory. */
 export const settingsFileName = "config.toml"
-
-/** A setting with a fixed name. `[theme]` and `[keys]` hold names of their own instead. */
-export interface SettingDefinition {
-  readonly section: string
-  readonly name: string
-  /** What it does, for the documentation. */
-  readonly description: string
-  /** The values it accepts, to follow "must be". */
-  readonly expected: string
-  /** Its value in `defaultSettings`. */
-  readonly defaultValue: string | number | boolean | null
-  /** Set when a repository may not choose it. */
-  readonly userOnly: boolean
-  /** Returns the settings with this one changed, or undefined when the value is not accepted. */
-  readonly apply: (settings: Settings, value: TomlValue) => Settings | undefined
-}
-
-const maxWindowSize = 10_000
-
-// Changed settings are written in full, never as `{ ...settings, ui }`: the native build has to
-// know the order of their keys.
-function withUi(settings: Settings, mouse: boolean, theme: string, nullText: string): Settings {
-  return {
-    ui: { mouse, theme, nullText },
-    theme: settings.theme,
-    keys: settings.keys,
-    editor: settings.editor,
-    grid: settings.grid,
-  }
-}
-
-/** Every setting with a fixed name, in the order of the documentation. */
-export const settingDefinitions: readonly SettingDefinition[] = [
-  {
-    section: "ui",
-    name: "mouse",
-    description: "Whether the mouse can be used.",
-    expected: "true or false",
-    defaultValue: defaultSettings.ui.mouse,
-    userOnly: false,
-    apply: (settings, value) =>
-      typeof value === "boolean"
-        ? withUi(settings, value, settings.ui.theme, settings.ui.nullText)
-        : undefined,
-  },
-  {
-    section: "ui",
-    name: "theme",
-    description: "The name of a built-in theme.",
-    expected: "the name of a theme in quotes",
-    defaultValue: defaultSettings.ui.theme,
-    userOnly: false,
-    apply: (settings, value) =>
-      isFilled(value)
-        ? withUi(settings, settings.ui.mouse, value, settings.ui.nullText)
-        : undefined,
-  },
-  {
-    section: "ui",
-    name: "null_text",
-    description: "What the grid shows for NULL.",
-    expected: "text in quotes",
-    defaultValue: defaultSettings.ui.nullText,
-    userOnly: false,
-    apply: (settings, value) =>
-      typeof value === "string"
-        ? withUi(settings, settings.ui.mouse, settings.ui.theme, value)
-        : undefined,
-  },
-  {
-    section: "editor",
-    name: "command",
-    description: "The external editor. Without it, $VISUAL then $EDITOR are followed.",
-    expected: "a command in quotes",
-    defaultValue: defaultSettings.editor.command,
-    // Otherwise a cloned repository could choose a program that runs on the user's computer.
-    userOnly: true,
-    apply: (settings, value) =>
-      isFilled(value)
-        ? {
-            ui: settings.ui,
-            theme: settings.theme,
-            keys: settings.keys,
-            editor: { command: value },
-            grid: settings.grid,
-          }
-        : undefined,
-  },
-  {
-    section: "grid",
-    name: "window_size",
-    description: "How many rows are read at a time.",
-    expected: `a whole number from 1 to ${maxWindowSize}`,
-    defaultValue: defaultSettings.grid.windowSize,
-    userOnly: false,
-    apply: (settings, value) =>
-      typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= maxWindowSize
-        ? {
-            ui: settings.ui,
-            theme: settings.theme,
-            keys: settings.keys,
-            editor: settings.editor,
-            grid: { windowSize: value },
-          }
-        : undefined,
-  },
-]
 
 const sections = ["ui", "theme", "keys", "editor", "grid"]
 
@@ -184,6 +80,12 @@ function isFilled(value: TomlValue): value is string {
   return typeof value === "string" && value.trim() !== ""
 }
 
+/** The values a setting accepts, as they are written in a file: text needs quotes there. */
+function expectedInFile({ defaultValue, expected }: SettingDefinition): string {
+  const isText = defaultValue === null || typeof defaultValue === "string"
+  return isText ? `${expected} in quotes` : expected
+}
+
 /** Tells whether a name in `[keys]` is a context, as the keymap writes them, and not an action. */
 function isContext(name: string): boolean {
   return name === "global" || name.startsWith("panel:") || name.startsWith("component:")
@@ -236,9 +138,12 @@ class Reader {
         )
         continue
       }
-      const changed = definition.apply(this.settings, value)
+      const changed =
+        value instanceof TomlList || isTable(value)
+          ? undefined
+          : definition.apply(this.settings, value)
       if (changed === undefined) {
-        this.report([section, name], `must be ${definition.expected}`)
+        this.report([section, name], `must be ${expectedInFile(definition)}`)
       } else {
         this.settings = changed
       }
@@ -269,10 +174,7 @@ class Reader {
       return
     }
     const token = path.slice(1).join(".")
-    const others = this.settings.theme.filter((other) => other.token !== token)
-    const theme = [...others, { token, color: value, file: this.file }]
-    const { ui, keys, editor, grid } = this.settings
-    this.settings = { ui, theme, keys, editor, grid }
+    this.settings = withThemeColor(this.settings, token, value, this.file)
   }
 
   private keyOverride(path: string[], value: TomlValue): void {

@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, test } from "node:test"
-import { defaultSettings } from "../core/index.ts"
-import { loadSettings, settingDefinitions } from "./settings.ts"
+import { defaultSettings, settingDefinitions } from "../core/index.ts"
+import { loadSettings } from "./settings.ts"
 
 let root = ""
 let userFile = ""
@@ -222,8 +222,8 @@ describe("mistakes are reported with the file and the key, and ignored", () => {
       "is not known. The settings of [ui] are mouse, theme, null_text",
     ],
     ["[ui]\nmouse = 'yes'", "ui.mouse", "must be true or false"],
-    ["[ui]\ntheme = 1", "ui.theme", "must be the name of a theme in quotes"],
-    ["[ui]\ntheme = ''", "ui.theme", "must be the name of a theme in quotes"],
+    ["[ui]\ntheme = 1", "ui.theme", "must be dark, light or terminal in quotes"],
+    ["[ui]\ntheme = 'drak'", "ui.theme", "must be dark, light or terminal in quotes"],
     ["[ui]\nnull_text = false", "ui.null_text", "must be text in quotes"],
     ["[editor]\ncommand = ['vim']", "editor.command", "must be a command in quotes"],
     ["[editor]\ncommand = ' '", "editor.command", "must be a command in quotes"],
