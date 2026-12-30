@@ -7,6 +7,7 @@ This document records the decisions taken before the backlog was written. A tick
 ## Product decisions
 
 - **Table = query.** Opening a table writes `SELECT * FROM schema.table;` into the SQL panel and shows the rows in the Results panel. Filtering and sorting rewrite that SQL, so the statement on screen is always what produced the rows.
+  - A filter only removes rows from the result and a sort only reorders them. A query of plain columns from one table is edited in place; any other, `LIMIT` and `DISTINCT` included, becomes `SELECT * FROM (<query>) AS q WHERE ...`. Removing the last filter and sort unwraps it.
 - **Change queue.** Inserts, edits and deletes are queued and marked in the grid. Nothing is written until the user reviews the exact SQL and applies it in one transaction. The queue is global across tables, with undo (`u`) and redo (`Ctrl+r`).
 - **Conflicts.** Each queued statement matches the row's key and the original values of the touched columns. If a row changed elsewhere, the whole apply is rolled back and the report names the row.
 - **Results are editable** unless the profile is read-only. A cell is editable when Postgres reports its source table and column and that table's primary key is in the result. Other cells are locked and say why.
