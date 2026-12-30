@@ -29,7 +29,8 @@ export interface ReportStore extends ScopedStore<Report> {
   read(ref: ScopedRef): Promise<Loaded<Report | null>>
 }
 
-const reportFiles: FileKind = {
+/** Where reports are kept. */
+export const reportFiles: FileKind = {
   folder: "reports",
   extension: ".toml",
   noun: "report",
