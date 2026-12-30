@@ -114,3 +114,5 @@ test("counts the events", () => {
 ```
 
 `db.url()` returns the connection URL of the copy, and `db.url("readonly")` the same for the read-only role. Never write to `shop` from a test.
+
+Roles belong to the whole server, which other runs use at the same time. A test that needs one calls `db.createRole()`, which gives it a name of its own and drops it after the database.

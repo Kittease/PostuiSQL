@@ -5,10 +5,12 @@ import { after, describe, test } from "node:test"
 import {
   databaseExists,
   dropDatabase,
-  dropStaleDatabases,
+  dropRole,
+  dropStaleObjects,
   loadSeed,
   psql,
   resetDatabase,
+  roleExists,
   temporaryName,
 } from "../scripts/database.ts"
 import { createTestDatabase } from "./helpers/db.ts"
@@ -162,12 +164,24 @@ test("a reset restores the seed exactly, even while the database is in use", asy
   assert.equal(checksums(changed.name), checksums(seed.name))
 })
 
-test("only databases left behind for more than an hour are cleaned up", () => {
+test("only databases and roles left behind for more than an hour are cleaned up", () => {
   const recent = createTestDatabase()
+  const recentRole = recent.createRole()
   const stale = `test_${Math.floor(Date.now() / 1000) - 3700}_${crypto.randomUUID().slice(0, 8)}`
-  after(() => dropDatabase(stale))
+  const staleRole = `${stale}_role_1`
+  after(() => {
+    dropDatabase(stale)
+    dropRole(staleRole)
+  })
   psql("postgres", `CREATE DATABASE ${stale}`)
-  dropStaleDatabases()
+  // The role owns something in the database, so it can only be dropped after it.
+  psql(
+    stale,
+    `CREATE ROLE ${staleRole}; CREATE TABLE kept (); ALTER TABLE kept OWNER TO ${staleRole}`,
+  )
+  dropStaleObjects()
   assert.equal(databaseExists(stale), false)
   assert.equal(databaseExists(recent.name), true)
+  assert.equal(roleExists(staleRole), false)
+  assert.equal(roleExists(recentRole), true)
 })

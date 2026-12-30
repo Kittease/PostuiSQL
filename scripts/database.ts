@@ -54,27 +54,43 @@ export function databaseExists(name: string): boolean {
   return psql("postgres", `SELECT 1 FROM pg_database WHERE datname = '${name}'`) === "1"
 }
 
+/** Tells whether the server has a role of this name. */
+export function roleExists(name: string): boolean {
+  return psql("postgres", `SELECT 1 FROM pg_roles WHERE rolname = '${name}'`) === "1"
+}
+
 /** Drops a database if it exists, closing the sessions that use it. */
 export function dropDatabase(name: string): void {
   psql("postgres", `DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
 }
 
-/** A new name for a database that lives as long as one test file. */
+/** Drops a role if it exists. Drop the databases where it has privileges first. */
+export function dropRole(name: string): void {
+  psql("postgres", `DROP ROLE IF EXISTS ${name}`)
+}
+
+/** A new name for a database that lives as long as one test file. Its roles start with it. */
 export function temporaryName(): string {
   const seconds = Math.floor(Date.now() / 1000)
   return `test_${seconds}_${crypto.randomUUID().slice(0, 8)}`
 }
 
-/** Drops the temporary databases that a killed process left behind more than an hour ago. */
-export function dropStaleDatabases(): void {
+/** Drops the temporary databases and roles that a killed process left more than an hour ago. */
+export function dropStaleObjects(): void {
+  const isStale = (column: string) =>
+    `${column} ~ '^test_[0-9]+_'
+       AND substring(${column} FROM '^test_([0-9]+)_')::bigint < extract(epoch FROM now()) - 3600`
   psql(
     "postgres",
     // Another process may be dropping the same ones: errors do not matter here.
     `\\set ON_ERROR_STOP off
      SELECT format('DROP DATABASE IF EXISTS %I WITH (FORCE)', datname)
      FROM pg_database
-     WHERE datname ~ '^test_[0-9]+_'
-       AND substring(datname FROM '^test_([0-9]+)_')::bigint < extract(epoch FROM now()) - 3600
+     WHERE ${isStale("datname")}
+     \\gexec
+     SELECT format('DROP ROLE IF EXISTS %I', rolname)
+     FROM pg_roles
+     WHERE ${isStale("rolname")}
      \\gexec`,
   )
 }

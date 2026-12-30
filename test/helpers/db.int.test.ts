@@ -4,10 +4,11 @@ import { once } from "node:events"
 import { connect } from "node:net"
 import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { databaseExists } from "../../scripts/database.ts"
+import { databaseExists, roleExists } from "../../scripts/database.ts"
 import { createTestDatabase } from "./db.ts"
 
 const writer = fileURLToPath(new URL("../fixtures/isolated-writer.ts", import.meta.url))
+const failing = fileURLToPath(new URL("../fixtures/failing-role.ts", import.meta.url))
 const { NODE_TEST_CONTEXT: _, ...env } = process.env
 
 test("two processes get different databases and never see each other's writes", async () => {
@@ -39,6 +40,15 @@ test("two processes get different databases and never see each other's writes", 
   assert.deepEqual(names.map(databaseExists), [false, false], "the databases are dropped")
 })
 
+test("a role is dropped even when its test fails", async () => {
+  const child = fork(failing, { env, stdio: ["ignore", "ignore", "inherit", "ipc"] })
+  const exit = once(child, "exit")
+  const role = String((await once(child, "message"))[0])
+  assert.match(role, /^test_\d+_[0-9a-f]{8}_role_1$/)
+  assert.deepEqual(await exit, [1, null], "the test fails")
+  assert.equal(roleExists(role), false)
+})
+
 describe("a test database", () => {
   const db = createTestDatabase()
 
@@ -49,6 +59,12 @@ describe("a test database", () => {
     const socket = connect(Number(url.port), url.hostname)
     await once(socket, "connect")
     socket.destroy()
+  })
+
+  test("creates roles with names of its own", () => {
+    const roles = [db.createRole(), db.createRole()]
+    assert.deepEqual(roles, [`${db.name}_role_1`, `${db.name}_role_2`])
+    assert.deepEqual(roles.map(roleExists), [true, true])
   })
 
   test("reports SQL errors with the message of the server", () => {

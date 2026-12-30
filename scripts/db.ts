@@ -4,7 +4,7 @@ import {
   cloneSeed,
   databaseExists,
   databaseUrl,
-  dropStaleDatabases,
+  dropStaleObjects,
   ensureTemplate,
   resetDatabase,
 } from "./database.ts"
@@ -37,7 +37,7 @@ const commands: Record<string, () => void> = {
   },
   /** Runs before the integration tests, which clone the template in parallel. */
   template() {
-    dropStaleDatabases()
+    dropStaleObjects()
     ensureTemplate()
   },
 }
