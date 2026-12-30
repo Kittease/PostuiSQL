@@ -1,60 +1,38 @@
 // Runs the command line on a copy of the seed, with Node and as a native executable.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { chmodSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { after, describe, test } from "node:test"
+import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { createSecretStore } from "../src/config/secrets.ts"
 import type { ScopedRef } from "../src/core/index.ts"
+import { type CliResult, cliProfile, createCliProject, type Env } from "./helpers/cli.ts"
 import { createTestDatabase } from "./helpers/db.ts"
 import { closedPort } from "./helpers/servers.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const db = createTestDatabase()
-const directory = realpathSync(mkdtempSync(join(tmpdir(), "postuisql-")))
-after(() => rmSync(directory, { recursive: true, force: true }))
-
-const project = join(directory, "project")
-const home = join(directory, "home")
-const pgpass = join(directory, "pgpass")
-mkdirSync(join(project, ".postuisql"), { recursive: true })
-mkdirSync(home)
 const { hostname, port } = new URL(db.url())
-
-function profile(name: string, serverPort: number | string): string {
-  return `[profiles.${name}]\nhost = "${hostname}"\nport = ${serverPort}\ndatabase = "${db.name}"\nuser = "readonly"\nread_only = true\n`
-}
-writeFileSync(
-  join(project, ".postuisql", "profiles.toml"),
-  profile("seed", port) + profile("down", await closedPort()),
+const server = { url: db.url(), user: "readonly" }
+const cli = createCliProject(
+  cliProfile("seed", { ...server, readOnly: true }) +
+    cliProfile("writable", { ...server, readOnly: false }) +
+    cliProfile("down", { ...server, readOnly: true, port: await closedPort() }),
 )
+const { directory, project, pgpass } = cli
 
-type Env = Record<string, string | undefined>
-
-/** The environment without the passwords of whoever runs the tests. */
-function environment(changes: Env): Env {
-  const env: Env = { ...process.env, HOME: home, USERPROFILE: home, PGPASSFILE: pgpass, ...changes }
-  if (changes.PGPASSWORD === undefined) {
-    delete env.PGPASSWORD
-  }
-  return env
+function run(
+  args: readonly string[],
+  env: Env = { PGPASSWORD: "readonly" },
+  input?: string,
+): CliResult {
+  return cli.run(args, env, input)
 }
 
-function runWith(command: string, args: readonly string[], env: Env) {
-  const { status, stdout, stderr } = spawnSync(command, args, {
-    // Below the project: its .postuisql directory is found by going up.
-    cwd: join(project, ".postuisql"),
-    encoding: "utf8",
-    env: environment(env),
-    timeout: 60_000,
-  })
-  return { status, stdout, stderr }
-}
-
-function run(args: readonly string[], env: Env = { PGPASSWORD: "readonly" }) {
-  return runWith(process.execPath, [join(root, "src", "main.ts"), ...args], env)
+/** A query takes more or less time. */
+function withoutTime({ status, stdout, stderr }: CliResult): CliResult {
+  return { status, stdout, stderr: stderr.replace(/ in \d+ ms$/m, "") }
 }
 
 describe("against the seed", () => {
@@ -125,7 +103,7 @@ describe("exit codes", () => {
   test("a missing profile ends with 2 and names the available ones", () => {
     const { status, stdout, stderr } = run(["schema", "list", "sede"])
     assert.deepEqual([status, stdout], [2, ""])
-    assert.match(stderr, /Did you mean "seed"\? Available profiles: seed, down\./)
+    assert.match(stderr, /Did you mean "seed"\? Available profiles: seed, writable, down\./)
   })
 
   test("a server that cannot be reached ends with 3", () => {
@@ -188,19 +166,32 @@ test("the native executable prints the same as Node", () => {
     encoding: "utf8",
   })
   assert.equal(build.status, 0, build.stdout + build.stderr)
-  for (const [status, args, env] of [
+  writeFileSync(join(cli.cwd, "q.sql"), "\uFEFFSELECT 1 AS n;\n")
+  for (const [status, args, env, input] of [
     [0, ["profiles", "list"]],
     [0, ["schema", "list", "seed", "--format=csv"]],
     [0, ["schema", "show", "seed", "orders"]],
     [0, ["schema", "show", "seed", "type_samples", "--format=json"]],
     [0, ["schema", "show", "seed", 'public."Odd Names"', "--format=csv"]],
     [2, ["schema", "show", "seed", "event"]],
+    [0, ["query", "seed", "SELECT * FROM type_samples", "--format=json"]],
+    [0, ["query", "seed", "SELECT * FROM audit.events ORDER BY id", "--limit=3000"]],
+    [0, ["query", "seed", "SELECT :a::int[] AS a", "--param=a={1,2}", "--format=json"]],
+    [0, ["query", "seed", "-", "--format=csv"], undefined, "SELECT 'é🐘' AS text"],
+    [0, ["query", "seed", "--file=q.sql"]],
+    [0, ["query", "seed", "DO $$ BEGIN RAISE NOTICE 'Hello'; END $$", "--format=json"]],
+    [1, ["query", "seed", "SELECT :a, nope", "--param=a=1"]],
+    [1, ["query", "writable", "CREATE TABLE public.t ()", "--write"]],
+    [2, ["query", "seed", "SELECT :a::int", "--param=a=x"]],
+    [2, ["query", "seed", "-"]],
+    [4, ["query", "seed", "DELETE FROM orders"]],
+    [4, ["query", "writable", "DO $$ BEGIN CREATE TEMP TABLE t (); END $$"]],
     [3, ["schema", "list", "down"]],
     [3, ["schema", "list", "seed"], {}],
     [3, ["schema", "list", "seed"], { PGPASSWORD: "wrong" }],
-  ] as [number, string[], Env?][]) {
-    const native = runWith(executable, args, env ?? { PGPASSWORD: "readonly" })
+  ] as [number, string[], Env?, string?][]) {
+    const native = cli.runWith(executable, args, env ?? { PGPASSWORD: "readonly" }, input)
     assert.equal(native.status, status, `${args.join(" ")}: ${native.stderr}`)
-    assert.deepEqual(native, run(args, env))
+    assert.deepEqual(withoutTime(native), withoutTime(run(args, env, input)))
   }
 })
