@@ -23,6 +23,7 @@ import { confirm, type FormValues } from "../components/dialog.ts"
 import type { HistoryOutcome } from "../history/entries.ts"
 import { recordStatement } from "../history/record.ts"
 import type { App } from "../panel.ts"
+import { describeProfile } from "../profile-name.ts"
 import type { AppState, Notification, OpenObject } from "../state.ts"
 import { askParameters } from "./parameters.ts"
 import { describeRepeat, describeRisks, summaryOf } from "./report.ts"
@@ -216,7 +217,7 @@ async function mayRun(
   if (connection.target.readOnly || (risky.length === 0 && written.length === 0)) {
     return true
   }
-  const name = app.state.profile?.name ?? connection.target.database
+  const name = describeProfile(app.state) ?? connection.target.database
   return confirm(app, {
     title: `Run ${repeated ? "again " : ""}on ${name}?`,
     message: risky.length > 0 ? describeRisks(risky) : describeRepeat(written),

@@ -30,9 +30,15 @@ export function shownPopup({ completion, editor, focus }: AppState): CompletionP
   return line === popup.line && column === popup.column ? popup : null
 }
 
-/** Tells the profile of the connection from any other, or gives null without a connection. */
+/**
+ * Tells the profile of the connection and its database from any other, or gives null without a
+ * connection.
+ */
 function connectedProfile({ profile, session }: AppState): string | null {
-  return profile === null || session.connection === null ? null : `${profile.scope}/${profile.name}`
+  const { connection } = session
+  return profile === null || connection === null
+    ? null
+    : `${profile.scope}/${profile.name}/${connection.target.database}`
 }
 
 /** The names of the database of the connection, or null when they are not known. */

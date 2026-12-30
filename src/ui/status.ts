@@ -3,6 +3,7 @@ import { type Color, clusterAt, clusterEnd, truncate, widthOf } from "tui"
 import { isReadOnly } from "./capability.ts"
 import { type Area, put } from "./draw.ts"
 import type { Mode } from "./keymap/keymap.ts"
+import { describeProfile } from "./profile-name.ts"
 import { describeConnection } from "./session.ts"
 import type { AppState, Notification, OpenObject } from "./state.ts"
 import type { Theme } from "./theme.ts"
@@ -60,7 +61,7 @@ function drawDescription(area: Area, column: number, parts: readonly string[], e
 }
 
 /**
- * Draws the status line: the mode, the profile, what is open, how many changes are queued, the
+ * Draws the status line: the mode, the profile and its database when it is another, what is open, how many changes are queued, the
  * keys typed so far, and the first notification. Where the profile is connected to is only there
  * when there is room left.
  */
@@ -73,7 +74,7 @@ export function drawStatus(area: Area, state: AppState, mode: Mode, pending: str
       bold: true,
     }) + 1
 
-  const profile = state.profile?.name ?? "not connected"
+  const profile = describeProfile(state) ?? "not connected"
   const name = openName(state)
   const open = name === null ? "" : ` › ${name}`
   const badge = isReadOnly(state) ? " READ-ONLY " : ""

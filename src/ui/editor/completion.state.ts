@@ -25,7 +25,7 @@ export interface CompletionPopup {
 
 /** The names of the database, and the profile they were read with. */
 export interface KnownCatalog {
-  /** The scope and the name of the profile. */
+  /** The scope and the name of the profile, and the database in use. */
   readonly profile: string
   readonly snapshot: CatalogSnapshot
 }

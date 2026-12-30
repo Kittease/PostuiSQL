@@ -9,6 +9,7 @@ import { createTestProject } from "./helpers/interface.ts"
 import { closedPort } from "./helpers/servers.ts"
 
 const db = createTestDatabase()
+const other = createTestDatabase()
 
 const { hostname, port } = new URL(db.url())
 const profile = (name: string, serverPort: number | string, user = "readonly") =>
@@ -171,5 +172,53 @@ test("creates a profile from the URL of the seed, tests it and saves it", async 
     await ui.press("n")
   }
   assert.equal(ui.app.state.profile?.name, db.name)
+})
+
+test("goes to another database of the server with the same password, and back", async (t) => {
+  // It has no line for the other database: only the password of the connection can open it.
+  writeFileSync(project.pgpass, `${hostname}:${port}:${db.name}:readonly:readonly\n`, {
+    mode: 0o600,
+  })
+  other.psql("CREATE TABLE public.only_here (id integer PRIMARY KEY)")
+  const ui = await project.open()
+  t.after(ui.finish)
+  const command = async (line: string) => {
+    ui.terminal.press(":")
+    ui.terminal.type(line)
+    await ui.press("enter")
+  }
+  // What the Schema panel shows.
+  const tables = () => {
+    const { snapshot, list } = ui.app.state.schema
+    return {
+      database: snapshot?.database,
+      own: list.items.some(({ label }) => label === "only_here"),
+    }
+  }
+  await ui.press("enter")
+  assert.deepEqual(tables(), { database: db.name, own: false })
+
+  await command("db")
+  assert.match(ui.screen(), /\(current\)/)
+  ui.terminal.press("/")
+  ui.terminal.type(other.name)
+  await ui.press("enter", "enter")
+  assert.deepEqual(ui.app.state.dialogs, [])
+  assert.deepEqual(tables(), { database: other.name, own: true })
+  ui.terminal.resize(160, 50)
+  assert.ok(ui.screen().includes(`seed/${other.name}`), ui.screen())
+  await expectSessions(0)
+
+  await command(`db ${db.name}`)
+  assert.deepEqual(tables(), { database: db.name, own: false })
+
+  other.psql(`REVOKE CONNECT ON DATABASE ${other.name} FROM PUBLIC`)
+  await command(`db ${other.name}`)
+  // Without the borders, as the sentence is on two lines.
+  const prose = ui.screen().replace(/[│\s]+/g, " ")
+  assert.ok(prose.includes(`permission denied for database "${other.name}"`), prose)
+  await ui.press("escape")
+  assert.deepEqual(tables(), { database: db.name, own: false })
+  assert.equal(ui.app.state.session.connection?.closed, false)
   await expectSessions(1)
 })

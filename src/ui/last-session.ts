@@ -118,10 +118,17 @@ export function rememberProfile(app: App): void {
   }
 }
 
-/** Remembers the table that is open, before its connection is left. */
+/**
+ * Remembers the table that is open, before its connection is left. One of another database than
+ * that of the profile is not: the next session starts on the database of the profile.
+ */
 export function rememberTable(app: App): void {
-  const { profile, open, lastSession } = app.state
+  const { profile, open, lastSession, session } = app.state
   if (profile === null || profile.scope === null) {
+    return
+  }
+  const database = session.connection?.target.database ?? profile.database
+  if (database !== profile.database) {
     return
   }
   const { scope, name } = profile

@@ -1,0 +1,56 @@
+// The command that goes from one database of the server to another.
+import { visible } from "../core/index.ts"
+import { notify } from "./actions.ts"
+import { busy } from "./busy.ts"
+import type { Command } from "./command-line/registry.ts"
+import { select } from "./components/dialog.ts"
+import type { App } from "./panel.ts"
+import { isFree, switchDatabase, untilAborted } from "./session.ts"
+
+/** The command that changes the database. */
+export function databaseCommands(app: App): readonly Command[] {
+  return [
+    {
+      name: "db",
+      argument: "[name]",
+      description: "go to another database of the server",
+      run: (argument) =>
+        app.run(() => (argument === "" ? chooseDatabase(app) : switchDatabase(app, argument))),
+    },
+  ]
+}
+
+/** Asks which database of the server to go to, and goes there. */
+async function chooseDatabase(app: App): Promise<void> {
+  const { state, services } = app
+  const { connection } = state.session
+  if (connection === null) {
+    notify(state, "Not connected. Connect to a profile first.", "warning")
+    return
+  }
+  if (!isFree(state)) {
+    // The list would wait for the end of the statement.
+    return
+  }
+  const names = await busy(app, { label: "Listing the databases" }, (signal) =>
+    untilAborted(services.catalog.databases(connection), signal),
+  )
+  const { database, host, port } = connection.target
+  const chosen = await select(app, {
+    title: "Go to a database",
+    message: `The databases of ${visible(host)}:${port}.`,
+    options: names.map((name) => ({
+      value: name,
+      label: name === database ? `${visible(name)} (current)` : visible(name),
+    })),
+    value: database,
+  })
+  if (chosen === null) {
+    return
+  }
+  if (connection.closed) {
+    notify(state, "The connection changed meanwhile. Type :db again.", "warning")
+    return
+  }
+  await switchDatabase(app, chosen)
+}
