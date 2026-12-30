@@ -411,6 +411,18 @@ describe("rebinding", () => {
     )
   })
 
+  test("the bindings keep the order of the actions", () => {
+    add("quit", on("global", "q"))
+    keymap.unbind("delete")
+    keymap.bind("quit", on("global", "Q"))
+    keymap.bind("delete", on("component:grid", "D"))
+    keymap.bind("delete", on("component:grid", "x"))
+    assert.deepEqual(
+      keymap.bindings().map((binding) => formatKeys(binding.chords)),
+      ["D", "x", "q", "Q"],
+    )
+  })
+
   test("unbind can keep the bindings of other contexts", () => {
     keymap.unbind("delete", "component:grid")
     assert.deepEqual(types("ddx"), ["unhandled", "unhandled", "handled"])

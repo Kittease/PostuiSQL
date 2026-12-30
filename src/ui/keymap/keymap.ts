@@ -101,7 +101,7 @@ export interface Keymap {
   unbind: (action: string, context?: Context) => void
   /** Every action, in registration order. */
   actions: () => readonly Action[]
-  /** Every binding in force, in registration order. */
+  /** Every binding in force, in the order of their actions, whenever they were bound. */
   bindings: () => readonly ActiveBinding[]
   /** The bindings whose keys work in a mode and a place, from the innermost context out. */
   reachable: (mode: Mode, focus: Focus) => readonly ActiveBinding[]
@@ -120,7 +120,7 @@ export interface Keymap {
 const maxCount = 999_999_999
 
 /** Whether printable keys are text in a mode, rather than commands and counts. */
-function isTyping(mode: Mode): boolean {
+export function isTyping(mode: Mode): boolean {
   return mode === "insert" || mode === "command"
 }
 
@@ -225,7 +225,10 @@ export function createKeymap(): Keymap {
   function bind(id: string, binding: Binding): void {
     const active = activate(find(id).id, binding)
     refuseConflict(active, bindings)
-    bindings.push(active)
+    // In the place of its action, so that a remapped action keeps its place in the hints.
+    const placeOf = (action: string) => actions.findIndex((candidate) => candidate.id === action)
+    const after = bindings.findIndex((other) => placeOf(other.action) > placeOf(id))
+    bindings.splice(after < 0 ? bindings.length : after, 0, active)
   }
 
   function unbind(id: string, context?: Context): void {
