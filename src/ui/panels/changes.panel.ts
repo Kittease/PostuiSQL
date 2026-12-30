@@ -1,5 +1,6 @@
 import type { Color } from "tui"
 import type { Change } from "../../core/index.ts"
+import { guardQueue } from "../change.actions.ts"
 import { changesList } from "../changes.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put } from "../draw.ts"
@@ -44,5 +45,6 @@ export const changesPanel: Panel = {
   title: ({ queue }) =>
     queue.changes.length === 0 ? "Changes" : `Changes (${queue.changes.length})`,
   list: changesList,
+  start: guardQueue,
   draw,
 }
