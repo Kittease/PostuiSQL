@@ -1,0 +1,195 @@
+import type { CatalogSnapshot, RelationDetail, RelationRef } from "./catalog.ts"
+import type { ApplyResult, Change } from "./change.ts"
+import type { Connection, ConnectionTarget, RequestOptions } from "./connection.ts"
+import type { DataSource } from "./datasource.ts"
+import type { Profile } from "./profile.ts"
+import type { Report } from "./report.ts"
+import type { Value } from "./result.ts"
+import type { ScopedRef } from "./scope.ts"
+import type { Settings } from "./settings.ts"
+import type { Snippet } from "./snippet.ts"
+
+/** Opens connections. */
+export interface ConnectionService {
+  /**
+   * Opens a session. Rejects with a `ConnectionError` when the server cannot be reached and with
+   * a `PgError` when it refuses the login (`28P01` for a wrong password).
+   *
+   * @param password null to try without one.
+   */
+  connect(
+    target: ConnectionTarget,
+    password: string | null,
+    options?: RequestOptions,
+  ): Promise<Connection>
+}
+
+/** Describes the content of the database a connection is on. */
+export interface CatalogService {
+  /** The names of the databases of the server that accept connections. */
+  databases(connection: Connection): Promise<readonly string[]>
+  /** Schemas of the system included. Read once, then kept until `refresh`. */
+  snapshot(connection: Connection): Promise<CatalogSnapshot>
+  /** Reads everything again. */
+  refresh(connection: Connection): Promise<CatalogSnapshot>
+  /** Read once for each relation, then kept until `refresh`. */
+  detail(connection: Connection, relation: RelationRef): Promise<RelationDetail>
+  /** The SQL that creates a relation, with its indexes and triggers. */
+  ddl(connection: Connection, relation: RelationRef): Promise<string>
+}
+
+/** Reads and writes rows. */
+export interface DataService {
+  /**
+   * Runs one statement, or its first window when it can be read in windows. Rejects when the
+   * statement fails.
+   *
+   * @param params the values of `$1`, `$2`...
+   */
+  open(
+    connection: Connection,
+    sql: string,
+    params?: readonly Value[],
+    options?: RequestOptions,
+  ): Promise<DataSource>
+  /**
+   * Writes every change in one transaction, or none. A change that fails is reported in the
+   * result. Rejects with a `RefusedError` on a read-only connection.
+   */
+  apply(connection: Connection, changes: readonly Change[]): Promise<ApplyResult>
+}
+
+/** Something wrong in a file that did not prevent reading the rest. */
+export interface ConfigProblem {
+  readonly file: string
+  /** From 1, or null when the problem has no single place. */
+  readonly line: number | null
+  /** The key at fault, such as `profiles.shop.port`, or null. */
+  readonly key: string | null
+  /** A sentence for the user. */
+  readonly message: string
+}
+
+/** What was read from the files of both scopes. */
+export interface Loaded<T> {
+  readonly value: T
+  readonly problems: readonly ConfigProblem[]
+}
+
+/** Items saved in files, in either scope. */
+export interface ScopedStore<T extends ScopedRef> {
+  /** Both copies are listed when a name is in both scopes: `findByName` picks the one to use. */
+  list(): Promise<Loaded<readonly T[]>>
+  /** Creates the item, or replaces the one with the same scope and name. */
+  save(item: T): Promise<void>
+  /** Rejects when the item does not exist or when the new name is taken in its scope. */
+  rename(item: ScopedRef, name: string): Promise<void>
+  /** Does nothing when the item does not exist. */
+  remove(item: ScopedRef): Promise<void>
+}
+
+/** The folders PostuiSQL uses, as absolute paths. They may not exist yet. */
+export interface ConfigDirectories {
+  /** The user scope, `~/.postuisql`. */
+  readonly user: string
+  /** The repository scope, or null outside a repository that has one. */
+  readonly repo: string | null
+  /** History and last session. Always in the user scope. */
+  readonly state: string
+}
+
+/** Everything read from and written to `.postuisql/`. */
+export interface ConfigService {
+  readonly directories: ConfigDirectories
+  readonly profiles: ScopedStore<Profile>
+  readonly snippets: ScopedStore<Snippet>
+  readonly reports: ScopedStore<Report>
+  /** The settings of both scopes over the defaults. Never rejects because of their content. */
+  settings(): Promise<Loaded<Settings>>
+}
+
+/** Whether passwords can be saved on this computer. */
+export type SecretStatus =
+  | { readonly available: true }
+  | {
+      readonly available: false
+      /** A sentence for the user. */
+      readonly reason: string
+    }
+
+/** A password found without asking the user. Never log, print or save it. */
+export interface FoundPassword {
+  readonly password: string
+  readonly source: "keychain" | "environment" | "pgpass"
+}
+
+/** Passwords of saved profiles, kept in the keychain of the system. */
+export interface SecretService {
+  status(): Promise<SecretStatus>
+  /** Null when the profile has no saved password. */
+  get(profile: ScopedRef): Promise<string | null>
+  set(profile: ScopedRef, password: string): Promise<void>
+  /** Does nothing when there is no saved password. */
+  remove(profile: ScopedRef): Promise<void>
+  /**
+   * Looks for a password in the keychain, then in `PGPASSWORD`, then in the pgpass file. Null
+   * means the user has to be asked.
+   *
+   * @param profile null for a connection that is not saved, which skips the keychain.
+   */
+  find(target: ConnectionTarget, profile: ScopedRef | null): Promise<FoundPassword | null>
+}
+
+/** The clipboard of the system. */
+export interface Clipboard {
+  write(text: string): Promise<void>
+}
+
+/** Time, so that tests decide how fast it passes. */
+export interface Clock {
+  /** Milliseconds since 1970. */
+  now(): number
+  /** Calls back once after a delay, unless the returned function is called before. */
+  after(delayMs: number, callback: () => void): () => void
+}
+
+/** An entry of a folder. */
+export interface FileEntry {
+  readonly name: string
+  readonly kind: "file" | "directory"
+}
+
+/** Options of a file being written. */
+export interface WriteOptions {
+  /** Only lets the current user read the file. */
+  readonly private?: boolean
+}
+
+/** Files chosen by the user, and the state of the app. Paths are absolute. */
+export interface FileService {
+  /** Null when the file does not exist. */
+  readText(path: string): Promise<string | null>
+  /** Replaces the file in one step and creates the folders it needs. */
+  writeText(path: string, text: string, options?: WriteOptions): Promise<void>
+  /** Adds to the end of the file, creating it and its folders when needed. */
+  appendText(path: string, text: string, options?: WriteOptions): Promise<void>
+  /** Sorted by name. Empty when the folder does not exist. */
+  list(path: string): Promise<readonly FileEntry[]>
+  /** Does nothing when the file does not exist. */
+  remove(path: string): Promise<void>
+}
+
+/**
+ * The only way for the UI and the CLI to reach the server, the disk and the system. Pure
+ * functions, such as the SQL tokenizer, are imported directly.
+ */
+export interface Services {
+  readonly connections: ConnectionService
+  readonly catalog: CatalogService
+  readonly data: DataService
+  readonly config: ConfigService
+  readonly secrets: SecretService
+  readonly clipboard: Clipboard
+  readonly clock: Clock
+  readonly files: FileService
+}

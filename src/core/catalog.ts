@@ -1,0 +1,126 @@
+/** Names a relation: a table, a view or a materialized view. Not quoted. */
+export interface RelationRef {
+  readonly schema: string
+  readonly name: string
+}
+
+/** A namespace of the database. */
+export interface Schema {
+  readonly name: string
+  /** True for those of PostgreSQL itself, such as `pg_catalog`. */
+  readonly system: boolean
+}
+
+/** What a relation is. */
+export type RelationKind =
+  "table" | "partitioned-table" | "foreign-table" | "view" | "materialized-view"
+
+/** A column of a relation. */
+export interface Column {
+  /** Its position in the catalog (`attnum`), from 1. Dropped columns leave holes. */
+  readonly number: number
+  readonly name: string
+  readonly typeOid: number
+  /** The type as SQL writes it, such as `numeric(10,2)`. */
+  readonly typeName: string
+  readonly nullable: boolean
+  /** The SQL of the default, or null when there is none. */
+  readonly defaultValue: string | null
+  /** Whether the server numbers the rows, and whether it accepts a number of ours. */
+  readonly identity: "always" | "by-default" | null
+  /** True when the server computes the value from other columns. */
+  readonly generated: boolean
+}
+
+/** A primary key or a unique constraint. */
+export interface Key {
+  readonly name: string
+  /** In the order of the constraint. */
+  readonly columns: readonly string[]
+}
+
+/** What the server does to the referencing rows when the referenced one changes. */
+export type ForeignKeyAction = "no-action" | "restrict" | "cascade" | "set-null" | "set-default"
+
+/** A reference from a relation to another, or to itself. */
+export interface ForeignKey {
+  readonly name: string
+  /** The relation that holds the reference. */
+  readonly from: RelationRef
+  readonly columns: readonly string[]
+  /** The relation it points to. */
+  readonly to: RelationRef
+  /** The columns pointed to, in the order of `columns`. */
+  readonly referencedColumns: readonly string[]
+  readonly onUpdate: ForeignKeyAction
+  readonly onDelete: ForeignKeyAction
+}
+
+/** A table, a view or a materialized view, with what editing and completion need. */
+export interface Relation extends RelationRef {
+  readonly oid: number
+  readonly kind: RelationKind
+  /** The estimate of the planner, or null when there is none, as for a view. */
+  readonly estimatedRows: number | null
+  /** In the order of the table. */
+  readonly columns: readonly Column[]
+  readonly primaryKey: Key | null
+  readonly uniqueKeys: readonly Key[]
+}
+
+/** An index of a table. */
+export interface Index {
+  readonly name: string
+  readonly unique: boolean
+  /** True for the index behind the primary key. */
+  readonly primary: boolean
+  /** The access method, such as `btree`. */
+  readonly method: string
+  /** What is indexed, as SQL: column names or expressions, with their order. */
+  readonly keys: readonly string[]
+  /** The full `CREATE INDEX` statement. */
+  readonly definition: string
+}
+
+/** A check constraint of a table. */
+export interface CheckConstraint {
+  readonly name: string
+  /** As SQL, such as `CHECK (total >= 0)`. */
+  readonly definition: string
+}
+
+/** A trigger of a table. */
+export interface Trigger {
+  readonly name: string
+  readonly enabled: boolean
+  /** The full `CREATE TRIGGER` statement. */
+  readonly definition: string
+}
+
+/** An enum type and its labels. */
+export interface EnumType {
+  readonly oid: number
+  readonly schema: string
+  readonly name: string
+  /** In the order that sorts them. */
+  readonly labels: readonly string[]
+}
+
+/** The part of a relation that is only read when it is looked at. */
+export interface RelationDetail {
+  readonly indexes: readonly Index[]
+  readonly checks: readonly CheckConstraint[]
+  readonly triggers: readonly Trigger[]
+}
+
+/** The content of a database at one moment. */
+export interface CatalogSnapshot {
+  readonly database: string
+  readonly schemas: readonly Schema[]
+  /** Sorted by schema, then by name. */
+  readonly relations: readonly Relation[]
+  readonly foreignKeys: readonly ForeignKey[]
+  readonly enums: readonly EnumType[]
+  /** The schemas whose relations can be named without their schema, in order. */
+  readonly searchPath: readonly string[]
+}

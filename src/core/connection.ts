@@ -1,0 +1,91 @@
+import type { Field, ResultSet, Row, Value } from "./result.ts"
+
+/** How strictly a connection is encrypted, with the meaning libpq gives each mode. */
+export type SslMode = "disable" | "prefer" | "require" | "verify-ca" | "verify-full"
+
+/** Where and how to connect. The password is never part of it, so it is safe to show. */
+export interface ConnectionTarget {
+  readonly host: string
+  readonly port: number
+  readonly database: string
+  readonly user: string
+  readonly sslMode: SslMode
+  /** The file with the certificate authorities to trust, or null for those of the system. */
+  readonly sslRootCert: string | null
+  /** Refuses every write, here and on the server. */
+  readonly readOnly: boolean
+}
+
+/** What the server told us when the connection opened. */
+export interface ServerInfo {
+  /** As the server writes it, such as `18.1`. */
+  readonly version: string
+  /** For comparisons: 180001 for 18.1. */
+  readonly versionNumber: number
+  readonly encrypted: boolean
+}
+
+/**
+ * Where the session stands: outside a transaction block, inside one, or inside one that an error
+ * broke and that only accepts `ROLLBACK`.
+ */
+export type TransactionState = "idle" | "in-transaction" | "failed"
+
+/** Options of anything that waits for the server. */
+export interface RequestOptions {
+  /** Aborting it cancels this request only, even if it still waits for its turn. */
+  readonly signal?: AbortSignal
+  /** Cancels the request when it runs for longer than this. */
+  readonly timeoutMs?: number
+}
+
+/** The next rows of a portal. */
+export interface PortalPage {
+  readonly rows: readonly Row[]
+  /**
+   * True when no row is left; the portal is then closed. When a page ends exactly with the last
+   * row, the server may only say so with the next page, which is empty.
+   */
+  readonly done: boolean
+}
+
+/** A running statement whose rows are read a page at a time. */
+export interface Portal {
+  readonly fields: readonly Field[]
+  /** Reads at most `limit` rows. Once the portal is done, returns no rows. */
+  fetch(limit: number, options?: RequestOptions): Promise<PortalPage>
+  /** Drops the rows not read yet. Does nothing on a portal that is done. */
+  close(): Promise<void>
+}
+
+/**
+ * An open session on a server.
+ *
+ * It runs one statement at a time: a call made meanwhile waits for its turn, and an open portal
+ * keeps the turn until it is done or closed. A call rejects with a `PgError` when the server
+ * refuses the statement, after which the connection is still usable, and with a `ConnectionError`
+ * when the connection is gone.
+ */
+export interface Connection {
+  readonly target: ConnectionTarget
+  readonly server: ServerInfo
+  readonly transactionState: TransactionState
+  /** True after `close`, or once the connection is known to have dropped. */
+  readonly closed: boolean
+  /**
+   * Runs one or more statements separated by semicolons and returns one result for each. The
+   * first error stops the rest and rejects the call.
+   */
+  query(sql: string, options?: RequestOptions): Promise<readonly ResultSet[]>
+  /** Runs one statement whose `$1`, `$2`... are bound to `params`. */
+  execute(sql: string, params: readonly Value[], options?: RequestOptions): Promise<ResultSet>
+  /** Starts one statement and leaves its rows on the server, to be read in pages. */
+  openPortal(sql: string, params: readonly Value[], options?: RequestOptions): Promise<Portal>
+  /**
+   * Cancels the statement that is running; its call rejects with an error `isCancelled` accepts.
+   * Does nothing when none is running.
+   */
+  cancel(): Promise<void>
+  /** Closes the connection. Statements not finished reject. Safe to call twice. */
+  close(): Promise<void>
+}
