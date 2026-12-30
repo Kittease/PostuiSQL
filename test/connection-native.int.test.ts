@@ -1,4 +1,5 @@
-// Runs the integration tests of the connection again, compiled to native executables.
+// Runs the integration tests of the connection and of the catalog again, compiled to native
+// executables.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
@@ -9,8 +10,12 @@ import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 
-for (const name of ["connection.int.test.ts", "statement.int.test.ts"]) {
-  test(`${name} passes as a native executable`, (t) => runNatively(t, join("src", "pg", name)))
+for (const file of [
+  "src/pg/connection.int.test.ts",
+  "src/pg/statement.int.test.ts",
+  "src/db/catalog.int.test.ts",
+]) {
+  test(`${file} passes as a native executable`, (t) => runNatively(t, join(...file.split("/"))))
 }
 
 function runNatively(t: TestContext, file: string): void {
