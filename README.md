@@ -29,18 +29,15 @@ A PostgreSQL client for the terminal with vim-style keys. Browse your tables, wr
 │ Nothing queued             ││   ◻  1053            17 →  paid        49.27  EUR       {"qty":1,… │
 ╰────────────────────────────╯│   ◻  1052            24 →  pending    384.60  EUR       {"qty":3,… │
 ╭─ 4 Queries & reports ──────╮│   ◻  1051            16 →  paid       496.87  USD       {"qty":4,… │
-│ No queries yet             ││   ◻  1050            16 →  shipped    331.04  EUR       {"qty":1,… │
-╰────────────────────────────╯╰───────────────────────────────────────────────── row 1 of 64 · id ─╯
+│ ◇ pending-orders           ││   ◻  1050            16 →  shipped    331.04  EUR       {"qty":1,… │
+╰────────────────── snippet ─╯╰─────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
- Space select · / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+ i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · ? help
 ```
 
 <!-- End of the picture. -->
 
 This is what `postuisql --demo` shows: sample data, no server needed.
-
-> [!NOTE]
-> PostuiSQL is being built and has no release yet, so the commands of [Install](#install) have nothing to download. Until then, [run it from the source](docs/CONTRIBUTING.md#run-it-from-the-source). The command line works today. In the interface, you can connect, browse schemas, write and format SQL, and import CSV files. Still to come there: running SQL and showing the rows of a server, filters, editing rows, snippets, charts and reports. `--demo` already shows rows.
 
 ## Install
 
@@ -80,7 +77,9 @@ curl -fsSL https://raw.githubusercontent.com/Kittease/PostuiSQL/main/install.sh 
 
 ## First connection
 
-Save your connection in `~/.postuisql/profiles.toml`, or in the `.postuisql/` directory of a repository to share it with your team:
+Run `postuisql` and press <kbd>n</kbd> in the Profiles panel. Paste a `postgres://` URL to fill the form, or type the values. <kbd>Ctrl+t</kbd> tries the connection, and <kbd>Enter</kbd> saves the profile. Press <kbd>Enter</kbd> on it to connect, then <kbd>g2</kbd> to choose a table in the Schema panel.
+
+The profile is saved in a file: `~/.postuisql/profiles.toml` for you alone, or the one of the `.postuisql/` directory of your repository, which you can share with your team. You can also write it yourself:
 
 ```toml
 # .postuisql/profiles.toml
@@ -90,7 +89,7 @@ database = "shop"
 user = "ada"
 ```
 
-Then open it by its name, or run `postuisql` alone and press <kbd>Enter</kbd> on it in the Profiles panel:
+Next time, open it by its name:
 
 ```sh
 postuisql shop
@@ -110,9 +109,9 @@ postuisql query shop "SELECT id, status, total FROM orders" --limit 5
 
 **A table is a query.** Opening a table writes `SELECT * FROM public.orders;` in the SQL panel and shows its rows below. Filters and sorts change that SQL, so the statement on the screen is always the one that gave the rows.
 
-**Changes wait in a queue.** Inserts, edits and deletes are marked in the grid and listed in the Changes panel. Nothing is written until you have read the SQL and applied it, in one transaction. If someone else changed a row meanwhile, nothing is applied and you see which one. A profile with `read_only = true` refuses every write.
+**Changes wait in a queue.** The rows you add, edit and delete in the grid are marked there and listed in the Changes panel. Nothing is written until `:w` has shown you the SQL and you apply it, in one transaction. If someone else changed a row meanwhile, nothing is applied and you see which one. The SQL that you run yourself does not wait: it is committed at once, unless you start with `BEGIN`. A profile with `read_only = true` refuses every write.
 
-**Snippets and reports are files.** A saved query is a `.sql` file, with its title, parameters and chart in comments. A report is a `.toml` file that lays out several queries as a dashboard. Commit them in `.postuisql/`, and your team has them too:
+**Snippets and reports are files.** A saved query is a `.sql` file, with its title, parameters and chart in comments. A report is a `.toml` file that lays out several queries as a dashboard. `:saveas <name>` saves the query on the screen, and the Queries & reports panel opens, creates and renames both. Commit them in `.postuisql/`, and your team has them too:
 
 ```sql
 -- .postuisql/queries/sales/revenue.sql
@@ -139,26 +138,53 @@ postuisql agent-guide
 
 They follow vim, counts included: <kbd>j</kbd> goes down a row and <kbd>5j</kbd> goes down five. The bottom line shows the keys of the panel you are in, and <kbd>?</kbd> shows them all.
 
+Everywhere:
+
 | Keys | What it does |
 | --- | --- |
 | <kbd>Tab</kbd> | go to the next panel |
 | <kbd>g1</kbd> | go to Profiles |
 | <kbd>+</kbd> | zoom the panel, or put the others back |
-| <kbd>/</kbd> | search the list |
-| <kbd>Space</kbd> | select the row, or the range of rows |
-| <kbd>K</kbd> | show the whole value of the cell |
-| <kbd>i</kbd> | insert before the cursor |
-| <kbd>=</kbd> | format lines of a motion (twice: statement) |
-| <kbd>Ctrl+e</kbd> | open the text in $EDITOR |
 | <kbd>:</kbd> | type a command |
 | <kbd>Ctrl+c</kbd> | cancel what is running |
 | <kbd>q</kbd> | quit |
 
-Every key can be changed: see [docs/keys.md](docs/keys.md).
+In the rows:
+
+| Keys | What it does |
+| --- | --- |
+| <kbd>i</kbd> | edit the value in its cell |
+| <kbd>o</kbd> | add a row above the cursor |
+| <kbd>dd</kbd> | delete the row, or the selected ones |
+| <kbd>u</kbd> | undo the last step of the queue |
+| <kbd>f</kbd> | keep the rows that have this value |
+| <kbd>F</kbd> | open the filter builder |
+| <kbd>s</kbd> | sort by the column: up, down, not at all |
+| <kbd>gd</kbd> | go to the row that this value references |
+| <kbd>gr</kbd> | list the rows that reference this one |
+| <kbd>K</kbd> | show the whole value of the cell |
+
+In the SQL:
+
+| Keys | What it does |
+| --- | --- |
+| <kbd>Enter</kbd> | run the statement, or the selection |
+| <kbd>i</kbd> | insert before the cursor |
+| <kbd>=</kbd> | format lines of a motion (twice: statement) |
+| <kbd>Ctrl+e</kbd> | open the text in $EDITOR |
+
+[docs/keys.md](docs/keys.md) has all of them, with the commands typed after <kbd>:</kbd>. Every key can be changed.
+
+## Known limits
+
+- One connection is open at a time. `:db` goes to another database of the same server.
+- Tables, columns and roles are created and changed in SQL: there is no form for them.
+- PostuiSQL opens no SSH tunnel. Open it with `ssh -L`, and give its local port to the profile.
+- The editor has the motions, operators, counts and visual modes of vim, but not its text objects, registers, macros or `.`.
 
 ## Documentation
 
-- [Keys](docs/keys.md): every action, its keys and how to change them
+- [Keys](docs/keys.md): every action, its keys and how to change them, and the commands typed after <kbd>:</kbd>
 - [Configuration](docs/config.md): settings, themes and colours
 - [Profiles, snippets and reports](docs/files.md): the files of `.postuisql/`
 - [Command line](docs/cli.md): every command, for scripts and AI agents

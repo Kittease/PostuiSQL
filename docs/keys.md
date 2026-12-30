@@ -2,7 +2,7 @@
 
 # Keys
 
-These are the default keys of every action. In PostuiSQL, `?` lists the keys in force.
+These are the default keys of every action, and the [commands](#commands) typed after `:`. In PostuiSQL, `?` lists the commands and the keys in force.
 
 ## Change the keys
 
@@ -36,7 +36,7 @@ Context: `global`
 | `[` | `tab.previous` | show the previous tab of the results |
 | `]` | `tab.next` | show the next tab of the results |
 | `tab` or `ctrl+w w` | `panel.next` | go to the next panel |
-| `shift+tab` | `panel.previous` | go to the previous panel |
+| `shift+tab` or `ctrl+w W` | `panel.previous` | go to the previous panel |
 | `ctrl+h` or `ctrl+w h` | `panel.left` | go to the panel on the left |
 | `ctrl+j` or `ctrl+w j` | `panel.down` | go to the panel below |
 | `ctrl+k` or `ctrl+w k` | `panel.up` | go to the panel above |
@@ -50,8 +50,55 @@ Context: `global`
 | `+` | `panel.zoom` | zoom the panel, or put the others back |
 | `q` | `app.quit` | quit |
 | `escape` | `notification.dismiss` | dismiss the message of the status line |
+| `:` | `command.open` | type a command |
+| `gt` | `buffer.next` | go to the next buffer, or to a number |
+| `gT` | `buffer.previous` | go to the previous buffer |
+| `ctrl+o` | `buffer.back` | go back to what was shown before |
+| `ctrl+i` or `gi` | `buffer.forward` | go forward again, after going back |
 | `ctrl+c` | `busy.cancel` | cancel what is running |
 | `?` | `app.help` | show the keys |
+
+## Commands
+
+Type `:`, then a command. `<name>` stands for something to give, and `[name]` for something that can be left out.
+
+| Command | What it does |
+| --- | --- |
+| `:q or :quit` | leave PostuiSQL |
+| `:q! or :quit!` | leave PostuiSQL and lose what is not saved |
+| `:help or :h` | show the keys and the commands |
+| `:theme <name>` | change the colours: dark, light, terminal |
+| `:w or :write` | save the snippet, or review the queued changes and apply them |
+| `:run` | run every statement of the SQL text |
+| `:set <key> <value>` | change a setting until you quit, or show it |
+| `:params` | change the values of the :name parameters, then run again |
+| `:explain [analyze]` | show the plan of the statement, or run it, measure it and undo it |
+| `:format` | format the whole SQL text |
+| `:new` | open an empty scratch query |
+| `:ls` | list the open buffers, and go to one |
+| `:bd` | close the buffer |
+| `:copy <format>` | copy rows as csv, json, sql, tsv |
+| `:export <fmt> [path]` | save rows in a file as csv, json, sql |
+| `:saveas <name>` | save the SQL as a snippet, in the scope you choose |
+| `:where <condition>` | keep the rows that match an SQL condition |
+| `:db [name]` | go to another database of the server |
+| `:history` | find a statement run before on this profile |
+| `:import <path>` | add the rows of a CSV file to the open table |
+| `:report [name]` | open a report, or choose one |
+
+## Command line
+
+Context: `component:command-line`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `enter` | `command.run` | run the command |
+| `escape` or `ctrl+c` | `command.cancel` | leave the command line |
+| `tab` | `command.complete` | complete the name, then show the next one |
+| `shift+tab` | `command.complete-back` | complete the name with the one before |
+| `up` or `ctrl+p` | `command.older` | recall the command run before |
+| `down` or `ctrl+n` | `command.newer` | recall the command run after |
+| `backspace` | `command.erase` | erase a character, or leave an empty line |
 
 ## List
 
@@ -92,6 +139,8 @@ Context: `component:confirm`
 | --- | --- | --- |
 | `y` | `confirm.yes` | say yes |
 | `n` | `confirm.no` | say no |
+| `j` or `down` | `confirm.down` | show the rows below |
+| `k` or `up` | `confirm.up` | show the rows above |
 | `tab` or `l` or `right` | `confirm.next` | go to the next button |
 | `shift+tab` or `h` or `left` | `confirm.previous` | go to the previous button |
 | `enter` | `dialog.accept` | accept what the dialog shows |
@@ -124,6 +173,7 @@ Context: `component:editor`
 
 | Keys | Action | What it does |
 | --- | --- | --- |
+| `enter` | `editor.run` | run the statement, or the selection |
 | `h` or `left` | `editor.left` | move left |
 | `j` or `down` | `editor.down` | move down |
 | `k` or `up` | `editor.up` | move up |
@@ -150,7 +200,7 @@ Context: `component:editor`
 | `d` | `editor.delete` | delete what a motion covers (twice: lines) |
 | `c` | `editor.change` | replace what a motion covers (twice: lines) |
 | `y` | `editor.yank` | copy what a motion covers (twice: lines) |
-| `=` | `editor.format` | format the lines of a motion (twice: lines) |
+| `=` | `editor.format` | format lines of a motion (twice: statement) |
 | `x` | `editor.delete-character` | delete the character under the cursor |
 | `p` | `editor.put-after` | paste after the cursor |
 | `P` | `editor.put-before` | paste before the cursor |
@@ -169,7 +219,28 @@ Context: `component:editor`
 | `enter` | `editor.new-line` | break the line (insert mode) |
 | `backspace` | `editor.delete-before` | delete the character before (insert mode) |
 | `delete` | `editor.delete-after` | delete the character after (insert mode) |
+| `ctrl+space` or `ctrl+n` | `editor.complete` | suggest names at the cursor (insert mode) |
 | `ctrl+e` | `editor.open-external` | open the text in $EDITOR |
+
+## Results
+
+Context: `panel:results`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `R` | `results.run-again` | run the statement of the results again |
+| `y` | `explain.copy` | copy the plan as JSON |
+
+## Completion
+
+Context: `component:completion`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `tab` or `enter` | `completion.accept` | write the suggestion |
+| `ctrl+n` | `completion.next` | go to the next suggestion |
+| `ctrl+p` | `completion.previous` | go to the previous suggestion |
+| `escape` | `completion.close` | close the suggestions |
 
 ## Grid
 
@@ -177,6 +248,12 @@ Context: `component:grid`
 
 | Keys | Action | What it does |
 | --- | --- | --- |
+| `i` | `grid.edit` | edit the value in its cell |
+| `o` | `grid.new-row` | add a row above the cursor |
+| `dd` | `grid.delete-row` | delete the row, or the selected ones |
+| `p` | `grid.paste-rows` | paste the copied rows as new ones |
+| `enter` | `grid.edit-fit` | edit the value, in a larger editor if long |
+| `E` | `grid.edit-value` | edit the value in the larger editor |
 | `h` or `left` | `grid.left` | go to the column on the left |
 | `j` or `down` | `grid.down` | go down a row |
 | `k` or `up` | `grid.up` | go up a row |
@@ -189,6 +266,108 @@ Context: `component:grid`
 | `ctrl+u` | `grid.half-page-up` | go up half a page |
 | `ctrl+f` or `pagedown` | `grid.page-down` | go down a page |
 | `ctrl+b` or `pageup` | `grid.page-up` | go up a page |
+| `space` | `grid.select` | select the row, or the range of rows |
+| `V` | `grid.select-range` | start to select a range of rows |
+| `escape` or `V` | `grid.leave-range` | forget the range of rows (visual mode) |
+| `ctrl+a` | `grid.select-all` | select every loaded row, or none |
+| `<` | `grid.narrow-column` | make the column narrower |
+| `>` | `grid.widen-column` | make the column wider |
+| `z=` | `grid.reset-widths` | reset the widths of the columns |
+| `zc` | `grid.hide-column` | hide the column |
+| `zo` | `grid.pick-column` | list the columns, and show a hidden one |
+| `/` | `grid.search` | find text in the loaded rows |
+| `n` | `grid.next-match` | go to the next cell that matches |
+| `N` | `grid.previous-match` | go to the previous cell that matches |
+| `escape` | `grid.clear-search` | clear highlights, selection or message |
+| `y` | `grid.copy` | copy the value or selection, twice the row |
+| `f` | `grid.filter` | keep the rows that have this value |
+| `s` | `grid.sort` | sort by the column: up, down, not at all |
+| `X` | `grid.clear-filters` | clear the filters and the sort |
+| `F` | `grid.build-filter` | open the filter builder |
+| `gd` | `grid.follow` | go to the row that this value references |
+| `gr` | `grid.referencing` | list the rows that reference this one |
+| `u` | `queue.undo` | undo the last step of the queue |
+| `ctrl+r` | `queue.redo` | redo the step of the queue that was undone |
+| `K` | `grid.detail` | show the whole value of the cell |
+
+## Cell editor
+
+Context: `component:cell-editor`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `enter` | `cell.queue` | queue the value |
+| `tab` | `cell.queue-next` | queue the value and edit the next cell |
+| `ctrl+n` | `cell.null` | put NULL in the cell |
+| `ctrl+d` | `cell.default` | put the default of the column |
+| `escape` or `ctrl+c` | `cell.cancel` | leave the value as it was |
+
+## Cell suggestions
+
+Context: `component:cell-suggestions`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `tab` | `cell-suggestions.accept` | put the suggested value in the cell |
+| `ctrl+n` | `cell-suggestions.next` | go to the next suggested value |
+| `ctrl+p` | `cell-suggestions.previous` | go to the previous suggested value |
+| `escape` | `cell-suggestions.close` | close the suggested values |
+
+## Value editor
+
+Context: `component:value-editor`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `ctrl+s` | `value.queue` | queue the text as the value of the cell |
+| `ctrl+e` | `value.open-external` | open the value in $EDITOR |
+| `:` | `value.command` | type :w to queue, or :q to cancel |
+| `ctrl+c` | `value.cancel` | go to normal mode, then leave the value |
+
+## Structure
+
+Context: `component:structure`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `D` | `structure.toggle-ddl` | show the DDL of the table, or its parts |
+| `y` | `structure.copy-ddl` | copy the DDL of the table |
+| `R` | `structure.refresh` | read the structure of the tables again |
+
+## Ddl
+
+Context: `component:ddl`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `D` | `structure.toggle-ddl` | show the DDL of the table, or its parts |
+| `y` | `structure.copy-ddl` | copy the DDL of the table |
+| `R` | `structure.refresh` | read the structure of the tables again |
+| `j` or `down` | `ddl.down` | scroll the DDL down |
+| `k` or `up` | `ddl.up` | scroll the DDL up |
+| `ctrl+d` | `ddl.half-page-down` | scroll the DDL half a page down |
+| `ctrl+u` | `ddl.half-page-up` | scroll the DDL half a page up |
+| `ctrl+f` or `pagedown` | `ddl.page-down` | scroll the DDL a page down |
+| `ctrl+b` or `pageup` | `ddl.page-up` | scroll the DDL a page up |
+| `gg` or `home` | `ddl.start` | show the start of the DDL, or a given row |
+| `G` or `end` | `ddl.end` | show the end of the DDL, or a given row |
+
+## Filter builder
+
+Context: `component:filter-builder`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `a` | `filter-builder.add` | add a condition |
+| `e` | `filter-builder.edit` | edit the operator and the value |
+| `c` | `filter-builder.column` | change the column of the condition |
+| `dd` | `filter-builder.remove` | remove the condition |
+| `j` or `down` | `filter-builder.down` | go to the condition below |
+| `k` or `up` | `filter-builder.up` | go to the condition above |
+| `gg` | `filter-builder.top` | go to the first condition |
+| `G` | `filter-builder.bottom` | go to the last condition |
+| `enter` | `filter-builder.apply` | filter the rows by these conditions |
+| `escape` or `q` or `ctrl+c` | `filter-builder.close` | close the builder and change nothing |
 
 ## Help
 
@@ -204,3 +383,161 @@ Context: `component:help`
 | `gg` | `help.top` | go to the start |
 | `G` | `help.bottom` | go to the end |
 | `escape` or `?` or `q` | `help.close` | close the help |
+
+## Detail
+
+Context: `component:detail`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `ctrl+c` | `busy.cancel` | cancel what is running |
+| `j` or `down` | `detail.down` | scroll the value down |
+| `k` or `up` | `detail.up` | scroll the value up |
+| `ctrl+d` | `detail.half-page-down` | scroll the value half a page down |
+| `ctrl+u` | `detail.half-page-up` | scroll the value half a page up |
+| `ctrl+f` or `pagedown` | `detail.page-down` | scroll the value a page down |
+| `ctrl+b` or `pageup` | `detail.page-up` | scroll the value a page up |
+| `gg` or `home` | `detail.start` | show the start of the value, or a given row |
+| `G` or `end` | `detail.end` | show the end of the value, or a given row |
+| `y` | `detail.copy` | copy the value as it is stored |
+| `escape` or `q` or `K` | `detail.close` | close the value |
+
+## Review
+
+Context: `component:review`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `ctrl+c` | `busy.cancel` | cancel what is running |
+| `enter` | `review.apply` | apply the changes in one transaction |
+| `j` or `down` | `review.down` | scroll the review down |
+| `k` or `up` | `review.up` | scroll the review up |
+| `ctrl+d` | `review.half-page-down` | scroll the review half a page down |
+| `ctrl+u` | `review.half-page-up` | scroll the review half a page up |
+| `ctrl+f` or `pagedown` | `review.page-down` | scroll the review a page down |
+| `ctrl+b` or `pageup` | `review.page-up` | scroll the review a page up |
+| `gg` or `home` | `review.start` | show the start of the review, or a given row |
+| `G` or `end` | `review.end` | show the end of the review, or a given row |
+| `escape` or `q` | `review.close` | close the review, or cancel what it runs |
+
+## Changes
+
+Context: `panel:changes`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `a` | `queue.review` | review the SQL and apply the changes |
+| `x` | `queue.drop` | drop the change, and leave its row as it was |
+| `D` | `queue.discard-all` | discard every change, after a confirmation |
+| `u` | `queue.undo` | undo the last step of the queue |
+| `ctrl+r` | `queue.redo` | redo the step of the queue that was undone |
+
+## Review failure
+
+Context: `component:review-failure`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `enter` | `review.go-to-change` | go to the change that failed |
+| `a` | `review.apply` | apply the changes in one transaction |
+
+## Chart
+
+Context: `component:chart`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `c` | `chart.settings` | choose the type and the columns of the chart |
+
+## History
+
+Context: `component:history`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `enter` | `history.load` | put the statement in the SQL panel |
+| `down` or `ctrl+n` | `history.down` | go to the statement below, run before |
+| `up` or `ctrl+p` | `history.up` | go to the statement above, run after |
+| `pagedown` or `ctrl+d` | `history.page-down` | go half a page down in the history |
+| `pageup` | `history.page-up` | go half a page up in the history |
+| `escape` or `ctrl+c` | `history.close` | close the history |
+
+## Schema
+
+Context: `panel:schema`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `R` | `schema.refresh` | read the schemas and tables again |
+| `.` | `schema.toggle-system` | show or hide the system schemas |
+
+## Queries & reports
+
+Context: `panel:queries`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `n` | `queries.new-snippet` | create a snippet |
+| `r` | `queries.rename` | rename the snippet or the report |
+| `dd` | `queries.delete` | delete the snippet or the report |
+| `R` | `queries.new-report` | create a report |
+
+## Relations
+
+Context: `component:relations`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `h` or `left` | `relations.left` | go to the table on the left |
+| `j` or `down` | `relations.down` | go to the table below |
+| `k` or `up` | `relations.up` | go to the table above |
+| `l` or `right` | `relations.right` | go to the table on the right |
+| `enter` | `relations.center` | put the table in the centre |
+| `gd` | `relations.open` | open the table |
+| `]d` | `relations.deeper` | show tables one foreign key further |
+| `[d` | `relations.shallower` | leave out the farthest tables |
+| `[[` | `relations.previous-tab` | leave the diagram for the previous tab |
+| `]]` | `relations.next-tab` | leave the diagram for the next tab |
+
+## Report
+
+Context: `component:report`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `h` or `left` | `report.left` | go to the block on the left |
+| `j` or `down` | `report.down` | go to the block below |
+| `k` or `up` | `report.up` | go to the block above |
+| `l` or `right` | `report.right` | go to the block on the right |
+| `enter` | `report.open-query` | open the query of the block in the SQL panel |
+| `r` | `report.refresh` | run the queries of the report again |
+| `escape` | `report.close` | close the report |
+| `a` | `report.add-block` | add a block to the report |
+| `e` | `report.edit-block` | edit the block |
+| `dd` | `report.remove-block` | remove the block |
+| `H` | `report.move-left` | move the block to the left |
+| `J` | `report.move-down` | move the block to a row below |
+| `K` | `report.move-up` | move the block to a row above |
+| `L` | `report.move-right` | move the block to the right |
+| `<` | `report.narrower` | make the block narrower |
+| `>` | `report.wider` | make the block wider |
+
+## Profiles
+
+Context: `panel:profiles`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `x` | `session.disconnect` | close the connection |
+| `n` | `profiles.new` | create a profile |
+| `e` | `profiles.edit` | edit the profile |
+| `y` | `profiles.duplicate` | duplicate the profile |
+| `dd` | `profiles.delete` | delete the profile |
+
+## Profile form
+
+Context: `component:profile-form`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `ctrl+t` | `profiles.test-connection` | try to connect with the values of the form |
