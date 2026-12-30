@@ -70,10 +70,10 @@ function columnKey(table: string, column: string): string {
 
 function columnTypes({ relations }: ChangeCatalog): Map<string, number> {
   const types = new Map<string, number>()
-  for (const relation of relations) {
-    const table = tableName(relation)
-    for (const { name, typeOid } of relation.columns) {
-      types.set(columnKey(table, name), typeOid)
+  for (const { schema, name, columns } of relations) {
+    const table = tableName({ schema, name })
+    for (const column of columns) {
+      types.set(columnKey(table, column.name), column.typeOid)
     }
   }
   return types
