@@ -11,7 +11,7 @@ export function sessionActions(app: App): readonly Action[] {
       description: "close the connection",
       hint: { label: "disconnect", when: () => app.state.session.connection !== null },
       bindings: [{ context: "panel:profiles", keys: "x" }],
-      run: () => disconnect(app),
+      run: () => app.run(() => disconnect(app)),
     },
   ]
 }

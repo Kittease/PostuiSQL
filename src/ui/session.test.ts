@@ -462,6 +462,65 @@ describe("x in the Profiles panel", () => {
   })
 })
 
+describe("queued changes", () => {
+  /** Opens the sample table, queues two changes and goes to the profiles. */
+  async function openWithChanges() {
+    const ui = openUiTest()
+    await ui.settle()
+    ui.app.run(() => openSample(ui.app))
+    await ui.settle()
+    const relation = { schema: "public", name: "customers" }
+    ui.update(({ queue }) => {
+      queue.insert(relation)
+      queue.insert(relation)
+    })
+    await press(ui, "g", "1")
+    return ui
+  }
+
+  for (const [name, keys, profile] of [
+    ["switching", ["j", "enter"], "shop-staging"],
+    ["disconnecting", ["x"], undefined],
+  ] as const) {
+    test(`${name} asks, and Enter keeps them and the connection`, async () => {
+      for (const answer of ["enter", "escape"]) {
+        const ui = await openWithChanges()
+        const { current } = ui.services.connections
+        await press(ui, ...keys)
+        assert.match(prose(ui), /2 changes not written to the database yet\./)
+        await press(ui, answer)
+        assert.equal(ui.app.state.profile?.name, "shop-local")
+        assert.equal(ui.app.state.session.connection, current)
+        assert.equal(current?.closed, false)
+        assert.equal(ui.app.state.queue.changes.length, 2)
+        assert.notEqual(ui.app.state.grid, null)
+        const open = ui.services.connections.opened.filter(({ closed }) => !closed)
+        assert.equal(open.length, 1)
+      }
+    })
+
+    test(`${name} drops them once agreed, and undo does not bring them back`, async () => {
+      const ui = await openWithChanges()
+      await press(ui, ...keys)
+      await press(ui, "y")
+      assert.equal(ui.app.state.profile?.name, profile)
+      assert.deepEqual(ui.app.state.queue.changes, [])
+      assert.deepEqual(ui.app.state.sources, [])
+      await press(ui, "g", "3", "u")
+      assert.deepEqual(ui.app.state.queue.changes, [])
+    })
+  }
+
+  test("a switch that fails does not ask, and keeps them", async () => {
+    const ui = await openWithChanges()
+    ui.services.connections.failNext(unreachable())
+    await press(ui, "j", "enter")
+    assert.match(prose(ui), /Could not connect to shop-staging/)
+    await press(ui, "escape")
+    assert.equal(ui.app.state.queue.changes.length, 2)
+  })
+})
+
 test("the warnings of the connection are shown", async () => {
   const services = createFakeServices()
   const connect = services.connections.connect.bind(services.connections)

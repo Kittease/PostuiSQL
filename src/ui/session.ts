@@ -14,6 +14,7 @@ import {
 } from "../core/index.ts"
 import { notify } from "./actions.ts"
 import { busy } from "./busy.ts"
+import { countChanges } from "./change.actions.ts"
 import { confirm, prompt } from "./components/dialog.ts"
 import type { App } from "./panel.ts"
 import type { AppState } from "./state.ts"
@@ -26,7 +27,8 @@ export function isConnectedTo(state: AppState, profile: Profile): boolean {
 /**
  * Connects to a profile, and closes the connection there was. The password is looked for, then
  * asked; one that was typed can be saved in the keychain. A failure is explained in a dialog and
- * leaves the current connection as it was. Rejects as cancelled when the user cancels the attempt.
+ * leaves the current connection as it was, and so does the user who keeps the queued changes.
+ * Rejects as cancelled when the user cancels the attempt.
  */
 export async function connectTo(app: App, profile: Profile): Promise<void> {
   const { state } = app
@@ -54,7 +56,9 @@ export async function connectTo(app: App, profile: Profile): Promise<void> {
     return
   }
   const { connection, typed } = login
-  if (session.ended) {
+  // Asked now, and not before connecting: more changes can be queued meanwhile.
+  const agreed = await mayDropQueue(app)
+  if (!agreed || session.ended) {
     await connection.close()
     return
   }
@@ -75,11 +79,33 @@ export function showConnection(app: App, profile: Profile, connection: Connectio
   app.state.session.connection = connection
 }
 
-/** Closes the connection, and says so. */
-export function disconnect(app: App): void {
+/**
+ * Asks before the connection is left with queued changes: they are about its database, and must not
+ * be applied to another one. Gives false when the user keeps them.
+ */
+async function mayDropQueue(app: App): Promise<boolean> {
+  const { queue, profile } = app.state
+  const { length } = queue.changes
+  if (length === 0 || profile === null) {
+    return true
+  }
+  return confirm(app, {
+    title: `Leave ${profile.name}`,
+    message: `${countChanges(length)} not written to the database yet. Closing the connection to ${profile.name} drops what is queued, and undo does not bring it back.`,
+    yes: "Drop and leave",
+    no: "Stay",
+    danger: true,
+  })
+}
+
+/** Closes the connection, and says so. Asks first when changes are queued. */
+export async function disconnect(app: App): Promise<void> {
   const { profile } = app.state
   if (profile === null) {
     notify(app.state, "Not connected.")
+    return
+  }
+  if (!(await mayDropQueue(app))) {
     return
   }
   leaveConnection(app)
@@ -105,6 +131,8 @@ function leaveConnection(app: App): void {
   state.grid?.close()
   state.grid = null
   state.sources = []
+  // Its history too: undo must not bring back a change for another database.
+  state.queue.reset()
   if (state.open?.kind === "table") {
     state.open = null
   }

@@ -356,6 +356,7 @@ Rules that keep parallel work from colliding:
   - After a resize, the same part of the value is in view.
 - `src/ui/session.ts` holds the connection of the interface: `state.session.connection`, to `state.profile`. `connectTo` opens it, `disconnect` closes it, and nothing else sets either of them.
   - The new connection is opened before the previous one is closed, so an attempt that fails or is cancelled changes nothing. The grid and the open table go with the connection; the text of the editor stays.
+  - The queued changes are about the database of the connection. Leaving it asks first, then empties the queue and its history.
   - A password is asked when none is found or when the server refuses it, whatever its source. Any other failure is a dialog with the whole message, which offers to try again.
   - The offer to save a typed password is made once for each profile when the user declines it, until the interface closes. Without a keychain there is no offer, and the reason is given once.
   - Closing the interface cancels what is running and closes the connection.

@@ -15,7 +15,7 @@ function repeat(count: number, step: () => boolean): number {
 }
 
 /** Writes how many changes there are: `1 change`, `3 changes`. */
-function countChanges(count: number): string {
+export function countChanges(count: number): string {
   return count === 1 ? "1 change" : `${count} changes`
 }
 
