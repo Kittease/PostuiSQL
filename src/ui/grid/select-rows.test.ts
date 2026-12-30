@@ -152,7 +152,7 @@ for (const [columns, rows] of sizes) {
 
 test("the mode is visual while a range is selected, and only in the grid", async () => {
   const { ui, go } = await open(500)
-  assert.match(ui.screen(), / NORMAL .*\n Space select · /)
+  assert.match(ui.screen(), / NORMAL .*\n i edit · Space select · /)
   await go("V")
   assert.match(ui.screen(), / VISUAL .*\n Space select · Esc cancel/)
   // Something that is drawn over the panels, and takes the keys, is not in the mode of the grid.

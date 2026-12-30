@@ -18,6 +18,7 @@ import { type Statement, splitStatements, statementAt } from "../../sql/statemen
 import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { explainError } from "../capability.ts"
+import { dropCellEditor } from "../cell-editor/cell-editor.ts"
 import { confirm, type FormValues } from "../components/dialog.ts"
 import type { App } from "../panel.ts"
 import type { AppState, Notification, OpenObject } from "../state.ts"
@@ -121,6 +122,7 @@ export function closeResults(app: App): void {
     // A search being typed in these rows would keep the keys.
     state.searching = null
   }
+  dropCellEditor(state)
   state.grid?.close()
   state.grid = null
   state.sources = []
