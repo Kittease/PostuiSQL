@@ -1,0 +1,211 @@
+import assert from "node:assert/strict"
+import { describe, test } from "node:test"
+import { isCancelled } from "../../core/index.ts"
+import { LoadedRows } from "./rows.ts"
+import { SyntheticSource, valueAt } from "./testing.ts"
+
+/** Rows over a source, with the errors that were reported and a way to wait for the answers. */
+function open(rowCount: number, windowSize = 100) {
+  const source = new SyntheticSource(rowCount, 1)
+  const errors: string[] = []
+  const running = new Set<Promise<void>>()
+  const rows = new LoadedRows(
+    source,
+    (effect) => {
+      const work = effect().catch((error: unknown) => {
+        if (!isCancelled(error)) {
+          errors.push(String(error))
+        }
+      })
+      running.add(work)
+      void work.then(() => running.delete(work))
+    },
+    windowSize,
+  )
+  const settle = async () => {
+    while (running.size > 0) {
+      await Promise.all(running)
+    }
+  }
+  /** Shows rows as each frame does, until nothing more is requested. */
+  const show = async (first: number, end: number) => {
+    do {
+      rows.show(first, end)
+      await settle()
+      rows.show(first, end)
+    } while (running.size > 0)
+  }
+  return { source, rows, errors, settle, show }
+}
+
+describe("windows", () => {
+  test("the rows in view are read first, then a page around them", async () => {
+    const { source, rows, settle } = open(10_000)
+    rows.show(480, 495)
+    assert.deepEqual(source.offsets, [400])
+    assert.equal(rows.at(480), undefined)
+    await settle()
+    assert.deepEqual(rows.at(480), [valueAt(480, 0)])
+    rows.show(480, 495)
+    assert.deepEqual(source.offsets, [400, 500])
+    await settle()
+    rows.show(480, 495)
+    assert.deepEqual(source.offsets, [400, 500])
+  })
+
+  test("a window that is awaited is not requested again", () => {
+    const { source, rows } = open(1000)
+    source.pause()
+    rows.show(0, 10)
+    rows.show(1, 11)
+    assert.deepEqual(source.offsets, [0])
+  })
+
+  test("a window scrolled past is cancelled, and can be read later", async () => {
+    const { source, rows, errors, show } = open(10_000)
+    source.pause()
+    rows.show(0, 10)
+    rows.show(5000, 5010)
+    assert.deepEqual(source.cancelled, [0])
+    rows.show(0, 10)
+    source.resume()
+    await show(0, 10)
+    assert.deepEqual(rows.at(3), [valueAt(3, 0)])
+    assert.deepEqual(errors, [])
+  })
+
+  test("the number of rows in memory is bounded, and those in view stay", async () => {
+    const { source, rows, show } = open(100_000, 1000)
+    for (let first = 0; first < 50_000; first += 1000) {
+      await show(first, first + 40)
+      assert.ok(rows.at(first) !== undefined)
+    }
+    let loaded = 0
+    for (let index = 0; index < 60_000; index++) {
+      loaded += rows.at(index) === undefined ? 0 : 1
+    }
+    assert.ok(loaded <= 10_000, String(loaded))
+    const { length } = source.offsets
+    await show(49_000, 49_040)
+    assert.equal(source.offsets.length, length)
+    await show(0, 40)
+    assert.ok(rows.at(0) !== undefined)
+  })
+
+  test("a page larger than a window is read whole, without end", async () => {
+    const { source, rows, show } = open(100_000, 1)
+    await show(0, 40)
+    assert.ok(rows.at(39) !== undefined)
+    assert.equal(source.offsets.length, 80)
+  })
+
+  test("a failure is reported once, and is not tried again before `retry`", async () => {
+    const { source, rows, errors, show } = open(1000)
+    source.failNext(new Error("The server closed the connection."))
+    await show(0, 10)
+    assert.deepEqual(errors, ["Error: The server closed the connection."])
+    assert.deepEqual(source.offsets, [0])
+    rows.retry()
+    await show(0, 10)
+    assert.ok(rows.at(0) !== undefined)
+    assert.equal(errors.length, 1)
+  })
+})
+
+describe("the end of the rows", () => {
+  test("is known once a window is not full", async () => {
+    const { source, rows, show } = open(130)
+    await show(0, 10)
+    assert.equal(rows.count, null)
+    await show(95, 105)
+    assert.equal(rows.count, 130)
+    assert.equal(source.counts, 0)
+  })
+
+  test("is known when the last window is full", async () => {
+    const { source, rows, show } = open(200)
+    await show(95, 105)
+    assert.equal(rows.count, null)
+    await show(190, 210)
+    assert.equal(rows.count, 200)
+    assert.equal(source.counts, 0)
+  })
+
+  test("is known when there are no rows", async () => {
+    const { rows, show } = open(0)
+    await show(0, 10)
+    assert.equal(rows.count, 0)
+  })
+
+  test("is counted after a jump far past it, not searched window by window", async () => {
+    const { source, rows, show } = open(1234)
+    await show(900_000, 900_010)
+    assert.equal(rows.count, 1234)
+    assert.equal(source.counts, 1)
+    assert.deepEqual(source.offsets, [900_000])
+  })
+
+  test("a count that fails is not tried again before `retry`", async () => {
+    const { source, rows, errors, settle, show } = open(1234)
+    rows.show(900_000, 900_010)
+    await settle()
+    source.failNext(new Error("The count failed."))
+    await show(900_000, 900_010)
+    assert.deepEqual([source.counts, errors.length, rows.count], [1, 1, null])
+    rows.retry()
+    await show(900_000, 900_010)
+    assert.equal(rows.count, 1234)
+  })
+
+  test("follows rows that were added or removed after the count", async () => {
+    const { source, rows, settle, show } = open(1000)
+    rows.startCount()
+    await settle()
+    assert.equal(rows.count, 1000)
+    source.rowCount = 850
+    await show(980, 990)
+    assert.equal(rows.count, 900)
+    await show(890, 900)
+    assert.equal(rows.count, 850)
+
+    const grown = open(850)
+    grown.rows.startCount()
+    await grown.settle()
+    grown.source.rowCount = 1000
+    await grown.show(840, 850)
+    assert.equal(grown.rows.count, null)
+    await grown.show(890, 910)
+    await grown.show(990, 1010)
+    assert.equal(grown.rows.count, 1000)
+  })
+
+  test("a count can be stopped, and started again", async () => {
+    const { source, rows, errors, settle } = open(1234)
+    source.pause()
+    rows.startCount()
+    rows.startCount()
+    assert.equal(rows.isCounting, true)
+    assert.equal(source.counts, 1)
+    rows.stopCount()
+    assert.equal(rows.isCounting, false)
+    rows.startCount()
+    source.resume()
+    await settle()
+    assert.deepEqual([rows.count, rows.isCounting, source.counts], [1234, false, 2])
+    assert.deepEqual(errors, [])
+  })
+})
+
+test("closing cancels what is awaited, closes the source, and asks nothing more", async () => {
+  const { source, rows, errors, settle } = open(1000)
+  source.pause()
+  rows.show(0, 10)
+  rows.close()
+  rows.close()
+  rows.show(500, 510)
+  rows.startCount()
+  await settle()
+  assert.deepEqual([source.cancelled, source.offsets, source.counts], [[0], [0], 0])
+  assert.equal(source.closed, true)
+  assert.deepEqual(errors, [])
+})
