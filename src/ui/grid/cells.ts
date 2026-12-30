@@ -70,7 +70,7 @@ function startOfJson(value: string): string {
 }
 
 /** Writes a size as PostgreSQL does, with 1024 bytes in a kB. Never more than the real size. */
-function formatSize(bytes: number): string {
+export function formatSize(bytes: number): string {
   let size = bytes
   let unit = "B"
   for (const next of ["kB", "MB", "GB"]) {

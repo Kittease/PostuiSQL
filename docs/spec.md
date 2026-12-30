@@ -72,6 +72,8 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
 | Editor, insert | text · `Ctrl+n/p` and `Tab` for autocomplete · `Ctrl+Space` force it · `Esc` |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
+| Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
+| Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
 | Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:ls` `:bd` `:new` `:theme <name>` `:set <key> <value>` `:copy <fmt>` `:help` |
 
 `gg=G` formats the whole query. The editor gutter shows the absolute number on the cursor line and relative numbers elsewhere.
@@ -307,7 +309,7 @@ Rules that keep parallel work from colliding:
 - A panel says which of its components has the focus (`component`), so that `component:<name>` bindings apply.
 - Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list.actions.ts` then work on it, and `openItem` receives the item to open.
   - A tree is a flat list in reading order, where each item has a depth. A search also looks in folded branches, and unfolds the one of the match.
-  - `drawList` keeps the size of the view and its first row in the list. Only `drawList`, `drawEditor`, which keeps `editor.scroll`, and `drawGrid` write to the state while drawing.
+  - `drawList` keeps the size of the view and its first row in the list. Only `drawList`, `drawEditor`, which keeps `editor.scroll`, `drawGrid` and `drawDetail` write to the state while drawing.
   - A row is drawn with the theme it receives, whose colours suit its background, the cursor included.
 - While a search is typed, `state.searching` takes every key. Whatever can be searched gives its own `TypedSearch` to `openSearch`, and the keys that edit the text are the same everywhere. `modeOf` gives the mode of the next key; `state.mode` is only that of the panels.
 - Commands typed after `:` are registered like actions: a feature exports them as a function of the app, in a `<name>.commands.ts` file of `src/ui/`. The help lists them.
@@ -333,6 +335,10 @@ Rules that keep parallel work from colliding:
   - `zc` hides a column, but not the last one shown. `zo` lists every column with its type: picking one goes to it, and shows it if it was hidden. `/` does not look in hidden columns. The border of the panel counts the hidden columns.
   - `Grid.column` is always an index in `Grid.columns`, hidden ones included. Move with `moveColumns` and `goToColumn`, which skip them.
   - The widths and the hidden columns are in `Grid.choices`, by the name of the columns. They belong to a buffer: what replaces the grid of a buffer, such as a new run of its statement, passes them to the next one.
+- `K` in the grid opens the whole value of the cell over the panels (`src/ui/detail/`, `state.detail`). JSON is indented, text is wrapped, and `bytea` is a hex dump.
+  - The value stays as the server sent it, and `y` copies exactly that. JSON is laid out without being parsed, so numbers keep their digits and repeated keys stay.
+  - Rows are laid out from the start and only as far as they are shown. The number of rows is therefore unknown until the end was reached, except for a short value or a `bytea`. `G` lays out all of it.
+  - After a resize, the same part of the value is in view.
 - Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.
 - An effect asks the user with `confirm`, `prompt`, `select` and `form` (`src/ui/components/dialog.ts`), which give a promise of the answer: null, or false for `confirm`, when the user cancels. One dialog is shown at a time, the next ones wait. It takes every key, and leaves the focus and the mode of the panels as they were, except that it ends a search being typed. `select` shows a list like any other. In a `danger` confirmation, `Enter` says no unless the user moves to the other button.
 - `notify` queues the messages of the status line. Each one is shown for a few seconds. An error goes first and stays until `Esc` dismisses it.

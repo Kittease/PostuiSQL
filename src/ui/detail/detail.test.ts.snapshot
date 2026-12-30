@@ -1,0 +1,319 @@
+exports[`at 160x50 > a nested JSON value is indented and scrolls 1`] = `
+╭─ 1 Profiles ──────╭─ json_0 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮───────────────────╮
+│ ○ shop-local      │ {                                                                                                                    │                   │
+│ ○ shop-staging    │   "order": {                                                                                                         │                   │
+│ ○ shop-prod       │     "id": 1042,                                                                                                      │                   │
+╰───────────────────│     "paid": true,                                                                                                    │                   │
+╭─ 2 Schema ────────│     "coupon": null,                                                                                                  │                   │
+│ No tables yet     │     "empty": {},                                                                                                     │                   │
+│                   │     "items": [                                                                                                       │───────────────────╯
+│                   │       {                                                                                                              │───────────────────╮
+│                   │         "sku": "USB-0",                                                                                              │                   │
+│                   │         "tags": [                                                                                                    │                   │
+│                   │           "漢字",                                                                                                    │                   │
+│                   │           "b"                                                                                                        │                   │
+│                   │         ]                                                                                                            │                   │
+│                   │       },                                                                                                             │                   │
+│                   │       {                                                                                                              │                   │
+│                   │         "sku": "USB-1",                                                                                              │                   │
+│                   │         "tags": [                                                                                                    │                   │
+│                   │           "漢字",                                                                                                    │                   │
+│                   │           "b"                                                                                                        │                   │
+│                   │         ]                                                                                                            │                   │
+│                   │       },                                                                                                             │                   │
+│                   │       {                                                                                                              │                   │
+│                   │         "sku": "USB-2",                                                                                              │                   │
+│                   │         "tags": [                                                                                                    │                   │
+╰───────────────────│           "漢字",                                                                                                    │                   │
+╭─ 3 Changes ───────│           "b"                                                                                                        │                   │
+│ Nothing queued    │         ]                                                                                                            │                   │
+│                   │       },                                                                                                             │                   │
+│                   │       {                                                                                                              │                   │
+│                   │         "sku": "USB-3",                                                                                              │                   │
+│                   │         "tags": [                                                                                                    │                   │
+│                   │           "漢字",                                                                                                    │                   │
+│                   │           "b"                                                                                                        │                   │
+│                   │         ]                                                                                                            │                   │
+╰───────────────────│       },                                                                                                             │                   │
+╭─ 4 Queries & repor│       {                                                                                                              │                   │
+│ No queries yet    │         "sku": "USB-4",                                                                                              │                   │
+│                   │         "tags": [                                                                                                    │                   │
+│                   │           "漢字",                                                                                                    │                   │
+│                   │           "b"                                                                                                        │                   │
+│                   │         ]                                                                                                            │                   │
+│                   │       },                                                                                                             │                   │
+│                   │       {                                                                                                              │                   │
+│                   │         "sku": "USB-5",                                                                                              │                   │
+│                   │         "tags": [                                                                                                    │                   │
+│                   │           "漢字",                                                                                                    │                   │
+╰───────────────────╰───────────────────────────────────────────────────────────────────────────────────────────────────────── 1-46 of 96 ─╯w 1 of 1 · json_0 ─╯
+  NORMAL  not connected
+ j k scroll · y copy · Esc close
+`;
+
+exports[`at 160x50 > a nested JSON value is indented and scrolls 2`] = `
+╭─ 1 Profiles ──────╭─ json_0 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮───────────────────╮
+│ ○ shop-local      │         "sku": "USB-6",                                                                                              │                   │
+│ ○ shop-staging    │         "tags": [                                                                                                    │                   │
+│ ○ shop-prod       │           "漢字",                                                                                                    │                   │
+╰───────────────────│           "b"                                                                                                        │                   │
+╭─ 2 Schema ────────│         ]                                                                                                            │                   │
+│ No tables yet     │       },                                                                                                             │                   │
+│                   │       {                                                                                                              │───────────────────╯
+│                   │         "sku": "USB-7",                                                                                              │───────────────────╮
+│                   │         "tags": [                                                                                                    │                   │
+│                   │           "漢字",                                                                                                    │                   │
+│                   │           "b"                                                                                                        │                   │
+│                   │         ]                                                                                                            │                   │
+│                   │       },                                                                                                             │                   │
+│                   │       {                                                                                                              │                   │
+│                   │         "sku": "USB-8",                                                                                              │                   │
+│                   │         "tags": [                                                                                                    │                   │
+│                   │           "漢字",                                                                                                    │                   │
+│                   │           "b"                                                                                                        │                   │
+│                   │         ]                                                                                                            │                   │
+│                   │       },                                                                                                             │                   │
+│                   │       {                                                                                                              │                   │
+│                   │         "sku": "USB-9",                                                                                              │                   │
+│                   │         "tags": [                                                                                                    │                   │
+│                   │           "漢字",                                                                                                    │                   │
+╰───────────────────│           "b"                                                                                                        │                   │
+╭─ 3 Changes ───────│         ]                                                                                                            │                   │
+│ Nothing queued    │       },                                                                                                             │                   │
+│                   │       {                                                                                                              │                   │
+│                   │         "sku": "USB-10",                                                                                             │                   │
+│                   │         "tags": [                                                                                                    │                   │
+│                   │           "漢字",                                                                                                    │                   │
+│                   │           "b"                                                                                                        │                   │
+│                   │         ]                                                                                                            │                   │
+│                   │       },                                                                                                             │                   │
+╰───────────────────│       {                                                                                                              │                   │
+╭─ 4 Queries & repor│         "sku": "USB-11",                                                                                             │                   │
+│ No queries yet    │         "tags": [                                                                                                    │                   │
+│                   │           "漢字",                                                                                                    │                   │
+│                   │           "b"                                                                                                        │                   │
+│                   │         ]                                                                                                            │                   │
+│                   │       }                                                                                                              │                   │
+│                   │     ],                                                                                                               │                   │
+│                   │     "note": "Leave the parcel with the neighbour on the second floor, never in front of the door, and ring twice     │                   │
+│                   │       before leaving."                                                                                               │                   │
+│                   │   }                                                                                                                  │                   │
+│                   │ }                                                                                                                    │                   │
+╰───────────────────╰──────────────────────────────────────────────────────────────────────────────────────────────────────── 51-96 of 96 ─╯w 1 of 1 · json_0 ─╯
+  NORMAL  not connected
+ j k scroll · y copy · Esc close
+`;
+
+exports[`at 160x50 > a text is wrapped, with its line ends 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ○ shop-local              repo ││ 1                                                                                                                          │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ No tables yet                  ││                                                                                                                            │
+│                                │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│                                │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                ││   ◻ text_0                                                                                                                 │
+│                                ││   ◻ Dear all,\\r\\n\\n\\tthese are …                                                                                           │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                   ╭─ text_0 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮                   │
+│                   │ Dear all,                                                                                                            │                   │
+│                   │                                                                                                                      │                   │
+│                   │     these are 漢字 words these are 漢字 words these are 漢字 words these are 漢字 words these are 漢字 words these   │                   │
+│                   │ are 漢字 words these are 漢字 words these are 漢字 words these are 漢字 words                                        │                   │
+╰───────────────────│ Bye\\x1b.                                                                                                             │                   │
+╭─ 3 Changes ───────╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯                   │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────── row 1 of 1 · text_0 ─╯
+  NORMAL  not connected
+ j k scroll · y copy · Esc close
+`;
+
+exports[`at 160x50 > binary data is a hex dump 1`] = `
+╭─ 1 Profiles ──────╭─ bytea_0 · 800 B ────────────────────────────────────────────────────────────────────────────────────────────────────╮───────────────────╮
+│ ○ shop-local      │ 0020  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│ ○ shop-staging    │ 0030  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│ ○ shop-prod       │ 0040  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+╰───────────────────│ 0050  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+╭─ 2 Schema ────────│ 0060  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│ No tables yet     │ 0070  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0080  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │───────────────────╯
+│                   │ 0090  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │───────────────────╮
+│                   │ 00a0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 00b0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 00c0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 00d0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 00e0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 00f0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0100  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0110  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0120  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0130  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0140  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0150  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0160  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0170  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0180  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0190  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+╰───────────────────│ 01a0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+╭─ 3 Changes ───────│ 01b0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│ Nothing queued    │ 01c0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 01d0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 01e0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 01f0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0200  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0210  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0220  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0230  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+╰───────────────────│ 0240  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+╭─ 4 Queries & repor│ 0250  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│ No queries yet    │ 0260  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0270  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0280  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 0290  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 02a0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 02b0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 02c0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 02d0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 02e0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│                   │ 02f0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+╰───────────────────╰───────────────────────────────────────────────────────────────────────────────────────────────────────── 3-48 of 50 ─╯ 1 of 1 · bytea_0 ─╯
+  NORMAL  not connected
+ j k scroll · y copy · Esc close
+`;
+
+exports[`at 80x24 > a nested JSON value is indented and scrolls 1`] = `
+╭╭─ json_0 ───────────────────────────────────────────────────────────────────╮╮
+││ {                                                                          ││
+││   "order": {                                                               ││
+││     "id": 1042,                                                            ││
+││     "paid": true,                                                          ││
+││     "coupon": null,                                                        ││
+││     "empty": {},                                                           ││
+││     "items": [                                                             │╯
+││       {                                                                    │╮
+││         "sku": "USB-0",                                                    ││
+││         "tags": [                                                          ││
+││           "漢字",                                                          ││
+╰│           "b"                                                              ││
+╭│         ]                                                                  ││
+││       },                                                                   ││
+╰│       {                                                                    ││
+╭│         "sku": "USB-1",                                                    ││
+││         "tags": [                                                          ││
+╰│           "漢字",                                                          ││
+╭│           "b"                                                              ││
+││         ]                                                                  ││
+╰╰─────────────────────────────────────────────────────────────── 1-20 of 96 ─╯╯
+  NORMAL  not connected
+ j k scroll · y copy · Esc close
+`;
+
+exports[`at 80x24 > a nested JSON value is indented and scrolls 2`] = `
+╭╭─ json_0 ───────────────────────────────────────────────────────────────────╮╮
+││       },                                                                   ││
+││       {                                                                    ││
+││         "sku": "USB-10",                                                   ││
+││         "tags": [                                                          ││
+││           "漢字",                                                          ││
+││           "b"                                                              ││
+││         ]                                                                  │╯
+││       },                                                                   │╮
+││       {                                                                    ││
+││         "sku": "USB-11",                                                   ││
+││         "tags": [                                                          ││
+╰│           "漢字",                                                          ││
+╭│           "b"                                                              ││
+││         ]                                                                  ││
+╰│       }                                                                    ││
+╭│     ],                                                                     ││
+││     "note": "Leave the parcel with the neighbour on the second floor,      ││
+╰│       never in front of the door, and ring twice before leaving."          ││
+╭│   }                                                                        ││
+││ }                                                                          ││
+╰╰────────────────────────────────────────────────────────────── 77-96 of 96 ─╯╯
+  NORMAL  not connected
+ j k scroll · y copy · Esc close
+`;
+
+exports[`at 80x24 > a text is wrapped, with its line ends 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
+│ ○ shop-local      repo ││ 1                                                  │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│╭─ text_0 ───────────────────────────────────────────────────────────────────╮╯
+││ Dear all,                                                                  │╮
+││                                                                            ││
+││     these are 漢字 words these are 漢字 words these are 漢字 words these   ││
+││ are 漢字 words these are 漢字 words these are 漢字 words these are 漢字    ││
+╰│ words these are 漢字 words these are 漢字 words                            ││
+╭│ Bye\\x1b.                                                                   ││
+│╰────────────────────────────────────────────────────────────────────────────╯│
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰────────────────────────────── row 1 of 1 · text_0 ─╯
+  NORMAL  not connected
+ j k scroll · y copy · Esc close
+`;
+
+exports[`at 80x24 > binary data is a hex dump 1`] = `
+╭╭─ bytea_0 · 800 B ──────────────────────────────────────────────────────────╮╮
+││ 0020  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+││ 0030  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+││ 0040  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+││ 0050  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+││ 0060  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+││ 0070  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+││ 0080  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    │╯
+││ 0090  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    │╮
+││ 00a0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+││ 00b0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+││ 00c0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+╰│ 00d0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+╭│ 00e0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+││ 00f0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+╰│ 0100  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+╭│ 0110  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+││ 0120  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+╰│ 0130  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+╭│ 0140  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+││ 0150  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.    ││
+╰╰─────────────────────────────────────────────────────────────── 3-22 of 50 ─╯╯
+  NORMAL  not connected
+ j k scroll · y copy · Esc close
+`;
