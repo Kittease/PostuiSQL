@@ -371,21 +371,33 @@ function toTable(profile: Profile, current: TomlTable | null, directory: string)
       table[key] = value
     }
   }
-  const { sslRootCert } = profile
+  const certificate = writtenCertificate(profile, current?.sslrootcert, directory)
   add("host", profile.host, null)
   add("port", profile.port, 5432)
   add("database", profile.database, null)
   add("user", profile.user, null)
-  add("sslmode", profile.sslMode, defaultSslMode(sslRootCert))
-  if (sslRootCert !== null) {
-    // Reading made the path absolute: keep what the file says when it is still the same place.
-    const written = current?.sslrootcert
-    const isSame =
-      typeof written === "string" && certificatePath(written, directory) === sslRootCert
-    table.sslrootcert = isSame ? written : sslRootCert
+  add("sslmode", profile.sslMode, defaultSslMode(certificate))
+  if (certificate !== null) {
+    table.sslrootcert = certificate
   }
   add("read_only", profile.readOnly, false)
   return table
+}
+
+/**
+ * Returns the `sslrootcert` to write, or null for none. Reading turned `system` into null and made
+ * paths absolute, so what the file says is kept when it still means the same.
+ */
+function writtenCertificate(
+  { sslMode, sslRootCert }: Profile,
+  written: TomlValue | undefined,
+  directory: string,
+): string | null {
+  if (typeof written !== "string" || certificatePath(written, directory) !== sslRootCert) {
+    return sslRootCert
+  }
+  // `system` is refused with a weaker mode, which does not need it.
+  return written === "system" && sslMode !== "verify-full" ? null : written
 }
 
 /** `prefer`, except that the authorities of the system only make sense with a full check. */
@@ -393,8 +405,9 @@ function defaultSslMode(certificate: string | null): SslMode {
   return certificate === "system" ? "verify-full" : "prefer"
 }
 
-function certificatePath(certificate: string, directory: string): string {
-  return certificate === "system" ? certificate : resolve(directory, certificate)
+/** Null stands for the authorities of the system, as in `ConnectionTarget`. */
+function certificatePath(certificate: string, directory: string): string | null {
+  return certificate === "system" ? null : resolve(directory, certificate)
 }
 
 /** Reads a file, or returns null when it does not exist. */
