@@ -22,13 +22,24 @@ export interface TestInterface {
   finish: () => Promise<void>
 }
 
-/** A directory with profiles. Each interface that is opened has its own empty home directory. */
+/** How an interface is opened. */
+export interface TestInterfaceOptions {
+  /** The size of the screen: 80x24 unless given. */
+  readonly columns?: number
+  readonly rows?: number
+  /** The home directory to use again, as after a restart. Without it, a new and empty one. */
+  readonly home?: string
+}
+
+/** A directory with profiles. */
 export interface TestProject {
   /** The pgpass file, which does not exist until a test writes it. */
   readonly pgpass: string
   /** The file of the profiles. */
   readonly profiles: string
-  open: (size?: { columns: number; rows: number }) => Promise<TestInterface>
+  /** The directory that holds everything, the repository and the home directories included. */
+  readonly directory: string
+  open: (options?: TestInterfaceOptions) => Promise<TestInterface>
 }
 
 /**
@@ -50,8 +61,9 @@ export function createTestProject(profiles: string): TestProject {
   return {
     pgpass,
     profiles: file,
-    open: async ({ columns, rows } = { columns: 80, rows: 24 }) => {
-      const services = servicesOf(directory)
+    directory,
+    open: async ({ columns = 80, rows = 24, home } = {}) => {
+      const services = servicesOf(directory, home ?? mkdtempSync(join(directory, "home-")))
       const app = createApp(services, "dark", await services.config.settings())
       const terminal = createTestApp({ columns, rows, view: app.view, keys: app.keys })
       app.start({ redraw: () => terminal.frame.redraw(), stop: () => {}, lend: (work) => work() })
@@ -81,12 +93,11 @@ export function createTestProject(profiles: string): TestProject {
 }
 
 /**
- * The real services, with a new and empty home directory, so that nothing is remembered from another
- * test. Docker needs the real one, so it is put back.
+ * The real services, with a home directory of the test. Docker needs the real one, so it is put back.
  */
-function servicesOf(directory: string) {
+function servicesOf(directory: string, home: string) {
   const { HOME, USERPROFILE } = process.env
-  process.env.HOME = mkdtempSync(join(directory, "home-"))
+  process.env.HOME = home
   process.env.USERPROFILE = process.env.HOME
   try {
     return createServices({ projectDir: directory, warn: assert.fail })
