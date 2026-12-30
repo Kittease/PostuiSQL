@@ -1,4 +1,3 @@
-import { guardQueue } from "../change.actions.ts"
 import { changesFromCursor, changesList, markOf, missingSign } from "../changes.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put } from "../draw.ts"
@@ -43,6 +42,5 @@ export const changesPanel: Panel = {
       goToChangedRow(app, change)
     }
   },
-  start: guardQueue,
   draw,
 }

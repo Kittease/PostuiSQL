@@ -103,7 +103,7 @@ In the interface, the Queries & reports panel lists the snippets (`◇`) and the
 | `r` | Rename it. The folders are a part of the name |
 | `dd` | Delete it, after a question |
 
-`:w` saves the snippet that is open, and `:saveas sales/revenue` saves any other query as a snippet, in the repository or in your home directory. If another program changes the file, PostuiSQL reads it again, unless you have changes that are not saved: `:w` then asks what to do.
+`:w` saves the snippet that is open, and `:saveas sales/revenue` saves any other query as a snippet, in the repository or in your home directory. If another program changes the file, PostuiSQL reads it again, unless you have changes that are not saved: `:w` then asks what to do. Quitting with `q` or `:q` asks before such changes are lost, and `:q!` does not.
 
 ## Reports
 

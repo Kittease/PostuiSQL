@@ -107,6 +107,11 @@ Each table, snippet or scratch query that is opened is a buffer, with its own te
 - With several buffers, the title of the SQL panel lists them. `:ls` lists them with their SQL and goes to the one picked, `:new` opens an empty scratch query, and `:bd` closes the buffer.
 - A table or a snippet that is already open is shown again with its result, not opened twice. A query always gets a buffer of its own.
 - `:bd` asks to save or discard the changes of a snippet, and asks before the text typed in a table or a query is lost. It is refused while a report hides the buffer.
+- `q` and `:q` ask one question when quitting would lose something, and quit at once otherwise. `:q!` never asks.
+  - It names the snippets that are not saved, in any buffer: save them and quit, quit without saving, or stay. `Esc` stays, and so does `Enter` unless another answer is chosen.
+  - It names the tables and the queries in which something was typed, by the same rule as `:bd`: their text is not kept for the next session, since only `:saveas` puts it in a file.
+  - Queued changes and an open transaction are in the same question. Changes are never written without their review: with snippets too, the first answer saves these, then opens the review and does not quit. With queued changes alone, `Enter` opens the review.
+  - A snippet that cannot be saved keeps the interface open. When another program changed its file, the question of `:w` comes first.
 - A statement goes on when another buffer is shown, and its result goes to the buffer that ran it. That buffer cannot be closed meanwhile.
 - `gd` on a cell with a foreign key shows the row it references, in the buffer of its table: `SELECT * FROM public.customers WHERE id = 17;`. `gr` lists the foreign keys that point to the row under the cursor, each with its number of rows, and shows those of the one that is picked.
   - Every column of a composite key is compared. The rows on the screen must have them all. When a column has several foreign keys, `gd` asks which one to follow.
@@ -558,7 +563,6 @@ Rules that keep parallel work from colliding:
   - The line breaks of Windows are kept. A text that mixes several kinds can only be edited in its cell, since the editor could not give them back.
   - NULL and the default open as an empty text, and stay as long as nothing is typed. To put them in a cell, use the editor of the cell.
   - The commands of the app do not work while it is open: `openLine` is given the only ones that do, `:w` and `:q`.
-  - Quitting while changes are queued asks to review and apply them, to discard them, or to stay.
   - Columns are as wide as the widest content seen, up to 28, and do not shrink while scrolling. `<` and `>` choose another width, from 2 to 160 and never more than the panel; `z=` goes back to the width of what is in view.
   - `zc` hides a column, but not the last one shown. `zo` lists every column with its type: picking one goes to it, and shows it if it was hidden. `/` does not look in hidden columns. The border of the panel counts the hidden columns.
   - `Grid.column` is always an index in `Grid.columns`, hidden ones included. Move with `moveColumns` and `goToColumn`, which skip them.
@@ -613,6 +617,7 @@ Rules that keep parallel work from colliding:
   - Hidden columns are left out, and `sql` needs plain columns of one table, as for `:copy`. The values of identity columns are written, and the sequences of the target table do not follow.
 - `AppState.mode` is the mode of the app, unless the component with the focus has its own (`mode` of a panel or a tab), such as the visual mode of the grid. `modeOf` tells which one counts.
 - Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.
+  - `src/ui/quit/` is the guard of the app. `unsavedOf` finds everything that would be lost, so that there is one question: add to it rather than adding another guard that asks.
 - An effect asks the user with `confirm`, `prompt`, `select` and `form` (`src/ui/components/dialog.ts`), which give a promise of the answer: null, or false for `confirm`, when the user cancels. One dialog is shown at a time, the next ones wait. It takes every key, and leaves the focus and the mode of the panels as they were, except that it ends a search being typed. `select` shows a list like any other. In a `danger` confirmation, `Enter` says no unless the user moves to the other button.
   - A form can take a pasted text (`onPaste`), say something below its fields (`note`), run a check without closing (`check`, started by an action that calls `checkForm`), and have keys of its own (`component`). While a check runs, `Esc` and `Ctrl+c` only cancel the check.
 - `inform` shows a message that is too long for the status line, until the user closes it. `confirm` and `inform` can show rows between their message and their buttons, as a `DialogBody`: `j` and `k` scroll them when they do not fit.
