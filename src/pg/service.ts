@@ -1,0 +1,43 @@
+// Opens connections for the rest of the program, with what the `PG*` variables add to a profile.
+import type { ConnectionService } from "../core/index.ts"
+import { connect } from "./connection.ts"
+import { currentSystem, resolveParams, type System } from "./params.ts"
+
+/**
+ * Creates the service that connects to real servers.
+ *
+ * The target decides where to connect and as whom. `PGSSLROOTCERT` applies when the target names
+ * no authorities, and `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` always do. A variable that
+ * cannot be used rejects the connection with a sentence that names it.
+ */
+export function createConnectionService(system: System = currentSystem()): ConnectionService {
+  return {
+    connect: async (target, password, options = {}) => {
+      const { host, port, database, user, sslMode, sslRootCert, readOnly } = target
+      const params = resolveParams(
+        { explicit: { host, port, database, user, sslMode, sslRootCert, readOnly } },
+        system,
+      )
+      const { connectTimeout } = params
+      const fromEnvironment = connectTimeout === undefined ? undefined : connectTimeout * 1000
+      return connect(
+        {
+          host: params.host,
+          port: params.port,
+          database: params.database,
+          user: params.user,
+          sslMode: params.sslMode,
+          sslRootCert: params.sslRootCert,
+          readOnly: params.readOnly,
+        },
+        password,
+        {
+          signal: options.signal,
+          timeoutMs: options.timeoutMs ?? fromEnvironment,
+          applicationName: params.applicationName,
+          serverOptions: params.options,
+        },
+      )
+    },
+  }
+}
