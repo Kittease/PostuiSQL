@@ -2,6 +2,7 @@
 export * from "./catalog.ts"
 export * from "./change.ts"
 export * from "./chart.ts"
+export * from "./clock.ts"
 export * from "./connection.ts"
 export * from "./datasource.ts"
 export * from "./errors.ts"

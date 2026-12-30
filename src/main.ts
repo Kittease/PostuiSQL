@@ -5,11 +5,19 @@ import { runCli } from "./cli/run.ts"
 import { configLocations, systemEnvironment } from "./config/paths.ts"
 import { loadSettings } from "./config/settings.ts"
 import { createFakeServices } from "./core/fakes/index.ts"
+import { type Services, systemClock } from "./core/index.ts"
 import { createServices } from "./services.ts"
 import { runUi } from "./ui/app.ts"
 import { openSample } from "./ui/demo.ts"
 
 const io = processIo()
+
+/** Sample data in memory, on which time passes for real, with the settings of the user. */
+function demoServices(projectDir: string | undefined): Services {
+  const { connections, catalog, data, config, secrets, clipboard, files } = createFakeServices()
+  config.loadedSettings = loadSettings(configLocations(systemEnvironment(), projectDir))
+  return { connections, catalog, data, config, secrets, clipboard, clock: systemClock, files }
+}
 
 process.exitCode = await runCli(process.argv.slice(2), {
   io,
@@ -23,12 +31,7 @@ process.exitCode = await runCli(process.argv.slice(2), {
     }),
   openUi: async ({ target, demo, theme, projectDir, color }) => {
     if (demo) {
-      const services = createFakeServices()
-      // Only the data is made up: the keys are those of the user.
-      services.config.loadedSettings = loadSettings(
-        configLocations(systemEnvironment(), projectDir),
-      )
-      await runUi(services, {
+      await runUi(demoServices(projectDir), {
         color,
         theme: theme ?? "dark",
         note: (line) => io.stderr.write(`${line}\n`),
