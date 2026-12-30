@@ -2,7 +2,13 @@
 import { inGrid } from "../grid/grid.actions.ts"
 import type { Action, Hint } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
-import { cellEditorComponent, editCell, queueCell, queueCellAndNext } from "./cell-editor.ts"
+import {
+  cellEditorComponent,
+  closeCellEditor,
+  editCell,
+  queueCell,
+  queueCellAndNext,
+} from "./cell-editor.ts"
 
 /** Before the moves of the grid: editing comes first in its hints. */
 export const order = 39
@@ -58,9 +64,7 @@ export function cellEditorActions({ state }: App): readonly Action[] {
       "leave the value as it was",
       ["escape", "ctrl+c"],
       { label: "cancel", pinned: true },
-      () => {
-        state.cellEditor = null
-      },
+      () => closeCellEditor(state),
     ),
   ]
 }

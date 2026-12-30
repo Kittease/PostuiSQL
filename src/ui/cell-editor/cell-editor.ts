@@ -7,10 +7,14 @@ import { notify } from "../actions.ts"
 import { mayEdit } from "../capability.ts"
 import type { Grid } from "../grid/grid.ts"
 import type { AppState } from "../state.ts"
+import { CellSuggestions } from "./suggestions.ts"
 import { type CellTarget, cellTarget, targetsOf } from "./target.ts"
 
 /** The name of the editor in the contexts of the keymap. */
 export const cellEditorComponent = "cell-editor"
+
+/** The name of its list of suggestions, whose keys go first while it has some. */
+export const cellSuggestionsComponent = "cell-suggestions"
 
 /** What a cell can hold instead of a text that is typed. */
 export type SpecialValue = "null" | "default"
@@ -40,11 +44,14 @@ export class CellEditor {
   special: SpecialValue | null
   /** Why the value was refused, until it changes. */
   problem: string | null = null
+  /** What can be put in the cell in place of what is typed. */
+  readonly suggestions: CellSuggestions
   private readonly initialText: string
   private readonly initialSpecial: SpecialValue | null
 
-  constructor(target: CellTarget) {
+  constructor(target: CellTarget, suggestions: CellSuggestions) {
     this.target = target
+    this.suggestions = suggestions
     const { current, codec } = target
     if (current.kind === "default") {
       this.special = "default"
@@ -67,6 +74,26 @@ export class CellEditor {
     this.text = ""
     this.cursor = 0
     this.problem = null
+    this.suggestions.close()
+  }
+
+  /**
+   * Puts the highlighted suggestion in the cell, in place of the text, and closes the list. Returns
+   * whether there was one.
+   */
+  accept(): boolean {
+    const { items, highlighted } = this.suggestions
+    const chosen = items[highlighted]
+    if (chosen === undefined) {
+      return false
+    }
+    if (chosen.kind === "null" || chosen.kind === "default") {
+      this.setSpecial(chosen.kind)
+    } else {
+      this.setText(chosen.text, chosen.text.length)
+      this.suggestions.close()
+    }
+    return true
   }
 
   /**
@@ -164,6 +191,21 @@ function explainNoCatalog({ session, schema }: AppState): string {
       : "The tables are still being read. Try again in a moment."
 }
 
+/** Edits a cell in its place, with what can be put in it listed below. */
+export function openCellEditor(state: AppState, target: CellTarget): void {
+  const { snapshot } = state.schema
+  if (snapshot !== null) {
+    const types = state.session.connection?.types ?? []
+    state.cellEditor = new CellEditor(target, new CellSuggestions(target, snapshot, types))
+  }
+}
+
+/** Closes the editor without queueing the value. */
+export function closeCellEditor(state: AppState): void {
+  state.cellEditor?.suggestions.close()
+  state.cellEditor = null
+}
+
 /** The cell under the cursor of the grid. When it cannot be edited, tells why and returns null. */
 export function cellToEdit(state: AppState): CellTarget | null {
   const { grid } = state
@@ -201,7 +243,7 @@ export function cellToEdit(state: AppState): CellTarget | null {
 export function editCell(state: AppState): void {
   const target = cellToEdit(state)
   if (target !== null) {
-    state.cellEditor = new CellEditor(target)
+    openCellEditor(state, target)
   }
 }
 
@@ -212,21 +254,24 @@ export function queueValue({ queue }: AppState, target: CellTarget, to: NewValue
 }
 
 /**
- * Queues the value and closes the editor. A value that the column does not take is explained under
- * the cell, and the editor stays. Returns whether it closed.
+ * Queues the highlighted suggestion, or else what is typed, and closes the editor. A value that the
+ * column does not take is explained under the cell, and the editor stays. Returns whether it closed.
  */
 export function queueCell(state: AppState): boolean {
   const { cellEditor: editor } = state
   if (editor === null) {
     return false
   }
+  editor.accept()
   const to = editor.value()
   if (to.kind === "refused") {
+    // The reason goes where the list was. Rows that are still being read can replace it.
+    editor.suggestions.hide()
     editor.problem = to.message
     return false
   }
   queueValue(state, editor.target, to)
-  state.cellEditor = null
+  closeCellEditor(state)
   return true
 }
 
@@ -260,14 +305,14 @@ export function queueCellAndNext(state: AppState): void {
   const next = nextTarget(state, grid)
   if (next !== null) {
     grid.goToColumn(next.index)
-    state.cellEditor = new CellEditor(next.target)
+    openCellEditor(state, next.target)
   }
 }
 
 /** Closes the editor of a cell, in its place or over the panels, because its rows leave the screen, and says that the value is lost. */
 export function dropCellEditor(state: AppState): void {
   if (state.cellEditor !== null || state.valueEditor !== null) {
-    state.cellEditor = null
+    closeCellEditor(state)
     state.valueEditor = null
     notify(state, "The rows were replaced: the value being typed was not queued.", "warning")
   }

@@ -5,8 +5,8 @@ import { type NewValue, type TextLanguage, type Value, visible } from "../../cor
 import type { Codec } from "../../pg/types/index.ts"
 import { notify } from "../actions.ts"
 import {
-  CellEditor,
   cellToEdit,
+  openCellEditor,
   queueValue,
   type Refused,
   textOf,
@@ -221,7 +221,7 @@ export function editWhereItFits(state: AppState): void {
   if (needsRoom(state, target) && !losesLineBreaks(target)) {
     open(state, target)
   } else {
-    state.cellEditor = new CellEditor(target)
+    openCellEditor(state, target)
   }
 }
 

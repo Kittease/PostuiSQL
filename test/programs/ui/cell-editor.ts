@@ -8,7 +8,7 @@ export const expected: readonly string[] = [
   '"x" is not a valid order_status.',
   "~ ◻  1064            19 →  refunded",
   "total has no default, and cannot be NULL.",
-  "status cannot be NULL. Type a value.",
+  "total cannot be NULL. Type a value.",
   "3 queued",
 ]
 
@@ -24,8 +24,8 @@ export async function run(): Promise<void> {
     ["", "ctrl+u"],
     ["refunded", "tab"],
     ["", "ctrl+d enter"],
-    ["", "escape h i ctrl+n enter"],
-    ["", "ctrl+d enter"],
+    ["", "ctrl+n enter"],
+    ["", "escape h i ctrl+d enter"],
     ["", "u"],
     ["", "ctrl+r"],
     ["", "j j l l l i ctrl+u"],

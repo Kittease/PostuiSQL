@@ -1,12 +1,17 @@
 // Draws the value being typed over its cell, and what is wrong with it below.
-import { paint, type Rect, truncate, widthOf, wrap } from "tui"
+import { type Color, paint, type Rect, truncate, widthOf, wrap } from "tui"
 import { visible } from "../../core/index.ts"
-import { placePopup } from "../components/suggestion-list.ts"
+import {
+  drawSuggestionList,
+  placePopup,
+  type SuggestionLine,
+} from "../components/suggestion-list.ts"
 import { type Area, put } from "../draw.ts"
 import { clustersOf } from "../editor/graphemes.ts"
 import type { AppState } from "../state.ts"
 import { overlayTheme } from "../theme.ts"
 import type { CellEditor } from "./cell-editor.ts"
+import type { CellSuggestion, CellSuggestions } from "./suggestions.ts"
 
 /** How much is read on each side of the cursor: more than any screen shows. */
 const readUnits = 4000
@@ -58,10 +63,11 @@ function placeField(cell: Rect, around: Rect, wanted: number): Rect {
   return { x, y: cell.y, columns, rows: 1 }
 }
 
-function drawProblem(area: Area, field: Rect, around: Rect, problem: string): void {
-  const { frame, theme } = area
+/** Writes a sentence next to the field, inside the area. */
+function drawNote(area: Area, field: Rect, note: string, color: Color): void {
+  const { frame, theme, rect: around } = area
   const room = Math.max(1, Math.min(around.columns, maxMessage) - 2)
-  const lines = wrap(visible(problem), room)
+  const lines = wrap(visible(note), room)
   const bottom = around.y + around.rows
   const { y, rows } = placePopup(field.y, lines.length, around.y, bottom)
   const columns = Math.min(around.columns, Math.max(...lines.map(widthOf)) + 2)
@@ -71,8 +77,35 @@ function drawProblem(area: Area, field: Rect, around: Rect, problem: string): vo
   for (const [row, line] of lines.slice(0, rows).entries()) {
     const isCut = row === rows - 1 && lines.length > rows
     const shown = truncate(isCut ? `${line}…` : line, room)
-    put({ frame, theme, rect }, 1, row, shown, { fg: theme.error })
+    put({ frame, theme, rect }, 1, row, shown, { fg: color })
   }
+}
+
+/** Describes a suggestion. A value can hold any character. */
+function lineOf(suggestion: CellSuggestion | undefined): SuggestionLine {
+  return {
+    label: visible(suggestion?.label ?? ""),
+    detail: visible(suggestion?.detail ?? ""),
+    marker: null,
+    special: suggestion !== undefined && suggestion.kind !== "value",
+  }
+}
+
+/** Draws what can be put in the cell, or that it is being looked for, next to the field. */
+function drawSuggestions(area: Area, field: Rect, suggestions: CellSuggestions): void {
+  const { items, highlighted, message, total } = suggestions
+  if (message !== null) {
+    drawNote(area, field, message, area.theme.muted)
+    return
+  }
+  drawSuggestionList(area, {
+    count: items.length,
+    lineAt: (index) => lineOf(items[index]),
+    highlighted,
+    total,
+    x: field.x,
+    line: field.y,
+  })
 }
 
 /** The word that stands for what the cell holds instead of a text, or null. */
@@ -111,7 +144,10 @@ export function drawCellEditor(screen: Area, state: AppState): void {
   const word = wordOf(editor, settings.ui.nullText)
   const field = placeField(cell, around, widthOf(word ?? before + after) + 1)
   drawField(area, field, editor, word)
-  if (editor.problem !== null) {
-    drawProblem(area, field, around, editor.problem)
+  const beside: Area = { frame: screen.frame, theme: area.theme, rect: around }
+  if (editor.problem === null) {
+    drawSuggestions(beside, field, editor.suggestions)
+  } else {
+    drawNote(beside, field, editor.problem, area.theme.error)
   }
 }

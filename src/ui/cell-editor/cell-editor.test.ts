@@ -268,9 +268,9 @@ describe("NULL and the default", () => {
     assert.deepEqual(edits(ui), [
       ["1063", [{ column: "shipped_at", from: "2026-12-30 09:35:00+00", to: value(null) }]],
     ])
-    goTo(ui, "status")
+    goTo(ui, "total")
     ui.press("i", "ctrl+n", "enter")
-    assert.match(ui.screen(), /status cannot be NULL\. Type a value\./)
+    assert.match(ui.screen(), /total cannot be NULL\. Type a value\./)
     assert.equal(isEditing(ui), true)
   })
 
