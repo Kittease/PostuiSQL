@@ -168,3 +168,48 @@ test("Ctrl+c stops the query on the server, and the connection still works", asy
     assert.equal(await readValue(connection, "select 5"), "5")
   })
 })
+
+test("a report made with the keys runs its blocks on the server, and again once reopened", async (t) => {
+  const ui = await project.open({ columns: 120, rows: 40 })
+  t.after(ui.finish)
+  await ui.press("enter")
+  for (const key of ["g", "4", "R"]) {
+    await ui.press(key)
+  }
+  ui.terminal.type("made")
+  await ui.press("enter")
+  // The snippet with its chart, then the default of its parameter.
+  for (const key of ["a", "j", "enter", "enter"]) {
+    await ui.press(key)
+  }
+  assert.match(ui.screen(), /since \(date\) +2026-01-01/)
+  await ui.press("enter")
+  assert.deepEqual(errorsOf(ui), [null])
+  await ui.press("a")
+  await ui.press("enter")
+  ui.terminal.type("select count(*) as n")
+  ui.terminal.press("enter")
+  ui.terminal.type("from orders where status = :status")
+  for (const key of ["tab", "tab", "h", "tab", "tab"]) {
+    ui.terminal.press(key)
+  }
+  ui.terminal.type("n")
+  await ui.press("enter")
+  ui.terminal.type("pending")
+  await ui.press("enter")
+  assert.deepEqual(errorsOf(ui), [null, null])
+  const pending = db.psql("select count(*) from orders where status = 'pending'")
+  assert.equal(tilesOf(ui).at(1)?.replaceAll(",", ""), pending)
+  await ui.press("K")
+  await ui.press(">")
+
+  const again = await open("made")
+  t.after(again.finish)
+  await again.press("enter")
+  assert.deepEqual(errorsOf(again), [null, null])
+  assert.equal(tilesOf(again).at(1), tilesOf(ui).at(1))
+  assert.deepEqual(
+    blocksOf(again).map(({ block }) => block),
+    blocksOf(ui).map(({ block }) => block),
+  )
+})
