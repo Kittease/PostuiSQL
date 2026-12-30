@@ -38,9 +38,13 @@ function fixture(files: Record<string, string>): string {
 }
 
 /** Runs Node without blocking, so that concurrent tests do run at the same time. */
-function node(cwd: string, args: string[]): Promise<{ status: number | null; output: string }> {
+function node(
+  cwd: string,
+  args: string[],
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<{ status: number | null; output: string }> {
   return new Promise((done) => {
-    const child = execFile(process.execPath, args, { cwd }, (_error, stdout, stderr) => {
+    const child = execFile(process.execPath, args, { cwd, env }, (_error, stdout, stderr) => {
       done({ status: child.exitCode, output: stdout + stderr })
     })
   })
@@ -255,9 +259,9 @@ describe("CI workflow", () => {
 describe("native check", { concurrency }, () => {
   const main = 'console.log("started")\n'
 
-  function check(files: Record<string, string>) {
+  function check(files: Record<string, string>, env?: NodeJS.ProcessEnv) {
     const directory = project({ "src/main.ts": main, ...files })
-    return node(directory, [join(root, "scripts/check-native.ts")])
+    return node(directory, [join(root, "scripts/check-native.ts")], env)
   }
 
   test("is part of npm run verify", () => {
@@ -288,6 +292,18 @@ describe("native check", { concurrency }, () => {
     })
     assert.notEqual(status, 0)
     assert.match(output, /a\.ts:\d+:\d+ - refused SC\d+: .*throws when this line runs/)
+  })
+
+  test("checks for Windows a project that does not call it, on every system", async () => {
+    // Only the report is read: the build needs the runtime of scriptc for Windows.
+    const { status, output } = await check(
+      { "src/a.ts": 'export const a = (): string => new Intl.PluralRules("ar").select(1)\n' },
+      { ...process.env, SCRIPTC_TARGET: "x86_64-windows-gnu" },
+    )
+    assert.notEqual(status, 0)
+    assert.match(output, /a\.ts:1:\d+ - refused SC2020/)
+    assert.match(output, /Native check failed: 1 to fix/)
+    assert.doesNotMatch(output, /FFI/)
   })
 
   test("refuses a type that crashes scriptc on Windows, on every system", async () => {
