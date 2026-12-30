@@ -25,6 +25,8 @@ export interface ChangeStatement {
   /** What to send, with `$1`, `$2`... for the values. No semicolon at the end. */
   readonly sql: string
   readonly params: readonly Value[]
+  /** The column each of `params` is written to or compared with. */
+  readonly paramColumns: readonly string[]
   /** What to show: `sql` with each `$n` written as a literal. */
   readonly display: string
   /** The primary key of the row, or empty for an insert. */
@@ -57,6 +59,36 @@ export function buildChangeSet(changes: readonly Change[], catalog: ChangeCatalo
     return buildStatement(row, (column) => types.get(columnKey(table, column)) ?? 0)
   })
   return { statements, warnings }
+}
+
+/** A query, with the values of its parameters. */
+export interface ComparisonQuery {
+  readonly sql: string
+  readonly params: readonly Value[]
+}
+
+/**
+ * Builds the query that explains why a statement matched no row. It returns no row when the key is
+ * gone. Otherwise its row has one boolean for each of `statement.original`, in the same order:
+ * whether the column still has that value, compared as the statement does.
+ */
+export function buildComparison(
+  { relation, key, original }: ChangeStatement,
+  catalog: ChangeCatalog,
+): ComparisonQuery {
+  const types = columnTypes(catalog)
+  const table = tableName(relation)
+  const typeOf = (column: string) => types.get(columnKey(table, column)) ?? 0
+  const { sql, params } = render([
+    "SELECT ",
+    ...separate(
+      original.map((one) => sameValueParts(one, typeOf)),
+      ", ",
+    ),
+    ` FROM ${table}`,
+    ...whereParts(key, [], typeOf),
+  ])
+  return { sql, params }
 }
 
 /** The relation as SQL writes it, which also identifies it. */
@@ -158,6 +190,7 @@ function originalOf(change: UpdateChange | DeleteChange): readonly OriginalValue
 
 /** A value inside a statement: a parameter in what is sent, a literal in what is shown. */
 interface Bound {
+  readonly column: string
   readonly value: Value
   readonly typeOid: number
 }
@@ -203,7 +236,7 @@ function insertParts({ relation, values }: InsertChange, typeOf: TypeOf): Part[]
 }
 
 function assigned(column: string, to: NewValue, typeOf: TypeOf): Part {
-  return to.kind === "default" ? "DEFAULT" : { value: to.value, typeOid: typeOf(column) }
+  return to.kind === "default" ? "DEFAULT" : { column, value: to.value, typeOid: typeOf(column) }
 }
 
 function whereParts(
@@ -211,17 +244,24 @@ function whereParts(
   original: readonly OriginalValue[],
   typeOf: TypeOf,
 ): Part[] {
-  const compare = ({ column, value }: OriginalValue, operator: string): Part[] => {
-    const typeOid = typeOf(column)
-    const cast = comparedAsText.has(typeOid) ? "::text" : ""
-    return [`${quoteIdentifier(column)}${cast} ${operator} `, { value, typeOid }]
-  }
   const conditions = [
     // PostgreSQL does not use an index for IS NOT DISTINCT FROM, and a primary key is never null.
-    ...key.map((one) => compare(one, one.value === null ? "IS NOT DISTINCT FROM" : "=")),
-    ...original.map((one) => compare(one, "IS NOT DISTINCT FROM")),
+    ...key.map((one) =>
+      one.value === null ? sameValueParts(one, typeOf) : compareParts(one, "=", typeOf),
+    ),
+    ...original.map((one) => sameValueParts(one, typeOf)),
   ]
   return ["\nWHERE ", ...separate(conditions, "\n  AND ")]
+}
+
+function sameValueParts(one: OriginalValue, typeOf: TypeOf): Part[] {
+  return compareParts(one, "IS NOT DISTINCT FROM", typeOf)
+}
+
+function compareParts({ column, value }: OriginalValue, operator: string, typeOf: TypeOf): Part[] {
+  const typeOid = typeOf(column)
+  const cast = comparedAsText.has(typeOid) ? "::text" : ""
+  return [`${quoteIdentifier(column)}${cast} ${operator} `, { column, value, typeOid }]
 }
 
 function separate(items: readonly Part[][], separator: string): Part[] {
@@ -229,8 +269,14 @@ function separate(items: readonly Part[][], separator: string): Part[] {
 }
 
 /** Writes both forms from the same parts, so that what is shown is what runs. */
-function render(parts: readonly Part[]): { sql: string; params: Value[]; display: string } {
+function render(parts: readonly Part[]): {
+  sql: string
+  params: Value[]
+  paramColumns: string[]
+  display: string
+} {
   const params: Value[] = []
+  const paramColumns: string[] = []
   let sql = ""
   let display = ""
   for (const part of parts) {
@@ -239,11 +285,12 @@ function render(parts: readonly Part[]): { sql: string; params: Value[]; display
       display += part
     } else {
       params.push(part.value)
+      paramColumns.push(part.column)
       sql += `$${params.length}`
       display += literal(part)
     }
   }
-  return { sql, params, display }
+  return { sql, params, paramColumns, display }
 }
 
 /**

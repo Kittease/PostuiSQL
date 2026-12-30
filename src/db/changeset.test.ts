@@ -5,7 +5,7 @@ import type { CellEdit, Change, NewValue, OriginalValue } from "../core/change.t
 import { RefusedError } from "../core/errors.ts"
 import { quoteLiteral } from "../core/quote.ts"
 import type { Value } from "../core/result.ts"
-import { buildChangeSet, type ChangeCatalog } from "./changeset.ts"
+import { buildChangeSet, buildComparison, type ChangeCatalog } from "./changeset.ts"
 
 const oids = {
   bool: 16,
@@ -160,7 +160,8 @@ describe("statements", () => {
       { id: "1042" },
       { status: ["paid", "refunded"], total: ["9.90", toDefault] },
     )
-    const { sql, params, display, key, original } = single([change])
+    const { sql, params, paramColumns, display, key, original } = single([change])
+    assert.deepEqual(paramColumns, ["status", "id", "status", "total"])
     assert.equal(
       sql,
       `UPDATE public.orders
@@ -350,6 +351,27 @@ test("the shown text is the sent text with its parameters written in place", () 
     assert.equal(rest, "")
     assert.equal(used, params.length)
   }
+})
+
+describe("comparison", () => {
+  test("asks for each original value whether the row still has it", () => {
+    const statement = single([
+      remove(at("samples"), { id: "7" }, { ratio: "0.1", doc: "{}", area: null }),
+    ])
+    assert.deepEqual(buildComparison(statement, shop), {
+      sql: `SELECT ratio IS NOT DISTINCT FROM $1, doc::text IS NOT DISTINCT FROM $2, area::text IS NOT DISTINCT FROM $3 FROM public.samples
+WHERE id = $4`,
+      params: ["0.1", "{}", null, "7"],
+    })
+  })
+
+  test("only looks for the row when there is nothing to compare", () => {
+    const statement = single([remove(at("Odd Names", "My Schema"), { Id: "1" })])
+    assert.deepEqual(buildComparison(statement, shop), {
+      sql: 'SELECT  FROM "My Schema"."Odd Names"\nWHERE "Id" = $1',
+      params: ["1"],
+    })
+  })
 })
 
 describe("merging", () => {
