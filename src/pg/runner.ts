@@ -1,0 +1,319 @@
+import type { Portal, RequestOptions } from "../core/connection.ts"
+import { isCancelled, PgError, RefusedError } from "../core/errors.ts"
+import type { ResultSet, Value } from "../core/result.ts"
+import { type Statement, splitStatements } from "../sql/statements.ts"
+import type { Channel } from "./channel.ts"
+import { ServerPortal } from "./portal.ts"
+import { encodeCopyFail, encodeQuery } from "./protocol/encode.ts"
+import { beginReadOnly, checkReadOnly } from "./read-only.ts"
+import type { Requests } from "./requests.ts"
+import { copyRefusal, movedBy, ResultCollector } from "./results.ts"
+import { executeStatement } from "./statement.ts"
+import { Turns } from "./turns.ts"
+import type { TypeRegistry } from "./types/index.ts"
+
+/** Runs statements with the simple protocol, as `Connection.query` describes. */
+export async function runQuery(channel: Channel, sql: string): Promise<readonly ResultSet[]> {
+  const results = new ResultCollector()
+  await channel.exchange(encodeQuery(sql), (message) => {
+    results.add(message)
+    if (message.type === "copyInResponse") {
+      channel.write(encodeCopyFail(copyRefusal))
+    }
+    return message.type === "readyForQuery"
+  })
+  return results.finish()
+}
+
+/** What a runner lets through. */
+export interface RunnerRules {
+  /** Whether every statement must run in a transaction that can only read. */
+  readonly readOnly: boolean
+  /** Whether it runs inside `Connection.transaction`, whose end belongs to us. */
+  readonly inTransaction: boolean
+}
+
+/** One statement for the extended protocol. */
+interface Single {
+  readonly sql: string
+  /** Whether it needs a transaction around it that can only read. */
+  readonly guarded: boolean
+}
+
+/**
+ * Runs the statements of a connection or of a transaction, one call at a time.
+ *
+ * The setting a read-only session starts with is not enough: `set_config` and `DO` can change it,
+ * and a `DO` that commits is then in a transaction that can write. So with `readOnly`:
+ *
+ * - Outside of a transaction block, statements run inside `BEGIN READ ONLY`, which the server lets
+ *   nobody leave nor turn into one that writes once a query has run.
+ * - The transactions of the user are opened with `READ ONLY`.
+ * - Each statement is sent alone with the extended protocol, which takes only one. If we split a
+ *   text wrongly, the server refuses it, and never runs a statement that was not checked.
+ */
+export class Runner {
+  readonly #channel: Channel
+  readonly #requests: Requests
+  readonly #types: TypeRegistry
+  readonly #rules: RunnerRules
+  readonly #turns = new Turns()
+  #portal: ServerPortal | null = null
+  #finished = false
+  #failure: PgError | null = null
+
+  /** The runners of one channel must not run at the same time. */
+  constructor(channel: Channel, requests: Requests, types: TypeRegistry, rules: RunnerRules) {
+    this.#channel = channel
+    this.#requests = requests
+    this.#types = types
+    this.#rules = rules
+  }
+
+  /** The first error of the server, except those of the pages of a portal. */
+  get failure(): PgError | null {
+    return this.#failure
+  }
+
+  /** As `Connection.query` describes. */
+  async query(sql: string, options: RequestOptions = {}): Promise<readonly ResultSet[]> {
+    this.#checkUsable()
+    const statements = this.#check(sql)
+    return this.#inTurn(options, () =>
+      this.#rules.readOnly ? this.#queryReadOnly(sql, statements) : runQuery(this.#channel, sql),
+    )
+  }
+
+  /** As `Connection.execute` describes. */
+  async execute(
+    sql: string,
+    params: readonly Value[],
+    options: RequestOptions = {},
+  ): Promise<ResultSet> {
+    this.#checkUsable()
+    const single = this.#single(sql)
+    return this.#inTurn(options, () =>
+      this.#guard(single.guarded, () =>
+        executeStatement(this.#channel, single.sql, params, this.#types),
+      ),
+    )
+  }
+
+  /** As `Connection.openPortal` describes. */
+  async openPortal(
+    sql: string,
+    params: readonly Value[],
+    options: RequestOptions = {},
+  ): Promise<Portal> {
+    this.#checkUsable()
+    const single = this.#single(sql)
+    const portal = new ServerPortal(this.#channel, this.#requests, single.sql, params, this.#types)
+    const endTurn = await this.takeTurn(options.signal)
+    if (single.guarded) {
+      try {
+        await this.request(options, () => this.#enter())
+      } catch (error) {
+        await this.#leave().catch(() => {})
+        endTurn()
+        throw error
+      }
+    }
+    this.#portal = portal
+    const release = async () => {
+      this.#portal = null
+      try {
+        await this.#leave()
+      } catch {
+        // The connection is gone, which the next call tells.
+      }
+      endTurn()
+    }
+    void portal.released.then(release)
+    try {
+      await portal.open(options)
+      if (this.#finished) {
+        // It was asked for before the end, which now waits for it.
+        await portal.close()
+      }
+    } catch (error) {
+      throw this.#record(error)
+    }
+    return portal
+  }
+
+  /** Waits for the calls made before. Returns the function that lets the next one go. */
+  async takeTurn(signal?: AbortSignal): Promise<() => void> {
+    return this.#turns.take(signal)
+  }
+
+  /** Does `work`, one request that can be cancelled, during a turn. */
+  async request<T>(options: RequestOptions, work: () => Promise<T>): Promise<T> {
+    const { outcome, settled } = this.#requests.start(options, work)
+    try {
+      return await outcome
+    } finally {
+      await settled
+    }
+  }
+
+  /** Refuses new calls, closes the open portal and waits for the calls that are running. */
+  async finish(): Promise<void> {
+    this.#finished = true
+    try {
+      await this.#portal?.close()
+    } catch (error) {
+      this.#record(error)
+    }
+    await this.takeTurn()
+  }
+
+  /** Does `work` once the calls made before are over, within the limits of `options`. */
+  async #inTurn<T>(options: RequestOptions, work: () => Promise<T>): Promise<T> {
+    const endTurn = await this.takeTurn(options.signal)
+    const { outcome, settled } = this.#requests.start(options, work)
+    void settled.then(endTurn)
+    try {
+      return await outcome
+    } catch (error) {
+      throw this.#record(error)
+    }
+  }
+
+  #record(error: unknown): unknown {
+    if (error instanceof PgError) {
+      this.#failure ??= error
+    }
+    return error
+  }
+
+  #checkUsable(): void {
+    if (this.#finished) {
+      throw new RefusedError("This transaction is over. Start another one.")
+    }
+    this.#channel.checkOpen()
+  }
+
+  /** Refuses what the rules do not let through, and returns the statements when they matter. */
+  #check(sql: string): readonly Statement[] {
+    const { readOnly, inTransaction } = this.#rules
+    if (!readOnly && !inTransaction) {
+      return []
+    }
+    const statements = splitStatements(sql)
+    for (const statement of statements) {
+      if (inTransaction && statement.kind === "transaction") {
+        const command = /^\w+/.exec(statement.text)?.[0].toUpperCase() ?? ""
+        throw new RefusedError(
+          `${command} is refused here: these statements already run in one transaction, which ends by itself. Remove it to run the rest.`,
+        )
+      }
+      if (readOnly) {
+        checkReadOnly(statement)
+      }
+    }
+    return statements
+  }
+
+  /** Prepares the only statement of `sql`. The server refuses a text with several. */
+  #single(sql: string): Single {
+    const statements = this.#check(sql)
+    if (!this.#rules.readOnly) {
+      return { sql, guarded: false }
+    }
+    const only = statements.length === 1 ? statements[0] : undefined
+    if (only?.kind !== "transaction") {
+      return { sql, guarded: only?.kind !== "set" }
+    }
+    // What comes before is kept, so that the positions in errors stay right.
+    return { sql: sql.slice(0, only.start) + beginReadOnly(only), guarded: false }
+  }
+
+  async #queryReadOnly(
+    sql: string,
+    statements: readonly Statement[],
+  ): Promise<readonly ResultSet[]> {
+    if (statements.length === 0) {
+      return [await this.#guard(true, () => executeStatement(this.#channel, sql, [], this.#types))]
+    }
+    const results: ResultSet[] = []
+    await this.#guard(false, async () => {
+      for (const statement of statements) {
+        const { kind } = statement
+        if (kind === "transaction") {
+          await this.#leave()
+        } else if (kind !== "set" || statements.length > 1) {
+          // SET alone runs nothing, and warns when it has no effect outside of a transaction.
+          await this.#enter()
+        }
+        results.push(await this.#runOne(statement, sql.slice(0, statement.start)))
+      }
+    })
+    return results
+  }
+
+  /** @param before the text in front of the statement, for the positions in errors. */
+  async #runOne(statement: Statement, before: string): Promise<ResultSet> {
+    const text = statement.kind === "transaction" ? beginReadOnly(statement) : statement.text
+    try {
+      return await executeStatement(this.#channel, text, [], this.#types)
+    } catch (error) {
+      throw error instanceof PgError ? movedBy(error, [...before].length) : error
+    }
+  }
+
+  /** Does `work`, in a transaction that can only read when `guarded`, and closes ours after it. */
+  async #guard<T>(guarded: boolean, work: () => Promise<T>): Promise<T> {
+    let value: T
+    try {
+      if (guarded) {
+        await this.#enter()
+      }
+      value = await work()
+    } catch (error) {
+      await this.#leave().catch(() => {})
+      throw error
+    }
+    await this.#leave()
+    return value
+  }
+
+  /** Opens a transaction that can only read, unless one is open. */
+  async #enter(): Promise<void> {
+    if (this.#channel.transactionState === "idle") {
+      this.#channel.implicit = true
+      await runQuery(this.#channel, "BEGIN READ ONLY")
+    }
+  }
+
+  /** Closes the transaction `#enter` opened, if it did. */
+  async #leave(): Promise<void> {
+    if (this.#channel.implicit) {
+      try {
+        // It also keeps what SET and set_config changed, and rolls back after an error.
+        await endTransaction(this.#channel, "COMMIT")
+      } finally {
+        this.#channel.implicit = false
+      }
+    }
+  }
+}
+
+/**
+ * Sends `COMMIT` or `ROLLBACK` until the session is out of its transaction, since a cancellation
+ * meant for the statement before can stop it. A `COMMIT` cancelled that way undoes everything
+ * without an error, so use it only where nothing was written.
+ */
+export async function endTransaction(
+  channel: Channel,
+  command: "COMMIT" | "ROLLBACK",
+): Promise<void> {
+  while (channel.transactionState !== "idle") {
+    try {
+      await runQuery(channel, command)
+    } catch (error) {
+      if (!isCancelled(error)) {
+        throw error
+      }
+    }
+  }
+}

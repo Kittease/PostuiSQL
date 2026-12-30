@@ -29,6 +29,8 @@ interface Exchange {
 export class Channel {
   /** The settings the server reports, such as `server_version`, at their last value. */
   readonly parameters = new Map<string, string>()
+  /** True while the open transaction is one we added, which the user is not told about. */
+  implicit = false
   readonly #socket: Socket
   readonly #parser = new BackendParser()
   #transactionState: TransactionState = "idle"

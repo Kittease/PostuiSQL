@@ -14,15 +14,13 @@ import { Authenticator } from "./auth/authenticator.ts"
 import { AuthenticationError } from "./auth/errors.ts"
 import { sendCancelRequest } from "./cancel.ts"
 import { Channel } from "./channel.ts"
-import { ServerPortal } from "./portal.ts"
-import { encodeCopyFail, encodeQuery, encodeStartup } from "./protocol/encode.ts"
+import { encodeStartup } from "./protocol/encode.ts"
 import { maxTimeoutMs, Requests } from "./requests.ts"
-import { copyRefusal, ResultCollector, toPgError } from "./results.ts"
+import { toPgError } from "./results.ts"
+import { Runner, runQuery } from "./runner.ts"
 import { Secret } from "./secret.ts"
 import { type SessionSetup, setUpSession } from "./session.ts"
 import { isLocalSocket, openSocket, SocketList, timeoutError } from "./socket.ts"
-import { executeStatement } from "./statement.ts"
-import { Turns } from "./turns.ts"
 import { createTypeRegistry, type TypeRegistry } from "./types/index.ts"
 
 const defaultTimeoutMs = 10_000
@@ -132,7 +130,7 @@ async function openWith(
     const warnings = await logIn(channel, target, password, options, encrypted)
     const setup = await setUpSession((sql) => runQuery(channel, sql), serverLimit(options))
     const server = describeServer(channel, encrypted)
-    return new ServerConnection(channel, target, server, setup, warnings)
+    return new ServerSession(channel, target, server, setup, warnings)
   } catch (error) {
     throw error instanceof AuthenticationError ? toConnectionError(error) : error
   }
@@ -247,19 +245,6 @@ function toConnectionError(error: AuthenticationError): ConnectionError {
   }
 }
 
-/** Runs statements with the simple protocol, as `Connection.query` describes. */
-async function runQuery(channel: Channel, sql: string): Promise<readonly ResultSet[]> {
-  const results = new ResultCollector()
-  await channel.exchange(encodeQuery(sql), (message) => {
-    results.add(message)
-    if (message.type === "copyInResponse") {
-      channel.write(encodeCopyFail(copyRefusal))
-    }
-    return message.type === "readyForQuery"
-  })
-  return results.finish()
-}
-
 /**
  * The codecs that check the values of parameters. The labels of enums are left to the server, which
  * knows those added since the connection opened.
@@ -275,15 +260,15 @@ function parameterTypes(types: readonly TypeDefinition[]): TypeRegistry {
 }
 
 /** A session on a real server. */
-class ServerConnection implements Connection {
+class ServerSession implements Connection {
   readonly target: ConnectionTarget
   readonly server: ServerInfo
   readonly warnings: readonly string[]
   readonly types: readonly TypeDefinition[]
   readonly #channel: Channel
   readonly #parameterTypes: TypeRegistry
-  readonly #turns = new Turns()
   readonly #requests = new Requests(() => this.#sendCancel())
+  readonly #runner: Runner
 
   constructor(
     channel: Channel,
@@ -298,42 +283,38 @@ class ServerConnection implements Connection {
     this.warnings = [...warnings, ...setup.warnings]
     this.types = setup.types
     this.#parameterTypes = parameterTypes(setup.types)
+    this.#runner = new Runner(channel, this.#requests, this.#parameterTypes, {
+      readOnly: target.readOnly,
+      inTransaction: false,
+    })
   }
 
   get transactionState(): TransactionState {
-    return this.#channel.transactionState
+    return this.#channel.implicit ? "idle" : this.#channel.transactionState
   }
 
   get closed(): boolean {
     return this.#channel.ended
   }
 
-  async query(sql: string, options: RequestOptions = {}): Promise<readonly ResultSet[]> {
-    return this.#inTurn(options, () => runQuery(this.#channel, sql))
+  async query(sql: string, options?: RequestOptions): Promise<readonly ResultSet[]> {
+    return this.#runner.query(sql, options)
   }
 
   async execute(
     sql: string,
     params: readonly Value[],
-    options: RequestOptions = {},
+    options?: RequestOptions,
   ): Promise<ResultSet> {
-    return this.#inTurn(options, () =>
-      executeStatement(this.#channel, sql, params, this.#parameterTypes),
-    )
+    return this.#runner.execute(sql, params, options)
   }
 
   async openPortal(
     sql: string,
     params: readonly Value[],
-    options: RequestOptions = {},
+    options?: RequestOptions,
   ): Promise<Portal> {
-    this.#channel.checkOpen()
-    const types = this.#parameterTypes
-    const portal = new ServerPortal(this.#channel, this.#requests, sql, params, types)
-    const endTurn = await this.#turns.take(options.signal)
-    void portal.released.then(endTurn)
-    await portal.open(options)
-    return portal
+    return this.#runner.openPortal(sql, params, options)
   }
 
   async cancel(): Promise<void> {
@@ -342,15 +323,6 @@ class ServerConnection implements Connection {
 
   async close(): Promise<void> {
     await this.#channel.close()
-  }
-
-  /** Does `work` once the calls made before are over, within the limits of `options`. */
-  async #inTurn<T>(options: RequestOptions, work: () => Promise<T>): Promise<T> {
-    this.#channel.checkOpen()
-    const endTurn = await this.#turns.take(options.signal)
-    const { outcome, settled } = this.#requests.start(options, work)
-    void settled.then(endTurn)
-    return outcome
   }
 
   async #sendCancel(): Promise<void> {

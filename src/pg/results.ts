@@ -121,6 +121,29 @@ export function toPgError(fields: ReportFields): PgError {
   })
 }
 
+/** The same error, for a statement that has `characters` in front of it in the text of the user. */
+export function movedBy(error: PgError, characters: number): PgError {
+  return new PgError({
+    severity: error.severity,
+    code: error.code,
+    message: error.message,
+    detail: error.detail,
+    hint: error.hint,
+    position: error.position === null ? null : error.position + characters,
+    internalPosition: error.internalPosition,
+    internalQuery: error.internalQuery,
+    where: error.where,
+    schema: error.schema,
+    table: error.table,
+    column: error.column,
+    dataType: error.dataType,
+    constraint: error.constraint,
+    file: error.file,
+    line: error.line,
+    routine: error.routine,
+  })
+}
+
 function toNotice(fields: ReportFields): Notice {
   const { severity, code, message, detail, hint } = fields
   return { severity, code, message, detail, hint }
