@@ -281,11 +281,16 @@ Rules that keep parallel work from colliding:
 - A panel says which of its components has the focus (`component`), so that `component:<name>` bindings apply.
 - Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list-actions.ts` then work on it, and `openItem` receives the item to open.
   - A tree is a flat list in reading order, where each item has a depth. A search also looks in folded branches, and unfolds the one of the match.
-  - `drawList` keeps the size of the view and its first row in the list. Only `drawList` and `drawEditor`, which keeps `editor.scroll`, write to the state while drawing.
+  - `drawList` keeps the size of the view and its first row in the list. Only `drawList`, `drawEditor`, which keeps `editor.scroll`, and `drawGrid` write to the state while drawing.
   - A row is drawn with the theme it receives, whose colours suit its background, the cursor included.
 - While a search is typed, `state.searching` is its list and takes every key.
 - A component that edits text with modes of its own, such as the SQL editor, is the `input` of its panel and takes each key before the keymap. It gives back the keys it does not use, count included, and the keymap takes them in order. Its commands are registered as actions like any other, and it reads the keys in force from the keymap.
 - The SQL panel shows `state.editor`. `openObject` replaces it: with `SELECT * FROM schema.table;` for a table, or with the text it is given. The title ends with `[+]` while the text differs from what was opened or saved. All editors share one register. The editor goes back to normal mode when its panel loses the focus.
+- A results tab can have a `footer`, written in the border of the panel, and a `component`, as a panel does.
+- The grid (`src/ui/grid/`) knows a `DataSource` and nothing of SQL or connections. `Grid` holds the cursor and the rows in memory, `drawGrid` draws it, and its keys are in the context `component:grid`.
+  - It asks for the rows in view when it is drawn, since a resize is only seen there, then for a page around them. It cancels what was scrolled past, and keeps about 10,000 rows.
+  - The end of the rows is unknown until a window that is not full is read. `G` counts the rows first, and moving meanwhile gives the count up.
+  - Columns are as wide as the widest content seen, up to 28, and do not shrink while scrolling.
 - Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.
 - Components draw with theme tokens, never literal colours. `src/ui/theme.ts` is the only module that names colours, and a test enforces it.
 - There are three built-in themes: `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
