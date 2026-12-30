@@ -31,9 +31,10 @@ import { panels } from "./panels/index.ts"
 import { StandardInput, StandardOutput } from "./standard-streams.ts"
 import { type AppState, createState } from "./state.ts"
 import { drawHints, drawPrompt, drawStatus } from "./status.ts"
-import { openTerminal } from "./terminal.ts"
+import { openTerminal, type TerminalAppOptions } from "./terminal.ts"
 import { componentTheme } from "./theme.ts"
 import { themeOf } from "./theme-settings.ts"
+import { arrowsOfWheel } from "./wheel.ts"
 
 /** What the app needs from the terminal, or from the screen of a test. */
 export interface Host {
@@ -112,6 +113,7 @@ function drawApp(
   const { theme } = state
   frame.cursor = null
   frame.theme = componentTheme(theme)
+  frame.mouse = state.settings.ui.mouse
   paint(frame, frame.rect, { bg: theme.background, fg: theme.text })
   const screen: Area = { frame, theme, rect: frame.rect }
   const layout = layoutOf(frame.rect, {
@@ -307,7 +309,19 @@ export function createApp(
     },
     // A dialog takes its keys as it is drawn. When there is no room to draw it, or before it is
     // drawn, a key must not answer a question that is not on the screen.
-    keys: (key) => state.dialogs.length === 0 && takeKey(key),
+    keys: (key) => {
+      if (state.dialogs.length > 0) {
+        return false
+      }
+      if (key.mouse === undefined) {
+        return takeKey(key)
+      }
+      let used = false
+      for (const arrow of arrowsOfWheel(key.mouse)) {
+        used = takeKey(arrow) || used
+      }
+      return used
+    },
     start: (connected) => {
       host = connected
       for (const panel of panels) {
@@ -376,8 +390,13 @@ export async function runUi(services: Services, options: UiOptions): Promise<voi
   }
   const input = new StandardInput()
   const output = new StandardOutput()
+  // Clicks and the wheel are enough: a terminal that also sends each move would wake the app for
+  // nothing. `drawApp` follows the setting when `:set` changes it.
+  const mouse: TerminalAppOptions["mouse"] = app.state.settings.ui.mouse ? { motion: false } : false
   const terminal = openTerminal(
-    color ? { view, keys, input, output } : { view, keys, input, output, colors: "none" },
+    color
+      ? { view, keys, input, output, mouse }
+      : { view, keys, input, output, mouse, colors: "none" },
   )
   app.start(terminal)
   if (open !== undefined) {
