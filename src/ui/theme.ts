@@ -162,6 +162,51 @@ export const themes: Readonly<Record<ThemeName, Theme>> = {
   terminal: terminalTheme,
 }
 
+/**
+ * The theme to draw a row with when the cursor is on it. What is written in a neutral colour
+ * becomes `onCursor`; status colours keep their meaning.
+ */
+export function cursorTheme(theme: Theme): Theme {
+  return onSurface(theme, theme.cursor, theme.onCursor, theme.onCursor, theme.onCursor)
+}
+
+/** The theme to draw the current row with, in a list without the focus. */
+export function selectionTheme(theme: Theme): Theme {
+  return onSurface(theme, theme.selection, theme.text, theme.muted, theme.focus)
+}
+
+function onSurface(
+  theme: Theme,
+  background: Color,
+  text: Color,
+  secondary: Color,
+  focus: Color,
+): Theme {
+  return {
+    background,
+    overlay: theme.overlay,
+    currentRow: theme.currentRow,
+    selection: theme.selection,
+    cursor: theme.cursor,
+    onCursor: theme.onCursor,
+    text,
+    muted: secondary,
+    faint: secondary,
+    border: theme.border,
+    focus,
+    onAccent: theme.onAccent,
+    match: theme.match,
+    success: theme.success,
+    warning: theme.warning,
+    error: theme.error,
+    added: theme.added,
+    changed: theme.changed,
+    removed: theme.removed,
+    series: theme.series,
+    syntax: theme.syntax,
+  }
+}
+
 /** The same colours for the components of tui, which draw with the theme of the frame. */
 export function componentTheme(theme: Theme): ComponentTheme {
   return {
