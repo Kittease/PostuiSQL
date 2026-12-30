@@ -11,7 +11,14 @@ import {
   toggleZoom,
 } from "../../src/ui/actions.ts"
 import { chartData } from "../../src/ui/charts/index.ts"
-import { openChart, salesFields, salesRows } from "../../src/ui/charts/testing.ts"
+import {
+  fieldsOf,
+  openChart,
+  orderFields,
+  orderRows,
+  salesFields,
+  salesRows,
+} from "../../src/ui/charts/testing.ts"
 import {
   createList,
   fold,
@@ -164,4 +171,30 @@ for (const [type, y] of [
   ] as const) {
     console.log(openChart(type, data, columns, rows).screen)
   }
+}
+
+const tile = chartData(fieldsOf("revenue", "previous"), [["884120.125", "931200.25"]], {
+  type: "value",
+  x: null,
+  y: ["revenue", "previous"],
+  series: null,
+  decimals: 2,
+})
+const exact = chartData(fieldsOf("bytes"), [["9007199254740992.995"]], {
+  type: "value",
+  x: null,
+  y: ["bytes"],
+  series: null,
+  decimals: 2,
+})
+const block = { type: "table", x: null, y: [], series: null, decimals: 1 } as const
+const orders = chartData(orderFields, orderRows, block)
+for (const [columns, rows] of [
+  [80, 24],
+  [30, 5],
+  [5, 2],
+] as const) {
+  console.log(openChart("value", tile, columns, rows).screen)
+  console.log(openChart("value", exact, columns, rows).screen)
+  console.log(openChart("table", orders, columns, rows).screen)
 }
