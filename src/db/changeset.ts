@@ -1,11 +1,11 @@
 // Turns the change queue into the statements that write it, and into the text the user reviews.
 import type { CatalogSnapshot, ForeignKey, RelationRef } from "../core/catalog.ts"
 import type {
-  Assignment,
   CellEdit,
   Change,
   DeleteChange,
   InsertChange,
+  NewValue,
   OriginalValue,
   UpdateChange,
 } from "../core/change.ts"
@@ -129,6 +129,7 @@ function mergeTwo(
   earlier: UpdateChange | DeleteChange,
   later: UpdateChange | DeleteChange,
 ): UpdateChange | DeleteChange {
+  const { id, relation, key } = earlier
   if (earlier.kind === "update" && later.kind === "update") {
     // The first original is the one the server has: later ones may come from the queue.
     const edits = new Map<string, CellEdit>()
@@ -136,9 +137,8 @@ function mergeTwo(
       const { from } = edits.get(edit.column) ?? edit
       edits.set(edit.column, { column: edit.column, from, to: edit.to })
     }
-    return { ...earlier, edits: [...edits.values()] }
+    return { kind: "update", id, relation, key, edits: [...edits.values()] }
   }
-  const { id, relation, key } = earlier
   const original = new Map<string, OriginalValue>()
   for (const one of [...originalOf(earlier), ...originalOf(later)]) {
     if (!original.has(one.column)) {
@@ -179,9 +179,9 @@ function buildStatement({ change, ids }: RowChange, typeOf: TypeOf): ChangeState
         ? [
             `UPDATE ${tableName(relation)}\nSET `,
             ...separate(
-              change.edits.map((edit) => [
-                `${quoteIdentifier(edit.column)} = `,
-                assigned(edit, typeOf),
+              change.edits.map(({ column, to }) => [
+                `${quoteIdentifier(column)} = `,
+                assigned(column, to, typeOf),
               ]),
               ",\n    ",
             ),
@@ -198,11 +198,11 @@ function insertParts({ relation, values }: InsertChange, typeOf: TypeOf): Part[]
     return [`${head} DEFAULT VALUES\nRETURNING *`]
   }
   const columns = values.map(({ column }) => quoteIdentifier(column)).join(", ")
-  const assignments = values.map((assignment) => [assigned(assignment, typeOf)])
+  const assignments = values.map(({ column, to }) => [assigned(column, to, typeOf)])
   return [`${head} (${columns})\nVALUES (`, ...separate(assignments, ", "), ")\nRETURNING *"]
 }
 
-function assigned({ column, to }: Assignment, typeOf: TypeOf): Part {
+function assigned(column: string, to: NewValue, typeOf: TypeOf): Part {
   return to.kind === "default" ? "DEFAULT" : { value: to.value, typeOid: typeOf(column) }
 }
 
