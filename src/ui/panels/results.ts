@@ -1,0 +1,20 @@
+import type { Panel, TabStrip } from "../panel.ts"
+import type { AppState } from "../state.ts"
+import { activeTab, availableTabs } from "../tabs/index.ts"
+
+function tabs(state: AppState): TabStrip {
+  const available = availableTabs(state)
+  const active = activeTab(state).id
+  return {
+    titles: available.map((tab) => tab.title),
+    active: available.findIndex((tab) => tab.id === active),
+  }
+}
+
+/** Panel 6: the tabs about the result of the statement. Each one is a file of `src/ui/tabs`. */
+export const resultsPanel: Panel = {
+  id: "results",
+  title: () => "Results",
+  tabs,
+  draw: (area) => activeTab(area.state).draw(area),
+}

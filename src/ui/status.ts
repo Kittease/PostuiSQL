@@ -1,0 +1,59 @@
+// The two lines at the bottom of the screen.
+import { type Color, truncate, widthOf } from "tui"
+import { type Area, put } from "./draw.ts"
+import type { AppState, Notification, OpenObject } from "./state.ts"
+import type { Theme } from "./theme.ts"
+
+function nameOf(open: OpenObject): string {
+  return open.kind === "table" ? `${open.relation.schema}.${open.relation.name}` : open.title
+}
+
+function colorOf(level: Notification["level"], theme: Theme): Color {
+  return level === "info" ? theme.muted : theme[level]
+}
+
+/** Writes the notification on the right and returns the columns left for the rest. */
+function drawNotification(area: Area, notification: Notification, from: number, wanted: number) {
+  const { theme, rect } = area
+  // When both do not fit, each side gets at least half of the line: an error must stay readable.
+  const room = Math.max(rect.columns - from - wanted - 2, (rect.columns - from) >> 1)
+  const message = truncate(notification.message, room)
+  const column = rect.columns - widthOf(message)
+  put(area, column, 0, message, { fg: colorOf(notification.level, theme) })
+  return column - 2
+}
+
+/** Draws the status line: the mode, the profile, what is open, and the last notification. */
+export function drawStatus(area: Area, state: AppState): void {
+  const { theme, rect } = area
+  const mode = ` ${state.mode.toUpperCase()} `
+  const from = put(area, 0, 0, mode, { fg: theme.onAccent, bg: theme.focus, bold: true }) + 1
+
+  const profile = state.profile?.name ?? "not connected"
+  const open = state.open === null ? "" : ` › ${nameOf(state.open)}`
+  const badge = state.profile?.readOnly === true ? " READ-ONLY " : ""
+  const wanted = widthOf(profile + open) + (badge === "" ? 0 : 2 + widthOf(badge))
+  const end =
+    state.notification === null
+      ? rect.columns
+      : drawNotification(area, state.notification, from, wanted)
+
+  // The badge is what must not be missed, so the names are the ones to be cut.
+  const names = end - from - (badge === "" ? 0 : 2 + widthOf(badge))
+  const shownProfile = truncate(profile, Math.max(0, names))
+  let column = put(area, from, 0, shownProfile, {
+    fg: state.profile === null ? theme.muted : theme.text,
+    bold: state.profile !== null,
+  })
+  column = put(area, column, 0, truncate(open, Math.max(0, from + names - column)), {
+    fg: theme.muted,
+  })
+  if (badge !== "") {
+    put(area, column + 2, 0, badge, { fg: theme.onAccent, bg: theme.warning, bold: true })
+  }
+}
+
+/** Draws the hint line. */
+export function drawHints(area: Area): void {
+  put(area, 0, 0, "q quit", { fg: area.theme.muted })
+}

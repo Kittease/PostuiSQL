@@ -1,0 +1,178 @@
+exports[`at 160x50 > the screen has the structure of the prototype 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ The SQL statement will appear here.                                                                                        │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ No tables yet                  ││                                                                                                                            │
+│                                │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│                                │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│                                ││ The rows will appear here.                                                                                                 │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local › public.orders
+ q quit
+`;
+
+exports[`at 160x50 > zoom fills the work area with the focused panel, and restores 1`] = `
+╭─ 6  Results  Structure  Chart  Explain  Relations ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ The rows will appear here.                                                                                                                                   │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local › public.orders
+ q quit
+`;
+
+exports[`at 80x24 > the screen has the structure of the prototype 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ The SQL statement will appear here.                │
+╰────────────────────────╯│                                                    │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ No tables yet          ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│                        ││ The rows will appear here.                         │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  NORMAL  shop-local › public.orders
+ q quit
+`;
+
+exports[`at 80x24 > zoom fills the work area with the focused panel, and restores 1`] = `
+╭─ 6  Results  Structure  Chart  Explain  Relations ───────────────────────────╮
+│ The rows will appear here.                                                   │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local › public.orders
+ q quit
+`;
+
+exports[`at the minimum size, every panel is there and the active tab is visible 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────╮
+│ ● shop-local      repo ││ The SQL statement will appear  │
+╰────────────────────────╯│ here.                          │
+╭─ 2 Schema ─────────────╮│                                │
+│ No tables yet          │╰────────────────────────────────╯
+│                        │╭─ 6  … Explain  Relations ──────╮
+│                        ││ The tables linked by foreign   │
+╰────────────────────────╯│ keys will appear here.         │
+╭─ 3 Changes ────────────╮│                                │
+│ Nothing queued         ││                                │
+╰────────────────────────╯│                                │
+╭─ 4 Queries & reports ──╮│                                │
+│ No queries yet         ││                                │
+╰────────────────────────╯╰────────────────────────────────╯
+  NORMAL  shop-local › public.orders
+ q quit
+`;

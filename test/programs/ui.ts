@@ -1,0 +1,36 @@
+// Draws the app on fakes in every situation the shell handles, and prints the screens.
+// `test/ui-native.test.ts` runs it with Node and as a native executable.
+import { focusPanel, notify, openObject, showTab, toggleZoom } from "../../src/ui/actions.ts"
+import { openUiTest } from "../helpers/ui.ts"
+
+const ui = openUiTest()
+console.log(ui.screen())
+await ui.settle()
+console.log(ui.screen())
+
+ui.update((state) => {
+  state.profile = state.profiles.items[2] ?? null
+  openObject(state, { kind: "table", relation: { schema: "public", name: "événements 漢字" } })
+  showTab(state, "relations")
+  focusPanel(state, "results")
+  notify(state, "Nothing is written until you apply.", "warning")
+})
+for (const [columns, rows] of [
+  [160, 50],
+  [60, 16],
+  [40, 10],
+] as const) {
+  ui.terminal.resize(columns, rows)
+  console.log(ui.screen())
+}
+
+ui.terminal.resize(80, 24)
+ui.update(toggleZoom)
+console.log(ui.screen())
+
+ui.app.run(() => Promise.reject(new Error("The server closed the connection.")))
+await ui.settle()
+console.log(ui.screen(), JSON.stringify(ui.terminal.cell(0, 0)))
+
+ui.press("q")
+console.log(ui.stops())

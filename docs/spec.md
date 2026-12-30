@@ -48,6 +48,7 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 ```
 
 - Sidebar, top to bottom: **1 Profiles**, **2 Schema**, **3 Changes**, **4 Queries & reports**. On a short terminal the focused sidebar panel expands and the others collapse to one line.
+- The smallest terminal is 60x16. Below, a single message asks for more room.
 - Main pane: **5 SQL** above **6 Results**. Results tabs: Results, Structure, Chart, Explain, Relations (Structure and Relations only for a table).
 - Opening a report replaces panels 5 and 6 with a dashboard.
 - Bottom: a status line (mode, profile, open object, read-only badge, queued count, pending keys, notifications) and a hint line (or the `:` command line).
@@ -234,6 +235,7 @@ Contracts that every module relies on (`src/core/index.ts`):
 Rules that keep parallel work from colliding:
 
 - A feature adds its own files and one registration line (panel registry, action registry, command registry). Do not edit another feature's module to wire yours in.
+- A panel is a file of `src/ui/panels/` and a results tab a file of `src/ui/tabs/`, each with one line in the `index.ts` beside it. The shell draws the frame around them. They never import each other: they share the state (`src/ui/state.ts`), and a test enforces it.
 - The UI is one state object, actions that mutate it, and async effects that go through `Services` and then redraw.
 - Every key binding is a registered action with an id and a description. Help, hints, documentation and remapping are generated from that registry.
 - Components draw with theme tokens, never literal colours.
@@ -260,7 +262,7 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 ## Testing
 
 - Unit tests (`*.test.ts`, node:test) next to the code.
-- UI tests drive the real app headlessly on fakes (`createTestApp`): press keys, read the screen, assert.
+- UI tests drive the real app headlessly on fakes (`openUiTest` in `test/helpers/ui.ts`): press keys, read the screen, assert.
 - Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere.
 - End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
 - CI (`.github/workflows/ci.yml`) runs the steps of `npm run verify` on Linux, macOS and Windows, the keychain test on macOS and Windows, and the integration tests on Linux. Windows builds need `zig`, which scriptc links with there.

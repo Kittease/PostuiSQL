@@ -1,0 +1,70 @@
+import type { Profile, RelationRef } from "../core/index.ts"
+import type { Mode } from "./keymap/keymap.ts"
+import { darkTheme, type Theme } from "./theme.ts"
+
+/** The panels of the sidebar, from top to bottom. */
+export const sidebarPanels = ["profiles", "schema", "changes", "queries"] as const
+
+/** The panels of the main pane, from top to bottom. */
+export const mainPanels = ["sql", "results"] as const
+
+export type SidebarPanelId = (typeof sidebarPanels)[number]
+export type PanelId = SidebarPanelId | (typeof mainPanels)[number]
+
+/** The tabs of the results panel. */
+export type TabId = "results" | "structure" | "chart" | "explain" | "relations"
+
+/** What panels 5 and 6 are about. */
+export type OpenObject =
+  | { readonly kind: "table"; readonly relation: RelationRef }
+  | { readonly kind: "query"; readonly title: string }
+
+/** A message on the right of the status line. */
+export interface Notification {
+  /** A plain sentence that says what happened and what to do. */
+  readonly message: string
+  readonly level: "info" | "success" | "warning" | "error"
+}
+
+/** The saved profiles, as the first panel shows them. */
+export interface ProfilesState {
+  status: "loading" | "ready" | "failed"
+  items: readonly Profile[]
+}
+
+/**
+ * Everything the screen shows. `view` only reads it; the functions of `actions.ts` and the
+ * effects of the panels change it. A feature adds one field with its own state.
+ */
+export interface AppState {
+  theme: Theme
+  mode: Mode
+  focus: PanelId
+  /** The sidebar panel that had the focus last: it is the one expanded on a short terminal. */
+  lastSidebar: SidebarPanelId
+  /** Whether the focused panel fills the work area. */
+  zoomed: boolean
+  /** The tab the user chose. `activeTab` tells which one is shown. */
+  tab: TabId
+  /** The profile the app is connected to. */
+  profile: Profile | null
+  open: OpenObject | null
+  notification: Notification | null
+  profiles: ProfilesState
+}
+
+/** The state of the app when it starts. */
+export function createState(): AppState {
+  return {
+    theme: darkTheme,
+    mode: "normal",
+    focus: "profiles",
+    lastSidebar: "profiles",
+    zoomed: false,
+    tab: "results",
+    profile: null,
+    open: null,
+    notification: null,
+    profiles: { status: "loading", items: [] },
+  }
+}

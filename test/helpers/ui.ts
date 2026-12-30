@@ -1,0 +1,76 @@
+import { createTestApp } from "tui"
+import { createFakeServices, type FakeServices } from "../../src/core/fakes/index.ts"
+import { type AppShell, createApp } from "../../src/ui/app.ts"
+import type { AppState } from "../../src/ui/state.ts"
+
+/** What a test can choose about the app it opens. */
+export interface UiTestOptions {
+  /** The size of the screen: 80x24 unless given. */
+  columns?: number
+  rows?: number
+  /** Fakes prepared by the test, for instance to delay or fail a call. */
+  services?: FakeServices
+}
+
+/** The whole app on fakes, on a screen in memory. */
+export interface UiTest {
+  app: AppShell
+  services: FakeServices
+  /** The screen itself, for what the other members do not cover: cells, clicks, `find`. */
+  terminal: ReturnType<typeof createTestApp>
+  /** Presses keys one after the other, by their tui shortcut: `j`, `enter`, `ctrl+w`. */
+  press: (...shortcuts: string[]) => void
+  /** Changes the state as an action would, and draws. */
+  update: (change: (state: AppState) => void) => void
+  /** Waits for the effects that are running, and draws. Never resolves while a fake is paused. */
+  settle: () => Promise<void>
+  /** The screen as text, one line per row. */
+  screen: () => string
+  /** How many times the app asked to close. */
+  stops: () => number
+}
+
+/**
+ * Opens the app on fakes. Its effects have started and not ended: await `settle` to see what
+ * they loaded.
+ *
+ * ```ts
+ * const ui = openUiTest({ columns: 160, rows: 50 })
+ * await ui.settle()
+ * ui.press("j", "enter")
+ * assert.match(ui.screen(), /shop-staging/)
+ * ```
+ */
+export function openUiTest(options: UiTestOptions = {}): UiTest {
+  const { columns = 80, rows = 24, services = createFakeServices() } = options
+  const app = createApp(services)
+  const terminal = createTestApp({ columns, rows, view: app.view, keys: app.keys })
+  let stops = 0
+  app.start({
+    redraw: () => terminal.frame.redraw(),
+    stop: () => {
+      stops++
+    },
+  })
+  return {
+    app,
+    services,
+    terminal,
+    press: (...shortcuts) => {
+      for (const shortcut of shortcuts) {
+        terminal.press(shortcut)
+      }
+    },
+    update: (change) => {
+      change(app.state)
+      app.redraw()
+      terminal.settle()
+    },
+    settle: async () => {
+      await app.idle()
+      terminal.settle()
+    },
+    screen: () => terminal.screen().join("\n"),
+    stops: () => stops,
+  }
+}
