@@ -94,6 +94,17 @@ In the SQL, `:name` stands for the value of a parameter. The value is sent apart
 postuisql snippets run sales/revenue --profile shop --param since=2026-06-01
 ```
 
+In the interface, the Queries & reports panel lists the snippets (`◇`) and the reports (`▦`) of both places. `+yours` means that you have a file of the same name in your home directory, which is not used.
+
+| Keys | What they do |
+| --- | --- |
+| `Enter` | Open the snippet, or the report |
+| `n` | Create a snippet, in the folder of the cursor |
+| `r` | Rename it. The folders are a part of the name |
+| `dd` | Delete it, after a question |
+
+`:w` saves the snippet that is open, and `:saveas sales/revenue` saves any other query as a snippet, in the repository or in your home directory. If another program changes the file, PostuiSQL reads it again, unless you have changes that are not saved: `:w` then asks what to do.
+
 ## Reports
 
 A report is a `.toml` file directly in `reports/`, and its name is that of the file without `.toml`. It is made of blocks, which each run a query:

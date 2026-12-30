@@ -89,7 +89,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in a new buffer, in place of the report · `r` refresh · `Esc` dismiss an error, then close |
 | History | text to filter · `Enter` put the statement in the SQL panel · `Down` / `Up` or `Ctrl+n` / `Ctrl+p` · `Ctrl+d`, `PageDown` / `PageUp` · `Ctrl+w` / `Ctrl+u` erase a word / everything · `Esc` or `Ctrl+c` close |
 | Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in a new buffer, in place of the report · `r` refresh · `a` add a block, `e` edit it, `dd` remove it (asks first) · `H` `L` move the block in its row, `J` `K` between rows, `<` `>` change its width, all with counts · `Esc` dismiss an error, then close |
-| Queries & reports | `R` new report |
+| Queries & reports | `Enter` open · `n` new snippet · `R` new report · `r` rename · `dd` delete, after a question. While the list has a search, `n` goes to the next match |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Review of the changes | `Enter` apply · the scrolling keys of the cell detail · `Esc` or `q` close · while it applies, `Esc` or `Ctrl+c` cancel · after a failure, `Enter` go to the change that failed, `a` apply again |
 | Structure | the keys of lists · `Enter` on a foreign key open the other table · `D` show the DDL, or the parts again · `y` copy the DDL · `R` read the structure again · in the DDL, `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` |
@@ -250,6 +250,14 @@ The `-- @` lines are read above the first statement. All are optional:
 - `-- @chart <type> x=<column> y=<column>[,<column>] [series=<column>] [decimals=<0 to 9>]`, with the types of reports. `value` and `hbar-stacked` can do without `x`, and `table` needs no column. A column name with spaces, commas, quotes or equals signs goes between double quotes, doubled inside: `y="Total, net"`.
 
 A wrong line is reported with its number and ignored; the snippet can still be used. Changing the metadata rewrites only the lines concerned. A snippet is named by its path below `queries/` without `.sql` (`sales/revenue`). Hidden files, and folders without snippets, are not shown.
+
+The Queries & reports panel lists the files of each scope: the folders, the snippets (`◇`), then the reports (`▦`). When both scopes have a name, only the one of the repository is listed, with the note `+yours`, as in the CLI. The one of the user comes back when the other is renamed or deleted.
+
+- `:w` saves the snippet on the screen. It reviews the queued changes when there is no snippet, or when the text of the snippet is already saved. The header is a part of the text, so it is saved as it is written. The file keeps its line breaks, and the mark that some Windows editors write first.
+- `:saveas <name>` saves any text of the SQL panel, and asks for the scope. The buffer becomes that snippet. It asks before it replaces a file, and refuses the name of a snippet that is open in another buffer.
+- A file that another program changed is read again within two seconds, as one undo step, when its buffer has no change of its own. Otherwise `:w` asks: replace the file, read it, or do nothing.
+- Renaming a snippet, or deleting it, follows in its buffer. The text of a deleted one stays open as a scratch query. Reports that use the old name are not changed: a message names them.
+- `r` and `dd` work on reports too, but not on the one that is open. A folder is only a part of the names of its snippets, and cannot be renamed.
 
 ```toml
 # reports/sales-dashboard.toml
@@ -513,6 +521,9 @@ Rules that keep parallel work from colliding:
   - What must stay in view when a cell is cut is its `tail`: the size of a `bytea`, the time zone of a timestamp, and the ` →` of a value that points to another table.
   - `/` looks in the rows in memory (`RowSearch`), in the text the server sent and not in what a renderer makes of it, except that a boolean is `true` or `false`. NULL never matches. The footer counts the cells that match, and the rows searched when some are not in memory: `match 3 of 17 in 400 loaded rows`.
   - A search is done by turns of a few milliseconds, so that a key is answered within a frame. What was found is kept with each window of rows and dropped with it. Rows that arrive later are searched too.
+- `src/ui/queries/` has the tree of the Queries & reports panel and what changes its files (`state.queries`). Whatever writes a snippet or a report calls `loadQueries` afterwards.
+  - `followFiles` reads the files every two seconds, only while the panel has the focus or a snippet is open. What it read is dropped when a file was read or written meanwhile (`state.queries.reads`).
+  - A file that cannot be read is told when it is found. The wrong lines of the header of a snippet are told when it is opened.
 - `openSnippet` (`src/ui/open-snippet.ts`) shows the buffer of a snippet from any panel, as `openTable` does for a table: what was typed there is never run by opening it. `state.open` then has its scope and its name.
 - The Chart tab (`src/ui/charts/current.ts`, `state.chart`) keeps the rows it has read, and what it made of them for the last result and mapping. `chart.feature.ts` starts the reading when the tab is drawn. While a statement that ran again is read, its previous chart stays.
 - The queue of changes is `state.queue`. A feature modifies it with the methods of `ChangeQueue`, and the Changes panel, the counts and the marks of the grid follow by themselves.
