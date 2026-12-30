@@ -4,10 +4,10 @@
 // nobody calls yet, passes a normal build. This writes an entry that uses every export, then runs
 // `scriptc coverage`, which also analyses what stays unused, and builds the same entry.
 import { spawn } from "node:child_process"
-import { globSync, mkdirSync, writeFileSync } from "node:fs"
+import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, relative, resolve, sep } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { type Finding, isRefused } from "./native-findings.ts"
+import { describeCrash, type Finding, findSelfArrays, isRefused } from "./native-findings.ts"
 import { nativeCheckBinaryPath } from "./paths.ts"
 
 const entry = join("dist", "native-check.ts")
@@ -20,12 +20,8 @@ function describe(finding: Finding): string {
   return `${place} - ${label} ${code}: ${message}${deferred}${hint ? `\n  hint: ${hint}` : ""}`
 }
 
-/** Writes a program that uses every export of every module under src/. */
-async function writeEntry(): Promise<number> {
-  const modules = globSync("src/**/*.ts")
-    .filter((file) => !file.endsWith(".test.ts"))
-    .map((file) => file.split(sep).join("/"))
-    .sort()
+/** Writes a program that uses every export of every given module. */
+async function writeEntry(modules: string[]): Promise<void> {
   const imports: string[] = []
   const uses: string[] = []
   for (const [index, file] of modules.entries()) {
@@ -41,7 +37,6 @@ async function writeEntry(): Promise<number> {
   }
   mkdirSync("dist", { recursive: true })
   writeFileSync(entry, `${[...imports, ...uses].join("\n")}\n`)
-  return modules.length
 }
 
 function node(args: string[]): Promise<{ status: number | null; stdout: string; stderr: string }> {
@@ -69,11 +64,25 @@ function parseFindings(report: string): Finding[] | undefined {
   }
 }
 
-const count = await writeEntry()
-if (count === 0) {
+const modules = globSync("src/**/*.ts")
+  .filter((file) => !file.endsWith(".test.ts"))
+  .map((file) => file.split(sep).join("/"))
+  .sort()
+if (modules.length === 0) {
   console.error("Native check failed: no module found under src/. Run it from the repository root.")
   process.exit(1)
 }
+const selfArrays = modules.flatMap((file) =>
+  findSelfArrays(readFileSync(file, "utf8")).map(({ name, line }) => `${file}:${line} - ${name}`),
+)
+if (selfArrays.length > 0) {
+  console.error(`${selfArrays.join("\n")}\n`)
+  console.error(
+    'Native check failed: scriptc crashes on Windows on a type that is an array of itself. Put the array in a class or an interface. See "Native check" in CLAUDE.md.',
+  )
+  process.exit(1)
+}
+await writeEntry(modules)
 const scriptc = fileURLToPath(import.meta.resolve("scriptc/launcher.mjs"))
 const build = fileURLToPath(new URL("build.ts", import.meta.url))
 const [coverage, built] = await Promise.all([
@@ -84,6 +93,7 @@ const [coverage, built] = await Promise.all([
 const findings = parseFindings(coverage.stdout)
 if (!findings) {
   console.error(`scriptc gave no report on ${entry}:\n${coverage.stdout}${coverage.stderr}`)
+  console.error(describeCrash(coverage.status) ?? "")
   process.exit(1)
 }
 for (const finding of findings) {
@@ -99,6 +109,6 @@ if (coverage.status !== 0 || built.status !== 0) {
   console.error(`Native check failed: ${entry}, which uses every module, does not build.`)
   process.exit(1)
 }
-console.log(`Native check passed: ${count} modules compile to native code.`)
+console.log(`Native check passed: ${modules.length} modules compile to native code.`)
 // A module may have left a timer or a handle open when it was loaded.
 process.exit(0)

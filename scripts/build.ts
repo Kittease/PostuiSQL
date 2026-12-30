@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process"
 import { mkdirSync, rmSync } from "node:fs"
 import { dirname } from "node:path"
 import { fileURLToPath } from "node:url"
+import { describeCrash } from "./native-findings.ts"
 import { binaryPath } from "./paths.ts"
 
 const [entry = "src/main.ts", output = binaryPath] = process.argv.slice(2)
@@ -22,5 +23,9 @@ const { status, error } = spawnSync(
 )
 if (error) {
   console.error(`Could not start scriptc: ${error.message}. Run npm ci and try again.`)
+}
+const crash = describeCrash(status)
+if (crash !== null) {
+  console.error(crash)
 }
 process.exit(status ?? 1)

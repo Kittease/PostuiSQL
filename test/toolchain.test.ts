@@ -15,7 +15,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { after, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { isRefused } from "../scripts/native-findings.ts"
+import { describeCrash, findSelfArrays, isRefused } from "../scripts/native-findings.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const biome = fileURLToPath(import.meta.resolve("@biomejs/biome/bin/biome"))
@@ -151,6 +151,38 @@ describe("build", () => {
   })
 })
 
+describe("crash of scriptc on Windows", () => {
+  const refused = [
+    "type A = string | A[]\n",
+    "export type A =\n  | string\n  | readonly A[]\n  | { b: string }\nconst c = 1\n",
+    "type A = null | Array<A>\n",
+    "type A = ReadonlyArray<A> | number\n",
+  ]
+  for (const source of refused) {
+    test(`finds the array in ${JSON.stringify(source)}`, () => {
+      assert.deepEqual(findSelfArrays(`// first\n${source}`), [{ name: "A", line: 2 }])
+    })
+  }
+
+  const accepted = [
+    "type A = string | B\ninterface B { items: A[] }\n",
+    "type A = { items: A[]; more: { b: A[] } }\n",
+    "type A = string\nconst list: A[] = []\n",
+    "type A = string | BA[]\n",
+  ]
+  for (const source of accepted) {
+    test(`accepts ${JSON.stringify(source)}`, () => {
+      assert.deepEqual(findSelfArrays(source), [])
+    })
+  }
+
+  test("has a message, since scriptc prints nothing then", () => {
+    assert.match(describeCrash(0xc00000fd) ?? "", /stack overflow/)
+    assert.equal(describeCrash(1), null)
+    assert.equal(describeCrash(null), null)
+  })
+})
+
 describe("CI workflow", () => {
   const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")
 
@@ -211,6 +243,12 @@ describe("native check", { concurrency: true }, () => {
     })
     assert.notEqual(status, 0)
     assert.match(output, /a\.ts:\d+:\d+ - refused SC\d+: .*throws when this line runs/)
+  })
+
+  test("refuses a type that crashes scriptc on Windows, on every system", async () => {
+    const { status, output } = await check({ "src/a.ts": "export type A = string | A[]\n" })
+    assert.notEqual(status, 0)
+    assert.match(output, /src\/a\.ts:1 - A\n/)
   })
 
   test("refuses to pass when it finds no module", async () => {

@@ -71,6 +71,9 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - Create the objects of a type as full literals, every property in the same order everywhere: a changed copy is `{ kind: "update", id, relation, key, edits }`, not `{ ...earlier, edits }`. Types with the same property names share one order, even in different modules (SC6014).
 - Passing or storing an object as a type with fewer properties copies it (SC6001), such as a `CellEdit` given to a function that takes an `Assignment`. Pass the properties the function needs, or build the narrower object as a literal.
 - These two findings can appear in a module that did not change, once the app uses it or another module: the whole program decides whether key order and identity matter. Follow the rules even when the check passes without them.
+- Never declare a type as an array of itself, such as `type Json = string | Json[]`: scriptc 0.6.0 follows it without end ([scriptc#5611](https://github.com/vercel-labs/scriptc/issues/5611)). macOS and Linux recover, but on Windows scriptc crashes with status 3221225725 and no message. The check refuses such an alias on every system. Put the array in a class, as `TomlList` does.
+- `unknown[]` is no way around it: it compiles without a warning, but a table that is changed and stored back is then merged with the old one.
+- The Windows build has no check of the stack depth: recursion that is too deep ends the program instead of throwing a `RangeError`.
 - The check loads each module except `src/main.ts` in Node to list its exports, so a module must not start work when it is imported.
 - `eval` compiles and then throws when it runs. The linter refuses it, not this check.
 
