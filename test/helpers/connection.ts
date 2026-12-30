@@ -21,6 +21,9 @@ export interface TestConnections {
   ): Promise<void>
 }
 
+/** Lets a busy server take longer than the 10 seconds it has otherwise. */
+export const patient: ConnectOptions = { timeoutMs: 60_000 }
+
 /** Prepares connections to a test database. */
 export function connectionsTo(db: TestDatabase): TestConnections {
   return {
@@ -37,7 +40,7 @@ export function connectionsTo(db: TestDatabase): TestConnections {
       }
     },
     withConnection: async (target, use, options = {}) => {
-      const connection = await connect(target, target.user, options)
+      const connection = await connect(target, target.user, { ...patient, ...options })
       try {
         await use(connection)
       } finally {

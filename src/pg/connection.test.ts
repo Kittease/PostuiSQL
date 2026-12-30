@@ -13,6 +13,7 @@ import {
   welcome,
   welcomeWithKey,
 } from "../../test/helpers/servers.ts"
+import { timeLimit } from "../../test/helpers/speed.ts"
 import type { ConnectionTarget } from "../core/connection.ts"
 import {
   ConnectionError,
@@ -73,10 +74,10 @@ describe("reaching the server", () => {
     const port = await closedPort()
     const started = Date.now()
     await assert.rejects(
-      connect(target(port), password, { timeoutMs: 5000 }),
+      connect(target(port), password, { timeoutMs: 60_000 }),
       failsWith("unreachable", new RegExp(`^127\\.0\\.0\\.1:${port} refused the connection\\.`)),
     )
-    assert.ok(Date.now() - started < 5000)
+    assert.ok(Date.now() - started < timeLimit(5000))
     await assert.rejects(
       connect(target(port, { host: "localhost" }), password),
       failsWith("unreachable", /^localhost:\d+ refused the connection\./),
@@ -112,7 +113,7 @@ describe("reaching the server", () => {
           connect(target(port, changes), password, { timeoutMs: 100 }),
           failsWith("timeout", /did not answer in time/),
         )
-        assert.ok(Date.now() - started < 2000)
+        assert.ok(Date.now() - started < timeLimit(2000))
       }),
     )
   })
@@ -396,7 +397,7 @@ describe("an open connection", () => {
     const started = Date.now()
     await connection.close()
     await running
-    assert.ok(Date.now() - started < 5000)
+    assert.ok(Date.now() - started < timeLimit(5000))
   })
 })
 

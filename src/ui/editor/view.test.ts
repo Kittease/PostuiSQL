@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import type { Color } from "tui"
+import { timeLimit } from "../../../test/helpers/speed.ts"
 import { openUiTest, type UiTest, type UiTestOptions } from "../../../test/helpers/ui.ts"
 import { createFakeServices } from "../../core/fakes/index.ts"
 import { themeNames } from "../../core/index.ts"
@@ -477,5 +478,5 @@ test("typing in 1,000 lines draws a frame quickly", (t) => {
   // The median, so that a pause of the machine does not fail the test.
   const time = times.sort((a, b) => a - b)[20] ?? Number.POSITIVE_INFINITY
   t.diagnostic(`${time.toFixed(2)} ms for each key and its frame`)
-  assert.ok(time < 16, `it took ${time.toFixed(2)} ms`)
+  assert.ok(time < timeLimit(16), `it took ${time.toFixed(2)} ms`)
 })

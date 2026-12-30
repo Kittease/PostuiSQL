@@ -12,6 +12,7 @@ import {
 } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
 import { certificate, holdCancels, listenWithTls } from "../../test/helpers/servers.ts"
+import { timeLimit } from "../../test/helpers/speed.ts"
 import type { Connection, SslMode, TransactionState } from "../core/connection.ts"
 import { isCancelled, type PgError } from "../core/errors.ts"
 
@@ -39,22 +40,12 @@ async function stopped(running: Promise<unknown>, stop: () => void): Promise<PgE
   return error
 }
 
-/**
- * Checks that `run` can take less than a second. A busy machine makes some tries slow, but not all
- * of them, while a cancellation that got slow is slow each time.
- */
+/** Checks that `run` takes less than a second. What it stops would take 30. */
 async function takesUnder1s(run: () => Promise<void>): Promise<void> {
-  const times: number[] = []
-  while (times.length < 5) {
-    const started = Date.now()
-    await run()
-    const elapsed = Date.now() - started
-    if (elapsed < 1000) {
-      return
-    }
-    times.push(elapsed)
-  }
-  assert.fail(`Every try took a second or more: ${times.join(", ")} ms`)
+  const started = Date.now()
+  await run()
+  const elapsed = Date.now() - started
+  assert.ok(elapsed < timeLimit(1000), `${elapsed} ms`)
 }
 
 test("cancel stops pg_sleep(30) within a second, and the connection is usable afterwards", async () => {
@@ -167,7 +158,7 @@ test("timeoutMs stops a statement and says so", async () => {
   await connected(async (connection) => {
     // The wait for its turn does not count.
     const first = connection.query("select pg_sleep(1.6)")
-    const second = connection.query("select 'in time'", { timeoutMs: 1500 })
+    const second = connection.query("select 'in time'", { timeoutMs: timeLimit(1500) })
     const [, results] = await Promise.all([first, second])
     same(results[0]?.rows, [["in time"]])
     await takesUnder1s(async () => {

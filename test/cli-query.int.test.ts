@@ -8,6 +8,7 @@ import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { cliProfile, createCliProject } from "./helpers/cli.ts"
 import { createTestDatabase } from "./helpers/db.ts"
+import { timeLimit } from "./helpers/speed.ts"
 
 const main = fileURLToPath(new URL("../src/main.ts", import.meta.url))
 const db = createTestDatabase()
@@ -135,7 +136,7 @@ describe("writing", () => {
     assert.equal(count("id >= 1000"), "100000")
     const start = Date.now()
     assert.equal(await withoutReader(["seed", "SELECT generate_series(1, 1000000000)"]), 0)
-    assert.ok(Date.now() - start < 20_000)
+    assert.ok(Date.now() - start < timeLimit(20_000))
   })
 })
 
@@ -146,7 +147,7 @@ function withoutReader(args: readonly string[]): Promise<number | null> {
       cwd: cli.cwd,
       env: cli.environment(password),
       stdio: ["ignore", "pipe", "ignore"],
-      timeout: 60_000,
+      timeout: 180_000,
     })
     child.stdout.destroy()
     child.on("error", reject)
@@ -195,7 +196,7 @@ test("a million rows need less than 64 MB of memory", () => {
         encoding: "utf8",
         env: cli.environment(password),
         stdio: ["ignore", file, "pipe"],
-        timeout: 60_000,
+        timeout: 180_000,
       },
     )
     assert.equal(status, 0, stderr)

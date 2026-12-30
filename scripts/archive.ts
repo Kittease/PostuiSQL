@@ -178,7 +178,7 @@ export function checkArchive(archive: string, target: Target, version: string): 
     const executable = join(directory, archiveName(version, target), target.executable)
     const { status, stdout, stderr, error } = spawnSync(executable, ["--version"], {
       encoding: "utf8",
-      timeout: 10_000,
+      timeout: 60_000,
     })
     if (error || status !== 0 || stdout !== `${version}\n`) {
       const reason = error?.message ?? `exit code ${status}, printed "${stdout}${stderr}"`

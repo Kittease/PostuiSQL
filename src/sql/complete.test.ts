@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { timeLimit } from "../../test/helpers/speed.ts"
 import { createShopDatabase, fakeColumn, fakeTable } from "../core/fakes/index.ts"
 import type { CatalogSnapshot } from "../core/index.ts"
 import { type Completion, complete, type SuggestionKind } from "./complete.ts"
@@ -469,5 +470,5 @@ test("the suggestions are ready in under 10 ms", () => {
     at(sql)
     best = Math.min(best, performance.now() - start)
   }
-  assert.ok(best < 10, `took ${best} ms`)
+  assert.ok(best < timeLimit(10), `took ${best} ms`)
 })

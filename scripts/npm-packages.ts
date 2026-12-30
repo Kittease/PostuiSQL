@@ -156,7 +156,7 @@ export function installPackages(files: readonly string[], directory: string): st
 function checkVersion(command: string, version: string, what: string): void {
   const { status, stdout, stderr, error } = spawnSync(process.execPath, [command, "--version"], {
     encoding: "utf8",
-    timeout: 10_000,
+    timeout: 60_000,
   })
   if (error || status !== 0 || stdout !== `${version}\n`) {
     const reason = error?.message ?? `exit code ${status}, printed "${stdout}${stderr}"`

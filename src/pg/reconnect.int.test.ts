@@ -4,6 +4,7 @@ import { test } from "node:test"
 import {
   connectionErrorOf,
   connectionsTo,
+  patient,
   pgErrorOf,
   readValue,
   same,
@@ -22,7 +23,7 @@ async function withLasting(
   use: (connection: Connection) => Promise<void>,
   options: ConnectOptions = {},
 ): Promise<void> {
-  const connection = await openConnection(target, target.user, options)
+  const connection = await openConnection(target, target.user, { ...patient, ...options })
   try {
     await use(connection)
   } finally {

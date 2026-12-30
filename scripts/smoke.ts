@@ -16,8 +16,8 @@ function run(command: string, args: string[], input = "") {
     encoding: "utf8",
     env: { ...process.env, HOME: home, USERPROFILE: home },
     input,
-    // Windows can take several seconds to look for a password in its keychain.
-    timeout: 30_000,
+    // A busy machine can take many seconds to start a program.
+    timeout: 120_000,
   })
   if (error) {
     throw new Error(`Could not run ${command}: ${error.message}. Run npm run build first.`)

@@ -45,7 +45,7 @@ function run(args: string[], input = "") {
   const { status, signal, stdout, stderr, pid } = spawnSync(process.execPath, args, {
     encoding: "utf8",
     input,
-    timeout: 30_000,
+    timeout: 180_000,
   })
   return { status, signal, stdout, stderr, pid }
 }

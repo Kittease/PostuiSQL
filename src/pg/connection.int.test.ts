@@ -6,6 +6,7 @@ import {
   connectionErrorOf,
   connectionsTo,
   errorOf,
+  patient,
   pgErrorOf,
   readValue,
   same,
@@ -225,15 +226,20 @@ test("runs one call at a time, in order, and skips a call cancelled while it wai
 })
 
 test("a wrong password gives the error of the server", async () => {
-  const error = await pgErrorOf(connect(targetWith(), "wrong"))
+  const error = await pgErrorOf(connect(targetWith(), "wrong", patient))
   assert.equal(error.code, "28P01")
   assert.equal(error.severity, "FATAL")
   assert.equal(error.message, 'password authentication failed for user "postuisql"')
 })
 
 test("a missing password can be told apart, and a missing database is named", async () => {
-  assert.equal((await connectionErrorOf(connect(targetWith(), null))).problem, "password-missing")
-  const error = await pgErrorOf(connect(targetWith({ database: "no_such_db" }), "postuisql"))
+  assert.equal(
+    (await connectionErrorOf(connect(targetWith(), null, patient))).problem,
+    "password-missing",
+  )
+  const error = await pgErrorOf(
+    connect(targetWith({ database: "no_such_db" }), "postuisql", patient),
+  )
   assert.equal(error.code, "3D000")
   assert.equal(error.message, 'database "no_such_db" does not exist')
 })
@@ -251,7 +257,7 @@ test("a read-only target cannot write, whatever its options say", async () => {
 
 test("notices that the server closed the connection, busy or idle", async () => {
   for (const busy of [true, false]) {
-    const connection = await connect(targetWith(), "postuisql")
+    const connection = await connect(targetWith(), "postuisql", patient)
     const pid = await readValue(connection, "SELECT pg_backend_pid()")
     const running = busy ? connectionErrorOf(connection.query("SELECT pg_sleep(60)")) : null
     db.psql(`SELECT pg_terminate_backend(${pid}, 5000)`)
@@ -267,7 +273,7 @@ test("notices that the server closed the connection, busy or idle", async () => 
 })
 
 test("close ends the session and rejects what is not finished", async () => {
-  const connection = await connect(targetWith(), "postuisql")
+  const connection = await connect(targetWith(), "postuisql", patient)
   const pid = await readValue(connection, "SELECT pg_backend_pid()")
   await connection.close()
   assert.equal(connection.closed, true)
@@ -275,7 +281,7 @@ test("close ends the session and rejects what is not finished", async () => {
   assert.equal((await connectionErrorOf(connection.query("SELECT 1"))).problem, "closed")
   await connection.close()
 
-  const other = await connect(targetWith(), "postuisql")
+  const other = await connect(targetWith(), "postuisql", patient)
   const running = connectionErrorOf(other.query("SELECT pg_sleep(2)"))
   const waiting = connectionErrorOf(other.query("SELECT 1"))
   await other.close()
@@ -301,7 +307,7 @@ test("sslmode disable does not encrypt, and require refuses a server that cannot
     assert.equal(connection.server.encrypted, false)
   })
   for (const sslMode of ["require", "verify-ca", "verify-full"] satisfies SslMode[]) {
-    const error = await connectionErrorOf(connect(targetWith({ sslMode }), "postuisql"))
+    const error = await connectionErrorOf(connect(targetWith({ sslMode }), "postuisql", patient))
     assert.equal(error.problem, "tls")
     assert.match(error.message, /does not offer encryption/)
   }
@@ -320,7 +326,7 @@ test("a certificate that is not trusted is refused when it is checked", async ()
   ]
   for (const [sslMode, sslRootCert] of attempts) {
     const target = targetWith({ host: "localhost", port, sslMode, sslRootCert })
-    const error = await connectionErrorOf(connect(target, "postuisql"))
+    const error = await connectionErrorOf(connect(target, "postuisql", patient))
     assert.equal(error.problem, "tls", `${sslMode} ${sslRootCert}`)
     assert.match(error.message, /not signed by an authority you trust/)
   }
@@ -340,7 +346,7 @@ test("a trusted certificate is accepted for its own host only", async () => {
     })
   }
   const target = targetWith({ host: "127.0.0.1", port, sslMode: "verify-full", sslRootCert })
-  const error = await connectionErrorOf(connect(target, "postuisql"))
+  const error = await connectionErrorOf(connect(target, "postuisql", patient))
   assert.equal(error.problem, "tls")
   assert.match(error.message, /made for another host/)
 })

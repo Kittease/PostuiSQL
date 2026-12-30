@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { timeLimit } from "../../test/helpers/speed.ts"
 import { type TokenKind, tokenize } from "./tokenizer.ts"
 
 /** The tokens of `sql` as `[kind, text]`, without the spaces. */
@@ -354,5 +355,5 @@ test("tokenizes 100 KB in under 20 ms", () => {
     tokenize(sql)
     best = Math.min(best, performance.now() - before)
   }
-  assert.ok(best < 20, `took ${best.toFixed(1)} ms`)
+  assert.ok(best < timeLimit(20), `took ${best.toFixed(1)} ms`)
 })

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import { describe, test } from "node:test"
+import { timeLimit } from "../../test/helpers/speed.ts"
 import { formatLines, formatSql } from "./format.ts"
 import { tokenize } from "./tokenizer.ts"
 
@@ -590,5 +591,5 @@ test("formats 100 KB fast enough to be typed", () => {
     formatSql(sql)
     best = Math.min(best, performance.now() - start)
   }
-  assert.ok(best < 500, `took ${best} ms`)
+  assert.ok(best < timeLimit(500), `took ${best} ms`)
 })

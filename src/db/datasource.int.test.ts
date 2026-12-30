@@ -5,11 +5,13 @@ import { test } from "node:test"
 import {
   connectionsTo,
   errorOf,
+  patient,
   pgErrorOf,
   readValue,
   same,
 } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
+import { timeLimit } from "../../test/helpers/speed.ts"
 import type { Connection } from "../core/connection.ts"
 import type { DataSource } from "../core/datasource.ts"
 import { isCancelled } from "../core/errors.ts"
@@ -86,9 +88,9 @@ test("is fast enough to scroll through a million rows", async () => {
         `count and last window ${last.toFixed(1)} ms, ` +
         `at 500,000 sorted without an index ${sortedMiddle.toFixed(1)} ms`,
     )
-    assert.ok(first < 150, `first window: ${first} ms`)
-    assert.ok(middle < 400, `middle: ${middle} ms`)
-    assert.ok(last < 800, `last window: ${last} ms`)
+    assert.ok(first < timeLimit(150), `first window: ${first} ms`)
+    assert.ok(middle < timeLimit(400), `middle: ${middle} ms`)
+    assert.ok(last < timeLimit(800), `last window: ${last} ms`)
   })
 })
 
@@ -181,7 +183,7 @@ test("the count and a window can be cancelled, and the connection is usable afte
       abort.abort()
       assert.ok(isCancelled(await asked))
       assert.equal(await readValue(connection, "SELECT 'usable'"), "usable")
-      assert.ok(performance.now() - start < 1000)
+      assert.ok(performance.now() - start < timeLimit(1000))
     }
     same(await firstValues(source, 0, 3), ["1", "2", "3"])
   })
@@ -324,7 +326,7 @@ test("reads, counts and cancels on a read-only profile", async () => {
     abort.abort()
     assert.ok(isCancelled(await window))
     assert.equal(await readValue(connection, "SELECT 'usable'"), "usable")
-    assert.ok(performance.now() - start < 1000)
+    assert.ok(performance.now() - start < timeLimit(1000))
 
     const shown = await openDataSource(connection, "SHOW transaction_read_only")
     same([shown.command, (await firstValues(shown, 0))[0]], ["SHOW", "on"])
@@ -338,7 +340,7 @@ test("reads, counts and cancels on a read-only profile", async () => {
 
 test("goes on in the same order after a reconnection", async () => {
   const target = targetWith()
-  const connection = await openConnection(target, target.user)
+  const connection = await openConnection(target, target.user, patient)
   try {
     const source = await openDataSource(connection, events)
     const expected = await firstValues(source, 1000)

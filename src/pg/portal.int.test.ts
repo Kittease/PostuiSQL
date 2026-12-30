@@ -13,6 +13,7 @@ import {
 } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
 import { listen } from "../../test/helpers/servers.ts"
+import { timeLimit } from "../../test/helpers/speed.ts"
 import type { Connection, Portal, PortalPage, TransactionState } from "../core/connection.ts"
 import { isCancelled, RefusedError } from "../core/errors.ts"
 import type { Notice, Value } from "../core/result.ts"
@@ -312,8 +313,8 @@ test("a page can be cancelled, and has its own time limit", async () => {
       assert.ok(isCancelled(error), `${index}: ${error}`)
       await portal.close()
       await assertUsable(connection)
-      // The page would take 30 seconds. The margin is for a busy machine.
-      assert.ok(Date.now() - started < 10_000)
+      // The page would take 30 seconds.
+      assert.ok(Date.now() - started < timeLimit(1000))
     }
     // Between two pages nothing runs, so there is nothing to cancel.
     const portal = await connection.openPortal(numbers, [])

@@ -1,6 +1,7 @@
 // The search in the rows in memory, with the keys of the app.
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { timeLimit } from "../../../test/helpers/speed.ts"
 import { openUiTest } from "../../../test/helpers/ui.ts"
 import type { Row } from "../../core/index.ts"
 import { focusPanel, notify } from "../actions.ts"
@@ -461,7 +462,7 @@ describe("10,000 loaded rows", () => {
     test(`a key is answered within a frame, for "${text}" in ${columns} columns`, async (t) => {
       const time = await timeOf(columns, text)
       t.diagnostic(`${time.toFixed(2)} ms from the key to the end of its frame`)
-      assert.ok(time < frame, `${time.toFixed(2)} ms`)
+      assert.ok(time < timeLimit(frame), `${time.toFixed(2)} ms`)
     })
   }
 

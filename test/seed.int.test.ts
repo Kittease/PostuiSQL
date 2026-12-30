@@ -12,6 +12,7 @@ import {
   temporaryName,
 } from "../scripts/database.ts"
 import { createTestDatabase } from "./helpers/db.ts"
+import { timeLimit } from "./helpers/speed.ts"
 
 const relations = `
   SELECT c.oid::regclass
@@ -44,7 +45,7 @@ describe("the seed", () => {
     const start = performance.now()
     loadSeed(name)
     const seconds = (performance.now() - start) / 1000
-    assert.ok(seconds < 60, `it took ${seconds} s`)
+    assert.ok(seconds < timeLimit(60), `it took ${seconds} s`)
     assert.equal(checksums(name), checksums(db.name))
   })
 

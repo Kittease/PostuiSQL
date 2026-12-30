@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { timeLimit } from "../../../test/helpers/speed.ts"
 import { type Position, TextBuffer } from "./buffer.ts"
 
 function at(line: number, column: number): Position {
@@ -401,7 +402,7 @@ describe("on 10,000 lines", () => {
       buffer.endGroup()
       const time = median(buffer, operation)
       t.diagnostic(`${time.toFixed(3)} ms`)
-      assert.ok(time < 5, `it took ${time.toFixed(3)} ms`)
+      assert.ok(time < timeLimit(5), `it took ${time.toFixed(3)} ms`)
     })
   }
 })

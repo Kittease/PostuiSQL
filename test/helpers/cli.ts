@@ -53,6 +53,8 @@ export function createCliProject(profiles: string): CliProject {
       HOME: home,
       USERPROFILE: home,
       PGPASSFILE: pgpass,
+      // A busy server can need more than the 10 seconds the program gives it.
+      PGCONNECT_TIMEOUT: "60",
       ...changes,
     }
     if (changes.PGPASSWORD === undefined) {
@@ -67,7 +69,7 @@ export function createCliProject(profiles: string): CliProject {
       encoding: "utf8",
       env: environment(env),
       input,
-      timeout: 60_000,
+      timeout: 180_000,
     })
     return { status, stdout, stderr }
   }

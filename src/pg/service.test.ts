@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { listen } from "../../test/helpers/servers.ts"
+import { timeLimit } from "../../test/helpers/speed.ts"
 import type { ConnectionTarget } from "../core/connection.ts"
 import { ConnectionError } from "../core/errors.ts"
 import type { System } from "./params.ts"
@@ -67,7 +68,7 @@ test("PGCONNECT_TIMEOUT limits the wait, unless the caller does", async () => {
     }),
     timesOut,
   )
-  assert.ok(performance.now() - started < 5000)
+  assert.ok(performance.now() - started < timeLimit(5000))
 })
 
 test("PGSSLROOTCERT applies when the target names no authorities", async () => {
