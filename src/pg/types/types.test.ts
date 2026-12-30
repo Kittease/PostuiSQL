@@ -433,6 +433,13 @@ describe("types of the catalog", () => {
   const status = { kind: "enum", oid: 50_000, arrayOid: 50_001, name: "order_status" } as const
   const labels = ["pending", "paid", "on hold"]
 
+  test("a registry can start with the types of a connection", () => {
+    const types = createTypeRegistry([{ ...status, labels: ["paid"] }])
+    assert.equal(types.codec(status.oid).typeName, "order_status")
+    assert.equal(types.codec(status.arrayOid).typeName, "order_status[]")
+    assert.equal(types.codec(23).typeName, "integer")
+  })
+
   test("an enum accepts its labels only", () => {
     const types = createTypeRegistry()
     assert.equal(types.codec(status.oid).kind, "unknown")

@@ -1,3 +1,4 @@
+import type { TypeDefinition } from "../../core/type-definition.ts"
 import { arrayCodec } from "./array.ts"
 import type { Codec } from "./codec.ts"
 import { dateCodec, intervalCodec, timeCodec, timestampCodec } from "./datetime.ts"
@@ -12,37 +13,6 @@ import {
   unknownCodec,
   uuidCodec,
 } from "./scalars.ts"
-
-/** What every type read from the catalog has. */
-interface NamedType {
-  readonly oid: number
-  /** As shown to the user. */
-  readonly name: string
-  /** The OID of its array type (`typarray`), or 0 when there is none. */
-  readonly arrayOid: number
-}
-
-/** An enum type and its labels. */
-export interface EnumDefinition extends NamedType {
-  readonly kind: "enum"
-  readonly labels: readonly string[]
-}
-
-/** A domain. Its base type may be another domain, and may be defined later. */
-export interface DomainDefinition extends NamedType {
-  readonly kind: "domain"
-  readonly baseOid: number
-}
-
-/** Any other type, such as a composite or a range. Its values stay text, checked by the server. */
-export interface OtherDefinition extends NamedType {
-  readonly kind: "other"
-  /** What separates the elements of its arrays (`typdelim`), a comma by default. */
-  readonly delimiter?: string
-}
-
-/** A type of one database, to add to a registry. */
-export type TypeDefinition = EnumDefinition | DomainDefinition | OtherDefinition
 
 /** The types of one database. OIDs of user types differ in each, so a connection has its own. */
 export interface TypeRegistry {
@@ -111,8 +81,8 @@ const others: readonly (readonly [oid: number, arrayOid: number, name: string])[
   [4072, 4073, "jsonpath"],
 ]
 
-/** Creates a registry that knows the built-in types. */
-export function createTypeRegistry(): TypeRegistry {
+/** Creates a registry that knows the built-in types, and those of `Connection.types` when given. */
+export function createTypeRegistry(definitions: readonly TypeDefinition[] = []): TypeRegistry {
   // Types that refer to another one look it up on use, so they follow its later definitions.
   const types = new Map<number, () => Codec>()
 
@@ -149,6 +119,9 @@ export function createTypeRegistry(): TypeRegistry {
     define({ kind: "other", oid, arrayOid, name })
   }
   define({ kind: "other", oid: 603, arrayOid: 1020, name: "box", delimiter: ";" })
+  for (const definition of definitions) {
+    define(definition)
+  }
 
   return { codec, define }
 }
