@@ -113,10 +113,11 @@ function selectContent({ list }: SelectDialog): Content {
   }
 }
 
-/** A row of a form: a field, or what is wrong with it. */
+/** A row of a form: a field, or a line of what is wrong with it. */
 interface FormRow {
   readonly field: number
-  readonly error: boolean
+  /** Null for the field itself. */
+  readonly error: string | null
 }
 
 function drawChoice(area: Area, field: FieldState, focused: boolean): void {
@@ -147,26 +148,36 @@ function drawNote(area: Area, note: FormNote): number {
 
 function formContent(dialog: FormDialog): Content {
   const { fields, focused, note } = dialog
-  const lines: FormRow[] = []
-  for (const [index, field] of fields.entries()) {
-    lines.push({ field: index, error: false })
-    if (field.error !== "") {
-      lines.push({ field: index, error: true })
-    }
-  }
   const labels = Math.max(0, ...fields.map((field) => widthOf(field.label)))
+  // Without labels, a prompt has the whole width.
+  const startOf = (columns: number) => (labels === 0 ? 0 : Math.min(labels, columns >> 1) + 4)
+  const linesOf = (columns: number) => {
+    const lines: FormRow[] = []
+    for (const [index, field] of fields.entries()) {
+      lines.push({ field: index, error: null })
+      if (field.error !== "") {
+        for (const error of wrap(field.error, Math.max(1, columns - startOf(columns)))) {
+          lines.push({ field: index, error })
+        }
+      }
+    }
+    return lines
+  }
+  const wished = 60
   return {
-    columns: 60,
-    rows: (columns) => lines.length + (note === null ? 0 : wrap(note.text, columns).length + 1),
-    least: Math.min(lines.length + (note === null ? 0 : 2), 3),
+    columns: wished,
+    rows: (columns) =>
+      linesOf(columns).length + (note === null ? 0 : wrap(note.text, columns).length + 1),
+    least: Math.min(linesOf(wished).length + (note === null ? 0 : 2), 3),
     draw: (area) => {
       const { frame, theme, rect } = area
       const rows = note === null ? rect.rows : drawNote(area, note)
-      // The field with the cursor and what is wrong with it are always in view.
+      const lines = linesOf(rect.columns)
+      // The field with the cursor is always in view, with as much of what is wrong as there is room.
       const last = lines.findLastIndex((line) => line.field === focused)
-      const first = Math.max(0, last - rows + 1)
-      // Without labels, a prompt has the whole width.
-      const start = labels === 0 ? 0 : Math.min(labels, rect.columns >> 1) + 4
+      const own = lines.findIndex((line) => line.field === focused)
+      const first = Math.min(Math.max(0, own), Math.max(0, last - rows + 1))
+      const start = startOf(rect.columns)
       for (const [row, line] of lines.slice(first, first + rows).entries()) {
         const field = fields[line.field]
         if (field === undefined) {
@@ -179,11 +190,9 @@ function formContent(dialog: FormDialog): Content {
           rows: 1,
         }
         const inside: Area = { frame, theme, rect: place }
-        if (line.error) {
-          put(inside, 0, 0, truncate(field.error, place.columns), {
-            fg: theme.error,
-            bg: theme.overlay,
-          })
+        if (line.error !== null) {
+          const text = truncate(line.error, place.columns)
+          put(inside, 0, 0, text, { fg: theme.error, bg: theme.overlay })
           continue
         }
         const on = line.field === focused

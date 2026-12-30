@@ -626,6 +626,21 @@ describe("form", () => {
     assert.deepEqual(answer(), {})
   })
 
+  test("a long error is shown in full, on several lines under its field", () => {
+    const ui = openUiTest()
+    const error =
+      '"31/12/2026" is not a valid timestamptz. Write it as 2026-12-30 13:45:30+01. Without an offset, the time zone of the session is used.'
+    const fields: FormField[] = [
+      { name: "since", label: "since", value: "31/12/2026", validate: () => error },
+      { name: "limit", label: "limit" },
+    ]
+    ask(ui, () => form(ui.app, { title: "Parameters", message: "Fill them in.", fields }))
+    ui.press("enter")
+    const shown = ui.screen().replace(/[│╭╮╰╯─\s]+/g, " ")
+    assert.ok(shown.includes(error), shown)
+    assert.equal(cursorFrom(ui, "since "), 0)
+  })
+
   test("a form longer than the screen follows the cursor", () => {
     const ui = openUiTest({ columns: 60, rows: 16 })
     const fields = Array.from(
