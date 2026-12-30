@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { ConnectionError, PgError, RefusedError } from "../core/errors.ts"
 import { commands } from "./commands/index.ts"
 import { type Command, globalFlags, rootFlags } from "./definition.ts"
 import { CliError, exitCodes } from "./errors.ts"
@@ -71,6 +72,19 @@ describe("help", () => {
 })
 
 describe("errors", () => {
+  test("of the server and of the connection have their documented exit code", async () => {
+    const pgError = (code: string) => new PgError({ severity: "ERROR", code, message: "No." })
+    for (const [error, status] of [
+      [new ConnectionError("password-missing", "No."), exitCodes.connection],
+      [pgError("28P01"), exitCodes.connection],
+      [pgError("42P01"), exitCodes.failure],
+      [new RefusedError("No."), exitCodes.refused],
+    ] as const) {
+      const result = await runInMemory(["fail"], { commands: [failing(error)] })
+      assert.deepEqual([result.status, result.stderr], [status, "error: No.\n"])
+    }
+  })
+
   test("go to stderr with the exit code of the error", async () => {
     for (const code of Object.values(exitCodes).filter((value) => value !== exitCodes.ok)) {
       const result = await runInMemory(["fail"], {

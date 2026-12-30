@@ -1,7 +1,7 @@
 import { version } from "../version.ts"
 import type { CommandContext } from "./context.ts"
 import type { Command } from "./definition.ts"
-import { CliError, exitCodes, usageError } from "./errors.ts"
+import { exitCodeOf, exitCodes, usageError } from "./errors.ts"
 import { helpFor } from "./help.ts"
 import { type CliIo, OutputClosed, type TextOutput } from "./io.ts"
 import { type GlobalOptions, type Input, parse } from "./parse.ts"
@@ -103,6 +103,6 @@ export async function runCli(argv: readonly string[], cli: CliOptions): Promise<
       : "error:"
     const message = error instanceof Error ? error.message : String(error)
     await io.stderr.write(`${label} ${withoutPasswords(message)}\n`)
-    return error instanceof CliError ? error.exitCode : exitCodes.failure
+    return exitCodeOf(error)
   }
 }
