@@ -1,0 +1,13 @@
+# The user scope of the smoke test. Nothing listens on port 1.
+[profiles.closed]
+host = "127.0.0.1"
+port = 1
+database = "shop"
+user = "ada"
+sslmode = "disable"
+
+[profiles.typo]
+host = "127.0.0.1"
+database = "shop"
+user = "ada"
+read_onyl = true

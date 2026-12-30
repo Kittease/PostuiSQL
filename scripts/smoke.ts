@@ -8,11 +8,16 @@ import manifest from "../package.json" with { type: "json" }
 import { rfcExchange } from "../src/pg/auth/testing.ts"
 import { authBinaryPath, binaryPath, connectionBinaryPath, tuiBinaryPath } from "./paths.ts"
 
+/** A home directory with profiles, so that the ones of the user are never read. */
+const home = resolve("test/fixtures/home")
+
 function run(command: string, args: string[], input = "") {
   const { status, stdout, stderr, error } = spawnSync(command, args, {
     encoding: "utf8",
+    env: { ...process.env, HOME: home, USERPROFILE: home },
     input,
-    timeout: 10_000,
+    // Windows can take several seconds to look for a password in its keychain.
+    timeout: 30_000,
   })
   if (error) {
     throw new Error(`Could not run ${command}: ${error.message}. Run npm run build first.`)
@@ -29,6 +34,9 @@ const scenarios: [status: number, ...args: string[]][] = [
   [0, "commands", "--format", "json"],
   [0, "commands", "--format=csv", "--no-color"],
   [2],
+  [2, "profiles", "show", "closd"],
+  [2, "commands", "--project-dir", "/missing/project"],
+  [3, "schema", "list", "closed"],
   [2, "comands"],
   [2, "--demo"],
   [2, "--demo", "shop"],
@@ -42,12 +50,22 @@ for (const [status, ...args] of scenarios) {
   const native = run(resolve(binaryPath), args)
   assert.equal(native.status, status, `${args.join(" ")}: ${native.stderr}`)
   assert.deepEqual(native, run(process.execPath, ["src/main.ts", ...args]))
-  assert.equal(native[status === 0 ? "stderr" : "stdout"], "")
+  assert.equal(native[status === 0 ? "stderr" : "stdout"], "", args.join(" "))
   assert.doesNotMatch(native.stderr, /secret/)
   if (args[0] === "--version") {
     assert.equal(native.stdout, `${manifest.version}\n`)
   }
 }
+
+// This one also reports a mistake of the file, on stderr.
+const profiles = run(resolve(binaryPath), ["profiles", "list", "--format", "json"])
+assert.deepEqual(
+  profiles,
+  run(process.execPath, ["src/main.ts", "profiles", "list", "--format", "json"]),
+)
+assert.equal(profiles.status, 0)
+assert.match(profiles.stdout, /^\[\{"name":"closed","scope":"user","host":"127\.0\.0\.1","port":1,/)
+assert.match(profiles.stderr, /^warning: .*read_onyl/)
 
 /** Builds a program, checks that it runs as with Node, and returns what it prints. */
 function buildAndRun(program: string, output: string, input = ""): string {
