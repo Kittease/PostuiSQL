@@ -588,3 +588,26 @@ test("ages and outcomes in words", () => {
     ["UPDATE 3 in 12 ms", "failed in 12 ms: a\\nb", "failed in 12 ms", "cancelled after 12 ms"],
   )
 })
+
+for (const [columns, rows] of sizes) {
+  test(`a click leaves the history open, and the wheel moves in it, at ${columns}x${rows}`, async () => {
+    const ui = await open({ columns, rows })
+    await runAll(ui, Array.from({ length: 9 }, (_, index) => `select ${index + 1}`).join(";\n"))
+    await command(ui, "history")
+    ui.terminal.type("sel")
+    const before = ui.screen()
+    for (const [x, y] of [
+      [2, 1],
+      [Math.floor(columns / 2), Math.floor(rows / 2)],
+      [columns - 2, rows - 4],
+    ] as const) {
+      ui.terminal.click(x, y)
+    }
+    assert.equal(ui.screen(), before)
+    const { picker } = ui.app.state.history
+    assert.equal(picker?.pattern, "sel")
+    assert.equal(picker.list.cursor, 0)
+    ui.terminal.wheel(Math.floor(columns / 2), Math.floor(rows / 2), "down")
+    assert.equal(picker.list.cursor, 3)
+  })
+}

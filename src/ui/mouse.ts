@@ -80,8 +80,9 @@ export function createPointer({ app, features, layout, takeKey }: PointerHost): 
   function click(x: number, y: number): boolean {
     const before = first
     first = null
-    if (state.searching !== null) {
-      // The search stays on its match, as when a dialog opens.
+    if (state.searching !== null && state.searching.component === undefined) {
+      // The search stays on its match, as when a dialog opens. One with a component of its own, such
+      // as the history, is in front of the panels instead.
       endSearch(state)
     }
     if (isCovered()) {
