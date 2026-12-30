@@ -7,7 +7,9 @@ import { focusOf } from "./focus.ts"
 import { drawHelp } from "./help.ts"
 import { hintLine } from "./hints.ts"
 import { createKeymap } from "./keymap/keymap.ts"
+import { typedText } from "./keymap/keys.ts"
 import { drawPanelFrame, drawTooSmall, layoutOf } from "./layout.ts"
+import { typeSearch } from "./list-actions.ts"
 import type { App, PanelArea } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 import { createState } from "./state.ts"
@@ -131,6 +133,11 @@ export function createApp(services: Services, theme: ThemeName): AppShell {
       if (keymap.pending() !== pending) {
         // Also when nothing took the key: the status line must not show dropped keys.
         host?.redraw()
+      }
+      if (type === "passthrough" && state.searching !== null) {
+        const text = typedText(key)
+        typeSearch(state, text)
+        return text !== ""
       }
       return type === "handled" || type === "pending" || type === "cancelled"
     },

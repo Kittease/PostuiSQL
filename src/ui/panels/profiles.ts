@@ -1,40 +1,63 @@
-import { truncate, widthOf } from "tui"
+import { widthOf } from "tui"
+import type { Profile } from "../../core/index.ts"
 import { notify } from "../actions.ts"
+import { type ListItem, setItems } from "../components/list.ts"
+import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put, putMessage } from "../draw.ts"
 import type { App, Panel, PanelArea } from "../panel.ts"
+import type { AppState, ProfilesState } from "../state.ts"
+
+function itemOf({ scope, name }: Profile): ListItem {
+  return { id: `${scope}/${name}`, label: name, kind: "item", depth: 0 }
+}
+
+function showProfiles(
+  { profiles }: AppState,
+  status: ProfilesState["status"],
+  items: readonly Profile[],
+): void {
+  profiles.status = status
+  profiles.items = items
+  setItems(profiles.list, items.map(itemOf))
+}
 
 async function load({ state, services }: App): Promise<void> {
   try {
     const { value, problems } = await services.config.profiles.list()
-    state.profiles = { status: "ready", items: value }
+    showProfiles(state, "ready", value)
     const [problem] = problems
     if (problem !== undefined) {
       notify(state, problem.message, "warning")
     }
   } catch (error) {
-    state.profiles = { status: "failed", items: [] }
+    showProfiles(state, "failed", [])
     throw error
   }
 }
 
+function drawProfile(row: RowArea, state: AppState): void {
+  const { theme, rect, index } = row
+  const profile = state.profiles.items[index]
+  if (profile === undefined) {
+    return
+  }
+  const badge = profile.readOnly ? `RO ${profile.scope}` : profile.scope
+  const at = rect.columns - widthOf(badge)
+  const connected = state.profile?.scope === profile.scope && state.profile.name === profile.name
+  put(row, 0, 0, connected ? "●" : "○", { fg: connected ? theme.success : theme.muted })
+  putLabel(row, 2, at - 3, { bold: connected })
+  put(row, at, 0, badge, { fg: theme.muted })
+}
+
 function draw(area: PanelArea): void {
-  const { state, theme, rect } = area
-  const { status, items } = state.profiles
-  if (status === "loading") {
-    putMessage(area, "Loading…")
-  } else if (status === "failed") {
+  const { state, theme, focused } = area
+  const { status, list } = state.profiles
+  if (status === "failed") {
     putMessage(area, "Could not be read", { fg: theme.error })
-  } else if (items.length === 0) {
-    putMessage(area, "No profiles yet")
+    return
   }
-  for (const [row, profile] of items.entries()) {
-    const badge = profile.readOnly ? `RO ${profile.scope}` : profile.scope
-    const at = rect.columns - widthOf(badge)
-    const connected = state.profile?.scope === profile.scope && state.profile.name === profile.name
-    put(area, 0, row, connected ? "●" : "○", { fg: connected ? theme.success : theme.muted })
-    put(area, 2, row, truncate(profile.name, Math.max(0, at - 3)), { bold: connected })
-    put(area, at, row, badge, { fg: theme.muted })
-  }
+  const empty = status === "loading" ? "Loading…" : "No profiles yet"
+  drawList(area, list, { focused, empty, drawRow: (row) => drawProfile(row, state) })
 }
 
 /** Panel 1: the saved connections. */
@@ -42,6 +65,7 @@ export const profilesPanel: Panel = {
   id: "profiles",
   name: "Profiles",
   contentRows: ({ profiles }) => Math.max(1, profiles.items.length),
+  list: ({ profiles }) => profiles.list,
   start: (app) => app.run(() => load(app)),
   draw,
 }

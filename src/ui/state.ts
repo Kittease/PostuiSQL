@@ -1,5 +1,5 @@
 import type { Profile, RelationRef, ThemeName } from "../core/index.ts"
-import type { ListState } from "./components/list.ts"
+import { createList, type ListState } from "./components/list.ts"
 import type { Mode } from "./keymap/keymap.ts"
 import { type Theme, themes } from "./theme.ts"
 
@@ -38,6 +38,8 @@ export interface HelpState {
 export interface ProfilesState {
   status: "loading" | "ready" | "failed"
   items: readonly Profile[]
+  /** One row for each profile, in the same order. */
+  list: ListState
 }
 
 /**
@@ -82,6 +84,6 @@ export function createState(theme: ThemeName): AppState {
     notification: null,
     help: null,
     searching: null,
-    profiles: { status: "loading", items: [] },
+    profiles: { status: "loading", items: [], list: createList() },
   }
 }

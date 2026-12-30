@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { createList } from "./components/list.ts"
 import { focusOf, panelFocus } from "./focus.ts"
 import type { Panel } from "./panel.ts"
 import { createState } from "./state.ts"
@@ -22,6 +23,24 @@ test("the focus is the panel, with its component when it has one", () => {
   assert.deepEqual(focusOf(state, panels), { panel: "results", component: "grid" })
   state.tab = "chart"
   assert.deepEqual(focusOf(state, panels), { panel: "results" })
+})
+
+test("a panel with a list has the keys of lists, unless it names another component", () => {
+  const state = createState("dark")
+  const list = createList()
+  const withList: Panel = { id: "profiles", name: "Profiles", list: () => list, draw }
+  assert.deepEqual(focusOf(state, [withList]), { panel: "profiles", component: "list" })
+  const withBoth: Panel = { ...withList, component: () => "form" }
+  assert.deepEqual(focusOf(state, [withBoth]), { panel: "profiles", component: "form" })
+  const withoutList: Panel = { ...withList, list: () => null }
+  assert.deepEqual(focusOf(state, [withoutList]), { panel: "profiles" })
+})
+
+test("a search being typed takes the keys, whatever the panel", () => {
+  const state = createState("dark")
+  state.searching = createList()
+  state.focus = "results"
+  assert.deepEqual(focusOf(state, panels), { component: "search", modal: true })
 })
 
 test("the help takes the keys, and the panel behind it is still known", () => {

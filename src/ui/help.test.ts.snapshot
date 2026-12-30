@@ -1,14 +1,20 @@
 exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes it 1`] = `
 ╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ○ shop-local              repo ││ The SQL statement will appear here.                                                                                        │
-│ ○ shop-staging            repo ││                                                                                                                            │
-│ ○ shop-prod            RO user ││                                                                                                                            │
-╰────────────────────────────────╯│                                                                                                                            │
-╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
-│ No tables yet                  ││                                                                                                                            │
-│                                │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-│                                │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
-│                                ││ The rows╭─ Keys ───────────────────────────────────────────────────────────────╮                                           │
+│ ○ shop-local              repo ││ The SQL ╭─ Keys ───────────────────────────────────────────────────────────────╮                                           │
+│ ○ shop-staging            repo ││         │ List                                                                 │                                           │
+│ ○ shop-prod            RO user ││         │   Enter               open the item, or fold and unfold a branch     │                                           │
+╰────────────────────────────────╯│         │   l or Right          unfold the branch, or open the item            │                                           │
+╭─ 2 Schema ─────────────────────╮│         │   h or Left           fold the branch                                │                                           │
+│ No tables yet                  ││         │   j or Down           go down in the list                            │                                           │
+│                                │╰─────────│   k or Up             go up in the list                              │───────────────────────────────────────────╯
+│                                │╭─ 6  Resu│   Ctrl+d or PgDn      go half a page down in the list                │───────────────────────────────────────────╮
+│                                ││ The rows│   Ctrl+u or PgUp      go half a page up in the list                  │                                           │
+│                                ││         │   gg                  go to the first item, or to a numbered one     │                                           │
+│                                ││         │   G                   go to the last item, or to a numbered one      │                                           │
+│                                ││         │   /                   search the list                                │                                           │
+│                                ││         │   n                   go to the next match                           │                                           │
+│                                ││         │   N                   go to the previous match                       │                                           │
+│                                ││         │                                                                      │                                           │
 │                                ││         │ Everywhere                                                           │                                           │
 │                                ││         │   [                   show the previous tab of the results           │                                           │
 │                                ││         │   ]                   show the next tab of the results               │                                           │
@@ -18,34 +24,28 @@ exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes
 │                                ││         │   Ctrl+j or Ctrl+w j  go to the panel below                          │                                           │
 │                                ││         │   Ctrl+k or Ctrl+w k  go to the panel above                          │                                           │
 │                                ││         │   Ctrl+l or Ctrl+w l  go to the panel on the right                   │                                           │
-│                                ││         │   g1                  go to Profiles                                 │                                           │
-│                                ││         │   g2                  go to Schema                                   │                                           │
-│                                ││         │   g3                  go to Changes                                  │                                           │
+╰────────────────────────────────╯│         │   g1                  go to Profiles                                 │                                           │
+╭─ 3 Changes ────────────────────╮│         │   g2                  go to Schema                                   │                                           │
+│ Nothing queued                 ││         │   g3                  go to Changes                                  │                                           │
 │                                ││         │   g4                  go to Queries & reports                        │                                           │
 │                                ││         │   g5                  go to SQL                                      │                                           │
 │                                ││         │   g6                  go to Results                                  │                                           │
-╰────────────────────────────────╯│         │   +                   zoom the panel, or put the others back         │                                           │
-╭─ 3 Changes ────────────────────╮│         │   q                   quit                                           │                                           │
-│ Nothing queued                 ││         │   ?                   show the keys                                  │                                           │
+│                                ││         │   +                   zoom the panel, or put the others back         │                                           │
+│                                ││         │   q                   quit                                           │                                           │
+│                                ││         │   ?                   show the keys                                  │                                           │
+│                                ││         │                                                                      │                                           │
+╰────────────────────────────────╯│         │ Search                                                               │                                           │
+╭─ 4 Queries & reports ──────────╮│         │   Enter               stay on the match                              │                                           │
+│ No queries yet                 ││         │   Esc                 go back to where the search started            │                                           │
+│                                ││         │   Backspace           erase a character, or leave an empty search    │                                           │
+│                                ││         │   Ctrl+w              erase a word                                   │                                           │
+│                                ││         │   Ctrl+u              erase the whole search                         │                                           │
 │                                ││         │                                                                      │                                           │
 │                                ││         │ Help                                                                 │                                           │
 │                                ││         │   j or Down           scroll down                                    │                                           │
 │                                ││         │   k or Up             scroll up                                      │                                           │
 │                                ││         │   Ctrl+d or PgDn      scroll half a page down                        │                                           │
-│                                ││         │   Ctrl+u or PgUp      scroll half a page up                          │                                           │
-│                                ││         │   gg                  go to the start                                │                                           │
-╰────────────────────────────────╯│         │   G                   go to the end                                  │                                           │
-╭─ 4 Queries & reports ──────────╮│         │   Esc or ? or q       close the help                                 │                                           │
-│ No queries yet                 ││         ╰──────────────────────────────────────────────────────────────────────╯                                           │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
+│                                ││         ╰───────────────────────────────────────────────────────── 1-44 of 48 ─╯                                           │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close
@@ -54,25 +54,25 @@ exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes
 exports[`at 80x24 > ? opens the help over the panels, and Escape, ? or q closes it 1`] = `
 ╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
 │ ○ ╭─ Keys ───────────────────────────────────────────────────────────────╮   │
-│ ○ │ Everywhere                                                           │   │
-│ ○ │   [                   show the previous tab of the results           │   │
-│   │   ]                   show the next tab of the results               │   │
-│   │   Tab or Ctrl+w w     go to the next panel                           │   │
-│   │   Shift+Tab           go to the previous panel                       │   │
-│   │   Ctrl+h or Ctrl+w h  go to the panel on the left                    │───╯
-│   │   Ctrl+j or Ctrl+w j  go to the panel below                          │───╮
-│   │   Ctrl+k or Ctrl+w k  go to the panel above                          │   │
-│   │   Ctrl+l or Ctrl+w l  go to the panel on the right                   │   │
-│   │   g1                  go to Profiles                                 │   │
-╰───│   g2                  go to Schema                                   │   │
-╭─ 2│   g3                  go to Changes                                  │   │
-│ No│   g4                  go to Queries & reports                        │   │
-╰───│   g5                  go to SQL                                      │   │
-╭─ 3│   g6                  go to Results                                  │   │
-│ No│   +                   zoom the panel, or put the others back         │   │
-╰───│   q                   quit                                           │   │
-╭─ 4│   ?                   show the keys                                  │   │
-│ No╰───────────────────────────────────────────────────────── 1-18 of 27 ─╯   │
+│ ○ │ List                                                                 │   │
+│ ○ │   Enter               open the item, or fold and unfold a branch     │   │
+│   │   l or Right          unfold the branch, or open the item            │   │
+│   │   h or Left           fold the branch                                │   │
+│   │   j or Down           go down in the list                            │   │
+│   │   k or Up             go up in the list                              │───╯
+│   │   Ctrl+d or PgDn      go half a page down in the list                │───╮
+│   │   Ctrl+u or PgUp      go half a page up in the list                  │   │
+│   │   gg                  go to the first item, or to a numbered one     │   │
+│   │   G                   go to the last item, or to a numbered one      │   │
+╰───│   /                   search the list                                │   │
+╭─ 2│   n                   go to the next match                           │   │
+│ No│   N                   go to the previous match                       │   │
+╰───│                                                                      │   │
+╭─ 3│ Everywhere                                                           │   │
+│ No│   [                   show the previous tab of the results           │   │
+╰───│   ]                   show the next tab of the results               │   │
+╭─ 4│   Tab or Ctrl+w w     go to the next panel                           │   │
+│ No╰───────────────────────────────────────────────────────── 1-18 of 48 ─╯   │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close

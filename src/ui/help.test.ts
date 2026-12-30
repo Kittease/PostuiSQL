@@ -108,9 +108,9 @@ test("a resize keeps the help full, and scrolling goes on from what is shown", (
   const before = helpLines(ui)
   ui.press("k")
   assert.deepEqual(helpLines(ui).slice(1), before.slice(0, -1))
-  ui.terminal.resize(160, 50)
+  ui.terminal.resize(160, 60)
   assert.doesNotMatch(ui.screen(), /\d+-\d+ of/)
-  assert.equal(helpLines(ui)[0], "Everywhere")
+  assert.equal(helpLines(ui)[0], "List")
 })
 
 test("nothing behind the help takes keys", () => {
@@ -126,7 +126,8 @@ for (const name of themeNames) {
   test(`in the ${name} theme, the help is drawn on its own surface, inside a border`, () => {
     const theme = themes[name]
     const ui = openUiTest({ theme: name })
-    ui.press("?")
+    // The SQL panel has no list, so the keys of everywhere come first.
+    ui.press("g", "5", "?")
     const at = ui.terminal.find("╭─ Keys ")
     assert.ok(at)
     const { x: left, y: top }: { x: number; y: number } = at
