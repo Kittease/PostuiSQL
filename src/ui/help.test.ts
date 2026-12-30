@@ -156,6 +156,18 @@ for (const name of themeNames) {
   })
 }
 
+test("the keys of an action are listed as in a sentence", () => {
+  const ui = openUiTest()
+  const { keymap } = ui.app
+  const keys = (id: string) =>
+    helpGroups(keymap, { component: "confirm" })
+      .flatMap((group) => group.entries)
+      .find((entry) => entry.action === id)?.keys
+  assert.equal(keys("confirm.yes"), "y")
+  assert.equal(keys("dialog.cancel"), "Esc or Ctrl+c")
+  assert.equal(keys("confirm.previous"), "Shift+Tab, h or Left")
+})
+
 test("the actions of the focused panel come first, with the keys in force", () => {
   const ui = openUiTest()
   const { keymap } = ui.app

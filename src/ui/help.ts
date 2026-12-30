@@ -71,7 +71,7 @@ export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
     for (const { id, description } of keymap.actions()) {
       const own = bindings.filter((binding) => binding.action === id && binding.context === context)
       if (own.length > 0 && left.delete(id)) {
-        const keys = own.map((binding) => displayKeys(binding.chords)).join(" or ")
+        const keys = orList(own.map((binding) => displayKeys(binding.chords)))
         const note = modeNote(
           own.flatMap((binding) => binding.modes),
           inPlace,
@@ -90,6 +90,12 @@ export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
     groups.push({ title: "Without keys", entries })
   }
   return groups
+}
+
+/** Joins words as in a sentence: `h`, `h or Left`, `Shift+Tab, h or Left`. */
+function orList(words: readonly string[]): string {
+  const first = words.slice(0, -1).join(", ")
+  return first === "" ? words.join("") : `${first} or ${words.slice(-1).join("")}`
 }
 
 /** A line of the help: the title of a group, an action, or an empty line between two groups. */

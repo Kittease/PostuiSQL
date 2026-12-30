@@ -4,6 +4,7 @@ import { createKeyReader } from "tui"
 import {
   type Binding,
   type Context,
+  contextsOf,
   createKeymap,
   type Focus,
   type Keymap,
@@ -292,6 +293,13 @@ describe("reachable", () => {
     add("delete-row", on("component:grid", "dd"))
     focus = { component: "grid" }
     assert.deepEqual(reachable(), ["record", "top", "delete-row", "panel-1"])
+  })
+
+  test("goes on to what is around a modal component, and no further", () => {
+    assert.deepEqual(
+      contextsOf({ panel: "results", component: "list", around: "select", modal: true }),
+      ["component:list", "component:select"],
+    )
   })
 
   test("stops at a modal component", () => {

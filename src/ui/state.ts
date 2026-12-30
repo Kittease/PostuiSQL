@@ -1,4 +1,5 @@
 import type { Profile, RelationRef, ThemeName } from "../core/index.ts"
+import type { Dialog } from "./components/dialog.ts"
 import { createList, type ListState } from "./components/list.ts"
 import { createEditor, type EditorState } from "./editor/editor.ts"
 import type { VimOptions } from "./editor/vim.ts"
@@ -84,7 +85,7 @@ export interface AppState {
   editor: EditorState
   /** The rows of the Results tab, or null when nothing was run. */
   grid: Grid | null
-  /** The messages not dismissed yet, in order. The status line shows the first one. */
+  /** The messages not dismissed yet, errors first. The status line shows the first one. */
   notifications: readonly Notification[]
   /** How many messages there have been, to number the next one. */
   notified: number
@@ -95,6 +96,8 @@ export interface AppState {
   help: HelpState | null
   /** The list whose search is being typed. It takes every key. */
   searching: ListState | null
+  /** The questions waiting for the user, in order. The first one is on the screen. */
+  dialogs: readonly Dialog[]
   profiles: ProfilesState
 }
 
@@ -123,5 +126,6 @@ export function createState(theme: ThemeName, editorOptions: VimOptions = {}): A
     help: null,
     searching: null,
     profiles: { status: "loading", items: [], list: createList() },
+    dialogs: [],
   }
 }

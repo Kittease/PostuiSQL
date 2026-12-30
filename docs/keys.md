@@ -80,9 +80,43 @@ Context: `component:search`
 | --- | --- | --- |
 | `enter` | `search.accept` | stay on the match |
 | `escape` or `ctrl+c` | `search.cancel` | go back to where the search started |
-| `backspace` | `search.erase` | erase a character, or leave an empty search |
+| `backspace` | `search.erase` | erase a character, or leave when empty |
 | `ctrl+w` | `search.erase-word` | erase a word |
 | `ctrl+u` | `search.erase-all` | erase the whole search |
+
+## Confirm
+
+Context: `component:confirm`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `y` | `confirm.yes` | say yes |
+| `n` | `confirm.no` | say no |
+| `tab` or `l` or `right` | `confirm.next` | go to the next button |
+| `shift+tab` or `h` or `left` | `confirm.previous` | go to the previous button |
+| `enter` | `dialog.accept` | accept what the dialog shows |
+| `escape` or `ctrl+c` | `dialog.cancel` | cancel the dialog |
+
+## Form
+
+Context: `component:form`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `h` or `left` | `form.previous-value` | take the previous value of the field |
+| `l` or `right` or `space` | `form.next-value` | take the next value of the field |
+| `tab` or `down` or `j` | `form.next-field` | go to the next field |
+| `shift+tab` or `up` or `k` | `form.previous-field` | go to the previous field |
+| `enter` | `dialog.accept` | accept what the dialog shows |
+| `escape` or `ctrl+c` | `dialog.cancel` | cancel the dialog |
+
+## Select
+
+Context: `component:select`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `escape` or `ctrl+c` | `dialog.cancel` | cancel the dialog |
 
 ## Editor
 

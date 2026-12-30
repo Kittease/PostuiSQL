@@ -5,6 +5,7 @@ import { openUiTest, type UiTest, type UiTestOptions } from "../../../test/helpe
 import { createFakeServices } from "../../core/fakes/index.ts"
 import { themeNames } from "../../core/index.ts"
 import { focusPanel, openObject, toggleZoom } from "../actions.ts"
+import { modeOf } from "../focus.ts"
 import { darkTheme, themes } from "../theme.ts"
 import { isModified } from "./editor.ts"
 import { gutterColumns, scrolledTo } from "./view.ts"
@@ -369,9 +370,9 @@ describe("keys", () => {
       assert.match(last(), /^i insert/)
       assert.deepEqual(place(), [0, 1])
       ui.press("g", "1", "/", "s", "t")
-      assert.equal(state.mode, "command")
+      assert.equal(modeOf(state), "command")
       ui.press("enter")
-      assert.equal(state.mode, "normal")
+      assert.equal(modeOf(state), "normal")
       assert.match(last(), /^Enter open/)
       assert.deepEqual(place(), [1, 1])
       // The search of the list is not the one that the editor repeats.

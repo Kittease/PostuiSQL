@@ -1,5 +1,6 @@
 import type { Key, Rect } from "tui"
 import type { Services } from "../core/index.ts"
+import type { Dialog } from "./components/dialog.ts"
 import type { ListItem, ListState } from "./components/list.ts"
 import type { Area } from "./draw.ts"
 import type { Action, Keymap } from "./keymap/keymap.ts"
@@ -20,6 +21,11 @@ export interface App {
    * notification, unless the work was cancelled.
    */
   run: (effect: () => Promise<void>) => void
+  /**
+   * Shows a dialog, or makes it wait for the end of those before it. Features call `confirm`,
+   * `prompt`, `select` and `form` of `components/dialog.ts` instead.
+   */
+  openDialog: (dialog: Dialog) => void
   /** Closes the interface, unless a guard refuses. */
   quit: () => void
   /** Closes the interface without asking the guards. */

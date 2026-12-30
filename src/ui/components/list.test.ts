@@ -3,6 +3,7 @@ import { describe, test } from "node:test"
 import { createTestApp } from "tui"
 import { themeNames } from "../../core/index.ts"
 import { put } from "../draw.ts"
+import { modeOf } from "../focus.ts"
 import { createKeymap } from "../keymap/keymap.ts"
 import { typedText } from "../keymap/keys.ts"
 import { actionsOnList, typeSearch } from "../list-actions.ts"
@@ -41,7 +42,7 @@ function openList(items: readonly ListItem[], options: Options = {}) {
     },
     keys: (key) => {
       const component = state.searching === null ? "list" : "search"
-      const { type } = keymap.handle(key, state.mode, { component, modal: true })
+      const { type } = keymap.handle(key, modeOf(state), { component, modal: true })
       if (type === "passthrough") {
         typeSearch(state, typedText(key))
       }
@@ -379,7 +380,7 @@ describe("searching", () => {
     const ui = openList(tree, { rows: 10 })
     ui.press("3 G")
     ui.press("/")
-    assert.equal(ui.state.mode, "command")
+    assert.equal(modeOf(ui.state), "command")
     for (const [text, label] of [
       ["o", "orders"],
       ["r", "orders"],
@@ -396,7 +397,7 @@ describe("searching", () => {
     ui.press("backspace")
     assert.equal(ui.current(), "orders")
     ui.press("enter")
-    assert.equal(ui.state.mode, "normal")
+    assert.equal(modeOf(ui.state), "normal")
     assert.equal(ui.terminal.frame.cursor, null)
     assert.doesNotMatch(ui.screen(), /\//)
     walk(ui, [["j", "order_items"]])
@@ -492,7 +493,7 @@ describe("searching", () => {
     ui.press("escape")
     assert.equal(ui.current(), "item 11")
     assert.equal(ui.screen(), before)
-    assert.equal(ui.state.mode, "normal")
+    assert.equal(modeOf(ui.state), "normal")
     assert.equal(ui.list.search.pattern, "")
   })
 
@@ -515,7 +516,7 @@ describe("searching", () => {
     assert.notEqual(ui.state.searching, null)
     ui.press("backspace")
     assert.equal(ui.state.searching, null)
-    assert.equal(ui.state.mode, "normal")
+    assert.equal(modeOf(ui.state), "normal")
   })
 
   test("keys that arrive together are all taken", () => {

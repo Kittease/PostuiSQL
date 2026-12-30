@@ -175,6 +175,11 @@ export function selectionTheme(theme: Theme): Theme {
   return onSurface(theme, theme.selection, theme.text, theme.muted, theme.focus)
 }
 
+/** The theme to draw with inside a dialog, on its background. */
+export function overlayTheme(theme: Theme): Theme {
+  return onSurface(theme, theme.overlay, theme.text, theme.muted, theme.focus)
+}
+
 function onSurface(
   theme: Theme,
   background: Color,

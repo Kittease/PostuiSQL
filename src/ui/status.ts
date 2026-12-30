@@ -1,6 +1,7 @@
 // The two lines at the bottom of the screen.
 import { type Color, clusterAt, clusterEnd, truncate, widthOf } from "tui"
 import { type Area, put } from "./draw.ts"
+import { modeOf } from "./focus.ts"
 import type { Mode } from "./keymap/keymap.ts"
 import type { AppState, Notification, OpenObject } from "./state.ts"
 import type { Theme } from "./theme.ts"
@@ -45,21 +46,24 @@ function drawNotification(
  */
 export function drawStatus(area: Area, state: AppState, pending: string): void {
   const { theme, rect } = area
-  const mode = ` ${state.mode.toUpperCase()} `
+  const mode = modeOf(state)
   const from =
-    put(area, 0, 0, mode, { fg: theme.onAccent, bg: colorOfMode(state.mode, theme), bold: true }) +
-    1
+    put(area, 0, 0, ` ${mode.toUpperCase()} `, {
+      fg: theme.onAccent,
+      bg: colorOfMode(mode, theme),
+      bold: true,
+    }) + 1
 
   const profile = state.profile?.name ?? "not connected"
   const open = state.open === null ? "" : ` › ${nameOf(state.open)}`
   const badge = state.profile?.readOnly === true ? " READ-ONLY " : ""
   const pendingWidth = pending === "" ? 0 : 2 + widthOf(pending)
   const wanted = widthOf(profile + open) + (badge === "" ? 0 : 2 + widthOf(badge)) + pendingWidth
-  const [notification, ...waiting] = state.notifications
+  const notification = state.notifications.at(0)
   const right =
     notification === undefined
       ? rect.columns
-      : drawNotification(area, notification, waiting.length, from, wanted)
+      : drawNotification(area, notification, state.notifications.length - 1, from, wanted)
 
   const end = right - pendingWidth
   if (pending !== "") {

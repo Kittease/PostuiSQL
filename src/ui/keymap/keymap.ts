@@ -17,6 +17,8 @@ export interface Focus {
   component?: string
   /** Whether the component is over everything else: only its own bindings apply. */
   modal?: boolean
+  /** What a modal component is in, such as the dialog around a list: its bindings apply too. */
+  around?: string
 }
 
 /** A key sequence that runs an action in one context. */
@@ -132,6 +134,9 @@ export function contextsOf(focus: Focus): Context[] {
   if (focus.component !== undefined) {
     contexts.push(`component:${focus.component}`)
     if (focus.modal === true) {
+      if (focus.around !== undefined) {
+        contexts.push(`component:${focus.around}`)
+      }
       return contexts
     }
   }

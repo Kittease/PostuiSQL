@@ -1,6 +1,7 @@
 // The keys of every list: those that work on the list with the focus, and those that work while
 // a search is typed after `/`.
 import { notify } from "./actions.ts"
+import { answerSelect, openedDialog } from "./components/dialog.ts"
 import {
   acceptSearch,
   cancelSearch,
@@ -45,13 +46,19 @@ function inSearch(keys: string): Binding {
 function openSearch(state: AppState, list: ListState): void {
   startSearch(list)
   state.searching = list
-  state.mode = "command"
 }
 
 /** Gives the keys back to the list. */
 function closeSearch(state: AppState): void {
   state.searching = null
-  state.mode = "normal"
+}
+
+/** Ends the search being typed, if there is one, where it is: something else needs the keys. */
+export function endSearch(state: AppState): void {
+  if (state.searching !== null) {
+    acceptSearch(state.searching)
+    closeSearch(state)
+  }
 }
 
 /** Adds typed or pasted text to the search. Does nothing when no search is being typed. */
@@ -211,7 +218,7 @@ export function actionsOnList(state: AppState, target: ListTarget): readonly Act
     },
     {
       id: "search.erase",
-      description: "erase a character, or leave an empty search",
+      description: "erase a character, or leave when empty",
       bindings: [inSearch("backspace")],
       run: () => {
         if (state.searching?.search.pattern === "") {
@@ -236,12 +243,21 @@ export function actionsOnList(state: AppState, target: ListTarget): readonly Act
   ]
 }
 
-/** The actions of the lists, on the one of the focused panel. */
+/** The actions of the lists, on the one of the dialog that is open or else of the focused panel. */
 export function listActions(app: App): readonly Action[] {
   const { state } = app
   const focused = () => panels.find((panel) => panel.id === state.focus)
   return actionsOnList(state, {
-    list: () => focused()?.list?.(state) ?? null,
-    open: (item) => focused()?.openItem?.(app, item),
+    list: () => {
+      const dialog = openedDialog(state)
+      return dialog?.kind === "select" ? dialog.list : (focused()?.list?.(state) ?? null)
+    },
+    open: (item) => {
+      if (openedDialog(state) === null) {
+        focused()?.openItem?.(app, item)
+      } else {
+        answerSelect(state, item.id)
+      }
+    },
   })
 }

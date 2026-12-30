@@ -10,16 +10,17 @@ import {
 import { actionSets } from "./action-sets.ts"
 import { notify } from "./actions.ts"
 import { busyLine, spinnerInterval } from "./busy.ts"
+import { drawDialog } from "./components/dialog-view.ts"
 import type { Area } from "./draw.ts"
 import { editorOptions } from "./editor/actions.ts"
-import { focusOf } from "./focus.ts"
+import { focusOf, modeOf } from "./focus.ts"
 import { drawHelp } from "./help.ts"
 import { hintLine } from "./hints.ts"
 import { type Context, createKeymap } from "./keymap/keymap.ts"
 import { typedText } from "./keymap/keys.ts"
 import { applyKeyOverrides } from "./keymap/remap.ts"
 import { drawPanelFrame, drawTooSmall, layoutOf } from "./layout.ts"
-import { typeSearch } from "./list-actions.ts"
+import { endSearch, typeSearch } from "./list-actions.ts"
 import { createNotificationTimer } from "./notifications.ts"
 import type { ActionSet, App, PanelArea, PanelInput } from "./panel.ts"
 import { panels } from "./panels/index.ts"
@@ -44,9 +45,9 @@ export interface AppShell extends App {
   start: (host: Host) => void
   /** Disconnects the app from its screen: work that ends later no longer draws. */
   detach: () => void
-  /** Whether an effect is running. */
+  /** Whether an effect is running, and does not wait for the user to answer a dialog. */
   busy: () => boolean
-  /** Resolves when no effect is running. */
+  /** Resolves when no effect is running, or when a dialog waits for the user. */
   idle: () => Promise<void>
 }
 
@@ -65,7 +66,7 @@ function pendingKeys({ state, keymap }: App): string {
 }
 
 /** Draws the whole screen from the state. */
-function drawApp(frame: Frame, app: App): void {
+function drawApp(frame: Frame, app: App, onDialogKey: (key: Key) => boolean): void {
   const { state, keymap } = app
   const { theme } = state
   frame.cursor = null
@@ -103,12 +104,13 @@ function drawApp(frame: Frame, app: App): void {
   }
   drawStatus({ frame, theme, rect: layout.status }, state, pendingKeys(app))
   const focus = focusOf(state, panels)
+  const mode = modeOf(state)
   const { columns } = layout.hints
   const now = app.services.clock.now()
-  const running = busyLine(state, now, keymap, state.mode, focus, columns - roomForHints)
+  const running = busyLine(state, now, keymap, mode, focus, columns - roomForHints)
   const room = running === "" ? columns : columns - widthOf(running) - 2
   const prompt = inputOf(state)?.prompt(state) ?? null
-  const hints = prompt === null ? hintLine(keymap, state.mode, focus, room) : ""
+  const hints = prompt === null ? hintLine(keymap, mode, focus, room) : ""
   drawHints({ frame, theme, rect: layout.hints }, hints, running)
   if (prompt !== null) {
     const { x, y, rows } = layout.hints
@@ -117,6 +119,7 @@ function drawApp(frame: Frame, app: App): void {
   if (state.help !== null) {
     drawHelp(screen, app)
   }
+  drawDialog(screen, state, onDialogKey)
 }
 
 /** The warning about the settings. It is short: the whole messages do not fit in the status line. */
@@ -150,6 +153,7 @@ export function createApp(
   let screen: Rect = { x: 0, y: 0, columns: 0, rows: 0 }
   const running = new Set<Promise<void>>()
   let host: Host | null = null
+  let dialogOpened = () => {}
   const notifications = createNotificationTimer(state, services.clock, () => host?.redraw())
 
   async function perform(effect: () => Promise<void>): Promise<void> {
@@ -165,13 +169,30 @@ export function createApp(
 
   /** Gives a key to the keymap. Returns whether the key did something. */
   function press(key: Key): boolean {
-    const { type } = keymap.handle(key, state.mode, focusOf(state, panels))
+    const { type } = keymap.handle(key, modeOf(state), focusOf(state, panels))
     if (type === "passthrough" && state.searching !== null) {
       const text = typedText(key)
       typeSearch(state, text)
       return text !== ""
     }
     return type === "handled" || type === "pending" || type === "cancelled"
+  }
+
+  /** Gives a key to the component that has the focus, then to the keymap. */
+  function takeKey(key: Key): boolean {
+    const pending = pendingKeys(app)
+    // The keymap finishes the sequences it has started, such as Ctrl+w then a direction.
+    const input = keymap.pending() === "" ? inputOf(state) : undefined
+    const left = input === undefined ? [key] : input.handle(app, key)
+    let used = left.length === 0
+    for (const unused of left) {
+      used = press(unused) || used
+    }
+    if (pendingKeys(app) !== pending) {
+      // Also when nothing took the key: the status line must not show dropped keys.
+      host?.redraw()
+    }
+    return used
   }
 
   let stopSpinner: (() => void) | null = null
@@ -199,6 +220,16 @@ export function createApp(
       running.add(work)
       void work.then(() => running.delete(work))
     },
+    openDialog: (dialog) => {
+      if (state.dialogs.length === 0) {
+        endSearch(state)
+      }
+      state.dialogs = [...state.dialogs, dialog]
+      // Keys typed for a panel must not go on in the dialog.
+      keymap.reset()
+      host?.redraw()
+      dialogOpened()
+    },
     quit: () => {
       // `every` stops at the first guard that refuses.
       if (guards.every((mayQuit) => mayQuit())) {
@@ -213,25 +244,13 @@ export function createApp(
     },
     view: (frame) => {
       screen = frame.rect
-      drawApp(frame, app)
+      drawApp(frame, app, takeKey)
       notifications.follow()
       turnSpinner()
     },
-    keys: (key) => {
-      const pending = pendingKeys(app)
-      // The keymap finishes the sequences it has started, such as Ctrl+w then a direction.
-      const input = keymap.pending() === "" ? inputOf(state) : undefined
-      const left = input === undefined ? [key] : input.handle(app, key)
-      let used = left.length === 0
-      for (const unused of left) {
-        used = press(unused) || used
-      }
-      if (pendingKeys(app) !== pending) {
-        // Also when nothing took the key: the status line must not show dropped keys.
-        host?.redraw()
-      }
-      return used
-    },
+    // A dialog takes its keys as it is drawn. When there is no room to draw it, or before it is
+    // drawn, a key must not answer a question that is not on the screen.
+    keys: (key) => state.dialogs.length === 0 && takeKey(key),
     start: (connected) => {
       host = connected
       for (const panel of panels) {
@@ -243,10 +262,13 @@ export function createApp(
       notifications.stop()
       stopSpinner?.()
     },
-    busy: () => running.size > 0,
+    busy: () => running.size > 0 && state.dialogs.length === 0,
     idle: async () => {
-      while (running.size > 0) {
-        await Promise.all(running)
+      while (app.busy()) {
+        const asked = new Promise<void>((resolve) => {
+          dialogOpened = resolve
+        })
+        await Promise.race([Promise.all(running), asked])
       }
     },
   }
