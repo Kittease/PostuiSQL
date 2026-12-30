@@ -57,7 +57,7 @@ async function open(size: { columns?: number; rows?: number } = {}): Promise<Exp
 const orders = (ui: UiTest) => ui.services.shop.records("orders")
 /** The files on the disk, without those the app keeps for itself. */
 const written = (ui: UiTest) =>
-  [...ui.services.files.contents.keys()].filter((path) => !path.includes("/.postuisql/"))
+  [...ui.services.files.contents.keys()].filter((path) => !/[\\/]\.postuisql[\\/]/.test(path))
 
 for (const [columns, rows] of sizes) {
   describe(`at ${columns}x${rows}`, () => {
