@@ -1,10 +1,12 @@
 // The queued changes as the Changes panel lists them: grouped by table, each one on a line.
+import type { Color } from "tui"
 import type { Change, NewValue, Value } from "../core/index.ts"
 import { type ListItem, type ListState, setItems } from "./components/list.ts"
 import { clustersOf } from "./editor/graphemes.ts"
 import type { ChangesState } from "./panels/changes.state.ts"
 import { summarizeByTable } from "./queue/projection.ts"
 import type { AppState } from "./state.ts"
+import type { Theme } from "./theme.ts"
 
 /** The characters shown of a value, so that a long one does not hide those after it. */
 const shownCharacters = 40
@@ -25,6 +27,20 @@ function writeValue(value: Value): string {
 
 function writeNewValue(to: NewValue): string {
   return to.kind === "default" ? "DEFAULT" : writeValue(to.value)
+}
+
+/** Writes how many changes there are: `1 change`, `3 changes`. */
+export function countChanges(count: number): string {
+  return count === 1 ? "1 change" : `${count} changes`
+}
+
+/** The marks of the rows of the grid: they differ by their sign too, never by colour alone. */
+export function markOf(kind: Change["kind"], theme: Theme): { sign: string; color: Color } {
+  return kind === "insert"
+    ? { sign: "+", color: theme.added }
+    : kind === "delete"
+      ? { sign: "-", color: theme.removed }
+      : { sign: "~", color: theme.changed }
 }
 
 /** Names the row of a change in its table: `#42`, or `new row`. */

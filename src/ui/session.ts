@@ -19,7 +19,7 @@ import {
 import { Secret } from "../pg/secret.ts"
 import { notify } from "./actions.ts"
 import { busy } from "./busy.ts"
-import { countChanges } from "./change.actions.ts"
+import { countChanges } from "./changes.ts"
 import { confirm, prompt } from "./components/dialog.ts"
 import { rememberProfile, rememberTable } from "./last-session.ts"
 import type { App } from "./panel.ts"

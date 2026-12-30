@@ -1,25 +1,13 @@
-import type { Color } from "tui"
-import type { Change } from "../../core/index.ts"
 import { guardQueue } from "../change.actions.ts"
-import { changesFromCursor, changesList } from "../changes.ts"
+import { changesFromCursor, changesList, markOf } from "../changes.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put } from "../draw.ts"
 import type { Panel, PanelArea } from "../panel.ts"
 import { goToChangedRow } from "../queued-rows.ts"
 import type { AppState } from "../state.ts"
-import type { Theme } from "../theme.ts"
 
 export const place = "sidebar"
 export const order = 30
-
-/** The marks of the rows of the grid: they differ by their sign too, never by colour alone. */
-function markOf(kind: Change["kind"], theme: Theme): { sign: string; color: Color } {
-  return kind === "insert"
-    ? { sign: "+", color: theme.added }
-    : kind === "delete"
-      ? { sign: "-", color: theme.removed }
-      : { sign: "~", color: theme.changed }
-}
 
 function drawChange(row: RowArea, { changes }: AppState): void {
   const change = changes.items[row.index] ?? null

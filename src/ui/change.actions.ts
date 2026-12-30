@@ -1,6 +1,6 @@
 // The keys that change the queue from the interface.
 import { focusPanel, notify } from "./actions.ts"
-import { changesFromCursor } from "./changes.ts"
+import { changesFromCursor, countChanges } from "./changes.ts"
 import { confirm, select } from "./components/dialog.ts"
 import type { Action } from "./keymap/keymap.ts"
 import type { App } from "./panel.ts"
@@ -12,11 +12,6 @@ function repeat(count: number, step: () => boolean): number {
     done++
   }
   return done
-}
-
-/** Writes how many changes there are: `1 change`, `3 changes`. */
-export function countChanges(count: number): string {
-  return count === 1 ? "1 change" : `${count} changes`
 }
 
 async function discardAll(app: App): Promise<void> {
