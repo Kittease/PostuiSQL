@@ -90,6 +90,14 @@ describe("hintLine", () => {
     assert.equal(hintLine(keymap, "normal", inGrid, 80), "q record")
   })
 
+  test("a hint is only shown when it is of use", () => {
+    let failed = false
+    const keymap = keymapOf(["dismiss", { label: "dismiss", when: () => failed }, [global("x")]])
+    assert.equal(hintLine(keymap, "normal", {}, 80), "")
+    failed = true
+    assert.equal(hintLine(keymap, "normal", {}, 80), "x dismiss")
+  })
+
   test("only the keys of the mode are shown", () => {
     const keymap = keymapOf(
       ["quit", { label: "quit" }, [global("q")]],

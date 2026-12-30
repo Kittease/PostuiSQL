@@ -47,6 +47,8 @@ export interface Hint {
   panel?: string
   /** Whether it stays when there is no room for every hint. It is then the last one. */
   pinned?: boolean
+  /** Whether it is of use now. Unset, it always is. */
+  when?: () => boolean
 }
 
 /** Something the user can do with keys. */

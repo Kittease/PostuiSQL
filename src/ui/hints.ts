@@ -23,6 +23,9 @@ function hintsOf(keymap: Keymap, mode: Mode, focus: Focus): HintText[] {
     if (hint.panel !== undefined && hint.panel !== focus.panel) {
       continue
     }
+    if (hint.when !== undefined && !hint.when()) {
+      continue
+    }
     const { label, pinned = false } = hint
     const keys = displayKeys(chords)
     const at = hints.findIndex((other) => other.label === label)
