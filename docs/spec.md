@@ -121,7 +121,7 @@ null_text = "NULL"
 # grid.copy = ["y", "ctrl+c"]
 
 [editor]
-# command = "code --wait"  # user scope only; without it, $VISUAL then $EDITOR
+# command = "code --wait"  # user scope only; without it, $VISUAL, $EDITOR, then vi
 
 [grid]
 window_size = 200          # rows read at a time
@@ -309,6 +309,8 @@ Rules that keep parallel work from colliding:
 - An effect asks the user with `confirm`, `prompt`, `select` and `form` (`src/ui/components/dialog.ts`), which give a promise of the answer: null, or false for `confirm`, when the user cancels. One dialog is shown at a time, the next ones wait. It takes every key, and leaves the focus and the mode of the panels as they were, except that it ends a search being typed. `select` shows a list like any other. In a `danger` confirmation, `Enter` says no unless the user moves to the other button.
 - `notify` queues the messages of the status line. Each one is shown for a few seconds. An error goes first and stays until `Esc` dismisses it.
 - Work that can take long runs inside `busy` (`src/ui/busy.ts`): the hint line shows it with the time it takes, and `Ctrl+c` aborts its `AbortSignal`. `Ctrl+c` never leaves the interface.
+- Another program that needs the terminal runs inside `app.lendTerminal()`: the interface gives the terminal back, waits, then takes it again and draws everything. `src/ui/terminal.ts` is the only module that starts the app of `tui`. It uses the streams of `standard-streams.ts`, not `process.stdout` itself: the native build copies that object when it is passed on, and the copy never sees the terminal change size.
+- `Ctrl+e` gives the text of the SQL panel to `Services.externalEditor`, in a temporary `.sql` file that only the user can read and that is removed afterwards. The command goes through the shell, so it can have arguments. What comes back is one undo step. When the editor fails (`:cq` in vim), the text stays as it was. An editor with a window of its own has to be told to wait, as `code --wait`.
 - Components draw with theme tokens, never literal colours. `src/ui/theme.ts` is the only module that names colours, and a test enforces it.
 - There are three built-in themes: `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
 - Text that would have the colour of its background, such as `muted` on `selection` in `terminal`, is drawn as plain text by `put`.
