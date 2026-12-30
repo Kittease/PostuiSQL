@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { describe, test } from "node:test"
 import {
   configLocations,
+  expandHome,
   findRepositoryDirectory,
   type PathEnvironment,
   systemEnvironment,
@@ -48,6 +49,21 @@ describe("user directory", () => {
       assert.equal(userDirectory({ ...linux("/"), env: { HOME } }), "/fallback/.postuisql")
     }
     assert.equal(userDirectory({ ...windows("C:\\"), env: {} }), "C:\\fallback\\.postuisql")
+  })
+})
+
+describe("a path that starts with ~", () => {
+  test("starts from the home directory", () => {
+    const expand = (path: string) => expandHome(linux("/"), path)
+    assert.equal(expand("~"), "/home/ada")
+    assert.equal(expand("~/a b/c.sql"), "/home/ada/a b/c.sql")
+    assert.equal(expandHome(windows("C:\\"), "~\\out/a.csv"), "C:\\Users\\Ada\\out\\a.csv")
+  })
+
+  test("is not expanded when ~ is a part of a name", () => {
+    for (const path of ["~ada/x", "~\\x", "/tmp/~/x", "./~", "a~", ""]) {
+      assert.equal(expandHome(linux("/"), path), path)
+    }
   })
 })
 

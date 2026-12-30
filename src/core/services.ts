@@ -194,17 +194,20 @@ export interface WriteOptions {
   readonly private?: boolean
 }
 
-/** Files chosen by the user, and the state of the app. Paths are absolute. */
+/**
+ * Files chosen by the user, and the state of the app. Paths are absolute, or start from the home
+ * directory with `~`. A call that fails rejects with a sentence that names the file.
+ */
 export interface FileService {
-  /** Null when the file does not exist. */
+  /** Null when the file does not exist. Rejects when it is not UTF-8 text. */
   readText(path: string): Promise<string | null>
   /** Replaces the file in one step and creates the folders it needs. */
   writeText(path: string, text: string, options?: WriteOptions): Promise<void>
   /** Adds to the end of the file, creating it and its folders when needed. */
   appendText(path: string, text: string, options?: WriteOptions): Promise<void>
-  /** Sorted by name. Empty when the folder does not exist. */
+  /** Sorted by name, hidden files included. Empty when the folder does not exist. */
   list(path: string): Promise<readonly FileEntry[]>
-  /** Does nothing when the file does not exist. */
+  /** Does nothing when the file does not exist. Rejects for a folder. */
   remove(path: string): Promise<void>
 }
 

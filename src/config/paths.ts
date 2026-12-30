@@ -88,6 +88,17 @@ function pathOf(environment: PathEnvironment): PathRules {
   return environment.platform === "win32" ? windowsRules : posixRules
 }
 
+/** Returns a path that the user gave, with the home directory in place of a `~` at its start. */
+export function expandHome(environment: PathEnvironment, path: string): string {
+  const rest = path.slice(1)
+  const separated =
+    rest.startsWith("/") || (environment.platform === "win32" && rest.startsWith("\\"))
+  if (!path.startsWith("~") || !(rest === "" || separated)) {
+    return path
+  }
+  return pathOf(environment).join(homeDirectory(environment), rest)
+}
+
 /** Returns the configuration directory of the user, whether or not it exists. */
 export function userDirectory(environment: PathEnvironment): string {
   return pathOf(environment).join(homeDirectory(environment), configDirectoryName)

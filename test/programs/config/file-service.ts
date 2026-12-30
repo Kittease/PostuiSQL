@@ -1,0 +1,42 @@
+// Writes, reads, lists and deletes files as the interface does, in the home directory of the run.
+import { createFileService } from "../../../src/config/file-service.ts"
+import { systemEnvironment } from "../../../src/config/paths.ts"
+
+/** What it must print, whatever else it does. */
+export const expected: readonly string[] = [
+  'read "Zoë\\t🐘\\r\\nmore"',
+  "list folder directory, out.csv file",
+  "missing null 0",
+  "Could not save",
+  "folder kept",
+]
+
+export async function run(): Promise<void> {
+  const files = createFileService(systemEnvironment())
+  await files.writeText("~/out/out.csv", "a longer text than the next one")
+  await files.writeText("~/out/out.csv", "Zoë\t🐘\r\n")
+  await files.appendText("~/out/out.csv", "more")
+  await files.appendText("~/out/folder/history", "one\n", { private: true })
+  await files.writeText("~/out/folder/session", "two", { private: true })
+  console.log("read", JSON.stringify(await files.readText("~/out/out.csv")))
+  const entries = await files.list("~/out")
+  console.log("list", entries.map(({ name, kind }) => `${name} ${kind}`).join(", "))
+
+  const missing = "~/nowhere/file"
+  console.log("missing", await files.readText(missing), (await files.list("~/nowhere")).length)
+  await files.remove(missing)
+
+  await files.remove("~/out/out.csv")
+  try {
+    await files.appendText("~/out/folder", "x")
+  } catch (error) {
+    console.log(error instanceof Error && error.message)
+  }
+  try {
+    await files.remove("~/out/folder")
+  } catch {
+    // The reason is worded differently by Node and by the native build.
+    console.log("folder kept")
+  }
+  console.log((await files.list("~/out/folder")).map(({ name }) => name).join())
+}
