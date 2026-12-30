@@ -24,12 +24,20 @@ function report(state: AppState, message: string, level: Notification["level"]):
   state.copy.message = state.notifications.find((one) => one.message === message)?.id ?? null
 }
 
-/** Whether the cursor is on the row the user means. While the rows are counted, it is not yet. */
+/**
+ * Whether there is something to copy where the cursor is. While the rows are counted, it is not yet on
+ * the row the user means, and the server knows nothing of a new row.
+ */
 function isReady({ state }: App, grid: Grid): boolean {
   if (grid.isCounting) {
     report(state, "Wait until the rows are counted.", "warning")
+    return false
   }
-  return !grid.isCounting
+  if (grid.newRow !== null && grid.selectedCount === 0) {
+    report(state, "This row is new: it can be copied once it is applied.", "warning")
+    return false
+  }
+  return true
 }
 
 /**
@@ -116,7 +124,20 @@ export function copyRows(app: App, format: RowFormat, count = 1): void {
   const isLast = startCopy(state)
   const shown = [...grid.shownColumns]
   const { fields, hiddenCount } = grid
-  app.run(async () => {
+  const { copy } = state
+  let tell: (kept: boolean) => void = () => {}
+  const reading = new Promise<boolean>((resolve) => {
+    tell = resolve
+  })
+  copy.reading = reading
+  // The first answer counts: what comes after the rows were kept changes nothing.
+  const endReading = (kept: boolean) => {
+    if (isLast()) {
+      copy.reading = null
+    }
+    tell(kept)
+  }
+  const copyThem = async () => {
     // Before anything else waits: the cursor and the selection can change meanwhile.
     const isSelection = grid.selectedCount > 0
     const found = await busy(app, { label: "Reading the rows to copy" }, (signal) =>
@@ -138,7 +159,8 @@ export function copyRows(app: App, format: RowFormat, count = 1): void {
       return
     }
     const rows = found.map(({ row }) => row)
-    state.copy.rows = { fields, rows, sources }
+    copy.rows = { fields, rows, sources }
+    endReading(true)
     const text = writeAll(
       writer,
       rows.map((row) => shown.map((index) => row[index] ?? null)),
@@ -161,6 +183,13 @@ export function copyRows(app: App, format: RowFormat, count = 1): void {
     const as = format === "tsv" ? "" : ` as ${format.toUpperCase()}`
     const without = hiddenCount === 0 ? "" : `, without ${plural(hiddenCount, "hidden column")}`
     report(state, `Copied ${plural(rows.length, "row")}${as}${without}.`, "success")
+  }
+  app.run(async () => {
+    try {
+      await copyThem()
+    } finally {
+      endReading(false)
+    }
   })
 }
 

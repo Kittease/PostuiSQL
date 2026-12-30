@@ -26,6 +26,11 @@ export interface CopyPress {
 export interface CopyState {
   /** The rows copied last, to paste them as new rows. Copying one value leaves them. */
   rows: CopiedRows | null
+  /**
+   * The rows being read to be copied: whether they are now in `rows`. Null when none are, and `rows` can
+   * be used at once.
+   */
+  reading: Promise<boolean> | null
   /** Null once a second press was taken. */
   press: CopyPress | null
   /** How many copies were started: one that is not the last gives way. */
@@ -36,5 +41,5 @@ export interface CopyState {
 
 /** Nothing was copied. */
 export function createCopyState(): CopyState {
-  return { rows: null, press: null, started: 0, message: null }
+  return { rows: null, reading: null, press: null, started: 0, message: null }
 }

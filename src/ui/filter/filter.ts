@@ -207,6 +207,10 @@ export function filterByValue(app: App): void {
   if (grid === null || field === null || readyConnection(state) === null) {
     return
   }
+  if (grid.newRow !== null) {
+    notify(state, "The table does not have this new row yet: filter by the value of another one.")
+    return
+  }
   if (grid.rowCount === 0) {
     notify(state, "There is no value to filter by.")
     return

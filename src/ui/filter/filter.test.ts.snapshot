@@ -48,7 +48,7 @@ exports[`f on a value, then s twice on a column, at 160x50 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────── row 1 of 23 · total numeric · 0 ms ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
- i edit · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+ i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`f on a value, then s twice on a column, at 80x24 1`] = `
@@ -75,5 +75,5 @@ exports[`f on a value, then s twice on a column, at 80x24 1`] = `
 │ No queries yet         ││   ◻  1019            13 →  paid     276.76  EUR    │
 ╰────────────────────────╯╰─────────────── row 1 of 23 · total numeric · 0 ms ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
- i edit · Space select · / find · f filter · K whole value · [ ] tabs · ? help
+ i edit · o new · dd delete · Space select · / find · f filter · ? help
 `;
