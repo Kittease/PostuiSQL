@@ -25,7 +25,11 @@ export type SecretStoreOptions = {
 
 const defaultRunner: ToolRunner = (command, args, input) => runTool(command, args, input)
 
-function openKeychain(platform: string, run: ToolRunner, systemRoot: string): Keychain | null {
+function openKeychain(
+  platform: string,
+  run: ToolRunner,
+  systemRoot: string | undefined,
+): Keychain | null {
   switch (platform) {
     case "darwin":
       return macKeychain(run)
@@ -58,8 +62,7 @@ export function createSecretStore(options: SecretStoreOptions): SecretService {
   const platform = options.platform ?? process.platform
   const service = options.service ?? "PostuiSQL"
   const env = options.env ?? process.env
-  const systemRoot = env.SystemRoot ?? "C:\\Windows"
-  const keychain = openKeychain(platform, options.run ?? defaultRunner, systemRoot)
+  const keychain = openKeychain(platform, options.run ?? defaultRunner, env.SystemRoot)
 
   function opened(): Keychain {
     if (keychain === null) {

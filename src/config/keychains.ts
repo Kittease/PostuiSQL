@@ -2,6 +2,7 @@
 //
 // A secret only ever travels on standard input and output: process arguments are visible to
 // every user of the machine. Output is never copied into an error, as it can hold the secret.
+import { powershell } from "./powershell.ts"
 import { ToolError, type ToolResult, type ToolRunner } from "./run-tool.ts"
 
 /** Why a keychain operation failed: nothing usable answered, or the value cannot be stored. */
@@ -198,7 +199,6 @@ const windowsSecretLimit = 1280
  * Input: action, target, account and secret, one per line, in base64 of UTF-8 so that the
  * console encoding does not matter. `get` answers in base64 too.
  * Target names ignore case, hence the comparison with the account kept in the entry.
- * Windows PowerShell compiles C# 5: no newer syntax here.
  */
 export const windowsScript = `$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -284,10 +284,8 @@ exit [PostuiSqlCredentials]::Run()
 `
 
 /** The Windows Credential Manager, through Windows PowerShell. */
-export function windowsKeychain(run: ToolRunner, systemRoot: string): Keychain {
-  const powershell = `${systemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
-  const encoded = Buffer.from(windowsScript, "utf16le").toString("base64")
-  const args = ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
+export function windowsKeychain(run: ToolRunner, systemRoot: string | undefined): Keychain {
+  const { command, args } = powershell(windowsScript, systemRoot)
 
   /** Returns what the script printed, or null when there is no such entry. */
   async function call(
@@ -299,7 +297,7 @@ export function windowsKeychain(run: ToolRunner, systemRoot: string): Keychain {
     const lines = [action, `${service}:${account}`, account, secret]
     const input = lines.map((line) => `${Buffer.from(line, "utf8").toString("base64")}\n`).join("")
     const missing = "Windows PowerShell could not be started."
-    const { status, stdout } = await runOrExplain(run, powershell, args, input, missing)
+    const { status, stdout } = await runOrExplain(run, command, args, input, missing)
     if (status === windowsNotFound) {
       return null
     }
