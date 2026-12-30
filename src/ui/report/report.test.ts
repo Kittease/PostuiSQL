@@ -741,3 +741,29 @@ describe("the rows that a report hides", () => {
     assert.deepEqual(messages(ui), [])
   })
 })
+
+for (const [columns, rows] of [
+  [80, 24],
+  [160, 50],
+] as const) {
+  test(`the wheel scrolls the blocks at ${columns}x${rows}, and a click gives the focus`, async () => {
+    const blocks = Array.from({ length: 20 }, (_, index) =>
+      tile("select 1 as n", index + 1, `Block ${index + 1}`),
+    )
+    const ui = await openWith(reportOf(blocks), { columns, rows })
+    ui.press("g", "1")
+    const x = columns - 10
+    for (let turn = 0; turn < blocks.length; turn++) {
+      ui.terminal.wheel(x, 5, "down")
+    }
+    assert.match(ui.screen(), /Block 20/)
+    assert.doesNotMatch(ui.screen(), /Block 1 /)
+    assert.equal(ui.app.state.focus, "profiles")
+    for (let turn = 0; turn < blocks.length; turn++) {
+      ui.terminal.wheel(x, 5, "up")
+    }
+    assert.match(ui.screen(), /Block 1 /)
+    ui.terminal.click(x, 5)
+    assert.equal(ui.app.state.focus, "results")
+  })
+}

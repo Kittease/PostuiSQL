@@ -1,4 +1,6 @@
+import { showTab } from "../actions.ts"
 import type { Panel, TabStrip } from "../panel.ts"
+import { reportMouse } from "../report/move.ts"
 import { dashboardFooter, drawDashboard, reportComponent } from "../report/view.ts"
 import type { AppState } from "../state.ts"
 import { activeTab, availableTabs } from "../tabs/index.ts"
@@ -27,6 +29,12 @@ export const resultsPanel: Panel = {
   name: "Results",
   title: ({ report }) => (report.opened === null ? "Results" : `Report · ${report.opened.title}`),
   tabs,
+  openTab: (state, index) => {
+    const tab = availableTabs(state).at(index)
+    if (tab !== undefined) {
+      showTab(state, tab.id)
+    }
+  },
   footer: (state) => {
     const { opened } = state.report
     return opened === null ? (activeTab(state).footer?.(state) ?? "") : dashboardFooter(opened)
@@ -36,6 +44,8 @@ export const resultsPanel: Panel = {
   mode: (state) => (state.report.opened === null ? (activeTab(state).mode?.(state) ?? null) : null),
   list: (state) => (state.report.opened === null ? (activeTab(state).list?.(state) ?? null) : null),
   openItem: (app, item) => activeTab(app.state).openItem?.(app, item),
+  mouse: (state) =>
+    state.report.opened === null ? (activeTab(state).mouse?.(state) ?? null) : reportMouse,
   draw: (area) => {
     const { opened } = area.state.report
     if (opened === null) {

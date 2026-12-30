@@ -439,6 +439,20 @@ export class Vim {
   }
 
   /**
+   * Moves the cursor in any mode without a key, as the mouse does. What is selected follows it. In
+   * insert mode, what is typed after it is another undo step.
+   */
+  goTo(position: Position): void {
+    if (this.#mode !== "insert") {
+      this.moveTo(position)
+      return
+    }
+    this.buffer.endGroup()
+    this.moveTo(position)
+    this.buffer.beginGroup()
+  }
+
+  /**
    * Enters insert mode at `position`, or at the cursor. Undo brings the cursor back to where it
    * was before.
    */

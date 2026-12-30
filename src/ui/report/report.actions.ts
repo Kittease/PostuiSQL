@@ -2,22 +2,10 @@
 import type { Direction } from "../actions.ts"
 import type { Action, Hint, Invocation } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
-import { blockBeside, linesOf } from "./layout.ts"
+import { moveBlock } from "./move.ts"
 import { closeReport, type OpenedReport } from "./report.state.ts"
 import { openBlock, refreshReport } from "./report.ts"
 import { reportComponent } from "./view.ts"
-
-/** Moves to the block on that side, as many times as the count. */
-function moveBlock(opened: OpenedReport, direction: Direction, count: number): void {
-  const lines = linesOf(opened.written(), opened.columns)
-  for (let step = 0; step < count; step++) {
-    const next = blockBeside(lines, opened.focused, direction)
-    if (next === opened.focused) {
-      return
-    }
-    opened.focused = next
-  }
-}
 
 /** The actions of a report. */
 export function reportActions(app: App): readonly Action[] {

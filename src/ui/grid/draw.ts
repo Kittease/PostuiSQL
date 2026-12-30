@@ -10,10 +10,10 @@ import { type GridColumn, keyMarker, type PlacedColumn, sortMarker } from "./col
 import type { Grid, RowGutter } from "./grid.ts"
 
 /** The columns on the left of the cells: a mark, a space, a box, a space. */
-const gutterColumns = 4
+export const gutterColumns = 4
 
 /** The place of the box in the gutter. */
-const boxColumn = 2
+export const boxColumn = 2
 
 /** Stands for a value that is not loaded yet. */
 function placeholder(theme: Theme): CellLook {

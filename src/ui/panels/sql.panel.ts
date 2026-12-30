@@ -3,6 +3,7 @@ import { visible } from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import { followEditorKey, takeCompletionKey } from "../editor/completion.ts"
 import { isModified } from "../editor/editor.ts"
+import { editorMouse } from "../editor/mouse.ts"
 import { drawEditor } from "../editor/view.ts"
 import type { App, Panel, PanelArea, PanelInput } from "../panel.ts"
 import type { AppState, OpenObject } from "../state.ts"
@@ -61,6 +62,7 @@ export const sqlPanel: Panel = {
   name: "SQL",
   title,
   component: () => "editor",
+  mouse: () => editorMouse,
   input,
   contentRows: ({ editor }) => editor.vim.buffer.lines.length,
   draw,

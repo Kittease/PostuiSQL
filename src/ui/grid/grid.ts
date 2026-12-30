@@ -8,6 +8,7 @@ import type { Theme } from "../theme.ts"
 import { type CellLook, type CellRenderer, cellRenderer, cellWidth, defaultLook } from "./cells.ts"
 import { ColumnChoices, columnKeys, maxChosenWidth, minChosenWidth } from "./choices.ts"
 import {
+  columnGap,
   fitColumns,
   type GridColumn,
   headerWidth,
@@ -154,6 +155,8 @@ export class Grid {
   private seeking = false
   /** The height of the rows when they were last drawn, for the moves by a page. */
   private page = 1
+  /** The columns on the screen when they were last drawn. */
+  private placed: readonly PlacedColumn[] = []
   /** The width of the columns when they were last drawn: none is wider. */
   private room = maxChosenWidth
   /** Set by `drawGrid`: null until it was drawn, or when there was no room for the cell. */
@@ -358,6 +361,35 @@ export class Grid {
     this.top = Math.max(0, this.top + distance)
   }
 
+  /**
+   * Moves the rows in view by a number of rows, down or up, and not past the ends. The cursor only
+   * moves to stay in view.
+   */
+  scrollRows(distance: number): void {
+    const { count } = this.rows
+    const lowest = count === null ? Number.POSITIVE_INFINITY : Math.max(0, count - this.page)
+    const top = Math.max(0, Math.min(this.top + distance, lowest))
+    this.goToRow(Math.max(top, Math.min(this.row, top + this.page - 1)))
+    this.top = top
+  }
+
+  /** The row that was last drawn on a line below the header, counted from 0, or null. */
+  rowOnLine(line: number): number | null {
+    const index = this.top + line
+    const { count } = this.rows
+    const isDrawn = line >= 0 && line < this.page && (count === null || index < count)
+    return isDrawn ? index : null
+  }
+
+  /**
+   * The column that was last drawn at a place, counted from the left of the columns, or null. The
+   * space after a column belongs to it.
+   */
+  columnAt(x: number): number | null {
+    const place = this.placed.find((one) => x >= one.x && x < one.x + one.width + columnGap)
+    return place?.index ?? null
+  }
+
   /** Moves the cursor to a column, or to the nearest one that is not hidden. */
   goToColumn(index: number): void {
     const after = this.shown.find((one) => one >= index)
@@ -497,6 +529,19 @@ export class Grid {
     }
     this.anchor = null
     return null
+  }
+
+  /**
+   * Moves the cursor to a row, then does what `toggleSelected` does there: a range that is being
+   * selected ends on that row. The cursor stays on it.
+   *
+   * @returns why nothing was done, as a sentence for the user, or null.
+   */
+  toggleRow(index: number): string | null {
+    this.goToRow(index)
+    const refusal = this.toggleSelected()
+    this.goToRow(index)
+    return refusal
   }
 
   /**
@@ -697,6 +742,7 @@ export class Grid {
         visibleColumns.push({ place, column, cells, changed })
       }
     }
+    this.placed = visibleColumns.map(({ place }) => place)
     this.left = visibleColumns[0]?.place.index ?? 0
     return { rows: visibleRows, columns: visibleColumns }
   }

@@ -159,39 +159,80 @@ function visibleTabs(widths: readonly number[], active: number, room: number) {
   return { start, end }
 }
 
-function drawTabs(area: Area, { titles, active }: TabStrip, focused: boolean): void {
-  const { theme, rect } = area
+/** A tab in the border of a panel, or the mark of those that are missing on that side. */
+interface PlacedTab {
+  /** The tab that a click shows. For a mark, the nearest one that is missing. */
+  readonly index: number
+  readonly label: string
+  /** From the left of the panel. */
+  readonly x: number
+}
+
+/** Places the tabs that fit in the border of a panel of that many columns. */
+function placeTabs({ titles, active }: TabStrip, columns: number): PlacedTab[] {
   const labels = titles.map((title) => ` ${title} `)
-  const room = rect.columns - titleColumn - borderEnd
+  const room = columns - titleColumn - borderEnd
   const { start, end } = visibleTabs(labels.map(widthOf), active, room)
-  let column = titleColumn
+  const placed: PlacedTab[] = []
+  let x = titleColumn
+  const place = (index: number, label: string) => {
+    placed.push({ index, label, x })
+    x += widthOf(label)
+  }
   if (start > 0) {
-    column = put(area, column, 0, " …", { fg: theme.muted })
+    place(start - 1, " …")
   }
   for (const [index, label] of labels.entries()) {
-    if (index < start || index >= end) {
-      continue
+    if (index >= start && index < end) {
+      place(index, label)
     }
-    column = put(
+  }
+  if (end < labels.length) {
+    place(end, "… ")
+  }
+  return placed
+}
+
+function drawTabs(area: Area, tabs: TabStrip, focused: boolean): void {
+  const { theme, rect } = area
+  for (const { index, label, x } of placeTabs(tabs, rect.columns)) {
+    put(
       area,
-      column,
+      x,
       0,
       label,
-      index === active
+      index === tabs.active
         ? { fg: theme.onAccent, bg: focused ? theme.focus : theme.muted, bold: true }
         : { fg: theme.muted },
     )
   }
-  if (end < labels.length) {
-    put(area, column, 0, "… ", { fg: theme.muted })
-  }
+}
+
+/** The index of the tab in a column of a panel, counted from the left of its border, or null. */
+export function tabAt(tabs: TabStrip, columns: number, column: number): number | null {
+  const tab = placeTabs(tabs, columns).find(
+    ({ label, x }) => column >= x && column < x + widthOf(label),
+  )
+  return tab?.index ?? null
+}
+
+/** The panel that is drawn over a cell of the screen, border included. */
+export function panelAt({ panels }: Layout, x: number, y: number): PlacedPanel | undefined {
+  return panels.find(
+    ({ rect }) => x >= rect.x && x < rect.x + rect.columns && y >= rect.y && y < rect.y + rect.rows,
+  )
+}
+
+/** The place for the content of a panel: inside its border, one column away from it. */
+export function contentOf({ x, y, columns, rows }: Rect): Rect {
+  return { x: x + 2, y: y + 1, columns: columns - 4, rows: rows - border }
 }
 
 /** Draws the border of a panel and returns the place left for its content. */
 export function drawPanelFrame(area: Area, panel: PanelFrame): Rect {
   const { frame, theme, rect } = area
   const { focused } = panel
-  const inner = drawBox(frame.cells, rect, {
+  drawBox(frame.cells, rect, {
     border: "rounded",
     style: frame.styles.style({
       bg: theme.background,
@@ -213,5 +254,5 @@ export function drawPanelFrame(area: Area, panel: PanelFrame): Rect {
     const column = rect.columns - borderEnd - widthOf(footer)
     put(area, column, rect.rows - 1, footer, { fg: theme.muted })
   }
-  return { x: inner.x + 1, y: inner.y, columns: inner.columns - 2, rows: inner.rows }
+  return contentOf(rect)
 }

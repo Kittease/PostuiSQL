@@ -24,8 +24,9 @@ import { hintLine } from "./hints.ts"
 import { type Context, createKeymap } from "./keymap/keymap.ts"
 import { typedText } from "./keymap/keys.ts"
 import { applyKeyOverrides } from "./keymap/remap.ts"
-import { drawPanelFrame, drawTooSmall, layoutOf } from "./layout.ts"
+import { drawPanelFrame, drawTooSmall, type Layout, layoutOf } from "./layout.ts"
 import { endSearch, typeSearch } from "./list.actions.ts"
+import { createPointer } from "./mouse.ts"
 import { createNotificationTimer } from "./notifications.ts"
 import type { ActionSet, App, CommandSet, Feature, PanelArea, PanelInput } from "./panel.ts"
 import { panels } from "./panels/index.ts"
@@ -35,7 +36,6 @@ import { drawHints, drawPrompt, drawStatus } from "./status.ts"
 import { openTerminal, type TerminalAppOptions } from "./terminal.ts"
 import { componentTheme } from "./theme.ts"
 import { themeOf } from "./theme-settings.ts"
-import { arrowsOfWheel } from "./wheel.ts"
 
 /** What the app needs from the terminal, or from the screen of a test. */
 export interface Host {
@@ -103,13 +103,13 @@ function promptOf({ state, commands }: App, features: readonly Feature[]): Promp
   }
 }
 
-/** Draws the whole screen from the state. */
+/** Draws the whole screen from the state. Returns where it is, or null when it is too small. */
 function drawApp(
   frame: Frame,
   app: App,
   features: readonly Feature[],
   onDialogKey: (key: Key) => boolean,
-): void {
+): Layout | null {
   const { state, keymap } = app
   const { theme } = state
   frame.cursor = null
@@ -126,7 +126,7 @@ function drawApp(
   })
   if (layout === null) {
     drawTooSmall(screen)
-    return
+    return null
   }
   for (const [index, panel] of panels.entries()) {
     const placed = layout.panels.find((candidate) => candidate.id === panel.id)
@@ -170,6 +170,7 @@ function drawApp(
     feature.draw?.(screen, app)
   }
   drawDialog(screen, state, onDialogKey)
+  return layout
 }
 
 /** The warning about the settings. It is short: the whole messages do not fit in the status line. */
@@ -207,6 +208,7 @@ export function createApp(
   )
   const guards: (() => boolean)[] = []
   let screen: Rect = { x: 0, y: 0, columns: 0, rows: 0 }
+  let layout: Layout | null = null
   const running = new Set<Promise<void>>()
   let host: Host | null = null
   let dialogOpened = () => {}
@@ -246,6 +248,7 @@ export function createApp(
 
   /** Gives a key to the component that has the focus, then to the keymap. */
   function takeKey(key: Key): boolean {
+    pointer.forget()
     const pending = pendingKeys(app, features)
     // The keymap finishes the sequences it has started, such as Ctrl+w then a direction.
     const input = keymap.pending() === "" ? inputOf(state, features) : undefined
@@ -312,7 +315,7 @@ export function createApp(
     },
     view: (frame) => {
       screen = frame.rect
-      drawApp(frame, app, features, takeKey)
+      layout = drawApp(frame, app, features, takeKey)
       notifications.follow()
       turnSpinner()
     },
@@ -322,14 +325,7 @@ export function createApp(
       if (state.dialogs.length > 0) {
         return false
       }
-      if (key.mouse === undefined) {
-        return takeKey(key)
-      }
-      let used = false
-      for (const arrow of arrowsOfWheel(key.mouse)) {
-        used = takeKey(arrow) || used
-      }
-      return used
+      return key.mouse === undefined ? takeKey(key) : pointer.take(key.mouse)
     },
     start: (connected) => {
       host = connected
@@ -358,6 +354,7 @@ export function createApp(
       }
     },
   }
+  const pointer = createPointer({ app, features, layout: () => layout, takeKey })
   for (const actions of sets) {
     for (const action of actions(app)) {
       keymap.register(guardEdits(state, action))
@@ -388,24 +385,31 @@ export interface UiOptions {
   open?: (app: App) => Promise<void>
 }
 
+/** What the app asks of a terminal. */
+export function terminalOptions(
+  { view, keys, state }: AppShell,
+  input: TerminalAppOptions["input"],
+  output: TerminalAppOptions["output"],
+  color: boolean,
+): TerminalAppOptions {
+  // Clicks and the wheel are enough: a terminal that also sends each move would wake the app for
+  // nothing. `drawApp` follows the setting when `:set` changes it.
+  const mouse: TerminalAppOptions["mouse"] = state.settings.ui.mouse ? { motion: false } : false
+  return color
+    ? { view, keys, input, output, mouse }
+    : { view, keys, input, output, mouse, colors: "none" }
+}
+
 /** Runs the interface in the terminal, and resolves when the user leaves it. */
 export async function runUi(services: Services, options: UiOptions): Promise<void> {
   const { color, theme, note, open } = options
   // Before the first frame, so that no key does anything else than what the user chose.
   const app = createApp(services, theme, await services.config.settings())
-  const { view, keys } = app
   for (const problem of app.problems) {
     await note(problem.message)
   }
-  const input = new StandardInput()
-  const output = new StandardOutput()
-  // Clicks and the wheel are enough: a terminal that also sends each move would wake the app for
-  // nothing. `drawApp` follows the setting when `:set` changes it.
-  const mouse: TerminalAppOptions["mouse"] = app.state.settings.ui.mouse ? { motion: false } : false
   const terminal = openTerminal(
-    color
-      ? { view, keys, input, output, mouse }
-      : { view, keys, input, output, mouse, colors: "none" },
+    terminalOptions(app, new StandardInput(), new StandardOutput(), color),
   )
   app.start(terminal)
   if (open !== undefined) {

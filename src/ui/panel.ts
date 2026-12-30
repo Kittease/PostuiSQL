@@ -1,4 +1,4 @@
-import type { Key, Rect } from "tui"
+import type { Key, KeyName, Rect } from "tui"
 import type { Services } from "../core/index.ts"
 import type { Command, Commands } from "./command-line/registry.ts"
 import type { Dialog } from "./components/dialog.ts"
@@ -68,6 +68,11 @@ export interface Feature {
   stop?: (app: App) => void
   /** Draws over the panels, each time the screen is drawn. */
   draw?: (screen: Area, app: App) => void
+  /**
+   * Takes a click before the panels, while it shows something over them that leaves them the keys.
+   * Returns whether it did. What takes all the keys needs none: the panels get no click then.
+   */
+  click?: (app: App) => boolean
   /** What takes the keys in place of the focused panel, or null when the feature does not. */
   focus?: (state: AppState) => Focus | null
   /** The mode its keys are read in, while it takes them. Without it, that of the app. */
@@ -84,6 +89,28 @@ export interface PanelArea extends Area {
   readonly state: AppState
   /** Whether the panel has the focus. */
   readonly focused: boolean
+}
+
+/** A place in the content of a panel, counted from its top left, and the size of that content. */
+export interface PointedCell {
+  readonly column: number
+  readonly row: number
+  readonly columns: number
+  readonly rows: number
+}
+
+/** What the mouse does on the content of a panel or of a tab. Lists need none: the shell does it. */
+export interface PanelMouse {
+  /**
+   * Takes a click, once the panel has the focus. Returns the key that a double click stands for, or
+   * null when a second click is only another click.
+   */
+  readonly click: (app: App, at: PointedCell) => KeyName | null
+  /**
+   * Scrolls the content by a number of rows, up when it is negative, whichever panel has the focus.
+   * `rows` is the height of the content.
+   */
+  readonly scroll: (app: App, distance: number, rows: number) => void
 }
 
 /** Tabs written in the top border of a panel. */
@@ -120,6 +147,8 @@ export interface Panel {
   title?: (state: AppState) => string
   /** Written in place of the title, unless null. */
   tabs?: (state: AppState) => TabStrip | null
+  /** Shows one of these tabs, by its index, when it is clicked. */
+  openTab?: (state: AppState, index: number) => void
   /** Written in the bottom border. */
   footer?: (state: AppState) => string
   /**
@@ -139,6 +168,8 @@ export interface Panel {
   mode?: (state: AppState) => Mode | null
   /** Opens an item of the list, when its keys are pressed. */
   openItem?: (app: App, item: ListItem) => void
+  /** What the mouse does on the content, unless it is a list, or null when it does nothing. */
+  mouse?: (state: AppState) => PanelMouse | null
   /** Set when the panel has a component that reads its keys itself. */
   input?: PanelInput
   /** How many rows the content would fill, for the panels whose height follows it. */
@@ -164,5 +195,7 @@ export interface ResultsTab {
   list?: (state: AppState) => ListState | null
   /** Opens an item of that list, as for a panel. */
   openItem?: (app: App, item: ListItem) => void
+  /** What the mouse does on the content, or null, as for a panel. */
+  mouse?: (state: AppState) => PanelMouse | null
   draw: (area: PanelArea) => void
 }

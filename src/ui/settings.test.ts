@@ -4,11 +4,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, type TestContext, test } from "node:test"
+import { fakeTerminal } from "../../test/helpers/fake-terminal.ts"
 import { openUiTest, type UiTest, type UiTestOptions } from "../../test/helpers/ui.ts"
 import { loadSettings, settingsFileName } from "../config/settings.ts"
 import { createFakeServices } from "../core/fakes/index.ts"
 import { settingDefinitions } from "../core/index.ts"
+import { notify } from "./actions.ts"
+import { terminalOptions } from "./app.ts"
 import { openSample } from "./demo.ts"
+import { openTerminal } from "./terminal.ts"
 import { formatColor, parseColor, themes } from "./theme.ts"
 import { tokenNames } from "./theme-settings.ts"
 
@@ -169,17 +173,36 @@ describe("the mouse", () => {
     assert.equal(ui.terminal.frame.mouse, false)
   })
 
-  test("the wheel still moves in the panel with the focus, and a click does nothing", async () => {
-    const ui = openUiTest()
+  for (const taken of [true, false]) {
+    const name = taken
+      ? "asked of the terminal"
+      : "not asked of the terminal when the settings say no"
+    test(`is ${name}`, async (t) => {
+      const { ui } = openWith(t, `[ui]\nmouse = ${taken}\n`)
+      const { input, output, take } = fakeTerminal()
+      const session = openTerminal(terminalOptions(ui.app, input, output, true))
+      ui.update((state) => notify(state, "Drawn again"))
+      session.redraw()
+      await new Promise((resolve) => setImmediate(resolve))
+      const written = take()
+      session.stop()
+      await session.done()
+      assert.ok(written.includes("\x1b[?1049h"))
+      // Clicks and the wheel, never the moves.
+      assert.equal(written.includes("\x1b[?1000h"), taken)
+      assert.doesNotMatch(written, /\?100[23]h/)
+    })
+  }
+
+  test("does nothing when it is off, whatever the terminal sends", async (t) => {
+    const { ui } = openWith(t, "[ui]\nmouse = false\n")
     await openRows(ui)
-    const grid = ui.app.state.grid
-    assert.ok(grid)
-    ui.terminal.wheel(40, 15, "down")
-    assert.equal(grid.row, 3)
-    ui.terminal.wheel(40, 15, "up")
-    assert.equal(grid.row, 0)
     const before = ui.screen()
-    ui.terminal.click(40, 15)
+    for (const y of [1, 5, 12, 15]) {
+      ui.terminal.click(40, y)
+      ui.terminal.click(5, y)
+      ui.terminal.wheel(40, y, "down")
+    }
     assert.equal(ui.screen(), before)
   })
 })
