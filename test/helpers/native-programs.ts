@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node
 import { basename, join } from "node:path"
 import { after, before, describe, test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { readJobs } from "../../scripts/limits.ts"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
 
@@ -64,7 +65,8 @@ export function compareNatively(
     .map((file) => basename(file, ".ts"))
     .sort()
 
-  describe(`${suite}, natively and with Node`, { concurrency: 4 }, () => {
+  const concurrency = Math.min(4, readJobs() ?? 4)
+  describe(`${suite}, natively and with Node`, { concurrency }, () => {
     // Below the repository, where scriptc finds tsconfig.json and the dependencies.
     let directory = ""
     let entry = ""

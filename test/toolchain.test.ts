@@ -15,11 +15,15 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { after, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { readJobs } from "../scripts/limits.ts"
 import { describeCrash, findSelfArrays, isRefused } from "../scripts/native-findings.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const biome = fileURLToPath(import.meta.resolve("@biomejs/biome/bin/biome"))
 const temporary: string[] = []
+
+/** Each test starts a program, and many of them scriptc. */
+const concurrency = readJobs() ?? true
 
 /** Writes files in a new temporary directory and returns its path. */
 function fixture(files: Record<string, string>): string {
@@ -57,7 +61,7 @@ after(() => {
   }
 })
 
-describe("typecheck", { concurrency: true }, () => {
+describe("typecheck", { concurrency }, () => {
   /** Runs the typecheck script of package.json on a copy of the project holding one source file. */
   function typecheck(source: string) {
     return node(project({ "src/a.ts": source }), ["--run", "typecheck"])
@@ -99,7 +103,7 @@ describe("typecheck", { concurrency: true }, () => {
   })
 })
 
-describe("lint", { concurrency: true }, () => {
+describe("lint", { concurrency }, () => {
   function lint(source: string) {
     const directory = fixture({ "a.ts": source })
     copyFileSync(join(root, "biome.json"), join(directory, "biome.json"))
@@ -234,7 +238,7 @@ describe("CI workflow", () => {
   }
 })
 
-describe("native check", { concurrency: true }, () => {
+describe("native check", { concurrency }, () => {
   const main = 'console.log("started")\n'
 
   function check(files: Record<string, string>) {
