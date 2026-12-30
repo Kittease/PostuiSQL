@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { join } from "node:path"
 import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { computedField, createFakeServices, type FakeServices } from "../../core/fakes/index.ts"
@@ -675,11 +676,11 @@ describe("choosing a report", () => {
   test("the mistakes of its files are shown, and not those of the others", async () => {
     const services = numberServices(reportOf([tile("select 1")]))
     const problem = (file: string, message: string) => ({ file, line: null, key: null, message })
-    const { repo } = services.config.directories
+    const reports = join(services.config.directories.repo ?? "", "reports")
     services.config.reports.problems = [
-      problem(`${repo}/reports/numbers.toml`, "Block 2 has both query and sql."),
-      problem(`${repo}/reports/other.toml`, "Another mistake."),
-      problem(`${repo}/reports/broken.toml`, "This is not TOML."),
+      problem(join(reports, "numbers.toml"), "Block 2 has both query and sql."),
+      problem(join(reports, "other.toml"), "Another mistake."),
+      problem(join(reports, "broken.toml"), "This is not TOML."),
     ]
     const ui = await openApp({ services })
     await command(ui, "report numbers")
