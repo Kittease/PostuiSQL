@@ -1,16 +1,25 @@
 import type { Key } from "tui"
+import { visible } from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import { followEditorKey, takeCompletionKey } from "../editor/completion.ts"
 import { isModified } from "../editor/editor.ts"
 import { drawEditor } from "../editor/view.ts"
 import type { App, Panel, PanelArea, PanelInput } from "../panel.ts"
-import type { AppState } from "../state.ts"
+import type { AppState, OpenObject } from "../state.ts"
 
 export const place = "main"
 export const order = 10
 
+function nameOf(open: OpenObject): string {
+  return open.kind === "table"
+    ? open.relation.name
+    : open.kind === "query"
+      ? open.title
+      : visible(open.name)
+}
+
 function title({ open, editor }: AppState): string {
-  const name = open === null ? "" : ` · ${open.kind === "table" ? open.relation.name : open.title}`
+  const name = open === null ? "" : ` · ${nameOf(open)}`
   return `SQL${name}${isModified(editor) ? " [+]" : ""}`
 }
 

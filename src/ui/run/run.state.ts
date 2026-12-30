@@ -2,6 +2,8 @@ import type { DataSource, Field, Notice } from "../../core/index.ts"
 
 /** What a statement gave. */
 export interface StatementResult {
+  /** Tells it apart from the result of any other run, even of the same statement. */
+  readonly id: number
   /** The statement as the user wrote it. */
   readonly sql: string
   /** Empty when it returns no rows. */

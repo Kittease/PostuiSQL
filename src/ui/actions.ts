@@ -95,7 +95,7 @@ export function showTab(state: AppState, id: TabId): void {
 
 /** The statement that shows the rows of what is open. */
 function statementOf(open: OpenObject): string {
-  if (open.kind === "query") {
+  if (open.kind !== "table") {
     return ""
   }
   const { schema, name } = open.relation

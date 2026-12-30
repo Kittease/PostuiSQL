@@ -11,7 +11,7 @@ function result(
   durationMs = 12,
   notices: readonly Notice[] = [],
 ): StatementResult {
-  return { sql: `${command} it`, fields: [], source: null, command, durationMs, notices }
+  return { id: 1, sql: `${command} it`, fields: [], source: null, command, durationMs, notices }
 }
 
 const failure: RunFailure = {

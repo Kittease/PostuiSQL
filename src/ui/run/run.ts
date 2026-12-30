@@ -331,11 +331,16 @@ function hasSameValues(sql: string, one: FormValues, other: FormValues): boolean
 
 /** Tells what is open from anything else that can be. */
 function bufferOf(open: OpenObject | null): string {
-  return open === null
-    ? ""
-    : open.kind === "table"
-      ? JSON.stringify([open.relation.schema, open.relation.name])
-      : open.title
+  if (open === null) {
+    return ""
+  }
+  if (open.kind === "query") {
+    return open.title
+  }
+  // With the kind: a schema can have the name of a scope.
+  return open.kind === "table"
+    ? JSON.stringify([open.kind, open.relation.schema, open.relation.name])
+    : JSON.stringify([open.kind, open.scope, open.name])
 }
 
 /** Whether the user asked to cancel a statement. */
@@ -363,13 +368,18 @@ function forgetOutcome(state: AppState): void {
   state.run.failure = null
 }
 
+/** How many results there have been, to number the next one. */
+let numbered = 0
+
 async function resultOf(sql: string, source: DataSource): Promise<StatementResult> {
   const { fields, command, lastDurationMs, notices } = source
   const hasRows = fields.length > 0
   if (!hasRows) {
     await source.close()
   }
+  numbered++
   return {
+    id: numbered,
     sql,
     fields,
     source: hasRows ? source : null,
@@ -380,9 +390,9 @@ async function resultOf(sql: string, source: DataSource): Promise<StatementResul
 }
 
 async function withoutRows(result: StatementResult): Promise<StatementResult> {
-  const { sql, fields, source, command, durationMs, notices } = result
+  const { id, sql, fields, source, command, durationMs, notices } = result
   await source?.close()
-  return { sql, fields, source: null, command, durationMs, notices }
+  return { id, sql, fields, source: null, command, durationMs, notices }
 }
 
 function failureOf(

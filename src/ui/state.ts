@@ -2,6 +2,7 @@ import {
   type ActiveProfile,
   defaultSettings,
   type RelationRef,
+  type Scope,
   type Settings,
 } from "../core/index.ts"
 import { mainPanels, sidebarPanels, type tabIds } from "../generated/ids.ts"
@@ -27,6 +28,8 @@ export type TabId = (typeof tabIds)[number]
 export type OpenObject =
   | { readonly kind: "table"; readonly relation: RelationRef }
   | { readonly kind: "query"; readonly title: string }
+  /** A saved query, by its scope and its name. */
+  | { readonly kind: "snippet"; readonly scope: Scope; readonly name: string }
 
 /** A message on the right of the status line. */
 export interface Notification {
