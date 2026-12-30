@@ -81,6 +81,11 @@ export interface Portal {
 export interface Connection {
   readonly target: ConnectionTarget
   readonly server: ServerInfo
+  /**
+   * What the user should know about the way it was opened, as sentences to show: the password was
+   * sent without encryption, for example. Usually empty.
+   */
+  readonly warnings: readonly string[]
   readonly transactionState: TransactionState
   /** True after `close`, or once the connection is known to have dropped. */
   readonly closed: boolean

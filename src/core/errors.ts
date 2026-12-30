@@ -67,11 +67,20 @@ export class PgError extends Error {
 }
 
 /**
- * Why there is no usable connection: the host did not answer (`unreachable`), it took too long
- * (`timeout`), encryption failed (`tls`), an open connection dropped (`lost`), or we closed it
- * ourselves (`closed`).
+ * Why there is no usable connection:
+ *
+ * - `unreachable`: the host did not answer.
+ * - `timeout`: it took too long.
+ * - `tls`: encryption failed, or the certificate of the server cannot be trusted.
+ * - `password-missing`: the server asks for a password and none was given. Ask the user for it.
+ * - `login`: the server asks for a login method we do not have, or could not prove that it knows
+ *   the password.
+ * - `protocol`: what answers does not follow the PostgreSQL protocol.
+ * - `lost`: an open connection dropped.
+ * - `closed`: we closed it ourselves.
  */
-export type ConnectionProblem = "unreachable" | "timeout" | "tls" | "lost" | "closed"
+export type ConnectionProblem =
+  "unreachable" | "timeout" | "tls" | "password-missing" | "login" | "protocol" | "lost" | "closed"
 
 /**
  * A connection that could not be opened or is gone. A login the server refuses is a `PgError`

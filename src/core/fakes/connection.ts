@@ -36,6 +36,8 @@ function refuse(code: string, message: string, position: number | null = null): 
 export class FakeConnection extends Gate implements Connection {
   readonly target: ConnectionTarget
   readonly server: ServerInfo = { version: "18.1", versionNumber: 180001, encrypted: false }
+  /** A test can add some before the app reads them. */
+  readonly warnings: string[] = []
   readonly database: FakeDatabase
   /** The text of every call that was sent, in order. */
   readonly statements: string[] = []
