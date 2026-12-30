@@ -1,5 +1,5 @@
-// Runs the integration tests of the connection and of the catalog again, compiled to native
-// executables.
+// Runs the integration tests of the connection, of the catalog and of editability again, compiled
+// to native executables.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
@@ -16,6 +16,7 @@ for (const file of [
   "src/pg/cancel.int.test.ts",
   "src/pg/portal.int.test.ts",
   "src/db/catalog.int.test.ts",
+  "src/db/editability.int.test.ts",
 ]) {
   test(`${file} passes as a native executable`, (t) => runNatively(t, join(...file.split("/"))))
 }
