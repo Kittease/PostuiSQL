@@ -24,6 +24,8 @@ function colorOf(theme: Theme, tone: Tone): Color {
       return theme.syntax.number
     case "word":
       return theme.syntax.keyword
+    case "function":
+      return theme.syntax.function
     case "faded":
       return theme.muted
     default:
@@ -50,13 +52,14 @@ export function drawDetail(area: Area, detail: Detail): void {
   drawPosition(outside, { first, rows, count })
 }
 
-/** Draws rows that are laid out, from the top of an area inside an overlay. */
-export function drawRows(area: Area, rows: readonly ValueRow[]): void {
+/** Draws rows that are laid out, from the top of an area: inside an overlay, or on `background`. */
+export function drawRows(area: Area, rows: readonly ValueRow[], background?: Color): void {
   const { theme } = area
+  const bg = background ?? theme.overlay
   for (const [line, { indent, spans }] of rows.entries()) {
     let column = indent
     for (const { text, tone } of spans) {
-      column = put(area, column, line, text, { fg: colorOf(theme, tone), bg: theme.overlay })
+      column = put(area, column, line, text, { fg: colorOf(theme, tone), bg })
     }
   }
 }

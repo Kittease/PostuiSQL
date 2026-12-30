@@ -3,7 +3,7 @@
 import { visible } from "../../core/index.ts"
 
 /** What a part of a value is, which decides its colour. */
-export type Tone = "plain" | "key" | "string" | "number" | "word" | "faded"
+export type Tone = "plain" | "key" | "string" | "number" | "word" | "function" | "faded"
 
 /** A part of a line in one colour. It has no control character. */
 export interface Span {
