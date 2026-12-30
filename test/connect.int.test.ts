@@ -23,12 +23,15 @@ process.env.PGPASSFILE = pgpass
 delete process.env.PGPASSWORD
 
 const { hostname, port } = new URL(db.url())
-const profile = (name: string, serverPort: number | string) =>
-  `[profiles.${name}]\nhost = "${hostname}"\nport = ${serverPort}\ndatabase = "${db.name}"\nuser = "readonly"\nread_only = true\n`
+const profile = (name: string, serverPort: number | string, user = "readonly") =>
+  `[profiles.${name}]\nhost = "${hostname}"\nport = ${serverPort}\ndatabase = "${db.name}"\nuser = "${user}"\nread_only = true\n`
 mkdirSync(join(directory, ".postuisql"))
 writeFileSync(
   join(directory, ".postuisql", "profiles.toml"),
-  profile("seed", port) + profile("down", await closedPort()),
+  // The role of the last one can write: only the profile prevents it.
+  profile("seed", port) +
+    profile("down", await closedPort()) +
+    profile("guarded", port, "postuisql"),
 )
 
 /** The real services, with an empty home directory. Docker needs the real one, so it is put back. */
@@ -148,4 +151,36 @@ test("connects with the password of the pgpass file, and leaves nothing open", a
   assert.match(ui.screen(), /● seed/)
   await ui.finish()
   await expectSessions(0)
+})
+
+test("a statement typed on a read-only profile cannot write, even as a role that can", async (t) => {
+  const { username, password } = new URL(db.url())
+  writeFileSync(pgpass, `${hostname}:${port}:${db.name}:${username}:${password}\n`, { mode: 0o600 })
+  const ui = await openInterface()
+  t.after(ui.finish)
+  await ui.press("G", "enter")
+  assert.match(ui.screen(), /● guarded +RO/)
+  const orders = db.psql("SELECT count(*) FROM orders")
+
+  await ui.press("g", "5", "i")
+  ui.terminal.type("DELETE FROM orders")
+  await ui.press("escape")
+  // What the key that runs a statement will do (TSQL-52).
+  const run = async (sql: string) => {
+    ui.app.run(async () => {
+      await ui.app.state.session.connection?.query(sql)
+    })
+    await ui.press()
+    const message = ui.app.state.notifications.at(0)?.message ?? ""
+    await ui.press("escape")
+    return message
+  }
+  const { text } = ui.app.state.editor.vim.buffer
+  assert.equal(text, "DELETE FROM orders")
+  assert.equal(
+    await run(text),
+    "This profile is read-only: cannot execute DELETE in a read-only transaction.",
+  )
+  assert.match(await run("SET transaction_read_only = off"), /is refused here.*can only read/)
+  assert.equal(db.psql("SELECT count(*) FROM orders"), orders)
 })
