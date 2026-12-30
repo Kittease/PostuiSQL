@@ -12,6 +12,12 @@ const root = fileURLToPath(new URL("..", import.meta.url))
 /** The line of a test that scriptc cannot compile. What follows it says why. */
 const excluded = /^\/\/ Not run natively: \S/m
 
+/**
+ * How long a build or a run can take. The longest run reads a million rows in pages, and was seen to
+ * take more than 2 minutes on a very busy machine.
+ */
+const limitMs = 300_000
+
 const files = globSync("src/{pg,db}/**/*.int.test.ts", { cwd: root }).sort()
 
 test("there are tests to run", () => assert.ok(files.length > 0))
@@ -27,9 +33,10 @@ function runNatively(t: TestContext, file: string): void {
   t.after(() => rmSync(directory, { recursive: true, force: true }))
   const executable = join(directory, "connection.exe")
   const run = (command: string, args: string[]) => {
-    const options = { cwd: root, encoding: "utf8", timeout: 120_000 } as const
+    const options = { cwd: root, encoding: "utf8", timeout: limitMs } as const
     const { status, stdout, stderr } = spawnSync(command, args, options)
-    return { status, output: stdout + stderr }
+    const stopped = status === null ? `\n${command} was stopped, after ${limitMs} ms at most.` : ""
+    return { status, output: stdout + stderr + stopped }
   }
   const build = run(process.execPath, ["scripts/build.ts", file, executable])
   assert.equal(build.status, 0, build.output)
