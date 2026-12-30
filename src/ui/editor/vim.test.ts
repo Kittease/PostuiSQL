@@ -499,4 +499,58 @@ describe("commands", () => {
     press(vim, "ge")
     assert.deepEqual(vim.buffer.cursor, at(1, 0))
   })
+
+  test("an editor follows the keys in force while it is open", () => {
+    let keys = "U"
+    const vim = editorAt("one", at(0, 0), {
+      bindings: () => [
+        { action: "editor.delete-character", context: "global", modes: ["normal"], chords: ["x"] },
+        { action: "editor.undo", context: "global", modes: ["normal"], chords: [keys] },
+        { action: "app.quit", context: "global", modes: ["normal"], chords: ["q"] },
+      ],
+    })
+    press(vim, "x")
+    assert.deepEqual(unhandledText(press(vim, "uq")), ["u", "q"])
+    press(vim, "U")
+    assert.equal(vim.buffer.text, "one")
+    keys = "Z"
+    assert.deepEqual(unhandledText(press(vim, "xU")), ["U"])
+    press(vim, "Z")
+    assert.equal(vim.buffer.text, "one")
+  })
+})
+
+describe("settle", () => {
+  for (const [name, keys] of [
+    ["insert mode", "i"],
+    ["visual mode", "v"],
+    ["a selection of lines", "V"],
+    ["an operator", "2d"],
+    ["a sequence", "3g"],
+    ["a find", "f"],
+    ["a search", "/tw"],
+  ] as const) {
+    test(`leaves ${name}`, () => {
+      const vim = editorAt("one two", at(0, 2))
+      press(vim, keys)
+      vim.settle()
+      const { mode, pending, prompt, buffer } = vim
+      assert.deepEqual(
+        [mode, pending, prompt, buffer.selection],
+        ["normal", "", undefined, undefined],
+      )
+      press(vim, "x")
+      assert.equal(buffer.text.length, 6)
+    })
+  }
+
+  test("ends the undo step of the insertion", () => {
+    const vim = editorAt("")
+    press(vim, "ione")
+    vim.settle()
+    press(vim, "atwo")
+    vim.settle()
+    vim.undo()
+    assert.equal(vim.buffer.text, "one")
+  })
 })

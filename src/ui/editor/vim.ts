@@ -2,7 +2,7 @@
 // `vimCommands`, so that the help can list them and the configuration can change them.
 import type { Key } from "tui"
 import type { Clipboard } from "../../core/index.ts"
-import type { Mode } from "../keymap/keymap.ts"
+import type { ActiveBinding, Mode } from "../keymap/keymap.ts"
 import { chordOf, formatKeys, parseKeys } from "../keymap/keys.ts"
 import type { Position, Range, SelectionMode, TextBuffer } from "./buffer.ts"
 import { cellAt, clustersOf } from "./graphemes.ts"
@@ -97,6 +97,12 @@ export interface VimOptions {
    * changes nothing.
    */
   format?: (buffer: TextBuffer, lines: Range) => void
+  /**
+   * The keys in force in a mode, where `action` is the id of a command. They are read at each key,
+   * so the user can change them while the editor is open. Without it, the commands have their
+   * default keys.
+   */
+  bindings?: (mode: VimMode) => readonly ActiveBinding[]
 }
 
 /**
@@ -275,6 +281,10 @@ function startsWith(chords: readonly string[], start: readonly string[]): boolea
   return start.every((chord, index) => chord === chords[index])
 }
 
+function isVimMode(mode: Mode): mode is VimMode {
+  return mode !== "command"
+}
+
 /** What a key types, or undefined for a key that types nothing. */
 function typedText(key: Key): string | undefined {
   if (key.name !== "char" || key.ctrl || key.alt) {
@@ -296,7 +306,8 @@ export class Vim {
   /** What `p` and `P` put: the last text yanked or deleted. */
   readonly register: Register
   #options: VimOptions
-  #entries: readonly Entry[]
+  #commands: ReadonlyMap<string, VimCommand>
+  #defaults: readonly Entry[]
   #mode: VimMode = "normal"
   #operator: PendingOperator | undefined
   #count: number | undefined
@@ -320,7 +331,8 @@ export class Vim {
     this.buffer = buffer
     this.register = options.register ?? new Register()
     this.#options = options
-    this.#entries = commands.flatMap((command) =>
+    this.#commands = new Map(commands.map((command) => [command.id, command]))
+    this.#defaults = commands.flatMap((command) =>
       command.bindings.map(({ keys, modes }) => ({ chords: parseKeys(keys), modes, command })),
     )
   }
@@ -401,6 +413,13 @@ export class Vim {
     this.#count = undefined
     this.#chords = []
     this.#keys = []
+  }
+
+  /** Goes back to normal mode with nothing pending, as when the focus goes elsewhere. */
+  settle(): void {
+    this.reset()
+    this.leaveInsert()
+    this.leaveVisual()
   }
 
   /**
@@ -499,11 +518,23 @@ export class Vim {
     return true
   }
 
+  /** The keys in force and what they run. */
+  #entries(): readonly Entry[] {
+    const bindings = this.#options.bindings?.(this.#mode)
+    if (bindings === undefined) {
+      return this.#defaults
+    }
+    return bindings.flatMap(({ action, chords, modes }) => {
+      const command = this.#commands.get(action)
+      return command === undefined ? [] : [{ chords, modes: modes.filter(isVimMode), command }]
+    })
+  }
+
   #handleChord(chord: string, key: Key): VimResult {
     const chords = [...this.#chords, chord]
     const keys = [...this.#keys, key]
     const operator = this.#operator
-    const candidates = this.#entries.filter(
+    const candidates = this.#entries().filter(
       ({ modes, chords: bound, command }) =>
         modes.includes(this.#mode) &&
         startsWith(bound, chords) &&
