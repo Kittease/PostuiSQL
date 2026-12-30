@@ -12,6 +12,7 @@ import {
   type Row,
   type TypeDefinition,
 } from "../core/index.ts"
+import { resultColumns } from "../io/result-columns.ts"
 import type { Column } from "../io/rows.ts"
 import { bindNamedParameters, positionBeforeBinding } from "../sql/parameters.ts"
 import { splitStatements } from "../sql/statements.ts"
@@ -239,12 +240,7 @@ async function printPortal(
   portal: Portal,
 ): Promise<string> {
   const { fields } = portal
-  const rows = output.rows(
-    fields.map(({ name, typeOid }): Column => {
-      const elementOid = elementOf(typeOid, types)
-      return elementOid === undefined ? { name, typeOid } : { name, typeOid, elementOid }
-    }),
-  )
+  const rows = output.rows(resultColumns(fields, types))
   let count = 0
   let isCut = false
   try {
@@ -290,25 +286,6 @@ function nextPage(rows: readonly Row[], size: number): number {
   const fitting = Math.floor((pageCharacters * rows.length) / Math.max(1, characters))
   // Rows may get wider all of a sudden, so the size grows step by step.
   return Math.max(1, Math.min(fitting, size * 4, largestPage))
-}
-
-/** The type of the elements, for an array of a type of the database. */
-function elementOf(typeOid: number, types: readonly TypeDefinition[]): number | undefined {
-  const type = types.find((candidate) => candidate.arrayOid === typeOid)
-  if (type === undefined || typeOid === 0) {
-    return undefined
-  }
-  if (type.kind === "other") {
-    // The writers only read arrays separated by commas.
-    return (type.delimiter ?? ",") === "," ? type.oid : undefined
-  }
-  return type.kind === "domain" ? baseOf(type.baseOid, types) : type.oid
-}
-
-/** The type under a domain, which can be based on another domain. */
-function baseOf(oid: number, types: readonly TypeDefinition[]): number {
-  const type = types.find((candidate) => candidate.oid === oid)
-  return type?.kind === "domain" ? baseOf(type.baseOid, types) : oid
 }
 
 function rowCount(count: number): string {
