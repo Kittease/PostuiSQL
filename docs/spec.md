@@ -554,8 +554,8 @@ Rules that keep parallel work from colliding:
   - A double click on a cell does what `Enter` does there, so it follows the keys of the user.
   - In the editor, a click drops the pending keys and the selection, as in vim, and stays in insert mode. While suggestions are shown, it only closes them.
   - The wheel moves what is in view by three rows in the panel under the pointer, which does not get the focus. The cursor only moves to stay in view. In a report, it goes to the next line of blocks.
-  - Behind a dialog, the help, the value of a cell or the command line, a click does nothing. Over the help or the value of a cell, the wheel acts as three arrow keys, which a terminal sends by itself when the mouse is not taken. A click ends a search being typed, on its match.
-  - A panel or a tab says what the mouse does on its content in `mouse` (`PanelMouse`). A list needs nothing.
+  - Behind a dialog, the command line, or what takes the keys over the panels (the help, the value of a cell, the editor of a cell, the history, the review), a click does nothing. There, the wheel acts as three arrow keys, which a terminal sends by itself when the mouse is not taken. A click ends a search being typed in a panel, on its match.
+  - A panel or a tab says what the mouse does on its content in `mouse` (`PanelMouse`). A list that fills its place needs nothing.
 - Before an editing action runs, it asks the single capability check (read-only profile, editability reason).
 - The theme is in the state. `setTheme` changes it, and the next frame draws everything in the new colours, the components of `tui` included.
 - `src/ui/capability.ts` holds the single check of what can be edited. Whatever changes data or queues a change goes through it.
