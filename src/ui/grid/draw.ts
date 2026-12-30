@@ -28,6 +28,10 @@ function markOf(mark: RowMark, theme: Theme): { sign: string; color: Color } {
       : { sign: "~", color: theme.changed }
 }
 
+function boxOf(selected: boolean): string {
+  return selected ? "◼" : "◻"
+}
+
 function drawHeader(area: Area, column: GridColumn, place: PlacedColumn, active: boolean): void {
   const { theme } = area
   const { width } = place
@@ -53,8 +57,10 @@ function drawGutter(area: Area, line: number, gutter: RowGutter, bg: Color): voi
     const { sign, color } = markOf(gutter.mark, theme)
     put(area, 0, line, sign, { fg: color, bg, bold: true })
   }
-  const box = gutter.selected ? "◼" : "◻"
-  put(area, boxColumn, line, box, { fg: gutter.selected ? theme.focus : theme.faint, bg })
+  put(area, boxColumn, line, boxOf(gutter.selected), {
+    fg: gutter.selected ? theme.focus : theme.faint,
+    bg,
+  })
 }
 
 /** Writes a text with what the search matches highlighted. Returns the column after it. */
@@ -84,7 +90,8 @@ export function drawGrid(area: Area, grid: Grid, focused: boolean): void {
   const rows = rect.rows - 1 - (isTypingSearch ? 1 : 0)
   const view = grid.show(theme, rect.columns - gutterColumns, rows)
 
-  put(area, boxColumn, 0, "◻", { fg: theme.muted })
+  const all = grid.isAllSelected
+  put(area, boxColumn, 0, boxOf(all), { fg: all ? theme.focus : theme.muted })
   for (const { place, column } of view.columns) {
     drawHeader(area, column, place, focused && place.index === grid.column)
   }
@@ -166,20 +173,22 @@ function searchPosition(grid: Grid): string {
 }
 
 /**
- * Where the cursor is and how many columns are hidden, for the border of the panel:
- * `row 12 of 340 · 2 hidden columns · status`. The end is cut when there is no room: a search
- * comes first (`match 3 of 17 in 400 loaded rows · row 12 · status`), and the name last.
+ * Where the cursor is, how many rows are selected and how many columns are hidden, for the border
+ * of the panel: `row 12 of 340 · 3 selected · 2 hidden columns · status`. The end is cut when there
+ * is no room: a search comes first (`match 3 of 17 in 400 loaded rows · row 12 · status`), and the
+ * name last.
  */
 export function gridPosition(grid: Grid): string {
-  const { rowCount } = grid
+  const { rowCount, selectedCount } = grid
   const row = rowCount === 0 ? 0 : grid.row + 1
   const position = rowCount === null ? `row ${row}` : `row ${row} of ${rowCount}`
   const counting = grid.isCounting ? ["counting the rows…"] : []
+  const selected = selectedCount === 0 ? [] : [`${selectedCount} selected`]
   const { hiddenCount } = grid
   const columns = hiddenCount === 1 ? "column" : "columns"
   const hidden = hiddenCount === 0 ? [] : [`${hiddenCount} hidden ${columns}`]
   const name = grid.columns[grid.column]?.name ?? ""
-  return [searchPosition(grid), position, ...counting, ...hidden, name]
+  return [searchPosition(grid), position, ...counting, ...selected, ...hidden, name]
     .filter((part) => part !== "")
     .join(" · ")
 }

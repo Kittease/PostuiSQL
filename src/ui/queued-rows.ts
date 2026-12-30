@@ -3,19 +3,18 @@
 import type { Change, Row } from "../core/index.ts"
 import { focusPanel, notify } from "./actions.ts"
 import { rowName } from "./changes.ts"
-import type { RowGutter } from "./grid/grid.ts"
 import { openTable } from "./open-table.ts"
 import type { App } from "./panel.ts"
 import type { ChangeQueue } from "./queue/model.ts"
-import { projectRow, type RowSource, storedRow } from "./queue/projection.ts"
+import { projectRow, type RowMark, type RowSource, storedRow } from "./queue/projection.ts"
 import type { AppState } from "./state.ts"
 
-/** The gutter of a grid whose rows come from `sources`: it marks the rows with a queued change. */
+/** The marks of a grid whose rows come from `sources`: one for each row with a queued change. */
 export function queueGutter(
   queue: ChangeQueue,
   sources: readonly RowSource[],
-): (index: number, row: Row) => RowGutter {
-  return (_index, row) => ({ mark: projectRow(queue, sources, row).mark, selected: false })
+): (index: number, row: Row) => RowMark | null {
+  return (_index, row) => projectRow(queue, sources, row).mark
 }
 
 /** The source of the grid that has the table of a change. */

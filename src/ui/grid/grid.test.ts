@@ -342,9 +342,10 @@ test("the gutter shows marks that differ without colour, and selected rows", asy
   const { ui } = openGrid(
     new SyntheticSource(5, 2),
     {},
-    { gutter: (index) => ({ mark: marks[index] ?? null, selected: index === 1 }) },
+    { gutter: (index) => marks[index] ?? null },
   )
   await ui.settle()
+  ui.press("j", "space", "g", "g")
   for (const [row, line, color] of [
     [0, "+ ◻ r0c0", darkTheme.added],
     [1, "~ ◼ r1c0", darkTheme.changed],
@@ -394,9 +395,10 @@ test("no text of the grid has the colour of its background, in any theme", async
   const { ui } = openGrid(
     new SyntheticSource(50, 9),
     {},
-    { gutter: (index) => ({ mark: index % 2 === 0 ? "new" : null, selected: index % 3 === 0 }) },
+    { gutter: (index) => (index % 2 === 0 ? "new" : null) },
   )
   await ui.settle()
+  ui.press("space", "2", "j", "space", "2", "j", "space", "k")
   for (const theme of Object.values(themes)) {
     for (const focus of ["results", "sql"] as const) {
       ui.update((state) => {

@@ -1,5 +1,6 @@
-// The keys that move the cursor of the grid.
-import type { Action, Binding, Invocation } from "../keymap/keymap.ts"
+// The keys that move the cursor of the grid and select its rows.
+import { notify } from "../actions.ts"
+import type { Action, Binding, Invocation, Mode } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
 import type { Grid } from "./grid.ts"
 
@@ -18,7 +19,7 @@ function move(
   return {
     id: `grid.${name}`,
     description,
-    bindings: keys.map((one): Binding => ({ context: `component:${gridComponent}`, keys: one })),
+    bindings: keys.map((one) => inGrid(one, ["normal", "visual"])),
     run: (invocation) => {
       const { grid } = app.state
       if (grid !== null) {
@@ -28,7 +29,50 @@ function move(
   }
 }
 
-/** The moves of the cursor in the rows of the Results tab. */
+/** The binding of some keys in some modes: it is visual while a range is being selected. */
+export function inGrid(keys: string, modes: readonly Mode[]): Binding {
+  return { context: `component:${gridComponent}`, keys, modes }
+}
+
+/** The selection of rows in the Results tab. */
+function selectionActions(app: App): readonly Action[] {
+  const { state } = app
+  const explain = (refusal: string | null) => {
+    if (refusal !== null) {
+      notify(state, refusal, "warning")
+    }
+  }
+  return [
+    {
+      id: "grid.select",
+      description: "select the row, or the range of rows",
+      hint: { label: "select" },
+      bindings: [inGrid("space", ["normal", "visual"])],
+      run: ({ count }) => explain(state.grid?.toggleSelected(count) ?? null),
+    },
+    {
+      id: "grid.select-range",
+      description: "start to select a range of rows",
+      bindings: [inGrid("V", ["normal"])],
+      run: () => explain(state.grid?.startRange() ?? null),
+    },
+    {
+      id: "grid.leave-range",
+      description: "forget the range of rows",
+      hint: { label: "cancel" },
+      bindings: [inGrid("escape", ["visual"]), inGrid("V", ["visual"])],
+      run: () => state.grid?.leaveRange(),
+    },
+    {
+      id: "grid.select-all",
+      description: "select every loaded row, or none",
+      bindings: [inGrid("ctrl+a", ["normal", "visual"])],
+      run: () => state.grid?.toggleAll(),
+    },
+  ]
+}
+
+/** The moves of the cursor and the selection in the rows of the Results tab. */
 export function gridActions(app: App): readonly Action[] {
   return [
     move(app, "left", "go to the column on the left", ["h", "left"], (grid, { count }) =>
@@ -63,5 +107,6 @@ export function gridActions(app: App): readonly Action[] {
     move(app, "page-up", "go up a page", ["ctrl+b", "pageup"], (grid, { count }) =>
       grid.scrollPages(-count),
     ),
+    ...selectionActions(app),
   ]
 }

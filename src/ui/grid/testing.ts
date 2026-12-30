@@ -36,7 +36,10 @@ export class SyntheticSource extends Gate implements DataSource {
   /** How many times the rows were counted. */
   counts = 0
   closed = false
+  /** How many rows there are now. */
   rowCount: number
+  /** How many rows were removed before the first one since the start: the others moved up. */
+  removed = 0
   private readonly content: (row: number, column: number) => Value
 
   /** `content` gives the value of each cell. Without it, a value tells its place. */
@@ -59,7 +62,9 @@ export class SyntheticSource extends Gate implements DataSource {
     const rows = Array.from(
       { length },
       (_, index): Row =>
-        this.fields.map((_field, column): Value => this.content(offset + index, column)),
+        this.fields.map(
+          (_field, column): Value => this.content(this.removed + offset + index, column),
+        ),
     )
     return { offset, rows }
   }

@@ -1,5 +1,6 @@
-// The state of a grid: its columns, the rows in memory, the cell under the cursor, and what is in
-// view. It knows nothing of where the rows come from, besides the `DataSource` it reads.
+// The state of a grid: its columns, the rows in memory, the cell under the cursor, the selected
+// rows, and what is in view. It knows nothing of where the rows come from, besides the
+// `DataSource` it reads.
 import { type DataSource, defaultSettings, type Row } from "../../core/index.ts"
 import type { RowMark } from "../queue/projection.ts"
 import type { Theme } from "../theme.ts"
@@ -14,6 +15,7 @@ import {
 } from "./columns.ts"
 import { LoadedRows, type RunEffect } from "./rows.ts"
 import { RowSearch } from "./search.ts"
+import { type SelectedRow, Selection } from "./selection.ts"
 
 /** What the gutter shows for a row. */
 export interface RowGutter {
@@ -34,8 +36,13 @@ export interface GridOptions {
   readonly run: RunEffect
   /** Draws the values. Without it, by the kind of their column, with the default text for NULL. */
   readonly cell?: CellRenderer
-  /** Tells what to show in the gutter. Without it, no row is marked or selected. */
-  readonly gutter?: (index: number, row: Row) => RowGutter
+  /** Tells what the queue does to a row. Without it, no row is marked. */
+  readonly gutter?: (index: number, row: Row) => RowMark | null
+  /**
+   * Where every column of the primary key is in a row. Rows with the same key are one row for the
+   * selection. Without it, a selected row is known by its place in the result.
+   */
+  readonly key?: readonly number[]
   /**
    * The widths and the hidden columns. Pass those of the previous grid of the same buffer when its
    * statement runs again. Without them, every column is shown and follows its content.
@@ -43,10 +50,18 @@ export interface GridOptions {
   readonly choices?: ColumnChoices
 }
 
+/** The most rows that can be selected at once, of which those not loaded have to be read. */
+export const maxRange = 10_000
+
+// Short, for the status line to show all of them on a small screen.
+const rangeTooLong = "Too many rows: select at most 10,000."
+
+const stillCounting = "Wait until the rows are counted."
+
 /** A row on the screen. */
 export interface VisibleRow {
   readonly index: number
-  /** Null while the row is not loaded. */
+  /** Null while the row is not loaded, unless it is selected. */
   readonly gutter: RowGutter | null
 }
 
@@ -80,7 +95,11 @@ export function fitRows(top: number, cursor: number, count: number | null, page:
   return Math.max(0, count === null ? first : Math.min(first, count - page))
 }
 
-const emptyGutter: RowGutter = { mark: null, selected: false }
+/** Consecutive rows, from `first` to before `end`. */
+interface RowRange {
+  readonly first: number
+  readonly end: number
+}
 
 /** A table of rows with a cell under the cursor. `drawGrid` draws it. */
 export class Grid {
@@ -94,7 +113,13 @@ export class Grid {
   private shown: readonly number[] = []
   private readonly rows: LoadedRows
   private readonly cell: CellRenderer
-  private readonly gutter: ((index: number, row: Row) => RowGutter) | null
+  private readonly gutter: ((index: number, row: Row) => RowMark | null) | null
+  /** Read it with `selection`, which leaves out the rows that no longer exist. */
+  private readonly chosen: Selection
+  /** Where the range of rows being selected starts. It ends at the cursor. */
+  private anchor: number | null = null
+  /** Whether every loaded row was selected, and for which rows and selection. */
+  private all = { rows: -1, selection: -1, selected: false }
   /** The widest content seen in each column, so that columns do not shrink while scrolling. */
   private widths: number[]
   /** Where the cursor was sent. It can be past the end, until the end is known. */
@@ -116,7 +141,11 @@ export class Grid {
   constructor(options: GridOptions) {
     this.columns = options.columns
     const { columns, source, run, windowSize } = options
-    this.rows = new LoadedRows(source, run, windowSize, () => this.search.resume())
+    this.chosen = new Selection(options.key ?? [])
+    this.rows = new LoadedRows(source, run, windowSize, (offset, rows) => {
+      this.chosen.learn(offset, rows)
+      this.search.resume()
+    })
     this.search = new RowSearch(
       this.rows,
       columns,
@@ -342,6 +371,152 @@ export class Grid {
     }
   }
 
+  /** Whether a range of rows is being selected: it follows the cursor. */
+  get isSelectingRange(): boolean {
+    return this.anchor !== null
+  }
+
+  /** How many rows are selected, those of the range included. */
+  get selectedCount(): number {
+    const range = this.range()
+    const { selection } = this
+    return range === null
+      ? selection.size
+      : selection.size + range.end - range.first - selection.countIn(range.first, range.end)
+  }
+
+  /** Whether every loaded row is selected. */
+  get isAllSelected(): boolean {
+    const { rows, selection } = this
+    if (this.all.rows !== rows.version || this.all.selection !== selection.version) {
+      const windows = rows.loaded()
+      const selected =
+        selection.size > 0 &&
+        windows.length > 0 &&
+        windows.every((window) =>
+          window.rows.every((row, position) => selection.has(window.offset + position, row)),
+        )
+      this.all = { rows: rows.version, selection: selection.version, selected }
+    }
+    return this.all.selected
+  }
+
+  /** Whether a row is selected, be it by the range. */
+  isSelected(index: number): boolean {
+    const range = this.range()
+    const inRange = range !== null && index >= range.first && index < range.end
+    return inRange || this.selection.has(index, this.rows.at(index))
+  }
+
+  /**
+   * Selects the row of the cursor, or takes it out of the selection, and moves down. With a count,
+   * does it that many times. While a range is being selected, ends it instead: its rows are
+   * selected, or taken out of the selection when they all were in it.
+   *
+   * @returns why nothing was done, as a sentence for the user, or null.
+   */
+  toggleSelected(count = 1): string | null {
+    const { rows, selection } = this
+    const range = this.range()
+    const { first, end } = range ?? this.within(this.row, this.row + count)
+    const refusal = this.refusal(end - first)
+    if (refusal !== null) {
+      return refusal
+    }
+    const indexes = Array.from({ length: end - first }, (_, position) => first + position)
+    const selected = indexes.map((index) => selection.has(index, rows.at(index)))
+    const complete = !selected.includes(false)
+    for (const [position, index] of indexes.entries()) {
+      if (range === null ? selected[position] === true : complete) {
+        selection.remove(index, rows.at(index))
+      } else {
+        selection.add(index, rows.at(index))
+      }
+    }
+    if (range === null) {
+      this.moveRows(count)
+    }
+    this.anchor = null
+    return null
+  }
+
+  /**
+   * Starts to select the rows from the one of the cursor to where it goes.
+   *
+   * @returns why nothing was done, as a sentence for the user, or null.
+   */
+  startRange(): string | null {
+    const refusal = this.refusal(1)
+    if (refusal === null) {
+      this.anchor = this.row
+    }
+    return refusal
+  }
+
+  /** Forgets the range. The rows selected before stay selected. */
+  leaveRange(): void {
+    this.anchor = null
+  }
+
+  /** Selects every loaded row, or nothing when they all are selected. */
+  toggleAll(): void {
+    const { rows, selection } = this
+    this.anchor = null
+    if (this.isAllSelected) {
+      selection.clear()
+      return
+    }
+    for (const window of rows.loaded()) {
+      for (const [position, row] of window.rows.entries()) {
+        selection.add(window.offset + position, row)
+      }
+    }
+  }
+
+  /** Selects nothing, and forgets the range. Call it once the selected rows were used. */
+  clearSelection(): void {
+    this.anchor = null
+    this.selection.clear()
+  }
+
+  /**
+   * The selected rows, those of the range included, in the order of the result. The ones that
+   * were never loaded are read first, without those that turn out to be past the end. Rejects with a
+   * sentence for the user when the range is too long, and when the rows cannot be read.
+   */
+  async selectedRows(signal?: AbortSignal): Promise<readonly SelectedRow[]> {
+    const { rows, selection } = this
+    const range = this.range()
+    if (range !== null) {
+      const refusal = this.refusal(range.end - range.first)
+      if (refusal !== null) {
+        throw new Error(refusal)
+      }
+    }
+    const found = new Map<string, SelectedRow>()
+    const unread: number[] = []
+    const take = (index: number, row: Row | null) => {
+      if (row === null) {
+        unread.push(index)
+      } else {
+        found.set(selection.nameOf(index, row), { index, row })
+      }
+    }
+    for (const { index, row } of selection.places()) {
+      take(index, row)
+    }
+    for (let index = range?.first ?? 0; index < (range?.end ?? 0); index++) {
+      const row = rows.at(index)
+      if (!selection.has(index, row)) {
+        take(index, row ?? null)
+      }
+    }
+    for (const [index, row] of await rows.read(unread, signal)) {
+      take(index, row)
+    }
+    return [...found.values()].sort((a, b) => a.index - b.index)
+  }
+
   /** Cancels the requests and closes the source. The rows in memory can still be drawn. */
   close(): void {
     this.rows.close()
@@ -367,8 +542,12 @@ export class Grid {
     for (let index = this.top; index < Math.min(end, count ?? end); index++) {
       const row = this.rows.at(index)
       loaded.push(row)
-      const gutter = row === undefined ? null : (this.gutter?.(index, row) ?? emptyGutter)
-      visibleRows.push({ index, gutter })
+      const selected = this.isSelected(index)
+      const mark = row === undefined ? null : (this.gutter?.(index, row) ?? null)
+      visibleRows.push({
+        index,
+        gutter: row === undefined && !selected ? null : { mark, selected },
+      })
     }
 
     const looks = new Map<number, (CellLook | null)[]>()
@@ -456,6 +635,35 @@ export class Grid {
       }
     }
     this.shown = shown
+  }
+
+  private get selection(): Selection {
+    this.chosen.trim(this.rows.count)
+    return this.chosen
+  }
+
+  /** Leaves out the rows that do not exist, as far as it is known. */
+  private within(first: number, end: number): RowRange {
+    const count = this.rows.count ?? end
+    return { first: Math.min(first, count), end: Math.min(end, count) }
+  }
+
+  /** The rows from where the range started to the cursor, or null when there is no range. */
+  private range(): RowRange | null {
+    const { anchor, row } = this
+    if (anchor === null) {
+      return null
+    }
+    // Rows may have been removed since the range was started.
+    const last = (this.rows.count ?? anchor + 1) - 1
+    const start = Math.max(0, Math.min(anchor, last))
+    return this.within(Math.min(start, row), Math.max(start, row) + 1)
+  }
+
+  /** Says why that many rows cannot be selected now, or returns null when they can. */
+  private refusal(rows: number): string | null {
+    // The cursor is on its way to the last row: it is not yet on the row the user means.
+    return this.rows.isCounting ? stillCounting : rows > maxRange ? rangeTooLong : null
   }
 
   /** Renders the visible cells of a column, and widens it to what they need. */

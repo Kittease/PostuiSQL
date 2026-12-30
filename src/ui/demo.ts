@@ -39,11 +39,12 @@ export async function openSample(app: App): Promise<void> {
   showConnection(app, profile, connection)
   openObject(state, { kind: "table", relation: sample }, sql)
   const places = source.fields.map((field, index): SourceColumn => ({ column: field.name, index }))
-  const key = places.filter(({ column }) => primary.includes(column))
-  state.sources = [{ relation: sample, key, columns: places }]
+  const keyPlaces = places.filter(({ column }) => primary.includes(column))
+  state.sources = [{ relation: sample, key: keyPlaces, columns: places }]
   const gutter = queueGutter(state.queue, state.sources)
+  const key = keyPlaces.map(({ index }) => index)
   const { windowSize } = state.settings.grid
   const cell = liveCellRenderer(() => state.settings.ui.nullText)
-  state.grid = new Grid({ source, columns, windowSize, run: app.run, cell, gutter })
+  state.grid = new Grid({ source, columns, windowSize, run: app.run, cell, gutter, key })
   focusPanel(state, "results")
 }

@@ -20,5 +20,6 @@ export const resultsTab: ResultsTab = {
   title: "Results",
   footer: ({ grid }) => (grid === null ? "" : gridPosition(grid)),
   component: ({ grid }) => (grid === null ? null : gridComponent),
+  mode: ({ grid }) => (grid?.isSelectingRange === true ? "visual" : null),
   draw,
 }

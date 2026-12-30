@@ -48,7 +48,7 @@ exports[`at 160x50 > only visible cells are drawn, and only the windows around a
 │                                ││   ◻ r36c0  r36c1  r36c2  r36c3  r36c4  r36c5  r36c6  r36c7  r36c8  r36c9  r36c10  r36c11  r36c12  r36c13  r36c14  r36c15   │
 ╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────── row 1 · c0 ─╯
   NORMAL  not connected
- / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+ Space select · / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`at 80x24 > only visible cells are drawn, and only the windows around are requested 1`] = `
@@ -75,5 +75,5 @@ exports[`at 80x24 > only visible cells are drawn, and only the windows around ar
 │ No queries yet         ││   ◻ r10c0  r10c1  r10c2  r10c3  r10c4  r10c5  r10… │
 ╰────────────────────────╯╰─────────────────────────────────────── row 1 · c0 ─╯
   NORMAL  not connected
- / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+ Space select · / find · K whole value · [ ] tabs · Tab next panel · ? help
 `;
