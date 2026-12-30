@@ -224,6 +224,7 @@ describe("helpGroups", () => {
 
   test("keys that do not work in normal mode say in which mode they do", () => {
     const keymap = keymapOf(
+      ["search", { context: "component:search", keys: "enter", modes: ["command"] }],
       ["complete", { context: "component:editor", keys: "tab", modes: ["insert"] }],
       ["indent", { context: "component:editor", keys: ">", modes: ["normal", "visual"] }],
     )
@@ -231,6 +232,11 @@ describe("helpGroups", () => {
     assert.deepEqual(
       group?.entries.map((entry) => entry.description),
       ["do complete (insert mode)", "do indent"],
+    )
+    // Everything in a search works in the same mode, so there is nothing to tell apart.
+    assert.equal(
+      helpGroups(keymap, { component: "search" })[0]?.entries[0]?.description,
+      "do search",
     )
   })
 })

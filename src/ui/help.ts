@@ -38,9 +38,13 @@ function titleOf(context: Context): string {
   return panel?.name ?? name.slice(0, 1).toUpperCase() + name.slice(1)
 }
 
+function inNormalMode(bindings: readonly ActiveBinding[]): boolean {
+  return bindings.some((binding) => binding.modes.includes("normal"))
+}
+
 /** Says in which mode the keys work, when it is not normal mode. */
 function modeNote(bindings: readonly ActiveBinding[]): string {
-  if (bindings.some((binding) => binding.modes.includes("normal"))) {
+  if (inNormalMode(bindings)) {
     return ""
   }
   const modes = new Set(bindings.flatMap((binding) => binding.modes))
@@ -61,11 +65,17 @@ export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
   const groups: HelpGroup[] = []
   for (const context of contexts) {
     const entries: HelpEntry[] = []
+    // A place without keys in normal mode, such as a search being typed, has only one mode.
+    const noted = inNormalMode(bindings.filter((binding) => binding.context === context))
     for (const { id, description } of keymap.actions()) {
       const own = bindings.filter((binding) => binding.action === id && binding.context === context)
       if (own.length > 0 && left.delete(id)) {
         const keys = own.map((binding) => displayKeys(binding.chords)).join(" or ")
-        entries.push({ action: id, keys, description: description + modeNote(own) })
+        entries.push({
+          action: id,
+          keys,
+          description: noted ? description + modeNote(own) : description,
+        })
       }
     }
     if (entries.length > 0) {
