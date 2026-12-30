@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { writeFileSync } from "node:fs"
 import { describe, test } from "node:test"
 import { focusPanel, openObject } from "../src/ui/actions.ts"
+import type { CellSuggestion } from "../src/ui/cell-editor/suggestions.ts"
 import { createTestDatabase } from "./helpers/db.ts"
 import { createTestProject, type TestInterface } from "./helpers/interface.ts"
 
@@ -81,6 +82,73 @@ test("editing orders.status queues one update, and the database is unchanged", a
   await ui.press("enter")
   assert.deepEqual(ui.app.state.queue.changes, [])
   assert.doesNotMatch(ui.screen(), /~ ◻/)
+})
+
+/** Waits until the rows of the search are listed in the cell. */
+async function suggested(ui: TestInterface): Promise<readonly CellSuggestion[]> {
+  const limit = Date.now() + 60_000
+  for (;;) {
+    await ui.settle()
+    const { cellEditor } = ui.app.state
+    assert.ok(cellEditor !== null, ui.screen())
+    if (cellEditor.suggestions.items.length > 0) {
+      return cellEditor.suggestions.items
+    }
+    assert.ok(Date.now() < limit, ui.screen())
+    await new Promise<void>((resolve) => setTimeout(resolve, 20))
+  }
+}
+
+test("typing a part of a name lists the customers that match, and puts the id of one", async (t) => {
+  const ui = await openRows("select * from public.orders where id = 42", "customer_id")
+  t.after(ui.finish)
+  await ui.press("i")
+  await retype(ui, "zoë lov")
+  const items = await suggested(ui)
+  const expected = db.psql(
+    "select id, name from public.customers where name ilike '%zoë lov%' order by id limit 50",
+  )
+  assert.equal(items.map(({ text, detail }) => `${text}|${detail}`).join("\n"), expected)
+  const chosen = items[1]?.text ?? ""
+  assert.match(ui.screen(), new RegExp(`│ ${chosen} +Zoë Lovelace │`))
+  await ui.press("ctrl+n", "tab")
+  assert.equal(ui.app.state.cellEditor?.text, chosen)
+  await ui.press("enter")
+  const [change] = ui.app.state.queue.changes
+  assert.ok(change?.kind === "update")
+  assert.deepEqual(
+    change.edits.map(({ column, to }) => [column, to]),
+    [["customer_id", { kind: "value", value: chosen }]],
+  )
+})
+
+test("editing an enum lists its labels, and now() is the time the changes are applied", async (t) => {
+  const ui = await openRows("select * from public.orders where id = 43", "status")
+  t.after(ui.finish)
+  await ui.press("i")
+  const items = await suggested(ui)
+  assert.equal(
+    items
+      .filter(({ kind }) => kind === "value")
+      .map(({ text }) => text)
+      .join("\n"),
+    db.psql("select unnest(enum_range(null::public.order_status))"),
+  )
+  await ui.press("escape")
+  await goTo(ui, "shipped_at")
+  await ui.press("i")
+  await retype(ui, "now")
+  await ui.press("ctrl+n", "enter")
+  assert.equal(ui.app.state.queue.changes.length, 1)
+  ui.terminal.press(":")
+  ui.terminal.type("w")
+  await ui.press("enter")
+  assert.notEqual(ui.app.state.review, null, ui.screen())
+  await ui.press("enter")
+  assert.deepEqual(ui.app.state.queue.changes, [], ui.screen())
+  const recent =
+    "select now() - shipped_at < interval '10 minutes' from public.orders where id = 43"
+  assert.equal(db.psql(recent), "t")
 })
 
 test("a table opened from the Schema panel is edited, and R keeps the queued value", async (t) => {
