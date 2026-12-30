@@ -183,6 +183,12 @@ describe("crash of scriptc on Windows", () => {
   })
 })
 
+test("npm ci installs the compiler, so that parallel tests do not each try to", () => {
+  // scriptc installs itself when it first runs. Windows refuses to replace an executable in use.
+  const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
+  assert.equal(scripts.prepare, "node node_modules/scriptc/launcher.mjs --version")
+})
+
 describe("CI workflow", () => {
   const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")
 

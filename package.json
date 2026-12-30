@@ -16,6 +16,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "prepare": "node node_modules/scriptc/launcher.mjs --version",
     "dev": "node src/main.ts",
     "test": "node --test \"src/**/!(*.int).test.ts\" \"test/**/!(*.int).test.ts\"",
     "test:int": "node scripts/db.ts template && node --test \"src/**/*.int.test.ts\" \"test/**/*.int.test.ts\"",
