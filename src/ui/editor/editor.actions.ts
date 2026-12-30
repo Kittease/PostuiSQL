@@ -1,6 +1,7 @@
 // The commands of the editor as actions of the app, for the help, the hints and the settings.
 import type { Services } from "../../core/index.ts"
 import type { Action, Binding, Context, Focus, Hint, Keymap } from "../keymap/keymap.ts"
+import { formatInBuffer, statementLines } from "./format.ts"
 import { Register } from "./operators.ts"
 import { type VimCommand, type VimOptions, vimCommands } from "./vim.ts"
 
@@ -53,6 +54,8 @@ export function editorOptions(
     clipboard: services.clipboard,
     onClipboardError,
     register: new Register(),
+    format: formatInBuffer,
+    linesToFormat: statementLines,
     bindings: (mode) => keymap.reachable(mode, place),
   }
 }

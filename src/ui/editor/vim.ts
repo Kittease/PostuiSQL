@@ -98,6 +98,11 @@ export interface VimOptions {
    */
   format?: (buffer: TextBuffer, lines: Range) => void
   /**
+   * The lines that `==` formats when it is typed on `lines`, which are several with a count. Without
+   * it, those same lines.
+   */
+  linesToFormat?: (buffer: TextBuffer, lines: Range) => Range
+  /**
    * The keys in force in a mode, where `action` is the id of a command. They are read at each key,
    * so the user can change them while the editor is open. Without it, the commands have their
    * default keys.
@@ -193,7 +198,7 @@ export const vimCommands: readonly VimCommand[] = [
   operator("delete", "delete what a motion covers (twice: lines)", "d"),
   operator("change", "replace what a motion covers (twice: lines)", "c"),
   operator("yank", "copy what a motion covers (twice: lines)", "y"),
-  operator("format", "format the lines of a motion (twice: lines)", "="),
+  operator("format", "format lines of a motion (twice: statement)", "="),
   action("delete-character", "delete the character under the cursor", "x", moving, (vim, count) =>
     vim.deleteCharacters(count),
   ),
@@ -698,10 +703,8 @@ export class Vim {
     const wanted = cursor.line + (total ?? 1) - 1
     // As in vim, `2dd` takes the lines there are, except on the last one, where it does nothing.
     if (cursor.line < last || wanted === last) {
-      this.#operate(
-        operator.name,
-        coveredLines(this.buffer, cursor.line, Math.min(wanted, last), cursor),
-      )
+      const covered = coveredLines(this.buffer, cursor.line, Math.min(wanted, last), cursor)
+      this.#operate(operator.name, operator.name === "format" ? this.#widened(covered) : covered)
     }
   }
 
@@ -743,6 +746,16 @@ export class Vim {
         return covered.mode === "line" ? this.#textStart(covered.start.line) : covered.start
       })
     }
+  }
+
+  /** What `==` formats when it is typed on the lines of `covered`. */
+  #widened(covered: Covered): Covered {
+    const { linesToFormat } = this.#options
+    if (linesToFormat === undefined) {
+      return covered
+    }
+    const { start, end } = linesToFormat(this.buffer, { start: covered.start, end: covered.end })
+    return coveredLines(this.buffer, start.line, end.line, covered.from)
   }
 
   #format({ start, end, from }: Covered): void {
