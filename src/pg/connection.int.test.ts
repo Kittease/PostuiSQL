@@ -2,76 +2,24 @@
 // runs it again as a native executable.
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import {
+  connectionErrorOf,
+  connectionsTo,
+  errorOf,
+  pgErrorOf,
+  readValue,
+  same,
+} from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
 import { certificate, listenWithTls } from "../../test/helpers/servers.ts"
-import type { Connection, ConnectionTarget, SslMode, TransactionState } from "../core/connection.ts"
-import { ConnectionError, PgError, RefusedError } from "../core/errors.ts"
+import type { SslMode, TransactionState } from "../core/connection.ts"
+import { PgError, RefusedError } from "../core/errors.ts"
 import type { ResultSet } from "../core/result.ts"
-import { type ConnectOptions, connect } from "./connection.ts"
-import { parseConnectionString, resolveParams } from "./params.ts"
+import { connect } from "./connection.ts"
 
 const db = createTestDatabase()
 
-/** The test database, with some fields replaced. */
-function targetWith(changes: Partial<ConnectionTarget> = {}): ConnectionTarget {
-  const params = resolveParams({ explicit: parseConnectionString(db.url()).options })
-  return {
-    host: changes.host ?? params.host,
-    port: changes.port ?? params.port,
-    database: changes.database ?? params.database,
-    user: changes.user ?? params.user,
-    sslMode: changes.sslMode ?? "prefer",
-    sslRootCert: changes.sslRootCert ?? null,
-    readOnly: changes.readOnly ?? false,
-  }
-}
-
-/** Gives a connection to `use`, then closes it. */
-async function withConnection(
-  target: ConnectionTarget,
-  use: (connection: Connection) => Promise<void>,
-  options: ConnectOptions = {},
-): Promise<void> {
-  const connection = await connect(target, "postuisql", options)
-  try {
-    await use(connection)
-  } finally {
-    await connection.close()
-  }
-}
-
-/** Waits for `promise` to reject and returns the error. */
-async function errorOf(promise: Promise<unknown>): Promise<unknown> {
-  try {
-    await promise
-  } catch (error) {
-    return error
-  }
-  throw new Error("It did not fail.")
-}
-
-/** Compares two values of one type, which scriptc needs to compile the comparison. */
-function same<T>(actual: T, expected: T): void {
-  assert.deepEqual(actual, expected)
-}
-
-async function pgErrorOf(promise: Promise<unknown>): Promise<PgError> {
-  const error = await errorOf(promise)
-  assert.ok(error instanceof PgError, String(error))
-  return error
-}
-
-async function connectionErrorOf(promise: Promise<unknown>): Promise<ConnectionError> {
-  const error = await errorOf(promise)
-  assert.ok(error instanceof ConnectionError, String(error))
-  return error
-}
-
-/** The only value of the only row of the last result. */
-async function readValue(connection: Connection, sql: string): Promise<string | null | undefined> {
-  const results = await connection.query(sql)
-  return results.at(-1)?.rows[0]?.[0]
-}
+const { targetWith, withConnection } = connectionsTo(db)
 
 test("logs in with SCRAM and describes the server", async () => {
   assert.match(db.psql("SELECT rolpassword FROM pg_authid WHERE rolname = 'postuisql'"), /^SCRAM/)
