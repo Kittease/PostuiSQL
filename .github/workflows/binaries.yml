@@ -15,9 +15,10 @@ permissions:
   contents: read
 
 # Not github.workflow: in a called workflow it is the name of the caller, which would wait for itself.
+# On main each run has a group of its own: runs that share one cancel each other while they wait.
 concurrency:
-  group: binaries-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: binaries-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 defaults:
   run:

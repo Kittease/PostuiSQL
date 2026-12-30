@@ -10,9 +10,11 @@ on:
 permissions:
   contents: read
 
-# A new push cancels the run of the previous one on the same branch or pull request.
+# A new push cancels the run of the previous one on the same branch or pull request. On main each run
+# has a group of its own, so every merge gets a complete result: runs that share a group also cancel
+# each other while they wait.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -44,21 +46,31 @@ jobs:
         with:
           version: 0.16.0
       - run: npm ci
-      # The steps of npm run verify, one by one so that the failing one shows.
+        id: install
+      # The steps of npm run verify, one by one so that the failing one shows. Each runs even when
+      # an earlier one failed, so that one run shows every problem of a system.
       - run: npm run lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: npm run typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: npm test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: npm run check:native
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: npm run build
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: npm run smoke
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: postuisql-${{ runner.os }}-${{ runner.arch }}
           path: dist/postuisql*
           if-no-files-found: error
       # Linux runners have no keychain. The tests use entries of their own and remove them.
       - name: Test the keychain of the system
-        if: runner.os != 'Linux'
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os != 'Linux' }}
         run: node --test src/config/secrets.int.test.ts
 
   # Their tests are in npm test. Both linters come with the runner.

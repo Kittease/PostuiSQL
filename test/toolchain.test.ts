@@ -194,6 +194,14 @@ describe("CI workflow", () => {
     }
   })
 
+  test("runs each check even when an earlier one failed", () => {
+    const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
+    for (const step of scripts.verify.split(" && ")) {
+      const [, options = ""] = workflow.split(`      - run: ${step}\n`)
+      assert.match(options, /^( {8}id: \w+\n)? {8}if: \$\{\{ !cancelled\(\) && /, step)
+    }
+  })
+
   for (const name of ["ci.yml", "binaries.yml"]) {
     test(`${name} uses no secret, and pins every action to a commit`, () => {
       const text = readFileSync(join(root, ".github/workflows", name), "utf8")
@@ -203,6 +211,14 @@ describe("CI workflow", () => {
       for (const action of actions) {
         assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d/)
       }
+    })
+
+    test(`${name} finishes every run on main`, () => {
+      const text = readFileSync(join(root, ".github/workflows", name), "utf8")
+      assert.match(
+        text,
+        /^ {2}group: .*\$\{\{ github\.ref == 'refs\/heads\/main' && github\.run_id \|\| github\.ref \}\}$/m,
+      )
     })
   }
 })
