@@ -220,6 +220,14 @@ test("a statement that writes runs exactly once", async () => {
     assert.equal(await source.countRows(), 700)
     assert.equal(await readValue(connection, "SELECT sum(hits) FROM counters"), "700")
 
+    // It is not run again to show what was written since.
+    source.refresh(([hits]) => (hits === "1" ? ["changed"] : null))
+    assert.equal(await source.countRows(), 700)
+    same(await firstValues(source, 0, 2), ["changed", "changed"])
+    source.refresh(() => null)
+    assert.equal(await source.countRows(), 0)
+    assert.equal(await readValue(connection, "SELECT sum(hits) FROM counters"), "700")
+
     const all = await openDataSource(connection, update, ["12000"])
     same([all.command, all.truncated], ["UPDATE 12000", true])
     assert.equal(await all.countRows(), 10_000)

@@ -52,6 +52,13 @@ export interface DataSource {
    * the count of the rows that are kept.
    */
   countRows(options?: RequestOptions): Promise<number>
+  /**
+   * Takes note that rows were written with the same connection: the next windows and counts come from
+   * the server. A statement that ran once does not run again, so its rows only change by `update`.
+   *
+   * @param update gives what a row became, or null when it was deleted.
+   */
+  refresh(update: (row: Row) => Row | null): void
   /** Cancels what is running and frees the rows. The connection stays open. */
   close(): Promise<void>
 }

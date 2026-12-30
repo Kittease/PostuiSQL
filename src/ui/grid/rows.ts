@@ -285,6 +285,31 @@ export class LoadedRows {
     this.countFailed = false
   }
 
+  /**
+   * Forgets every row, for them to be read again after some were written. `update` is the one of
+   * `DataSource.refresh`.
+   */
+  refresh(update: (row: Row) => Row | null): void {
+    if (this.closed) {
+      return
+    }
+    this.stopCounting()
+    for (const request of this.requests.values()) {
+      request.controller.abort()
+    }
+    this.requests.clear()
+    this.retry()
+    this.windows.clear()
+    this.known = null
+    this.emptyFrom = null
+    this.backgroundFailed = false
+    this.guess = null
+    this.guessAsked = false
+    this.seen = 0
+    this.changes++
+    this.source.refresh(update)
+  }
+
   /** Cancels every request and closes the source. */
   close(): void {
     if (this.closed) {

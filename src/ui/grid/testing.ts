@@ -36,6 +36,8 @@ export class SyntheticSource extends Gate implements DataSource {
   /** How many times the rows were counted. */
   counts = 0
   closed = false
+  /** What `refresh` was last given, or null before. */
+  update: ((row: Row) => Row | null) | null = null
   /** How many rows there are now. */
   rowCount: number
   /** How many rows were removed before the first one since the start: the others moved up. */
@@ -77,6 +79,10 @@ export class SyntheticSource extends Gate implements DataSource {
     this.counts++
     await this.pass(options.signal)
     return this.rowCount
+  }
+
+  refresh(update: (row: Row) => Row | null): void {
+    this.update = update
   }
 
   async close(): Promise<void> {

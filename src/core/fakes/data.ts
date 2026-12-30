@@ -284,7 +284,7 @@ class FakeDataSource implements DataSource {
   private readonly clock: Clock
   private readonly params: readonly Value[]
   /** The rows of a statement that ran once, or null when rows are read in windows. */
-  private readonly kept: readonly Row[] | null
+  private kept: readonly Row[] | null
   private readonly closing = new AbortController()
 
   constructor(
@@ -328,6 +328,12 @@ class FakeDataSource implements DataSource {
 
   async countRows(options: RequestOptions = {}): Promise<number> {
     return (await this.rows(options)).length
+  }
+
+  refresh(update: (row: Row) => Row | null): void {
+    if (this.kept !== null) {
+      this.kept = this.kept.map(update).filter((row) => row !== null)
+    }
   }
 
   async close(): Promise<void> {

@@ -618,6 +618,15 @@ export class Grid {
     this.rows.stopCounting()
   }
 
+  /**
+   * Reads the rows again after some were written, and selects nothing. The cursor, the columns and the
+   * search stay. `update` is the one of `DataSource.refresh`.
+   */
+  refresh(update: (row: Row) => Row | null): void {
+    this.clearSelection()
+    this.rows.refresh(update)
+  }
+
   /** Cancels the requests and closes the source. The rows in memory can still be drawn. */
   close(): void {
     this.rows.close()

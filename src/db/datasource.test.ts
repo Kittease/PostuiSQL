@@ -146,6 +146,19 @@ describe("windows", () => {
     assert.deepEqual(connection.sent, ["0+10", "explain", "10+10", "20+10", "0+10"])
   })
 
+  test("are read and counted again once rows were written", async () => {
+    const connection = new ScriptedConnection()
+    const source = await open(connection)
+    await source.fetch(10, 10)
+    assert.equal(await source.countRows(), 1000)
+    connection.rowCount = 15
+    source.refresh(() => null)
+    assert.equal(await read(source, 10, 10), "10-14 (5)")
+    assert.equal(await read(source, 0, 10), "0-9 (10)")
+    assert.equal(await source.countRows(), 15)
+    assert.deepEqual(connection.sent, ["0+10", "explain", "10+10", "count", "10+10", "0+10"])
+  })
+
   test("of a short result need a single request, count included", async () => {
     const connection = new ScriptedConnection()
     connection.rowCount = 7

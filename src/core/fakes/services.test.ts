@@ -194,6 +194,9 @@ describe("data sources", () => {
     const source = await services.data.open(connection, sql)
     assert.deepEqual([source.command, source.truncated], ["UPDATE 1200", true])
     assert.equal((await source.fetch(990, 50)).rows.length, 10)
+    source.refresh(([id]) => (id === "0" ? null : ["new"]))
+    assert.deepEqual((await source.fetch(0, 1)).rows, [["new"]])
+    assert.equal(await source.countRows(), 999)
     assert.equal(services.connections.current?.statements.length, 1)
   })
 

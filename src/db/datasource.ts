@@ -235,6 +235,12 @@ class WindowedSource implements DataSource {
     return total
   }
 
+  refresh(): void {
+    // What is on its way comes after the writing, since a connection runs one request at a time.
+    this.#cache.clear()
+    this.#total = null
+  }
+
   async close(): Promise<void> {
     this.#closed = true
     this.#cache.clear()
@@ -457,6 +463,10 @@ class KeptRows implements DataSource {
     return this.#read(options).length
   }
 
+  refresh(update: (row: Row) => Row | null): void {
+    this.#rows = this.#rows === null ? null : updatedRows(this.#rows, update)
+  }
+
   async close(): Promise<void> {
     this.#rows = null
   }
@@ -470,6 +480,17 @@ class KeptRows implements DataSource {
     }
     return this.#rows
   }
+}
+
+function updatedRows(rows: readonly Row[], update: (row: Row) => Row | null): Row[] {
+  const kept: Row[] = []
+  for (const row of rows) {
+    const now = update(row)
+    if (now !== null) {
+      kept.push(now)
+    }
+  }
+  return kept
 }
 
 function closedError(): ConnectionError {

@@ -402,3 +402,52 @@ describe("the count that nobody asked for", () => {
     assert.equal(source.counts, 2)
   })
 })
+
+test("after a writing, everything is read again, and the count too", async () => {
+  const { source, rows, show, errors, settle } = open(1050)
+  await show(1040, 1050)
+  assert.equal(rows.count, 1050)
+  const { version } = rows
+  source.rowCount = 1045
+  source.removed = 5
+  source.pause()
+  rows.startCount()
+  const update = () => null
+  rows.refresh(update)
+  assert.equal(source.update, update)
+  assert.equal(rows.count, null)
+  assert.equal(rows.at(1040), undefined)
+  assert.notEqual(rows.version, version)
+  source.resume()
+  await settle()
+  await show(1040, 1050)
+  assert.deepEqual(rows.at(1040), [valueAt(1045, 0)])
+  assert.equal(rows.count, 1045)
+  assert.deepEqual(errors, [])
+})
+
+test("a writing gives up the count that nobody asked for, and lets it start again", async () => {
+  const clock = new FakeClock()
+  const source = new EstimatedSource(1000, 1200)
+  const background: BackgroundCount = {
+    mayCount: () => true,
+    after: (delayMs, callback) => clock.after(delayMs, callback),
+  }
+  const { rows, show, settle, errors } = open(1000, 100, background, source)
+  await show(0, 10)
+  source.pause()
+  clock.advance(countDelayMs)
+  assert.equal(source.counts, 1)
+  source.rowCount = 900
+  rows.refresh((row) => row)
+  source.resume()
+  await settle()
+  // The answer about the rows of before is not kept.
+  assert.deepEqual([rows.count, rows.estimate], [null, null])
+  await show(0, 10)
+  assert.equal(rows.estimate, 1200)
+  clock.advance(countDelayMs)
+  await settle()
+  assert.deepEqual([source.counts, rows.count], [2, 900])
+  assert.deepEqual(errors, [])
+})

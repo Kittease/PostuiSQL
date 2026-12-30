@@ -392,3 +392,17 @@ test("a selected row is shown with the background of the selection", async () =>
   assert.equal(ui.terminal.cell(at.x + 2, at.y).bg, darkTheme.selection)
   assert.equal(ui.terminal.cell(at.x, at.y + 1).bg, darkTheme.currentRow)
 })
+
+test("reading the rows again keeps the cursor, and selects nothing", async () => {
+  const { ui, source, grid, go, selected } = await open(50)
+  await go("4 0 j")
+  await go("2 space")
+  await go("V")
+  source.rowCount = 30
+  ui.update(() => grid.refresh((row) => row))
+  await ui.settle()
+  assert.equal(grid.selectedCount, 0)
+  assert.equal(grid.isSelectingRange, false)
+  assert.deepEqual(await selected(), [])
+  assert.equal(grid.row, 29)
+})
