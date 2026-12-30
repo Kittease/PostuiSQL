@@ -508,6 +508,13 @@ export class Vim {
     })
   }
 
+  /** Formats the whole text, as `gg=G` does, and goes back to normal mode. */
+  formatAll(): void {
+    this.settle()
+    const { cursor, lines } = this.buffer
+    this.#format(coveredLines(this.buffer, 0, lines.length - 1, cursor))
+  }
+
   /** Reverses the last `count` steps, as far as there are. */
   undo(count = 1): void {
     for (let done = 0; done < count && this.buffer.undo(); done++) {}
