@@ -37,6 +37,25 @@ export interface OpenBuffer {
   content: BufferContent | null
 }
 
+/** What a table showed before other rows of it took their place, to read them again. */
+export interface EarlierRows {
+  /** The text of the SQL panel. */
+  readonly text: string
+  /** The values of its parameters. */
+  readonly values: FormValues
+  /** The cell under the cursor. */
+  readonly row: number
+  readonly column: number
+}
+
+/** A buffer that was on the screen. */
+export interface Jump {
+  /** Its id. */
+  readonly buffer: number
+  /** The rows it had then, or null when it still has them: it is shown as it was left. */
+  readonly rows: EarlierRows | null
+}
+
 /** The open buffers, and the way back to those shown before. */
 export interface BuffersState {
   /** In the order of the strip. There is always one. */
@@ -45,10 +64,10 @@ export interface BuffersState {
   active: number
   /** How many there have been, to number the next one. */
   opened: number
-  /** The ids of those shown before the active one, the last one at the end. */
-  back: readonly number[]
-  /** The ids of those the user came back from, the next one at the end. */
-  forward: readonly number[]
+  /** What was shown before the active one, the last one at the end. */
+  back: readonly Jump[]
+  /** What the user came back from, the next one at the end. */
+  forward: readonly Jump[]
 }
 
 /** One buffer with nothing in it. The first thing that is opened takes its place. */

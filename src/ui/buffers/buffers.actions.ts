@@ -2,7 +2,8 @@
 import { notify } from "../actions.ts"
 import type { Action, Hint } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
-import { cycleBuffer, jump, showBuffer } from "./buffers.ts"
+import { cycleBuffer, showBuffer } from "./buffers.ts"
+import { walkJumps } from "./jumps.ts"
 
 /** After the keys of the editor, which come first in the hints. */
 export const order = 40
@@ -58,10 +59,10 @@ export function buffersActions(app: App): readonly Action[] {
     },
     {
       id: "buffer.back",
-      description: "go back to the buffer shown before",
+      description: "go back to what was shown before",
       bindings: [{ context: "global", keys: "ctrl+o" }],
       run: ({ count }) => {
-        if (!jump(state, -count)) {
+        if (!walkJumps(app, -count)) {
           notify(state, "There is no earlier buffer to go back to.")
         }
       },
@@ -75,7 +76,7 @@ export function buffersActions(app: App): readonly Action[] {
         { context: "global", keys: "gi" },
       ],
       run: ({ count }) => {
-        if (!jump(state, count)) {
+        if (!walkJumps(app, count)) {
           notify(state, "There is no later buffer to go forward to.")
         }
       },

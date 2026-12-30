@@ -21,6 +21,12 @@ import type { App } from "../panel.ts"
 import type { RowSource, SourceColumn } from "../queue/projection.ts"
 import { queuedChanges, queuedNewRows } from "../queued-rows.ts"
 
+/** A cell of a result, by its row and its column from 0. */
+export interface CellPlace {
+  readonly row: number
+  readonly column: number
+}
+
 /** How the rows are read and drawn. */
 export interface RowsOptions {
   /** The id of the buffer they are for, which can be behind another one. */
@@ -33,6 +39,8 @@ export interface RowsOptions {
    * statement, the column when these were only filtered or sorted.
    */
   readonly keep: "cell" | "column" | null
+  /** Where the cursor goes instead, or null. */
+  readonly place: CellPlace | null
   /** The statement as the user wrote it, to show its filters and its sort. */
   readonly statement: string
 }
@@ -42,7 +50,7 @@ export function showRows(
   app: App,
   connection: Connection,
   source: DataSource,
-  { buffer, windowSize, previous, keep, statement }: RowsOptions,
+  { buffer, windowSize, previous, keep, place, statement }: RowsOptions,
 ): void {
   const { state, services } = app
   const { fields, sql } = source
@@ -77,6 +85,10 @@ export function showRows(
     grid.takePlaceOf(previous)
   } else if (previous !== null && keep === "column") {
     grid.takeColumnOf(previous)
+  }
+  if (place !== null) {
+    grid.goToRow(place.row)
+    grid.goToColumn(place.column)
   }
   setRows(state, buffer, grid, [])
   if (fields.some(({ tableOid }) => tableOid !== 0)) {

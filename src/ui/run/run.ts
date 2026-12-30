@@ -30,7 +30,7 @@ import { describeProfile } from "../profile-name.ts"
 import type { AppState, Notification } from "../state.ts"
 import { askParameters } from "./parameters.ts"
 import { describeRepeat, describeRisks, summaryOf } from "./report.ts"
-import { showRows } from "./rows.ts"
+import { type CellPlace, showRows } from "./rows.ts"
 import type { RunFailure, StatementResult } from "./run.state.ts"
 
 /** Runs the statements that are selected, or else the one under the cursor. */
@@ -136,6 +136,25 @@ export function runFiltered(app: App, start: number, ofRows: boolean): void {
   startRun(app, [statement], { from: 0, values, quiet: true, keepColumn: ofRows })
 }
 
+/**
+ * Runs the SQL panel after other rows of its table were chosen, and puts the cursor on a cell of them.
+ *
+ * @param values those of the parameters. The user is asked when one is missing.
+ */
+export function runChosen(app: App, values: FormValues, place: CellPlace): void {
+  const { state } = app
+  leaveSelection(state)
+  const statements = splitStatements(state.editor.vim.buffer.text)
+  const names = statements.flatMap(({ text }) => namedParameters(text))
+  const isComplete = names.every((name) => values[name] !== undefined)
+  startRun(app, statements, {
+    from: 0,
+    values: isComplete ? values : undefined,
+    quiet: true,
+    place,
+  })
+}
+
 function leaveSelection(state: AppState): void {
   const { vim } = state.editor
   vim.leaveVisual()
@@ -197,7 +216,7 @@ function setOutcome(
   values: FormValues,
   results: readonly StatementResult[],
   failure: RunFailure | null,
-  keepColumn: boolean,
+  { keepColumn = false, place = null }: RunOptions,
 ): void {
   const { state } = app
   const { run, parameters } = state
@@ -228,6 +247,7 @@ function setOutcome(
         windowSize,
         previous,
         keep,
+        place,
         statement: last.sql,
       })
     }
@@ -253,6 +273,8 @@ interface RunOptions {
   readonly repeated?: boolean
   /** Whether the rows have the columns of those on the screen: the cursor then stays on its own. */
   readonly keepColumn?: boolean
+  /** The cell to put the cursor on, whatever was on the screen. */
+  readonly place?: CellPlace | null
 }
 
 /** The connection to run a statement on, or null when none can start now: the user is told why. */
@@ -356,7 +378,7 @@ async function runAll(
   { editor, options }: Origin,
 ): Promise<void> {
   const { state, services } = app
-  const { from, quiet = false, keepColumn = false } = options
+  const { from, quiet = false } = options
   const text = editor.vim.buffer.text
   // A copy: it can be the same list, with more in it.
   const warnings = [...connection.warnings]
@@ -416,7 +438,7 @@ async function runAll(
       break
     }
   }
-  setOutcome(app, connection, values, results, failure, keepColumn)
+  setOutcome(app, connection, values, results, failure, options)
   for (const warning of connection.warnings) {
     if (!warnings.includes(warning)) {
       notify(state, warning, "warning")

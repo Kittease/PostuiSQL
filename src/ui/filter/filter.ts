@@ -47,7 +47,7 @@ function findStatement({ editor }: AppState, sql: string): Statement | null {
 }
 
 /** The text of the statement that gave the rows on the screen, or null without rows. */
-function sqlOfRows({ grid, run }: AppState): string | null {
+export function sqlOfRows({ grid, run }: AppState): string | null {
   return grid === null ? null : (run.results.at(-1)?.sql ?? null)
 }
 

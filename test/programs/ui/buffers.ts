@@ -26,7 +26,8 @@ export async function run(): Promise<void> {
   const show = (step: string) => {
     const { buffers, editor, grid, run: ran } = state
     const { cursor } = editor.vim.buffer
-    console.log(step, buffers.active, buffers.back.join(), buffers.forward.join())
+    const ids = (jumps: typeof buffers.back) => jumps.map(({ buffer }) => buffer).join()
+    console.log(step, buffers.active, ids(buffers.back), ids(buffers.forward))
     console.log(cursor.line, cursor.column, grid?.row, state.tab, ran.results.length, ui.screen())
   }
   const command = async (line: string) => {

@@ -11,7 +11,7 @@ import type { RowSource } from "../queue/projection.ts"
 import { closeReport } from "../report/report.state.ts"
 import type { AppState, OpenObject } from "../state.ts"
 import { createStructureState } from "../structure/structure.state.ts"
-import type { BufferContent, OpenBuffer } from "./buffers.state.ts"
+import type { BufferContent, EarlierRows, Jump, OpenBuffer } from "./buffers.state.ts"
 
 /** How many steps `Ctrl+o` can go back. */
 const maxJumps = 100
@@ -160,7 +160,7 @@ export function openBuffer(state: AppState, open: OpenObject, sql: string): bool
 /** Leaves the active buffer for a new one with nothing in it, at the end of the strip. */
 function addBuffer(state: AppState): void {
   const { buffers } = state
-  remember(state)
+  rememberActive(state)
   park(state)
   buffers.opened++
   const id = buffers.opened
@@ -237,10 +237,32 @@ function unpark(state: AppState, buffer: OpenBuffer, content: BufferContent): vo
   state.buffers.active = buffer.id
 }
 
+function jumpTo(buffer: number): Jump {
+  return { buffer, rows: null }
+}
+
 /** Adds the active buffer to those `Ctrl+o` goes back to. */
-function remember({ buffers }: AppState): void {
-  buffers.back = [...buffers.back, buffers.active].slice(-maxJumps)
+export function rememberActive({ buffers }: AppState): void {
+  buffers.back = [...buffers.back, jumpTo(buffers.active)].slice(-maxJumps)
   buffers.forward = []
+}
+
+/**
+ * Makes the jumps to the active buffer remember its rows. Call it before its statement is replaced to
+ * show other rows: `Ctrl+o` can then read these again.
+ */
+export function keepRowsOfJumps(state: AppState): void {
+  const { buffers, editor, grid, parameters } = state
+  const rows: EarlierRows = {
+    text: editor.vim.buffer.text,
+    values: parameters.shown,
+    row: grid?.row ?? 0,
+    column: grid?.column ?? 0,
+  }
+  const keep = (jump: Jump): Jump =>
+    jump.buffer === buffers.active && jump.rows === null ? { buffer: jump.buffer, rows } : jump
+  buffers.back = buffers.back.map(keep)
+  buffers.forward = buffers.forward.map(keep)
 }
 
 /**
@@ -263,7 +285,7 @@ function swap(state: AppState, id: number): boolean {
 export function showBuffer(state: AppState, id: number): void {
   const { active, back } = state.buffers
   if (swap(state, id)) {
-    state.buffers.back = [...back, active].slice(-maxJumps)
+    state.buffers.back = [...back, jumpTo(active)].slice(-maxJumps)
     state.buffers.forward = []
   }
 }
@@ -278,38 +300,49 @@ export function cycleBuffer(state: AppState, step: number): void {
   }
 }
 
+/** Where `jump` goes with the same number of steps, or null when there is nothing that way. */
+export function jumpTarget({ buffers }: AppState, steps: number): Jump | null {
+  const jumps = steps < 0 ? buffers.back : buffers.forward
+  return jumps.at(-Math.min(Math.abs(steps), jumps.length)) ?? null
+}
+
 /**
  * Goes back to the buffers shown before, or forward again when `steps` is positive, as far as there
- * are. Returns false when there is none that way.
+ * are. The buffer is shown as it was left: `walkJumps` also reads the rows of the jump again. Returns
+ * false when there is none that way.
  */
 export function jump(state: AppState, steps: number): boolean {
   const { buffers } = state
-  let moved = false
-  for (let left = Math.abs(steps); left > 0; left--) {
-    const { active, back, forward } = buffers
-    const id = (steps < 0 ? back : forward).at(-1)
-    if (id === undefined || !swap(state, id)) {
-      break
-    }
-    buffers.back = steps < 0 ? back.slice(0, -1) : [...back, active]
-    buffers.forward = steps < 0 ? [...forward, active] : forward.slice(0, -1)
-    moved = true
+  const target = jumpTarget(state, steps)
+  if (target === null) {
+    return false
   }
-  return moved
+  const { active, back, forward } = buffers
+  if (target.buffer !== active && !swap(state, target.buffer)) {
+    return false
+  }
+  const from = steps < 0 ? back : forward
+  const at = from.length - Math.min(Math.abs(steps), from.length)
+  // Those that are passed are then on the other side, the nearest one at the end.
+  const passed = [jumpTo(active), ...from.slice(at + 1).reverse()]
+  buffers.back = steps < 0 ? back.slice(0, at) : [...back, ...passed]
+  buffers.forward = steps < 0 ? [...forward, ...passed] : forward.slice(0, at)
+  return true
 }
 
-/** The jumps left once a buffer is gone: none leads to the buffer it starts from. */
-function jumpsWithout(jumps: readonly number[], gone: number, active: number): number[] {
-  const left: number[] = []
-  for (const id of jumps) {
-    if (id !== gone && id !== left.at(-1)) {
-      left.push(id)
+/** The jumps left once a buffer is gone: none leads to what is shown where it starts. */
+function jumpsWithout(jumps: readonly Jump[], gone: number, active: number): Jump[] {
+  const left: Jump[] = []
+  let next = jumpTo(active)
+  // From the nearest one.
+  for (const jump of [...jumps].reverse()) {
+    const isSameRows = jump.rows === null || jump.rows.text === next.rows?.text
+    if (jump.buffer !== gone && (jump.buffer !== next.buffer || !isSameRows)) {
+      left.push(jump)
+      next = jump
     }
   }
-  if (left.at(-1) === active) {
-    left.pop()
-  }
-  return left
+  return left.reverse()
 }
 
 /**
@@ -326,7 +359,7 @@ export function removeBuffer(state: AppState, id: number): BufferContent | null 
   }
   const content = contentOf(state, buffer)
   if (id === buffers.active) {
-    const before = buffers.back.findLast((other) => other !== id)
+    const before = buffers.back.findLast(({ buffer: other }) => other !== id)?.buffer
     const beside = buffers.list.find((_, index) => index === (at === 0 ? 1 : at - 1))?.id
     const next = before ?? beside
     if (next === undefined || !swap(state, next)) {
@@ -358,4 +391,14 @@ export function leaveTables(state: AppState): void {
   if (state.open?.kind === "table") {
     state.open = null
   }
+  // The rows that jumps remember were in that database.
+  const { buffers } = state
+  const withoutRows = (jumps: readonly Jump[]) =>
+    jumpsWithout(
+      jumps.map(({ buffer }) => jumpTo(buffer)),
+      0,
+      buffers.active,
+    )
+  buffers.back = withoutRows(buffers.back)
+  buffers.forward = withoutRows(buffers.forward)
 }

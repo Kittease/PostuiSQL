@@ -187,7 +187,7 @@ describe("opening", () => {
       openTable(state, "customers")
       openTable(state, "customers")
     })
-    assert.deepEqual(ui.app.state.buffers.back, [1])
+    assert.deepEqual(ui.app.state.buffers.back, [{ buffer: 1, rows: null }])
   })
 
   test(":new opens a scratch query each time, with the focus on it", async () => {
