@@ -225,3 +225,20 @@ test("closing cancels what is awaited, closes the source, and asks nothing more"
   assert.equal(source.closed, true)
   assert.deepEqual(errors, [])
 })
+
+test("rows are read wherever they are, once for each window, without being kept", async () => {
+  const { source, rows, show } = open(1050)
+  await show(0, 10)
+  const asked = source.offsets.length
+  const found = await rows.read([3, 520, 501, 1049, 1050, 4000])
+  assert.deepEqual(
+    [...found].map(([index, row]) => [index, row[0]]),
+    [3, 520, 501, 1049].map((index) => [index, valueAt(index, 0)]),
+  )
+  assert.deepEqual(source.offsets.slice(asked), [500, 1000, 4000])
+  assert.equal(rows.at(520), undefined)
+  assert.deepEqual(
+    rows.loaded().map(({ offset }) => offset),
+    [0],
+  )
+})

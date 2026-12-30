@@ -4,6 +4,9 @@ import type { DataSource, Row } from "../../core/index.ts"
 /** Starts work that waits for the source, as `App.run` does: it reports errors, then redraws. */
 export type RunEffect = (effect: () => Promise<void>) => void
 
+/** Told of the rows that were just read, from `offset` on. */
+export type RowsRead = (offset: number, rows: readonly Row[]) => void
+
 /** How many rows are kept, besides those on the screen and around them. */
 const keptRows = 10_000
 
@@ -36,7 +39,7 @@ export class LoadedRows {
   private readonly source: DataSource
   private readonly run: RunEffect
   private readonly windowSize: number
-  private readonly onReceive: () => void
+  private readonly onReceive: RowsRead
   /** The windows read, by their number from 0. */
   private readonly windows = new Map<number, LoadedWindow>()
   private readonly requests = new Map<number, WindowRequest>()
@@ -51,13 +54,14 @@ export class LoadedRows {
   private counting: AbortController | null = null
   private countFailed = false
   private closed = false
+  private changes = 0
 
-  /** `onReceive` is called after each window that was read. */
+  /** `onReceive` is called after each window that was read, be it kept or not. */
   constructor(
     source: DataSource,
     run: RunEffect,
     windowSize: number,
-    onReceive: () => void = () => {},
+    onReceive: RowsRead = () => {},
   ) {
     this.source = source
     this.run = run
@@ -73,6 +77,11 @@ export class LoadedRows {
   /** Whether the rows are being counted. */
   get isCounting(): boolean {
     return this.counting !== null
+  }
+
+  /** A number that is another one each time rows were loaded or forgotten. */
+  get version(): number {
+    return this.changes
   }
 
   /** A row by its index in the result, or undefined while it is not loaded. */
@@ -138,6 +147,42 @@ export class LoadedRows {
         this.startCount()
       }
     }
+  }
+
+  /**
+   * Reads rows wherever they are, without keeping those that were not in memory. The rows past
+   * the end are left out.
+   */
+  async read(indexes: readonly number[], signal?: AbortSignal): Promise<Map<number, Row>> {
+    const wanted = new Map<number, number[]>()
+    for (const index of indexes) {
+      const number = Math.floor(index / this.windowSize)
+      const others = wanted.get(number)
+      if (others === undefined) {
+        wanted.set(number, [index])
+      } else {
+        others.push(index)
+      }
+    }
+    const found = new Map<number, Row>()
+    for (const [number, inWindow] of wanted) {
+      const offset = number * this.windowSize
+      let rows = this.windows.get(number)?.rows
+      if (rows === undefined) {
+        const options = signal === undefined ? {} : { signal }
+        const answer = await this.source.fetch(offset, this.windowSize, options)
+        rows = answer.rows
+        this.onReceive(offset, rows)
+      }
+      for (const index of inWindow) {
+        const position = index - offset
+        const row = position < rows.length ? rows[position] : undefined
+        if (row !== undefined) {
+          found.set(index, row)
+        }
+      }
+    }
+    return found
   }
 
   /** Counts the rows, unless the count is known. */
@@ -220,7 +265,7 @@ export class LoadedRows {
           this.requests.delete(number)
           this.receive(number, rows)
           this.evict()
-          this.onReceive()
+          this.onReceive(offset, rows)
         }
       } catch (error) {
         if (isCurrent()) {
@@ -237,6 +282,7 @@ export class LoadedRows {
     const end = offset + rows.length
     if (rows.length > 0) {
       this.windows.set(number, new LoadedWindow(offset, rows))
+      this.changes++
     }
     if (rows.length === this.windowSize) {
       // Rows may have been added since the end was found.
@@ -280,6 +326,7 @@ export class LoadedRows {
         }
       }
       this.windows.delete(farthest)
+      this.changes++
     }
   }
 }
