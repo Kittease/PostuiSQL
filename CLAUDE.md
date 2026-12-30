@@ -52,7 +52,8 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - Each behaviour has a test: unit tests for pure code, headless UI tests for anything interactive, integration tests against the seed database for anything that sends SQL.
 - UI changes are checked at 80x24 and at 160x50.
 - Public functions and types have a short doc comment.
-- `docs/keys.md` and `docs/cli.md` are not in the diff: they are generated from the actions and the commands with `npm run docs` before a release, which refuses an old one. `docs/config.md` is, when a setting or a theme token changes: run `npm run docs -- docs/config.md`.
+- `docs/keys.md`, `docs/cli.md` and the picture in `README.md` are not in the diff: they are generated from the actions, the commands and the interface with `npm run docs` before a release, which refuses an old one. `docs/config.md` is, when a setting or a theme token changes: run `npm run docs -- docs/config.md`.
+- The documents written by hand (`README.md`, `docs/files.md`, `docs/faq.md`, `docs/CONTRIBUTING.md`) stay true: `test/user-docs.test.ts` checks their keys, commands, example files and links. The note at the top of the README says what the interface cannot do yet: the release corrects it, not each ticket.
 - No new runtime dependency unless the native build passes with it, and the reason is written on the ticket.
 
 ## Native check
