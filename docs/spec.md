@@ -84,11 +84,13 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 
 `Enter` in the editor runs the statement under the cursor, or the statements that are selected, and `:run` all those of the text. A statement commits by itself, unless the user opened a transaction with `BEGIN`.
 
-- Several statements run in order and stop at the first error: those before it have run. The last result stays, with a line for each statement.
+- Several statements run in order and stop at the first error: those before it have run. The rows of the last one are shown, or a line for each statement when it gave none, such as `INSERT 0 1 · 5 ms`.
 - `UPDATE` and `DELETE` without `WHERE`, `DROP` and `TRUNCATE` ask first, once for all the statements of a run. A read-only profile does not ask, since the server refuses.
-- The cursor goes to the position the server gives for an error, unless the text was edited meanwhile. An error leaves the rows of the statement before.
+- The cursor goes to the position the server gives for an error, unless the text was edited meanwhile. An error leaves the rows of the statement before, and is written above them until `Esc` dismisses it. An open transaction and what the server said (`RAISE NOTICE`) are written there too.
 - `Ctrl+c` cancels the statement and those that wait after it. In an open transaction, a query that is read in windows is only given up: the server ends it before it takes another statement.
 - While a report is open, `:run` is refused: the statement it would run is hidden.
+- `R` in the Results panel runs the statement of these rows again, whatever the SQL panel has now. Its parameters keep their values, without a form. The cursor, the widths and the hidden columns stay. It asks first when the statement writes, since it would do so a second time.
+- Opening a table runs its statement and puts the focus on the rows. It asks before it replaces a statement that was typed.
 - While a statement runs, the connection cannot be closed or replaced. Leaving the connection or PostuiSQL with an open transaction asks first, since that rolls it back.
 
 `gg=G` and `:format` format the whole text. `=` with a motion or a selection formats those lines, and `==` the whole statement under the cursor, or the statements of several lines with a count. The cursor goes to the first formatted line, and one `u` undoes it all. The editor gutter shows the absolute number on the cursor line and relative numbers elsewhere.
@@ -106,7 +108,7 @@ Two scopes with the same layout. The repository scope is the nearest `.postuisql
 ~/.postuisql/state/    # history, last session (user scope only)
 ```
 
-`state/session.json` holds the last profile that was connected to and the table that was open. The table is opened again when that profile is the next one connected to, if it still exists and the SQL panel is empty. A repository profile is remembered with the path of its `.postuisql`. A connection from a URL changes nothing in this file. A missing or damaged file counts as no last session.
+`state/session.json` holds the last profile that was connected to and the table that was open. The table is opened again when that profile is the next one connected to, if it still exists and the SQL panel is empty. Its rows are read too, and the focus stays where it is. A repository profile is remembered with the path of its `.postuisql`. A connection from a URL changes nothing in this file. A missing or damaged file counts as no last session.
 
 ```toml
 # profiles.toml
@@ -341,6 +343,7 @@ Contracts that every module relies on (`src/core/index.ts`):
   - The estimated count is the one of the planner, and comes with the first window. The exact count is a `count(*)`, and keeps the connection until it ends or is cancelled.
 - A connection that cannot be opened or is gone is a `ConnectionError`, whose `problem` tells why: `password-missing` means that the user has to be asked. What the server refuses is a `PgError`, a wrong password included (`28P01`). COPY to or from the client is a `RefusedError`, and the connection stays usable.
 - `state.run` (`src/ui/run/run.state.ts`) holds what the last run gave: for each statement its text, fields, command tag, time and notices, and the `DataSource` of the last one. `closeResults` of `src/ui/run/run.ts` is the only way to drop it with the grid.
+- `showRows` in `src/ui/run/rows.ts` makes the grid of a result. The rows are drawn before the catalog is read: the keys of the columns, the key that the selection knows the rows by and `state.sources` come after, and never when the grid was closed meanwhile.
 - `src/db/catalog.ts` reads a snapshot of the whole catalog in one request and keeps it for the connection until `refresh`; indexes, checks and triggers are read for one relation when it is looked at. The snapshot includes the system schemas, for completion: what lists relations hides them with `withoutSystemSchemas` unless the user asks. A generated column has no `defaultValue`.
 - `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. Commands receive theirs in `CommandContext.services`, find a profile and connect with `src/cli/profile.ts`, find a snippet or a report with `src/cli/saved.ts`, and run SQL with `src/cli/query.ts`.
 - The real `ConnectionService` connects where the target says. `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` add to it, and `PGSSLROOTCERT` when it names no authorities.
@@ -398,13 +401,14 @@ Rules that keep parallel work from colliding:
 - The grid (`src/ui/grid/`) knows a `DataSource` and nothing of SQL or connections. `Grid` holds the cursor and the rows in memory, `drawGrid` draws it, and its keys are in the context `component:grid`.
   - It asks for the rows in view when it is drawn, since a resize is only seen there, then for a page around them. It cancels what was scrolled past, and keeps about 10,000 rows.
   - The end of the rows is unknown until a window that is not full is read. `G` counts the rows first, and moving meanwhile gives the count up.
+  - The footer has the estimate of the planner (`row 12 of ~1000000`), then the exact count. A `Grid` with the option `count` counts the rows by itself once nothing was read for 300 ms. As the connection answers one request at a time, that count is given up as soon as rows are needed or something else runs, and after 10 seconds: the estimate then stays. It is not made in a transaction, where giving it up would not stop the server.
   - A `GridColumn` has the `kind` of its codec: `columnOf` makes one, and `cells.ts` draws its values. Drawing reads only the start of a long value, so its length costs nothing.
   - NULL is `ui.null_text`, muted and in italics, and empty text is a muted `''`. Control characters, and those that change the direction of the text, are escapes such as `\n`. JSON is written without the spaces between its parts.
   - What must stay in view when a cell is cut is its `tail`: the size of a `bytea`, the time zone of a timestamp, and the ` →` of a value that points to another table.
   - `/` looks in the rows in memory (`RowSearch`), in the text the server sent and not in what a renderer makes of it, except that a boolean is `true` or `false`. NULL never matches. The footer counts the cells that match, and the rows searched when some are not in memory: `match 3 of 17 in 400 loaded rows`.
   - A search is done by turns of a few milliseconds, so that a key is answered within a frame. What was found is kept with each window of rows and dropped with it. Rows that arrive later are searched too.
 - The queue of changes is `state.queue`. A feature modifies it with the methods of `ChangeQueue`, and the Changes panel, the counts and the marks of the grid follow by themselves.
-  - `state.sources` says which tables the rows of `state.grid` come from. Whoever sets the grid sets both, and gives the grid `queueGutter(queue, sources)`.
+  - `state.sources` says which tables the rows of `state.grid` come from. It is empty until the catalog was read, so read it when it is used. Whoever sets the grid sets both.
   - Quitting while changes are queued asks to review and apply them, to discard them, or to stay.
   - Columns are as wide as the widest content seen, up to 28, and do not shrink while scrolling. `<` and `>` choose another width, from 2 to 160 and never more than the panel; `z=` goes back to the width of what is in view.
   - `zc` hides a column, but not the last one shown. `zo` lists every column with its type: picking one goes to it, and shows it if it was hidden. `/` does not look in hidden columns. The border of the panel counts the hidden columns.
@@ -428,7 +432,7 @@ Rules that keep parallel work from colliding:
 - The schema panel (`src/ui/panels/schema.ts`) lists the relations by schema, those of the search path first. System schemas are hidden until `.` shows them, folded.
   - A letter before the name tells the kind: `t` table, `p` partitioned table, `f` foreign table, `v` view, `m` materialized view. The border of the panel gives it in full for the row under the cursor. The number is the estimate of the planner.
   - `R` keeps the cursor, the folds and, when it fails, the tree. What a previous connection was still reading is dropped.
-  - `openTable` (`src/ui/open-table.ts`) opens a table from any panel. It asks before it replaces a statement that was typed.
+  - `openTable` (`src/ui/open-table.ts`) opens a table from any panel, runs its statement and gives the focus to its rows. It asks before it replaces a statement that was typed.
 - `src/ui/profiles/` creates, edits, duplicates and deletes profiles. The form comes back with what was typed when the file cannot be written or when the user declines a warning.
   - `sslrootcert` has no field. It is kept from the profile or from the URL, and the form says so.
   - A new name or scope takes the password along in the keychain. A duplicate has none.
