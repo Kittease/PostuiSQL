@@ -115,8 +115,8 @@ mouse = true
 theme = "dark"
 null_text = "NULL"
 
-[theme]                    # colours of single theme tokens
-# muted = "#808080"
+[theme]                    # colours of single theme tokens, over those of ui.theme
+# muted = "#808080"        # or a number from 0 to 255, default, or a name such as bright-red
 
 [keys]                     # action id = keys, a list of them, or [] to unbind
 # grid.delete-row = "x"
@@ -134,6 +134,10 @@ window_size = 200          # rows read at a time
 Keys given to an action replace its default ones, in the same modes. Within one context, keys that are those of another action, or the start of them, are a conflict: the line is ignored as a whole and the action keeps its other keys. To take the keys of an action, unbind it or give it others. `docs/keys.md` lists the actions and their default keys.
 
 Repository settings replace the user's key by key. The one exception is `editor.command`, which a repository cannot set, so that a cloned repository cannot choose a program to run. A mistake in `config.toml` is reported as a warning naming the file and the key, and never prevents start-up. The status line gives the number of mistakes; the messages are written to stderr before the interface opens, so they are in the terminal once it closes.
+
+- `--theme` wins over `ui.theme`. The colours of `[theme]` stay with any built-in theme, whether it comes from the file, `--theme` or `:theme`. A wrong colour leaves the one of the built-in theme.
+- `:theme <name>` and `:set <key> <value>` change the settings until the app closes, and no file. The keys of `:set` are those of the file, such as `ui.null_text` or `theme.muted`; `:set <key>` shows the value. `[keys]` cannot be changed this way.
+- `docs/config.md` lists the settings, the theme tokens and their defaults. It is generated from the definitions, and a test checks that it is up to date.
 
 ```sql
 -- queries/revenue-by-month.sql
@@ -205,7 +209,7 @@ How rows become a chart:
 ```
 postuisql [profile | url]                 open the UI
 postuisql --demo                          open the UI on sample data in memory, with your settings
-postuisql ... --theme <name>              open the UI in this theme: dark, light or terminal
+postuisql ... --theme <name>              open the UI in this theme, not in the one of config.toml
 postuisql profiles list | show <name>
 postuisql schema list <profile> [--schema <s>]
 postuisql schema show <profile> <[schema.]table>
@@ -319,7 +323,7 @@ Rules that keep parallel work from colliding:
 - A panel is a file of `src/ui/panels/` and a results tab a file of `src/ui/tabs/`. The number of a panel is its place on the screen, down the sidebar, then down the main pane. The shell draws the frame around them. They never import each other: they share the state (`src/ui/state.ts`), and a test enforces it.
 - The UI is one state object, actions that mutate it, and async effects that go through `Services` and then redraw.
 - Every key binding is a registered action with an id and a description. Help, hints, documentation and remapping are generated from that registry.
-- `npm run docs` writes the generated documentation, `docs/keys.md` for the actions. Run it before the tag of a release, not in each ticket: the release stops when it is out of date.
+- `npm run docs` writes the generated documentation: `docs/keys.md` for the actions, `docs/config.md` for the settings. Run it before the tag of a release, not in each ticket: the release stops when it is out of date. Only a ticket that changes a setting or a theme token runs `npm run docs -- docs/config.md`.
 - A feature exports its actions as a function of the app. An action with a `hint` is in the hint line wherever its keys work. The help lists every action, starting with the contexts of the focus.
 - A panel says which of its components has the focus (`component`), so that `component:<name>` bindings apply.
 - Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list.actions.ts` then work on it, and `openItem` receives the item to open.
@@ -370,7 +374,10 @@ Rules that keep parallel work from colliding:
 - Components draw with theme tokens, never literal colours. `src/ui/theme.ts` is the only module that names colours, and a test enforces it.
 - There are three built-in themes: `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
 - Text that would have the colour of its background, such as `muted` on `selection` in `terminal`, is drawn as plain text by `put`.
-- The theme is in the state. `setTheme` changes it, and the next frame draws everything in the new colours, the components of `tui` included.
+- The settings in force are in `state.settings`, and their colours in `state.theme`. Read them when they are used, not `config.settings()`, so that `:set` applies: a grid takes `state.settings.grid.windowSize`, and `liveCellRenderer` for the text of NULL.
+- `changeSettings` and `setTheme` change them, and the next frame draws everything in the new colours, the components of `tui` included.
+- The settings with a fixed name are defined in `src/core/setting-definitions.ts`, which `config.toml`, `:set` and `docs/config.md` follow. The names of the theme tokens come from `mapColors` in `src/ui/theme.ts`.
+- While the mouse is taken (`ui.mouse`), a turn of the wheel that nothing takes acts as three arrow keys, which a terminal sends by itself when the mouse is not taken.
 - Before an editing action runs, it asks the single capability check (read-only profile, editability reason).
 
 ### Why our own Postgres client
