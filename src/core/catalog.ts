@@ -4,6 +4,14 @@ export interface RelationRef {
   readonly name: string
 }
 
+/**
+ * Keeps only the name of a relation. Use it to pass a `Relation` where a `RelationRef` is
+ * expected: the native build copies an object that changes type, and this makes the copy explicit.
+ */
+export function relationRef(relation: Relation): RelationRef {
+  return { schema: relation.schema, name: relation.name }
+}
+
 /** A namespace of the database. */
 export interface Schema {
   readonly name: string
