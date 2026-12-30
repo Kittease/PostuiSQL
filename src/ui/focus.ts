@@ -7,7 +7,12 @@ import type { AppState } from "./state.ts"
 export function panelFocus(state: AppState, panels: readonly Panel[]): Focus {
   const panel = panels.find((candidate) => candidate.id === state.focus)
   const list = panel?.list?.(state) ?? null
-  const component = panel?.component?.(state) ?? (list === null ? null : "list")
+  const component = panel?.component?.(state) ?? null
+  if (list !== null) {
+    return component === null
+      ? { panel: state.focus, component: "list" }
+      : { panel: state.focus, component: "list", around: component }
+  }
   return component === null ? { panel: state.focus } : { panel: state.focus, component }
 }
 

@@ -282,6 +282,15 @@ describe("an action that yields", () => {
   })
 })
 
+test("the component wins over what it is in, which wins over the panel", () => {
+  add("list", on("component:list", "a"))
+  add("tab", on("component:structure", "a"), on("component:structure", "b"))
+  add("panel", on("panel:results", "b"), on("panel:results", "c"))
+  focus = { panel: "results", component: "list", around: "structure" }
+  press("abc")
+  assert.deepEqual(ran, ["list", "tab", "panel"])
+})
+
 describe("a modal component", () => {
   beforeEach(() => {
     add("quit", on("global", "q"))

@@ -128,8 +128,8 @@ export interface Panel {
    */
   component?: (state: AppState) => string | null
   /**
-   * The list that has the focus with the panel, or null: the keys of lists work on it. `component`
-   * wins when both are given.
+   * The list that has the focus with the panel, or null: the keys of lists work on it. They win over
+   * the bindings of `component` when both are given.
    */
   list?: (state: AppState) => ListState | null
   /**
@@ -153,7 +153,7 @@ export interface ResultsTab {
   readonly id: TabId
   readonly title: string
   /** Whether the tab exists for what is open. Without it, it always does. */
-  appliesTo?: (open: OpenObject | null) => boolean
+  appliesTo?: (open: OpenObject | null, state: AppState) => boolean
   /** Written in the bottom border of the panel while the tab is shown. */
   footer?: (state: AppState) => string
   /** The component of the tab that has the focus with it, or null, as for a panel. */

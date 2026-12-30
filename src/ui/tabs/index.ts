@@ -8,7 +8,9 @@ export { resultsTabs }
 
 /** The tabs that exist for what is open. */
 export function availableTabs(state: AppState): readonly ResultsTab[] {
-  return resultsTabs.filter((tab) => tab.appliesTo === undefined || tab.appliesTo(state.open))
+  return resultsTabs.filter(
+    (tab) => tab.appliesTo === undefined || tab.appliesTo(state.open, state),
+  )
 }
 
 /** The tab shown: the one the user chose, or the rows when it does not exist for what is open. */

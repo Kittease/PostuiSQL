@@ -17,7 +17,7 @@ export interface Focus {
   component?: string
   /** Whether the component is over everything else: only its own bindings apply. */
   modal?: boolean
-  /** What a modal component is in, such as the dialog around a list: its bindings apply too. */
+  /** What the component is in, such as the dialog or the tab around a list: its bindings apply too. */
   around?: string
 }
 
@@ -143,10 +143,10 @@ export function contextsOf(focus: Focus): Context[] {
   const contexts: Context[] = []
   if (focus.component !== undefined) {
     contexts.push(`component:${focus.component}`)
+    if (focus.around !== undefined) {
+      contexts.push(`component:${focus.around}`)
+    }
     if (focus.modal === true) {
-      if (focus.around !== undefined) {
-        contexts.push(`component:${focus.around}`)
-      }
       return contexts
     }
   }

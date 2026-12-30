@@ -33,13 +33,17 @@ test("the focus is the panel, with its component when it has one", () => {
   assert.deepEqual(focusOf(state, panels), { panel: "results" })
 })
 
-test("a panel with a list has the keys of lists, unless it names another component", () => {
+test("a panel with a list has the keys of lists, then those of its component", () => {
   const state = createState()
   const list = createList()
   const withList: Panel = { id: "profiles", name: "Profiles", list: () => list, draw }
   assert.deepEqual(focusOf(state, [withList]), { panel: "profiles", component: "list" })
   const withBoth: Panel = { ...withList, component: () => "form" }
-  assert.deepEqual(focusOf(state, [withBoth]), { panel: "profiles", component: "form" })
+  assert.deepEqual(focusOf(state, [withBoth]), {
+    panel: "profiles",
+    component: "list",
+    around: "form",
+  })
   const withoutList: Panel = { ...withList, list: () => null }
   assert.deepEqual(focusOf(state, [withoutList]), { panel: "profiles" })
 })
