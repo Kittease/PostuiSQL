@@ -287,3 +287,4 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere. Those of the connection run a second time compiled to a native executable, TLS included, against a server started by the test with the certificates of `test/fixtures/tls/`.
 - End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
 - CI (`.github/workflows/ci.yml`) runs the steps of `npm run verify` on Linux, macOS and Windows, the keychain test on macOS and Windows, and the integration tests on Linux. Windows builds need `zig`, which scriptc links with there.
+- `.github/workflows/binaries.yml` runs `npm run package` for each target on a runner of that system, which runs the packed binary before uploading it.

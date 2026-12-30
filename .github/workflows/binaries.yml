@@ -1,0 +1,63 @@
+name: Binaries
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+  # For the release workflow.
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Not github.workflow: in a called workflow it is the name of the caller, which would wait for itself.
+concurrency:
+  group: binaries-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: Package (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      # One system failing must not hide the result of the others.
+      fail-fast: false
+      matrix:
+        # Each target is built on its own system, so that every binary is run before its upload.
+        include:
+          - target: macos-arm64
+            os: macos-latest
+          - target: macos-x64
+            os: macos-26-intel
+          - target: linux-x64
+            os: ubuntu-latest
+          - target: linux-arm64
+            os: ubuntu-26.04-arm
+          - target: windows-x64
+            os: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      # scriptc links with zig on Windows, and on Linux to choose the oldest glibc supported.
+      - if: runner.os != 'macOS'
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.16.0
+      - run: npm ci
+      # Extracts the archive and runs the binary. The summary of the run gives the sizes.
+      - run: npm run package ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-${{ matrix.target }}
+          path: dist/release/*
+          if-no-files-found: error

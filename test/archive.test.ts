@@ -119,3 +119,14 @@ test("each third-party licence is under the name of its project", () => {
   ])
   assert.match(text, /=\ntui\n=+\n\nApache\n\n=+\nzlib\n=+\n\nZlib\n$/)
 })
+
+test("the workflow packages every target, and uploads the archives", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/binaries.yml", import.meta.url),
+    "utf8",
+  )
+  const built = [...workflow.matchAll(/- target: (.*)/g)].map(([, name]) => name)
+  assert.deepEqual(built.sort(), targets.map((target) => target.name).sort())
+  assert.match(workflow, /run: npm run package \$\{\{ matrix\.target \}\}/)
+  assert.match(workflow, /path: dist\/release\/\*/)
+})

@@ -162,14 +162,17 @@ describe("CI workflow", () => {
     }
   })
 
-  test("uses no secret, and pins every action to a commit", () => {
-    assert.doesNotMatch(workflow, /\$\{\{[^}]*\bsecrets\b/)
-    const actions = [...workflow.matchAll(/uses: (.*)/g)].map(([, action]) => action ?? "")
-    assert.ok(actions.length > 0)
-    for (const action of actions) {
-      assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d/)
-    }
-  })
+  for (const name of ["ci.yml", "binaries.yml"]) {
+    test(`${name} uses no secret, and pins every action to a commit`, () => {
+      const text = readFileSync(join(root, ".github/workflows", name), "utf8")
+      assert.doesNotMatch(text, /\$\{\{[^}]*\bsecrets\b/)
+      const actions = [...text.matchAll(/uses: (.*)/g)].map(([, action]) => action ?? "")
+      assert.ok(actions.length > 0)
+      for (const action of actions) {
+        assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d/)
+      }
+    })
+  }
 })
 
 describe("native check", { concurrency: true }, () => {
