@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, test } from "node:test"
+import { timeLimit } from "../../../test/helpers/speed.ts"
 import { openUiTest, type UiTest, type UiTestOptions } from "../../../test/helpers/ui.ts"
 import { loadSettings, settingsFileName } from "../../config/settings.ts"
 import {
@@ -485,4 +486,26 @@ describe("drawing", () => {
       assert.equal(ui.terminal.cell(next.x, next.y).bg, theme.overlay)
     })
   }
+})
+
+test("suggesting names in 2,000 lines draws a frame quickly", async (t) => {
+  const ui = await openConnected({ columns: 160, rows: 50 })
+  const statement =
+    "select o.id, 'a' as b -- c\nfrom public.orders o\nwhere o.id > 1\norder by 1;\n"
+  ui.update(({ editor }) => editor.vim.replaceText(statement.repeat(500)))
+  ui.press("escape", "1", "0", "0", "1", "G", "O")
+  await type(ui, "select o.id from orders o where ")
+  const times: number[] = []
+  for (let count = 0; count < 41; count++) {
+    const start = performance.now()
+    ui.terminal.type("o.s")
+    times.push((performance.now() - start) / 3)
+    assert.ok(labels(ui).includes("status"))
+    ui.press("backspace", "backspace", "backspace")
+    await ui.settle()
+  }
+  // The median, so that a pause of the machine does not fail the test.
+  const time = times.sort((a, b) => a - b)[20] ?? Number.POSITIVE_INFINITY
+  t.diagnostic(`${time.toFixed(2)} ms for each key and its frame`)
+  assert.ok(time < timeLimit(8), `A key took ${time} ms.`)
 })

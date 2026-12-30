@@ -57,10 +57,11 @@ function popupAt(
   trigger: CompletionTrigger,
   kept: Suggestion | undefined,
 ): CompletionPopup | null {
-  const { buffer } = state.editor.vim
-  const { text, lines, cursor } = buffer
-  const offset = buffer.offsetAt(cursor)
-  const { start, end, suggestions } = complete(text, offset, catalogOf(state))
+  const { vim, highlighter } = state.editor
+  const { text, lines, cursor } = vim.buffer
+  const offset = vim.buffer.offsetAt(cursor)
+  const tokens = highlighter.tokens?.(lines)
+  const { start, end, suggestions } = complete(text, offset, catalogOf(state), tokens)
   const [first] = suggestions
   if (first === undefined) {
     return null
@@ -91,11 +92,14 @@ async function loadCatalog(app: App, profile: string): Promise<void> {
     return
   }
   completion.loading = profile
+  let isNew = true
   try {
     const snapshot = await services.catalog.snapshot(connection)
     if (connectedProfile(state) !== profile) {
       return
     }
+    // The list on the screen was made with these names, unless they are new.
+    isNew = catalogOf(state) !== snapshot
     completion.catalog = { profile, snapshot }
     completion.failed = null
   } catch (error) {
@@ -112,10 +116,12 @@ async function loadCatalog(app: App, profile: string): Promise<void> {
   }
   const { trigger } = completion
   if (trigger !== null && state.focus === "sql" && state.editor.vim.mode === "insert") {
-    const popup = shownPopup(state)
-    const moved = popup !== null && popup.highlighted > 0
-    const kept = moved ? popup.suggestions[popup.highlighted] : undefined
-    completion.popup = popupAt(state, trigger, kept)
+    if (isNew) {
+      const popup = shownPopup(state)
+      const moved = popup !== null && popup.highlighted > 0
+      const kept = moved ? popup.suggestions[popup.highlighted] : undefined
+      completion.popup = popupAt(state, trigger, kept)
+    }
     reportNothing(state)
   }
 }

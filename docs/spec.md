@@ -462,6 +462,7 @@ Rules that keep parallel work from colliding:
   - The list opens after a character of a name or a dot, and after a space where a relation is expected. It closes when the word is complete, so that `Enter` breaks the line. `Ctrl+Space` opens it anywhere, also on a complete word.
   - It is below the line of the cursor, or above it when there is no room, and never over it. A letter tells the kind: `T` relation or alias, `C` column, `S` schema, `F` function, `K` keyword.
   - What is accepted belongs to the undo step of the insertion.
+  - Reading a long text takes more than a frame. `EditedTokens` (`src/sql/edited-tokens.ts`) reads again only the tokens around an edit, and both the colours and the suggestions use its tokens. They move with the next edit, so nothing may keep them.
   - The names are those of the catalog of the connection. It is read when the first suggestion is needed, without blocking the editor, and the list is completed when it arrives. The catalog service is asked again each time the list opens, so a `refresh` is followed. Without a connection, keywords and functions are suggested.
 - A results tab can have a `footer`, written in the border of the panel, a `component`, or a `list` with its `openItem`, as a panel does. With both, the keys of lists win over those of the component.
 - The Structure tab (`src/ui/structure/`, `state.structure`) lists the columns, indexes, constraints, foreign keys in both directions and triggers of the open table, each part with its own titles. A view only has the parts that are not empty.

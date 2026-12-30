@@ -27,7 +27,14 @@ import {
   queryStarts,
   statementStarts,
 } from "./completion-words.ts"
-import { type Token, tokenize } from "./tokenizer.ts"
+import {
+  lastSpaceBefore,
+  readTokens,
+  type Token,
+  tokenAfter,
+  tokenize,
+  wordBefore,
+} from "./tokenizer.ts"
 
 /** What a suggestion is. A `relation` is also an alias, or a query named by `WITH`. */
 export type SuggestionKind = "column" | "relation" | "schema" | "function" | "keyword"
@@ -109,11 +116,14 @@ const clausesWithoutFunctions: ReadonlySet<string> = new Set([
   "view",
 ])
 
+function isSemicolon(token: Token | undefined): boolean {
+  return token?.text === ";"
+}
+
 /** Reads what is being typed, or returns null where nothing can be suggested. */
-function readTyped(sql: string, cursor: number): Typed | null {
-  const tokens = tokenize(sql)
-  const index = tokens.findIndex((token) => token.start < cursor && cursor <= token.end)
-  const token = tokens[index]
+function readTyped(sql: string, cursor: number, tokens: readonly Token[]): Typed | null {
+  const index = tokenAfter(tokens, cursor - 1)
+  const token = cursor > 0 ? tokens[index] : undefined
   let start = cursor
   let end = cursor
   // Where the text after the cursor starts to count: the rest of the word does not.
@@ -151,15 +161,51 @@ function readTyped(sql: string, cursor: number): Typed | null {
       break
     }
   }
-  const isSemicolon = (candidate: Token) => candidate.text === ";"
-  const opening = tokens.findLast((other) => isSemicolon(other) && other.end <= start)
-  // The two sides are read apart: in `o. FROM`, FROM would be taken for the name of a column.
-  const before = tokenize(sql.slice(opening?.end ?? 0, start))
-  const closing = tokens.find((other) => isSemicolon(other) && other.start >= resume)
-  const rest = tokenize(sql.slice(resume, closing?.start ?? sql.length))
-  const last = rest.findIndex(isSemicolon)
-  const after = last === -1 ? rest : rest.slice(0, last)
+  // The statement goes from after a semicolon to before another one.
+  let first = Math.min(index + 1, tokens.length)
+  while (first > 0 && !(isSemicolon(tokens[first - 1]) && (tokens[first - 1]?.end ?? 0) <= start)) {
+    first--
+  }
+  let last = index
+  while (
+    last < tokens.length &&
+    !(isSemicolon(tokens[last]) && (tokens[last]?.start ?? 0) >= resume)
+  ) {
+    last++
+  }
+  const before = tokensBefore(sql, tokens, first, start)
+  const after = tokensFrom(sql, tokens, resume, last)
   return { start, end, prefix, quoted, before, after, called: after[0]?.text === "(" }
+}
+
+// The two sides of the cursor are read apart: in `o. FROM`, FROM would be taken for the name of a
+// column. Only what is next to the cursor can differ from the tokens of the whole text, so only that
+// is read again. The offsets of these tokens mean nothing.
+
+/** The tokens of the text that starts with the token `first` and ends at `end`. */
+function tokensBefore(sql: string, tokens: readonly Token[], first: number, end: number): Token[] {
+  const space = lastSpaceBefore(tokens, end, first)
+  const from = space === -1 ? first : space
+  const text = sql.slice(tokens[from]?.start ?? sql.length, end)
+  const word = space === -1 ? "" : (wordBefore(tokens, space) ?? "")
+  return tokens.slice(first, from).concat(readTokens(text, 0, word, () => false))
+}
+
+/** The tokens of the text that starts at `start` and ends before the token `last` or a semicolon. */
+function tokensFrom(sql: string, tokens: readonly Token[], start: number, last: number): Token[] {
+  let next = tokenAfter(tokens, start)
+  let isFound = false
+  const text = sql.slice(0, tokens[last]?.start ?? sql.length)
+  const read = readTokens(text, start, "", (at, before) => {
+    while (next < last && (tokens[next]?.start ?? 0) < at) {
+      next++
+    }
+    isFound = next < last && tokens[next]?.start === at && wordBefore(tokens, next) === before
+    return isFound
+  })
+  const semicolon = read.findIndex(isSemicolon)
+  if (semicolon !== -1) return read.slice(0, semicolon)
+  return isFound ? read.concat(tokens.slice(next, last)) : read
 }
 
 /** How well a name matches what is typed. Lower is better. */
@@ -584,9 +630,16 @@ function addSuggestions(context: Context): void {
  *
  * This is a heuristic: the columns of a sub-select or of a `WITH` query are guessed from its
  * `SELECT` list and may be incomplete.
+ *
+ * @param tokens those of `sql`, when they are already known.
  */
-export function complete(sql: string, cursor: number, catalog: CatalogSnapshot | null): Completion {
-  const typed = readTyped(sql, cursor)
+export function complete(
+  sql: string,
+  cursor: number,
+  catalog: CatalogSnapshot | null,
+  tokens: readonly Token[] = tokenize(sql),
+): Completion {
+  const typed = readTyped(sql, cursor, tokens)
   if (!typed) return { start: cursor, end: cursor, suggestions: [] }
   const out = new Suggestions(typed)
   const place = readPlace(typed.before, typed.after)
