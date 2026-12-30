@@ -140,13 +140,16 @@ export class FakeDatabase {
     const relations = this.tables.map((table) => table.relation)
     const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
     relations.sort((a, b) => order(a.schema, b.schema) || order(a.name, b.name))
+    const system = ["information_schema", "pg_catalog"]
     const names = new Set(["public", ...relations.map((relation) => relation.schema)])
     return {
       database: this.name,
       schemas: [
-        ...[...names].sort(order).map((name) => ({ name, system: false })),
-        { name: "information_schema", system: true },
-        { name: "pg_catalog", system: true },
+        ...[...names]
+          .filter((name) => !system.includes(name))
+          .sort(order)
+          .map((name) => ({ name, system: false })),
+        ...system.map((name) => ({ name, system: true })),
       ],
       relations,
       foreignKeys: [...this.foreignKeys],
