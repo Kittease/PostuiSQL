@@ -396,7 +396,7 @@ test("the command of a portal is known once the statement is over", async () => 
     await portal.fetch(2)
     assert.equal(portal.command, null)
     await portal.fetch(2)
-    assert.match(portal.command ?? "", /^SELECT \d$/)
+    assert.equal(portal.command, "SELECT 3")
 
     const closed = await connection.openPortal("SELECT generate_series(1, 3)", [])
     await closed.fetch(2)
@@ -406,6 +406,20 @@ test("the command of a portal is known once the statement is over", async () => 
     await connection.query("CREATE TEMP TABLE made (id int)")
     const inserted = await connection.openPortal("INSERT INTO made VALUES (1), (2)", [])
     assert.equal(inserted.command, "INSERT 0 2")
+    // The server only counts the rows of the last page: one here, and none below.
+    for (const [first, second] of [
+      [2, 2],
+      [3, 1],
+    ] as const) {
+      const returning = await connection.openPortal(
+        "INSERT INTO made SELECT generate_series(1, 3) RETURNING id",
+        [],
+      )
+      await returning.fetch(first)
+      assert.equal(returning.command, null)
+      await returning.fetch(second)
+      assert.equal(returning.command, "INSERT 0 3")
+    }
     assert.equal((await connection.openPortal("", [])).command, "")
   })
 })

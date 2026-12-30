@@ -53,6 +53,8 @@ export class ServerPortal implements Portal {
   #release = () => {}
   #fields: readonly Field[] = []
   #command: string | null = null
+  /** How many rows the server sent. */
+  #rowCount = 0
   #bound = false
   /** Whether the server is working for us, rather than waiting for the next page. */
   #working = false
@@ -213,11 +215,14 @@ export class ServerPortal implements Portal {
       case "copyInResponse":
         this.#channel.write(encodeCopyFail(copyRefusal))
         break
+      case "dataRow":
+        this.#rowCount++
+        break
       case "portalSuspended":
         this.#pause()
         break
       case "commandComplete":
-        this.#command = message.command
+        this.#command = this.#wholeCommand(message.command)
         this.#sendEnding()
         break
       case "emptyQueryResponse":
@@ -236,6 +241,11 @@ export class ServerPortal implements Portal {
         break
     }
     return false
+  }
+
+  /** Corrects the count of a command tag: the server only counts the rows of the last page. */
+  #wholeCommand(command: string): string {
+    return this.#rowCount === 0 ? command : command.replace(/ \d+$/, ` ${this.#rowCount}`)
   }
 
   /** Sends the values once the server told their types. */

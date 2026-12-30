@@ -82,7 +82,10 @@ export interface PortalPage {
  */
 export interface Portal {
   readonly fields: readonly Field[]
-  /** The command tag, such as `INSERT 0 1`. Null until the statement is over, or if it never is. */
+  /**
+   * The command tag, such as `INSERT 0 1`, which counts the rows of all the pages. Null until the
+   * statement is over, or if it never is.
+   */
   readonly command: string | null
   /** Reads at most `limit` rows. Once the portal is done, returns no rows. */
   fetch(limit: number, options?: RequestOptions): Promise<PortalPage>
