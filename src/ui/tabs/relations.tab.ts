@@ -1,5 +1,6 @@
-import { putMessage } from "../draw.ts"
 import type { ResultsTab } from "../panel.ts"
+import { drawRelations, relationsFooter } from "../relations/draw.ts"
+import { focusedBox, relationsComponent } from "../relations/relations.ts"
 
 export const order = 50
 
@@ -8,5 +9,7 @@ export const relationsTab: ResultsTab = {
   id: "relations",
   title: "Relations",
   appliesTo: (open) => open?.kind === "table",
-  draw: (area) => putMessage(area, "The tables linked by foreign keys will appear here."),
+  footer: relationsFooter,
+  component: (state) => (focusedBox(state) === null ? null : relationsComponent),
+  draw: drawRelations,
 }

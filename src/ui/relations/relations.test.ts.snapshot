@@ -1,0 +1,144 @@
+exports[`at 160x50 > draws the tables around the open one, then those one foreign key further 1`] = `
+╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│ public.orders · depth 1  references ◀ this table ◀ referenced by                                                           │
+│                                                                                                                            │
+│                                                                                  ╭─ order_items ─╮                         │
+│                                                    ┏━ orders ━━━━━━━┓            │ id         pk │                         │
+│                        ╭─ customers ──╮            ┃ id          pk ┃◀───────────│ order_id   fk │                         │
+│                        │ id        pk │◀───────────┃ customer_id fk ┃            │ … 3 more      │                         │
+│                        │ … 6 more     │            ┃ status         ┃            ╰───────────────╯                         │
+│                        ╰──────────────╯            ┃ total          ┃                                                      │
+│                                                    ┃ currency       ┃                                                      │
+│                                                    ┃ items          ┃                                                      │
+│                                                    ┃ shipped_at     ┃                                                      │
+│                                                    ┃ created_at     ┃                                                      │
+│                                                    ┗━━━━━━━━━━━━━━━━┛                                                      │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────── public.orders ─╯
+`;
+
+exports[`at 160x50 > draws the tables around the open one, then those one foreign key further 2`] = `
+╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│ public.orders · depth 2  references ◀ this table ◀ referenced by                                                           │
+│                                                                                                                            │
+│                                                                                  ╭─ order_items ─╮                         │
+│                                                    ┏━ orders ━━━━━━━┓            │ id         pk │                         │
+│                        ╭─ customers ──╮            ┃ id          pk ┃◀───────────│ order_id   fk │                         │
+│                        │ id        pk │◀───────────┃ customer_id fk ┃ ╭──────────│ product_id fk │                         │
+│                        │ … 6 more     │            ┃ status         ┃ │          │ … 2 more      │                         │
+│                        ╰──────────────╯            ┃ total          ┃ │          ╰───────────────╯                         │
+│                                                    ┃ currency       ┃ │                                                    │
+│                                                    ┃ items          ┃ │                                                    │
+│                                                    ┃ shipped_at     ┃ │                                                    │
+│                                                    ┃ created_at     ┃ │                                                    │
+│                                                    ┗━━━━━━━━━━━━━━━━┛ │                                                    │
+│                                                                       │                                                    │
+│                                                    ╭─ products ─────╮ │                                                    │
+│                                                    │ id          pk │◀╯                                                    │
+│                                                    │ … 5 more       │                                                      │
+│                                                    ╰────────────────╯                                                      │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+│                                                                                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────── public.orders ─╯
+`;
+
+exports[`at 80x24 > draws the tables around the open one, then those one foreign key further 1`] = `
+╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│ public.orders · depth 1                            │
+│                               ┏━ orders ━━━━━━━┓   │
+│   ╭─ customers ──╮            ┃ id          pk ┃   │
+│   │ id        pk │◀───────────┃ customer_id fk ┃   │
+│   │ … 6 more     │            ┃ status         ┃   │
+│   ╰──────────────╯            ┃ total          ┃   │
+│                               ┃ currency       ┃   │
+│                               ┃ items          ┃   │
+│                               ┃ shipped_at     ┃   │
+│                               ┃ created_at     ┃   │
+│                               ┗━━━━━━━━━━━━━━━━┛   │
+│                                                    │
+╰─────────────────── public.orders · 1 table hidden ─╯
+`;
+
+exports[`at 80x24 > draws the tables around the open one, then those one foreign key further 2`] = `
+╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│ public.orders · depth 2                            │
+│                               ┏━ orders ━━━━━━━┓   │
+│   ╭─ customers ──╮            ┃ id          pk ┃   │
+│   │ id        pk │◀───────────┃ customer_id fk ┃   │
+│   │ … 6 more     │            ┃ status         ┃   │
+│   ╰──────────────╯            ┃ total          ┃   │
+│                               ┃ currency       ┃   │
+│                               ┃ items          ┃   │
+│                               ┃ shipped_at     ┃   │
+│                               ┃ created_at     ┃   │
+│                               ┗━━━━━━━━━━━━━━━━┛   │
+│                                                    │
+╰────────────────── public.orders · 2 tables hidden ─╯
+`;
+
+exports[`at 80x24, a zoomed panel has room for both sides 1`] = `
+╭─ 6  Results  Structure  Chart  Explain  Relations ───────────────────────────╮
+│ public.orders · depth 1  references ◀ this table ◀ referenced by             │
+│                                                                              │
+│                                                           ╭─ order_items ─╮  │
+│                             ┏━ orders ━━━━━━━┓            │ id         pk │  │
+│ ╭─ customers ──╮            ┃ id          pk ┃◀───────────│ order_id   fk │  │
+│ │ id        pk │◀───────────┃ customer_id fk ┃            │ … 3 more      │  │
+│ │ … 6 more     │            ┃ status         ┃            ╰───────────────╯  │
+│ ╰──────────────╯            ┃ total          ┃                               │
+│                             ┃ currency       ┃                               │
+│                             ┃ items          ┃                               │
+│                             ┃ shipped_at     ┃                               │
+│                             ┃ created_at     ┃                               │
+│                             ┗━━━━━━━━━━━━━━━━┛                               │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰────────────────────────────────────────────────────────────── public.orders ─╯
+`;
