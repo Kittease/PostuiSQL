@@ -385,8 +385,8 @@ function toTable(profile: Profile, current: TomlTable | null, directory: string)
 }
 
 /**
- * Returns the `sslrootcert` to write, or null for none. Reading turned `system` into null and made
- * paths absolute, so what the file says is kept when it still means the same.
+ * Returns the `sslrootcert` to write, or null for none. Reading made paths absolute, so what the
+ * file says is kept when it still means the same.
  */
 function writtenCertificate(
   { sslMode, sslRootCert }: Profile,
@@ -405,9 +405,9 @@ function defaultSslMode(certificate: string | null): SslMode {
   return certificate === "system" ? "verify-full" : "prefer"
 }
 
-/** Null stands for the authorities of the system, as in `ConnectionTarget`. */
-function certificatePath(certificate: string, directory: string): string | null {
-  return certificate === "system" ? null : resolve(directory, certificate)
+/** Makes a path absolute. `system` is not a path, but the authorities of the system. */
+function certificatePath(certificate: string, directory: string): string {
+  return certificate === "system" ? certificate : resolve(directory, certificate)
 }
 
 /** Reads a file, or returns null when it does not exist. */

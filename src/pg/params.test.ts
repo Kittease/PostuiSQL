@@ -265,7 +265,7 @@ describe("resolved parameters", () => {
   test("verify the server when the authorities of the system are asked for", () => {
     const explicit = { sslRootCert: "system" }
     const { sslMode, sslRootCert } = resolveParams({ explicit }, system)
-    assert.deepEqual({ sslMode, sslRootCert }, { sslMode: "verify-full", sslRootCert: null })
+    assert.deepEqual({ sslMode, sslRootCert }, { sslMode: "verify-full", sslRootCert: "system" })
     assert.throws(
       () => resolveParams({ explicit: { ...explicit, sslMode: "require" } }, system),
       /sslrootcert=system needs sslmode=verify-full, not require/,
@@ -305,6 +305,21 @@ describe("resolved parameters", () => {
     const env = { PGSSLROOTCERT: "/certs/ca.pem" }
     const params = resolveParams({ profile: saved }, { ...system, env })
     assert.equal(params.sslRootCert, "/certs/ca.pem")
+  })
+
+  test("never replace the authorities of the system that a profile or a URL asks for", () => {
+    const withEnv = { ...system, env: { PGSSLROOTCERT: "/certs/ca.pem" } }
+    const profile: Profile = { ...saved, sslMode: "verify-full", sslRootCert: "system" }
+    const { options } = parseConnectionString("postgres://db/shop?sslrootcert=system")
+    const params = resolveParams({ profile }, withEnv)
+    for (const { sslMode, sslRootCert } of [
+      params,
+      resolveParams({ explicit: options }, withEnv),
+      // To connect again, for example to another database.
+      resolveParams({ profile: params }, withEnv),
+    ]) {
+      assert.deepEqual({ sslMode, sslRootCert }, { sslMode: "verify-full", sslRootCert: "system" })
+    }
   })
 
   test("work with the machine the test runs on", () => {

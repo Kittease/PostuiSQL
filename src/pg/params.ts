@@ -9,7 +9,7 @@ type PartialTarget = {
 
 /**
  * What one source (a URL, a profile, the environment) says about a connection. A saved `Profile`
- * can be used as it is. `sslRootCert` may also be `system`, for the authorities of the machine.
+ * can be used as it is: a null `sslRootCert` counts as missing, unlike `system`.
  */
 export interface ConnectionOptions extends PartialTarget {
   password?: Secret | undefined
@@ -109,7 +109,7 @@ export function resolveParams(
     user,
     password: merged.password,
     sslMode: merged.sslMode ?? (systemAuthorities ? "verify-full" : "prefer"),
-    sslRootCert: systemAuthorities ? null : (merged.sslRootCert ?? null),
+    sslRootCert: merged.sslRootCert ?? null,
     readOnly: merged.readOnly ?? false,
     applicationName: merged.applicationName ?? "postuisql",
     connectTimeout: merged.connectTimeout,

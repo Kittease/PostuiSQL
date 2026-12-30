@@ -18,7 +18,11 @@ export interface ConnectionTarget {
   readonly database: string
   readonly user: string
   readonly sslMode: SslMode
-  /** The file with the certificate authorities to trust, or null for those of the system. */
+  /**
+   * The certificate authorities to trust: the path of a file, or `system` for those of the machine.
+   * Null when nobody chose. `PGSSLROOTCERT` may then choose, and without it they are also those of
+   * the machine.
+   */
   readonly sslRootCert: string | null
   /** Refuses every write, here and on the server. */
   readonly readOnly: boolean

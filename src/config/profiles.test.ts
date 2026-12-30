@@ -117,7 +117,7 @@ read_only = true
   test("checks the server fully when the system authorities are used", async () => {
     put("repo", minimal("shop", 'sslrootcert = "system"\n'))
     const [profile] = (await store.list()).value
-    assert.equal(profile?.sslRootCert, null)
+    assert.equal(profile?.sslRootCert, "system")
     assert.equal(profile?.sslMode, "verify-full")
   })
 
@@ -359,6 +359,25 @@ read_only = false
       minimal("shop", 'sslmode = "require"\n').replace("sslmode", "port = 5432\nsslmode"),
     )
     assert.equal((await store.list()).value[0]?.sslMode, "require")
+  })
+
+  test("removes the system authorities when the profile no longer asks for them", async () => {
+    put("repo", minimal("shop", 'sslrootcert = "system"\n'))
+    const [profile] = (await store.list()).value
+    assert.ok(profile)
+    const saved = await store.save({ ...profile, sslRootCert: null })
+    assert.equal(read("repo"), minimal("shop", 'sslmode = "verify-full"\n'))
+    assert.equal(saved.profile.sslRootCert, null)
+  })
+
+  test("tells a file named system from the system authorities", async () => {
+    const text = minimal("shop", 'sslrootcert = "./system"\n')
+    put("repo", text)
+    const [profile] = (await store.list()).value
+    assert.ok(profile)
+    assert.equal(profile.sslRootCert, join(directories.repo, "system"))
+    await store.save(profile)
+    assert.equal(read("repo"), text)
   })
 
   test("refuses values that could not be read back, and writes nothing", async () => {
