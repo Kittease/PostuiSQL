@@ -36,7 +36,7 @@ Yes, in `config.toml`. See [keys.md](keys.md) and [config.md](config.md). In the
 
 ## The mouse no longer selects text in my terminal
 
-PostuiSQL takes the mouse while it is open. Hold Shift to select text as usual, or Option in iTerm2 and in the Terminal of macOS. To leave the mouse to the terminal, write `mouse = false` in the `[ui]` section of `config.toml`.
+PostuiSQL takes the mouse while it is open: a click goes to a panel, a row, a cell or a tab, and the wheel scrolls what is under the pointer. Hold Shift to select text as usual, or Option in iTerm2 and in the Terminal of macOS. To leave the mouse to the terminal, write `mouse = false` in the `[ui]` section of `config.toml`.
 
 ## The colours look wrong
 

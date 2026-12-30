@@ -548,7 +548,14 @@ Rules that keep parallel work from colliding:
 - The settings in force are in `state.settings`, and their colours in `state.theme`. Read them when they are used, not `config.settings()`, so that `:set` applies: a grid takes `state.settings.grid.windowSize`, and `liveCellRenderer` for the text of NULL.
 - `changeSettings` and `setTheme` change them, and the next frame draws everything in the new colours, the components of `tui` included.
 - The settings with a fixed name are defined in `src/core/setting-definitions.ts`, which `config.toml`, `:set` and `docs/config.md` follow. The names of the theme tokens come from `mapColors` in `src/ui/theme.ts`.
-- While the mouse is taken (`ui.mouse`), a turn of the wheel that nothing takes acts as three arrow keys, which a terminal sends by itself when the mouse is not taken.
+- The mouse is taken unless `ui.mouse` is false: clicks and the wheel, never the moves. `src/ui/mouse.ts` finds the panel under the pointer, on the screen as it was last drawn.
+  - A click gives the focus to a panel. It also goes to the row of a list, to a cell of the grid, to a character of the editor, or shows a tab. It opens nothing.
+  - A click on the box of a row toggles it, and the one of the header all the loaded rows. While a range is being selected, it follows the clicks, and a click on a box ends it there.
+  - A double click on a cell does what `Enter` does there, so it follows the keys of the user.
+  - In the editor, a click drops the pending keys and the selection, as in vim, and stays in insert mode. While suggestions are shown, it only closes them.
+  - The wheel moves what is in view by three rows in the panel under the pointer, which does not get the focus. The cursor only moves to stay in view. In a report, it goes to the next line of blocks.
+  - Behind a dialog, the help, the value of a cell or the command line, a click does nothing. Over the help or the value of a cell, the wheel acts as three arrow keys, which a terminal sends by itself when the mouse is not taken. A click ends a search being typed, on its match.
+  - A panel or a tab says what the mouse does on its content in `mouse` (`PanelMouse`). A list needs nothing.
 - Before an editing action runs, it asks the single capability check (read-only profile, editability reason).
 - The theme is in the state. `setTheme` changes it, and the next frame draws everything in the new colours, the components of `tui` included.
 - `src/ui/capability.ts` holds the single check of what can be edited. Whatever changes data or queues a change goes through it.
