@@ -1,6 +1,8 @@
 import { putMessage } from "../draw.ts"
 import type { ResultsTab } from "../panel.ts"
 
+export const order = 50
+
 /** The foreign keys from and to the open table. */
 export const relationsTab: ResultsTab = {
   id: "relations",

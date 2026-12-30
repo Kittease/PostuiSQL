@@ -3,6 +3,9 @@ import { notify } from "../actions.ts"
 import type { Action } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
 
+/** After the other keys of the editor. */
+export const order = 35
+
 /** Opens the text of the SQL panel in the external editor, and takes back what was saved there. */
 async function editOutside(app: App): Promise<void> {
   const { state, services } = app

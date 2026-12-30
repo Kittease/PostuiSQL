@@ -1,5 +1,5 @@
 // A list or a tree: its items, the row under the cursor and the folded branches. It knows nothing
-// of the keys (`list-actions.ts`) nor of the screen (`list-view.ts`).
+// of the keys (`list.actions.ts`) nor of the screen (`list-view.ts`).
 //
 // A tree is a list in the order it is read: the children of a branch are the deeper items that
 // follow it.

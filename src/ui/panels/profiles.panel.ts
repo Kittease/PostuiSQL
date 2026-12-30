@@ -5,7 +5,11 @@ import { type ListItem, setItems } from "../components/list.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put, putMessage } from "../draw.ts"
 import type { App, Panel, PanelArea } from "../panel.ts"
-import type { AppState, ProfilesState } from "../state.ts"
+import type { AppState } from "../state.ts"
+import type { ProfilesState } from "./profiles.state.ts"
+
+export const place = "sidebar"
+export const order = 10
 
 function itemOf({ scope, name }: Profile): ListItem {
   return { id: `${scope}/${name}`, label: name, kind: "item", depth: 0 }

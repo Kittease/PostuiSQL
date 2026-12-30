@@ -1,7 +1,9 @@
 import { putMessage } from "../draw.ts"
-import { gridComponent } from "../grid/actions.ts"
 import { drawGrid, gridPosition } from "../grid/draw.ts"
+import { gridComponent } from "../grid/grid.actions.ts"
 import type { PanelArea, ResultsTab } from "../panel.ts"
+
+export const order = 10
 
 function draw(area: PanelArea): void {
   const { grid } = area.state

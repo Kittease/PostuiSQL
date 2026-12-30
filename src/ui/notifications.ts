@@ -1,8 +1,6 @@
-// How long the messages of the status line stay, and the key that dismisses them.
+// How long the messages of the status line stay.
 import type { Clock } from "../core/index.ts"
 import { dismissNotification } from "./actions.ts"
-import type { Action } from "./keymap/keymap.ts"
-import type { App } from "./panel.ts"
 import type { AppState, Notification } from "./state.ts"
 
 /** How many milliseconds a message is shown, or null when it stays until it is dismissed. */
@@ -49,22 +47,4 @@ export function createNotificationTimer(
     },
     stop,
   }
-}
-
-/** The key that dismisses the message shown. */
-export function notificationActions({ state }: App): readonly Action[] {
-  return [
-    {
-      id: "notification.dismiss",
-      description: "dismiss the message of the status line",
-      // The other messages leave by themselves.
-      hint: {
-        label: "dismiss",
-        pinned: true,
-        when: () => state.notifications.at(0)?.level === "error",
-      },
-      bindings: [{ context: "global", keys: "escape" }],
-      run: () => dismissNotification(state),
-    },
-  ]
 }

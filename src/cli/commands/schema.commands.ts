@@ -44,7 +44,7 @@ function relationRow({ schema, name, kind, estimatedRows }: Relation): Row {
 }
 
 /** `postuisql schema list`: the tables and views that a query can name. */
-export const schemaListCommand: Command = {
+const schemaListCommand: Command = {
   name: "schema list",
   summary: "List the tables and views of a database",
   arguments: [profileArgument],
@@ -98,7 +98,7 @@ interface Description {
 }
 
 /** `postuisql schema show`: what is needed to query a table and to join it with others. */
-export const schemaShowCommand: Command = {
+const schemaShowCommand: Command = {
   name: "schema show",
   summary: "Show the columns, keys, foreign keys and indexes of a table or a view",
   arguments: [
@@ -327,3 +327,6 @@ function notesOn(column: RelationColumn): string {
   }
   return column.identity === null ? "" : `identity ${column.identity}`
 }
+
+/** The commands about the tables of a database. */
+export const schemaCommands: readonly Command[] = [schemaListCommand, schemaShowCommand]

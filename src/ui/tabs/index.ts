@@ -1,19 +1,10 @@
+import { resultsTabs } from "../../generated/tabs.ts"
 import type { ResultsTab } from "../panel.ts"
 import type { AppState } from "../state.ts"
-import { chartTab } from "./chart.ts"
-import { explainTab } from "./explain.ts"
-import { relationsTab } from "./relations.ts"
-import { resultsTab } from "./results.ts"
-import { structureTab } from "./structure.ts"
+import { resultsTab } from "./results.tab.ts"
 
-/** Every tab of the results panel, in the order of the strip. */
-export const resultsTabs: readonly ResultsTab[] = [
-  resultsTab,
-  structureTab,
-  chartTab,
-  explainTab,
-  relationsTab,
-]
+/** Every tab of the results panel: those of the files named `<name>.tab.ts`. */
+export { resultsTabs }
 
 /** The tabs that exist for what is open. */
 export function availableTabs(state: AppState): readonly ResultsTab[] {

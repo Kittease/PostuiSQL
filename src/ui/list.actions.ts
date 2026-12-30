@@ -24,6 +24,8 @@ import type { App } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 import type { AppState } from "./state.ts"
 
+export const order = 20
+
 /** Finds the list with the focus, and what opens its items. */
 export interface ListTarget {
   readonly list: () => ListState | null

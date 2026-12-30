@@ -1,24 +1,22 @@
 import type { Profile, RelationRef, ThemeName } from "../core/index.ts"
+import { mainPanels, sidebarPanels, type tabIds } from "../generated/ids.ts"
+import { createFeatureStates, type FeatureStates } from "../generated/states.ts"
 import type { Dialog } from "./components/dialog.ts"
-import { createList, type ListState } from "./components/list.ts"
+import type { ListState } from "./components/list.ts"
 import { createEditor, type EditorState } from "./editor/editor.ts"
 import type { VimOptions } from "./editor/vim.ts"
 import type { Grid } from "./grid/grid.ts"
 import type { Mode } from "./keymap/keymap.ts"
 import { type Theme, themes } from "./theme.ts"
 
-/** The panels of the sidebar, from top to bottom. */
-export const sidebarPanels = ["profiles", "schema", "changes", "queries"] as const
-
-/** The panels of the main pane, from top to bottom. */
-export const mainPanels = ["sql", "results"] as const
+export { mainPanels, sidebarPanels }
 
 export type SidebarPanelId = (typeof sidebarPanels)[number]
 export type MainPanelId = (typeof mainPanels)[number]
 export type PanelId = SidebarPanelId | MainPanelId
 
 /** The tabs of the results panel. */
-export type TabId = "results" | "structure" | "chart" | "explain" | "relations"
+export type TabId = (typeof tabIds)[number]
 
 /** What panels 5 and 6 are about. */
 export type OpenObject =
@@ -53,20 +51,14 @@ export interface HelpState {
   offset: number
 }
 
-/** The saved profiles, as the first panel shows them. */
-export interface ProfilesState {
-  status: "loading" | "ready" | "failed"
-  items: readonly Profile[]
-  /** One row for each profile, in the same order. */
-  list: ListState
-}
-
 /**
  * Everything the screen shows. `view` only reads it, except for the part of a list that is in view,
- * which `drawList` keeps; the functions of `actions.ts` and the
- * effects of the panels change it. A feature adds one field with its own state.
+ * which `drawList` keeps; the functions of `actions.ts` and the effects of the panels change it.
+ *
+ * These are the fields of the shell. A feature has its own in a file named `<name>.state.ts`, which
+ * exports the type `<Name>State` and the function `create<Name>State`: they are in `state.<name>`.
  */
-export interface AppState {
+export interface AppState extends FeatureStates {
   theme: Theme
   mode: Mode
   focus: PanelId
@@ -98,7 +90,6 @@ export interface AppState {
   searching: ListState | null
   /** The questions waiting for the user, in order. The first one is on the screen. */
   dialogs: readonly Dialog[]
-  profiles: ProfilesState
 }
 
 /**
@@ -125,7 +116,7 @@ export function createState(theme: ThemeName, editorOptions: VimOptions = {}): A
     started: 0,
     help: null,
     searching: null,
-    profiles: { status: "loading", items: [], list: createList() },
     dialogs: [],
+    ...createFeatureStates(),
   }
 }

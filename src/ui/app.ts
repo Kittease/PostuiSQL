@@ -7,22 +7,22 @@ import {
   type Settings,
   type ThemeName,
 } from "../core/index.ts"
+import { features as registeredFeatures } from "../generated/features.ts"
 import { actionSets } from "./action-sets.ts"
 import { notify } from "./actions.ts"
 import { busyLine, spinnerInterval } from "./busy.ts"
 import { drawDialog } from "./components/dialog-view.ts"
 import type { Area } from "./draw.ts"
-import { editorOptions } from "./editor/actions.ts"
+import { editorOptions } from "./editor/editor.actions.ts"
 import { focusOf, modeOf } from "./focus.ts"
-import { drawHelp } from "./help.ts"
 import { hintLine } from "./hints.ts"
 import { type Context, createKeymap } from "./keymap/keymap.ts"
 import { typedText } from "./keymap/keys.ts"
 import { applyKeyOverrides } from "./keymap/remap.ts"
 import { drawPanelFrame, drawTooSmall, layoutOf } from "./layout.ts"
-import { endSearch, typeSearch } from "./list-actions.ts"
+import { endSearch, typeSearch } from "./list.actions.ts"
 import { createNotificationTimer } from "./notifications.ts"
-import type { ActionSet, App, PanelArea, PanelInput } from "./panel.ts"
+import type { ActionSet, App, Feature, PanelArea, PanelInput } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 import { StandardInput, StandardOutput } from "./standard-streams.ts"
 import { type AppState, createState } from "./state.ts"
@@ -59,18 +59,23 @@ export interface AppShell extends App {
 const roomForHints = 24
 
 /** The component that reads its own keys, when the next key is for it. */
-function inputOf(state: AppState): PanelInput | undefined {
-  const { modal = false } = focusOf(state, panels)
+function inputOf(state: AppState, features: readonly Feature[]): PanelInput | undefined {
+  const { modal = false } = focusOf(state, panels, features)
   return modal ? undefined : panels.find((panel) => panel.id === state.focus)?.input
 }
 
 /** The keys typed so far of a sequence that is not complete, wherever they are kept. */
-function pendingKeys({ state, keymap }: App): string {
-  return keymap.pending() || (inputOf(state)?.pending(state) ?? "")
+function pendingKeys({ state, keymap }: App, features: readonly Feature[]): string {
+  return keymap.pending() || (inputOf(state, features)?.pending(state) ?? "")
 }
 
 /** Draws the whole screen from the state. */
-function drawApp(frame: Frame, app: App, onDialogKey: (key: Key) => boolean): void {
+function drawApp(
+  frame: Frame,
+  app: App,
+  features: readonly Feature[],
+  onDialogKey: (key: Key) => boolean,
+): void {
   const { state, keymap } = app
   const { theme } = state
   frame.cursor = null
@@ -106,22 +111,22 @@ function drawApp(frame: Frame, app: App, onDialogKey: (key: Key) => boolean): vo
     const area: PanelArea = { frame, theme, rect, state, focused }
     panel.draw(area)
   }
-  drawStatus({ frame, theme, rect: layout.status }, state, pendingKeys(app))
-  const focus = focusOf(state, panels)
+  drawStatus({ frame, theme, rect: layout.status }, state, pendingKeys(app, features))
+  const focus = focusOf(state, panels, features)
   const mode = modeOf(state)
   const { columns } = layout.hints
   const now = app.services.clock.now()
   const running = busyLine(state, now, keymap, mode, focus, columns - roomForHints)
   const room = running === "" ? columns : columns - widthOf(running) - 2
-  const prompt = inputOf(state)?.prompt(state) ?? null
+  const prompt = inputOf(state, features)?.prompt(state) ?? null
   const hints = prompt === null ? hintLine(keymap, mode, focus, room) : ""
   drawHints({ frame, theme, rect: layout.hints }, hints, running)
   if (prompt !== null) {
     const { x, y, rows } = layout.hints
     drawPrompt({ frame, theme, rect: { x, y, columns: room, rows } }, prompt)
   }
-  if (state.help !== null) {
-    drawHelp(screen, app)
+  for (const feature of features) {
+    feature.draw?.(screen, app)
   }
   drawDialog(screen, state, onDialogKey)
 }
@@ -137,12 +142,14 @@ function noticeOf(problems: readonly ConfigProblem[]): string {
  * Creates the app on the given services and settings. Nothing runs until `start`.
  *
  * @param sets the actions of the app. Tests add their own to the registered ones.
+ * @param features what is added to the shell, likewise.
  */
 export function createApp(
   services: Services,
   theme: ThemeName,
   settings: Loaded<Settings>,
   sets: readonly ActionSet[] = actionSets,
+  features: readonly Feature[] = registeredFeatures,
 ): AppShell {
   const keymap = createKeymap()
   const state: AppState = createState(
@@ -173,7 +180,7 @@ export function createApp(
 
   /** Gives a key to the keymap. Returns whether the key did something. */
   function press(key: Key): boolean {
-    const { type } = keymap.handle(key, modeOf(state), focusOf(state, panels))
+    const { type } = keymap.handle(key, modeOf(state), focusOf(state, panels, features))
     if (type === "passthrough" && state.searching !== null) {
       const text = typedText(key)
       typeSearch(state, text)
@@ -184,15 +191,15 @@ export function createApp(
 
   /** Gives a key to the component that has the focus, then to the keymap. */
   function takeKey(key: Key): boolean {
-    const pending = pendingKeys(app)
+    const pending = pendingKeys(app, features)
     // The keymap finishes the sequences it has started, such as Ctrl+w then a direction.
-    const input = keymap.pending() === "" ? inputOf(state) : undefined
+    const input = keymap.pending() === "" ? inputOf(state, features) : undefined
     const left = input === undefined ? [key] : input.handle(app, key)
     let used = left.length === 0
     for (const unused of left) {
       used = press(unused) || used
     }
-    if (pendingKeys(app) !== pending) {
+    if (pendingKeys(app, features) !== pending) {
       // Also when nothing took the key: the status line must not show dropped keys.
       host?.redraw()
     }
@@ -249,7 +256,7 @@ export function createApp(
     },
     view: (frame) => {
       screen = frame.rect
-      drawApp(frame, app, takeKey)
+      drawApp(frame, app, features, takeKey)
       notifications.follow()
       turnSpinner()
     },
@@ -261,11 +268,17 @@ export function createApp(
       for (const panel of panels) {
         panel.start?.(app)
       }
+      for (const feature of features) {
+        feature.start?.(app)
+      }
     },
     detach: () => {
       host = null
       notifications.stop()
       stopSpinner?.()
+      for (const feature of features) {
+        feature.stop?.(app)
+      }
     },
     busy: () => running.size > 0 && state.dialogs.length === 0,
     idle: async () => {

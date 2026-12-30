@@ -4,6 +4,8 @@ import type { Action, Binding, Mode } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
 import { acceptDialog, answerConfirm, cancelDialog, focusedField, openedDialog } from "./dialog.ts"
 
+export const order = 25
+
 /** Also while typing in a field. */
 const always: readonly Mode[] = ["normal", "insert"]
 

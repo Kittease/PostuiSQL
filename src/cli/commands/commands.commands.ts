@@ -2,8 +2,11 @@ import type { Command } from "../definition.ts"
 import { usage } from "../help.ts"
 import { textColumns } from "../rows.ts"
 
+/** After the commands it helps to find. */
+export const order = 1000
+
 /** `postuisql commands`: lets a script or an agent discover the others. */
-export const commandsCommand: Command = {
+const commandsCommand: Command = {
   name: "commands",
   summary: "List every command",
   output: [
@@ -20,3 +23,6 @@ export const commandsCommand: Command = {
     await rows.end()
   },
 }
+
+/** The commands about the commands. */
+export const commandsCommands: readonly Command[] = [commandsCommand]

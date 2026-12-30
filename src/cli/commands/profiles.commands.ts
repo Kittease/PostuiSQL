@@ -37,7 +37,7 @@ function rowOf(profile: Profile): Row {
 }
 
 /** `postuisql profiles list`: the names that the other commands take. */
-export const profilesListCommand: Command = {
+const profilesListCommand: Command = {
   name: "profiles list",
   summary: "List the saved profiles",
   output,
@@ -53,7 +53,7 @@ export const profilesListCommand: Command = {
 }
 
 /** `postuisql profiles show`: one profile. No profile holds a password, so none can be shown. */
-export const profilesShowCommand: Command = {
+const profilesShowCommand: Command = {
   name: "profiles show",
   summary: "Show a saved profile, without its password",
   arguments: [{ name: "name", description: "The name of the profile" }],
@@ -69,3 +69,6 @@ export const profilesShowCommand: Command = {
     await rows.end()
   },
 }
+
+/** The commands about profiles. */
+export const profilesCommands: readonly Command[] = [profilesListCommand, profilesShowCommand]

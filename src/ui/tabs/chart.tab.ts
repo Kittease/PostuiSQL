@@ -1,6 +1,8 @@
 import { putMessage } from "../draw.ts"
 import type { ResultsTab } from "../panel.ts"
 
+export const order = 30
+
 /** The rows as a chart. */
 export const chartTab: ResultsTab = {
   id: "chart",

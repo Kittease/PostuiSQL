@@ -1,6 +1,8 @@
 import { putMessage } from "../draw.ts"
 import type { ResultsTab } from "../panel.ts"
 
+export const order = 20
+
 /** How the open table is made. */
 export const structureTab: ResultsTab = {
   id: "structure",

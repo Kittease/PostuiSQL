@@ -4,3 +4,6 @@ dist/
 *.log
 .DS_Store
 .scriptc/
+
+# Written by scripts/generate.ts from the names of the files.
+src/generated/

@@ -1,7 +1,6 @@
 // Work that can take long: the hint line says what is running until it ends, and one key cancels it.
 import { truncate, widthOf } from "tui"
-import { notify } from "./actions.ts"
-import type { Action, Focus, Keymap, Mode } from "./keymap/keymap.ts"
+import type { Focus, Keymap, Mode } from "./keymap/keymap.ts"
 import { displayKeys } from "./keymap/keys.ts"
 import type { App } from "./panel.ts"
 import type { AppState, BusyTask } from "./state.ts"
@@ -68,6 +67,9 @@ export function cancelBusy(state: AppState): boolean {
   return true
 }
 
+/** The action that cancels what is running. */
+export const cancelAction = "busy.cancel"
+
 const spinner = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
 
 /** How many milliseconds each image of the spinner is shown. */
@@ -107,36 +109,4 @@ export function busyLine(
   const end = `${writeElapsed(elapsed)}${others}${key}`
   const label = task.cancelling ? `Cancelling: ${task.label}` : task.label
   return `${image} ${truncate(label, Math.max(0, columns - 2 - widthOf(end)))}${end}`
-}
-
-const cancelAction = "busy.cancel"
-
-/** The key that cancels what is running. */
-export function busyActions(app: App): readonly Action[] {
-  const { state, keymap } = app
-  const modes: readonly Mode[] = ["normal", "insert", "visual", "command"]
-  return [
-    {
-      id: cancelAction,
-      description: "cancel what is running",
-      bindings: [
-        { context: "global", keys: "ctrl+c", modes },
-        // The help hides the global keys, but not that something is running.
-        { context: "component:help", keys: "ctrl+c" },
-      ],
-      run: () => {
-        if (cancelBusy(state)) {
-          return
-        }
-        const quit = keymap.bindings().find(({ action }) => action === "app.quit")
-        const how = quit === undefined ? "" : ` Press ${displayKeys(quit.chords)} to quit.`
-        notify(
-          state,
-          state.busy.length > 0
-            ? "This cannot be cancelled. Wait for it to end."
-            : `Nothing is running.${how}`,
-        )
-      },
-    },
-  ]
 }

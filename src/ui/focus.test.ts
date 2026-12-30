@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createList } from "./components/list.ts"
 import { focusOf, panelFocus } from "./focus.ts"
-import type { Panel } from "./panel.ts"
+import type { Feature, Panel } from "./panel.ts"
 import { createState } from "./state.ts"
 
 const draw = () => {}
@@ -48,4 +48,18 @@ test("the help takes the keys, and the panel behind it is still known", () => {
   state.help = { offset: 0 }
   assert.deepEqual(focusOf(state, panels), { component: "help", modal: true })
   assert.deepEqual(panelFocus(state, panels), { panel: "profiles" })
+})
+
+test("the last feature that wants the keys gets them, below a search and the help", () => {
+  const state = createState("dark")
+  const wants = (component: string | null): Feature => ({
+    focus: () => (component === null ? null : { component, modal: true }),
+  })
+  const features = [wants("dialog"), wants("menu"), wants(null), {}]
+  assert.deepEqual(focusOf(state, panels, features), { component: "menu", modal: true })
+  assert.deepEqual(focusOf(state, panels, [wants(null), {}]), { panel: "profiles" })
+  state.searching = createList()
+  assert.deepEqual(focusOf(state, panels, features), { component: "search", modal: true })
+  state.help = { offset: 0 }
+  assert.deepEqual(focusOf(state, panels, features), { component: "help", modal: true })
 })

@@ -3,7 +3,7 @@ import type { Services } from "../core/index.ts"
 import type { Dialog } from "./components/dialog.ts"
 import type { ListItem, ListState } from "./components/list.ts"
 import type { Area } from "./draw.ts"
-import type { Action, Keymap } from "./keymap/keymap.ts"
+import type { Action, Focus, Keymap } from "./keymap/keymap.ts"
 import type { AppState, OpenObject, PanelId, TabId } from "./state.ts"
 
 /** The running app, as panels and effects see it. */
@@ -43,10 +43,25 @@ export interface App {
 }
 
 /**
- * The actions of one feature. Each set has its line in `action-sets.ts`. It is called once, when
- * the app is created: the actions keep the app to work on it.
+ * The actions of one feature, as `<name>Actions` in a file named `<name>.actions.ts`. It is called
+ * once, when the app is created: the actions keep the app to work on it.
  */
 export type ActionSet = (app: App) => readonly Action[]
+
+/**
+ * What a feature adds to the shell besides its panels, tabs and actions, as `<name>Feature` in a file
+ * named `<name>.feature.ts`.
+ */
+export interface Feature {
+  /** Called once when the interface opens, after the panels: to load something, or guard `quit`. */
+  start?: (app: App) => void
+  /** Called once when the interface has closed: to stop a timer, for instance. */
+  stop?: (app: App) => void
+  /** Draws over the panels, each time the screen is drawn. */
+  draw?: (screen: Area, app: App) => void
+  /** What takes the keys in place of the focused panel, or null when the feature does not. */
+  focus?: (state: AppState) => Focus | null
+}
 
 /** What a panel or a tab receives to draw its content. The shell has drawn what is around. */
 export interface PanelArea extends Area {
@@ -77,8 +92,9 @@ export interface PanelInput {
 }
 
 /**
- * One of the six numbered panels. Each has its own file in `panels/` and its line in
- * `panels/index.ts`. A panel never imports another one: they share the state.
+ * One of the numbered panels, as `<name>Panel` in the file `panels/<name>.panel.ts`, where `<name>`
+ * is its id. The file also exports its `place`. A panel never imports another one: they share the
+ * state.
  */
 export interface Panel {
   readonly id: PanelId
@@ -111,7 +127,7 @@ export interface Panel {
   draw: (area: PanelArea) => void
 }
 
-/** A tab of the results panel. Each has its own file in `tabs/` and its line in `tabs/index.ts`. */
+/** A tab of the results panel, as `<name>Tab` in the file `tabs/<name>.tab.ts`: `<name>` is its id. */
 export interface ResultsTab {
   readonly id: TabId
   readonly title: string

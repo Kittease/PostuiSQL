@@ -1,0 +1,37 @@
+import { notify } from "./actions.ts"
+import { cancelAction, cancelBusy } from "./busy.ts"
+import type { Action, Mode } from "./keymap/keymap.ts"
+import { displayKeys } from "./keymap/keys.ts"
+import type { App } from "./panel.ts"
+
+export const order = 50
+
+/** The key that cancels what is running. */
+export function busyActions(app: App): readonly Action[] {
+  const { state, keymap } = app
+  const modes: readonly Mode[] = ["normal", "insert", "visual", "command"]
+  return [
+    {
+      id: cancelAction,
+      description: "cancel what is running",
+      bindings: [
+        { context: "global", keys: "ctrl+c", modes },
+        // The help hides the global keys, but not that something is running.
+        { context: "component:help", keys: "ctrl+c" },
+      ],
+      run: () => {
+        if (cancelBusy(state)) {
+          return
+        }
+        const quit = keymap.bindings().find(({ action }) => action === "app.quit")
+        const how = quit === undefined ? "" : ` Press ${displayKeys(quit.chords)} to quit.`
+        notify(
+          state,
+          state.busy.length > 0
+            ? "This cannot be cancelled. Wait for it to end."
+            : `Nothing is running.${how}`,
+        )
+      },
+    },
+  ]
+}

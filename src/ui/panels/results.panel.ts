@@ -2,6 +2,9 @@ import type { Panel, TabStrip } from "../panel.ts"
 import type { AppState } from "../state.ts"
 import { activeTab, availableTabs } from "../tabs/index.ts"
 
+export const place = "main"
+export const order = 20
+
 function tabs(state: AppState): TabStrip {
   const available = availableTabs(state)
   const active = activeTab(state).id

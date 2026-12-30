@@ -3,6 +3,8 @@ import type { Action, Binding, Invocation } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
 import type { Grid } from "./grid.ts"
 
+export const order = 40
+
 /** The name of the grid in the contexts of the keymap. */
 export const gridComponent = "grid"
 

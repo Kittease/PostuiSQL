@@ -5,6 +5,9 @@ import { drawEditor } from "../editor/view.ts"
 import type { App, Panel, PanelArea, PanelInput } from "../panel.ts"
 import type { AppState } from "../state.ts"
 
+export const place = "main"
+export const order = 10
+
 function title({ open, editor }: AppState): string {
   const name = open === null ? "" : ` · ${open.kind === "table" ? open.relation.name : open.title}`
   return `SQL${name}${isModified(editor) ? " [+]" : ""}`

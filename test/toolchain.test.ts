@@ -189,6 +189,19 @@ test("npm ci installs the compiler, so that parallel tests do not each try to", 
   assert.equal(scripts.prepare, "node node_modules/scriptc/launcher.mjs --version")
 })
 
+test("every script that reads the registries writes them first", () => {
+  const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
+  const generate = "node scripts/generate.ts"
+  assert.equal(scripts.postinstall, generate)
+  for (const name of [
+    ...["dev", "lint", "typecheck", "test", "test:int", "check:native", "build", "smoke"],
+    ...["package", "docs"],
+  ]) {
+    assert.ok(scripts[name], name)
+    assert.equal(scripts[`pre${name}`], generate, name)
+  }
+})
+
 describe("CI workflow", () => {
   const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")
 

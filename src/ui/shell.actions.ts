@@ -14,6 +14,8 @@ import { panels } from "./panels/index.ts"
 import type { AppState } from "./state.ts"
 import { activeTab, availableTabs } from "./tabs/index.ts"
 
+export const order = 10
+
 /** Shows the tab that many places further among those that exist, around both ends. */
 export function cycleTab(state: AppState, step: number): void {
   const tabs = availableTabs(state)

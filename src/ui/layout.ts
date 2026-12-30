@@ -2,7 +2,7 @@
 import { drawBox, type Rect, split, truncate, widthOf, wrap } from "tui"
 import { type Area, put } from "./draw.ts"
 import type { TabStrip } from "./panel.ts"
-import { type PanelId, type SidebarPanelId, sidebarPanels } from "./state.ts"
+import { mainPanels, type PanelId, type SidebarPanelId, sidebarPanels } from "./state.ts"
 
 /** The smallest screen the panels fit in. */
 export const minimumSize = { columns: 60, rows: 16 } as const
@@ -47,7 +47,7 @@ function sidebarSizes(rows: number, input: LayoutInput): number[] {
     return sidebarPanels.map((id) => (id === input.expanded ? -1 : border + 1))
   }
   const profiles = Math.min(border + Math.max(1, input.contentRows("profiles")), rows >> 2)
-  return [profiles, -2, -1, -1]
+  return sidebarPanels.map((id) => (id === "profiles" ? profiles : id === "schema" ? -2 : -1))
 }
 
 function sqlRows(rows: number, input: LayoutInput): number {
@@ -77,7 +77,12 @@ function placePanels(work: Rect, input: LayoutInput): PlacedPanel[] {
   }
   const [side, main] = cutColumns(work, sidebarColumns(work.columns))
   const sidebar = split(side, "rows", sidebarSizes(work.rows, input))
-  const [sql, results] = cutRows(main, sqlRows(main.rows, input))
+  const sql = sqlRows(main.rows, input)
+  const pane = split(
+    main,
+    "rows",
+    mainPanels.map((id) => (id === "sql" ? sql : -1)),
+  )
   const placed: PlacedPanel[] = []
   for (const [index, id] of sidebarPanels.entries()) {
     const rect = sidebar[index]
@@ -85,7 +90,12 @@ function placePanels(work: Rect, input: LayoutInput): PlacedPanel[] {
       placed.push({ id, rect })
     }
   }
-  placed.push({ id: "sql", rect: sql }, { id: "results", rect: results })
+  for (const [index, id] of mainPanels.entries()) {
+    const rect = pane[index]
+    if (rect !== undefined) {
+      placed.push({ id, rect })
+    }
+  }
   return placed
 }
 

@@ -4,6 +4,8 @@ import type { Action, Binding, Context, Focus, Hint, Keymap } from "../keymap/ke
 import { Register } from "./operators.ts"
 import { type VimCommand, type VimOptions, vimCommands } from "./vim.ts"
 
+export const order = 30
+
 const context: Context = "component:editor"
 
 /** Where the keys of the editor are looked up. */

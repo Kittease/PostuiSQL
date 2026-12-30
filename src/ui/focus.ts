@@ -1,6 +1,6 @@
 import { focusedField, isTyped, openedDialog } from "./components/dialog.ts"
 import type { Focus, Mode } from "./keymap/keymap.ts"
-import type { Panel } from "./panel.ts"
+import type { Feature, Panel } from "./panel.ts"
 import type { AppState } from "./state.ts"
 
 /** What has the focus among the panels, even while something is drawn over them. */
@@ -11,8 +11,17 @@ export function panelFocus(state: AppState, panels: readonly Panel[]): Focus {
   return component === null ? { panel: state.focus } : { panel: state.focus, component }
 }
 
-/** What the next key is for: the dialog, then the help, then the search of a list, then the panel. */
-export function focusOf(state: AppState, panels: readonly Panel[]): Focus {
+/**
+ * What the next key is for: the dialog, then the help, then the search of a list, then a feature
+ * drawn over the panels, then the panel.
+ *
+ * @param features in the order they are drawn: the last one that wants the keys gets them.
+ */
+export function focusOf(
+  state: AppState,
+  panels: readonly Panel[],
+  features: readonly Feature[] = [],
+): Focus {
   const dialog = openedDialog(state)
   if (dialog === null && state.help !== null) {
     return { component: "help", modal: true }
@@ -22,7 +31,8 @@ export function focusOf(state: AppState, panels: readonly Panel[]): Focus {
     return { component: "search", modal: true }
   }
   if (dialog === null) {
-    return panelFocus(state, panels)
+    const focus = features.map((feature) => feature.focus?.(state) ?? null)
+    return focus.findLast((one) => one !== null) ?? panelFocus(state, panels)
   }
   return dialog.kind === "select"
     ? { component: "list", around: "select", modal: true }
