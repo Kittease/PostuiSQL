@@ -93,7 +93,7 @@ sslmode = "prefer"
 read_only = false
 ```
 
-- `host`, `database` and `user` are required. `port` defaults to 5432, `sslmode` to `prefer` and `read_only` to `false`. `sslrootcert` is optional: `system`, or a path that starts from the `.postuisql/` directory when it is relative.
+- `host`, `database` and `user` are required. `port` defaults to 5432, `sslmode` to `prefer` and `read_only` to `false`. `sslrootcert` is optional: `system`, or a path that starts from the `.postuisql/` directory when it is relative. Only a profile without it takes `PGSSLROOTCERT`.
 - A profile with an unknown key, a wrong value or a `password` is refused with the file, line and key; the other profiles still load. A typo in `read_only` must not open a writable connection.
 - A user profile is not used in place of a refused repository profile of the same name.
 - A profile name cannot contain a slash, which would make the names of keychain entries ambiguous.
