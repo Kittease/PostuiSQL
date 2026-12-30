@@ -722,7 +722,7 @@ test("the keys can be remapped", async () => {
 describe("over the SQL editor", () => {
   for (const [mode, keys, pending] of [
     ["insert", ["i", "a"], ""],
-    ["visual", ["i", "a", "escape", "v"], ""],
+    ["visual", ["i", "1", "escape", "v"], ""],
     ["command", ["/", "a"], "/"],
     ["normal", ["d"], "d"],
   ] as const) {

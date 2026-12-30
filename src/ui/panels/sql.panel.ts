@@ -1,5 +1,6 @@
 import type { Key } from "tui"
 import { notify } from "../actions.ts"
+import { followEditorKey, takeCompletionKey } from "../editor/completion.ts"
 import { isModified } from "../editor/editor.ts"
 import { drawEditor } from "../editor/view.ts"
 import type { App, Panel, PanelArea, PanelInput } from "../panel.ts"
@@ -13,10 +14,16 @@ function title({ open, editor }: AppState): string {
   return `SQL${name}${isModified(editor) ? " [+]" : ""}`
 }
 
-function handle({ state }: App, key: Key): readonly Key[] {
+function handle(app: App, key: Key): readonly Key[] {
+  const { state } = app
   const { vim } = state.editor
+  if (takeCompletionKey(app, key)) {
+    return []
+  }
+  const inserting = vim.mode === "insert"
   const result = vim.handle(key)
   state.mode = vim.mode
+  followEditorKey(app, key, inserting && result.type === "handled")
   if (result.type === "unhandled") {
     return result.keys
   }

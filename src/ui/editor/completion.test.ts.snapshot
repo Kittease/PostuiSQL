@@ -1,0 +1,239 @@
+exports[`at 160x50 > typing a keyword, a relation, then a column of an alias 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL [+] ────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   sel                                                                                                                    │
+│ ○ shop-staging            repo ││ ╭───────────────────╮                                                                                                      │
+│ ○ shop-prod            RO user ││ │ K SELECT  keyword │                                                                                                      │
+╰────────────────────────────────╯│ ╰───────────────────╯                                                                                                      │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││ The rows will appear here.                                                                                                 │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││                                                                                                                            │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  INSERT  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Tab accept · Ctrl+n Ctrl+p choose · Esc close
+`;
+
+exports[`at 160x50 > typing a keyword, a relation, then a column of an alias 2`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL [+] ────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   select * from                                                                                                          │
+│ ○ shop-staging            repo ││               ╭─────────────────────────────────────────────────────╮                                                      │
+│ ○ shop-prod            RO user ││               │ T customers                  table                  │                                                      │
+╰────────────────────────────────╯│               │ T order_items                table                  │                                                      │
+╭─ 2 Schema ─────────────────────╮│               │ T orders                     table                  │                                                      │
+│ ▾ public                       ││               │ T products                   table                  │                                                      │
+│   t customers            12.4k │╰───────────────│ T v_monthly_revenue          view                   │──────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  C│ T audit.events               table                  │──────────────────────────────────────────────────────╮
+│   t orders                1.0M ││ The rows will │ S audit                      schema                 │                                                      │
+│   t products                 8 ││               │ S public                     schema                 │                                                      │
+│   v v_monthly_revenue          ││               ╰─────────────────────────────────────────── 1 of 22 ─╯                                                      │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  INSERT  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Tab accept · Ctrl+n Ctrl+p choose · Esc close
+`;
+
+exports[`at 160x50 > typing a keyword, a relation, then a column of an alias 3`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL [+] ────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   select * from orders o where o.                                                                                        │
+│ ○ shop-staging            repo ││                                ╭─────────────────────────────────────────╮                                                 │
+│ ○ shop-prod            RO user ││                                │ C id           bigint                   │                                                 │
+╰────────────────────────────────╯│                                │ C customer_id  bigint                   │                                                 │
+╭─ 2 Schema ─────────────────────╮│                                │ C status       order_status             │                                                 │
+│ ▾ public                       ││                                │ C total        numeric(10,2)            │                                                 │
+│   t customers            12.4k │╰────────────────────────────────│ C currency     character(3)             │─────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───│ C items        jsonb                    │─────────────────────────────────────────────────╮
+│   t orders                1.0M ││ The rows will appear here.     │ C shipped_at   timestamp with time zone │                                                 │
+│   t products                 8 ││                                │ C created_at   timestamp with time zone │                                                 │
+│   v v_monthly_revenue          ││                                ╰─────────────────────────────────────────╯                                                 │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  INSERT  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Tab accept · Ctrl+n Ctrl+p choose · Esc close
+`;
+
+exports[`at 80x24 > typing a keyword, a relation, then a column of an alias 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL [+] ────────────────────────────────────────╮
+│ ● shop-local      repo ││ 1   sel                                            │
+│ ○ shop-staging    repo ││ ╭───────────────────╮                              │
+│ ○ shop-prod    RO user ││ │ K SELECT  keyword │                              │
+│                        ││ ╰───────────────────╯                              │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Chart  Explain ───────────────────────╮
+│                        ││ The rows will appear here.                         │
+│                        ││                                                    │
+│                        ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  INSERT  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Tab accept · Ctrl+n Ctrl+p choose · Esc close
+`;
+
+exports[`at 80x24 > typing a keyword, a relation, then a column of an alias 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL [+] ────────────────────────────────────────╮
+│ ● shop-local      repo ││ 1   select * from                                  │
+│ ○ shop-staging    repo ╭─────────────────────────────────────────────────────╮
+│ ○ shop-prod    RO user │ T customers                  table                  │
+│                        │ T order_items                table                  │
+│                        │ T orders                     table                  │
+│                        │ T products                   table                  │
+│                        │ T v_monthly_revenue          view                   │
+│                        │ T audit.events               table                  │
+│                        │ S audit                      schema                 │
+│                        │ S public                     schema                 │
+│                        ╰─────────────────────────────────────────── 1 of 22 ─╯
+╰────────────────────────╯│                                                    │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  INSERT  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Tab accept · Ctrl+n Ctrl+p choose · Esc close
+`;
+
+exports[`at 80x24 > typing a keyword, a relation, then a column of an alias 3`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL [+] ────────────────────────────────────────╮
+│ ● shop-local      repo ││ 1   select * from orders o where o.                │
+│ ○ shop-staging    repo ││          ╭─────────────────────────────────────────╮
+│ ○ shop-prod    RO user ││          │ C id           bigint                   │
+│                        ││          │ C customer_id  bigint                   │
+│                        ││          │ C status       order_status             │
+│                        ││          │ C total        numeric(10,2)            │
+│                        │╰──────────│ C currency     character(3)             │
+│                        │╭─ 6  Resul│ C items        jsonb                    │
+│                        ││ The rows │ C shipped_at   timestamp with time zone │
+│                        ││          │ C created_at   timestamp with time zone │
+│                        ││          ╰─────────────────────────────────────────╯
+╰────────────────────────╯│                                                    │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  INSERT  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Tab accept · Ctrl+n Ctrl+p choose · Esc close
+`;
