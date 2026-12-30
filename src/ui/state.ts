@@ -1,4 +1,4 @@
-import type { Profile, RelationRef, ThemeName } from "../core/index.ts"
+import { defaultSettings, type Profile, type RelationRef, type Settings } from "../core/index.ts"
 import { mainPanels, sidebarPanels, type tabIds } from "../generated/ids.ts"
 import { createFeatureStates, type FeatureStates } from "../generated/states.ts"
 import type { Dialog } from "./components/dialog.ts"
@@ -6,7 +6,8 @@ import { createEditor, type EditorState } from "./editor/editor.ts"
 import type { VimOptions } from "./editor/vim.ts"
 import type { Grid } from "./grid/grid.ts"
 import type { Mode } from "./keymap/keymap.ts"
-import { type Theme, themes } from "./theme.ts"
+import type { Theme } from "./theme.ts"
+import { themeOf } from "./theme-settings.ts"
 
 export { mainPanels, sidebarPanels }
 
@@ -70,6 +71,13 @@ export interface TypedSearch {
  * exports the type `<Name>State` and the function `create<Name>State`: they are in `state.<name>`.
  */
 export interface AppState extends FeatureStates {
+  /**
+   * The settings in force: those of `config.toml`, then what `:theme` and `:set` changed for the
+   * session. Only `changeSettings` replaces them, so that the theme follows. The keys of actions are
+   * applied once, when the app is created.
+   */
+  settings: Settings
+  /** The colours of `settings`. */
   theme: Theme
   mode: Mode
   focus: PanelId
@@ -108,9 +116,13 @@ export interface AppState extends FeatureStates {
  *
  * @param editorOptions what the SQL editors use besides their text.
  */
-export function createState(theme: ThemeName, editorOptions: VimOptions = {}): AppState {
+export function createState(
+  settings: Settings = defaultSettings,
+  editorOptions: VimOptions = {},
+): AppState {
   return {
-    theme: themes[theme],
+    settings,
+    theme: themeOf(settings).theme,
     mode: "normal",
     focus: "profiles",
     lastSidebar: "profiles",

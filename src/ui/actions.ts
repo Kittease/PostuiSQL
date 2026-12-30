@@ -1,6 +1,6 @@
 // The changes of the shell's own state. They take the state and do nothing else, so that keys,
 // commands and tests share them.
-import { quoteIdentifier, type ThemeName } from "../core/index.ts"
+import { quoteIdentifier, type Settings, type ThemeName, withThemeName } from "../core/index.ts"
 import { createEditor } from "./editor/editor.ts"
 import {
   type AppState,
@@ -11,7 +11,7 @@ import {
   sidebarPanels,
   type TabId,
 } from "./state.ts"
-import { themes } from "./theme.ts"
+import { themeOf } from "./theme-settings.ts"
 
 // Copies, because the native build refuses to pass the tuples themselves as lists of any panel.
 const sidebarColumn = sidebarPanels.map((id): PanelId => id)
@@ -101,9 +101,18 @@ export function openObject(state: AppState, open: OpenObject, sql = statementOf(
   state.tab = "results"
 }
 
-/** Draws everything in the colours of a built-in theme from the next frame on. */
+/** Puts other settings in force until the app closes: no file changes. */
+export function changeSettings(state: AppState, settings: Settings): void {
+  state.settings = settings
+  state.theme = themeOf(settings).theme
+}
+
+/**
+ * Draws everything in the colours of a built-in theme from the next frame on. The colours that the
+ * settings give to single tokens stay, as if the theme had been chosen in `config.toml`.
+ */
 export function setTheme(state: AppState, name: ThemeName): void {
-  state.theme = themes[name]
+  changeSettings(state, withThemeName(state.settings, name))
 }
 
 /**

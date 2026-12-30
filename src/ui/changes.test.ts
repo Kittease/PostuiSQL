@@ -83,7 +83,7 @@ describe("a change on one line", () => {
 })
 
 test("the list groups the changes by table and follows the queue", () => {
-  const state = createState("dark")
+  const state = createState()
   const labels = () => changesList(state).items.map(({ kind, label }) => `${kind} ${label}`)
   assert.deepEqual(labels(), [])
   state.queue.delete(row(orders, "1"))
@@ -103,7 +103,7 @@ test("the list groups the changes by table and follows the queue", () => {
 })
 
 test("changes are taken from the cursor down, across tables", () => {
-  const state = createState("dark")
+  const state = createState()
   const taken = (count: number) => changesFromCursor(state, count).map(describeChange)
   assert.deepEqual(taken(2), [])
   state.queue.delete(row(orders, "1"))

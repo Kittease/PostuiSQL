@@ -52,7 +52,7 @@ process.exitCode = await runCli(process.argv.slice(2), {
     if (demo) {
       await runUi(demoServices(projectDir), {
         color,
-        theme: theme ?? "dark",
+        theme,
         note: (line) => io.stderr.write(`${line}\n`),
         open: openSample,
       })
@@ -68,7 +68,7 @@ process.exitCode = await runCli(process.argv.slice(2), {
     const services = interfaceServices(realServices(projectDir, (message) => warn(message)))
     await runUi(services, {
       color,
-      theme: theme ?? "dark",
+      theme,
       note: (line) => io.stderr.write(`${line}\n`),
       open: async ({ state, redraw }) => {
         warn = (message) => {

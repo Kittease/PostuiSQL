@@ -25,7 +25,7 @@ const panels: readonly Panel[] = [
 ]
 
 test("the focus is the panel, with its component when it has one", () => {
-  const state = createState("dark")
+  const state = createState()
   assert.deepEqual(focusOf(state, panels), { panel: "profiles" })
   state.focus = "results"
   assert.deepEqual(focusOf(state, panels), { panel: "results", component: "grid" })
@@ -34,7 +34,7 @@ test("the focus is the panel, with its component when it has one", () => {
 })
 
 test("a panel with a list has the keys of lists, unless it names another component", () => {
-  const state = createState("dark")
+  const state = createState()
   const list = createList()
   const withList: Panel = { id: "profiles", name: "Profiles", list: () => list, draw }
   assert.deepEqual(focusOf(state, [withList]), { panel: "profiles", component: "list" })
@@ -45,21 +45,21 @@ test("a panel with a list has the keys of lists, unless it names another compone
 })
 
 test("a search being typed takes the keys, whatever the panel", () => {
-  const state = createState("dark")
+  const state = createState()
   state.searching = typed
   state.focus = "results"
   assert.deepEqual(focusOf(state, panels), { component: "search", modal: true })
 })
 
 test("the help takes the keys, and the panel behind it is still known", () => {
-  const state = createState("dark")
+  const state = createState()
   state.help = { offset: 0 }
   assert.deepEqual(focusOf(state, panels), { component: "help", modal: true })
   assert.deepEqual(panelFocus(state, panels), { panel: "profiles" })
 })
 
 test("the last feature that wants the keys gets them, below a search and the help", () => {
-  const state = createState("dark")
+  const state = createState()
   const wants = (component: string | null): Feature => ({
     focus: () => (component === null ? null : { component, modal: true }),
   })

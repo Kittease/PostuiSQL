@@ -127,6 +127,23 @@ export function cellRenderer(nullText: string): CellRenderer {
   }
 }
 
+/**
+ * Draws values as `cellRenderer` does, with the text for NULL that `nullText` gives at each frame:
+ * that of the settings in force, which can change while a grid is open.
+ */
+export function liveCellRenderer(nullText: () => string): CellRenderer {
+  let current = nullText()
+  let draw = cellRenderer(current)
+  return (value, column, theme) => {
+    const wanted = nullText()
+    if (wanted !== current) {
+      current = wanted
+      draw = cellRenderer(wanted)
+    }
+    return draw(value, column, theme)
+  }
+}
+
 /** The width that shows a whole cell. */
 export function cellWidth({ text, tail }: CellLook): number {
   return widthOf(text + tail)

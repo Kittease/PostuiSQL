@@ -162,6 +162,102 @@ export const themes: Readonly<Record<ThemeName, Theme>> = {
   terminal: terminalTheme,
 }
 
+/** The names of the 16 colours of a terminal, by their number. */
+const paletteNames: readonly string[] = [
+  "black",
+  "red",
+  "green",
+  "yellow",
+  "blue",
+  "magenta",
+  "cyan",
+  "white",
+  "gray",
+  "bright-red",
+  "bright-green",
+  "bright-yellow",
+  "bright-blue",
+  "bright-magenta",
+  "bright-cyan",
+  "bright-white",
+]
+
+/** Other names of `gray`. */
+const otherGrays: readonly string[] = ["grey", "bright-black"]
+
+/** How a colour is written in the settings, to follow "Write". */
+export const colorFormats = "#rrggbb, a number from 0 to 255, default, or a name such as bright-red"
+
+/** The colour a text names, or undefined when it names none. */
+export function parseColor(text: string): Color | undefined {
+  const name = text.trim().toLowerCase()
+  if (name === "default") {
+    return "default"
+  }
+  if (/^#[0-9a-f]{6}$/.test(name)) {
+    return `#${name.slice(1)}`
+  }
+  if (/^\d{1,3}$/.test(name)) {
+    const index = Number(name)
+    return index <= 255 ? index : undefined
+  }
+  const index = paletteNames.indexOf(otherGrays.includes(name) ? "gray" : name)
+  return index < 0 ? undefined : index
+}
+
+/** Writes a colour as in the settings, by its name when it has one. */
+export function formatColor(color: Color): string {
+  return typeof color === "number" ? (paletteNames[color] ?? String(color)) : color
+}
+
+/**
+ * Copies a theme with each colour replaced by what `change` returns. It receives the name of the
+ * token, as in the settings: `current_row`, `syntax.keyword`, or `series.1` for the first series.
+ */
+export function mapColors(theme: Theme, change: (token: string, color: Color) => Color): Theme {
+  const { syntax } = theme
+  return {
+    background: change("background", theme.background),
+    overlay: change("overlay", theme.overlay),
+    currentRow: change("current_row", theme.currentRow),
+    selection: change("selection", theme.selection),
+    cursor: change("cursor", theme.cursor),
+    onCursor: change("on_cursor", theme.onCursor),
+    text: change("text", theme.text),
+    muted: change("muted", theme.muted),
+    faint: change("faint", theme.faint),
+    border: change("border", theme.border),
+    focus: change("focus", theme.focus),
+    onAccent: change("on_accent", theme.onAccent),
+    match: change("match", theme.match),
+    success: change("success", theme.success),
+    warning: change("warning", theme.warning),
+    error: change("error", theme.error),
+    added: change("added", theme.added),
+    changed: change("changed", theme.changed),
+    removed: change("removed", theme.removed),
+    series: theme.series.map((color, index) => change(`series.${index + 1}`, color)),
+    syntax: {
+      keyword: change("syntax.keyword", syntax.keyword),
+      string: change("syntax.string", syntax.string),
+      number: change("syntax.number", syntax.number),
+      comment: change("syntax.comment", syntax.comment),
+      function: change("syntax.function", syntax.function),
+      parameter: change("syntax.parameter", syntax.parameter),
+    },
+  }
+}
+
+/** The colours of a theme by the name of their token, in the order of `Theme`. */
+export function colorsOf(theme: Theme): ReadonlyMap<string, Color> {
+  const colors = new Map<string, Color>()
+  mapColors(theme, (token, color) => {
+    colors.set(token, color)
+    return color
+  })
+  return colors
+}
+
 /**
  * The theme to draw a row with when the cursor is on it. What is written in a neutral colour
  * becomes `onCursor`; status colours keep their meaning.

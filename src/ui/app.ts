@@ -6,6 +6,7 @@ import {
   type Services,
   type Settings,
   type ThemeName,
+  withThemeName,
 } from "../core/index.ts"
 import { features as registeredFeatures } from "../generated/features.ts"
 import { actionSets } from "./action-sets.ts"
@@ -32,6 +33,7 @@ import { type AppState, createState } from "./state.ts"
 import { drawHints, drawPrompt, drawStatus } from "./status.ts"
 import { openTerminal } from "./terminal.ts"
 import { componentTheme } from "./theme.ts"
+import { themeOf } from "./theme-settings.ts"
 
 /** What the app needs from the terminal, or from the screen of a test. */
 export interface Host {
@@ -176,13 +178,14 @@ function noticeOf(problems: readonly ConfigProblem[]): string {
 /**
  * Creates the app on the given services and settings. Nothing runs until `start`.
  *
+ * @param theme the theme to use in place of the one of the settings, if any.
  * @param sets the actions of the app. Tests add their own to the registered ones.
  * @param features what is added to the shell, likewise.
  * @param commandsOfApp the commands typed after `:`, likewise.
  */
 export function createApp(
   services: Services,
-  theme: ThemeName,
+  theme: ThemeName | undefined,
   settings: Loaded<Settings>,
   sets: readonly ActionSet[] = actionSets,
   features: readonly Feature[] = registeredFeatures,
@@ -191,7 +194,7 @@ export function createApp(
   const keymap = createKeymap()
   const commands = createCommands()
   const state: AppState = createState(
-    theme,
+    theme === undefined ? settings.value : withThemeName(settings.value, theme),
     editorOptions(services, keymap, (error) => {
       const reason = error instanceof Error ? error.message : String(error)
       notify(state, `Copied inside PostuiSQL only. The system clipboard failed: ${reason}`, "error")
@@ -259,7 +262,7 @@ export function createApp(
     }
   }
 
-  const problems = [...settings.problems]
+  const problems = [...settings.problems, ...themeOf(settings.value).problems]
   const app: AppShell = {
     problems,
     state,
@@ -354,8 +357,8 @@ export function createApp(
 export interface UiOptions {
   /** Whether colours are allowed. The terminal may still not have any. */
   color: boolean
-  /** The theme to start with. */
-  theme: ThemeName
+  /** The theme to start with, in place of the one of the settings. */
+  theme: ThemeName | undefined
   /** Writes a line that stays in the terminal once the interface is closed. */
   note: (line: string) => Promise<void>
   /** What to load first, once the interface is there. */

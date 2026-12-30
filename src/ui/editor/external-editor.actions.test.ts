@@ -10,8 +10,12 @@ import { focusPanel, openObject } from "../actions.ts"
 const text = "select *\nfrom orders\nwhere id = 1"
 
 /** The app on the SQL panel, with the cursor on the second line. */
-async function openEditor(columns = 80, rows = 24): Promise<UiTest> {
-  const ui = openUiTest({ columns, rows, services: createFakeServices() })
+async function openEditor(
+  columns = 80,
+  rows = 24,
+  services = createFakeServices(),
+): Promise<UiTest> {
+  const ui = openUiTest({ columns, rows, services })
   await ui.settle()
   ui.update((state) => {
     openObject(state, { kind: "query", title: "scratch" }, text)
@@ -90,11 +94,12 @@ for (const [columns, rows] of [
 }
 
 test("the command of the settings is given to the editor", async () => {
-  const ui = await openEditor()
-  const { config, externalEditor } = ui.services
+  const services = createFakeServices()
+  const { config, externalEditor } = services
   const { ui: look, theme, keys, grid } = defaultSettings
   const editor = { command: "code --wait" }
   config.loadedSettings = { value: { ui: look, theme, keys, editor, grid }, problems: [] }
+  const ui = await openEditor(80, 24, services)
   ui.press("ctrl+e")
   await ui.settle()
   assert.deepEqual(externalEditor.calls, [{ text, command: "code --wait" }])

@@ -83,7 +83,7 @@ export const rootFlags: readonly FlagDefinition[] = [
     name: "theme",
     value: "name",
     choices: themeNames,
-    description: "The colors of the interface (default: dark)",
+    description: "The colors of the interface (default: the theme of config.toml)",
   },
   { name: "version", description: "Print the version" },
 ]

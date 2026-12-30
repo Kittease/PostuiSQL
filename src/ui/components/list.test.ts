@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { createTestApp } from "tui"
-import { themeNames } from "../../core/index.ts"
+import { defaultSettings, themeNames, withThemeName } from "../../core/index.ts"
 import { put } from "../draw.ts"
 import { modeOf } from "../focus.ts"
 import { createKeymap } from "../keymap/keymap.ts"
@@ -23,7 +23,7 @@ interface Options {
 /** A list alone on the screen, with the keys the app gives it. */
 function openList(items: readonly ListItem[], options: Options = {}) {
   const { columns = 24, rows = 6, folded = [], theme = "dark", drawRow = drawLabel } = options
-  const state = createState(theme)
+  const state = createState(withThemeName(defaultSettings, theme))
   const list = createList(folded)
   setItems(list, items)
   const keymap = createKeymap()

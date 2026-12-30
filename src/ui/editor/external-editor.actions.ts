@@ -9,11 +9,10 @@ export const order = 35
 /** Opens the text of the SQL panel in the external editor, and takes back what was saved there. */
 async function editOutside(app: App): Promise<void> {
   const { state, services } = app
-  const { value: settings } = await services.config.settings()
   const { vim } = state.editor
   const before = vim.buffer.text
   await app.lendTerminal(async () => {
-    const edited = await services.externalEditor.edit(before, settings.editor.command)
+    const edited = await services.externalEditor.edit(before, state.settings.editor.command)
     if (!edited.saved) {
       notify(state, edited.reason, "warning")
       return

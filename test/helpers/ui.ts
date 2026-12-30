@@ -17,7 +17,7 @@ export interface UiTestOptions {
    * settings in `config.loadedSettings`.
    */
   services?: FakeServices
-  /** The theme to start with: the dark one unless given. */
+  /** The theme to start with, as `--theme` does: that of the settings unless given. */
   theme?: ThemeName
   /** Actions added to those of the app, to test what every action can do. */
   actions?: ActionSet
@@ -70,7 +70,7 @@ export function openUiTest(options: UiTestOptions = {}): UiTest {
     columns = 80,
     rows = 24,
     services = createFakeServices(),
-    theme = "dark",
+    theme,
     actions,
     onlyActions = actionSets,
     features,
