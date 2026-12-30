@@ -162,6 +162,7 @@ Every key can be changed: see [docs/keys.md](docs/keys.md).
 - [Configuration](docs/config.md): settings, themes and colours
 - [Profiles, snippets and reports](docs/files.md): the files of `.postuisql/`
 - [Command line](docs/cli.md): every command, for scripts and AI agents
+- [Terminals](docs/terminals.md): what was checked in which one, missing keys, 16 colours and ASCII
 - [Questions](docs/faq.md): passwords, production databases, terminals
 - [Contributing](docs/CONTRIBUTING.md): run it from the source, tests and development database
 

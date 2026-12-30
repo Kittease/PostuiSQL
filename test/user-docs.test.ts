@@ -18,7 +18,13 @@ import { argumentProblem, parseCommand } from "../src/ui/command-line/registry.t
 import { displayKeys, parseKeys } from "../src/ui/keymap/keys.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
-const written = ["README.md", "docs/files.md", "docs/faq.md", "docs/CONTRIBUTING.md"]
+const written = [
+  "README.md",
+  "docs/files.md",
+  "docs/faq.md",
+  "docs/terminals.md",
+  "docs/CONTRIBUTING.md",
+]
 const linked = [
   ...written,
   "CLAUDE.md",
@@ -248,7 +254,7 @@ describe("the links of the documents", () => {
 
   test("the README leads to every document for users", () => {
     const readme = read("README.md")
-    for (const name of ["keys", "config", "files", "cli", "faq", "CONTRIBUTING"]) {
+    for (const name of ["keys", "config", "files", "cli", "terminals", "faq", "CONTRIBUTING"]) {
       assert.ok(readme.includes(`(docs/${name}.md)`), name)
     }
   })

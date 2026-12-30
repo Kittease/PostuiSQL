@@ -42,6 +42,10 @@ PostuiSQL takes the mouse while it is open: a click goes to a panel, a row, a ce
 
 Start with `postuisql --theme terminal`, which uses the 16 colours of your terminal. If you prefer it, write `theme = "terminal"` in the `[ui]` section of `config.toml`. There is also a `light` theme.
 
+## A key does nothing, or lines are drawn as boxes
+
+Some terminals keep a key for themselves, and some fonts lack a character. [Terminals](terminals.md) gives another key for each of those, and the setting that draws everything in ASCII.
+
 ## Does it run on Alpine Linux?
 
 The executable does not: it needs glibc 2.31 or later. The npm package runs there on Node 24.

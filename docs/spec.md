@@ -52,6 +52,7 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 
 - Sidebar, top to bottom: **1 Profiles**, **2 Schema**, **3 Changes**, **4 Queries & reports**. On a short terminal the focused sidebar panel expands and the others collapse to one line.
 - The smallest terminal is 60x16. Below, a single message asks for more room.
+- A terminal can have fewer colours, glyphs and keys than the prototype uses. `docs/terminals.md` says what was checked in which one, and how.
 - Main pane: **5 SQL** above **6 Results**. Results tabs: Results, Structure, Chart, Explain, Relations (Structure and Relations only for a table).
 - Opening a report replaces panels 5 and 6 with a dashboard, until it is closed. What was in these panels is then back.
   - Its blocks follow the rows and widths of the file. On a narrow terminal, a row continues on the line below rather than having blocks that cannot be read. When the lines need more rows than there are, those around the block with the focus are shown, and the last row says how many blocks are above and below.
@@ -67,6 +68,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Context | Keys |
 | --- | --- |
 | Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer shown before / forward again · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `[` `]` results tabs · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice · select: the keys of lists |
 | Command line | text, edited as in a shell · `Enter` run · `Tab` / `Shift+Tab` complete the name, then the next / previous one · `Up` / `Down` or `Ctrl+p` / `Ctrl+n` earlier / later commands · `Esc`, `Ctrl+c` or `Backspace` on an empty line leave |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button, `j k` scroll · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice, `Enter` starts a line in a text of several lines · select: the keys of lists |
@@ -80,6 +82,8 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Suggestions in a cell | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` put the highlighted one in the cell · `Enter` queue it · `Esc` close the list · without a highlighted one, `Tab`, `Enter` and `Esc` are those of the cell |
 | Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `Ctrl+e` open in `$EDITOR` |
 | Editor, insert | text · `Ctrl+Space` suggest names at the cursor · `Esc` normal mode |
+| Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
+| Editor, insert | text · `Ctrl+Space` or `Ctrl+n` suggest names at the cursor · `Esc` normal mode |
 | Suggestions in the editor | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` or `Enter` accept · `Esc` close, and stay in insert mode |
 | Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in a new buffer, in place of the report · `r` refresh · `Esc` dismiss an error, then close |
 | History | text to filter · `Enter` put the statement in the SQL panel · `Down` / `Up` or `Ctrl+n` / `Ctrl+p` · `Ctrl+d`, `PageDown` / `PageUp` · `Ctrl+w` / `Ctrl+u` erase a word / everything · `Esc` or `Ctrl+c` close |
@@ -184,6 +188,7 @@ read_only = false
 [ui]
 mouse = true
 theme = "dark"
+glyphs = "unicode"         # or "ascii"
 null_text = "NULL"
 
 [theme]                    # colours of single theme tokens, over those of ui.theme
@@ -359,7 +364,7 @@ postuisql --version
 - `schema list` leaves out the schemas of PostgreSQL, unless `--schema` names one.
 - A command that takes a `<profile>` takes the name of a saved one, not a URL. It looks for the password in the keychain, in `PGPASSWORD`, then in the pgpass file, and never asks for it. Mistakes in `profiles.toml` are warnings on stderr.
 - A profile, a schema or a table that does not exist is a usage error (`2`) that names what exists. Whatever prevents connecting ends with `3`, a database that does not exist included.
-- Never prompts, and does not open the UI, unless stdin and stdout are both terminals.
+- Never prompts, and does not open the UI, unless stdin and stdout are both terminals. The UI does not open with `TERM=dumb` either.
 - Exit codes: `0` ok, `1` query or runtime error, `2` usage, `3` connection or authentication, `4` refused.
 - Data goes to stdout; notices, timing and errors go to stderr.
 
@@ -474,7 +479,7 @@ Rules that keep parallel work from colliding:
   - `setRows` gives a buffer its grid and its sources, be it on the screen or not. The rows of a buffer that is left are no longer counted, since the connection answers one request at a time.
   - `showBuffer` and `openObject` add the buffer that is left to those `Ctrl+o` goes back to, and close a report that hides the buffers.
 - The suggestions of the SQL editor (`src/ui/editor/completion.ts`, `state.completion`) come from `complete` of `src/sql`. The panel gives them each key first, in the context `component:completion`, and the editor gets all the others.
-  - The list opens after a character of a name or a dot, and after a space where a relation is expected. It closes when the word is complete, so that `Enter` breaks the line. `Ctrl+Space` opens it anywhere, also on a complete word.
+  - The list opens after a character of a name or a dot, and after a space where a relation is expected. It closes when the word is complete, so that `Enter` breaks the line. `Ctrl+Space` or `Ctrl+n` opens it anywhere, also on a complete word.
   - It is below the line of the cursor, or above it when there is no room, and never over it. A letter tells the kind: `T` relation or alias, `C` column, `S` schema, `F` function, `K` keyword.
   - What is accepted belongs to the undo step of the insertion.
   - Reading a long text takes more than a frame. `EditedTokens` (`src/sql/edited-tokens.ts`) reads again only the tokens around an edit, and both the colours and the suggestions use its tokens. They move with the next edit, so nothing may keep them.
@@ -596,6 +601,10 @@ Rules that keep parallel work from colliding:
 - `Ctrl+e` gives the text of the SQL panel, or the value being edited, to `Services.externalEditor`, in a temporary file (`.sql`, `.json` or `.txt`) that only the user can read and that is removed afterwards. The command goes through the shell, so it can have arguments. What comes back is one undo step. When the editor fails (`:cq` in vim), the text stays as it was. An editor with a window of its own has to be told to wait, as `code --wait`.
 - Components draw with theme tokens, never literal colours. `src/ui/theme.ts` is the only module that names colours, and a test enforces it.
 - There are three built-in themes: `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
+- `src/ui/color-depth.ts` finds the colours of the terminal. With 16 or none, the app starts in `terminal`, unless `--theme` names another theme.
+- What a terminal cannot draw is replaced in the cells of the finished frame, by `src/ui/plain-cells.ts`: no panel has to know. With `ui.glyphs = "ascii"`, each glyph becomes an ASCII character, and a test fails for a new glyph without one. Without colours, the backgrounds that mean something become reverse or underlined text.
+- `StandardInput` gives Backspace for the byte of `Ctrl+H` (`08`) where a text is typed: the console of Windows and some terminals send it for both keys.
+- A key that a terminal can keep, or cannot tell from another, needs a second binding. `Ctrl+i` is `Tab` without the kitty protocol, so the jump forward of the grid must have one.
 - Text that would have the colour of its background, such as `muted` on `selection` in `terminal`, is drawn as plain text by `put`.
 - The settings in force are in `state.settings`, and their colours in `state.theme`. Read them when they are used, not `config.settings()`, so that `:set` applies: a grid takes `state.settings.grid.windowSize`, and `liveCellRenderer` for the text of NULL.
 - `changeSettings` and `setTheme` change them, and the next frame draws everything in the new colours, the components of `tui` included.
