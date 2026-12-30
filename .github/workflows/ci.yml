@@ -69,6 +69,10 @@ jobs:
           name: postuisql-${{ runner.os }}-${{ runner.arch }}
           path: dist/postuisql*
           if-no-files-found: error
+      # It starts the executable in a pseudo console, types in it, and prints what it draws.
+      - name: Test the interface in the console of Windows
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Windows' }}
+        run: node --test test/windows-console.int.test.ts
       # Linux runners have no keychain. The tests use entries of their own and remove them.
       - name: Test the keychain of the system
         if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os != 'Linux' }}
