@@ -141,7 +141,7 @@ postuisql agent-guide
 
 ## Architecture
 
-TypeScript, run directly by Node 24 during development and compiled to one native executable with scriptc (`npx tui build`). The UI uses the `tui` library: plain state plus a `view` function that draws the whole screen.
+TypeScript, run directly by Node 24 during development and compiled to one native executable with scriptc (`npm run build`, which calls scriptc directly because `tui build` cannot forbid Node islands). The UI uses the `tui` library: plain state plus a `view` function that draws the whole screen.
 
 ```
 src/
@@ -154,6 +154,7 @@ src/
   io/            CSV, JSON and SQL serializers
   ui/            app shell, keymap, theme, components, editor, grid, queue, charts, panels
   cli/           argument parsing and commands
+scripts/         build and smoke test of the native executable
 seed/            SQL for the development database
 test/            helpers and end-to-end scenarios
 ```
