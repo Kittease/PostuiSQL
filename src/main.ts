@@ -7,7 +7,8 @@ import { configLocations, systemEnvironment } from "./config/paths.ts"
 import { loadSettings } from "./config/settings.ts"
 import { createFakeServices } from "./core/fakes/index.ts"
 import { type Services, systemClock } from "./core/index.ts"
-import { createServices } from "./services.ts"
+import { createServices, interfaceServices, type RealServices } from "./services.ts"
+import { notify } from "./ui/actions.ts"
 import { runUi } from "./ui/app.ts"
 import { openSample } from "./ui/demo.ts"
 
@@ -23,6 +24,18 @@ function demoServices(projectDir: string | undefined): Services {
   const clock = systemClock
   const externalEditor = createExternalEditor({ platform: process.platform, env: process.env })
   return { connections, catalog, data, config, secrets, clipboard, externalEditor, clock, files }
+}
+
+/** The real services. A project directory that cannot be used is a mistake in the command line. */
+function realServices(
+  projectDir: string | undefined,
+  warn: (message: string) => void,
+): RealServices {
+  try {
+    return createServices({ projectDir, warn })
+  } catch (error) {
+    throw usageError(error instanceof Error ? error.message : String(error))
+  }
 }
 
 process.exitCode = await runCli(process.argv.slice(2), {
@@ -50,8 +63,19 @@ process.exitCode = await runCli(process.argv.slice(2), {
         `"${target}" is not a command, and PostuiSQL cannot open profiles yet. Run postuisql --help to list the commands.`,
       )
     }
-    await io.stdout.write(
-      "PostuiSQL cannot connect to a server yet. Run postuisql --demo to see the interface on sample data.\n",
-    )
+    // A line on stderr would be written over the interface: a warning becomes a message in it.
+    let warn = (_message: string) => {}
+    const services = interfaceServices(realServices(projectDir, (message) => warn(message)))
+    await runUi(services, {
+      color,
+      theme: theme ?? "dark",
+      note: (line) => io.stderr.write(`${line}\n`),
+      open: async ({ state, redraw }) => {
+        warn = (message) => {
+          notify(state, message, "warning")
+          redraw()
+        }
+      },
+    })
   },
 })

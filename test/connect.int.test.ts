@@ -1,0 +1,151 @@
+// Opens the interface on the real services: profiles in files, the keychain of the system, and a
+// copy of the seed.
+import assert from "node:assert/strict"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { after, test } from "node:test"
+import { createTestApp } from "tui"
+import { createAgent } from "tui/agent"
+import { createServices, interfaceServices } from "../src/services.ts"
+import { createApp } from "../src/ui/app.ts"
+import { createTestDatabase } from "./helpers/db.ts"
+import { closedPort } from "./helpers/servers.ts"
+
+const db = createTestDatabase()
+const directory = realpathSync(mkdtempSync(join(tmpdir(), "postuisql-")))
+after(() => rmSync(directory, { recursive: true, force: true }))
+
+// Nothing of whoever runs the tests: neither profiles nor passwords. The entries of a repository in
+// the keychain have its path in their name, so none can exist for this one.
+const pgpass = join(directory, "pgpass")
+process.env.PGPASSFILE = pgpass
+delete process.env.PGPASSWORD
+
+const { hostname, port } = new URL(db.url())
+const profile = (name: string, serverPort: number | string) =>
+  `[profiles.${name}]\nhost = "${hostname}"\nport = ${serverPort}\ndatabase = "${db.name}"\nuser = "readonly"\nread_only = true\n`
+mkdirSync(join(directory, ".postuisql"))
+writeFileSync(
+  join(directory, ".postuisql", "profiles.toml"),
+  profile("seed", port) + profile("down", await closedPort()),
+)
+
+/** The real services, with an empty home directory. Docker needs the real one, so it is put back. */
+function servicesOfProject() {
+  const { HOME, USERPROFILE } = process.env
+  process.env.HOME = join(directory, "home")
+  process.env.USERPROFILE = process.env.HOME
+  try {
+    return interfaceServices(createServices({ projectDir: directory, warn: assert.fail }))
+  } finally {
+    restore("HOME", HOME)
+    restore("USERPROFILE", USERPROFILE)
+  }
+}
+
+function restore(name: string, value: string | undefined): void {
+  if (value === undefined) {
+    delete process.env[name]
+  } else {
+    process.env[name] = value
+  }
+}
+
+/** Opens the interface. `finish` closes it, and the connection with it. */
+async function openInterface() {
+  const services = servicesOfProject()
+  const app = createApp(services, "dark", await services.config.settings())
+  const terminal = createTestApp({ columns: 80, rows: 24, view: app.view, keys: app.keys })
+  app.start({ redraw: () => terminal.frame.redraw(), stop: () => {}, lend: (work) => work() })
+  const settle = async () => {
+    await app.idle()
+    terminal.settle()
+  }
+  await settle()
+  return {
+    app,
+    terminal,
+    press: async (...keys: string[]) => {
+      for (const key of keys) {
+        terminal.press(key)
+      }
+      await settle()
+    },
+    screen: () => terminal.screen().join("\n"),
+    finish: async () => {
+      app.detach()
+      await app.idle()
+    },
+  }
+}
+
+/** Waits until the server has that many sessions of the interface: it ends them a moment later. */
+async function expectSessions(count: number): Promise<void> {
+  const sql = `SELECT count(*) FROM pg_stat_activity WHERE datname = '${db.name}' AND usename = 'readonly'`
+  let found = db.psql(sql)
+  for (let tries = 0; found !== String(count) && tries < 20; tries++) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 100))
+    found = db.psql(sql)
+  }
+  assert.equal(found, String(count))
+}
+
+test("connects to the seed with a typed password and shows it, then disconnects", async (t) => {
+  const ui = await openInterface()
+  t.after(ui.finish)
+  assert.match(ui.screen(), /○ seed +RO repo/)
+
+  await ui.press("enter")
+  assert.match(ui.screen(), /Password for seed/)
+  ui.terminal.type("wr0ng")
+  await ui.press("enter")
+  assert.match(ui.screen(), /password authentication/)
+  assert.match(ui.screen(), /for user "readonly"\./)
+
+  ui.terminal.type("readonly")
+  const typed = JSON.stringify(createAgent(ui.terminal).snapshot())
+  assert.match(typed, /\[redacted\]/)
+  await ui.press("enter")
+  // A computer without a keychain gives a warning in place of the offer.
+  if (ui.app.state.dialogs.length > 0) {
+    assert.match(ui.screen(), /Save the password\?/)
+    await ui.press("n")
+  } else {
+    assert.match(ui.app.state.notifications.at(0)?.message ?? "", /cannot be saved/)
+    await ui.press("escape")
+  }
+  assert.match(ui.screen(), /● seed +RO/)
+  assert.match(ui.screen(), /NORMAL {2}seed {3}READ-ONLY/)
+  ui.terminal.resize(160, 50)
+  assert.ok(
+    ui.screen().includes(`readonly@${hostname}:${port}/${db.name} · PostgreSQL 18.`),
+    ui.screen(),
+  )
+  const [result] = (await ui.app.state.session.connection?.query("SELECT 41 + 1")) ?? []
+  assert.deepEqual(result?.rows, [["42"]])
+  await expectSessions(1)
+
+  await ui.press("x")
+  assert.match(ui.screen(), /○ seed/)
+  assert.match(ui.screen(), /not connected/)
+  await expectSessions(0)
+})
+
+test("explains that the server does not answer", async (t) => {
+  const ui = await openInterface()
+  t.after(ui.finish)
+  await ui.press("j", "enter")
+  assert.match(ui.screen(), /Could not connect to down/)
+  assert.match(ui.screen(), /refused the connection\./)
+})
+
+test("connects with the password of the pgpass file, and leaves nothing open", async () => {
+  writeFileSync(pgpass, `${hostname}:${port}:${db.name}:readonly:readonly\n`, { mode: 0o600 })
+  const ui = await openInterface()
+  await ui.press("enter")
+  assert.deepEqual(ui.app.state.dialogs, [])
+  assert.match(ui.screen(), /● seed/)
+  await ui.finish()
+  await expectSessions(0)
+})

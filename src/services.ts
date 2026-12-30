@@ -54,3 +54,35 @@ export function createServices({ projectDir, warn }: ServicesOptions): RealServi
     files: createTextFiles(),
   }
 }
+
+function notYet(what: string): Promise<never> {
+  return Promise.reject(new Error(`PostuiSQL cannot ${what} yet.`))
+}
+
+/**
+ * Completes the services with what the interface expects. Those that have no implementation yet
+ * reject with a sentence for the user.
+ */
+export function interfaceServices(services: RealServices): Services {
+  const { config, secrets, connections, catalog, externalEditor, clock, files } = services
+  return {
+    connections,
+    catalog,
+    data: {
+      open: () => notYet("read rows from a server"),
+      apply: () => notYet("write to a server"),
+    },
+    config,
+    secrets,
+    clipboard: { write: () => notYet("write to the clipboard of the system") },
+    externalEditor,
+    clock,
+    files: {
+      readText: (path) => files.readText(path),
+      writeText: () => notYet("write files"),
+      appendText: () => notYet("write files"),
+      list: () => notYet("list files"),
+      remove: () => notYet("delete files"),
+    },
+  }
+}
