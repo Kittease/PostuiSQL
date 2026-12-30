@@ -1,3 +1,4 @@
+// Not run natively: scriptc compiles deepEqual only for two values of the same type.
 // Compares the codecs with the server: its catalog, the text it writes and the text it reads.
 import assert from "node:assert/strict"
 import { test } from "node:test"

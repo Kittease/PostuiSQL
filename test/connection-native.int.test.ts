@@ -1,8 +1,7 @@
-// Runs the integration tests of the connection, the catalog, editability and the DDL again, compiled
-// to native executables.
+// Runs the integration tests of src/pg and src/db again, compiled to native executables.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync } from "node:fs"
+import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type TestContext, test } from "node:test"
@@ -10,19 +9,17 @@ import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 
-for (const file of [
-  "src/pg/connection.int.test.ts",
-  "src/pg/statement.int.test.ts",
-  "src/pg/cancel.int.test.ts",
-  "src/pg/portal.int.test.ts",
-  "src/pg/read-only.int.test.ts",
-  "src/pg/transaction.int.test.ts",
-  "src/pg/reconnect.int.test.ts",
-  "src/db/catalog.int.test.ts",
-  "src/db/editability.int.test.ts",
-  "src/db/ddl.int.test.ts",
-]) {
-  test(`${file} passes as a native executable`, (t) => runNatively(t, join(...file.split("/"))))
+/** The line of a test that scriptc cannot compile. What follows it says why. */
+const excluded = /^\/\/ Not run natively: \S/m
+
+const files = globSync("src/{pg,db}/**/*.int.test.ts", { cwd: root }).sort()
+
+test("there are tests to run", () => assert.ok(files.length > 0))
+
+for (const file of files) {
+  if (!excluded.test(readFileSync(join(root, file), "utf8"))) {
+    test(`${file} passes as a native executable`, (t) => runNatively(t, file))
+  }
 }
 
 function runNatively(t: TestContext, file: string): void {

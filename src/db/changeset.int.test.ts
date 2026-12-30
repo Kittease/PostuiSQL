@@ -1,3 +1,4 @@
+// Not run natively: scriptc compiles deepEqual only for two values of the same type.
 // Runs both forms of the statements on the server: what is shown must do what is sent.
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
