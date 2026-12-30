@@ -1,4 +1,5 @@
 import { truncate, widthOf } from "tui"
+import { visible } from "../core/index.ts"
 import type { Column, Row, RowWriter } from "../io/rows.ts"
 import { isNumber } from "../io/types.ts"
 
@@ -17,22 +18,6 @@ const measuredRows = 500
 const minimumWidth = 4
 
 const gap = "  "
-
-/** Shows control characters instead of sending them: they could move the cursor or break a line. */
-export function visible(text: string): string {
-  return text.replace(/\p{Cc}/gu, (character) => {
-    if (character === "\n") {
-      return "\\n"
-    }
-    if (character === "\t") {
-      return "\\t"
-    }
-    if (character === "\r") {
-      return "\\r"
-    }
-    return `\\x${(character.codePointAt(0) ?? 0).toString(16).padStart(2, "0")}`
-  })
-}
 
 /** Narrows the widest columns until a line fits in `available`. */
 function fit(widths: number[], available: number): number[] {

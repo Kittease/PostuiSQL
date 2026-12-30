@@ -1,4 +1,4 @@
-import type { ThemeName } from "../core/index.ts"
+import { type ThemeName, visible } from "../core/index.ts"
 import { version } from "../version.ts"
 import type { CliServices, CommandContext } from "./context.ts"
 import type { Command } from "./definition.ts"
@@ -7,7 +7,6 @@ import { helpFor } from "./help.ts"
 import { type CliIo, OutputClosed, type TextOutput } from "./io.ts"
 import { type GlobalOptions, type Input, parse } from "./parse.ts"
 import { printRows } from "./rows.ts"
-import { visible } from "./table.ts"
 
 /** What the interface is opened with. */
 export type UiRequest = {

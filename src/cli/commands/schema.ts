@@ -6,7 +6,7 @@ import type {
   Relation,
   Column as RelationColumn,
 } from "../../core/index.ts"
-import { relationRef } from "../../core/index.ts"
+import { relationRef, visible } from "../../core/index.ts"
 import { foreignKeysOf, type RelationForeignKeys, withoutSystemSchemas } from "../../db/catalog.ts"
 import { relationKey } from "../../db/relations.ts"
 import type { Column, Row } from "../../io/rows.ts"
@@ -17,7 +17,6 @@ import { findProfile, withConnection } from "../profile.ts"
 import { findRelation } from "../relation.ts"
 import { integerOid, jsonOid, textColumns } from "../rows.ts"
 import { closest } from "../suggest.ts"
-import { visible } from "../table.ts"
 
 const profileArgument = { name: "profile", description: "The name of a saved profile" }
 
