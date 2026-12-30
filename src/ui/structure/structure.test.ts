@@ -11,7 +11,10 @@ import {
 import type { RelationRef, Snippet } from "../../core/index.ts"
 import { focusPanel, openObject, showTab } from "../actions.ts"
 import { currentItem } from "../components/list.ts"
+import { countDelayMs } from "../grid/rows.ts"
 import { openSnippet } from "../open-snippet.ts"
+import { openTable } from "../open-table.ts"
+import { openReport } from "../report/report.ts"
 import { darkTheme } from "../theme.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/structure/structure.test.ts
@@ -347,6 +350,51 @@ describe("reading", () => {
     await press(ui, "j", "]", "[")
     assert.equal(reads, 1)
     assert.match(current(ui) ?? "", /^customer_id /)
+  })
+
+  test("does not wait for the count of the rows it hides", async () => {
+    const services = createFakeServices()
+    const ui = openUiTest({ services })
+    await ui.settle()
+    await press(ui, "enter")
+    ui.app.run(() => openTable(ui.app, { schema: "audit", name: "events" }))
+    await ui.settle()
+    const { grid } = ui.app.state
+    const { current: connection } = services.connections
+    assert.ok(grid !== null && connection !== null)
+    connection.pause()
+    ui.advance(countDelayMs)
+    await press(ui, "]")
+    assert.match(lines(ui)[4] ?? "", /^ {2}action /)
+    connection.resume()
+    await ui.settle()
+    assert.equal(grid.rowCount, null)
+  })
+
+  test("waits while a report is in the place of the tabs", async () => {
+    const services = createFakeServices()
+    services.config.reports.items = [
+      {
+        scope: "repo",
+        name: "empty",
+        title: "Empty",
+        refreshSeconds: null,
+        params: [],
+        blocks: [],
+      },
+    ]
+    const ui = await openStructure(orders, { services })
+    ui.app.run(() => openReport(ui.app, { scope: "repo", name: "empty" }))
+    await ui.settle()
+    const { state } = ui.app
+    assert.notEqual(state.report.opened, null)
+    state.structure.version = -1
+    await press(ui, "j", "D")
+    assert.equal(state.structure.version, -1)
+    assert.equal(state.structure.showsDdl, false)
+    await press(ui, "escape")
+    assert.notEqual(state.structure.version, -1)
+    assert.match(lines(ui)[1] ?? "", /^ {2}id +pk/)
   })
 
   test("a failure is explained, and R tries again", async () => {

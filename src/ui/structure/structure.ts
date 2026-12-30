@@ -103,7 +103,7 @@ function countColumns(count: number): string {
  */
 export function followStructure(app: App): void {
   const { state } = app
-  const { structure, schema, session } = state
+  const { structure, schema, session, grid } = state
   const { connection } = session
   const subject = subjectOf(state)
   if ((subject?.id ?? "") !== structure.subject) {
@@ -122,10 +122,13 @@ export function followStructure(app: App): void {
   }
   if (structure.version !== schema.reads) {
     structure.version = schema.reads
+    // The rows that the tab hides must not keep the connection busy.
+    grid?.stopCounting()
     app.run(() => readParts(app, connection, relation))
   }
   if (structure.showsDdl && structure.ddlVersion !== schema.reads) {
     structure.ddlVersion = schema.reads
+    grid?.stopCounting()
     app.run(() => readDdl(app, connection, relation))
   }
 }
@@ -198,7 +201,7 @@ export function toggleDdl({ state }: App): void {
 /** Copies the SQL that creates the table: the one on the screen, or else as it is now. */
 export function copyDdl(app: App): void {
   const { state, services } = app
-  const { structure, session } = state
+  const { structure, session, grid } = state
   const { relation } = structure
   const { connection } = session
   if (relation === null || connection === null) {
@@ -206,6 +209,9 @@ export function copyDdl(app: App): void {
     return
   }
   const shown = structure.showsDdl ? structure.ddl : null
+  if (shown === null) {
+    grid?.stopCounting()
+  }
   app.run(async () => {
     const text = shown?.text ?? (await services.catalog.ddl(connection, relation))
     try {
