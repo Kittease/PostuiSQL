@@ -14,7 +14,7 @@ defaults:
     shell: bash
 
 jobs:
-  # First, so that a wrong tag stops the release before the long jobs.
+  # First, so that a wrong tag or old documentation stops the release before the long jobs.
   prepare:
     name: Read the tag and write the notes
     runs-on: ubuntu-latest
@@ -31,10 +31,14 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          cache: npm
       - id: release
         run: node scripts/release.ts "$TAG"
         env:
           TAG: ${{ github.ref_name }}
+      - run: npm ci
+      # Tickets do not update the generated documentation, so it is checked here.
+      - run: npm run docs -- --check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-notes

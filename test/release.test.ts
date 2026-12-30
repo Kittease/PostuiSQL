@@ -259,6 +259,15 @@ describe("the release workflow", () => {
     assert.ok(set > 0 && set < binaries.indexOf("npm run package"))
   })
 
+  test("refuses generated documentation that is out of date, before the long jobs", () => {
+    const prepare = jobs.get("prepare") ?? ""
+    const check = prepare.indexOf("      - run: npm run docs -- --check\n")
+    assert.ok(check > prepare.indexOf("      - run: npm ci\n"))
+    for (const id of ["ci", "binaries"]) {
+      assert.match(jobs.get(id) ?? "", /^ {4}needs: prepare$/m)
+    }
+  })
+
   test("reads the whole history for the notes", () => {
     assert.match(jobs.get("prepare") ?? "", /fetch-depth: 0/)
   })

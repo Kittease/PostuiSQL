@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
-import { documents } from "../scripts/docs.ts"
+import { outdated } from "../scripts/docs.ts"
 import { keysDocument, registeredActions } from "../scripts/keys-doc.ts"
 import { loadSettings, settingsFileName } from "../src/config/settings.ts"
 import { createFakeServices } from "../src/core/fakes/index.ts"
@@ -11,12 +11,21 @@ import type { Action } from "../src/ui/keymap/keymap.ts"
 import { formatKeys, parseKeys } from "../src/ui/keymap/keys.ts"
 import { openUiTest } from "./helpers/ui.ts"
 
-for (const { path, content } of documents) {
-  test(`${path} is up to date`, () => {
-    const saved = readFileSync(new URL(`../${path}`, import.meta.url), "utf8")
-    assert.equal(saved, content(), `${path} is out of date. Run npm run docs and commit it.`)
-  })
-}
+// Whether the files of docs/ are up to date is checked by the release, not here: see scripts/docs.ts.
+test("a document is out of date when it would be written differently", () => {
+  const saved = new Map([
+    ["docs/a.md", "same"],
+    ["docs/b.md", "old"],
+  ])
+  const documents = [...saved.keys()].map((path) => ({
+    path,
+    content: () => (path === "docs/a.md" ? "same" : "new"),
+  }))
+  assert.deepEqual(
+    outdated(documents, (path) => saved.get(path) ?? ""),
+    ["docs/b.md"],
+  )
+})
 
 /** The keys column of the row of an action, in the section of a context. */
 function keysIn(document: string, heading: string, id: string): string | undefined {
