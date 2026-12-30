@@ -20,6 +20,16 @@ On Linux, install the `secret-tool` command, which is in the package `libsecret-
 
 Give its profile `read_only = true`, and connect with a role that cannot write. The first refuses every write, on the server too. The second still holds with another client. See [Read-only profiles](files.md#read-only-profiles).
 
+## When is a change written?
+
+What you add, edit or delete in the grid waits in the Changes panel. <kbd>a</kbd> there, or `:w`, shows the SQL, and nothing is written before you apply it. <kbd>u</kbd> takes back the last step.
+
+The SQL that you run in the SQL panel is committed at once, unless you start a transaction with `BEGIN`. `:import <path>` writes the rows of the file in one transaction, after it has shown you the first ones.
+
+## Why can I not edit this cell?
+
+A cell can be edited when it comes from a column of a table, and the primary key of that table is among the columns of the result. The value of an expression, the rows of a view and those of a table without a primary key cannot. When you try, the status line says why. Nothing can be edited with a read-only profile.
+
 ## Can I let an AI agent use it?
 
 Yes. Tell the agent to run `postuisql agent-guide`, which prints everything it needs: the commands, the output, the exit codes and the safety rules. The same text is in [cli.md](cli.md).

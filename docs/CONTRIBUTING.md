@@ -46,7 +46,7 @@ To run the checks of several checkouts at the same time on one machine, set `POS
 | --- | --- |
 | [keys.md](keys.md), [cli.md](cli.md) and the picture in the [README](../README.md) | `npm run docs`, before a release |
 | [config.md](config.md) | `npm run docs -- docs/config.md`, when a setting changes |
-| The rest of the README, [files.md](files.md), [faq.md](faq.md) and this file | Written by hand |
+| The rest of the README, [files.md](files.md), [faq.md](faq.md), [terminals.md](terminals.md) and this file | Written by hand |
 
 `test/user-docs.test.ts` checks the files written by hand: their keys and commands exist, their example files have no mistake, and the links between documents lead somewhere. Write keys as `<kbd>gg</kbd>`, with the names that the help shows, so that it finds them.
 

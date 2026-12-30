@@ -34,8 +34,9 @@ Some keys look the same to a program as others, and a system or a terminal can k
 | <kbd>Ctrl+k</kbd>, <kbd>Ctrl+l</kbd> | A terminal can use them, to clear its screen for instance. | <kbd>Ctrl+w k</kbd>, <kbd>Ctrl+w l</kbd> |
 | <kbd>Shift+Tab</kbd> | Without its own sequence, it is <kbd>Tab</kbd>. | <kbd>Ctrl+w W</kbd> |
 | <kbd>Ctrl+Space</kbd> | macOS can use it to change the keyboard layout. | <kbd>Ctrl+n</kbd> |
+| <kbd>Ctrl+i</kbd> | Without the kitty protocol, it is <kbd>Tab</kbd>. | <kbd>gi</kbd> |
 
-Ctrl+i is <kbd>Tab</kbd> and Ctrl+m is <kbd>Enter</kbd> in a terminal without the kitty protocol. Do not give these two to an action in `config.toml`.
+In the same way, Ctrl+m is <kbd>Enter</kbd> without the kitty protocol. Do not make Ctrl+i or Ctrl+m the only key of an action in `config.toml`.
 
 Any key can be changed: see [Keys](keys.md#change-the-keys).
 

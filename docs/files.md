@@ -15,7 +15,7 @@ PostuiSQL keeps what you save in plain files, in two directories with the same l
 
 When both have a profile, a snippet or a report of the same name, the one of the repository is used. Settings are described in [config.md](config.md), and keys in [keys.md](keys.md).
 
-The statements you run in the interface are kept in `~/.postuisql/state/history/`, in one file for each profile that only you can read, and never in the repository. `:history` finds them again. Delete a file to forget them. A statement that names a password, such as `ALTER ROLE ada PASSWORD '...'`, is not kept, but one that holds a password without naming it is.
+The statements you run in the interface are kept in `~/.postuisql/state/history/`, in one file for each profile that only you can read, and never in the repository. `:history` finds them again. Delete a file to forget them. A statement that names a password, such as `ALTER ROLE ada PASSWORD '...'`, is not kept, but one that holds a password without naming it is. `state/session.json` remembers the last profile and the last table, to open them again.
 
 A mistake in a file never stops PostuiSQL. The line, the block or the profile concerned is left out, and a message says why.
 
@@ -47,6 +47,19 @@ read_only = true
 | `sslmode` | `"prefer"` | `disable`, `prefer`, `require`, `verify-ca` or `verify-full`, with the meaning they have in `psql` |
 | `sslrootcert` | not set | The certificate authorities to trust: `"system"`, or a path that starts from the `.postuisql/` directory. `"system"` needs `verify-full`, which is then the default |
 | `read_only` | `false` | Whether every write is refused |
+
+In the interface, the Profiles panel lists the profiles of both places:
+
+| Keys | What they do |
+| --- | --- |
+| `Enter` | Connect |
+| `x` | Disconnect |
+| `n` | Create a profile, with a form that a pasted `postgres://` URL fills |
+| `e` | Edit it |
+| `y` | Create another one from it |
+| `dd` | Delete it, after a question |
+
+In the form, `Ctrl+t` tries the connection. `sslrootcert` has no field: write it in the file, or paste a URL that has it.
 
 A name cannot contain a slash. A profile with an unknown key is refused as a whole, so that a typo in `read_only` does not open a connection that can write.
 
