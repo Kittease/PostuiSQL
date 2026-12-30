@@ -1,0 +1,34 @@
+# Development database, shared by every checkout of the repository: `npm run db:up`.
+# Do not mount the seed or any other path here: Compose would then see a different
+# configuration in each worktree, and recreate the container while others are using it.
+name: postuisql
+
+services:
+  postgres:
+    image: postgres:18
+    # The data can always be rebuilt from seed/, so durability is traded for speed.
+    command: >-
+      postgres
+      -c fsync=off
+      -c synchronous_commit=off
+      -c full_page_writes=off
+      -c max_wal_size=4GB
+      -c max_connections=300
+    environment:
+      POSTGRES_USER: postuisql
+      POSTGRES_PASSWORD: postuisql
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - data:/var/lib/postgresql
+    shm_size: 256mb
+    healthcheck:
+      # Over TCP: while the image initialises, the server listens on its socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postuisql", "-d", "postgres"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  data:
