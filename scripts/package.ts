@@ -1,7 +1,9 @@
 // Builds the executable of one target and packs it for distribution: npm run package [target]
 //
 // Writes dist/release/postuisql-<version>-<os>-<arch>.tar.gz (.zip for Windows) and its checksum,
-// then extracts the archive and runs the executable when this machine is the system of the target.
+// and in dist/npm the npm packages: postuisql, and the one that holds the executable of the target.
+// Then extracts and installs them as a user would, and runs them. An executable runs only when this
+// machine is the system of the target.
 // The default target is this machine. Another one needs zig and its scriptc runtime package.
 import { spawnSync } from "node:child_process"
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs"
@@ -9,6 +11,7 @@ import { basename, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import manifest from "../package.json" with { type: "json" }
 import {
+  type ArchiveContent,
   checkArchive,
   createArchive,
   isHost,
@@ -16,9 +19,11 @@ import {
   type Target,
   targets,
 } from "./archive.ts"
+import { checkPackages, createMainPackage, createTargetPackage } from "./npm-packages.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const release = join("dist", "release")
+const npmPackages = join("dist", "npm")
 
 function fail(message: string): never {
   console.error(message)
@@ -65,14 +70,13 @@ if (build.status !== 0) {
 }
 
 mkdirSync(release, { recursive: true })
-const archive = createArchive(
-  target,
-  manifest.version,
-  { executable, license: "LICENSE", thirdPartyLicenses: licenses },
-  release,
-)
+const content: ArchiveContent = { executable, license: "LICENSE", thirdPartyLicenses: licenses }
+const archive = createArchive(target, manifest.version, content, release)
+const mainPackage = createMainPackage(manifest.version, npmPackages)
+const targetPackage = createTargetPackage(target, manifest.version, content, npmPackages)
 
 const ran = checkArchive(archive, target, manifest.version)
+checkPackages(mainPackage, targetPackage, target, manifest.version)
 const checked = ran ? "yes" : "NO, cross-built"
 if (!ran) {
   const warning = `${basename(archive)} was cross-built on ${process.platform}-${process.arch} and has not been run.`
@@ -84,6 +88,9 @@ const archiveSize = statSync(archive).size
 console.log(
   `${archive}: executable ${executableSize} bytes, archive ${archiveSize} bytes, run here: ${checked}`,
 )
+for (const file of [mainPackage, targetPackage]) {
+  console.log(`${file}: ${statSync(file).size} bytes`)
+}
 if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(
     process.env.GITHUB_STEP_SUMMARY,

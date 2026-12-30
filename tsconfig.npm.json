@@ -1,0 +1,11 @@
+// Used by scripts/npm-packages.ts to turn the program into JavaScript for the npm package.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "."
+  },
+  "include": [],
+  "files": ["npm/postuisql.ts"]
+}

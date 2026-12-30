@@ -4,6 +4,10 @@
   "private": true,
   "description": "A PostgreSQL client for the terminal with vim-style keys",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kittease/PostuiSQL.git"
+  },
   "type": "module",
   "bin": {
     "postuisql": "./dist/postuisql"
