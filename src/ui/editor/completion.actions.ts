@@ -28,7 +28,11 @@ export function completionActions(app: App): readonly Action[] {
       id: "editor.complete",
       description: "suggest names at the cursor",
       hint: { label: "suggest" },
-      bindings: [{ context: "component:editor", keys: "ctrl+space", modes: ["insert"] }],
+      // Some systems and terminals keep Ctrl+Space for themselves.
+      bindings: [
+        { context: "component:editor", keys: "ctrl+space", modes: ["insert"] },
+        { context: "component:editor", keys: "ctrl+n", modes: ["insert"] },
+      ],
       run: () => forceCompletion(app),
     },
     {

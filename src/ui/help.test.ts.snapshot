@@ -1,51 +1,51 @@
 exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes it 1`] = `
 ╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ○ shop-local              repo ││ 1       ╭─ Keys ───────────────────────────────────────────────────────────────╮                                           │
-│ ○ shop-staging            repo ││         │ List                                                                 │                                           │
-│ ○ shop-prod            RO user ││         │   a                do list.a                                         │                                           │
-╰────────────────────────────────╯│         │   b                do list.b                                         │                                           │
-╭─ 2 Schema ─────────────────────╮│         │   c                do list.c                                         │                                           │
-│ No tables yet                  ││         │   d                do list.d                                         │                                           │
-│                                │╰─────────│   e                do list.e                                         │───────────────────────────────────────────╯
-│                                │╭─ 6  Resu│   f                do list.f                                         │───────────────────────────────────────────╮
-│                                ││ The rows│                                                                      │                                           │
-│                                ││         │ Everywhere                                                           │                                           │
-│                                ││         │   Tab or Ctrl+w w  go to the next panel                              │                                           │
-│                                ││         │   g6               go to Results                                     │                                           │
-│                                ││         │   +                zoom the panel, or put the others back            │                                           │
-│                                ││         │   ?                show the keys                                     │                                           │
-│                                ││         │                                                                      │                                           │
-│                                ││         │ Editor                                                               │                                           │
-│                                ││         │   a                do editor.a                                       │                                           │
-│                                ││         │   b                do editor.b                                       │                                           │
-│                                ││         │   c                do editor.c                                       │                                           │
-│                                ││         │   d                do editor.d                                       │                                           │
-│                                ││         │   e                do editor.e                                       │                                           │
-│                                ││         │   f                do editor.f                                       │                                           │
-│                                ││         │   g                do editor.g                                       │                                           │
-│                                ││         │   h                do editor.h                                       │                                           │
-╰────────────────────────────────╯│         │   i                do editor.i                                       │                                           │
-╭─ 3 Changes ────────────────────╮│         │   j                do editor.j                                       │                                           │
-│ Nothing queued                 ││         │   k                do editor.k                                       │                                           │
-│                                ││         │   l                do editor.l                                       │                                           │
-│                                ││         │   m                do editor.m                                       │                                           │
-│                                ││         │   n                do editor.n                                       │                                           │
-│                                ││         │   o                do editor.o                                       │                                           │
-│                                ││         │   p                do editor.p                                       │                                           │
-│                                ││         │   q                do editor.q                                       │                                           │
-│                                ││         │   r                do editor.r                                       │                                           │
-╰────────────────────────────────╯│         │   s                do editor.s                                       │                                           │
-╭─ 4 Queries & reports ──────────╮│         │   t                do editor.t                                       │                                           │
-│ No queries yet                 ││         │   u                do editor.u                                       │                                           │
-│                                ││         │   v                do editor.v                                       │                                           │
-│                                ││         │   w                do editor.w                                       │                                           │
-│                                ││         │   x                do editor.x                                       │                                           │
-│                                ││         │   y                do editor.y                                       │                                           │
-│                                ││         │   z                do editor.z                                       │                                           │
-│                                ││         │                                                                      │                                           │
-│                                ││         │ Grid                                                                 │                                           │
-│                                ││         │   a                do grid.a                                         │                                           │
-│                                ││         ╰───────────────────────────────────────────────────────── 1-44 of 68 ─╯                                           │
+│ ○ shop-local              repo ││ 1      ╭─ Keys ─────────────────────────────────────────────────────────────────╮                                          │
+│ ○ shop-staging            repo ││        │ List                                                                   │                                          │
+│ ○ shop-prod            RO user ││        │   a                do list.a                                           │                                          │
+╰────────────────────────────────╯│        │   b                do list.b                                           │                                          │
+╭─ 2 Schema ─────────────────────╮│        │   c                do list.c                                           │                                          │
+│ No tables yet                  ││        │   d                do list.d                                           │                                          │
+│                                │╰────────│   e                do list.e                                           │──────────────────────────────────────────╯
+│                                │╭─ 6  Res│   f                do list.f                                           │──────────────────────────────────────────╮
+│                                ││ The row│                                                                        │                                          │
+│                                ││        │ Everywhere                                                             │                                          │
+│                                ││        │   Tab or Ctrl+w w  go to the next panel                                │                                          │
+│                                ││        │   g6               go to Results                                       │                                          │
+│                                ││        │   +                zoom the panel, or put the others back              │                                          │
+│                                ││        │   ?                show the keys                                       │                                          │
+│                                ││        │                                                                        │                                          │
+│                                ││        │ Editor                                                                 │                                          │
+│                                ││        │   a                do editor.a                                         │                                          │
+│                                ││        │   b                do editor.b                                         │                                          │
+│                                ││        │   c                do editor.c                                         │                                          │
+│                                ││        │   d                do editor.d                                         │                                          │
+│                                ││        │   e                do editor.e                                         │                                          │
+│                                ││        │   f                do editor.f                                         │                                          │
+│                                ││        │   g                do editor.g                                         │                                          │
+│                                ││        │   h                do editor.h                                         │                                          │
+╰────────────────────────────────╯│        │   i                do editor.i                                         │                                          │
+╭─ 3 Changes ────────────────────╮│        │   j                do editor.j                                         │                                          │
+│ Nothing queued                 ││        │   k                do editor.k                                         │                                          │
+│                                ││        │   l                do editor.l                                         │                                          │
+│                                ││        │   m                do editor.m                                         │                                          │
+│                                ││        │   n                do editor.n                                         │                                          │
+│                                ││        │   o                do editor.o                                         │                                          │
+│                                ││        │   p                do editor.p                                         │                                          │
+│                                ││        │   q                do editor.q                                         │                                          │
+│                                ││        │   r                do editor.r                                         │                                          │
+╰────────────────────────────────╯│        │   s                do editor.s                                         │                                          │
+╭─ 4 Queries & reports ──────────╮│        │   t                do editor.t                                         │                                          │
+│ No queries yet                 ││        │   u                do editor.u                                         │                                          │
+│                                ││        │   v                do editor.v                                         │                                          │
+│                                ││        │   w                do editor.w                                         │                                          │
+│                                ││        │   x                do editor.x                                         │                                          │
+│                                ││        │   y                do editor.y                                         │                                          │
+│                                ││        │   z                do editor.z                                         │                                          │
+│                                ││        │                                                                        │                                          │
+│                                ││        │ Grid                                                                   │                                          │
+│                                ││        │   a                do grid.a                                           │                                          │
+│                                ││        ╰─────────────────────────────────────────────────────────── 1-44 of 68 ─╯                                          │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close
@@ -53,26 +53,26 @@ exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes
 
 exports[`at 80x24 > ? opens the help over the panels, and Escape, ? or q closes it 1`] = `
 ╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
-│ ○ ╭─ Keys ───────────────────────────────────────────────────────────────╮   │
-│ ○ │ List                                                                 │   │
-│ ○ │   a                do list.a                                         │   │
-│   │   b                do list.b                                         │   │
-│   │   c                do list.c                                         │   │
-│   │   d                do list.d                                         │   │
-│   │   e                do list.e                                         │───╯
-│   │   f                do list.f                                         │───╮
-│   │                                                                      │   │
-│   │ Everywhere                                                           │   │
-│   │   Tab or Ctrl+w w  go to the next panel                              │   │
-╰───│   g6               go to Results                                     │   │
-╭─ 2│   +                zoom the panel, or put the others back            │   │
-│ No│   ?                show the keys                                     │   │
-╰───│                                                                      │   │
-╭─ 3│ Editor                                                               │   │
-│ No│   a                do editor.a                                       │   │
-╰───│   b                do editor.b                                       │   │
-╭─ 4│   c                do editor.c                                       │   │
-│ No╰───────────────────────────────────────────────────────── 1-18 of 68 ─╯   │
+│ ○╭─ Keys ─────────────────────────────────────────────────────────────────╮  │
+│ ○│ List                                                                   │  │
+│ ○│   a                do list.a                                           │  │
+│  │   b                do list.b                                           │  │
+│  │   c                do list.c                                           │  │
+│  │   d                do list.d                                           │  │
+│  │   e                do list.e                                           │──╯
+│  │   f                do list.f                                           │──╮
+│  │                                                                        │  │
+│  │ Everywhere                                                             │  │
+│  │   Tab or Ctrl+w w  go to the next panel                                │  │
+╰──│   g6               go to Results                                       │  │
+╭─ │   +                zoom the panel, or put the others back              │  │
+│ N│   ?                show the keys                                       │  │
+╰──│                                                                        │  │
+╭─ │ Editor                                                                 │  │
+│ N│   a                do editor.a                                         │  │
+╰──│   b                do editor.b                                         │  │
+╭─ │   c                do editor.c                                         │  │
+│ N╰─────────────────────────────────────────────────────────── 1-18 of 68 ─╯  │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close

@@ -145,7 +145,7 @@ const border = 2
 /** The box, in the middle of the panels: the two lines at the bottom stay visible. */
 function boxOf(screen: Rect, lines: number): Rect {
   const work: Rect = { ...screen, rows: Math.max(0, screen.rows - 2) }
-  return center(work, Math.min(72, work.columns - 4), Math.min(lines + border, work.rows - 2))
+  return center(work, Math.min(74, work.columns - 4), Math.min(lines + border, work.rows - 2))
 }
 
 /** Keeps the first line in view between the start and the last page. */

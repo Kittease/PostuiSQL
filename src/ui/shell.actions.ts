@@ -89,7 +89,10 @@ export function shellActions(app: App): readonly Action[] {
     {
       id: "panel.previous",
       description: "go to the previous panel",
-      bindings: [{ context: "global", keys: "shift+tab" }],
+      bindings: [
+        { context: "global", keys: "shift+tab" },
+        { context: "global", keys: "ctrl+w W" },
+      ],
       run: ({ count }) => cyclePanel(state, -count),
     },
     moveAction(state, "h", "left", "on the left"),
