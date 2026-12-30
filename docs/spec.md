@@ -372,7 +372,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 - `scripts/release.ts` writes the notes: the commits since the previous tag, grouped by type. A final release starts from the previous final one, so its notes include those of its pre-releases. To read them before publishing, create the tag locally and run `node scripts/release.ts v1.2.3`, which writes `dist/release-notes.md`.
 - After the GitHub release, the npm packages are published, `postuisql` last. A pre-release gets the npm tag `next`, so `npx postuisql` still runs the last final version. A job that failed half-way can be run again: it skips what is already published.
 - Publishing on npm needs a repository secret, `NPM_TOKEN`, which can publish new packages without a one-time password. Without the secret, the job says so and succeeds. Nothing else needs a secret beyond the token GitHub gives to each run.
-- A test refuses a workflow in `.github/workflows/` that the release does not wait for.
+- A test refuses a workflow in `.github/workflows/` that the release does not wait for, except `binaries-branch.yml`, which only calls `binaries.yml`.
 
 ## Testing
 
@@ -382,4 +382,5 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 - End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
 - CI (`.github/workflows/ci.yml`) runs the steps of `npm run verify` on Linux, macOS and Windows, the keychain test on macOS and Windows, and the integration tests on Linux. Windows builds need `zig`, which scriptc links with there. A step runs even when an earlier one failed.
 - `.github/workflows/binaries.yml` runs `npm run package` for each target on a runner of that system, which runs the packed binary before uploading it.
+  - It runs on every push to `main`, in a release and when started by hand. `binaries-branch.yml` starts it on another branch, only when a file that affects packaging changed.
 - On `main`, a run that has started always finishes, and at most one run of each workflow waits: that of the newest commit. A commit merged in between may have no result of its own. On other branches and pull requests, a new push cancels the previous run. A release is never cancelled and never waits for another run.

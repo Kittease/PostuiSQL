@@ -238,8 +238,9 @@ describe("the release workflow", () => {
   })
 
   test("runs all the other workflows, which accept to be called", () => {
+    // binaries-branch.yml has no job but a call of binaries.yml: see test/workflows.test.ts.
     const others = readdirSync(join(root, ".github/workflows")).filter(
-      (name) => name !== "release.yml",
+      (name) => name !== "release.yml" && name !== "binaries-branch.yml",
     )
     const called = [...workflow.matchAll(/^ {4}uses: \.\/\.github\/workflows\/(.*)$/gm)]
     assert.deepEqual(called.map(([, name]) => name).sort(), others.sort())

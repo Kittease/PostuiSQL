@@ -1,10 +1,11 @@
 name: Binaries
 
 on:
+  # The other branches start it from binaries-branch.yml.
   push:
-    branches: ["**"]
+    branches: [main]
   workflow_dispatch:
-  # For the release workflow.
+  # For the release workflow and binaries-branch.yml.
   workflow_call:
     inputs:
       version:

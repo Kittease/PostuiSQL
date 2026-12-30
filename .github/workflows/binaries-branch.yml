@@ -1,0 +1,27 @@
+name: Binaries (branch)
+
+# Starts binaries.yml on a branch, only when a file that affects packaging changed. It is a file of
+# its own because the paths of a push trigger apply to all its branches, and main has no such filter.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - scripts/**
+      - npm/**
+      - package*.json
+      - tsconfig*.json
+      - install.*
+      - .github/workflows/**
+
+permissions:
+  contents: read
+
+# Not the group of binaries.yml, which would then wait for the run that called it.
+concurrency:
+  group: binaries-branch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  binaries:
+    name: Binaries
+    uses: ./.github/workflows/binaries.yml
