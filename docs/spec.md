@@ -382,6 +382,12 @@ Rules that keep parallel work from colliding:
 - The settings with a fixed name are defined in `src/core/setting-definitions.ts`, which `config.toml`, `:set` and `docs/config.md` follow. The names of the theme tokens come from `mapColors` in `src/ui/theme.ts`.
 - While the mouse is taken (`ui.mouse`), a turn of the wheel that nothing takes acts as three arrow keys, which a terminal sends by itself when the mouse is not taken.
 - Before an editing action runs, it asks the single capability check (read-only profile, editability reason).
+- The theme is in the state. `setTheme` changes it, and the next frame draws everything in the new colours, the components of `tui` included.
+- `src/ui/capability.ts` holds the single check of what can be edited. Whatever changes data or queues a change goes through it.
+  - An action that edits has `edits: true`. On a read-only profile the app then does not run it, says that the profile is read-only, and hides its hint.
+  - `mayEdit(state, lock)` is the check itself: it returns whether to go on, and tells the user why not. An action that edits a cell or rows calls it with the `reason` that `analyzeEditability` gives when they are locked, or null. The profile comes first.
+  - What edits without being such an action, such as a command (`:import`), calls `mayEdit(state)` before it does anything.
+  - Editing the text of a statement is not editing data, and works on any profile. The session refuses the write when the statement runs. `app.run` shows its error in the status line, after "This profile is read-only" when it is the server that refused (`25006`). An effect that shows an error itself takes the text from `explainError`.
 
 ### Why our own Postgres client
 

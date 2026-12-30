@@ -1,5 +1,6 @@
 // The two lines at the bottom of the screen.
 import { type Color, clusterAt, clusterEnd, truncate, widthOf } from "tui"
+import { isReadOnly } from "./capability.ts"
 import { type Area, put } from "./draw.ts"
 import { modeOf } from "./focus.ts"
 import type { Mode } from "./keymap/keymap.ts"
@@ -71,7 +72,7 @@ export function drawStatus(area: Area, state: AppState, pending: string): void {
 
   const profile = state.profile?.name ?? "not connected"
   const open = state.open === null ? "" : ` › ${nameOf(state.open)}`
-  const badge = state.profile?.readOnly === true ? " READ-ONLY " : ""
+  const badge = isReadOnly(state) ? " READ-ONLY " : ""
   const { length } = state.queue.changes
   const queued = length === 0 ? "" : `${length} queued`
   // The badge and the count are what must not be missed, so the names are the ones to be cut.

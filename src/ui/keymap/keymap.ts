@@ -63,6 +63,11 @@ export interface Action {
   hint?: Hint
   /** The default bindings. `Keymap.bindings` gives the ones in force. */
   bindings: readonly Binding[]
+  /**
+   * Set when it edits data. The app then refuses it on a read-only profile, with a message, and
+   * hides its hint: `run` is not called.
+   */
+  edits?: boolean
   run: (invocation: Invocation) => void
 }
 

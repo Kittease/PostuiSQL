@@ -12,6 +12,7 @@ import { features as registeredFeatures } from "../generated/features.ts"
 import { actionSets } from "./action-sets.ts"
 import { notify } from "./actions.ts"
 import { busyLine, spinnerInterval } from "./busy.ts"
+import { explainError, guardEdits } from "./capability.ts"
 import { editLine } from "./command-line/line.ts"
 import { createCommands, parseCommand } from "./command-line/registry.ts"
 import { commandSets } from "./command-sets.ts"
@@ -215,7 +216,7 @@ export function createApp(
       await effect()
     } catch (error) {
       if (!isCancelled(error)) {
-        notify(state, error instanceof Error ? error.message : String(error), "error")
+        notify(state, explainError(state, error), "error")
       }
     }
     host?.redraw()
@@ -351,7 +352,7 @@ export function createApp(
   }
   for (const actions of sets) {
     for (const action of actions(app)) {
-      keymap.register(action)
+      keymap.register(guardEdits(state, action))
     }
   }
   for (const set of commandsOfApp) {
