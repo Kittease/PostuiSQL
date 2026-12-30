@@ -1,45 +1,16 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { createKeyReader } from "tui"
 import { parseKeys } from "../keymap/keys.ts"
 import { type Position, TextBuffer } from "./buffer.ts"
-import { Vim, type VimCommand, type VimResult, vimCommands } from "./vim.ts"
+import { at, editorAt, esc, press, unhandledText } from "./testing.ts"
+import { Vim, type VimCommand, vimCommands } from "./vim.ts"
 
-const esc = "\x1b"
 const enter = "\r"
 const backspace = "\x7f"
 const del = "\x1b[3~"
 const arrow = { up: "\x1b[A", down: "\x1b[B", right: "\x1b[C", left: "\x1b[D" }
 const home = "\x1b[H"
 const end = "\x1b[F"
-
-function at(line: number, column: number): Position {
-  return { line, column }
-}
-
-function editorAt(text: string, cursor: Position = at(0, 0)): Vim {
-  const buffer = new TextBuffer(text)
-  buffer.moveTo(cursor)
-  return new Vim(buffer)
-}
-
-/** Sends the bytes of some keys, as a terminal does, and returns what became of each. */
-function press(vim: Vim, bytes: string): VimResult[] {
-  // A read of its own for each Escape: with a letter after it, it would be Alt and that letter.
-  const chunks = bytes.split(new RegExp(`(?<=${esc})(?!\\[)`))
-  return chunks.flatMap((chunk) =>
-    createKeyReader({ escapeDelay: 0 })
-      .read(chunk)
-      .map((key) => vim.handle(key)),
-  )
-}
-
-/** The text that each unhandled result gives back. */
-function unhandledText(results: readonly VimResult[]): string[] {
-  return results.flatMap((result) =>
-    result.type === "unhandled" ? [result.keys.map((key) => key.text || key.name).join("")] : [],
-  )
-}
 
 type MotionCase = [keys: string, from: Position, to: Position, why: string]
 
