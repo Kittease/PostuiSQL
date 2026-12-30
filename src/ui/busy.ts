@@ -16,7 +16,7 @@ export interface BusyOptions {
 /**
  * Does work that can take long, and says so on the screen until it ends. The key that cancels it
  * aborts the signal: the work is then expected to reject as cancelled, which `app.run` does not
- * report as an error.
+ * report as an error. `relabel` changes what the screen says, to show how far the work is.
  *
  * ```ts
  * app.run(async () => {
@@ -29,7 +29,7 @@ export interface BusyOptions {
 export async function busy<T>(
   app: App,
   options: BusyOptions,
-  work: (signal: AbortSignal) => Promise<T>,
+  work: (signal: AbortSignal, relabel: (label: string) => void) => Promise<T>,
 ): Promise<T> {
   const { state, services } = app
   const { label, cancellable = true } = options
@@ -40,12 +40,20 @@ export async function busy<T>(
   const task: BusyTask = { id, label, since: services.clock.now(), cancel, cancelling: false }
   state.busy = [...state.busy, task]
   app.redraw()
+  const relabel = (text: string) => {
+    state.busy = state.busy.map((other) => (other.id === id ? withLabel(other, text) : other))
+    app.redraw()
+  }
   try {
-    return await work(controller.signal)
+    return await work(controller.signal, relabel)
   } finally {
     state.busy = state.busy.filter((other) => other.id !== id)
     app.redraw()
   }
+}
+
+function withLabel({ id, since, cancel, cancelling }: BusyTask, label: string): BusyTask {
+  return { id, label, since, cancel, cancelling }
 }
 
 /** Cancels what started last among what can be cancelled. Returns false when there is nothing. */

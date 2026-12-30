@@ -56,6 +56,29 @@ test("the spinner turns and the time passes without a key", () => {
   assert.match(hints(ui), / Running 1 min 05 s · /)
 })
 
+test("the work can say how far it is, and is still cancelled by the same key", async () => {
+  const ui = openUiTest()
+  let relabel: (label: string) => void = () => {}
+  ui.app.run(() =>
+    busy(ui.app, { label: "Importing 0 rows" }, (signal, change) => {
+      relabel = change
+      return new Promise<void>((_, reject) => {
+        signal.addEventListener("abort", () => reject(cancelledError()))
+      })
+    }),
+  )
+  ui.advance(3000)
+  relabel("Importing 500 rows")
+  ui.terminal.settle()
+  assert.match(hints(ui), / Importing 500 rows 3 s · Ctrl\+c cancel$/)
+  ui.press("ctrl+c")
+  relabel("Importing 1,000 rows")
+  ui.terminal.settle()
+  assert.match(hints(ui), / Cancelling: Importing 1,000 rows/)
+  await ui.settle()
+  assert.deepEqual(ui.app.state.busy, [])
+})
+
 describe("Ctrl+c", () => {
   test("cancels what is running, which is not an error", async () => {
     const ui = openUiTest()

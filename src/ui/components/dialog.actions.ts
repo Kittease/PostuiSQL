@@ -2,7 +2,15 @@
 import { wrapIndex } from "../actions.ts"
 import type { Action, Binding, Mode } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
-import { acceptDialog, answerConfirm, cancelDialog, focusedField, openedDialog } from "./dialog.ts"
+import {
+  acceptDialog,
+  answerConfirm,
+  cancelDialog,
+  focusedField,
+  openedDialog,
+  rowsBelow,
+  scrollBody,
+} from "./dialog.ts"
 
 export const order = 25
 
@@ -27,9 +35,27 @@ export function dialogActions({ state }: App): readonly Action[] {
   /** There are two buttons, so the next one is also the previous one. */
   function switchButton(): void {
     const dialog = openedDialog(state)
-    if (dialog?.kind === "confirm") {
+    if (dialog?.kind === "confirm" && dialog.yes !== null) {
       dialog.accepting = !dialog.accepting
     }
+  }
+
+  /** Whether there are two buttons. */
+  const mayAgree = () => {
+    const dialog = openedDialog(state)
+    return dialog?.kind === "confirm" && dialog.yes !== null
+  }
+
+  function scroll(distance: number): void {
+    const dialog = openedDialog(state)
+    if (dialog?.kind === "confirm") {
+      scrollBody(dialog, distance)
+    }
+  }
+
+  const mayScroll = () => {
+    const dialog = openedDialog(state)
+    return dialog?.kind === "confirm" && (dialog.view.first > 0 || rowsBelow(dialog) > 0)
   }
 
   function moveField(step: number): void {
@@ -58,21 +84,35 @@ export function dialogActions({ state }: App): readonly Action[] {
     {
       id: "confirm.yes",
       description: "say yes",
-      hint: { label: "yes" },
+      hint: { label: "yes", when: mayAgree },
       bindings: inConfirm("y"),
       run: () => answerConfirm(state, true),
     },
     {
       id: "confirm.no",
       description: "say no",
-      hint: { label: "no" },
+      hint: { label: "no", when: mayAgree },
       bindings: inConfirm("n"),
       run: () => answerConfirm(state, false),
     },
     {
+      id: "confirm.down",
+      description: "show the rows below",
+      hint: { label: "scroll", when: mayScroll },
+      bindings: inConfirm("j", "down"),
+      run: ({ count }) => scroll(count),
+    },
+    {
+      id: "confirm.up",
+      description: "show the rows above",
+      hint: { label: "scroll", when: mayScroll },
+      bindings: inConfirm("k", "up"),
+      run: ({ count }) => scroll(-count),
+    },
+    {
       id: "confirm.next",
       description: "go to the next button",
-      hint: { label: "other button" },
+      hint: { label: "other button", when: mayAgree },
       bindings: inConfirm("tab", "l", "right"),
       run: switchButton,
     },

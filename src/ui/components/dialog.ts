@@ -7,9 +7,28 @@
 //   })
 //
 // One dialog is shown at a time: the next one opens when the user has answered the first.
+import type { Area } from "../draw.ts"
 import type { App } from "../panel.ts"
 import type { AppState } from "../state.ts"
 import { createList, goToItem, type ListState, setItems } from "./list.ts"
+
+/** What the user looks at before answering, between the message and the buttons. */
+export interface DialogBody {
+  /** The columns it would like. */
+  readonly columns: number
+  /** All its rows. The keys of the dialog scroll them when they do not fit. */
+  readonly rows: number
+  /** Draws the rows that fit in the area, from the row `first` on. */
+  readonly draw: (area: Area, first: number) => void
+}
+
+/** The part of a body that is on the screen. */
+export interface BodyView {
+  /** The first row in view. */
+  first: number
+  /** How many rows are in view. Only `drawDialog` writes it. */
+  rows: number
+}
 
 /** A question answered by yes or no. */
 export interface ConfirmDialog {
@@ -17,7 +36,10 @@ export interface ConfirmDialog {
   readonly serial: number
   readonly title: string
   readonly message: string
-  readonly yes: string
+  readonly body: DialogBody | null
+  readonly view: BodyView
+  /** Null when there is nothing to agree to: the other button only closes the dialog. */
+  readonly yes: string | null
   readonly no: string
   readonly danger: boolean
   /** Whether Enter says yes. */
@@ -90,8 +112,10 @@ export interface ConfirmOptions {
   readonly title: string
   /** What will happen, in a sentence or more. */
   readonly message: string
-  /** What the user agrees to, as a verb: `Delete`. `Yes` unless set. */
-  readonly yes?: string
+  /** What to look at before answering, such as rows. */
+  readonly body?: DialogBody
+  /** What the user agrees to, as a verb: `Delete`. `Yes` unless set, and null for none. */
+  readonly yes?: string | null
   /** `Cancel` unless set. */
   readonly no?: string
   /** For what cannot be undone: Enter then says no, until the user moves to the other button. */
@@ -100,20 +124,37 @@ export interface ConfirmOptions {
 
 /** Asks a question answered by yes or no. Gives false when the user cancels. */
 export function confirm(app: App, options: ConfirmOptions): Promise<boolean> {
-  const { title, message, yes = "Yes", no = "Cancel", danger = false } = options
+  const { title, message, body = null, yes = "Yes", no = "Cancel", danger = false } = options
   return new Promise<boolean>((resolve) => {
     app.openDialog({
       kind: "confirm",
       serial: nextSerial(),
       title,
       message,
+      body,
+      view: { first: 0, rows: 0 },
       yes,
       no,
       danger,
-      accepting: !danger,
+      accepting: !danger && yes !== null,
       answer: resolve,
     })
   })
+}
+
+/** What `inform` shows. */
+export interface InformOptions {
+  readonly title: string
+  readonly message: string
+  readonly body?: DialogBody
+  /** For what went wrong. */
+  readonly danger?: boolean
+}
+
+/** Shows what is too long for the status line, until the user closes it. */
+export async function inform(app: App, options: InformOptions): Promise<void> {
+  const { title, message, body, danger } = options
+  await confirm(app, { title, message, body, yes: null, no: "Close", danger })
 }
 
 /** What `select` asks. */
@@ -285,13 +326,25 @@ export function cancelDialog(state: AppState): void {
   }
 }
 
-/** Answers a question asked by `confirm`. */
+/** Answers a question asked by `confirm`. Does nothing when there is no such answer. */
 export function answerConfirm(state: AppState, accepted: boolean): void {
   const dialog = openedDialog(state)
-  if (dialog?.kind === "confirm") {
+  if (dialog?.kind === "confirm" && (dialog.yes !== null || !accepted)) {
     closeDialog(state)
     dialog.answer(accepted)
   }
+}
+
+/** How many rows of the body are below those in view. */
+export function rowsBelow({ body, view }: ConfirmDialog): number {
+  return Math.max(0, (body?.rows ?? 0) - view.first - view.rows)
+}
+
+/** Moves the rows of the body in view, as far as there are some. */
+export function scrollBody(dialog: ConfirmDialog, distance: number): void {
+  const { view } = dialog
+  const last = view.first + rowsBelow(dialog)
+  view.first = Math.max(0, Math.min(view.first + distance, last))
 }
 
 /** Answers a question asked by `select`. */

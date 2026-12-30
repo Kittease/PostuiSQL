@@ -11,6 +11,7 @@ import {
   type FormDialog,
   isTyped,
   openedDialog,
+  rowsBelow,
   type SelectDialog,
 } from "./dialog.ts"
 import { drawList, putLabel, type RowArea } from "./list-view.ts"
@@ -26,6 +27,8 @@ interface Content {
   readonly columns: number
   /** The rows below the message. */
   readonly rows: number
+  /** How many of them the message leaves, however long it is. */
+  readonly least: number
   readonly draw: (area: Area) => void
 }
 
@@ -36,31 +39,65 @@ function below(area: Area, row: number): Area {
   return { frame, theme, rect: { x, y: y + row, columns, rows: Math.max(0, rows - row) } }
 }
 
+/** Draws the rows of the body in view, and how many others there are in the row below them. */
+function drawBody(area: Area, dialog: ConfirmDialog): void {
+  const { frame, theme, rect } = area
+  const { body, view } = dialog
+  if (body === null) {
+    return
+  }
+  const { x, y, columns } = rect
+  const rows = Math.min(body.rows, Math.max(0, rect.rows - 1))
+  if (rows !== view.rows) {
+    view.rows = rows
+    // The hint line is drawn before: it did not know whether there is something to scroll.
+    frame.redraw()
+  }
+  view.first = Math.min(view.first, body.rows - view.rows)
+  const inside: Rect = { x, y, columns, rows: view.rows }
+  body.draw({ frame, theme: overlayTheme(theme), rect: inside }, view.first)
+  const below = rowsBelow(dialog)
+  const others = [
+    ...(view.first > 0 ? [`↑ ${view.first} more`] : []),
+    ...(below > 0 ? [`↓ ${below} more`] : []),
+  ]
+  put(area, 0, view.rows, others.join("  "), { fg: theme.muted, bg: theme.overlay })
+}
+
 function confirmContent(dialog: ConfirmDialog): Content {
-  const { yes, no, accepting, danger } = dialog
+  const { yes, no, accepting, danger, body } = dialog
   // Brackets too, so that the button Enter presses does not depend on colours.
   const button = (label: string, on: boolean) => (on ? `[ ${label} ]` : `  ${label}  `)
-  const accept = button(yes, accepting)
+  const accept = yes === null ? "" : button(yes, accepting)
   const refuse = button(no, !accepting)
+  // The body has a row below it, for what is out of view.
+  const rows = body === null ? 1 : body.rows + 2
   return {
-    columns: widthOf(accept + refuse) + 1,
-    rows: 1,
+    columns: Math.max(widthOf(accept + refuse) + 1, body?.columns ?? 0),
+    rows,
+    least: Math.min(rows, 6),
     draw: (area) => {
-      const { theme } = area
+      const { frame, theme, rect } = area
+      const { x, y, columns } = rect
+      const last = rect.rows - 1
+      drawBody({ frame, theme, rect: { x, y, columns, rows: last } }, dialog)
       const on = { fg: theme.onCursor, bg: theme.cursor, bold: true }
       const color = danger ? theme.error : theme.text
-      const end = put(area, 0, 0, accept, accepting ? on : { fg: color, bg: theme.overlay })
-      put(area, end + 1, 0, refuse, accepting ? { bg: theme.overlay } : on)
+      const end = put(area, 0, last, accept, accepting ? on : { fg: color, bg: theme.overlay })
+      const start = yes === null ? 0 : end + 1
+      put(area, start, last, refuse, accepting ? { bg: theme.overlay } : on)
     },
   }
 }
 
 function selectContent({ list }: SelectDialog): Content {
   const typing = list.search.origin !== null
+  // What is searched for is typed on a row of its own.
+  const rows = list.items.length + (typing ? 1 : 0)
   return {
     columns: Math.max(...list.items.map((item) => widthOf(item.label))) + 2,
-    // What is searched for is typed on a row of its own.
-    rows: list.items.length + (typing ? 1 : 0),
+    rows,
+    least: Math.min(rows, 3),
     draw: ({ frame, theme, rect }) => {
       const drawRow = (row: RowArea) => {
         // A mark too, so that the cursor does not depend on colours.
@@ -100,6 +137,7 @@ function formContent(dialog: FormDialog): Content {
   return {
     columns: 60,
     rows: lines.length,
+    least: Math.min(lines.length, 3),
     draw: (area) => {
       const { frame, theme, rect } = area
       const { rows } = rect
@@ -189,12 +227,14 @@ export function drawDialog(area: Area, state: AppState, onKey: (key: Key) => boo
   const content = contentOf(dialog)
   const { title, message } = dialog
   const danger = dialog.kind === "confirm" && dialog.danger
-  const widest = Math.min(72, columns - 4) - frameColumns
+  // Sentences are hard to read on long lines. Rows are not.
+  const limit = dialog.kind === "confirm" && dialog.body !== null ? 120 : 72
+  const widest = Math.min(limit, columns - 4) - frameColumns
   const natural = Math.max(content.columns, widthOf(title) + 2, 36, Math.min(widthOf(message), 60))
   const inner = Math.min(natural, widest)
   const room = work.rows - 2 - frameRows
-  // The message leaves at least three rows, or what the content needs, and a line between them.
-  const lines = messageLines(message, inner, room - Math.min(3, content.rows) - 1)
+  // The message leaves the rows the content cannot do without, and a line between them.
+  const lines = messageLines(message, inner, room - content.least - 1)
   const start = lines.length === 0 ? 0 : lines.length + 1
   const rows = Math.min(start + content.rows, room)
   const box = center(work, inner + frameColumns, rows + frameRows)

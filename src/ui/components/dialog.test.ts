@@ -5,9 +5,10 @@ import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { themeNames } from "../../core/index.ts"
 import { focusPanel, notify } from "../actions.ts"
 import { openSample } from "../demo.ts"
+import { put } from "../draw.ts"
 import { mainPanels, type PanelId, sidebarPanels } from "../state.ts"
 import { darkTheme, themes } from "../theme.ts"
-import { confirm, type FormField, form, prompt, select } from "./dialog.ts"
+import { confirm, type DialogBody, type FormField, form, inform, prompt, select } from "./dialog.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/components/dialog.test.ts
 const asText = { serializers: [(value: string) => value] }
@@ -247,6 +248,80 @@ describe("confirm", () => {
       ui.terminal.screen()[13],
       "╰────────────────────────╯╰────────────────────────────────╯",
     )
+  })
+
+  /** That many numbered lines. */
+  const lines = (rows: number, columns = 20): DialogBody => ({
+    columns,
+    rows,
+    draw: (area, first) => {
+      for (let row = 0; row < area.rect.rows; row++) {
+        put(area, 0, row, `line ${first + row + 1}`)
+      }
+    },
+  })
+
+  test("a body is shown whole when it fits, and has nothing to scroll", () => {
+    const ui = openUiTest()
+    ask(ui, () => confirm(ui.app, { title: "Look", message: "Is it right?", body: lines(9) }))
+    assert.match(ui.screen(), /Is it right\?/)
+    assert.match(ui.screen(), /line 1 [\s\S]*line 9 /)
+    assert.doesNotMatch(ui.screen(), /more/)
+    assert.doesNotMatch(hints(ui), /scroll/)
+  })
+
+  test("a long body scrolls between its ends, and keeps its buttons", async () => {
+    for (const [columns, rows] of [
+      [60, 16],
+      [80, 24],
+      [160, 50],
+    ] as const) {
+      const ui = openUiTest({ columns, rows })
+      const message = "Some words. ".repeat(60)
+      const body = lines(70)
+      const answer = ask(ui, () => confirm(ui.app, { title: "Look", message, body }))
+      assert.match(ui.screen(), /line 1 /)
+      assert.match(ui.screen(), /│ ↓ \d+ more +│/)
+      assert.match(hints(ui), /j k scroll/)
+      ui.press("j", "j", "k")
+      assert.doesNotMatch(ui.screen(), /line 1 /)
+      assert.match(ui.screen(), /line 2 [\s\S]*│ ↑ 1 more {2}↓ \d+ more +│/)
+      ui.press("9", "9", "down")
+      assert.match(ui.screen(), /line 70 [\s\S]*│ ↑ \d+ more +│/)
+      ui.press("up")
+      assert.match(ui.screen(), /line 69 [\s\S]*↓ 1 more/)
+      assert.match(ui.screen(), /\[ Yes \] +Cancel/)
+      ui.press("enter")
+      await ui.settle()
+      assert.equal(answer(), true)
+    }
+  })
+
+  test("a body can be wider than a message", () => {
+    const ui = openUiTest({ columns: 160, rows: 50 })
+    ask(ui, () => confirm(ui.app, { title: "Look", message: "Right?", body: lines(1, 110) }))
+    const top = ui.terminal.screen().find((line) => line.includes("╭─ Look ")) ?? ""
+    assert.equal(/╭─ Look ─*╮/.exec(top)?.[0].length, 114)
+  })
+
+  test("what only informs has one button, which every answer but yes presses", async () => {
+    for (const key of ["enter", "escape", "n", "ctrl+c"]) {
+      const ui = openUiTest()
+      let closed = false
+      ui.app.run(async () => {
+        await inform(ui.app, { title: "Import failed", message: "Row 3 is wrong.", danger: true })
+        closed = true
+      })
+      ui.terminal.settle()
+      assert.match(ui.screen(), /│ \[ Close \] +│/)
+      assert.match(hints(ui), /^Enter accept · Esc cancel$/)
+      ui.press("y", "tab", "h")
+      await ui.settle()
+      assert.equal(closed, false)
+      ui.press(key)
+      await ui.settle()
+      assert.equal(closed, true, key)
+    }
   })
 
   test("a guard can ask before the app closes", async () => {
