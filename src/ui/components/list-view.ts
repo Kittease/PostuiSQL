@@ -1,10 +1,10 @@
 // Draws a list. Only the rows in view are looked at, so a frame costs the same whatever the
 // length of the list.
-import { drawMatches, paint, type Rect, type StyleInput, truncate, widthOf } from "tui"
+import { drawMatches, paint, type Rect, type StyleInput, truncate } from "tui"
 import { type Area, put, putMessage, styleOn } from "../draw.ts"
-import { clustersOf } from "../editor/graphemes.ts"
 import { cursorTheme, selectionTheme } from "../theme.ts"
 import { type ListItem, type ListState, offsetFor } from "./list.ts"
+import { drawSearchLine } from "./search-line.ts"
 
 /**
  * One row to draw. Its rect starts after the indentation and the fold mark, and its theme has the
@@ -54,25 +54,6 @@ export function drawLabel(row: RowArea): void {
   putLabel(row, 0, row.rect.columns)
 }
 
-/** The end of a text, in at most that many columns. */
-function endOf(text: string, columns: number): string {
-  const clusters = clustersOf(text)
-  while (clusters.length > 0 && widthOf(clusters.join("")) > columns) {
-    clusters.shift()
-  }
-  return clusters.join("")
-}
-
-/** Draws what is typed after `/`, with the cursor of the terminal at its end. */
-function drawSearch(area: Area, { search }: ListState): void {
-  const { frame, theme, rect } = area
-  const note = search.missed ? " no match" : ""
-  const room = Math.max(0, rect.columns - 2 - widthOf(note))
-  const end = put(area, 0, 0, `/${endOf(search.pattern, room)}`)
-  put(area, rect.columns - widthOf(note), 0, note, { fg: theme.error })
-  frame.cursor = { x: rect.x + end, y: rect.y }
-}
-
 /** The part of a rect from one of its rows on, that many rows high. */
 function rowsOf(rect: Rect, row: number, rows: number): Rect {
   return { x: rect.x, y: rect.y + row, columns: rect.columns, rows }
@@ -116,6 +97,7 @@ function drawItem(area: Area, list: ListState, row: number, look: ListLook): voi
  */
 export function drawList(area: Area, list: ListState, look: ListLook): void {
   const { frame, theme, rect } = area
+  const { pattern, missed } = list.search
   const typing = list.search.origin !== null
   const rows = Math.max(0, rect.rows - (typing ? 1 : 0))
   list.rows = rows
@@ -129,6 +111,6 @@ export function drawList(area: Area, list: ListState, look: ListLook): void {
     putMessage({ frame, theme, rect: rowsOf(rect, 0, rows) }, look.empty)
   }
   if (typing) {
-    drawSearch({ frame, theme, rect: rowsOf(rect, rows, 1) }, list)
+    drawSearchLine({ frame, theme, rect: rowsOf(rect, rows, 1) }, pattern, missed)
   }
 }

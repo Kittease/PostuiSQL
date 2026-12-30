@@ -3,9 +3,17 @@ import { test } from "node:test"
 import { createList } from "./components/list.ts"
 import { focusOf, panelFocus } from "./focus.ts"
 import type { Feature, Panel } from "./panel.ts"
-import { createState } from "./state.ts"
+import { createState, type TypedSearch } from "./state.ts"
 
 const draw = () => {}
+
+/** A search being typed. */
+const typed: TypedSearch = {
+  pattern: () => "",
+  type: () => {},
+  accept: () => null,
+  cancel: () => {},
+}
 const panels: readonly Panel[] = [
   { id: "profiles", name: "Profiles", draw },
   {
@@ -38,7 +46,7 @@ test("a panel with a list has the keys of lists, unless it names another compone
 
 test("a search being typed takes the keys, whatever the panel", () => {
   const state = createState("dark")
-  state.searching = createList()
+  state.searching = typed
   state.focus = "results"
   assert.deepEqual(focusOf(state, panels), { component: "search", modal: true })
 })
@@ -58,7 +66,7 @@ test("the last feature that wants the keys gets them, below a search and the hel
   const features = [wants("dialog"), wants("menu"), wants(null), {}]
   assert.deepEqual(focusOf(state, panels, features), { component: "menu", modal: true })
   assert.deepEqual(focusOf(state, panels, [wants(null), {}]), { panel: "profiles" })
-  state.searching = createList()
+  state.searching = typed
   assert.deepEqual(focusOf(state, panels, features), { component: "search", modal: true })
   state.help = { offset: 0 }
   assert.deepEqual(focusOf(state, panels, features), { component: "help", modal: true })

@@ -2,7 +2,6 @@ import type { Profile, RelationRef, ThemeName } from "../core/index.ts"
 import { mainPanels, sidebarPanels, type tabIds } from "../generated/ids.ts"
 import { createFeatureStates, type FeatureStates } from "../generated/states.ts"
 import type { Dialog } from "./components/dialog.ts"
-import type { ListState } from "./components/list.ts"
 import { createEditor, type EditorState } from "./editor/editor.ts"
 import type { VimOptions } from "./editor/vim.ts"
 import type { Grid } from "./grid/grid.ts"
@@ -51,6 +50,18 @@ export interface HelpState {
   offset: number
 }
 
+/** A search whose text is being typed after `/`, whatever it looks in. */
+export interface TypedSearch {
+  /** The text typed so far. */
+  readonly pattern: () => string
+  /** Replaces the text and shows its first match. */
+  readonly type: (pattern: string) => void
+  /** Ends the typing and stays on the match. Returns a message when there is none, or null. */
+  readonly accept: () => string | null
+  /** Goes back to where the search started and forgets it. */
+  readonly cancel: () => void
+}
+
 /**
  * Everything the screen shows. `view` only reads it, except for the part of a list that is in view,
  * which `drawList` keeps; the functions of `actions.ts` and the effects of the panels change it.
@@ -86,8 +97,8 @@ export interface AppState extends FeatureStates {
   /** How many tasks there have been, to number the next one. */
   started: number
   help: HelpState | null
-  /** The list whose search is being typed. It takes every key. */
-  searching: ListState | null
+  /** The search being typed. It takes every key. */
+  searching: TypedSearch | null
   /** The questions waiting for the user, in order. The first one is on the screen. */
   dialogs: readonly Dialog[]
 }

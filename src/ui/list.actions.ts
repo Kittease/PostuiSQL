@@ -1,5 +1,5 @@
 // The keys of every list: those that work on the list with the focus, and those that work while
-// a search is typed after `/`.
+// a search is typed after `/`, in a list or elsewhere.
 import { notify } from "./actions.ts"
 import { answerSelect, openedDialog } from "./components/dialog.ts"
 import {
@@ -22,7 +22,7 @@ import { clustersOf } from "./editor/graphemes.ts"
 import type { Action, Binding, Mode } from "./keymap/keymap.ts"
 import type { App } from "./panel.ts"
 import { panels } from "./panels/index.ts"
-import type { AppState } from "./state.ts"
+import type { AppState, TypedSearch } from "./state.ts"
 
 export const order = 20
 
@@ -44,13 +44,23 @@ function inSearch(keys: string): Binding {
   return { context: "component:search", keys, modes: typing }
 }
 
-/** Gives the keys to the search of a list. */
-function openSearch(state: AppState, list: ListState): void {
-  startSearch(list)
-  state.searching = list
+/** Gives the keys to a search that has started. */
+export function openSearch(state: AppState, search: TypedSearch): void {
+  state.searching = search
 }
 
-/** Gives the keys back to the list. */
+/** Starts the search of a list. */
+function searchList(state: AppState, list: ListState): void {
+  startSearch(list)
+  openSearch(state, {
+    pattern: () => list.search.pattern,
+    type: (pattern) => typePattern(list, pattern),
+    accept: () => (acceptSearch(list) ? null : missMessage(list.search.pattern)),
+    cancel: () => cancelSearch(list),
+  })
+}
+
+/** Gives the keys back to what was searched. */
 function closeSearch(state: AppState): void {
   state.searching = null
 }
@@ -58,7 +68,7 @@ function closeSearch(state: AppState): void {
 /** Ends the search being typed, if there is one, where it is: something else needs the keys. */
 export function endSearch(state: AppState): void {
   if (state.searching !== null) {
-    acceptSearch(state.searching)
+    state.searching.accept()
     closeSearch(state)
   }
 }
@@ -66,12 +76,12 @@ export function endSearch(state: AppState): void {
 /** Adds typed or pasted text to the search. Does nothing when no search is being typed. */
 export function typeSearch({ searching }: AppState, text: string): void {
   if (searching !== null) {
-    typePattern(searching, searching.search.pattern + text.replace(/\s+/g, " "))
+    searching.type(searching.pattern() + text.replace(/\s+/g, " "))
   }
 }
 
-function reportMiss(state: AppState, pattern: string): void {
-  notify(state, `Nothing in this list matches "${pattern}".`, "warning")
+function missMessage(pattern: string): string {
+  return `Nothing in this list matches "${pattern}".`
 }
 
 /** The actions of the lists, on the list that `target` finds. */
@@ -93,18 +103,16 @@ export function actionsOnList(state: AppState, target: ListTarget): readonly Act
     if (pattern === "") {
       notify(state, "There is no search to repeat. Search for something first.")
     } else if (!searchAgain(list, count)) {
-      reportMiss(state, pattern)
+      notify(state, missMessage(pattern), "warning")
     }
   }
   const erase = (shorten: (pattern: string) => string) => {
     if (state.searching !== null) {
-      typePattern(state.searching, shorten(state.searching.search.pattern))
+      state.searching.type(shorten(state.searching.pattern()))
     }
   }
   const cancel = () => {
-    if (state.searching !== null) {
-      cancelSearch(state.searching)
-    }
+    state.searching?.cancel()
     closeSearch(state)
   }
   return [
@@ -184,7 +192,7 @@ export function actionsOnList(state: AppState, target: ListTarget): readonly Act
       description: "search the list",
       hint: { label: "search" },
       bindings: [inList("/")],
-      run: () => onList((list) => openSearch(state, list)),
+      run: () => onList((list) => searchList(state, list)),
     },
     {
       id: "list.next-match",
@@ -204,9 +212,9 @@ export function actionsOnList(state: AppState, target: ListTarget): readonly Act
       hint: { label: "stay on the match" },
       bindings: [inSearch("enter")],
       run: () => {
-        const list = state.searching
-        if (list !== null && !acceptSearch(list)) {
-          reportMiss(state, list.search.pattern)
+        const missed = state.searching?.accept() ?? null
+        if (missed !== null) {
+          notify(state, missed, "warning")
         }
         closeSearch(state)
       },
@@ -223,7 +231,7 @@ export function actionsOnList(state: AppState, target: ListTarget): readonly Act
       description: "erase a character, or leave when empty",
       bindings: [inSearch("backspace")],
       run: () => {
-        if (state.searching?.search.pattern === "") {
+        if (state.searching?.pattern() === "") {
           cancel()
         } else {
           erase((pattern) => clustersOf(pattern).slice(0, -1).join(""))
