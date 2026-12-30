@@ -36,6 +36,32 @@ export function fieldsOf(...names: readonly string[]): Field[] {
   })
 }
 
+/** One order for each row, with a column of each kind that a table block tells apart. */
+export const orderFields: readonly Field[] = (
+  [
+    ["id", 23],
+    ["customer", 25],
+    ["postcode", 25],
+    ["total", 1700],
+    ["paid", 16],
+    ["note", 25],
+  ] as const
+).map(([name, typeOid]): Field => {
+  return { name, typeOid, typeModifier: -1, tableOid: 0, columnNumber: 0 }
+})
+export const orderRows: readonly Row[] = Array.from({ length: 1500 }, (_, index): Row => {
+  const customer = ["Ada", "Grace Hopper", "漢字 漢字", "Zoé"][index % 4] ?? ""
+  const total = index % 5 === 3 ? null : ((index * 7919) % 4000) - 450.255
+  return [
+    String(990 + index * 7),
+    customer,
+    `0${1000 + index}`,
+    total === null ? null : total.toFixed(3),
+    index % 2 === 0 ? "t" : "f",
+    index % 3 === 0 ? null : `Leave it at the door,\nor call ${customer} first`,
+  ]
+})
+
 /** Monthly sales, with a balance that is negative every third month. */
 export const salesFields: readonly Field[] = fieldsOf("month", "revenue", "cost", "balance")
 export const salesRows: readonly Row[] = [

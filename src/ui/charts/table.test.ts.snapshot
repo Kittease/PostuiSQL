@@ -1,0 +1,57 @@
+exports[`snapshots > a table at 120x30 1`] = `
+   id  customer      postcode     total  paid   note
+  990  Ada           01000      -450.26  true   NULL
+  997  Grace Hopper  01001     3,468.75  false  Leave it at the door, or call Grace Hopper first
+1,004  漢字 漢字     01002     3,387.75  true   Leave it at the door, or call 漢字 漢字 first
+1,011  Zoé           01003         NULL  false  NULL
+1,018  Ada           01004     3,225.75  true   Leave it at the door, or call Ada first
+1,025  Grace Hopper  01005     3,144.75  false  Leave it at the door, or call Grace Hopper first
+1,032  漢字 漢字     01006     3,063.75  true   NULL
+1,039  Zoé           01007     2,982.75  false  Leave it at the door, or call Zoé first
+1,046  Ada           01008         NULL  true   Leave it at the door, or call Ada first
+1,053  Grace Hopper  01009     2,820.75  false  NULL
+1,060  漢字 漢字     01010     2,739.75  true   Leave it at the door, or call 漢字 漢字 first
+1,067  Zoé           01011     2,658.75  false  Leave it at the door, or call Zoé first
+1,074  Ada           01012     2,577.75  true   NULL
+1,081  Grace Hopper  01013         NULL  false  Leave it at the door, or call Grace Hopper first
+1,088  漢字 漢字     01014     2,415.75  true   Leave it at the door, or call 漢字 漢字 first
+1,095  Zoé           01015     2,334.75  false  NULL
+1,102  Ada           01016     2,253.75  true   Leave it at the door, or call Ada first
+1,109  Grace Hopper  01017     2,172.75  false  Leave it at the door, or call Grace Hopper first
+1,116  漢字 漢字     01018         NULL  true   NULL
+1,123  Zoé           01019     2,010.75  false  Leave it at the door, or call Zoé first
+1,130  Ada           01020     1,929.75  true   Leave it at the door, or call Ada first
+1,137  Grace Hopper  01021     1,848.75  false  NULL
+1,144  漢字 漢字     01022     1,767.75  true   Leave it at the door, or call 漢字 漢字 first
+1,151  Zoé           01023         NULL  false  Leave it at the door, or call Zoé first
+1,158  Ada           01024     1,605.75  true   NULL
+1,165  Grace Hopper  01025     1,524.75  false  Leave it at the door, or call Grace Hopper first
+1,172  漢字 漢字     01026     1,443.75  true   Leave it at the door, or call 漢字 漢字 first
+1,179  Zoé           01027     1,362.75  false  NULL
++1,472 more
+`;
+
+exports[`snapshots > a table at 20x5 1`] = `
+   id  customer
+  990  Ada
+  997  Grace Hopper
+1,004  漢字 漢字
++1,497 more
+`;
+
+exports[`snapshots > a table at 54x14 1`] = `
+   id  customer   postcode     total  paid   note
+  990  Ada        01000      -450.26  true   NULL
+  997  Grace Ho…  01001     3,468.75  false  Leave it…
+1,004  漢字 漢字  01002     3,387.75  true   Leave it…
+1,011  Zoé        01003         NULL  false  NULL
+1,018  Ada        01004     3,225.75  true   Leave it…
+1,025  Grace Ho…  01005     3,144.75  false  Leave it…
+1,032  漢字 漢字  01006     3,063.75  true   NULL
+1,039  Zoé        01007     2,982.75  false  Leave it…
+1,046  Ada        01008         NULL  true   Leave it…
+1,053  Grace Ho…  01009     2,820.75  false  NULL
+1,060  漢字 漢字  01010     2,739.75  true   Leave it…
+1,067  Zoé        01011     2,658.75  false  Leave it…
++1,488 more
+`;

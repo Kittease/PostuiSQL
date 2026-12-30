@@ -1,6 +1,7 @@
 // Turns the rows of a result into what a chart draws: categories, and series of numbers.
 import type { ChartSpec, Field, Row } from "../../core/index.ts"
 import { isNumeric, parseNumber } from "./numbers.ts"
+import { type TableData, tableData } from "./table-data.ts"
 import { type TileData, tileData } from "./tile-data.ts"
 
 /** The numbers of one colour of a chart. */
@@ -17,12 +18,14 @@ export interface ChartData {
   readonly series: readonly Series[]
   /** What a `value` tile shows, or null for the other types. */
   readonly tile: TileData | null
+  /** What a `table` block shows, or null for the other types. */
+  readonly table: TableData | null
   /** Why there is nothing to draw, as a sentence for the user, or null. */
   readonly problem: string | null
 }
 
 function nothing(problem: string): ChartData {
-  return { categories: [], series: [], tile: null, problem }
+  return { categories: [], series: [], tile: null, table: null, problem }
 }
 
 /** Adds a number to those already in a cell of a series. A NULL changes nothing. */
@@ -52,7 +55,7 @@ function seriesOfColumns(
     }
     return { name: names[at] ?? "", values }
   })
-  return { categories, series, tile: null, problem: null }
+  return { categories, series, tile: null, table: null, problem: null }
 }
 
 /** Gives each text a position, in the order they first appear. */
@@ -94,7 +97,7 @@ function seriesOfValues(
       }),
     ),
   )
-  return { categories: [...categories.keys()], series, tile: null, problem: null }
+  return { categories: [...categories.keys()], series, tile: null, table: null, problem: null }
 }
 
 /**
@@ -104,7 +107,7 @@ function seriesOfValues(
  * series instead, and rows with the same `x` make one category. Numbers that fall in the same
  * place are added.
  *
- * A `value` tile adds up all the rows.
+ * A `value` tile adds up all the rows, and a `table` block shows them as they are.
  */
 export function chartData(
   fields: readonly Field[],
@@ -121,13 +124,17 @@ export function chartData(
   if (missing !== undefined) {
     return nothing(`The result has no column named ${missing}. Change the columns of the chart.`)
   }
-  if (spec.y.length === 0) {
+  if (spec.y.length === 0 && spec.type !== "table") {
     return nothing("The chart has no y column. Choose a column with numbers.")
   }
   if (rows.length === 0) {
     return nothing("The query returned no rows, so there is nothing to draw.")
   }
   const indexOf = (name: string) => fields.findIndex((field) => field.name === name)
+  if (spec.type === "table") {
+    const table = tableData(fields, rows, spec)
+    return { categories: [], series: [], tile: null, table, problem: null }
+  }
   const y = spec.y.map(indexOf)
   for (const [at, column] of y.entries()) {
     const filled = rows.filter((row) => (row[column] ?? null) !== null)
@@ -139,7 +146,7 @@ export function chartData(
     const tile = tileData(rows, y, spec)
     return typeof tile === "string"
       ? nothing(tile)
-      : { categories: [], series: [], tile, problem: null }
+      : { categories: [], series: [], tile, table: null, problem: null }
   }
   const x = spec.x === null ? null : indexOf(spec.x)
   const data =

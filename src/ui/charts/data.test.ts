@@ -36,6 +36,7 @@ describe("the rows of a result", () => {
         { name: "cost", values: [4, null, 6, 3, 1] },
       ],
       tile: null,
+      table: null,
       problem: null,
     })
   })
