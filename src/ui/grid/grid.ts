@@ -637,6 +637,15 @@ export class Grid {
   }
 
   /**
+   * Gives every row of the result to `take`, hidden columns included, as `DataSource.readAll` does.
+   * The rows in memory stay as they are.
+   */
+  async readAll(take: (rows: readonly Row[]) => Promise<void>, signal: AbortSignal): Promise<void> {
+    this.stopCounting()
+    await this.source.readAll(take, { signal })
+  }
+
+  /**
    * Replaces what is known of the columns, such as their keys, which can be read after the rows.
    * They must be the same ones, with values of the same kinds. `key` is as in the options: the rows
    * that are selected stay selected.
