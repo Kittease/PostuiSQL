@@ -134,6 +134,79 @@ test("every value of every type can be confirmed as it is without a change", asy
   assert.deepEqual(state.queue.changes, [])
 })
 
+test("every value can be confirmed over the panels without a change", async (t) => {
+  const ui = await openRows("select * from public.type_samples order by id", "id")
+  t.after(ui.finish)
+  const { state } = ui.app
+  const { grid } = state
+  assert.ok(grid)
+  const refused: string[] = []
+  const rows = Number(db.psql("select count(*) from public.type_samples"))
+  for (let row = 0; row < rows; row++) {
+    for (const [column, { name }] of grid.columns.entries()) {
+      grid.goToRow(row)
+      grid.goToColumn(column)
+      ui.terminal.press("E")
+      if (state.valueEditor === null) {
+        refused.push(name)
+        continue
+      }
+      // Laid out again and edited, so that the text is read, then queued as the same value.
+      if (["a_json", "a_jsonb", "some_texts", "some_integers"].includes(name)) {
+        ui.terminal.press("i")
+        ui.terminal.type(state.valueEditor.special === null ? " " : "")
+      }
+      ui.terminal.press("ctrl+s")
+      assert.equal(state.valueEditor, null, `${row} ${name}: ${ui.screen()}`)
+    }
+  }
+  // The only text that mixes the line breaks of Windows and Unix.
+  assert.deepEqual(refused, ["a_text"])
+  assert.deepEqual(state.queue.changes, [])
+})
+
+test("JSON, a text and an array edited over the panels are written as they were typed", async (t) => {
+  const row = "from public.type_samples where id = 4"
+  const ui = await openRows(`select * ${row}`, "a_jsonb")
+  t.after(ui.finish)
+  const { state } = ui.app
+  await ui.press("enter", "j", "A")
+  ui.terminal.type('\n"added": {"b": "é \\u00e9", "a": 1.50},')
+  await ui.press("escape", ":")
+  ui.terminal.type("w")
+  await ui.press("enter")
+  await goTo(ui, "a_text")
+  await ui.press("enter", "d", "d", "i")
+  ui.terminal.type("  two\nlines ")
+  await ui.press("ctrl+s")
+  await goTo(ui, "some_texts")
+  await ui.press("enter", "j", "O")
+  ui.terminal.type('"x, y",')
+  await ui.press("ctrl+s")
+  const [change] = state.queue.changes
+  assert.ok(change?.kind === "update", ui.screen())
+  assert.deepEqual(
+    change.edits.map(({ column, to }) => [column, to.kind === "value" ? to.value : null]),
+    [
+      [
+        "a_jsonb",
+        '{"n":9007199254740993,"added":{"b":"é \\u00e9","a":1.50},"deep":{"deep":{"deep":[[[1]]]}}}',
+      ],
+      ["a_text", "  two\nlines "],
+      ["some_texts", '{"x, y",NULL,"NULL","","a b","c,d","e\\"f","g\\\\h"}'],
+    ],
+  )
+
+  focusPanel(state, "changes")
+  await ui.press("a")
+  await ui.press("enter")
+  assert.deepEqual(state.queue.changes, [])
+  assert.equal(
+    db.psql(`select a_jsonb->'added', a_jsonb->>'n', to_json(a_text), some_texts[1] ${row}`),
+    '{"a": 1.50, "b": "é é"}|9007199254740993|"  two\\nlines "|x, y',
+  )
+})
+
 describe("a locked cell refuses with its reason", () => {
   for (const [what, sql, column, reason] of [
     [
