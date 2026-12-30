@@ -1,10 +1,11 @@
 import type { Color } from "tui"
 import type { Change } from "../../core/index.ts"
 import { guardQueue } from "../change.actions.ts"
-import { changesList } from "../changes.ts"
+import { changesFromCursor, changesList } from "../changes.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put } from "../draw.ts"
 import type { Panel, PanelArea } from "../panel.ts"
+import { goToChangedRow } from "../queued-rows.ts"
 import type { AppState } from "../state.ts"
 import type { Theme } from "../theme.ts"
 
@@ -45,6 +46,12 @@ export const changesPanel: Panel = {
   title: ({ queue }) =>
     queue.changes.length === 0 ? "Changes" : `Changes (${queue.changes.length})`,
   list: changesList,
+  openItem: (app) => {
+    const change = changesFromCursor(app.state, 1).at(0)
+    if (change !== undefined) {
+      goToChangedRow(app, change)
+    }
+  },
   start: guardQueue,
   draw,
 }

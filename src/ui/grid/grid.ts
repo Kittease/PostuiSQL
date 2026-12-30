@@ -139,6 +139,11 @@ export class Grid {
     return this.rows.at(index)
   }
 
+  /** The index of the first loaded row that passes a test, or null when none does. */
+  findRow(matches: (row: Row) => boolean): number | null {
+    return this.rows.find(matches)
+  }
+
   /** How many rows are in memory: the search only looks in those. */
   get loadedCount(): number {
     return this.rows.loaded().reduce((sum, { rows }) => sum + rows.length, 0)

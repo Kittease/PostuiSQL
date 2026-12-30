@@ -10,6 +10,8 @@ import { focusPanel, openObject } from "./actions.ts"
 import { columnOf } from "./grid/columns.ts"
 import { Grid } from "./grid/grid.ts"
 import type { App } from "./panel.ts"
+import type { SourceColumn } from "./queue/projection.ts"
+import { queueGutter } from "./queued-rows.ts"
 
 const sample: RelationRef = { schema: "public", name: "orders" }
 
@@ -43,6 +45,10 @@ export async function openSample(app: App): Promise<void> {
   state.profile = profile
   openObject(state, { kind: "table", relation: sample }, sql)
   const { windowSize } = defaultSettings.grid
-  state.grid = new Grid({ source, columns, windowSize, run: app.run })
+  const places = source.fields.map((field, index): SourceColumn => ({ column: field.name, index }))
+  const key = places.filter(({ column }) => primary.includes(column))
+  state.sources = [{ relation: sample, key, columns: places }]
+  const gutter = queueGutter(state.queue, state.sources)
+  state.grid = new Grid({ source, columns, windowSize, run: app.run, gutter })
   focusPanel(state, "results")
 }

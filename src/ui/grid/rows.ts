@@ -94,6 +94,17 @@ export class LoadedRows {
     return [...this.windows.values()].sort((one, other) => one.offset - other.offset)
   }
 
+  /** The index of the first loaded row that passes a test, or null. It requests nothing. */
+  find(matches: (row: Row) => boolean): number | null {
+    for (const { offset, rows } of this.loaded()) {
+      const position = rows.findIndex(matches)
+      if (position >= 0) {
+        return offset + position
+      }
+    }
+    return null
+  }
+
   /**
    * Says which rows are on the screen, from `first` to before `end`. Requests those that are
    * missing, or those a page around when none is, and cancels the requests for any other.

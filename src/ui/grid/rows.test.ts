@@ -92,6 +92,22 @@ describe("windows", () => {
     assert.ok(rows.at(0) !== undefined)
   })
 
+  test("a row is found in the windows that are loaded, the first ones first", async () => {
+    const { source, rows, show } = open(10_000)
+    await show(900, 910)
+    await show(0, 10)
+    const requested = source.offsets.length
+    const find = (index: number) => rows.find((row) => row[0] === valueAt(index, 0))
+    assert.equal(find(905), 905)
+    assert.equal(find(7), 7)
+    assert.equal(find(5000), null)
+    assert.equal(
+      rows.find(() => true),
+      0,
+    )
+    assert.equal(source.offsets.length, requested)
+  })
+
   test("a page larger than a window is read whole, without end", async () => {
     const { source, rows, show } = open(100_000, 1)
     await show(0, 40)
