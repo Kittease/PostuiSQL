@@ -206,6 +206,7 @@ Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io
 Contracts that every module relies on (`src/core/index.ts`):
 
 - A value is the text the server sends, or null: `t` for true, all the digits of a bigint, `{a,b}` for an array. Codecs turn it into something to draw; the change queue compares and writes the text.
+- The codecs are in `src/pg/types/`, found by type OID in a registry that each connection owns, because the OIDs of user types differ between databases. Typed text is checked before it is sent. Dates are only read as year-month-day, since `01/02/2026` means two days depending on a server setting. What needs the table or the server version (length, precision, constraints) is left to the server.
 - A connection runs one statement at a time and later calls wait for their turn. Anything that waits for the server takes an `AbortSignal`, and `isCancelled` recognises the error of a cancelled request.
 - `Services` takes the connection as an argument (`catalog.snapshot(connection)`, `data.open(connection, sql)`), and no service holds a "current" one.
 - Do not compare these objects by identity (`===`): the native build may copy an object when it is passed as another type. Compare ids, or scope and name.
