@@ -1,0 +1,6 @@
+# The development database: npm run db:up. The password of each role is its name.
+[profiles.shop]
+host = "localhost"
+port = 54329
+database = "shop"
+user = "postuisql"
