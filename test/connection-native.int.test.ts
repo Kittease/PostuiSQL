@@ -14,6 +14,7 @@ for (const file of [
   "src/pg/connection.int.test.ts",
   "src/pg/statement.int.test.ts",
   "src/pg/cancel.int.test.ts",
+  "src/pg/portal.int.test.ts",
   "src/db/catalog.int.test.ts",
 ]) {
   test(`${file} passes as a native executable`, (t) => runNatively(t, join(...file.split("/"))))
