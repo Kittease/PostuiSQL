@@ -100,6 +100,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
   A name such as `row-detail` is `rowDetail` in code. Files are sorted by path. Only when the place on the screen or in the help matters, add `export const order = <number>`: without it, it is 100.
 - Do not add a field to `AppState` or a call to `createApp` for one feature: use a state and a feature file.
 - A native comparison is a file of its own in `test/programs/ui/` or `test/programs/config/`, which exports `run` and `expected`. Every integration test of `src/pg` and `src/db` also runs natively, unless a line `// Not run natively: <reason>` excludes it.
+- The machine is shared: a test that compares a time uses `timeLimit` of `test/helpers/speed.ts`, never a bare number. Wait for the event itself rather than for a number of milliseconds, and give a limit that only catches a hang at least a minute.
 - Do not write a test or a snapshot that lists every action, panel or command: give the app fixed ones, as `src/ui/help.test.ts` does.
 - Key bindings are registered actions with an id and a description. Never read raw keys in a panel.
 - Draw with theme tokens. Measure text with `widthOf`, `truncate` and `wrap`, never `string.length`.
