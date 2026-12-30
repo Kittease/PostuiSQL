@@ -1,10 +1,5 @@
 // What the demo shows at start, until tables can be opened from the panels.
-import {
-  type ConnectionTarget,
-  defaultSettings,
-  quoteIdentifier,
-  type RelationRef,
-} from "../core/index.ts"
+import { defaultSettings, quoteIdentifier, type RelationRef, targetOf } from "../core/index.ts"
 import { createTypeRegistry } from "../pg/types/index.ts"
 import { focusPanel, openObject } from "./actions.ts"
 import { columnOf } from "./grid/columns.ts"
@@ -12,6 +7,7 @@ import { Grid } from "./grid/grid.ts"
 import type { App } from "./panel.ts"
 import type { SourceColumn } from "./queue/projection.ts"
 import { queueGutter } from "./queued-rows.ts"
+import { showConnection } from "./session.ts"
 
 const sample: RelationRef = { schema: "public", name: "orders" }
 
@@ -23,9 +19,7 @@ export async function openSample(app: App): Promise<void> {
   if (profile === undefined) {
     return
   }
-  const { host, port, database, user, sslMode, sslRootCert, readOnly } = profile
-  const target: ConnectionTarget = { host, port, database, user, sslMode, sslRootCert, readOnly }
-  const connection = await services.connections.connect(target, null)
+  const connection = await services.connections.connect(targetOf(profile), null)
   const { schema, name } = sample
   const { relations, foreignKeys } = await services.catalog.snapshot(connection)
   const relation = relations.find((one) => one.schema === schema && one.name === name)
@@ -41,7 +35,7 @@ export async function openSample(app: App): Promise<void> {
     const keys = { primary: primary.includes(field), foreign: foreign.includes(field) }
     return columnOf(field, kind, keys, typeName)
   })
-  state.profile = profile
+  showConnection(app, profile, connection)
   openObject(state, { kind: "table", relation: sample }, sql)
   const { windowSize } = defaultSettings.grid
   const places = source.fields.map((field, index): SourceColumn => ({ column: field.name, index }))

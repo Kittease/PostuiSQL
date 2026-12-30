@@ -47,7 +47,7 @@ exports[`the demo shows the rows of a table as the prototype does, at 160x50 1`]
 │                                ││   ◻  1029            15 →  paid       208.86  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-13 12…+00 │
 │                                ││   ◻  1028            17 →  pending    447.47  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-12 23…+00 │
 ╰────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id ─╯
-  NORMAL  shop-local › public.orders
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
  / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
@@ -100,7 +100,7 @@ exports[`the demo shows the rows of a table as the prototype does, at 160x50 2`]
 │                                ││   ◻            5 →  pending    487.30  EUR       {"qty":1,"sku":"KB-01"}  NULL                    2026-12-01 06:47:00+00   │
 │                                ││   ◻            1 →  refunded   496.84  EUR       {"qty":2,"sku":"WC-09"}  2026-12-03 09:24:00+00  2026-12-01 22:20:00+00   │
 ╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────── row 64 of 64 · created_at ─╯
-  NORMAL  shop-local › public.orders
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
  / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
@@ -127,7 +127,7 @@ exports[`the demo shows the rows of a table as the prototype does, at 80x24 1`] 
 ╭─ 4 Queries & reports ──╮│   ◻  1055             8 →  refunded   177.76  EUR  │
 │ No queries yet         ││   ◻  1054            22 →  paid        39.63  EUR  │
 ╰────────────────────────╯╰───────────────────────────────── row 1 of 64 · id ─╯
-  NORMAL  shop-local › public.orders
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
  / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
@@ -154,6 +154,6 @@ exports[`the demo shows the rows of a table as the prototype does, at 80x24 2`] 
 ╭─ 4 Queries & reports ──╮│   ◻ NULL                    2026-12-01 06:47:00+00 │
 │ No queries yet         ││   ◻ 2026-12-03 09:24:00+00  2026-12-01 22:20:00+00 │
 ╰────────────────────────╯╰──────────────────────── row 64 of 64 · created_at ─╯
-  NORMAL  shop-local › public.orders
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
  / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;

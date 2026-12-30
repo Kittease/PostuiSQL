@@ -5,6 +5,7 @@ import { type ListItem, setItems } from "../components/list.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put, putMessage } from "../draw.ts"
 import type { App, Panel, PanelArea } from "../panel.ts"
+import { connectTo, isConnectedTo } from "../session.ts"
 import type { AppState } from "../state.ts"
 import type { ProfilesState } from "./profiles.state.ts"
 
@@ -45,12 +46,20 @@ function drawProfile(row: RowArea, state: AppState): void {
   if (profile === undefined) {
     return
   }
-  const badge = profile.readOnly ? `RO ${profile.scope}` : profile.scope
-  const at = rect.columns - widthOf(badge)
-  const connected = state.profile?.scope === profile.scope && state.profile.name === profile.name
+  const readOnly = profile.readOnly ? "RO " : ""
+  const at = rect.columns - widthOf(readOnly + profile.scope)
+  const connected = isConnectedTo(state, profile)
   put(row, 0, 0, connected ? "●" : "○", { fg: connected ? theme.success : theme.muted })
   putLabel(row, 2, at - 3, { bold: connected })
-  put(row, at, 0, badge, { fg: theme.muted })
+  const scope = put(row, at, 0, readOnly, { fg: theme.warning })
+  put(row, scope, 0, profile.scope, { fg: theme.muted })
+}
+
+function open(app: App, { id }: ListItem): void {
+  const profile = app.state.profiles.items.find((candidate) => itemOf(candidate).id === id)
+  if (profile !== undefined) {
+    app.run(() => connectTo(app, profile))
+  }
 }
 
 function draw(area: PanelArea): void {
@@ -70,6 +79,7 @@ export const profilesPanel: Panel = {
   name: "Profiles",
   contentRows: ({ profiles }) => Math.max(1, profiles.items.length),
   list: ({ profiles }) => profiles.list,
+  openItem: open,
   start: (app) => app.run(() => load(app)),
   draw,
 }

@@ -3,6 +3,7 @@ import { type Color, clusterAt, clusterEnd, truncate, widthOf } from "tui"
 import { type Area, put } from "./draw.ts"
 import { modeOf } from "./focus.ts"
 import type { Mode } from "./keymap/keymap.ts"
+import { describeConnection } from "./session.ts"
 import type { AppState, Notification, OpenObject } from "./state.ts"
 import type { Theme } from "./theme.ts"
 
@@ -40,9 +41,23 @@ function drawNotification(
   return column - 2
 }
 
+/** Writes the parts of a description that fit in that many columns, the first ones first. */
+function drawDescription(area: Area, column: number, parts: readonly string[], end: number): void {
+  let shown = ""
+  for (const part of parts) {
+    const longer = shown === "" ? part : `${shown} · ${part}`
+    if (widthOf(longer) > end - column) {
+      break
+    }
+    shown = longer
+  }
+  put(area, column, 0, shown, { fg: area.theme.muted })
+}
+
 /**
  * Draws the status line: the mode, the profile, what is open, how many changes are queued, the
- * keys typed so far, and the first notification.
+ * keys typed so far, and the first notification. Where the profile is connected to is only there
+ * when there is room left.
  */
 export function drawStatus(area: Area, state: AppState, pending: string): void {
   const { theme, rect } = area
@@ -91,8 +106,10 @@ export function drawStatus(area: Area, state: AppState, pending: string): void {
     })
   }
   if (queued !== "") {
-    put(area, column + 2, 0, queued, { fg: theme.changed, bold: true })
+    column = put(area, column + 2, 0, queued, { fg: theme.changed, bold: true })
   }
+  const free = right < rect.columns || pending !== "" ? end - 2 : end
+  drawDescription(area, column + 2, describeConnection(state), free)
 }
 
 /**
