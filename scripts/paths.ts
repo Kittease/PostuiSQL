@@ -16,3 +16,6 @@ export const connectionBinaryPath = join("dist", `smoke-connection${suffix}`)
 
 /** Where the smoke test builds its authentication program, relative to the root of the repository. */
 export const authBinaryPath = join("dist", `smoke-auth${suffix}`)
+
+/** Where the benchmark builds the program that it measures, relative to the root of the repository. */
+export const benchBinaryPath = join("dist", `bench${suffix}`)

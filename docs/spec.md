@@ -646,6 +646,18 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 - Publishing on npm needs a repository secret, `NPM_TOKEN`, which can publish new packages without a one-time password. Without the secret, the job says so and succeeds. Nothing else needs a secret beyond the token GitHub gives to each run.
 - A test refuses a workflow in `.github/workflows/` that the release does not wait for, except `binaries-branch.yml`, which only calls `binaries.yml`.
 
+## Performance
+
+The native executable has budgets, which `npm run bench` measures on the seed:
+
+| What | Budget |
+| --- | --- |
+| From the start of the program to its first frame | 50 ms |
+| From a key to the bytes of its frame, in `audit.events` (1,000,000 rows) and in 2,000 lines of SQL | 8 ms |
+| Memory after reading `audit.events` to its end | 150 MB |
+
+The middle of the measured times counts, as other programs slow down some of them. The benchmark is not part of `npm run verify`: a busy machine would fail it.
+
 ## Testing
 
 - Unit tests (`*.test.ts`, node:test) next to the code.

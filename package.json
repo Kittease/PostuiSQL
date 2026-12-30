@@ -40,6 +40,8 @@
     "check:native": "node scripts/check-native.ts",
     "presmoke": "node scripts/generate.ts",
     "smoke": "node scripts/smoke.ts",
+    "prebench": "node scripts/generate.ts",
+    "bench": "node scripts/bench.ts",
     "predocs": "node scripts/generate.ts",
     "docs": "node scripts/docs.ts",
     "verify": "npm run lint && npm run typecheck && npm test && npm run check:native && npm run build && npm run smoke",

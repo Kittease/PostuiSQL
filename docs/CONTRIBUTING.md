@@ -38,6 +38,8 @@ npm run format      # fix the format
 
 To run the checks of several checkouts at the same time on one machine, set `POSTUISQL_JOBS` and `POSTUISQL_SLOTS`, explained in `scripts/limits.ts`: they limit how many tests and compiles run at once.
 
+`npm run bench` builds the executable and measures its start, its frames and its memory against the budgets in [spec.md](spec.md). It needs the development database, and a machine that does little else.
+
 ## Documentation
 
 | File | Where it comes from |
