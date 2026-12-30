@@ -418,3 +418,9 @@ describe("install.ps1", { skip }, () => {
 test("install.ps1 has only the characters that every PowerShell reads the same way", () => {
   assert.match(readFileSync(join(root, "install.ps1"), "utf8"), /^[\n -~]*$/)
 })
+
+test("CI lints both scripts", () => {
+  const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")
+  assert.match(workflow, /run: shellcheck install\.sh\n/)
+  assert.match(workflow, /run: Invoke-ScriptAnalyzer -Path install\.ps1 -EnableExit\n/)
+})

@@ -61,6 +61,19 @@ jobs:
         if: runner.os != 'Linux'
         run: node --test src/config/secrets.int.test.ts
 
+  # Their tests are in npm test. Both linters come with the runner.
+  install-scripts:
+    name: Lint the install scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck install.sh
+      - run: Invoke-ScriptAnalyzer -Path install.ps1 -EnableExit
+        shell: pwsh
+
   integration:
     name: Integration tests
     runs-on: ubuntu-latest
