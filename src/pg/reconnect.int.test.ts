@@ -87,10 +87,10 @@ test("the settings of the session are applied again", async () => {
     async (connection) => {
       const read = () =>
         connection.query(
-          "SHOW application_name; SHOW statement_timeout; SHOW search_path; SHOW DateStyle; SHOW default_transaction_read_only",
+          "SHOW application_name; SHOW statement_timeout; SHOW search_path; SHOW DateStyle; SHOW default_transaction_read_only; SHOW synchronize_seqscans",
         )
       const values = (await read()).map(({ rows }) => rows[0]?.[0] ?? "")
-      same(values, ["postuisql", "12s", "audit", "ISO, MDY", "on"])
+      same(values, ["postuisql", "12s", "audit", "ISO, MDY", "on", "off"])
       await kill(connection)
       same(
         (await read()).map(({ rows }) => rows[0]?.[0] ?? ""),

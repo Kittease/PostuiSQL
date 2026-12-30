@@ -18,6 +18,9 @@ const nameArrayOid = 1003
  * a connection that starts with a parameter they do not know. And `DateStyle` at start-up would
  * lose the order of day and month chosen for a role or a database: `SET` with only `ISO` keeps it.
  *
+ * With `synchronize_seqscans`, reading a large table starts where the last reader stopped. Windows
+ * of rows, each read by its own statement, would then repeat some rows and miss others.
+ *
  * The types without an array type are the arrays themselves, and those of the relations are left
  * out because there can be many of them. Both stay text.
  */
@@ -25,6 +28,7 @@ const setupSql = `
 SET DateStyle TO ISO;
 SET IntervalStyle TO postgres;
 SET bytea_output TO hex;
+SET synchronize_seqscans TO off;
 SELECT t.oid, pg_catalog.format_type(t.oid, NULL), t.typarray, t.typtype, t.typbasetype, t.typdelim,
   (SELECT pg_catalog.array_agg(e.enumlabel ORDER BY e.enumsortorder)
    FROM pg_catalog.pg_enum AS e WHERE e.enumtypid = t.oid)

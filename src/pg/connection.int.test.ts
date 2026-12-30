@@ -52,6 +52,12 @@ test("sends the name and the options of the session", async () => {
   )
 })
 
+test("reads a table from its start, wherever another reader stopped", async () => {
+  await withConnection(targetWith(), async (connection) => {
+    assert.equal(await readValue(connection, "SHOW synchronize_seqscans"), "off")
+  })
+})
+
 test("runs one statement", async () => {
   await withConnection(targetWith(), async (connection) => {
     same(await connection.query("select 1"), [
