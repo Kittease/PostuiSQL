@@ -1,17 +1,28 @@
 import assert from "node:assert/strict"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { test } from "node:test"
-import { outdated } from "../scripts/docs.ts"
+import { type TestContext, test } from "node:test"
+import { configDocument, tokenDescriptions } from "../scripts/config-doc.ts"
+import { documents, outdated } from "../scripts/docs.ts"
 import { keysDocument, registeredActions } from "../scripts/keys-doc.ts"
 import { loadSettings, settingsFileName } from "../src/config/settings.ts"
 import { createFakeServices } from "../src/core/fakes/index.ts"
+import { defaultSettings, type Settings, settingDefinitions } from "../src/core/index.ts"
 import type { Action } from "../src/ui/keymap/keymap.ts"
 import { formatKeys, parseKeys } from "../src/ui/keymap/keys.ts"
+import { tokenNames } from "../src/ui/theme-settings.ts"
 import { openUiTest } from "./helpers/ui.ts"
 
-// Whether the files of docs/ are up to date is checked by the release, not here: see scripts/docs.ts.
+// Whether docs/keys.md is up to date is checked by the release, not here: see scripts/docs.ts.
+test("docs/config.md is up to date", () => {
+  const old = outdated(
+    documents.filter(({ path }) => path === "docs/config.md"),
+    (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8"),
+  )
+  assert.deepEqual(old, [], "Run: npm run docs -- docs/config.md")
+})
+
 test("a document is out of date when it would be written differently", () => {
   const saved = new Map([
     ["docs/a.md", "same"],
@@ -76,14 +87,40 @@ test("the keys document covers modes, several contexts, odd characters and no ke
   assert.match(document, /## Without default keys.*`export`/s)
 })
 
-test("the example of the keys document has no mistake", (t) => {
-  const example = /```toml\n(.*?)```/s.exec(keysDocument(registeredActions()))?.[1]
-  assert.ok(example)
+/** The examples of a document that are TOML. */
+function examplesOf(document: string): string[] {
+  return [...document.matchAll(/```toml\n(.*?)```/gs)].map(([, example]) => example ?? "")
+}
+
+/** The settings of an example, which the app must accept without a problem. */
+function settingsOf(t: TestContext, example: string): Settings {
   const user = mkdtempSync(join(tmpdir(), "postuisql-"))
   t.after(() => rmSync(user, { recursive: true, force: true }))
   writeFileSync(join(user, settingsFileName), example)
   const services = createFakeServices()
   services.config.loadedSettings = loadSettings({ user, repo: undefined })
-  assert.equal(services.config.loadedSettings.value.keys.length, 4)
   assert.deepEqual(openUiTest({ services }).app.problems, [])
+  return services.config.loadedSettings.value
+}
+
+test("the example of the keys document has no mistake", (t) => {
+  const [example = ""] = examplesOf(keysDocument(registeredActions()))
+  assert.equal(settingsOf(t, example).keys.length, 4)
+})
+
+test("the examples of the configuration document have no mistake", (t) => {
+  const [defaults = "", colors = ""] = examplesOf(configDocument())
+  assert.match(defaults, /mouse = true/)
+  assert.deepEqual(settingsOf(t, defaults), defaultSettings)
+  assert.equal(settingsOf(t, colors).theme.length, 3)
+})
+
+test("the configuration document lists every setting and every colour", () => {
+  const document = configDocument()
+  for (const { section, name, description } of settingDefinitions) {
+    const row = document.split("\n").find((line) => line.startsWith(`| \`${section}.${name}\` | `))
+    assert.ok(row?.includes(description), name)
+  }
+  assert.deepEqual([...tokenDescriptions.keys()], tokenNames)
+  assert.match(document, /\| `muted` \| .* \| `#6c7189` \| `#656b82` \| `gray` \|/)
 })

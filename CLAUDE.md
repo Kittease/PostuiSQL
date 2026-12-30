@@ -52,7 +52,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - Each behaviour has a test: unit tests for pure code, headless UI tests for anything interactive, integration tests against the seed database for anything that sends SQL.
 - UI changes are checked at 80x24 and at 160x50.
 - Public functions and types have a short doc comment.
-- `docs/keys.md` is not in the diff: it is generated from the actions with `npm run docs` before a release, which refuses an old one.
+- `docs/keys.md` is not in the diff: it is generated from the actions with `npm run docs` before a release, which refuses an old one. `docs/config.md` is, when a setting or a theme token changes: run `npm run docs -- docs/config.md`.
 - No new runtime dependency unless the native build passes with it, and the reason is written on the ticket.
 
 ## Native check
