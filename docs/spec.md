@@ -80,6 +80,14 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
 | Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:ls` `:bd` `:new` `:theme <name>` `:set <key> <value>` `:copy <format>` (`csv`, `json`, `sql` or `tsv`) `:help` |
 
+`Enter` in the editor runs the statement under the cursor, or the statements that are selected, and `:run` all those of the text. A statement commits by itself, unless the user opened a transaction with `BEGIN`.
+
+- Several statements run in order and stop at the first error: those before it have run. The last result stays, with a line for each statement.
+- `UPDATE` and `DELETE` without `WHERE`, `DROP` and `TRUNCATE` ask first, once for all the statements of a run. A read-only profile does not ask, since the server refuses.
+- The cursor goes to the position the server gives for an error, unless the text was edited meanwhile. An error leaves the rows of the statement before.
+- `Ctrl+c` cancels the statement and those that wait after it. In an open transaction, a query that is read in windows is only given up: the server ends it before it takes another statement.
+- While a statement runs, the connection cannot be closed or replaced. Leaving the connection or PostuiSQL with an open transaction asks first, since that rolls it back.
+
 `gg=G` and `:format` format the whole text. `=` with a motion or a selection formats those lines, and `==` the whole statement under the cursor, or the statements of several lines with a count. The cursor goes to the first formatted line, and one `u` undoes it all. The editor gutter shows the absolute number on the cursor line and relative numbers elsewhere.
 
 ## Files
@@ -313,6 +321,7 @@ Contracts that every module relies on (`src/core/index.ts`):
   - The order can still change where the server picks another plan for deep windows, or when rows are written meanwhile. An `ORDER BY` that ends with a unique key avoids it.
   - The estimated count is the one of the planner, and comes with the first window. The exact count is a `count(*)`, and keeps the connection until it ends or is cancelled.
 - A connection that cannot be opened or is gone is a `ConnectionError`, whose `problem` tells why: `password-missing` means that the user has to be asked. What the server refuses is a `PgError`, a wrong password included (`28P01`). COPY to or from the client is a `RefusedError`, and the connection stays usable.
+- `state.run` (`src/ui/run/run.state.ts`) holds what the last run gave: for each statement its text, fields, command tag, time and notices, and the `DataSource` of the last one. `closeResults` of `src/ui/run/run.ts` is the only way to drop it with the grid.
 - `src/db/catalog.ts` reads a snapshot of the whole catalog in one request and keeps it for the connection until `refresh`; indexes, checks and triggers are read for one relation when it is looked at. The snapshot includes the system schemas, for completion: what lists relations hides them with `withoutSystemSchemas` unless the user asks. A generated column has no `defaultValue`.
 - `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. Commands receive theirs in `CommandContext.services`, find a profile and connect with `src/cli/profile.ts`, find a snippet or a report with `src/cli/saved.ts`, and run SQL with `src/cli/query.ts`.
 - The real `ConnectionService` connects where the target says. `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` add to it, and `PGSSLROOTCERT` when it names no authorities.
