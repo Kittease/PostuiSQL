@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { showRows } from "../../../test/helpers/rows.ts"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import type { NewValue } from "../../core/index.ts"
+import { focusPanel, openObject } from "../actions.ts"
 import { openSample } from "../demo.ts"
 import { darkTheme } from "../theme.ts"
 
@@ -16,15 +16,29 @@ async function openOrders(columns = 80, rows = 24): Promise<UiTest> {
   return ui
 }
 
-/** Connects to a profile of the sample and shows the rows of a statement. */
+/** Starts a statement from the SQL panel, then goes to the results without waiting for them. */
+function start(ui: UiTest, sql: string): void {
+  ui.update((state) => {
+    openObject(state, { kind: "query", title: "scratch" }, sql)
+    focusPanel(state, "sql")
+  })
+  ui.press("enter")
+  ui.update((state) => focusPanel(state, "results"))
+}
+
+/** Connects to a profile of the sample and runs a statement, whose rows get the focus. */
 async function openRows(sql: string, profile: "shop-local" | "shop-prod" = "shop-local") {
   const ui = openUiTest()
   await ui.settle()
   ui.press(profile === "shop-prod" ? "G" : "0", "enter")
   await ui.settle()
   assert.equal(ui.app.state.profile?.name, profile)
-  ui.app.run(() => showRows(ui.app, sql))
+  start(ui, sql)
   await ui.settle()
+  assert.ok(ui.app.state.grid !== null, ui.screen())
+  ui.update((state) => {
+    state.notifications = []
+  })
   return ui
 }
 
@@ -383,11 +397,13 @@ describe("a cell that cannot be edited", () => {
 
 test("rows that are replaced while a value is typed close the editor, and say so", async () => {
   const ui = await openOrders()
+  // The rows of the statement before stay on the screen while the next one runs.
+  start(ui, "SELECT * FROM products")
   goTo(ui, "status")
   ui.press("i")
-  ui.app.run(() => showRows(ui.app, "SELECT * FROM products"))
+  assert.equal(isEditing(ui), true)
   await ui.settle()
   assert.equal(isEditing(ui), false)
-  assert.deepEqual(messages(ui), ["The rows were replaced: the value being typed was not queued."])
+  assert.ok(messages(ui).includes("The rows were replaced: the value being typed was not queued."))
   assert.match(ui.screen(), / NORMAL /)
 })

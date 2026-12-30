@@ -2,9 +2,9 @@
 import assert from "node:assert/strict"
 import { writeFileSync } from "node:fs"
 import { describe, test } from "node:test"
+import { focusPanel, openObject } from "../src/ui/actions.ts"
 import { createTestDatabase } from "./helpers/db.ts"
 import { createTestProject, type TestInterface } from "./helpers/interface.ts"
-import { showRows } from "./helpers/rows.ts"
 
 const db = createTestDatabase()
 const { hostname, port } = new URL(db.url())
@@ -14,18 +14,27 @@ const project = createTestProject(profile("a-writer", false) + profile("b-reader
 // The password of each role of the development server is its name.
 writeFileSync(project.pgpass, `${hostname}:${port}:*:postuisql:postuisql\n`, { mode: 0o600 })
 
-/** The interface on the rows of a statement, with the cursor on a column of the first one. */
+/** Moves the cursor of the grid to a column. */
+async function goTo(ui: TestInterface, name: string): Promise<void> {
+  const { grid } = ui.app.state
+  assert.ok(grid !== null, ui.screen())
+  grid.goToColumn(grid.columns.findIndex((column) => column.name === name))
+  ui.app.redraw()
+  await ui.settle()
+}
+
+/** The interface on the rows of a statement that ran, with the cursor on a column of the first. */
 async function openRows(sql: string, column: string, readOnly = false): Promise<TestInterface> {
   const ui = await project.open({ columns: 160, rows: 50 })
   await ui.press(...(readOnly ? ["j", "enter"] : ["enter"]))
   assert.equal(ui.app.state.profile?.readOnly, readOnly)
-  ui.app.run(() => showRows(ui.app, sql))
-  await ui.settle()
-  const { grid } = ui.app.state
-  assert.ok(grid)
-  grid.goToColumn(grid.columns.findIndex(({ name }) => name === column))
-  ui.app.redraw()
-  await ui.settle()
+  const { state } = ui.app
+  openObject(state, { kind: "query", title: "scratch" }, sql)
+  focusPanel(state, "sql")
+  await ui.press("enter")
+  focusPanel(state, "results")
+  await goTo(ui, column)
+  state.notifications = []
   return ui
 }
 
@@ -72,6 +81,37 @@ test("editing orders.status queues one update, and the database is unchanged", a
   await ui.press("enter")
   assert.deepEqual(ui.app.state.queue.changes, [])
   assert.doesNotMatch(ui.screen(), /~ ◻/)
+})
+
+test("a table opened from the Schema panel is edited, and R keeps the queued value", async (t) => {
+  const read = "select md5(string_agg(o::text, ',' order by id)) from public.orders o"
+  const before = db.psql(read)
+  const ui = await project.open({ columns: 160, rows: 50 })
+  t.after(ui.finish)
+  await ui.press("enter", "g", "2")
+  ui.terminal.press("/")
+  ui.terminal.type("orders")
+  await ui.press("enter", "enter")
+  const { state } = ui.app
+  assert.notEqual(state.open, null, ui.screen())
+  assert.deepEqual(state.open, { kind: "table", relation: { schema: "public", name: "orders" } })
+  assert.equal(state.focus, "results")
+  await goTo(ui, "currency")
+  const id = state.grid?.rowAt(0)?.[0]
+  await ui.press("i")
+  await retype(ui, "CHF")
+  await ui.press("enter")
+  const marked = new RegExp(`~ ◻ +${id} .* CHF `)
+  assert.match(ui.screen(), marked)
+  // The statement runs again: the server still has the old value, and the queue the new one.
+  await ui.press("R")
+  assert.match(ui.screen(), marked)
+  assert.notEqual(state.grid?.rowAt(0)?.[state.grid.column], "CHF")
+  await ui.press("i")
+  assert.equal(state.cellEditor?.text, "CHF")
+  await ui.press("escape", "u")
+  assert.doesNotMatch(ui.screen(), /~ ◻/)
+  assert.equal(db.psql(read), before)
 })
 
 test("every value of every type can be confirmed as it is without a change", async (t) => {
