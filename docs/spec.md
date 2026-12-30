@@ -182,6 +182,10 @@ Rules that keep parallel work from colliding:
 
 `pg` and `postgres` do not compile to native code with scriptc: they only run inside an embedded Node.js that needs a 98 MB library beside the binary. A hand-written client in plain TypeScript compiles fully static, and a prototype (`docs/reference/pgwire-prototype.ts`) already completed SCRAM authentication, simple and extended queries, errors, cancel and TLS as a native binary.
 
+### Why our own TOML code
+
+Saving must keep the comments and the order of a hand-written file. The npm package that does this (`@decimalturn/toml-patch`) does not compile without Node islands, and `smol-toml` loses comments. `src/config/toml/` reads TOML 1.0 without dates, and `patchToml` rewrites only the values that changed.
+
 ### Native build rules
 
 - A runtime dependency is allowed only if `npm run build` passes with Node islands forbidden. `npx tui check` is not proof: it reported both Postgres drivers as fine before the real build failed.
