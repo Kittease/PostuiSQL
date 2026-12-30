@@ -11,9 +11,14 @@ export function panelFocus(state: AppState, panels: readonly Panel[]): Focus {
   return component === null ? { panel: state.focus } : { panel: state.focus, component }
 }
 
+/** Whether the next key is for the command line. A dialog opened meanwhile goes first. */
+export function isTypingCommand(state: AppState): boolean {
+  return state.commandLine.typed !== null && openedDialog(state) === null
+}
+
 /**
- * What the next key is for: the dialog, then the help, then the search of a list, then a feature
- * drawn over the panels, then the panel.
+ * What the next key is for: the dialog, then the help, then the search of a list, then the command
+ * line, then a feature drawn over the panels, then the panel.
  *
  * @param features in the order they are drawn: the last one that wants the keys gets them.
  */
@@ -30,6 +35,9 @@ export function focusOf(
   if (state.searching !== null) {
     return { component: "search", modal: true }
   }
+  if (isTypingCommand(state)) {
+    return { component: "command-line", modal: true }
+  }
   if (dialog === null) {
     const focus = features.map((feature) => feature.focus?.(state) ?? null)
     return focus.findLast((one) => one !== null) ?? panelFocus(state, panels)
@@ -40,11 +48,11 @@ export function focusOf(
 }
 
 /**
- * The mode the next key is read in. A search and a dialog have their own: `state.mode` is the one
+ * The mode the next key is read in. A search, the command line and a dialog have their own: `state.mode` is the one
  * of the panels, which waits behind them.
  */
 export function modeOf(state: AppState): Mode {
-  if (state.searching !== null) {
+  if (state.searching !== null || isTypingCommand(state)) {
     return "command"
   }
   const dialog = openedDialog(state)

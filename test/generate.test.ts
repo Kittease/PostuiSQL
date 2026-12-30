@@ -64,10 +64,13 @@ test("a state is under the name of its file, and commands are put in one list", 
     "src/ui/grid/row-detail.state.ts":
       "export type RowDetailState = number\nexport const createRowDetailState = () => 1\n",
     "src/cli/commands/query.commands.ts": "export const queryCommands = []\n",
+    "src/ui/editor/query.commands.ts": "export function queryCommands() {}\n",
   })
   assert.match(module("states.ts"), /^ {2}rowDetail: RowDetailState$/m)
   assert.match(module("states.ts"), /^ {4}rowDetail: createRowDetailState\(\),$/m)
   assert.deepEqual(listed(module("commands.ts")), ["...queryCommands"])
+  // Those typed in the interface are functions of the app, in a list of their own.
+  assert.deepEqual(listed(module("ui-commands.ts")), ["queryCommands"])
 })
 
 test("tests and other files register nothing", () => {

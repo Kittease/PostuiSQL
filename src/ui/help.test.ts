@@ -6,7 +6,7 @@ import { focusPanel, toggleZoom } from "./actions.ts"
 import { helpActions } from "./help.actions.ts"
 import { helpGroups } from "./help.ts"
 import { type Action, type Binding, type Context, createKeymap } from "./keymap/keymap.ts"
-import type { ActionSet } from "./panel.ts"
+import type { ActionSet, CommandSet } from "./panel.ts"
 import { themes } from "./theme.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/help.test.ts
@@ -160,6 +160,22 @@ test("a resize keeps the help full, and scrolling goes on from what is shown", (
   ui.terminal.resize(160, 140)
   assert.doesNotMatch(ui.screen(), /\d+-\d+ of/)
   assert.equal(helpLines(ui)[0], "List")
+})
+
+test("the commands are after the keys that work everywhere, as they are typed", () => {
+  const run = () => {}
+  const commands: CommandSet = () => [
+    { name: "q", aliases: ["quit"], description: "leave", run },
+    { name: "theme", argument: "<name>", description: "change the colours", run },
+  ]
+  const ui = openUiTest({ onlyActions: fixedActions, onlyCommands: [commands] })
+  ui.press("g", "6", "?")
+  const lines = helpLines(ui)
+  const at = lines.indexOf("Commands")
+  assert.ok(at > lines.indexOf("Everywhere"))
+  assert.match(lines[at + 1] ?? "", /^:q or :quit +leave$/)
+  assert.match(lines[at + 2] ?? "", /^:theme <name> +change the colours$/)
+  assert.deepEqual(lines.slice(at + 3, at + 5), ["", "List"])
 })
 
 test("nothing behind the help takes keys", () => {

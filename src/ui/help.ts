@@ -1,6 +1,7 @@
 // The list of keys, drawn over the panels. It is made from the registered actions and the keys
 // bound to them, so it is right whatever a feature adds or the user remaps.
 import { center, type Rect, truncate, widthOf } from "tui"
+import { usageOf } from "./command-line/registry.ts"
 import { type Area, drawOverlay, put } from "./draw.ts"
 import { panelFocus } from "./focus.ts"
 import {
@@ -15,15 +16,16 @@ import { displayKeys } from "./keymap/keys.ts"
 import type { App } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 
-/** An action in the help. */
+/** An action or a command in the help. */
 export interface HelpEntry {
+  /** The id of the action, or the name of the command. */
   readonly action: string
   /** Its keys as the user reads them, or nothing when it has none. */
   readonly keys: string
   readonly description: string
 }
 
-/** The actions of one context. */
+/** The actions of one context, or the commands. */
 export interface HelpGroup {
   readonly title: string
   readonly entries: readonly HelpEntry[]
@@ -36,7 +38,7 @@ export function titleOf(context: Context): string {
   }
   const name = context.slice(context.indexOf(":") + 1)
   const panel = context.startsWith("panel:") ? panels.find(({ id }) => id === name) : undefined
-  return panel?.name ?? name.slice(0, 1).toUpperCase() + name.slice(1)
+  return panel?.name ?? name.slice(0, 1).toUpperCase() + name.slice(1).replaceAll("-", " ")
 }
 
 /**
@@ -92,6 +94,24 @@ export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
   return groups
 }
 
+/** What the help shows: the actions, with the commands after those that work everywhere. */
+function groupsOf({ state, keymap, commands }: App): HelpGroup[] {
+  const groups = helpGroups(keymap, panelFocus(state, panels))
+  const entries = commands.all().map(
+    (command): HelpEntry => ({
+      action: command.name,
+      keys: usageOf(command),
+      description: command.description,
+    }),
+  )
+  if (entries.length === 0) {
+    return groups
+  }
+  const after = groups.findIndex(({ title }) => title === titleOf("global")) + 1
+  groups.splice(after, 0, { title: "Commands", entries })
+  return groups
+}
+
 /** Joins words as in a sentence: `h`, `h or Left`, `Shift+Tab, h or Left`. */
 function orList(words: readonly string[]): string {
   const first = words.slice(0, -1).join(", ")
@@ -136,7 +156,7 @@ function clampHelp(offset: number, lines: number, visible: number): number {
 /** Draws the help over the panels. */
 export function drawHelp(area: Area, app: App): void {
   const { frame, theme, rect } = area
-  const lines = linesOf(helpGroups(app.keymap, panelFocus(app.state, panels)))
+  const lines = linesOf(groupsOf(app))
   const box = boxOf(rect, lines.length)
   const outside: Area = { frame, theme, rect: box }
   const inside = drawOverlay(outside, "Keys")
@@ -170,7 +190,7 @@ export function scrollHelp(app: App, distance: (visible: number) => number): voi
   if (help === null) {
     return
   }
-  const { length } = linesOf(helpGroups(app.keymap, panelFocus(app.state, panels)))
+  const { length } = linesOf(groupsOf(app))
   const visible = Math.max(1, boxOf(app.screen(), length).rows - border)
   const from = clampHelp(help.offset, length, visible)
   help.offset = clampHelp(from + distance(visible), length, visible)

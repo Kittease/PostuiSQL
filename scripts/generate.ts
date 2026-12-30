@@ -31,6 +31,8 @@ const actions: Kind = { suffix: "actions", folder: "src/ui/" }
 const feature: Kind = { suffix: "feature", folder: "src/ui/" }
 const state: Kind = { suffix: "state", folder: "src/ui/" }
 const commands: Kind = { suffix: "commands", folder: "src/cli/commands/" }
+/** The commands typed after `:` in the interface. */
+const uiCommands: Kind = { suffix: "commands", folder: "src/ui/" }
 const kinds: readonly Kind[] = [panel, tab, actions, feature, state, commands]
 
 /** A file that registers something. */
@@ -259,6 +261,16 @@ export function generatedModules(files: ReadonlyMap<string, string>): Map<string
         { path: "src/cli/definition.ts", names: ["Command"] },
         "commands",
         "Every command, in the order of the help.",
+      ),
+    ],
+    [
+      "ui-commands.ts",
+      listModule(
+        uiCommands,
+        entriesOf(uiCommands, files),
+        ui("CommandSet"),
+        "commandSets",
+        "Every set of commands typed after `:`, in the order of the help.",
       ),
     ],
   ])

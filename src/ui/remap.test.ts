@@ -90,7 +90,7 @@ help.close = "x"
       ]) {
         assert.match(seen, line)
       }
-      assert.doesNotMatch(seen, /│ +(Tab|q|\?|\+) /)
+      assert.doesNotMatch(seen, /│ +(Tab +go to the next panel|q +quit|\? +show|\+ +zoom) /)
       ui.press("escape", "q")
       assert.notEqual(ui.app.state.help, null)
       ui.press("x")

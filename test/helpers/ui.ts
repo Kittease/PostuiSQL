@@ -3,7 +3,8 @@ import { createFakeServices, type FakeServices } from "../../src/core/fakes/inde
 import type { ThemeName } from "../../src/core/index.ts"
 import { actionSets } from "../../src/ui/action-sets.ts"
 import { type AppShell, createApp } from "../../src/ui/app.ts"
-import type { ActionSet, Feature } from "../../src/ui/panel.ts"
+import { commandSets } from "../../src/ui/command-sets.ts"
+import type { ActionSet, CommandSet, Feature } from "../../src/ui/panel.ts"
 import type { AppState } from "../../src/ui/state.ts"
 
 /** What a test can choose about the app it opens. */
@@ -22,6 +23,8 @@ export interface UiTestOptions {
   actions?: ActionSet
   /** Actions in place of those of the app, for a test that must not change with each new one. */
   onlyActions?: readonly ActionSet[]
+  /** Commands in place of those of the app. With `onlyActions`, there are none unless given. */
+  onlyCommands?: readonly CommandSet[]
   /** What features add to the shell, in place of what those of the app do. */
   features?: readonly Feature[]
 }
@@ -71,9 +74,17 @@ export function openUiTest(options: UiTestOptions = {}): UiTest {
     actions,
     onlyActions = actionSets,
     features,
+    onlyCommands = options.onlyActions === undefined ? commandSets : [],
   } = options
   const sets = actions === undefined ? onlyActions : [...onlyActions, actions]
-  const app = createApp(services, theme, services.config.loadedSettings, sets, features)
+  const app = createApp(
+    services,
+    theme,
+    services.config.loadedSettings,
+    sets,
+    features,
+    onlyCommands,
+  )
   const terminal = createTestApp({ columns, rows, view: app.view, keys: app.keys })
   let stops = 0
   let lends = 0

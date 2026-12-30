@@ -11,10 +11,13 @@ import { features as registeredFeatures } from "../generated/features.ts"
 import { actionSets } from "./action-sets.ts"
 import { notify } from "./actions.ts"
 import { busyLine, spinnerInterval } from "./busy.ts"
+import { editLine } from "./command-line/line.ts"
+import { createCommands, parseCommand } from "./command-line/registry.ts"
+import { commandSets } from "./command-sets.ts"
 import { drawDialog } from "./components/dialog-view.ts"
 import type { Area } from "./draw.ts"
 import { editorOptions } from "./editor/editor.actions.ts"
-import { focusOf, modeOf } from "./focus.ts"
+import { focusOf, isTypingCommand, modeOf } from "./focus.ts"
 import { hintLine } from "./hints.ts"
 import { type Context, createKeymap } from "./keymap/keymap.ts"
 import { typedText } from "./keymap/keys.ts"
@@ -22,7 +25,7 @@ import { applyKeyOverrides } from "./keymap/remap.ts"
 import { drawPanelFrame, drawTooSmall, layoutOf } from "./layout.ts"
 import { endSearch, typeSearch } from "./list.actions.ts"
 import { createNotificationTimer } from "./notifications.ts"
-import type { ActionSet, App, Feature, PanelArea, PanelInput } from "./panel.ts"
+import type { ActionSet, App, CommandSet, Feature, PanelArea, PanelInput } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 import { StandardInput, StandardOutput } from "./standard-streams.ts"
 import { type AppState, createState } from "./state.ts"
@@ -67,6 +70,33 @@ function inputOf(state: AppState, features: readonly Feature[]): PanelInput | un
 /** The keys typed so far of a sequence that is not complete, wherever they are kept. */
 function pendingKeys({ state, keymap }: App, features: readonly Feature[]): string {
   return keymap.pending() || (inputOf(state, features)?.pending(state) ?? "")
+}
+
+/** What is typed on the last line of the screen. */
+interface Prompt {
+  readonly before: string
+  /** What is after the cursor. */
+  readonly after: string
+  /** What the command still needs. */
+  readonly hint: string
+}
+
+/** What is typed in place of the hints: a command, or the search of a component. */
+function promptOf({ state, commands }: App, features: readonly Feature[]): Prompt | null {
+  const { typed } = state.commandLine
+  if (typed === null || !isTypingCommand(state)) {
+    const before = inputOf(state, features)?.prompt(state) ?? null
+    return before === null ? null : { before, after: "", hint: "" }
+  }
+  const { text, cursor } = typed
+  const { name, argument } = parseCommand(text)
+  const expected = argument === "" ? commands.find(name)?.argument : undefined
+  const space = text.endsWith(" ") ? "" : " "
+  return {
+    before: `:${text.slice(0, cursor)}`,
+    after: text.slice(cursor),
+    hint: expected === undefined ? "" : space + expected,
+  }
 }
 
 /** Draws the whole screen from the state. */
@@ -118,12 +148,17 @@ function drawApp(
   const now = app.services.clock.now()
   const running = busyLine(state, now, keymap, mode, focus, columns - roomForHints)
   const room = running === "" ? columns : columns - widthOf(running) - 2
-  const prompt = inputOf(state, features)?.prompt(state) ?? null
+  const prompt = promptOf(app, features)
   const hints = prompt === null ? hintLine(keymap, mode, focus, room) : ""
   drawHints({ frame, theme, rect: layout.hints }, hints, running)
   if (prompt !== null) {
     const { x, y, rows } = layout.hints
-    drawPrompt({ frame, theme, rect: { x, y, columns: room, rows } }, prompt)
+    drawPrompt(
+      { frame, theme, rect: { x, y, columns: room, rows } },
+      prompt.before,
+      prompt.after,
+      prompt.hint,
+    )
   }
   for (const feature of features) {
     feature.draw?.(screen, app)
@@ -143,6 +178,7 @@ function noticeOf(problems: readonly ConfigProblem[]): string {
  *
  * @param sets the actions of the app. Tests add their own to the registered ones.
  * @param features what is added to the shell, likewise.
+ * @param commandsOfApp the commands typed after `:`, likewise.
  */
 export function createApp(
   services: Services,
@@ -150,8 +186,10 @@ export function createApp(
   settings: Loaded<Settings>,
   sets: readonly ActionSet[] = actionSets,
   features: readonly Feature[] = registeredFeatures,
+  commandsOfApp: readonly CommandSet[] = commandSets,
 ): AppShell {
   const keymap = createKeymap()
+  const commands = createCommands()
   const state: AppState = createState(
     theme,
     editorOptions(services, keymap, (error) => {
@@ -185,6 +223,9 @@ export function createApp(
       const text = typedText(key)
       typeSearch(state, text)
       return text !== ""
+    }
+    if (type === "passthrough" && state.commandLine.typed !== null && isTypingCommand(state)) {
+      return editLine(state.commandLine.typed, key)
     }
     return type === "handled" || type === "pending" || type === "cancelled"
   }
@@ -224,6 +265,7 @@ export function createApp(
     state,
     services,
     keymap,
+    commands,
     screen: () => screen,
     redraw: () => host?.redraw(),
     run: (effect) => {
@@ -293,6 +335,11 @@ export function createApp(
   for (const actions of sets) {
     for (const action of actions(app)) {
       keymap.register(action)
+    }
+  }
+  for (const set of commandsOfApp) {
+    for (const command of set(app)) {
+      commands.register(command)
     }
   }
   const places = panels.map((panel): Context => `panel:${panel.id}`)

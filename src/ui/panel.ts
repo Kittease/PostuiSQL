@@ -1,5 +1,6 @@
 import type { Key, Rect } from "tui"
 import type { Services } from "../core/index.ts"
+import type { Command, Commands } from "./command-line/registry.ts"
 import type { Dialog } from "./components/dialog.ts"
 import type { ListItem, ListState } from "./components/list.ts"
 import type { Area } from "./draw.ts"
@@ -12,6 +13,8 @@ export interface App {
   readonly services: Services
   /** The registered actions and the keys bound to them. */
   readonly keymap: Keymap
+  /** What can be typed after `:`. */
+  readonly commands: Commands
   /** The size of the screen when it was last drawn, for the actions that move by a page. */
   screen: () => Rect
   /** Draws again. Call it after a change that no key caused, such as one made by a timer. */
@@ -47,6 +50,12 @@ export interface App {
  * once, when the app is created: the actions keep the app to work on it.
  */
 export type ActionSet = (app: App) => readonly Action[]
+
+/**
+ * The commands of one feature, typed after `:`, as `<name>Commands` in a file named
+ * `<name>.commands.ts`. It is called once, as an `ActionSet`.
+ */
+export type CommandSet = (app: App) => readonly Command[]
 
 /**
  * What a feature adds to the shell besides its panels, tabs and actions, as `<name>Feature` in a file

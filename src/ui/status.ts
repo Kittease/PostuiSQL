@@ -85,15 +85,21 @@ export function drawStatus(area: Area, state: AppState, pending: string): void {
   }
 }
 
-/** Draws what is being typed in place of the hint line, with the cursor after it. */
-export function drawPrompt(area: Area, prompt: string): void {
+/**
+ * Draws what is being typed in place of the hint line, with the cursor after `prompt`.
+ *
+ * @param rest what is typed after the cursor.
+ * @param hint what can be typed next.
+ */
+export function drawPrompt(area: Area, prompt: string, rest = "", hint = ""): void {
   const { frame, rect } = area
-  // The end is what is being typed, so the start is what is cut.
+  // The cursor is where the user types, so the start is what is cut.
   let shown = prompt
   while (widthOf(shown) >= rect.columns) {
     shown = shown.slice(clusterEnd(clusterAt(shown, 0)))
   }
   const end = put(area, 0, 0, shown)
+  put(area, put(area, end, 0, rest), 0, hint, { fg: area.theme.muted })
   frame.cursor = { x: rect.x + end, y: rect.y, shape: "bar" }
 }
 
