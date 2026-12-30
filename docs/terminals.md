@@ -63,6 +63,8 @@ theme = "terminal"
 
 Without colours, the series of a chart look the same: read their numbers in the Results tab.
 
+A new row has a `+` on its left and a deleted one a `-`, so that they can be told from the others in a terminal without colours, italics or crossed-out text.
+
 With `TERM=dumb`, the terminal cannot place text on the screen, and the interface does not open. The commands work.
 
 ## Characters
