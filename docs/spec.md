@@ -53,7 +53,8 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - Sidebar, top to bottom: **1 Profiles**, **2 Schema**, **3 Changes**, **4 Queries & reports**. On a short terminal the focused sidebar panel expands and the others collapse to one line.
 - The smallest terminal is 60x16. Below, a single message asks for more room.
 - Main pane: **5 SQL** above **6 Results**. Results tabs: Results, Structure, Chart, Explain, Relations (Structure and Relations only for a table).
-- Opening a report replaces panels 5 and 6 with a dashboard.
+- Opening a report replaces panels 5 and 6 with a dashboard, until it is closed. What was in these panels is then back.
+  - Its blocks follow the rows and widths of the file. On a narrow terminal, a row continues on the line below rather than having blocks that cannot be read. When the lines need more rows than there are, those around the block with the focus are shown, and the last row says how many blocks are above and below.
 - Bottom: a status line (mode, profile, open object, read-only badge, queued count, pending keys, notifications) and a hint line (or the `:` command line).
 - Grid row marks: `+` new, `~` changed, `-` deleted. Meaning never relies on colour alone.
 
@@ -73,12 +74,13 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
 | Editor, insert | text · `Ctrl+Space` suggest names at the cursor · `Esc` normal mode |
 | Suggestions in the editor | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` or `Enter` accept · `Esc` close, and stay in insert mode |
+| Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in the SQL panel, in place of the report · `r` refresh · `Esc` dismiss an error, then close |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
 | Profiles | `Enter` connect · `x` disconnect · `n` new · `e` edit · `y` duplicate · `dd` delete · in the form, `Ctrl+t` test the connection. While the list has a search, `n` goes to the next match: `/` then `Esc` forgets the search |
 | Schema | `Enter` open the table · `R` read the schemas and tables again · `.` show or hide the system schemas · the other keys of lists |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
-| Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:ls` `:bd` `:new` `:theme <name>` `:set <key> <value>` `:copy <format>` (`csv`, `json`, `sql` or `tsv`) `:help` |
+| Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:report [name]` (without a name, choose one) `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:ls` `:bd` `:new` `:theme <name>` `:set <key> <value>` `:copy <format>` (`csv`, `json`, `sql` or `tsv`) `:help` |
 
 `Enter` in the editor runs the statement under the cursor, or the statements that are selected, and `:run` all those of the text. A statement commits by itself, unless the user opened a transaction with `BEGIN`.
 
@@ -86,6 +88,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 - `UPDATE` and `DELETE` without `WHERE`, `DROP` and `TRUNCATE` ask first, once for all the statements of a run. A read-only profile does not ask, since the server refuses.
 - The cursor goes to the position the server gives for an error, unless the text was edited meanwhile. An error leaves the rows of the statement before.
 - `Ctrl+c` cancels the statement and those that wait after it. In an open transaction, a query that is read in windows is only given up: the server ends it before it takes another statement.
+- While a report is open, `:run` is refused: the statement it would run is hidden.
 - While a statement runs, the connection cannot be closed or replaced. Leaving the connection or PostuiSQL with an open transaction asks first, since that rolls it back.
 
 `gg=G` and `:format` format the whole text. `=` with a motion or a selection formats those lines, and `==` the whole statement under the cursor, or the statements of several lines with a count. The cursor goes to the first formatted line, and one `u` undoes it all. The editor gutter shows the absolute number on the cursor line and relative numbers elsewhere.
@@ -211,6 +214,14 @@ A report is named by its file without `.toml`. Files in sub-folders of `reports/
 - Blocks with the same `row` stand side by side in the order of the file, and share its width in proportion to their `width`. Both are whole numbers and are 1 when missing. A row number that no block has takes no space.
 
 A block whose source, type or columns are wrong is reported and left out. Any other mistake is reported and ignored. A block whose snippet does not exist is reported and stays in its place. Saving a report rewrites only what changed: comments, unknown keys and blocks with a mistake stay in the file.
+
+In the interface, a report runs when it is opened, then on `r` and every `refresh`:
+
+- Its parameters are asked once, with the values of `[params]`, or else the defaults of the snippets. The answers are kept until it is closed, and sent as bound parameters.
+- The queries run one after another on the active connection, each in its own read-only transaction. One that fails shows its error in its block, and the others go on. The first 10,000 rows of each are read.
+- `Ctrl+c` cancels the query that runs and those that wait. What the blocks showed stays, and so does the time of the last refresh in the border.
+- A refresh does not run inside a transaction of the user: `r` says so, and an automatic one waits for the next time.
+- Another connection runs the report again. Without a connection, the report waits for one.
 
 There is no pie chart: `hbar-stacked` (one horizontal stacked bar with percentages) replaces it.
 
@@ -368,7 +379,7 @@ Rules that keep parallel work from colliding:
 - Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list.actions.ts` then work on it, and `openItem` receives the item to open.
   - A tree is a flat list in reading order, where each item has a depth. A search also looks in folded branches, and unfolds the one of the match.
   - `drawList` keeps the size of the view and its first row in the list. Only `drawList`, `drawEditor`, which keeps `editor.scroll`, `drawGrid` and `drawDetail` write to the state while drawing.
-  - `drawList` keeps the size of the view and its first row in the list. Only `drawList`, `drawEditor`, which keeps `editor.scroll`, `drawDialog`, which keeps the size of its body, and `drawGrid` write to the state while drawing.
+  - `drawList` keeps the size of the view and its first row in the list. Only `drawList`, `drawEditor`, which keeps `editor.scroll`, `drawDialog`, which keeps the size of its body, `drawGrid` and `drawDashboard`, which keeps its width and its first line, write to the state while drawing.
   - A row is drawn with the theme it receives, whose colours suit its background, the cursor included.
 - While a search is typed, `state.searching` takes every key. Whatever can be searched gives its own `TypedSearch` to `openSearch`, and the keys that edit the text are the same everywhere. `modeOf` gives the mode of the next key; `state.mode` is only that of the panels.
 - Commands typed after `:` are registered like actions: a feature exports them as a function of the app, in a `<name>.commands.ts` file of `src/ui/`. The help lists them.
@@ -399,6 +410,8 @@ Rules that keep parallel work from colliding:
   - `zc` hides a column, but not the last one shown. `zo` lists every column with its type: picking one goes to it, and shows it if it was hidden. `/` does not look in hidden columns. The border of the panel counts the hidden columns.
   - `Grid.column` is always an index in `Grid.columns`, hidden ones included. Move with `moveColumns` and `goToColumn`, which skip them.
   - The widths and the hidden columns are in `Grid.choices`, by the name of the columns. They belong to a buffer: what replaces the grid of a buffer, such as a new run of its statement, passes them to the next one.
+- `src/ui/report/` shows a report (`state.report.opened`). `openReport` opens one from any panel and `closeReport` closes it; `openObject` closes it too, since it changes what the hidden panels show.
+  - `hiddenPanels` of `src/ui/actions.ts` lists the panels that are not on the screen: the SQL panel while a report is open. `focusPanel` gives the focus to the results panel instead, which draws the dashboard.
 - `K` in the grid opens the whole value of the cell over the panels (`src/ui/detail/`, `state.detail`). JSON is indented, text is wrapped, and `bytea` is a hex dump.
   - The value stays as the server sent it, and `y` copies exactly that. JSON is laid out without being parsed, so numbers keep their digits and repeated keys stay.
   - Rows are laid out from the start and only as far as they are shown. The number of rows is therefore unknown until the end was reached, except for a short value or a `bytea`. `G` lays out all of it.

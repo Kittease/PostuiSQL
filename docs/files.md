@@ -141,6 +141,10 @@ Each `[[blocks]]` has:
 
 A parameter has the value of `[params]`, or else the default of the snippet.
 
+In the interface, `:report sales-dashboard` opens it in place of the SQL and Results panels, and `:report` alone lets you choose one. It asks for the values of the parameters, then runs the queries one after another. They can only read. `r` runs them again, `Enter` opens the query of a block in the SQL panel, and `Esc` closes the report.
+
+On the command line:
+
 ```sh
 postuisql reports run sales-dashboard --profile shop
 ```
