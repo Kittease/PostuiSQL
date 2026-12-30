@@ -1,10 +1,12 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { targets } from "../scripts/archive.ts"
+import { packageName } from "../scripts/npm-packages.ts"
 import { type Commit, parseTag, releaseNotes } from "../scripts/release-notes.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
@@ -214,19 +216,25 @@ describe("the release workflow", () => {
       .map((text) => [/^ {2}([\w-]+):$/m.exec(text)?.[1] ?? "", text]),
   )
   const publish = jobs.get("publish") ?? ""
+  const npm = jobs.get("npm") ?? ""
+
+  /** The jobs that a job waits for. */
+  function needsOf(job: string): string[] {
+    const [, needs = ""] = /^ {4}needs: \[(.*)\]$/m.exec(job) ?? []
+    return needs.split(", ").sort()
+  }
 
   test("starts on version tags only", () => {
     assert.match(workflow, /^on:\n {2}push:\n {4}tags: \["v\*"\]\n\n/m)
   })
 
-  test("publishes only when every other job succeeded", () => {
-    const [, needs = ""] = /^ {4}needs: \[(.*)\]$/m.exec(publish) ?? []
-    assert.deepEqual(
-      needs.split(", ").sort(),
-      [...jobs.keys()].filter((id) => id !== "publish").sort(),
-    )
+  test("publishes only when every other job succeeded, on npm last", () => {
+    const others = [...jobs.keys()].filter((id) => id !== "npm")
+    assert.deepEqual(needsOf(npm), others.sort())
+    assert.deepEqual(needsOf(publish), others.filter((id) => id !== "publish").sort())
     // A condition such as always() would run a job whose needs failed.
-    assert.doesNotMatch(workflow, /^\s+(- )?(if|continue-on-error):/m)
+    assert.doesNotMatch(workflow, /^ {4}if:|continue-on-error:/m)
+    assert.doesNotMatch(workflow.replace(npm, ""), /^\s+(- )?if:/m)
   })
 
   test("runs all the other workflows, which accept to be called", () => {
@@ -254,9 +262,13 @@ describe("the release workflow", () => {
     assert.match(jobs.get("prepare") ?? "", /fetch-depth: 0/)
   })
 
-  test("uses no secret but the token of the run, and pins every action to a commit", () => {
-    assert.doesNotMatch(workflow, /\bsecrets\b/)
-    const actions = [...workflow.matchAll(/^ {6}- uses: (.*)$/gm)].map(([, action]) => action ?? "")
+  test("uses no secret but the npm token, in one job, and pins every action to a commit", () => {
+    assert.doesNotMatch(workflow.replace(npm, ""), /\bsecrets\b/)
+    const secrets = [...npm.matchAll(/\bsecrets\b.*/g)].map(([secret]) => secret)
+    assert.deepEqual(secrets, ["secrets.NPM_TOKEN }}", "secrets.NPM_TOKEN }}"])
+    const actions = [...workflow.matchAll(/^ {6}(?:- | {2})uses: (.*)$/gm)].map(
+      ([, action]) => action ?? "",
+    )
     assert.ok(actions.length > 0)
     for (const action of actions) {
       assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d/)
@@ -267,6 +279,93 @@ describe("the release workflow", () => {
     assert.match(workflow, /^permissions:\n {2}contents: read\n\n/m)
     assert.deepEqual(workflow.match(/: write$/gm), [": write"])
     assert.match(publish, /permissions:\n {6}contents: write\n/)
-    assert.doesNotMatch(publish, /actions\/checkout/)
+    assert.doesNotMatch(publish + npm, /actions\/checkout/)
+  })
+
+  describe("on npm", () => {
+    // Bash is not always there on Windows, and this job runs on Linux.
+    const skip = process.platform === "win32"
+    const steps = npm.split(/^ {6}- /m).slice(1)
+
+    /** Runs the script of a step as GitHub does, with a stand-in for npm that notes its arguments. */
+    function runStep(name: string, env: Record<string, string>, published = "") {
+      const work = mkdtempSync(join(directory, "step-"))
+      const step = steps.find((each) => each.startsWith(`name: ${name}\n`)) ?? ""
+      const [, script = ""] = /^ {8}run: \|\n((?: {10}.*\n)+)/m.exec(step) ?? []
+      writeFileSync(join(work, "script.sh"), script.replace(/^ {10}/gm, ""))
+      writeFileSync(
+        join(work, "npm"),
+        `#!/bin/sh
+if [ "$1" = view ]; then [ "$2" != "${published}" ] || echo 1.2.3; else echo "$@" >> "$CALLS"; fi
+`,
+        { mode: 0o755 },
+      )
+      for (const target of targets) {
+        const packages = join(work, "packages", `npm-${target.name}`)
+        mkdirSync(packages, { recursive: true })
+        writeFileSync(join(packages, `postuisql-${env.VERSION}.tgz`), "")
+        writeFileSync(join(packages, `${packageName(target)}-${env.VERSION}.tgz`), "")
+      }
+      const paths = { GITHUB_OUTPUT: join(work, "output"), CALLS: join(work, "calls") }
+      for (const path of Object.values(paths)) {
+        writeFileSync(path, "")
+      }
+      const { status, stdout, stderr } = spawnSync(
+        "bash",
+        ["--noprofile", "--norc", "-e", "-o", "pipefail", "script.sh"],
+        {
+          cwd: work,
+          env: { ...process.env, ...paths, ...env, PATH: `${work}:${process.env.PATH}` },
+          encoding: "utf8",
+        },
+      )
+      assert.equal(status, 0, stderr)
+      const calls = readFileSync(paths.CALLS, "utf8").split("\n").slice(0, -1)
+      return { stdout, calls, output: readFileSync(paths.GITHUB_OUTPUT, "utf8") }
+    }
+
+    test("does nothing and says so without the token", { skip }, () => {
+      const without = runStep("Look for the npm token", { NPM_TOKEN: "" })
+      assert.equal(without.output, "found=false\n")
+      assert.match(without.stdout, /^::notice .*Add an NPM_TOKEN secret/)
+      const found = runStep("Look for the npm token", { NPM_TOKEN: "secret" })
+      assert.deepEqual(found, { output: "found=true\n", stdout: "", calls: [] })
+
+      const [look, ...others] = steps
+      assert.match(look ?? "", /^name: Look for the npm token\n {8}id: token\n/)
+      assert.ok(others.length > 0)
+      for (const step of others) {
+        assert.match(step, /^( {8})?if: steps\.token\.outputs\.found == 'true'$/m)
+      }
+    })
+
+    const publishStep = "Publish the packages"
+    const files = targets.map((target) => `npm-${target.name}/${packageName(target)}`).sort()
+
+    test("publishes the package of each system, then postuisql", { skip }, () => {
+      const { calls } = runStep(publishStep, { VERSION: "1.2.3", PRERELEASE: "false" })
+      assert.deepEqual(
+        calls,
+        [...files, "npm-linux-x64/postuisql"].map(
+          (file) => `publish ./packages/${file}-1.2.3.tgz --access public --tag latest`,
+        ),
+      )
+    })
+
+    test("does not make a pre-release the version that npm installs", { skip }, () => {
+      const { calls } = runStep(publishStep, { VERSION: "1.2.3-rc.1", PRERELEASE: "true" })
+      assert.equal(calls.length, targets.length + 1)
+      for (const call of calls) {
+        assert.match(call, /-1\.2\.3-rc\.1\.tgz --access public --tag next$/)
+      }
+    })
+
+    test("skips what an earlier run has published", { skip }, () => {
+      const env = { VERSION: "1.2.3", PRERELEASE: "false" }
+      const { calls, stdout } = runStep(publishStep, env, "postuisql-linux-x64@1.2.3")
+      assert.equal(stdout, "postuisql-linux-x64@1.2.3 is already published.\n")
+      assert.equal(calls.length, targets.length)
+      assert.doesNotMatch(calls.join("\n"), /postuisql-linux-x64-/)
+    })
   })
 })

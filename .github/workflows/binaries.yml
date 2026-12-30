@@ -63,10 +63,17 @@ jobs:
         run: npm version "$VERSION" --no-git-tag-version --allow-same-version
         env:
           VERSION: ${{ inputs.version }}
-      # Extracts the archive and runs the binary. The summary of the run gives the sizes.
+      # Extracts the archive, installs the npm packages and runs the binary of each. The summary of
+      # the run gives the sizes.
       - run: npm run package ${{ matrix.target }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: archive-${{ matrix.target }}
           path: dist/release/*
+          if-no-files-found: error
+      # Every target makes the same postuisql package, and its own package with the binary.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-${{ matrix.target }}
+          path: dist/npm/*.tgz
           if-no-files-found: error

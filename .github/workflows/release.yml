@@ -82,3 +82,52 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+
+  # Does nothing when the repository has no NPM_TOKEN secret. It runs no code from the repository
+  # either, since it holds the token.
+  npm:
+    name: Publish on npm
+    needs: [prepare, ci, binaries, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Look for the npm token
+        id: token
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Not published on npm::Add an NPM_TOKEN secret to the repository to publish the npm packages."
+          fi
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - if: steps.token.outputs.found == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: npm-*
+          path: packages
+      - if: steps.token.outputs.found == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # The package of each system goes first, since postuisql asks for them. A version cannot be
+      # published twice, so a second run skips what the first one published.
+      - name: Publish the packages
+        if: steps.token.outputs.found == 'true'
+        run: |
+          tag=latest
+          if [ "$PRERELEASE" = true ]; then tag=next; fi
+          for file in packages/*/postuisql-[a-z]*.tgz packages/npm-linux-x64/postuisql-[0-9]*.tgz; do
+            package="$(basename "$file" "-$VERSION.tgz")@$VERSION"
+            if [ -n "$(npm view "$package" version 2> /dev/null)" ]; then
+              echo "$package is already published."
+            else
+              npm publish "./$file" --access public --tag "$tag"
+            fi
+          done
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
