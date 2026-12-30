@@ -1,0 +1,178 @@
+exports[`the samples of every type of the seed > at 160x50 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ○ shop-local              repo ││ 1                                                                                                                          │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ No tables yet                  ││                                                                                                                            │
+│                                │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│                                │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                ││   ◻ id pk  label     a_smallint              a_bigint     a_real  a_double                     a_numeric  a_boolean  a_te… │
+│                                ││   ◻     1  typical           42                  9000        1.5      2.25                     1234.5600  ✓ true     hello │
+│                                ││   ◻     2  null            NULL                  NULL       NULL      NULL                          NULL  NULL       NULL  │
+│                                ││   ◻     3  empty              0                     0          0         0                             0  ✗ false    ''    │
+│                                ││   ◻     4  largest        32767   9223372036854775807   Infinity  Infinity  123456789012345678901234567…  ✓ true     long… │
+│                                ││   ◻     5  smallest      -32768  -9223372036854775808  -Infinity       NaN                           NaN  ✗ false    tab\\… │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────── row 1 of 5 · id ─╯
+  NORMAL  not connected
+ [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`the samples of every type of the seed > at 160x50 2`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ○ shop-local              repo ││ 1                                                                                                                          │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ No tables yet                  ││                                                                                                                            │
+│                                │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│                                │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                ││   ◻ a_domain              some_integers    some_texts                    some_enums           a_char  a_category           │
+│                                ││   ◻ ada@example.com       {1,2,3}          {one,two}                     {paid,shipped}       au      audio                │
+│                                ││   ◻ NULL                  NULL             NULL                          NULL                 ca      cables               │
+│                                ││   ◻ a@b                   {}               {}                            {}                   de      desk                 │
+│                                ││   ◻ largest@example.com   {{1,2},{3,4}}    {NULL,"NULL","","a b","c,d"…  {NULL}               in      input                │
+│                                ││   ◻ smallest@example.com  [0:1]={-1,NULL}  {"line\\nbreak","{}"," "}      {pending,cancelled}  au      audio                │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────── row 1 of 5 · a_category ─╯
+  NORMAL  not connected
+ [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`the samples of every type of the seed > at 80x24 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
+│ ○ shop-local      repo ││ 1                                                  │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Chart  Explain ───────────────────────╮
+│                        ││   ◻ id pk  label     a_smallint           a_bigint │
+│                        ││   ◻     1  typical           42               9000 │
+│                        ││   ◻     2  null            NULL               NULL │
+╰────────────────────────╯│   ◻     3  empty              0                  0 │
+╭─ 2 Schema ─────────────╮│   ◻     4  largest        32767  9223372036854775… │
+│ No tables yet          ││   ◻     5  smallest      -32768  -922337203685477… │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰────────────────────────────────── row 1 of 5 · id ─╯
+  NORMAL  not connected
+ [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`the samples of every type of the seed > at 80x24 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
+│ ○ shop-local      repo ││ 1                                                  │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Chart  Explain ───────────────────────╮
+│                        ││   ◻ some_enums           a_char  a_category        │
+│                        ││   ◻ {paid,shipped}       au      audio             │
+│                        ││   ◻ NULL                 ca      cables            │
+╰────────────────────────╯│   ◻ {}                   de      desk              │
+╭─ 2 Schema ─────────────╮│   ◻ {NULL}               in      input             │
+│ No tables yet          ││   ◻ {pending,cancelled}  au      audio             │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰────────────────────────── row 1 of 5 · a_category ─╯
+  NORMAL  not connected
+ [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`the samples of every type of the seed > in one grid 1`] = `
+╭─ 6  Results  Chart  Explain ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│   ◻ id pk  label     a_smallint              a_bigint     a_real  a_double                     a_numeric  a_boolean  a_text                        a_varchar             a_bytea                   a_date         a_time           a_timestamp                 a_timestamptz                 an_interval                   a_uuid                        a_json                   a_jsonb                       an_inet         an_int_range  an_enum    a_domain              some_integers    some_texts                    some_enums           a_char  a_category                                                                    │
+│   ◻     1  typical           42                  9000        1.5      2.25                     1234.5600  ✓ true     hello                         short                 \\xdeadbeef 4 B            2026-02-28     13:45:30.123456  2026-02-28 13:45:30.123456  2026-02-28 13:45:30.1234…+00  1 year 2 mons 3 days 04:05:…  a0eebc99-9c0b-4ef8-bb6d-6bb…  {"b":1,"a":[true,null]}  {"a":[true,null],"b":1}       192.168.0.1/24  [1,10)        paid       ada@example.com       {1,2,3}          {one,two}                     {paid,shipped}       au      audio                                                                         │
+│   ◻     2  null            NULL                  NULL       NULL      NULL                          NULL  NULL       NULL                          NULL                  NULL                      NULL           NULL             NULL                        NULL                          NULL                          NULL                          NULL                     NULL                          NULL            NULL          NULL       NULL                  NULL             NULL                          NULL                 ca      cables                                                                        │
+│   ◻     3  empty              0                     0          0         0                             0  ✗ false    ''                            ''                    \\x 0 B                    1970-01-01     00:00:00         1970-01-01 00:00:00         1970-01-01 00:00:00+00        00:00:00                      00000000-0000-0000-0000-000…  {}                       []                            0.0.0.0         empty         pending    a@b                   {}               {}                            {}                   de      desk                                                                          │
+│   ◻     4  largest        32767   9223372036854775807   Infinity  Infinity  123456789012345678901234567…  ✓ true     long text long text long te…  xxxxxxxxxxxxxxxxxxxx  \\x00ff00ff00ff00ff… 4 kB  infinity       24:00:00         infinity                    infinity                      178000000 years               ffffffff-ffff-ffff-ffff-fff…  {"n":9007199254740993}   {"n":9007199254740993,"deep…  ffff::ffff      (,)           cancelled  largest@example.com   {{1,2},{3,4}}    {NULL,"NULL","","a b","c,d"…  {NULL}               in      input                                                                         │
+│   ◻     5  smallest      -32768  -9223372036854775808  -Infinity       NaN                           NaN  ✗ false    tab\\there\\nnew line\\r\\n🎉 f…  \\N                    \\x00 1 B                  4713-01-01 BC  00:00:00.000001  -infinity                   -infinity                     -1 years -2 days +03:04:05    00000000-0000-0000-0000-000…  null                     "text"                        ::              (,0)          pending    smallest@example.com  [0:1]={-1,NULL}  {"line\\nbreak","{}"," "}      {pending,cancelled}  au      audio                                                                         │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── row 1 of 5 · id ─╯
+  NORMAL  not connected
+ [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;

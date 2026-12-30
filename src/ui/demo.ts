@@ -5,15 +5,13 @@ import {
   quoteIdentifier,
   type RelationRef,
 } from "../core/index.ts"
+import { createTypeRegistry } from "../pg/types/index.ts"
 import { focusPanel, openObject } from "./actions.ts"
-import type { GridColumn } from "./grid/columns.ts"
+import { columnOf } from "./grid/columns.ts"
 import { Grid } from "./grid/grid.ts"
 import type { App } from "./panel.ts"
 
 const sample: RelationRef = { schema: "public", name: "orders" }
-
-/** The OIDs of the numeric types of the sample, whose values are aligned on the right. */
-const numbers: readonly number[] = [20, 23, 1700]
 
 /** Connects to the first profile and shows the rows of a table. */
 export async function openSample(app: App): Promise<void> {
@@ -35,12 +33,11 @@ export async function openSample(app: App): Promise<void> {
     .flatMap((key) => key.columns)
   const sql = `SELECT * FROM ${quoteIdentifier(schema)}.${quoteIdentifier(name)};`
   const source = await services.data.open(connection, sql)
-  const columns = source.fields.map(
-    (field): GridColumn => ({
-      name: field.name,
-      align: numbers.includes(field.typeOid) ? "right" : "left",
-      key: primary.includes(field.name) ? "pk" : foreign.includes(field.name) ? "fk" : null,
-      sort: null,
+  const types = createTypeRegistry(connection.types)
+  const columns = source.fields.map((field) =>
+    columnOf(field.name, types.codec(field.typeOid).kind, {
+      primary: primary.includes(field.name),
+      foreign: foreign.includes(field.name),
     }),
   )
   state.profile = profile

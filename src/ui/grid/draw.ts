@@ -3,6 +3,7 @@ import { type Color, paint, truncate, widthOf } from "tui"
 import { type Area, put } from "../draw.ts"
 import type { RowMark } from "../queue/projection.ts"
 import type { Theme } from "../theme.ts"
+import { type CellLook, fitCell } from "./cells.ts"
 import { type GridColumn, keyMarker, type PlacedColumn, sortMarker } from "./columns.ts"
 import type { Grid, RowGutter } from "./grid.ts"
 
@@ -13,7 +14,9 @@ const gutterColumns = 4
 const boxColumn = 2
 
 /** Stands for a value that is not loaded yet. */
-const placeholder = "…"
+function placeholder(theme: Theme): CellLook {
+  return { text: "…", tail: "", color: theme.faint, italic: false }
+}
 
 /** Marks differ by their sign too, never by their colour alone. */
 function markOf(mark: RowMark, theme: Theme): { sign: string; color: Color } {
@@ -79,19 +82,21 @@ export function drawGrid(area: Area, grid: Grid, focused: boolean): void {
     }
     for (const { place, column, cells } of view.columns) {
       const x = gutterColumns + place.x
-      const look = cells[position] ?? null
-      const text = truncate(look?.text ?? placeholder, place.width)
-      const start = column.align === "right" ? x + place.width - widthOf(text) : x
-      const color = look?.color ?? theme.faint
-      const italic = look?.italic ?? false
-      if (!current || place.index !== grid.column) {
-        put(area, start, line, text, { fg: color, bg, italic })
-        continue
-      }
-      const under = focused ? theme.cursor : theme.selection
       const { width } = place
-      paint(frame, { x: rect.x + x, y: rect.y + line, columns: width, rows: 1 }, { bg: under })
-      put(area, start, line, text, { fg: focused ? theme.onCursor : color, bg: under, italic })
+      const { color, italic, text, tail } = fitCell(cells[position] ?? placeholder(theme), width)
+      const start = column.align === "right" ? x + width - widthOf(text + tail) : x
+      const onCell = current && place.index === grid.column
+      const under = !onCell ? bg : focused ? theme.cursor : theme.selection
+      if (onCell) {
+        paint(frame, { x: rect.x + x, y: rect.y + line, columns: width, rows: 1 }, { bg: under })
+      }
+      const bright = onCell && focused
+      const end = put(area, start, line, text, {
+        fg: bright ? theme.onCursor : color,
+        bg: under,
+        italic,
+      })
+      put(area, end, line, tail, { fg: bright ? theme.onCursor : theme.muted, bg: under })
     }
   }
   if (grid.rowCount === 0) {

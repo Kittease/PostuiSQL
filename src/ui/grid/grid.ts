@@ -1,10 +1,9 @@
 // The state of a grid: its columns, the rows in memory, the cell under the cursor, and what is in
 // view. It knows nothing of where the rows come from, besides the `DataSource` it reads.
-import { widthOf } from "tui"
-import type { DataSource, Row } from "../../core/index.ts"
+import { type DataSource, defaultSettings, type Row } from "../../core/index.ts"
 import type { RowMark } from "../queue/projection.ts"
 import type { Theme } from "../theme.ts"
-import { type CellLook, type CellRenderer, plainCell } from "./cells.ts"
+import { type CellLook, type CellRenderer, cellRenderer, cellWidth } from "./cells.ts"
 import {
   fitColumns,
   type GridColumn,
@@ -31,7 +30,7 @@ export interface GridOptions {
   readonly windowSize: number
   /** Runs the requests to the source: pass `App.run`. */
   readonly run: RunEffect
-  /** Draws the values. Without it, they are the text the server sent. */
+  /** Draws the values. Without it, by the kind of their column, with the default text for NULL. */
   readonly cell?: CellRenderer
   /** Tells what to show in the gutter. Without it, no row is marked or selected. */
   readonly gutter?: (index: number, row: Row) => RowGutter
@@ -89,7 +88,7 @@ export class Grid {
   constructor(options: GridOptions) {
     this.columns = options.columns
     this.rows = new LoadedRows(options.source, options.run, options.windowSize)
-    this.cell = options.cell ?? plainCell
+    this.cell = options.cell ?? cellRenderer(defaultSettings.ui.nullText)
     this.gutter = options.gutter ?? null
     this.widths = options.columns.map((column) => Math.min(headerWidth(column), maxColumnWidth))
   }
@@ -227,7 +226,7 @@ export class Grid {
       const look = row === undefined ? null : this.cell(row[index] ?? null, column, theme)
       cells.push(look)
       if (look !== null && width < maxColumnWidth) {
-        width = Math.max(width, Math.min(widthOf(look.text), maxColumnWidth))
+        width = Math.max(width, Math.min(cellWidth(look), maxColumnWidth))
       }
     }
     this.widths[index] = width

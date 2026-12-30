@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { columnGap, fitColumns, type GridColumn, headerWidth } from "./columns.ts"
+import { columnGap, columnOf, fitColumns, headerWidth } from "./columns.ts"
 
 /** Fits columns of these widths, and tells which ones were measured. */
 function fit(widths: readonly number[], left: number, cursor: number, room: number) {
@@ -68,6 +68,15 @@ describe("fitColumns", () => {
 })
 
 test("the header has room for the markers", () => {
-  const column: GridColumn = { name: "漢字", align: "left", key: "fk", sort: "descending" }
-  assert.equal(headerWidth(column), 4 + 3 + 2)
+  const column = columnOf("漢字", "text", { primary: false, foreign: true })
+  assert.equal(headerWidth(column), 4 + 3)
+  assert.equal(headerWidth({ ...column, sort: "descending" }), 4 + 3 + 2)
+})
+
+test("numbers are on the right, and a primary key can point to another table", () => {
+  const { align, key, reference } = columnOf("id", "number", { primary: true, foreign: true })
+  assert.deepEqual([align, key, reference], ["right", "pk", true])
+  for (const kind of ["text", "boolean", "timestamp", "array", "unknown"] as const) {
+    assert.equal(columnOf("a", kind, { primary: false, foreign: false }).align, "left", kind)
+  }
 })

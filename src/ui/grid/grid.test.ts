@@ -6,13 +6,15 @@ import { fileURLToPath } from "node:url"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { focusPanel, toggleZoom } from "../actions.ts"
 import { darkTheme, themes } from "../theme.ts"
-import { type CellRenderer, plainCell } from "./cells.ts"
-import type { GridColumn } from "./columns.ts"
+import { type CellRenderer, cellRenderer } from "./cells.ts"
+import { columnOf, type GridColumn } from "./columns.ts"
 import { fitRows, Grid, type GridOptions } from "./grid.ts"
 import { plainColumns, SyntheticSource, valueAt } from "./testing.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/grid/grid.test.ts
 const asText = { serializers: [(value: string) => value] }
+
+const drawCell = cellRenderer("NULL")
 
 const sizes = [
   [80, 24],
@@ -71,7 +73,7 @@ for (const [columns, rows] of sizes) {
       let calls = 0
       const cell: CellRenderer = (value, column, theme) => {
         calls++
-        return plainCell(value, column, theme)
+        return drawCell(value, column, theme)
       }
       const source = new SyntheticSource(1_000_000, 60)
       const { ui, go } = openGrid(source, { columns, rows }, { cell })
@@ -285,10 +287,10 @@ test("a failure is in the status line, and the next move tries again", async () 
 
 describe("the header", () => {
   const columns: GridColumn[] = [
-    { name: "id", align: "right", key: "pk", sort: null },
-    { name: "customer", align: "left", key: "fk", sort: "ascending" },
-    { name: "a_name_that_is_far_too_long_for_a_column", align: "left", key: "fk", sort: null },
-    { name: "at", align: "left", key: null, sort: "descending" },
+    columnOf("id", "number", { primary: true, foreign: false }),
+    { ...columnOf("customer", "text", { primary: false, foreign: true }), sort: "ascending" },
+    columnOf("a_name_that_is_far_too_long_for_a_column", "text", { primary: false, foreign: true }),
+    { ...columnOf("at", "text", { primary: false, foreign: false }), sort: "descending" },
   ]
 
   test("stays in place, with the keys and the order of the rows", async () => {
@@ -320,7 +322,7 @@ test("columns are as wide as what is in view, up to a limit, and do not shrink",
   const widths: Record<number, string> = { 0: "short", 20: "a longer value", 40: "x".repeat(100) }
   const cell: CellRenderer = (value, column, theme) => {
     const row = Number(/^r(\d+)/.exec(value ?? "")?.[1])
-    return plainCell(column.name === "c0" ? (widths[row] ?? "") : value, column, theme)
+    return drawCell(column.name === "c0" ? (widths[row] ?? "") : value, column, theme)
   }
   const { ui, go } = openGrid(new SyntheticSource(200, 2), {}, { cell })
   await ui.settle()
@@ -378,12 +380,12 @@ test("NULL, control characters, wide characters and long text keep the columns a
   const values = [null, "a\nb\tc", "漢字", "e\u0301te", "x".repeat(1_000_000)]
   const cell: CellRenderer = (value, column, theme) => {
     const row = Number(/^r(\d+)/.exec(value ?? "")?.[1])
-    return plainCell(column.name === "c0" ? (values[row] ?? null) : value, column, theme)
+    return drawCell(column.name === "c0" ? (values[row] ?? null) : value, column, theme)
   }
   const { ui } = openGrid(new SyntheticSource(5, 2), {}, { cell })
   await ui.settle()
   assert.match(ui.screen(), /◻ NULL /)
-  assert.match(ui.screen(), /◻ a b c /)
+  assert.match(ui.screen(), /◻ a\\nb\\tc /)
   const columns = [0, 1, 2, 3, 4].map((row) => ui.terminal.find(valueAt(row, 1))?.x)
   assert.equal(new Set(columns).size, 1)
 })
@@ -425,7 +427,7 @@ test("the grid imports nothing about SQL, connections or services", () => {
   const root = fileURLToPath(new URL(".", import.meta.url))
   const files = globSync("*.ts", { cwd: root }).filter((file) => !/test(ing)?\.ts$/.test(file))
   assert.ok(files.length >= 6)
-  const allowed = ["DataSource", "Row", "Value"]
+  const allowed = ["DataSource", "Row", "Value", "defaultSettings", "visible"]
   for (const file of files) {
     const source = readFileSync(resolve(root, file), "utf8")
     for (const [, names = "", target = ""] of source.matchAll(
@@ -436,8 +438,10 @@ test("the grid imports nothing about SQL, connections or services", () => {
         continue
       }
       const path = relative(resolve(root, "../.."), resolve(root, dirname(file), target))
-      const [folder = ""] = path.split(sep)
-      assert.ok(folder === "ui" || folder === "core", `${file} imports ${target}`)
+      const [folder = "", inner] = path.split(sep)
+      // The kinds of values are the only thing it knows of PostgreSQL.
+      const kinds = folder === "pg" && inner === "types" && names.trim() === "ValueKind"
+      assert.ok(folder === "ui" || folder === "core" || kinds, `${file} imports ${target}`)
       if (folder === "core") {
         for (const name of names.split(",").map((one) => one.replace("type ", "").trim())) {
           assert.ok(allowed.includes(name), `${file} imports ${name}`)

@@ -11,7 +11,7 @@ import type {
   RowWindow,
   Value,
 } from "../../core/index.ts"
-import type { GridColumn } from "./columns.ts"
+import { columnOf, type GridColumn } from "./columns.ts"
 
 /** The value of a cell of a `SyntheticSource`, which tells where it is. */
 export function valueAt(row: number, column: number): string {
@@ -37,9 +37,16 @@ export class SyntheticSource extends Gate implements DataSource {
   counts = 0
   closed = false
   rowCount: number
+  private readonly content: (row: number, column: number) => Value
 
-  constructor(rowCount: number, columnCount: number) {
+  /** `content` gives the value of each cell. Without it, a value tells its place. */
+  constructor(
+    rowCount: number,
+    columnCount: number,
+    content: (row: number, column: number) => Value = valueAt,
+  ) {
     super()
+    this.content = content
     this.rowCount = rowCount
     this.fields = Array.from({ length: columnCount }, (_, index) => computedField(`c${index}`))
   }
@@ -52,7 +59,7 @@ export class SyntheticSource extends Gate implements DataSource {
     const rows = Array.from(
       { length },
       (_, index): Row =>
-        this.fields.map((_field, column): Value => valueAt(offset + index, column)),
+        this.fields.map((_field, column): Value => this.content(offset + index, column)),
     )
     return { offset, rows }
   }
@@ -72,7 +79,7 @@ export class SyntheticSource extends Gate implements DataSource {
   }
 }
 
-/** Plain columns for the fields of a source. */
+/** Columns of text for the fields of a source. */
 export function plainColumns(source: DataSource): GridColumn[] {
-  return source.fields.map(({ name }) => ({ name, align: "left", key: null, sort: null }))
+  return source.fields.map(({ name }) => columnOf(name, "text", { primary: false, foreign: false }))
 }
