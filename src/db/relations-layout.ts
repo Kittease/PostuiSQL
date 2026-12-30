@@ -1,6 +1,6 @@
 // Places the tables of a `RelationGraph` as boxes in columns, and the lines between them.
 import { widthOf } from "tui"
-import type { ForeignKey, RelationRef } from "../core/index.ts"
+import { type ForeignKey, type RelationRef, relationRef } from "../core/index.ts"
 import {
   type RelationGraph,
   type RelationNode,
@@ -118,7 +118,7 @@ export function layoutRelations(
     return {
       boxes: [],
       edges: [],
-      hiddenRelations: graph.nodes.map((node) => refOf(node)),
+      hiddenRelations: graph.nodes.map((node) => relationRef(node.relation)),
       hiddenForeignKeys: [],
     }
   }
@@ -133,25 +133,21 @@ export function layoutRelations(
       continue
     }
     const boxes = placeBoxes(shown, levels, widths ?? { boxes: [area.columns], gaps: [0, 0] }, area)
-    const kept = new Set(shown.nodes.map((node) => relationKey(node.relation)))
-    const hidden = graph.nodes.filter((node) => !kept.has(relationKey(node.relation)))
+    const kept = new Set(shown.nodes.map((node) => relationKey(relationRef(node.relation))))
+    const hidden = graph.nodes.filter((node) => !kept.has(relationKey(relationRef(node.relation))))
     return {
       boxes,
       ...drawEdges(shown, boxes, area),
-      hiddenRelations: hidden.map((node) => refOf(node)),
+      hiddenRelations: hidden.map((node) => relationRef(node.relation)),
     }
   }
-}
-
-function refOf({ relation }: RelationNode): RelationRef {
-  return { schema: relation.schema, name: relation.name }
 }
 
 /** The names of the foreign key columns of each table, by its key. */
 function foreignColumnsOf(graph: RelationGraph): Map<string, Set<string>> {
   const names = new Map<string, Set<string>>()
   for (const node of graph.nodes) {
-    names.set(relationKey(node.relation), new Set())
+    names.set(relationKey(relationRef(node.relation)), new Set())
   }
   for (const { from, columns } of graph.foreignKeys) {
     for (const column of columns) {
@@ -169,7 +165,7 @@ function levelsOf(
 ): Level[] {
   const linked = new Map<string, Set<string>>()
   for (const node of graph.nodes) {
-    linked.set(relationKey(node.relation), new Set())
+    linked.set(relationKey(relationRef(node.relation)), new Set())
   }
   for (const { from, columns, to, referencedColumns } of graph.foreignKeys) {
     for (const column of columns) {
@@ -182,7 +178,7 @@ function levelsOf(
   const schema = graph.nodes[0]?.relation.schema
   const drafts = graph.nodes.map((node): Draft => {
     const { relation } = node
-    const key = relationKey(relation)
+    const key = relationKey(relationRef(relation))
     const primary = new Set(relation.primaryKey?.columns ?? [])
     return {
       node,
@@ -337,7 +333,7 @@ interface Link {
 function linksOf(graph: RelationGraph): Link[] {
   const levels = new Map<string, number>()
   for (const { relation, level } of graph.nodes) {
-    levels.set(relationKey(relation), level)
+    levels.set(relationKey(relationRef(relation)), level)
   }
   const levelOf = (ref: RelationRef) => levels.get(relationKey(ref)) ?? 0
   const endOf = (ref: RelationRef, columns: readonly string[]) =>
@@ -480,7 +476,7 @@ function placeBoxes(
     }
     for (const { draft, rows, listed, y } of items) {
       placed.set(draft.key, {
-        relation: refOf(draft.node),
+        relation: relationRef(draft.node.relation),
         title: draft.title,
         level: draft.node.level,
         distance: draft.node.distance,
@@ -493,7 +489,9 @@ function placeBoxes(
       })
     }
   }
-  const boxes = graph.nodes.map((node) => placed.get(relationKey(node.relation)) as RelationBox)
+  const boxes = graph.nodes.map(
+    (node) => placed.get(relationKey(relationRef(node.relation))) as RelationBox,
+  )
   const top = Math.min(...boxes.map((box) => box.y))
   return boxes.map((box) => ({ ...box, y: box.y - top }))
 }

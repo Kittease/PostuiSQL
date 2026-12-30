@@ -1,5 +1,11 @@
 // The tables around a table, following foreign keys in both directions.
-import type { CatalogSnapshot, ForeignKey, Relation, RelationRef } from "../core/index.ts"
+import {
+  type CatalogSnapshot,
+  type ForeignKey,
+  type Relation,
+  type RelationRef,
+  relationRef,
+} from "../core/index.ts"
 import { quoteIdentifier } from "../core/quote.ts"
 
 /** A table of a `RelationGraph`. */
@@ -39,7 +45,7 @@ export function relationGraph(
 ): RelationGraph | null {
   const relations = new Map<string, Relation>()
   for (const relation of snapshot.relations) {
-    relations.set(relationKey(relation), relation)
+    relations.set(relationKey(relationRef(relation)), relation)
   }
   const centerRelation = relations.get(relationKey(center))
   if (centerRelation === undefined) {
@@ -69,7 +75,7 @@ export function relationGraph(
     if (distance >= depth) {
       break
     }
-    const key = relationKey(relation)
+    const key = relationKey(relationRef(relation))
     const references = outgoing.get(key) ?? []
     for (const { to } of inColumnOrder(relation, references, (item) => item.columns)) {
       add(to, level - 1, distance + 1)
@@ -100,7 +106,7 @@ export function withoutRelations(
     append(neighbours, ends[0], ends[1])
     append(neighbours, ends[1], ends[0])
   }
-  const reached = graph.nodes.slice(0, 1).map((node) => relationKey(node.relation))
+  const reached = graph.nodes.slice(0, 1).map((node) => relationKey(relationRef(node.relation)))
   const kept = new Set(reached)
   for (let index = 0; index < reached.length; index++) {
     for (const key of neighbours.get(reached[index] as string) ?? []) {
@@ -111,7 +117,7 @@ export function withoutRelations(
     }
   }
   return {
-    nodes: graph.nodes.filter((node) => kept.has(relationKey(node.relation))),
+    nodes: graph.nodes.filter((node) => kept.has(relationKey(relationRef(node.relation)))),
     foreignKeys: graph.foreignKeys.filter(
       ({ from, to }) => kept.has(relationKey(from)) && kept.has(relationKey(to)),
     ),
