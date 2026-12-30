@@ -180,7 +180,7 @@ async function explainNoRow(
     changes,
     "conflict",
     first.column,
-    `${row} changed since it was read (${names}). Nothing was written. Refresh it, then make this change again.`,
+    `${row} changed since it was read (${names}). Nothing was written. Drop this change, refresh the rows, then make it again.`,
   )
 }
 

@@ -205,7 +205,7 @@ test("a row changed by another connection aborts everything and is named", async
           "conflict",
           "size",
           "size",
-          "The row of public.notes with id 2 changed since it was read (size). Nothing was written. Refresh it, then make this change again.",
+          "The row of public.notes with id 2 changed since it was read (size). Nothing was written. Drop this change, refresh the rows, then make it again.",
         ],
       )
       assert.equal(stale.error, null)
