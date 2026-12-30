@@ -71,7 +71,8 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Search in a list or in the loaded rows | text · `Enter` stay on the match · `Esc` or `Ctrl+c` go back and forget the search · `Ctrl+w` / `Ctrl+u` erase a word / everything |
 | Grid | `h j k l` with counts · `gg` `G` `0` `$` · `Ctrl+d/u/f/b` · `Space` select · `V` visual rows · `Ctrl+a` select every loaded row, or none · `i` or `Enter` edit · `o` new row · `dd` delete · `y` `yy` copy · `p` paste rows as inserts · `u` / `Ctrl+r` undo / redo the queue · `s` sort · `f` filter by value · `F` filter builder · `X` clear filters · `/` find in loaded rows, `n` `N` next and previous match, `Esc` clear the highlights, then an error, the selection, or another message · `gd` follow foreign key · `gr` referencing rows · `Ctrl+o` / `Ctrl+i` jump back / forward · `K` cell detail · `<` `>` column width, `z=` reset them · `zc` `zo` hide / show columns · `R` re-run |
 | Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
-| Editor, insert | text · `Ctrl+n/p` and `Tab` for autocomplete · `Ctrl+Space` force it · `Esc` |
+| Editor, insert | text · `Ctrl+Space` suggest names at the cursor · `Esc` normal mode |
+| Suggestions in the editor | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` or `Enter` accept · `Esc` close, and stay in insert mode |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
 | Profiles | `Enter` connect · `x` disconnect |
@@ -356,6 +357,11 @@ Rules that keep parallel work from colliding:
 - While a search is typed, `state.searching` is its list and takes every key. `modeOf` gives the mode of the next key; `state.mode` is only that of the panels.
 - A component that edits text with modes of its own, such as the SQL editor, is the `input` of its panel and takes each key before the keymap. It gives back the keys it does not use, count included, and the keymap takes them in order. Its commands are registered as actions like any other, and it reads the keys in force from the keymap.
 - The SQL panel shows `state.editor`. `openObject` replaces it: with `SELECT * FROM schema.table;` for a table, or with the text it is given. The title ends with `[+]` while the text differs from what was opened or saved. All editors share one register. The editor goes back to normal mode when its panel loses the focus.
+- The suggestions of the SQL editor (`src/ui/editor/completion.ts`, `state.completion`) come from `complete` of `src/sql`. The panel gives them each key first, in the context `component:completion`, and the editor gets all the others.
+  - The list opens after a character of a name or a dot, and after a space where a relation is expected. It closes when the word is complete, so that `Enter` breaks the line. `Ctrl+Space` opens it anywhere, also on a complete word.
+  - It is below the line of the cursor, or above it when there is no room, and never over it. A letter tells the kind: `T` relation or alias, `C` column, `S` schema, `F` function, `K` keyword.
+  - What is accepted belongs to the undo step of the insertion.
+  - The names are those of the catalog of the connection. It is read when the first suggestion is needed, without blocking the editor, and the list is completed when it arrives. The catalog service is asked again each time the list opens, so a `refresh` is followed. Without a connection, keywords and functions are suggested.
 - A results tab can have a `footer`, written in the border of the panel, and a `component`, as a panel does.
 - The grid (`src/ui/grid/`) knows a `DataSource` and nothing of SQL or connections. `Grid` holds the cursor and the rows in memory, `drawGrid` draws it, and its keys are in the context `component:grid`.
   - It asks for the rows in view when it is drawn, since a resize is only seen there, then for a page around them. It cancels what was scrolled past, and keeps about 10,000 rows.
