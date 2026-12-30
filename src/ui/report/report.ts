@@ -218,7 +218,7 @@ async function showReport(app: App, report: Report, files: SavedFiles): Promise<
   state.report.opened = opened
   focusPanel(state, "results")
   refreshReport(app, opened)
-  const problems = problemsOf(app, files, report, used)
+  const problems = problemsOf(app, files, { scope: report.scope, name: report.name }, used)
   if (problems.length > 0) {
     const shown = problems.slice(0, shownProblems).map(({ message }) => visible(message))
     const left = problems.length - shown.length
