@@ -82,6 +82,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
 | Relations | `h j k l` go to the table on that side, with counts · `Enter` put it in the centre · `gd` open it · `]d` / `[d` raise / lower the depth · `[[` `]]` results tabs, since `[` and `]` start other keys here |
 | Chart tab | `c` choose the type and the columns of the chart |
+| Explain | the keys of lists · `Enter` all of the node · `y` copy the plan as JSON |
 | Profiles | `Enter` connect · `x` disconnect · `n` new · `e` edit · `y` duplicate · `dd` delete · in the form, `Ctrl+t` test the connection. While the list has a search, `n` goes to the next match: `/` then `Esc` forgets the search |
 | Schema | `Enter` open the table · `R` read the schemas and tables again · `.` show or hide the system schemas · the other keys of lists |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
@@ -105,6 +106,13 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 - A statement is recorded with the names of its parameters, as `:since`, and never with their values. An error that quotes one of the values is recorded without its message.
 - The history of each profile keeps its last 1,000 statements, and one million characters. The size is checked now and then, so a file can be a little longer. A statement of more than 100,000 characters is not recorded.
 - A statement that seems to hold a password, as `ALTER ROLE ada PASSWORD '...'` does, is not recorded. A password that nothing names, as in `VALUES ('...')`, cannot be recognised.
+`:explain` shows the plan of the statement under the cursor, or of the one that is selected, in the Explain tab. It works from any panel and leaves the focus where it is. As when a statement runs, it refuses while a report hides the SQL panel.
+
+- `:explain analyze` runs the statement to measure it, always inside a transaction that is rolled back, or back to a savepoint when the user has a transaction open. It therefore asks nothing, even for a `DELETE` without `WHERE`. What PostgreSQL never rolls back, such as the values taken from a sequence, stays.
+- The values of the `:name` parameters are asked for as when the statement runs, and the plan is the one for these values.
+- On a read-only profile, a statement that writes is not measured. Without `analyze` it can be planned, as nothing runs.
+- Each node has a bar: its own time, then the time of those below it. Without `analyze`, it is the cost. `*` marks the node with the most time of its own, and `!` those whose rows the planner missed by more than a factor of 10. The border says it in words for the node under the cursor.
+- The total is the time of the top node. The details of that node also have the times of planning and execution, triggers included.
 
 `gg=G` and `:format` format the whole text. `=` with a motion or a selection formats those lines, and `==` the whole statement under the cursor, or the statements of several lines with a count. The cursor goes to the first formatted line, and one `u` undoes it all. The editor gutter shows the absolute number on the cursor line and relative numbers elsewhere.
 
@@ -368,6 +376,7 @@ Contracts that every module relies on (`src/core/index.ts`):
 - `showRows` in `src/ui/run/rows.ts` makes the grid of a result. The rows are drawn before the catalog is read: the keys of the columns, the key that the selection knows the rows by and `state.sources` come after, and never when the grid was closed meanwhile.
 - The history (`src/ui/history/`) is written by `recordStatement` through `Services.files`, for its owner only. The name of a file has a hash of the scope, the repository and the name of the profile, so two repositories never share one. A failure to write is told once and never stops a run.
   - `StatementResult.id` tells two runs apart. What keeps something about a result compares it, never the objects.
+- `readPlan` of `src/db/explain-run.ts` asks for a plan and undoes what measuring it did. Outside of a transaction of the user it goes through `Connection.transaction`, so that no other request of the interface gets into the transaction that is rolled back. `state.explain` keeps the last plan until the connection changes.
 - `src/db/catalog.ts` reads a snapshot of the whole catalog in one request and keeps it for the connection until `refresh`; indexes, checks and triggers are read for one relation when it is looked at. The snapshot includes the system schemas, for completion: what lists relations hides them with `withoutSystemSchemas` unless the user asks. A generated column has no `defaultValue`.
 - `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. Commands receive theirs in `CommandContext.services`, find a profile and connect with `src/cli/profile.ts`, find a snippet or a report with `src/cli/saved.ts`, and run SQL with `src/cli/query.ts`.
 - The real `ConnectionService` connects where the target says. `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` add to it, and `PGSSLROOTCERT` when it names no authorities.
@@ -423,7 +432,7 @@ Rules that keep parallel work from colliding:
   - It is below the line of the cursor, or above it when there is no room, and never over it. A letter tells the kind: `T` relation or alias, `C` column, `S` schema, `F` function, `K` keyword.
   - What is accepted belongs to the undo step of the insertion.
   - The names are those of the catalog of the connection. It is read when the first suggestion is needed, without blocking the editor, and the list is completed when it arrives. The catalog service is asked again each time the list opens, so a `refresh` is followed. Without a connection, keywords and functions are suggested.
-- A results tab can have a `footer`, written in the border of the panel, and a `component`, as a panel does.
+- A results tab can have a `footer`, written in the border of the panel, a `component`, or a `list` with its `openItem`, as a panel does.
 - The grid (`src/ui/grid/`) knows a `DataSource` and nothing of SQL or connections. `Grid` holds the cursor and the rows in memory, `drawGrid` draws it, and its keys are in the context `component:grid`.
   - It asks for the rows in view when it is drawn, since a resize is only seen there, then for a page around them. It cancels what was scrolled past, and keeps about 10,000 rows.
   - The end of the rows is unknown until a window that is not full is read. `G` counts the rows first, and moving meanwhile gives the count up.
