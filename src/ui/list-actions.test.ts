@@ -100,5 +100,5 @@ test("a panel without a list ignores the keys of lists", () => {
   ui.press("g", "6", "/", "j", "n")
   assert.equal(ui.app.state.mode, "normal")
   assert.equal(ui.app.state.searching, null)
-  assert.equal(ui.app.state.notification, null)
+  assert.deepEqual(ui.app.state.notifications, [])
 })

@@ -106,11 +106,29 @@ export function setTheme(state: AppState, name: ThemeName): void {
   state.theme = themes[name]
 }
 
-/** Shows a message in the status line, in place of the previous one. */
+/**
+ * Shows a message in the status line, after those already waiting. An error goes before the other
+ * messages, and stays until the user dismisses it; the others stay a few seconds. A message that
+ * would come just after the same one is not repeated.
+ */
 export function notify(
   state: AppState,
   message: string,
   level: Notification["level"] = "info",
 ): void {
-  state.notification = { message, level }
+  const errors = state.notifications.filter((other) => other.level === "error")
+  const others = state.notifications.filter((other) => other.level !== "error")
+  const last = (level === "error" ? errors : others).at(-1)
+  if (last !== undefined && last.message === message && last.level === level) {
+    return
+  }
+  state.notified++
+  const added: Notification = { id: state.notified, message, level }
+  state.notifications =
+    level === "error" ? [...errors, added, ...others] : [...errors, ...others, added]
+}
+
+/** Removes the message shown: the next one takes its place. */
+export function dismissNotification(state: AppState): void {
+  state.notifications = state.notifications.slice(1)
 }

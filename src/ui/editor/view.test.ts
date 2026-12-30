@@ -446,8 +446,8 @@ test("a clipboard that fails is reported", async () => {
   ui.press("y", "y")
   await new Promise((done) => setImmediate(done))
   ui.terminal.settle()
-  assert.equal(ui.app.state.notification?.level, "error")
-  assert.match(ui.app.state.notification?.message ?? "", /pbcopy was not found\.$/)
+  assert.equal(ui.app.state.notifications.at(0)?.level, "error")
+  assert.match(ui.app.state.notifications.at(0)?.message ?? "", /pbcopy was not found\.$/)
 })
 
 test("opening a table writes the statement that reads it", () => {

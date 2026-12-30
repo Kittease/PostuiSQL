@@ -32,6 +32,8 @@ export interface UiTest {
   press: (...shortcuts: string[]) => void
   /** Changes the state as an action would, and draws. */
   update: (change: (state: AppState) => void) => void
+  /** Lets time pass, and draws. What starts to count when it is drawn needs a second call. */
+  advance: (ms: number) => void
   /**
    * Waits for the effects that are running, and for those that drawing starts, such as the rows
    * around the ones in view. Never resolves while a fake is paused.
@@ -89,6 +91,10 @@ export function openUiTest(options: UiTestOptions = {}): UiTest {
     update: (change) => {
       change(app.state)
       app.redraw()
+      terminal.settle()
+    },
+    advance: (ms) => {
+      services.clock.advance(ms)
       terminal.settle()
     },
     settle: async () => {

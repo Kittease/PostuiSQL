@@ -26,6 +26,8 @@ export type OpenObject =
 
 /** A message on the right of the status line. */
 export interface Notification {
+  /** Tells two messages with the same text apart. */
+  readonly id: number
   /** A plain sentence that says what happened and what to do. */
   readonly message: string
   readonly level: "info" | "success" | "warning" | "error"
@@ -69,7 +71,10 @@ export interface AppState {
   editor: EditorState
   /** The rows of the Results tab, or null when nothing was run. */
   grid: Grid | null
-  notification: Notification | null
+  /** The messages not dismissed yet, in order. The status line shows the first one. */
+  notifications: readonly Notification[]
+  /** How many messages there have been, to number the next one. */
+  notified: number
   help: HelpState | null
   /** The list whose search is being typed. It takes every key. */
   searching: ListState | null
@@ -94,7 +99,8 @@ export function createState(theme: ThemeName, editorOptions: VimOptions = {}): A
     open: null,
     editor: createEditor("", editorOptions),
     grid: null,
-    notification: null,
+    notifications: [],
+    notified: 0,
     help: null,
     searching: null,
     profiles: { status: "loading", items: [], list: createList() },

@@ -29,5 +29,5 @@ test("without profiles, the demo opens nothing", async () => {
   ui.app.run(() => openSample(ui.app))
   await ui.settle()
   assert.equal(ui.app.state.grid, null)
-  assert.equal(ui.app.state.notification, null)
+  assert.deepEqual(ui.app.state.notifications, [])
 })

@@ -443,13 +443,14 @@ describe("searching", () => {
     assert.equal(ui.current(), "orders")
     ui.type("x")
     ui.press("enter")
+    const shown = () => ui.state.notifications.map(({ message, level }) => ({ message, level }))
     const notification = { message: 'Nothing in this list matches "ordx".', level: "warning" }
-    assert.deepEqual(ui.state.notification, notification)
+    assert.deepEqual(shown(), [notification])
     assert.equal(ui.current(), "users")
     for (const keys of ["n", "N"]) {
-      ui.state.notification = null
+      ui.state.notifications = []
       ui.press(keys)
-      assert.deepEqual(ui.state.notification, notification, keys)
+      assert.deepEqual(shown(), [notification], keys)
       assert.equal(ui.current(), "users")
     }
   })
@@ -457,7 +458,7 @@ describe("searching", () => {
   test("n without a search says so", () => {
     const ui = openList(tree)
     ui.press("n")
-    assert.match(ui.state.notification?.message ?? "", /^There is no search to repeat/)
+    assert.match(ui.state.notifications.at(0)?.message ?? "", /^There is no search to repeat/)
   })
 
   test("a match in a folded branch unfolds what hides it, and only that", () => {

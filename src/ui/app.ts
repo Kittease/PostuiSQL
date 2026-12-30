@@ -19,6 +19,7 @@ import { typedText } from "./keymap/keys.ts"
 import { applyKeyOverrides } from "./keymap/remap.ts"
 import { drawPanelFrame, drawTooSmall, layoutOf } from "./layout.ts"
 import { typeSearch } from "./list-actions.ts"
+import { createNotificationTimer } from "./notifications.ts"
 import type { ActionSet, App, PanelArea, PanelInput } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 import { type AppState, createState } from "./state.ts"
@@ -140,6 +141,7 @@ export function createApp(
   let screen: Rect = { x: 0, y: 0, columns: 0, rows: 0 }
   const running = new Set<Promise<void>>()
   let host: Host | null = null
+  const notifications = createNotificationTimer(state, services.clock, () => host?.redraw())
 
   async function perform(effect: () => Promise<void>): Promise<void> {
     try {
@@ -191,6 +193,7 @@ export function createApp(
     view: (frame) => {
       screen = frame.rect
       drawApp(frame, app)
+      notifications.follow()
     },
     keys: (key) => {
       const pending = pendingKeys(app)
@@ -215,6 +218,7 @@ export function createApp(
     },
     detach: () => {
       host = null
+      notifications.stop()
     },
     busy: () => running.size > 0,
     idle: async () => {

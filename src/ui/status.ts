@@ -17,20 +17,31 @@ function colorOfMode(mode: Mode, theme: Theme): Color {
   return mode === "insert" ? theme.success : mode === "command" ? theme.warning : theme.focus
 }
 
-/** Writes the notification on the right and returns the columns left for the rest. */
-function drawNotification(area: Area, notification: Notification, from: number, wanted: number) {
+/**
+ * Writes the notification on the right, with how many wait behind it, and returns the columns left
+ * for the rest.
+ */
+function drawNotification(
+  area: Area,
+  notification: Notification,
+  waiting: number,
+  from: number,
+  wanted: number,
+): number {
   const { theme, rect } = area
   // When both do not fit, each side gets at least half of the line: an error must stay readable.
   const room = Math.max(rect.columns - from - wanted - 2, (rect.columns - from) >> 1)
-  const message = truncate(notification.message, room)
-  const column = rect.columns - widthOf(message)
-  put(area, column, 0, message, { fg: colorOf(notification.level, theme) })
+  const more = waiting === 0 ? "" : ` +${waiting}`
+  const message = truncate(notification.message, room - widthOf(more))
+  const column = rect.columns - widthOf(message + more)
+  const end = put(area, column, 0, message, { fg: colorOf(notification.level, theme) })
+  put(area, end, 0, more, { fg: theme.muted })
   return column - 2
 }
 
 /**
- * Draws the status line: the mode, the profile, what is open, the keys typed so far, and the last
- * notification.
+ * Draws the status line: the mode, the profile, what is open, the keys typed so far, and the
+ * first notification.
  */
 export function drawStatus(area: Area, state: AppState, pending: string): void {
   const { theme, rect } = area
@@ -44,10 +55,11 @@ export function drawStatus(area: Area, state: AppState, pending: string): void {
   const badge = state.profile?.readOnly === true ? " READ-ONLY " : ""
   const pendingWidth = pending === "" ? 0 : 2 + widthOf(pending)
   const wanted = widthOf(profile + open) + (badge === "" ? 0 : 2 + widthOf(badge)) + pendingWidth
+  const [notification, ...waiting] = state.notifications
   const right =
-    state.notification === null
+    notification === undefined
       ? rect.columns
-      : drawNotification(area, state.notification, from, wanted)
+      : drawNotification(area, notification, waiting.length, from, wanted)
 
   const end = right - pendingWidth
   if (pending !== "") {

@@ -231,7 +231,7 @@ describe("effects", () => {
     await ui.settle()
     ui.app.run(() => Promise.reject(cancelledError()))
     await ui.settle()
-    assert.equal(ui.app.state.notification, null)
+    assert.deepEqual(ui.app.state.notifications, [])
   })
 
   test("without profiles, the panel says so", async () => {

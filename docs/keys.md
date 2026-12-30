@@ -49,6 +49,7 @@ Context: `global`
 | `g6` | `panel.results` | go to Results |
 | `+` | `panel.zoom` | zoom the panel, or put the others back |
 | `q` | `app.quit` | quit |
+| `escape` | `notification.dismiss` | dismiss the message of the status line |
 | `?` | `app.help` | show the keys |
 
 ## List
