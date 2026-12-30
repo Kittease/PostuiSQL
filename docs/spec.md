@@ -294,6 +294,9 @@ Rules that keep parallel work from colliding:
   - It asks for the rows in view when it is drawn, since a resize is only seen there, then for a page around them. It cancels what was scrolled past, and keeps about 10,000 rows.
   - The end of the rows is unknown until a window that is not full is read. `G` counts the rows first, and moving meanwhile gives the count up.
   - Columns are as wide as the widest content seen, up to 28, and do not shrink while scrolling.
+  - A `GridColumn` has the `kind` of its codec: `columnOf` makes one, and `cells.ts` draws its values. Drawing reads only the start of a long value, so its length costs nothing.
+  - NULL is `ui.null_text`, muted and in italics, and empty text is a muted `''`. Control characters, and those that change the direction of the text, are escapes such as `\n`. JSON is written without the spaces between its parts.
+  - What must stay in view when a cell is cut is its `tail`: the size of a `bytea`, the time zone of a timestamp, and the ` →` of a value that points to another table.
 - Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.
 - Components draw with theme tokens, never literal colours. `src/ui/theme.ts` is the only module that names colours, and a test enforces it.
 - There are three built-in themes: `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
