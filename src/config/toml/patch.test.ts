@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { parseToml, type TomlTable, type TomlValue } from "./parse.ts"
+import { parseToml, TomlList, type TomlTable, type TomlValue } from "./parse.ts"
 import { patchToml, renameTomlKey } from "./patch.ts"
 
 const parse = (text: string) => parseToml(text, "config.toml")
+const list = (...items: TomlValue[]) => new TomlList(items)
 
 /** Reads a text, lets `change` modify the values, and returns the text patched with them. */
 function edit(text: string, change: (values: never) => void): string {
@@ -50,21 +51,21 @@ describe("changing a value", () => {
   })
 
   test("returns the same text when nothing changes, whatever the order of the keys", () => {
-    const { profiles: list, ui } = parse(profiles) as unknown as Profiles
-    assert.equal(patchToml(profiles, { ui, profiles: list }, "config.toml"), profiles)
+    const { profiles: names, ui } = parse(profiles) as unknown as Profiles
+    assert.equal(patchToml(profiles, { ui, profiles: names }, "config.toml"), profiles)
   })
 
   test("keeps the comments of a list when one item changes", () => {
     const patched = edit(profiles, (v: Profiles) => {
-      v.profiles.replica = { ...v.profiles.replica, schemas: ["sales", "audit"] }
+      v.profiles.replica = { ...v.profiles.replica, schemas: list("sales", "audit") }
     })
     assert.equal(patched, profiles.replace('"public"', '"sales"'))
   })
 
   test("a list that grows stays on several lines", () => {
-    const patched = edit("a = [\n  1,\n]\nb = [1]\n", (v: Record<string, number[]>) => {
-      v.a?.push(2)
-      v.b?.push(2)
+    const patched = edit("a = [\n  1,\n]\nb = [1]\n", (v: TomlTable) => {
+      v.a = list(1, 2)
+      v.b = list(1, 2)
     })
     assert.equal(patched, "a = [\n  1,\n  2,\n]\nb = [1, 2]\n")
   })
@@ -184,19 +185,25 @@ y = ["n"] # axis
 [[blocks]]
 title = "c"
 `
-  type Report = { blocks: TomlTable[] }
+  /** Changes the blocks of the report above. */
+  const editBlocks = (change: (blocks: TomlValue[]) => void) =>
+    edit(report, (v: { blocks: TomlList }) => {
+      const blocks = [...v.blocks.items]
+      change(blocks)
+      v.blocks = new TomlList(blocks)
+    })
   const second = report.slice(report.indexOf("# Second"), report.indexOf("# Third"))
 
   test("changing one keeps the others", () => {
-    const patched = edit(report, (v: Report) => {
-      v.blocks[1] = { ...v.blocks[1], title: "B" }
+    const patched = editBlocks((blocks) => {
+      blocks[1] = { title: "B", y: list("n") }
     })
     assert.equal(patched, report.replace('"b"', '"B"'))
   })
 
   test("removing one in the middle keeps the comments of the others with them", () => {
-    const patched = edit(report, (v: Report) => {
-      v.blocks.splice(1, 1)
+    const patched = editBlocks((blocks) => {
+      blocks.splice(1, 1)
     })
     assert.equal(patched, report.replace(second, ""))
   })
@@ -205,8 +212,8 @@ title = "c"
     const block = { title: "new", width: 2 }
     const text = '[[blocks]]\ntitle = "new"\nwidth = 2\n'
     const added = (index: number) =>
-      edit(report, (v: Report) => {
-        v.blocks.splice(index, 0, block)
+      editBlocks((blocks) => {
+        blocks.splice(index, 0, block)
       })
     assert.equal(added(3), `${report}\n${text}`)
     assert.equal(added(1), report.replace("# Second", `${text}\n# Second`))
@@ -218,8 +225,8 @@ test("a new file is written from nothing", () => {
   const values: TomlTable = {
     title: "Sales",
     empty: {},
-    profiles: { shop: { port: 5432, ratio: 0.5, tags: ["a"], options: { "a b": true } } },
-    blocks: [{ y: ["n"] }, { sub: { z: 1 } }],
+    profiles: { shop: { port: 5432, ratio: 0.5, tags: list("a"), options: { "a b": true } } },
+    blocks: list({ y: list("n") }, { sub: { z: 1 } }),
   }
   const text = patchToml("", values, "report.toml")
   assert.deepEqual(parse(text), values)
@@ -310,9 +317,9 @@ describe("any change", () => {
       case 3:
         return [1.5, 1e21, 2 ** 60, Number.NaN, Number.POSITIVE_INFINITY][random(5)] ?? 0
       case 4:
-        return Array.from({ length: random(3) }, () => value(random, depth - 1))
+        return list(...Array.from({ length: random(3) }, () => value(random, depth - 1)))
       case 5:
-        return Array.from({ length: random(4) }, () => table(random, depth - 1))
+        return list(...Array.from({ length: random(4) }, () => table(random, depth - 1)))
       default:
         return table(random, depth - 1)
     }
@@ -331,12 +338,12 @@ describe("any change", () => {
     if (random(12) === 0) {
       return value(random, 2)
     }
-    if (Array.isArray(current)) {
-      const items = current.flatMap((item) => (random(6) === 0 ? [] : [mutate(random, item)]))
+    if (current instanceof TomlList) {
+      const items = current.items.flatMap((item) => (random(6) === 0 ? [] : [mutate(random, item)]))
       if (random(4) === 0) {
         items.splice(random(items.length + 1), 0, value(random, 2))
       }
-      return items
+      return list(...items)
     }
     if (typeof current !== "object") {
       return current

@@ -16,6 +16,7 @@ import {
   type Span,
   type TableArrayNode,
   type TableNode,
+  TomlList,
   type TomlTable,
   type TomlValue,
   withoutMark,
@@ -100,8 +101,9 @@ function childOf(node: Node | InlineNode | undefined, key: string): Node | Inlin
 
 /** Tells whether two values are the same, whatever the order of the keys. */
 function isSame(a: TomlValue | undefined, b: TomlValue | undefined): boolean {
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, index) => isSame(item, b[index]))
+  if (a instanceof TomlList && b instanceof TomlList) {
+    const others = b.items
+    return a.items.length === others.length && a.items.every((item, at) => isSame(item, others[at]))
   }
   if (isTable(a) && isTable(b)) {
     const keys = Object.keys(a)
@@ -170,7 +172,7 @@ class Patch {
       } else if (child.kind === "table" && isTable(value)) {
         this.table(child, value)
       } else if (child.kind === "table-array" && isTableList(value)) {
-        this.tableArray(child, value)
+        this.tableArray(child, value.items)
       } else {
         this.remove(child)
         added[key] = value
@@ -193,7 +195,7 @@ class Patch {
       if (node.origin !== "dotted" && isTable(value)) {
         this.insert("section", end, formatSection(path, value, this.lineEnd))
       } else if (node.origin !== "dotted" && isTableList(value)) {
-        for (const item of value) {
+        for (const item of value.items) {
           this.insertItem(end, path, item)
         }
       } else {
@@ -226,7 +228,7 @@ class Patch {
   }
 
   /** Makes `[[header]]` tables hold the values of `next`, matching the ones that did not change. */
-  private tableArray(node: TableArrayNode, next: TomlValue[]): void {
+  private tableArray(node: TableArrayNode, next: readonly TomlValue[]): void {
     const { items } = node
     const shortest = Math.min(items.length, next.length)
     const matches = (index: number, nextIndex: number) => {
@@ -280,10 +282,12 @@ class Patch {
     }
     const { start, end } = node.span
     const isTall =
-      Array.isArray(next) && next.length > 0 && this.text.slice(start, end).includes("\n")
+      next instanceof TomlList &&
+      next.items.length > 0 &&
+      this.text.slice(start, end).includes("\n")
     const text =
       isTall && isPair
-        ? this.tallList(next)
+        ? this.tallList(next.items)
         : isPair
           ? formatValue(next, this.lineEnd)
           : formatInline(next)
@@ -293,8 +297,12 @@ class Patch {
 
   /** Changes the values inside a list or an inline table. Returns false when it is not possible. */
   private inlineChildren(node: InlineNode, next: TomlValue): boolean {
-    if (node.kind === "array" && Array.isArray(next) && node.items.length === next.length) {
-      return node.items.every((item, index) => this.inline(item, next[index] ?? ""))
+    if (node.kind === "array" && next instanceof TomlList) {
+      const items = next.items
+      return (
+        node.items.length === items.length &&
+        node.items.every((item, index) => this.inline(item, items[index] ?? ""))
+      )
     }
     if (node.kind === "inline-table" && isTable(next)) {
       const keys = Object.keys(next)
@@ -310,7 +318,7 @@ class Patch {
   }
 
   /** Writes a list with one item per line, as it was before. */
-  private tallList(items: TomlValue[]): string {
+  private tallList(items: readonly TomlValue[]): string {
     const lines = items.map((item) => `  ${formatInline(item)},`)
     return ["[", ...lines, "]"].join(this.lineEnd)
   }

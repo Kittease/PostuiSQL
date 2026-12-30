@@ -1,8 +1,9 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { parseToml, TomlError } from "./parse.ts"
+import { parseToml, TomlError, TomlList, type TomlValue } from "./parse.ts"
 
 const parse = (text: string) => parseToml(text, "config.toml")
+const list = (...items: TomlValue[]) => new TomlList(items)
 
 describe("values", () => {
   const cases: [string, unknown][] = [
@@ -28,11 +29,11 @@ describe("values", () => {
     ["nan", Number.NaN],
     ["true", true],
     ["false", false],
-    ["[]", []],
-    ['[1, "a", [true]]', [1, "a", [true]]],
-    ["[ # first\n  1,\n\n  2, # last\n]", [1, 2]],
+    ["[]", list()],
+    ['[1, "a", [true]]', list(1, "a", list(true))],
+    ["[ # first\n  1,\n\n  2, # last\n]", list(1, 2)],
     ["{}", {}],
-    ["{ a = 1, b.c = 'x', b.d = [2] }", { a: 1, b: { c: "x", d: [2] } }],
+    ["{ a = 1, b.c = 'x', b.d = [2] }", { a: 1, b: { c: "x", d: list(2) } }],
   ]
   for (const [text, expected] of cases) {
     test(JSON.stringify(text), () => {
@@ -65,7 +66,7 @@ default = "shop-local"
   test("arrays of tables, with sub-tables that belong to the last one", () => {
     const text = '[[blocks]]\ntitle = "a"\n[blocks.size]\nw = 1\n[[blocks]]\n[[blocks.y]]\nn = 1\n'
     assert.deepEqual(parse(text), {
-      blocks: [{ title: "a", size: { w: 1 } }, { y: [{ n: 1 }] }],
+      blocks: list({ title: "a", size: { w: 1 } }, { y: list({ n: 1 }) }),
     })
   })
 

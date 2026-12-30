@@ -9,7 +9,7 @@ import { createReportStore, reportRows } from "../../src/config/reports.ts"
 import { loadSettings } from "../../src/config/settings.ts"
 import { parseSnippetHeader, patchSnippetHeader } from "../../src/config/snippet-header.ts"
 import { createSnippetStore, parseSnippet, snippetTree } from "../../src/config/snippets.ts"
-import { parseToml, TomlError } from "../../src/config/toml/parse.ts"
+import { parseToml, TomlError, TomlList } from "../../src/config/toml/parse.ts"
 import { patchToml, renameTomlKey } from "../../src/config/toml/patch.ts"
 import type { Report, ReportBlock, Scope } from "../../src/core/index.ts"
 
@@ -48,9 +48,12 @@ const patched = patchToml(
   text,
   {
     ...values,
-    numbers: [1000, 255, 3, 0.5],
-    profiles: { shop: { port: 6543, tags: ["a", "b"] }, new: { sql: 'SELECT 1\n"x"', on: true } },
-    blocks: [{ size: { w: 1, h: { min: 3 } } }, { title: "\u0001😀" }],
+    numbers: new TomlList([1000, 255, 3, 0.5]),
+    profiles: {
+      shop: { port: 6543, tags: new TomlList(["a", "b"]) },
+      new: { sql: 'SELECT 1\n"x"', on: true },
+    },
+    blocks: new TomlList([{ size: { w: 1, h: { min: 3 } } }, { title: "\u0001😀" }]),
   },
   "profiles.toml",
 )

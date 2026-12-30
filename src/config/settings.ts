@@ -12,7 +12,7 @@ import {
 } from "../core/index.ts"
 import type { ConfigLocations } from "./paths.ts"
 import { formatKey, isTable } from "./toml/format.ts"
-import { parseToml, TomlError, type TomlTable, type TomlValue } from "./toml/parse.ts"
+import { parseToml, TomlError, TomlList, type TomlTable, type TomlValue } from "./toml/parse.ts"
 
 /** The name of the settings file in each configuration directory. */
 export const settingsFileName = "config.toml"
@@ -282,7 +282,7 @@ class Reader {
 
 /** Reads one sequence or a list of them. Returns undefined when it is neither. */
 function keySequences(value: TomlValue): string[] | undefined {
-  const items = Array.isArray(value) ? value : [value]
+  const items = value instanceof TomlList ? value.items : [value]
   const sequences: string[] = []
   for (const item of items) {
     if (!isFilled(item)) {

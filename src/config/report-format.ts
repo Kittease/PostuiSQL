@@ -16,7 +16,7 @@ import type {
 import { isInside } from "./scoped-files.ts"
 import { chartTypes, isDecimals, missingSetting } from "./snippet-header.ts"
 import { formatInline, formatKey, isTable } from "./toml/format.ts"
-import { parseToml, type TomlTable, type TomlValue } from "./toml/parse.ts"
+import { parseToml, TomlList, type TomlTable, type TomlValue } from "./toml/parse.ts"
 import { patchToml } from "./toml/patch.ts"
 
 /** Something wrong in a report. */
@@ -129,11 +129,11 @@ export function patchReport(text: string, next: Report, file: string): string {
     setOrDelete(values, "params", patchParams(written.params ?? {}, current.params, next.params))
   }
   if (!sameBlocks(current.blocks, next.blocks)) {
-    if (written.blocks !== undefined && !Array.isArray(written.blocks)) {
+    if (written.blocks !== undefined && !(written.blocks instanceof TomlList)) {
       throw new Error(`${file}: each block must start with [[blocks]]. Correct it before you save.`)
     }
     const items = patchBlocks(blocks, next.blocks)
-    setOrDelete(values, "blocks", items.length === 0 ? undefined : items)
+    setOrDelete(values, "blocks", items.length === 0 ? undefined : new TomlList(items))
   }
   return patchToml(text, values, file)
 }
@@ -192,13 +192,13 @@ function readReport(scope: Scope, name: string, table: TomlTable): FileReport {
     ignore(["params"], "must be a section that starts with [params].")
   }
 
-  const items = table.blocks
+  const list = table.blocks
   const blocks: FileBlock[] = []
-  if (Array.isArray(items)) {
-    for (const [index, written] of items.entries()) {
+  if (list instanceof TomlList) {
+    for (const [index, written] of list.items.entries()) {
       blocks.push({ written, block: readBlock(written, index, mistakes) })
     }
-  } else if (items !== undefined) {
+  } else if (list !== undefined) {
     ignore(["blocks"], "must be a list: start each block with [[blocks]].")
   }
 
@@ -329,7 +329,8 @@ function readChart(
   const x = column("x")
   const series = column("series")
   const y: string[] = []
-  const columns = Array.isArray(table.y) ? table.y : table.y === undefined ? [] : [table.y]
+  const { y: given } = table
+  const columns = given instanceof TomlList ? given.items : given === undefined ? [] : [given]
   for (const value of columns) {
     if (isColumn(value)) {
       y.push(value)
@@ -392,7 +393,7 @@ function formatReport(report: Report): TomlTable {
     table.params = patchParams({}, [], report.params) ?? {}
   }
   if (report.blocks.length > 0) {
-    table.blocks = report.blocks.map((block): TomlValue => formatBlock(block))
+    table.blocks = new TomlList(report.blocks.map((block): TomlValue => formatBlock(block)))
   }
   return table
 }
@@ -412,7 +413,7 @@ function formatBlock({ title, source, chart, row, width }: ReportBlock): TomlTab
     table.x = chart.x
   }
   if (chart.y.length > 0) {
-    table.y = chart.y.map((column): TomlValue => column)
+    table.y = new TomlList(chart.y.map((column): TomlValue => column))
   }
   if (chart.series !== null) {
     table.series = chart.series

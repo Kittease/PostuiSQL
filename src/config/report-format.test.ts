@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import type { Report, ReportBlock } from "../core/index.ts"
 import { parseReport, patchReport } from "./report-format.ts"
-import { parseToml, TomlError } from "./toml/parse.ts"
+import { parseToml, TomlError, TomlList } from "./toml/parse.ts"
 
 const ref = { scope: "repo", name: "sales" } as const
 const file = "sales.toml"
@@ -359,8 +359,8 @@ width = 1
     const written = (blocks: readonly ReportBlock[]) => {
       const table = parseToml(patch({ ...value, blocks }, text), file)
       assert.equal(table.owner, "ada")
-      return Array.isArray(table.blocks)
-        ? table.blocks.map((item) =>
+      return table.blocks instanceof TomlList
+        ? table.blocks.items.map((item) =>
             typeof item === "object" && "title" in item ? item.title : "",
           )
         : []

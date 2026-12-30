@@ -2,7 +2,22 @@
 // value and leave the rest of a hand-written file alone. Dates are the only part left out.
 
 /** A value of a TOML file. */
-export type TomlValue = string | number | boolean | TomlValue[] | TomlTable
+export type TomlValue = string | number | boolean | TomlList | TomlTable
+
+/**
+ * A list of a TOML file.
+ *
+ * It is a class, and not `TomlValue[]`, because scriptc 0.6.0 never stops following a union that
+ * holds an array of itself: on Windows it then crashes with a stack overflow, without a message
+ * (https://github.com/vercel-labs/scriptc/issues/5611). It does not look inside classes.
+ */
+export class TomlList {
+  readonly items: readonly TomlValue[]
+
+  constructor(items: readonly TomlValue[]) {
+    this.items = items
+  }
+}
 
 /** A table of a TOML file, or a whole file. */
 export interface TomlTable {
@@ -140,9 +155,9 @@ export function nodeValue(node: Node | InlineNode): TomlValue {
     case "pair":
       return nodeValue(node.value)
     case "array":
-      return node.items.map((item) => nodeValue(item))
+      return new TomlList(node.items.map((item) => nodeValue(item)))
     case "table-array":
-      return node.items.map((item) => nodeValue(item))
+      return new TomlList(node.items.map((item) => nodeValue(item)))
     case "table":
       return tableValue(node)
     case "inline-table":
