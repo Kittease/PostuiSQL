@@ -55,6 +55,14 @@ export interface RequestOptions {
   readonly timeoutMs?: number
 }
 
+/** What a new session can be opened with, besides where it goes. */
+export interface SessionOptions extends RequestOptions {
+  /** What the server calls the program, in its list of sessions for example. */
+  readonly applicationName?: string | undefined
+  /** Command-line options for the server session, such as `-c search_path=sales`. */
+  readonly serverOptions?: string | undefined
+}
+
 /** Options of `openPortal`. */
 export interface PortalOptions extends RequestOptions {
   /**

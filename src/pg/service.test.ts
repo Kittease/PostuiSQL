@@ -24,7 +24,8 @@ function target(port: number, changes: Partial<ConnectionTarget> = {}): Connecti
   }
 }
 
-test("the target says where to connect, and the environment only adds to it", async () => {
+/** Starts a server that hangs up. `sent` gives what it received for a start-up parameter. */
+async function listenOnce() {
   let startup = ""
   const port = await listen((socket) => {
     socket.on("data", (chunk) => {
@@ -32,6 +33,15 @@ test("the target says where to connect, and the environment only adds to it", as
       socket.destroy()
     })
   })
+  const sent = (name: string) => {
+    const parameters = startup.split("\0")
+    return parameters[parameters.findIndex((p) => p.endsWith(name)) + 1]
+  }
+  return { port, sent }
+}
+
+test("the target says where to connect, and the environment only adds to it", async () => {
+  const { port, sent } = await listenOnce()
   const service = createConnectionService(
     system({
       PGHOST: "elsewhere.invalid",
@@ -44,13 +54,22 @@ test("the target says where to connect, and the environment only adds to it", as
     }),
   )
   await assert.rejects(service.connect(target(port), null), ConnectionError)
-  const parameters = startup.split("\0")
-  const sent = (name: string) => parameters[parameters.findIndex((p) => p.endsWith(name)) + 1]
   assert.equal(sent("user"), "ada")
   assert.equal(sent("database"), "shop")
   assert.equal(sent("application_name"), "nightly")
   assert.equal(sent("options"), "-c search_path=sales")
   assert.equal(sent("default_transaction_read_only"), "on")
+})
+
+test("the options of the call win over the environment", async () => {
+  const { port, sent } = await listenOnce()
+  const service = createConnectionService(
+    system({ PGAPPNAME: "nightly", PGOPTIONS: "-c search_path=sales" }),
+  )
+  const options = { applicationName: "from-url", serverOptions: "-c geqo=off" }
+  await assert.rejects(service.connect(target(port), null, options), ConnectionError)
+  assert.equal(sent("application_name"), "from-url")
+  assert.equal(sent("options"), "-c geqo=off")
 })
 
 test("PGCONNECT_TIMEOUT limits the wait, unless the caller does", async () => {

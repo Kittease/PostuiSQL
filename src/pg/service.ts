@@ -7,15 +7,28 @@ import { openConnection } from "./reconnect.ts"
  * Creates the service that connects to real servers.
  *
  * The target decides where to connect and as whom. `PGSSLROOTCERT` applies when the target names
- * no authorities, and `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` always do. A variable that
- * cannot be used rejects the connection with a sentence that names it.
+ * no authorities, and `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` when the options of the call
+ * do not say. A variable that cannot be used rejects the connection with a sentence that names it.
  */
 export function createConnectionService(system: System = currentSystem()): ConnectionService {
   return {
     connect: async (target, password, options = {}) => {
       const { host, port, database, user, sslMode, sslRootCert, readOnly } = target
+      const { applicationName, serverOptions } = options
       const params = resolveParams(
-        { explicit: { host, port, database, user, sslMode, sslRootCert, readOnly } },
+        {
+          explicit: {
+            host,
+            port,
+            database,
+            user,
+            sslMode,
+            sslRootCert,
+            readOnly,
+            applicationName,
+            options: serverOptions,
+          },
+        },
         system,
       )
       const { connectTimeout } = params

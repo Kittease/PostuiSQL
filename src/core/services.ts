@@ -1,6 +1,6 @@
 import type { CatalogSnapshot, RelationDetail, RelationRef } from "./catalog.ts"
 import type { ApplyResult, Change } from "./change.ts"
-import type { Connection, ConnectionTarget, RequestOptions } from "./connection.ts"
+import type { Connection, ConnectionTarget, RequestOptions, SessionOptions } from "./connection.ts"
 import type { DataSource, OpenOptions } from "./datasource.ts"
 import type { ImportOptions, ImportResult, RowImport } from "./import.ts"
 import type { Profile } from "./profile.ts"
@@ -21,7 +21,7 @@ export interface ConnectionService {
   connect(
     target: ConnectionTarget,
     password: string | null,
-    options?: RequestOptions,
+    options?: SessionOptions,
   ): Promise<Connection>
 }
 
