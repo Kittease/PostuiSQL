@@ -64,7 +64,8 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Context | Keys |
 | --- | --- |
 | Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `[` `]` results tabs · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query |
-| Lists | `j k` with counts · `gg` `G` · `Ctrl+d/u` · `/` `n` `N` · `Enter` or `l` open · `h` fold |
+| Lists | `j k` with counts · `gg` `G` · `Ctrl+d/u` · `/` `n` `N` · `Enter` or `l` open or unfold · `h` fold |
+| Search in a list | text · `Enter` stay on the match · `Esc` go back and forget the search · `Ctrl+w` / `Ctrl+u` erase a word / everything |
 | Grid | `h j k l` with counts · `gg` `G` `0` `$` · `Ctrl+d/u/f/b` · `Space` select · `V` visual rows · `i` or `Enter` edit · `o` new row · `dd` delete · `y` `yy` copy · `p` paste rows as inserts · `u` / `Ctrl+r` undo / redo the queue · `s` sort · `f` filter by value · `F` filter builder · `X` clear filters · `/` find in loaded rows · `gd` follow foreign key · `gr` referencing rows · `Ctrl+o` / `Ctrl+i` jump back / forward · `K` cell detail · `<` `>` column width · `zc` `zo` hide / show columns · `R` re-run |
 | Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
 | Editor, insert | text · `Ctrl+n/p` and `Tab` for autocomplete · `Ctrl+Space` force it · `Esc` |
@@ -257,6 +258,11 @@ Rules that keep parallel work from colliding:
 - Every key binding is a registered action with an id and a description. Help, hints, documentation and remapping are generated from that registry.
 - A feature exports its actions as a function of the app, with one line in `src/ui/action-sets.ts`. An action with a `hint` is in the hint line wherever its keys work. The help lists every action, starting with the contexts of the focus.
 - A panel says which of its components has the focus (`component`), so that `component:<name>` bindings apply.
+- Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list-actions.ts` then work on it, and `openItem` receives the item to open.
+  - A tree is a flat list in reading order, where each item has a depth. A search also looks in folded branches, and unfolds the one of the match.
+  - `drawList` keeps the size of the view and its first row in the list. It is the only drawing code that writes to the state.
+  - A row is drawn with the theme it receives, whose colours suit its background, the cursor included.
+- While a search is typed, `state.searching` is its list and takes every key.
 - Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.
 - Components draw with theme tokens, never literal colours. `src/ui/theme.ts` is the only module that names colours, and a test enforces it.
 - There are three built-in themes: `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
