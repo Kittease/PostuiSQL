@@ -56,6 +56,42 @@ export function patchToml(text: string, next: TomlTable, file: string): string {
 }
 
 /**
+ * Returns `text` with the `[[key]]` tables in another order, each with its comments. `order` holds
+ * the positions of the tables, as they come: `[1, 0]` puts the second one first. A table that is not
+ * in it stays where it is, and the others share the places that are left. The text is returned as it
+ * was when `key` is not written as such tables.
+ */
+export function reorderTomlTables(
+  text: string,
+  key: string,
+  order: readonly number[],
+  file: string,
+): string {
+  const source = withoutMark(text)
+  const mark = text.slice(0, text.length - source.length)
+  const node = parseTomlTree(source, file).children.get(key)
+  if (node?.kind !== "table-array") {
+    return text
+  }
+  const spans = node.items.map((item) => extent(item) ?? { start: 0, end: 0 })
+  let result = ""
+  let position = 0
+  for (const [index, place] of order.toSorted((a, b) => a - b).entries()) {
+    const old = spans[place]
+    const moved = spans[order[index] ?? place]
+    if (old === undefined || moved === undefined) {
+      return text
+    }
+    // The line ends belong to the place: the last table of a file can have none.
+    const lineEnds = /[\r\n]*$/.exec(source.slice(old.start, old.end))?.[0] ?? ""
+    const table = source.slice(moved.start, moved.end).replace(/[\r\n]+$/, "")
+    result += source.slice(position, old.start) + table + lineEnds
+    position = old.end
+  }
+  return mark + result + source.slice(position)
+}
+
+/**
  * Returns `text` with a key or a table renamed, keeping its place, its content and its comments.
  * `path` leads to it: `["profiles", "shop"]` renames `[profiles.shop]` and its sub-tables. It
  * throws when there is nothing at `path` or when the new name is taken.

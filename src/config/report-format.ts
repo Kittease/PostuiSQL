@@ -17,7 +17,7 @@ import { isInside } from "./scoped-files.ts"
 import { chartTypes, isDecimals, missingSetting } from "./snippet-header.ts"
 import { formatInline, formatKey, isTable } from "./toml/format.ts"
 import { parseToml, TomlList, type TomlTable, type TomlValue } from "./toml/parse.ts"
-import { patchToml } from "./toml/patch.ts"
+import { patchToml, reorderTomlTables } from "./toml/patch.ts"
 
 /** Something wrong in a report. */
 interface Mistake {
@@ -132,8 +132,10 @@ export function patchReport(text: string, next: Report, file: string): string {
     if (written.blocks !== undefined && !(written.blocks instanceof TomlList)) {
       throw new Error(`${file}: each block must start with [[blocks]]. Correct it before you save.`)
     }
-    const items = patchBlocks(blocks, next.blocks)
+    const { items, kept } = patchBlocks(blocks, next.blocks)
     setOrDelete(values, "blocks", items.length === 0 ? undefined : new TomlList(items))
+    // First, so that the comments of a block that moves go with it.
+    return patchToml(reorderTomlTables(text, "blocks", kept, file), values, file)
   }
   return patchToml(text, values, file)
 }
@@ -430,7 +432,8 @@ function pathOfSnippet(name: string): string {
   return `queries/${name}.sql`
 }
 
-function sameParams(a: readonly ReportParam[], b: readonly ReportParam[]): boolean {
+/** Whether two lists give the same values to the same parameters. */
+export function sameParams(a: readonly ReportParam[], b: readonly ReportParam[]): boolean {
   const values = new Map(a.map(({ name, value }) => [name, value]))
   return a.length === b.length && b.every(({ name, value }) => values.get(name) === value)
 }
@@ -456,11 +459,13 @@ function patchParams(
   return Object.keys(table).length === 0 ? undefined : table
 }
 
-function sameBlock(a: ReportBlock, b: ReportBlock): boolean {
+/** Whether two blocks are written the same way. */
+export function sameBlock(a: ReportBlock, b: ReportBlock): boolean {
   return formatInline(formatBlock(a)) === formatInline(formatBlock(b))
 }
 
-function sameBlocks(a: readonly ReportBlock[], b: readonly ReportBlock[]): boolean {
+/** Whether two lists have the same blocks in the same order. */
+export function sameBlocks(a: readonly ReportBlock[], b: readonly ReportBlock[]): boolean {
   return (
     a.length === b.length &&
     a.every((block, index) => {
@@ -480,11 +485,18 @@ function isVersionOf(a: ReportBlock, b: ReportBlock): boolean {
   )
 }
 
+/** The blocks to write. */
+interface PatchedBlocks {
+  readonly items: readonly TomlValue[]
+  /** Where those that were in the file are in it, in the order of `items`. */
+  readonly kept: readonly number[]
+}
+
 /**
  * Returns the list to write for `next`. A block that was in the file keeps what it says beside the
  * change. One with a mistake stays after the block it followed.
  */
-function patchBlocks(current: readonly FileBlock[], next: readonly ReportBlock[]): TomlValue[] {
+function patchBlocks(current: readonly FileBlock[], next: readonly ReportBlock[]): PatchedBlocks {
   // Where the block of the file goes in `next`, or -1 when it is removed.
   const places = current.map(() => -1)
   for (const matches of [sameBlock, isVersionOf]) {
@@ -508,19 +520,36 @@ function patchBlocks(current: readonly FileBlock[], next: readonly ReportBlock[]
       ? formatBlock(block)
       : patchBlock(item.written, item.block, block)
   })
-  const wrong: { after: number; written: TomlValue }[] = []
+  const wrong: { after: number; position: number; written: TomlValue }[] = []
   let after = -1
   for (const [position, { written, block }] of current.entries()) {
     const place = places[position] ?? -1
     if (block === null) {
-      wrong.push({ after, written })
+      wrong.push({ after, position, written })
     } else if (place !== -1) {
       after = place
     }
   }
-  const wrongAfter = (index: number) =>
-    wrong.filter((item) => item.after === index).map((item) => item.written)
-  return [...wrongAfter(-1), ...items.flatMap((item, index) => [item, ...wrongAfter(index)])]
+  const all: TomlValue[] = []
+  const kept: number[] = []
+  const addWrong = (index: number) => {
+    for (const item of wrong) {
+      if (item.after === index) {
+        all.push(item.written)
+        kept.push(item.position)
+      }
+    }
+  }
+  addWrong(-1)
+  for (const [index, item] of items.entries()) {
+    all.push(item)
+    const position = places.indexOf(index)
+    if (position !== -1) {
+      kept.push(position)
+    }
+    addWrong(index)
+  }
+  return { items: all, kept }
 }
 
 /** Changes the keys that differ. The others stay as they are written. */

@@ -351,6 +351,30 @@ width = 1
     }
   })
 
+  test("a block that moves takes its comments and its unknown keys with it", () => {
+    const one =
+      '# The first\n[[blocks]]\ntitle = "A"\nsql = "a" # short\ntype = "table"\nnote = 1\n'
+    const two = '# The second\n[[blocks]]\ntitle = "B"\nsql = "b"\ntype = "table"\n'
+    const three = '[[blocks]]\ntitle = "C"\nsql = "c"\ntype = "table"'
+    const text = `# Above\n\n${one}\n${two}\n\n${three}`
+    const { value } = read(text)
+    const [a, b, c] = value.blocks
+    assert.ok(a && b && c)
+    assert.equal(
+      patch({ ...value, blocks: [c, a, b] }, text),
+      `# Above\n\n${three}\n\n${one}\n\n${two.trimEnd()}`,
+    )
+    // Also when it changes meanwhile, or when another one goes.
+    assert.equal(
+      patch({ ...value, blocks: [{ ...b, row: 2 }, a, c] }, text),
+      `# Above\n\n${two}row = 2\n\n${one}\n\n${three}`,
+    )
+    assert.equal(
+      patch({ ...value, blocks: [c, a] }, text),
+      `# Above\n\n${three}\n\n${one.trimEnd()}`,
+    )
+  })
+
   test("mistakes and unknown keys stay in the file", () => {
     const wrong = '[[blocks]]\n# to fix\ntitle = "Bad"\ntype = "pie"\n'
     const text = `owner = "ada"\n\n${wrong}\n[[blocks]]\ntitle = "A"\nsql = "a"\ntype = "table"\nnote = "x"\n\n${wrong}\n[[blocks]]\ntitle = "B"\nsql = "b"\ntype = "table"\n`

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { maxDepth, parseToml, TomlList, type TomlTable, type TomlValue } from "./parse.ts"
-import { patchToml, renameTomlKey } from "./patch.ts"
+import { patchToml, renameTomlKey, reorderTomlTables } from "./patch.ts"
 
 const parse = (text: string) => parseToml(text, "config.toml")
 const list = (...items: TomlValue[]) => new TomlList(items)
@@ -402,6 +402,37 @@ describe("any change", () => {
         assert.equal(patchToml(patched, next, "config.toml"), patched)
         text = patched
       }
+    }
+  })
+})
+
+describe("ordering tables", () => {
+  const order = (text: string, ...places: number[]) =>
+    reorderTomlTables(text, "a", places, "config.toml")
+  const text = "x = 1\n\n# one\n[[a]]\nn = 1\n[a.b]\nm = 1\n\n[[a]]\nn = 2\n[c]\n\n[[a]]\nn = 3"
+
+  test("each one takes its comments and its sub-tables, and the rest stays", () => {
+    assert.equal(
+      order(text, 2, 0, 1),
+      "x = 1\n\n[[a]]\nn = 3\n\n# one\n[[a]]\nn = 1\n[a.b]\nm = 1\n[c]\n\n[[a]]\nn = 2",
+    )
+    assert.equal(
+      order(`\uFEFF${text.replaceAll("\n", "\r\n")}`, 2, 0, 1),
+      `\uFEFF${order(text, 2, 0, 1).replaceAll("\n", "\r\n")}`,
+    )
+  })
+
+  test("those that are not named keep their place", () => {
+    assert.equal(
+      order(text, 2, 0),
+      "x = 1\n\n[[a]]\nn = 3\n\n[[a]]\nn = 2\n[c]\n\n# one\n[[a]]\nn = 1\n[a.b]\nm = 1",
+    )
+  })
+
+  test("nothing changes in the same order, or without such tables", () => {
+    assert.equal(order(text, 0, 1, 2), text)
+    for (const other of ["", "a = [{ n = 1 }, { n = 2 }]\n", "[a]\nn = 1\n"]) {
+      assert.equal(order(other, 1, 0), other)
     }
   })
 })
