@@ -28,7 +28,7 @@ let store: SnippetStore
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "postuisql-"))
-  store = createSnippetStore({ user: join(root, "user"), repository: join(root, "repo") })
+  store = createSnippetStore({ user: join(root, "user"), repo: join(root, "repo") })
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
@@ -54,7 +54,7 @@ function draw(nodes: readonly SnippetNode[], indentation = ""): string[] {
 describe("listing", () => {
   test("is empty when nothing was saved", async () => {
     assert.deepEqual(await store.list(), { value: [], problems: [] })
-    const outside = createSnippetStore({ user: join(root, "user"), repository: undefined })
+    const outside = createSnippetStore({ user: join(root, "user"), repo: undefined })
     assert.deepEqual(await outside.list(), { value: [], problems: [] })
   })
 
@@ -219,7 +219,7 @@ describe("saving", () => {
   })
 
   test("without a repository, only the user scope can be used", async () => {
-    const outside = createSnippetStore({ user: join(root, "user"), repository: undefined })
+    const outside = createSnippetStore({ user: join(root, "user"), repo: undefined })
     const ref = { scope: "repo", name: "a" } as const
     await assert.rejects(outside.save(parseSnippet(ref, "")), /no \.postuisql directory/)
     await assert.rejects(outside.rename(ref, "b"), /no \.postuisql directory/)

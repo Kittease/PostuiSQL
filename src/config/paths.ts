@@ -14,7 +14,7 @@ export interface ConfigLocations {
    * The nearest `.postuisql` above the working directory, or the one of `--project-dir`, which may
    * not exist yet. Undefined when there is none.
    */
-  repository: string | undefined
+  repo: string | undefined
 }
 
 /** What the locations depend on. Tests inject it to act as another system. */
@@ -111,7 +111,7 @@ export function configLocations(
 ): ConfigLocations {
   const user = userDirectory(environment)
   if (projectDir === undefined) {
-    return { user, repository: findRepositoryDirectory(environment) }
+    return { user, repo: findRepositoryDirectory(environment) }
   }
   const path = pathOf(environment)
   const project = path.resolve(environment.cwd, projectDir)
@@ -121,8 +121,6 @@ export function configLocations(
     )
   }
   // The home directory only has a user scope: the same files must not be read as both.
-  const repository = isHome(environment, project)
-    ? undefined
-    : path.join(project, configDirectoryName)
-  return { user, repository }
+  const repo = isHome(environment, project) ? undefined : path.join(project, configDirectoryName)
+  return { user, repo }
 }

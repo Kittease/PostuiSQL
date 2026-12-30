@@ -82,7 +82,7 @@ command = "vim"
 `,
   "user",
 )
-const shared = join(locations.repository ?? "", "config.toml")
+const shared = join(locations.repo ?? "", "config.toml")
 writeConfigFile(
   shared,
   '[keys]\ngrid.delete-row = []\n[editor]\ncommand = "sh"\n[grid]\nwindow_size = 50\n[nope]\n',
@@ -159,8 +159,8 @@ for (const attempt of [
   }
 }
 
-const { repository = "" } = locations
-const profileStore = createProfileStore({ user, repo: repository })
+const { repo = "" } = locations
+const profileStore = createProfileStore({ user, repo })
 const shop = {
   scope: "repo" as const,
   name: "shop",
@@ -180,7 +180,7 @@ await profileStore.rename({ scope: "repo", name: "old" }, "my replica")
 await profileStore.save({ ...shop, name: "gone" })
 await profileStore.save({ ...shop, name: "checked", sslMode: "verify-full", sslRootCert: "system" })
 await profileStore.remove({ scope: "repo", name: "gone" })
-const profilesFile = join(repository, "profiles.toml")
+const profilesFile = join(repo, "profiles.toml")
 const profilesText = readFileSync(profilesFile, "utf8")
 console.log(profilesText)
 console.log(JSON.stringify(await profileStore.list()))
@@ -217,7 +217,7 @@ type = "table"
 row = 0
 colour = "red"
 `
-const dashboardFile = join(locations.repository ?? "", "reports", "sales.toml")
+const dashboardFile = join(locations.repo ?? "", "reports", "sales.toml")
 writeConfigFile(dashboardFile, dashboard, "repo")
 writeConfigFile(join(user, "reports", "wrong.toml"), "title = ", "user")
 const listedReports = await reports.list()

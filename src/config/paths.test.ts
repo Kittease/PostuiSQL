@@ -100,20 +100,20 @@ describe("locations", () => {
     const directories = ["/srv/shop/.postuisql"]
     assert.deepEqual(configLocations(linux("/srv/shop/src", directories)), {
       user: "/home/ada/.postuisql",
-      repository: "/srv/shop/.postuisql",
+      repo: "/srv/shop/.postuisql",
     })
-    assert.equal(configLocations(linux("/srv")).repository, undefined)
+    assert.equal(configLocations(linux("/srv")).repo, undefined)
   })
 
   test("--project-dir replaces the search, relative to the working directory", () => {
     const environment = linux("/srv/shop", ["/srv/shop/.postuisql", "/srv/blog"])
-    assert.equal(configLocations(environment, "../blog").repository, "/srv/blog/.postuisql")
-    assert.equal(configLocations(environment, "/srv/blog/").repository, "/srv/blog/.postuisql")
+    assert.equal(configLocations(environment, "../blog").repo, "/srv/blog/.postuisql")
+    assert.equal(configLocations(environment, "/srv/blog/").repo, "/srv/blog/.postuisql")
   })
 
   test("--project-dir works with Windows paths", () => {
     const environment = windows("D:\\work\\shop", ["D:\\work\\blog"])
-    assert.equal(configLocations(environment, "..\\blog").repository, "D:\\work\\blog\\.postuisql")
+    assert.equal(configLocations(environment, "..\\blog").repo, "D:\\work\\blog\\.postuisql")
   })
 
   test("--project-dir on a directory that does not exist is refused", () => {
@@ -125,7 +125,7 @@ describe("locations", () => {
 
   test("--project-dir on the home directory leaves only the user scope", () => {
     const environment = linux("/srv", ["/home/ada"])
-    assert.equal(configLocations(environment, "/home/ada").repository, undefined)
+    assert.equal(configLocations(environment, "/home/ada").repo, undefined)
   })
 })
 

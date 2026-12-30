@@ -27,14 +27,14 @@ function load(user: string | undefined, repository?: string) {
   if (repository !== undefined) {
     writeFileSync(repositoryFile, repository)
   }
-  return loadSettings({ user: join(root, "user"), repository: join(root, "repository") })
+  return loadSettings({ user: join(root, "user"), repo: join(root, "repository") })
 }
 
 describe("defaults", () => {
   test("apply without files, without directories and without a repository", () => {
     const expected = { value: defaultSettings, problems: [] }
     assert.deepEqual(load(undefined), expected)
-    assert.deepEqual(loadSettings({ user: join(root, "none"), repository: undefined }), expected)
+    assert.deepEqual(loadSettings({ user: join(root, "none"), repo: undefined }), expected)
     assert.deepEqual(load("", "# nothing yet\n[ui]\n[keys]\n"), expected)
   })
 

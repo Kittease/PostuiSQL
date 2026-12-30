@@ -106,8 +106,8 @@ const sections = ["ui", "theme", "keys", "editor", "grid"]
 export function loadSettings(locations: ConfigLocations): Loaded<Settings> {
   const problems: ConfigProblem[] = []
   let settings = readScope(defaultSettings, locations.user, "user", problems)
-  if (locations.repository !== undefined) {
-    settings = readScope(settings, locations.repository, "repo", problems)
+  if (locations.repo !== undefined) {
+    settings = readScope(settings, locations.repo, "repo", problems)
   }
   return { value: settings, problems }
 }

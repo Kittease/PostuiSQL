@@ -69,7 +69,7 @@ const refusedCharacters = /[<>:"|?*\\]/
 /** Opens the files of a kind. The configuration directories may not exist yet. */
 export function createScopedFiles(locations: ConfigLocations, kind: FileKind): ScopedFiles {
   const roots = {
-    repo: locations.repository === undefined ? null : join(locations.repository, kind.folder),
+    repo: locations.repo === undefined ? null : join(locations.repo, kind.folder),
     user: join(locations.user, kind.folder),
   }
   const { extension, noun } = kind

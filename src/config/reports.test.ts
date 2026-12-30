@@ -20,7 +20,7 @@ let store: ReportStore
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "postuisql-"))
-  store = createReportStore({ user: join(root, "user"), repository: join(root, "repo") })
+  store = createReportStore({ user: join(root, "user"), repo: join(root, "repo") })
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
@@ -55,7 +55,7 @@ const sales: Report = {
 describe("the report files", () => {
   test("nothing is listed when nothing was saved", async () => {
     assert.deepEqual(await store.list(), { value: [], problems: [] })
-    const outside = createReportStore({ user: join(root, "user"), repository: undefined })
+    const outside = createReportStore({ user: join(root, "user"), repo: undefined })
     assert.deepEqual(await outside.list(), { value: [], problems: [] })
     await assert.rejects(outside.save(sales), /no \.postuisql directory/)
   })
