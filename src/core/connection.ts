@@ -100,7 +100,11 @@ export interface Connection {
    * first error stops the rest and rejects the call.
    */
   query(sql: string, options?: RequestOptions): Promise<readonly ResultSet[]>
-  /** Runs one statement whose `$1`, `$2`... are bound to `params`. */
+  /**
+   * Runs one statement whose `$1`, `$2`... are bound to `params`. The server infers their types.
+   * Rejects with a `RefusedError`, before the statement runs, when a value cannot be of its type
+   * or when values are missing or left over.
+   */
   execute(sql: string, params: readonly Value[], options?: RequestOptions): Promise<ResultSet>
   /** Starts one statement and leaves its rows on the server, to be read in pages. */
   openPortal(sql: string, params: readonly Value[], options?: RequestOptions): Promise<Portal>

@@ -1,16 +1,19 @@
-// Runs the integration tests of the connection again, compiled to a native executable.
+// Runs the integration tests of the connection again, compiled to native executables.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { test } from "node:test"
+import { type TestContext, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
-const file = join("src", "pg", "connection.int.test.ts")
 
-test("the connection passes its integration tests as a native executable", (t) => {
+for (const name of ["connection.int.test.ts", "statement.int.test.ts"]) {
+  test(`${name} passes as a native executable`, (t) => runNatively(t, join("src", "pg", name)))
+}
+
+function runNatively(t: TestContext, file: string): void {
   const directory = mkdtempSync(join(tmpdir(), "postuisql-"))
   t.after(() => rmSync(directory, { recursive: true, force: true }))
   const executable = join(directory, "connection.exe")
@@ -28,4 +31,4 @@ test("the connection passes its integration tests as a native executable", (t) =
   assert.equal(status, 0, output)
   assert.match(output, /pass [1-9]\d*\n/)
   assert.match(output, /fail 0\n/)
-})
+}

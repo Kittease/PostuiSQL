@@ -11,7 +11,7 @@ export class ResultCollector {
   #fields: readonly Field[] = []
   #rows: Row[] = []
   #notices: Notice[] = []
-  #error: PgError | null = null
+  #error: PgError | RefusedError | null = null
   /** How many results came before a COPY that needs the client, or null without one. */
   #beforeCopy: number | null = null
 
@@ -43,6 +43,11 @@ export class ResultCollector {
       default:
         break
     }
+  }
+
+  /** Makes the request fail for a reason of ours. The server ends it without an error. */
+  refuse(error: RefusedError): void {
+    this.#error ??= error
   }
 
   /** Returns one result for each statement, or throws the first error. */

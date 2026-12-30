@@ -19,7 +19,9 @@ import { copyRefusal, ResultCollector, toPgError } from "./results.ts"
 import { Secret } from "./secret.ts"
 import { type SessionSetup, setUpSession } from "./session.ts"
 import { isLocalSocket, openSocket, timeoutError } from "./socket.ts"
+import { executeStatement } from "./statement.ts"
 import { Turns } from "./turns.ts"
+import { createTypeRegistry, type TypeRegistry } from "./types/index.ts"
 
 const defaultTimeoutMs = 10_000
 /** A longer delay would overflow the timer, which then fires at once. */
@@ -276,10 +278,24 @@ async function runQuery(channel: Channel, sql: string): Promise<readonly ResultS
 }
 
 /**
+ * The codecs that check the values of parameters. The labels of enums are left to the server, which
+ * knows those added since the connection opened.
+ */
+function parameterTypes(types: readonly TypeDefinition[]): TypeRegistry {
+  const registry = createTypeRegistry(types)
+  for (const { kind, oid, name, arrayOid } of types) {
+    if (kind === "enum") {
+      registry.define({ kind: "other", oid, name, arrayOid, delimiter: "," })
+    }
+  }
+  return registry
+}
+
+/**
  * A session on a real server.
  *
- * Not there yet: parameters and portals, which reject, and cancelling a statement that was sent
- * (`cancel`, `signal`, `timeoutMs`). A signal does cancel a statement that waits for its turn.
+ * Not there yet: portals, which reject, and cancelling a statement that was sent (`cancel`,
+ * `signal`, `timeoutMs`). A signal does cancel a statement that waits for its turn.
  */
 class ServerConnection implements Connection {
   readonly target: ConnectionTarget
@@ -287,6 +303,7 @@ class ServerConnection implements Connection {
   readonly warnings: readonly string[]
   readonly types: readonly TypeDefinition[]
   readonly #channel: Channel
+  readonly #parameterTypes: TypeRegistry
   readonly #turns = new Turns()
 
   constructor(
@@ -301,6 +318,7 @@ class ServerConnection implements Connection {
     this.server = server
     this.warnings = [...warnings, ...setup.warnings]
     this.types = setup.types
+    this.#parameterTypes = parameterTypes(setup.types)
   }
 
   get transactionState(): TransactionState {
@@ -316,11 +334,13 @@ class ServerConnection implements Connection {
   }
 
   async execute(
-    _sql: string,
-    _params: readonly Value[],
-    _options?: RequestOptions,
+    sql: string,
+    params: readonly Value[],
+    options: RequestOptions = {},
   ): Promise<ResultSet> {
-    throw new RefusedError("Statements with parameters are not supported yet.")
+    return this.#inTurn(options.signal, () =>
+      executeStatement(this.#channel, sql, params, this.#parameterTypes),
+    )
   }
 
   async openPortal(
