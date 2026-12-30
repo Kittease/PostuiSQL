@@ -1,7 +1,9 @@
 // Someone at the keyboard of PostuiSQL, for the scenarios of test/e2e/: keys, and what the screen
 // shows, on the real services and a copy of the seed.
 import assert from "node:assert/strict"
-import { writeFileSync } from "node:fs"
+import { cpSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { shownPopup } from "../../src/ui/editor/completion.ts"
 import { createTestDatabase, type TestDatabase } from "./db.ts"
 import { createTestProject, type TestInterface, type TestProject } from "./interface.ts"
@@ -16,7 +18,9 @@ export const screenSizes = [
 /** The limit of one scenario at one size: with two of them, all end within a minute. */
 export const scenarioLimit = timeLimit(15_000)
 
-/** The seed, and a profile named `shop` that connects to it as a role that can write. */
+const samples = fileURLToPath(new URL("../../seed/.postuisql/queries", import.meta.url))
+
+/** The seed with its snippets, and a profile named `shop` that connects to it as a role that can write. */
 export interface Shop {
   readonly db: TestDatabase
   readonly project: TestProject
@@ -31,6 +35,7 @@ export function createShop({ readOnly }: { readonly readOnly: boolean }): Shop {
   )
   // The password of each role of the development server is its name.
   writeFileSync(project.pgpass, `${hostname}:${port}:*:postuisql:postuisql\n`, { mode: 0o600 })
+  cpSync(samples, join(dirname(project.profiles), "queries"), { recursive: true })
   return { db, project }
 }
 
@@ -59,6 +64,20 @@ export async function openFromSchema(ui: TestInterface, table: string): Promise<
   await ui.press("g", "2", "/")
   ui.terminal.type(table)
   await ui.press("enter", "enter")
+}
+
+/** Keeps the rows whose `id` is over a number, with the filter builder. */
+export async function keepAfter(ui: TestInterface, id: string): Promise<void> {
+  await ui.press("F", "a", "/")
+  ui.terminal.type("id")
+  await ui.press("enter", "enter")
+  assert.match(ui.screen(), /─ Filter by id ─/)
+  // The operators are =, <>, <, <=, then >.
+  await ui.press("l", "l", "l", "l", "tab")
+  ui.terminal.type(id)
+  await ui.press("enter")
+  assert.match(ui.screen(), new RegExp(` and +id > ${id} `))
+  await ui.press("enter")
 }
 
 /** Types a text in the SQL panel, in place of what it holds. */
