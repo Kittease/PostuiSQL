@@ -18,14 +18,14 @@ for (const [columns, rows] of [
     const everywhere = "Tab next panel · + zoom · q quit · ? help"
     assert.equal(hints(ui), `Enter open · / search · ${everywhere}`)
     ui.app.keymap.register({
-      id: "schema.open",
-      description: "open the table",
-      hint: { label: "open table" },
-      bindings: [{ context: "panel:schema", keys: "enter" }],
+      id: "queries.run",
+      description: "run the query",
+      hint: { label: "run query" },
+      bindings: [{ context: "panel:queries", keys: "enter" }],
       run: () => {},
     })
-    ui.press("g", "2")
-    assert.equal(hints(ui), `Enter open table · ${everywhere}`)
+    ui.press("g", "4")
+    assert.equal(hints(ui), `Enter run query · ${everywhere}`)
     ui.press("g", "6")
     assert.equal(hints(ui), `[ ] tabs · ${everywhere}`)
     ui.press("?")
@@ -39,14 +39,14 @@ test("at 80 columns, hints are left out whole and the help stays", () => {
   const ui = openUiTest()
   for (const [index, key] of ["a", "b", "c", "d", "e", "f"].entries()) {
     ui.app.keymap.register({
-      id: `schema.${key}`,
+      id: `queries.${key}`,
       description: key,
       hint: { label: `do thing ${index + 1}` },
-      bindings: [{ context: "panel:schema", keys: key }],
+      bindings: [{ context: "panel:queries", keys: key }],
       run: () => {},
     })
   }
-  ui.press("g", "2")
+  ui.press("g", "4")
   const kept = "a do thing 1 · b do thing 2 · c do thing 3 · d do thing 4 · ? help"
   assert.equal(hints(ui), kept)
   ui.terminal.resize(160, 50)
