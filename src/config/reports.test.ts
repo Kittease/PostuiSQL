@@ -13,7 +13,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, beforeEach, describe, test } from "node:test"
 import type { Report, ReportBlock } from "../core/index.ts"
-import { createReportStore, type ReportStore } from "./reports.ts"
+import { createReportStore, type ReportStore, reportRows } from "./reports.ts"
 
 let root = ""
 let store: ReportStore
@@ -161,5 +161,44 @@ describe("the report files", () => {
     await store.remove({ scope: "repo", name: "x/c" })
     assert.deepEqual(await names(), ["repo:c"])
     assert.ok(existsSync(join(root, "repo/reports/x/c.toml")))
+  })
+})
+
+describe("the rows of a report", () => {
+  const draw = (blocks: ReportBlock[], width: number) =>
+    reportRows(blocks, width).map((row) => row.map((cell) => `${cell.block.title}${cell.width}`))
+
+  test("follow the row numbers, and the order of the file inside a row", () => {
+    const blocks = [block("a", 7, 1), block("b", 1, 1), block("c", 7, 3), block("d", 1, 2)]
+    assert.deepEqual(draw(blocks, 120), [
+      ["b40", "d80"],
+      ["a30", "c90"],
+    ])
+    assert.deepEqual(draw([], 80), [])
+  })
+
+  test("share the cells that do not divide", () => {
+    const three = [block("a", 1, 1), block("b", 1, 1), block("c", 1, 1)]
+    assert.deepEqual(draw(three, 80), [["a27", "b26", "c27"]])
+    assert.deepEqual(draw(three, 2), [["a0", "b1", "c1"]])
+    assert.deepEqual(draw([block("a", 1, 1), block("b", 1, 1000)], 80), [["a1", "b79"]])
+    assert.deepEqual(draw([block("a", 1, 1000), block("b", 1, 1)], 80), [["a79", "b1"]])
+  })
+
+  test("always fill the width, and give each block a cell when there are enough", () => {
+    for (let width = 0; width <= 160; width += 1) {
+      for (const widths of [[1], [1, 2], [3, 1, 1], [1, 50, 1, 1], [9, 1, 1, 9, 2, 5]]) {
+        const row = reportRows(
+          widths.map((share) => block("", 1, share)),
+          width,
+        )[0]
+        const cells = row?.map((cell) => cell.width) ?? []
+        assert.equal(
+          cells.reduce((sum, cell) => sum + cell, 0),
+          width,
+        )
+        assert.ok(cells.every((cell) => cell >= (width >= widths.length ? 1 : 0)))
+      }
+    }
   })
 })

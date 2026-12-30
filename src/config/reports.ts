@@ -1,5 +1,13 @@
 // Dashboards: the `.toml` files of `reports/` in the configuration directory of each scope.
-import type { ConfigProblem, Loaded, Report, Scope, ScopedRef, ScopedStore } from "../core/index.ts"
+import type {
+  ConfigProblem,
+  Loaded,
+  Report,
+  ReportBlock,
+  Scope,
+  ScopedRef,
+  ScopedStore,
+} from "../core/index.ts"
 import type { ConfigLocations } from "./paths.ts"
 import { parseReport, patchReport } from "./report-format.ts"
 import { createScopedFiles, type FileContent, type FileKind } from "./scoped-files.ts"
@@ -106,4 +114,35 @@ function changedText(text: string, report: Report, file: string): string {
       cause: error,
     })
   }
+}
+
+/** A block and the cells it takes in its row. */
+export interface PlacedBlock {
+  readonly block: ReportBlock
+  readonly width: number
+}
+
+/**
+ * Arranges blocks in rows, from top to bottom. A row number that no block has takes no space. The
+ * widths of a row are in proportion to those of the blocks and always add up to `width`, a whole
+ * number of cells. No block gets less than one cell, unless there are more blocks than cells.
+ */
+export function reportRows(blocks: readonly ReportBlock[], width: number): PlacedBlock[][] {
+  const numbers = [...new Set(blocks.map((block) => block.row))].sort((a, b) => a - b)
+  return numbers.map((number) => {
+    const row = blocks.filter((block) => block.row === number)
+    const total = row.reduce((sum, block) => sum + block.width, 0)
+    let shares = 0
+    let start = 0
+    return row.map((block, index) => {
+      // Rounding where a block ends, not how wide it is, leaves no cell over at the end.
+      shares += block.width
+      const ideal = Math.round((width * shares) / total)
+      const latest = width - (row.length - index - 1)
+      const end = Math.max(start, Math.min(latest, Math.max(ideal, start + 1)))
+      const placed: PlacedBlock = { block, width: end - start }
+      start = end
+      return placed
+    })
+  })
 }
