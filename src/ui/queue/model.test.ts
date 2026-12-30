@@ -243,6 +243,24 @@ describe("removing changes", () => {
   })
 })
 
+test("the revision is another one after every modification, and only then", () => {
+  const queue = new ChangeQueue()
+  const seen = new Set([queue.revision])
+  const changes = (step: () => unknown) => {
+    step()
+    const known = seen.has(queue.revision)
+    seen.add(queue.revision)
+    return !known
+  }
+  assert.ok(!changes(() => queue.undo()))
+  assert.ok(changes(() => queue.insert({ schema: "public", name: "orders" })))
+  assert.ok(!changes(() => queue.drop("nothing")))
+  assert.ok(changes(() => queue.undo()))
+  assert.ok(changes(() => queue.redo()))
+  assert.ok(changes(() => queue.discardAll()))
+  assert.ok(changes(() => queue.reset()))
+})
+
 describe("undo and redo", () => {
   test("go one change at a time, and report when there is nothing left", () => {
     const queue = new ChangeQueue()

@@ -82,6 +82,12 @@ export class ChangeQueue {
   #undo: Step[] = []
   #redo: Step[] = []
   #lastId = 0
+  #revision = 0
+
+  /** A number that is another one after every modification, to know when to read it again. */
+  get revision(): number {
+    return this.#revision
+  }
 
   /** The queued changes, ready to be applied. Every modification makes a new array. */
   get changes(): readonly Change[] {
@@ -209,6 +215,7 @@ export class ChangeQueue {
    * closed: undo must not bring back a change that was written already.
    */
   reset(): void {
+    this.#revision++
     this.#changes = []
     this.#byRow = new Map()
     this.#undo = []
@@ -266,6 +273,7 @@ export class ChangeQueue {
   }
 
   #splice({ index, removed, inserted }: Splice): void {
+    this.#revision++
     this.#changes = this.#changes
       .slice(0, index)
       .concat(inserted, this.#changes.slice(index + removed.length))
