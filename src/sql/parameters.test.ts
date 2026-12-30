@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { bindNamedParameters, namedParameters } from "./parameters.ts"
+import { bindNamedParameters, namedParameters, positionBeforeBinding } from "./parameters.ts"
 
 describe("bindNamedParameters", () => {
   const cases: [name: string, sql: string, bound: string, names: string[], positional?: number][] =
@@ -36,4 +36,30 @@ describe("bindNamedParameters", () => {
 
 test("namedParameters lists each name once, in order of appearance", () => {
   assert.deepEqual(namedParameters("SELECT :b, ':c', :a, :b"), ["b", "a"])
+})
+
+describe("positionBeforeBinding", () => {
+  /** Finds `word` in what is sent, as the server would, and tells what is there in the original. */
+  function foundAt(sql: string, word: string): string {
+    const { sql: sent } = bindNamedParameters(sql)
+    const position = [...sent.slice(0, sent.indexOf(word))].length + 1
+    return [...sql].slice(positionBeforeBinding(sql, position) - 1).join("")
+  }
+
+  for (const [name, sql, word, rest] of [
+    ["without parameters", "SELECT nope", "nope", "nope"],
+    ["before a name", "SELECT nope, :id", "nope", "nope, :id"],
+    ["after names", "SELECT :customer, :id, :id, nope", "nope", "nope"],
+    ["on a name", "SELECT :customer + 1", "$1", ":customer + 1"],
+    ["on a name after a word", "SELECT 1 LIMIT:n", "$1", ":n"],
+    ["after characters of two units", "SELECT '🐘🐘', :id, nope", "nope", "nope"],
+  ] as const) {
+    test(name, () => assert.equal(foundAt(sql, word), rest))
+  }
+
+  test("at the end of the text", () => {
+    const sql = "SELECT :customer +"
+    const { length } = bindNamedParameters(sql).sql
+    assert.equal(positionBeforeBinding(sql, length + 1), sql.length + 1)
+  })
 })

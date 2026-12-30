@@ -14,11 +14,20 @@ export interface BoundSql {
   positional: number
 }
 
-/**
- * Replaces each `:name` by a `$n`, the same one each time the name comes back. Names are case
- * sensitive, as in `psql`. Offsets after a replaced name differ from those of the original.
- */
-export function bindNamedParameters(sql: string): BoundSql {
+/** A token of the original statement, and what is sent in its place. */
+interface Piece {
+  original: string
+  sent: string
+}
+
+/** A statement cut into pieces that follow each other, in the original as in what is sent. */
+interface Binding {
+  pieces: Piece[]
+  names: string[]
+  positional: number
+}
+
+function bind(sql: string): Binding {
   const tokens = tokenize(sql)
   let positional = 0
   for (const token of tokens) {
@@ -28,19 +37,50 @@ export function bindNamedParameters(sql: string): BoundSql {
   }
 
   const names: string[] = []
-  let bound = ""
+  const pieces: Piece[] = []
+  let last = ""
   for (const token of tokens) {
-    if (token.kind !== "named-parameter") {
-      bound += token.text
-      continue
+    let sent = token.text
+    if (token.kind === "named-parameter") {
+      const name = token.text.slice(1)
+      if (!names.includes(name)) names.push(name)
+      // `$` may be part of a word: `LIMIT:n` must not become `LIMIT$1`.
+      const space = /[\w$\u0080-\uffff]/.test(last) ? " " : ""
+      sent = `${space}$${positional + names.indexOf(name) + 1}`
     }
-    const name = token.text.slice(1)
-    if (!names.includes(name)) names.push(name)
-    // `$` may be part of a word: `LIMIT:n` must not become `LIMIT$1`.
-    if (/[\w$\u0080-\uffff]/.test(bound.at(-1) ?? "")) bound += " "
-    bound += `$${positional + names.indexOf(name) + 1}`
+    pieces.push({ original: token.text, sent })
+    last = sent.at(-1) ?? last
   }
-  return { sql: bound, names, positional }
+  return { pieces, names, positional }
+}
+
+/**
+ * Replaces each `:name` by a `$n`, the same one each time the name comes back. Names are case
+ * sensitive, as in `psql`. Offsets after a replaced name differ from those of the original:
+ * `positionBeforeBinding` gives those back.
+ */
+export function bindNamedParameters(sql: string): BoundSql {
+  const { pieces, names, positional } = bind(sql)
+  return { sql: pieces.map((piece) => piece.sent).join(""), names, positional }
+}
+
+/**
+ * Where in `sql` the server found an error, when it was sent as `bindNamedParameters` returns it.
+ * Both positions are those of a `PgError`: in characters, counted from 1. Inside a `$n`, it is the
+ * start of the name.
+ */
+export function positionBeforeBinding(sql: string, position: number): number {
+  let original = 1
+  let sent = 1
+  for (const piece of bind(sql).pieces) {
+    const length = [...piece.sent].length
+    if (position < sent + length) {
+      return piece.sent === piece.original ? original + position - sent : original
+    }
+    original += [...piece.original].length
+    sent += length
+  }
+  return original + position - sent
 }
 
 /** Lists the names of the parameters, each once, in order of appearance. */
