@@ -103,6 +103,11 @@ test("the command of the settings is given to the editor", async () => {
   ui.press("ctrl+e")
   await ui.settle()
   assert.deepEqual(externalEditor.calls, [{ text, command: "code --wait" }])
+  ui.press(":")
+  ui.terminal.type("set editor.command vim -n")
+  ui.press("enter", "ctrl+e")
+  await ui.settle()
+  assert.deepEqual(externalEditor.calls.at(-1), { text, command: "vim -n" })
 })
 
 test("a text that is not changed is said, and is not an undo step", async () => {
