@@ -211,6 +211,18 @@ test("a search that is cancelled gives the range back as it was", async () => {
   assert.deepEqual([grid.selectedCount, grid.isSelectingRange], [3, true])
 })
 
+test("the command line takes the keys, and gives the range back when it closes", async () => {
+  const { ui, grid, go } = await open(500)
+  await go("V 2 j : V space j")
+  assert.match(ui.screen(), / COMMAND /)
+  assert.match(ui.screen(), /:V j/)
+  assert.deepEqual([grid.row, grid.selectedCount, grid.isSelectingRange], [2, 3, true])
+  await go("escape")
+  assert.match(ui.screen(), / VISUAL /)
+  await go("j")
+  assert.deepEqual([grid.selectedCount, grid.isSelectingRange], [4, true])
+})
+
 test("every move of the cursor extends the range", async () => {
   for (const [keys, last] of [
     ["down", 1],
