@@ -1,5 +1,6 @@
 // Turns the rows of a result into what a chart draws: categories, and series of numbers.
 import type { ChartSpec, Field, Row } from "../../core/index.ts"
+import { timesOf } from "./dates.ts"
 import { isNumeric, parseNumber } from "./numbers.ts"
 import { type TableData, tableData } from "./table-data.ts"
 import { type TileData, tileData } from "./tile-data.ts"
@@ -15,6 +16,8 @@ export interface Series {
 export interface ChartData {
   /** The labels of the `x` column, or a single empty one when the chart has no such column. */
   readonly categories: readonly string[]
+  /** The time of each category, in milliseconds, or null unless all of them are dates. */
+  readonly times: readonly number[] | null
   readonly series: readonly Series[]
   /** What a `value` tile shows, or null for the other types. */
   readonly tile: TileData | null
@@ -25,7 +28,7 @@ export interface ChartData {
 }
 
 function nothing(problem: string): ChartData {
-  return { categories: [], series: [], tile: null, table: null, problem }
+  return { categories: [], times: null, series: [], tile: null, table: null, problem }
 }
 
 /** Adds a number to those already in a cell of a series. A NULL changes nothing. */
@@ -55,7 +58,8 @@ function seriesOfColumns(
     }
     return { name: names[at] ?? "", values }
   })
-  return { categories, series, tile: null, table: null, problem: null }
+  const times = timesOf(categories)
+  return { categories, times, series, tile: null, table: null, problem: null }
 }
 
 /** Gives each text a position, in the order they first appear. */
@@ -97,7 +101,9 @@ function seriesOfValues(
       }),
     ),
   )
-  return { categories: [...categories.keys()], series, tile: null, table: null, problem: null }
+  const labels = [...categories.keys()]
+  const times = timesOf(labels)
+  return { categories: labels, times, series, tile: null, table: null, problem: null }
 }
 
 /**
@@ -133,7 +139,7 @@ export function chartData(
   const indexOf = (name: string) => fields.findIndex((field) => field.name === name)
   if (spec.type === "table") {
     const table = tableData(fields, rows, spec)
-    return { categories: [], series: [], tile: null, table, problem: null }
+    return { categories: [], times: null, series: [], tile: null, table, problem: null }
   }
   const y = spec.y.map(indexOf)
   for (const [at, column] of y.entries()) {
@@ -146,7 +152,7 @@ export function chartData(
     const tile = tileData(rows, y, spec)
     return typeof tile === "string"
       ? nothing(tile)
-      : { categories: [], series: [], tile, table: null, problem: null }
+      : { categories: [], times: null, series: [], tile, table: null, problem: null }
   }
   const x = spec.x === null ? null : indexOf(spec.x)
   const data =

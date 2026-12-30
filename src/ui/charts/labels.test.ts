@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { widthOf } from "tui"
-import { placeLabels } from "./labels.ts"
+import { placeLabels, placePoints } from "./labels.ts"
 
 const textsOf = (labels: readonly string[], slot: number) =>
   placeLabels(labels, slot).map(({ text }) => text)
@@ -44,4 +44,30 @@ test("labels never touch and never leave the chart", () => {
       assert.ok(end <= names.length * slot)
     }
   }
+})
+
+test("names of points are under them, and moved inside at the edges", () => {
+  const labels = placePoints(["Jan", "Feb", "Mar"], 21, (index) => index * 10)
+  assert.deepEqual(labels, [
+    { column: 0, text: "Jan" },
+    { column: 9, text: "Feb" },
+    { column: 18, text: "Mar" },
+  ])
+})
+
+test("names of points are one in every few when they would touch, and stay distinct", () => {
+  const months = Array.from({ length: 12 }, (_, index) => `2026-${index + 1}`)
+  const place = (columns: number) =>
+    placePoints(months, columns, (index) => Math.round((index / 11) * (columns - 1)))
+  for (let columns = 1; columns <= 120; columns++) {
+    let free = 0
+    for (const { column, text } of place(columns)) {
+      const start = text.replace("…", "")
+      assert.ok(column >= free && months.some((month) => month.startsWith(start)), text)
+      free = column + text.length + 1
+    }
+    assert.ok(free - 1 <= columns)
+  }
+  assert.equal(place(120).length, 12)
+  assert.ok(place(40).length > 2)
 })

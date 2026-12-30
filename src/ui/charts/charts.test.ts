@@ -34,6 +34,7 @@ const orders = chartData(statusFields, statusRows, {
 function numbers(...series: readonly (readonly (number | null)[])[]): ChartData {
   return {
     categories: (series[0] ?? []).map((_, index) => `c${index}`),
+    times: null,
     series: series.map((values, index) => ({ name: `s${index}`, values })),
     tile: null,
     table: null,

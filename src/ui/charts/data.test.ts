@@ -31,6 +31,7 @@ describe("the rows of a result", () => {
     const data = chartData(fields, rows, spec({ x: "day", y: ["sales", "cost"] }))
     assert.deepEqual(data, {
       categories: ["Mon", "Mon", "Tue", "Tue", "Tue"],
+      times: null,
       series: [
         { name: "sales", values: [10, 20.5, null, 7, 1] },
         { name: "cost", values: [4, null, 6, 3, 1] },
@@ -52,6 +53,18 @@ describe("the rows of a result", () => {
       { name: "north", values: [10, null] },
       { name: "south", values: [20.5, 8] },
     ])
+  })
+
+  test("have times when all the categories are dates", () => {
+    const dates: readonly Row[] = [
+      ["2026-01-02", "north", "1", null],
+      ["2026-01-01", "north", "2", null],
+    ]
+    const times = [Date.UTC(2026, 0, 2), Date.UTC(2026, 0, 1)]
+    for (const series of [null, "region"]) {
+      const data = chartData(fields, dates, spec({ x: "day", y: ["sales"], series }))
+      assert.deepEqual(data.times, times)
+    }
   })
 
   test("name the column too when several are split", () => {

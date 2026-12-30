@@ -47,3 +47,67 @@ export function placeLabels(labels: readonly string[], slot: number): readonly P
   }
   return []
 }
+
+/** A label for a point, and the column of that point. */
+export interface PointLabel {
+  readonly center: number
+  readonly text: string
+}
+
+/**
+ * Places labels under their points, moved inside when they would cross an edge. Returns null when
+ * one is too long, or when two are closer than `gap` columns.
+ */
+export function placeAll(
+  labels: readonly PointLabel[],
+  columns: number,
+  gap: number,
+): readonly PlacedLabel[] | null {
+  const placed: PlacedLabel[] = []
+  let free = 0
+  for (const { center, text } of labels) {
+    const width = widthOf(text)
+    const middle = center - Math.floor(width / 2)
+    const column = Math.max(0, Math.min(middle, columns - width))
+    if (width > columns || column < free) {
+      return null
+    }
+    if (width > 0) {
+      placed.push({ column, text })
+      free = column + width + gap
+    }
+  }
+  return placed
+}
+
+/**
+ * Places the names of points spread over `columns`: all of them, or one in every few. Like those
+ * of `placeLabels`, they are cut only when they can still be told apart.
+ */
+export function placePoints(
+  labels: readonly string[],
+  columns: number,
+  columnOf: (index: number) => number,
+): readonly PlacedLabel[] {
+  const distance = labels.length < 2 ? columns : (columns - 1) / (labels.length - 1)
+  for (let every = Math.ceil(2 / distance); every <= Math.max(1, labels.length); every++) {
+    const shown = labels.filter((_, index) => index % every === 0).map(onOneLine)
+    const longest = shown.reduce((most, text) => Math.max(most, widthOf(text)), 0)
+    const room = shown.length < 2 ? columns : Math.floor(every * distance) - 1
+    if (room < Math.min(shortest, longest)) {
+      continue
+    }
+    const cut = shown.map((text) => truncate(text, room))
+    if (longest > room && new Set(cut).size < new Set(shown).size) {
+      continue
+    }
+    const points = cut.map((text, index): PointLabel => {
+      return { center: columnOf(index * every), text }
+    })
+    const placed = placeAll(points, columns, 1)
+    if (placed !== null) {
+      return placed
+    }
+  }
+  return []
+}
