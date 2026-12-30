@@ -2,6 +2,7 @@ import { commands } from "./cli/commands/index.ts"
 import { usageError } from "./cli/errors.ts"
 import { processIo } from "./cli/io.ts"
 import { runCli } from "./cli/run.ts"
+import { createExternalEditor } from "./config/external-editor.ts"
 import { configLocations, systemEnvironment } from "./config/paths.ts"
 import { loadSettings } from "./config/settings.ts"
 import { createFakeServices } from "./core/fakes/index.ts"
@@ -12,11 +13,16 @@ import { openSample } from "./ui/demo.ts"
 
 const io = processIo()
 
-/** Sample data in memory, on which time passes for real, with the settings of the user. */
+/**
+ * Sample data in memory, on which time passes for real, with the settings and the text editor of
+ * the user.
+ */
 function demoServices(projectDir: string | undefined): Services {
   const { connections, catalog, data, config, secrets, clipboard, files } = createFakeServices()
   config.loadedSettings = loadSettings(configLocations(systemEnvironment(), projectDir))
-  return { connections, catalog, data, config, secrets, clipboard, clock: systemClock, files }
+  const clock = systemClock
+  const externalEditor = createExternalEditor({ platform: process.platform, env: process.env })
+  return { connections, catalog, data, config, secrets, clipboard, externalEditor, clock, files }
 }
 
 process.exitCode = await runCli(process.argv.slice(2), {

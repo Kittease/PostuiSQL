@@ -20,4 +20,4 @@ export {
   fakeTable,
   sampleSql,
 } from "./shop.ts"
-export { FakeClipboard, FakeClock, FakeFiles, FakeSecrets } from "./system.ts"
+export { FakeClipboard, FakeClock, FakeExternalEditor, FakeFiles, FakeSecrets } from "./system.ts"

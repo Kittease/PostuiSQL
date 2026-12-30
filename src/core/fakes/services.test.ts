@@ -40,6 +40,7 @@ test("the fakes can be used wherever services are expected, and share nothing", 
     "config",
     "connections",
     "data",
+    "externalEditor",
     "files",
     "secrets",
     "shop",
@@ -427,6 +428,20 @@ describe("system", () => {
     const { clipboard } = createFakeServices()
     await clipboard.write("1042")
     assert.equal(clipboard.text, "1042")
+  })
+
+  test("the external editor gives the text back, or what the test says", async () => {
+    const { externalEditor } = createFakeServices()
+    assert.deepEqual(await externalEditor.edit("select 1", null), { saved: true, text: "select 1" })
+    externalEditor.answer = () => ({ saved: false, reason: "The editor failed." })
+    assert.deepEqual(await externalEditor.edit("select 2", "vim"), {
+      saved: false,
+      reason: "The editor failed.",
+    })
+    assert.deepEqual(externalEditor.calls, [
+      { text: "select 1", command: null },
+      { text: "select 2", command: "vim" },
+    ])
   })
 
   test("the clock calls back in order, only when it is moved", () => {

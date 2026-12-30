@@ -5,7 +5,7 @@ import { FakeConnections } from "./connections.ts"
 import { FakeData } from "./data.ts"
 import type { FakeDatabase } from "./database.ts"
 import { createShopDatabase } from "./shop.ts"
-import { FakeClipboard, FakeClock, FakeFiles, FakeSecrets } from "./system.ts"
+import { FakeClipboard, FakeClock, FakeExternalEditor, FakeFiles, FakeSecrets } from "./system.ts"
 
 /** The services in memory, with the controls each fake gives to tests. */
 export interface FakeServices extends Services {
@@ -17,6 +17,7 @@ export interface FakeServices extends Services {
   readonly config: FakeConfig
   readonly secrets: FakeSecrets
   readonly clipboard: FakeClipboard
+  readonly externalEditor: FakeExternalEditor
   readonly clock: FakeClock
   readonly files: FakeFiles
 }
@@ -33,6 +34,7 @@ export function createFakeServices(shop: FakeDatabase = createShopDatabase()): F
     config: new FakeConfig(),
     secrets: new FakeSecrets(),
     clipboard: new FakeClipboard(),
+    externalEditor: new FakeExternalEditor(),
     clock,
     files: new FakeFiles(),
   }

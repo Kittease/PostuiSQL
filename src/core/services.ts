@@ -145,6 +145,27 @@ export interface Clipboard {
   write(text: string): Promise<void>
 }
 
+/** What became of a text given to the external editor. */
+export type EditedText =
+  | { readonly saved: true; readonly text: string }
+  | {
+      /** The editor could not be opened, or ended with an error: the text must not change. */
+      readonly saved: false
+      /** A sentence for the user. */
+      readonly reason: string
+    }
+
+/** The text editor of the user, another program that takes the terminal. */
+export interface ExternalEditor {
+  /**
+   * Opens `text` in the editor and waits until it is closed. The interface must have given the
+   * terminal back before. Rejects when the text cannot be handed over, such as on a full disk.
+   *
+   * @param command the command line of the editor, or null to follow `$VISUAL` and `$EDITOR`.
+   */
+  edit(text: string, command: string | null): Promise<EditedText>
+}
+
 /** Time, so that tests decide how fast it passes. */
 export interface Clock {
   /** Milliseconds since 1970. */
@@ -190,6 +211,7 @@ export interface Services {
   readonly config: ConfigService
   readonly secrets: SecretService
   readonly clipboard: Clipboard
+  readonly externalEditor: ExternalEditor
   readonly clock: Clock
   readonly files: FileService
 }

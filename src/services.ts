@@ -1,5 +1,6 @@
 // The real services: what the interfaces of `src/core` stand for outside tests and the demo.
 import { dirname } from "node:path"
+import { createExternalEditor } from "./config/external-editor.ts"
 import { configLocations, systemEnvironment } from "./config/paths.ts"
 import { createSecretStore } from "./config/secrets.ts"
 import { createConfigService } from "./config/service.ts"
@@ -9,7 +10,10 @@ import { readPgpass } from "./pg/pgpass.ts"
 import { createConnectionService } from "./pg/service.ts"
 
 /** The services that work on a real server and on the files of the user, so far. */
-export type RealServices = Pick<Services, "config" | "secrets" | "connections" | "catalog">
+export type RealServices = Pick<
+  Services,
+  "config" | "secrets" | "connections" | "catalog" | "externalEditor"
+>
 
 /** Settings of `createServices`. */
 export interface ServicesOptions {
@@ -41,5 +45,6 @@ export function createServices({ projectDir, warn }: ServicesOptions): RealServi
     }),
     connections: createConnectionService(),
     catalog: createCatalogService(),
+    externalEditor: createExternalEditor({ platform: process.platform, env: process.env }),
   }
 }
