@@ -16,5 +16,7 @@ export const resultsPanel: Panel = {
   id: "results",
   name: "Results",
   tabs,
+  footer: (state) => activeTab(state).footer?.(state) ?? "",
+  component: (state) => activeTab(state).component?.(state) ?? null,
   draw: (area) => activeTab(area.state).draw(area),
 }

@@ -106,5 +106,9 @@ export interface ResultsTab {
   readonly title: string
   /** Whether the tab exists for what is open. Without it, it always does. */
   appliesTo?: (open: OpenObject | null) => boolean
+  /** Written in the bottom border of the panel while the tab is shown. */
+  footer?: (state: AppState) => string
+  /** The component of the tab that has the focus with it, or null, as for a panel. */
+  component?: (state: AppState) => string | null
   draw: (area: PanelArea) => void
 }
