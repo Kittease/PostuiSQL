@@ -1,7 +1,14 @@
 import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import { describe, test } from "node:test"
-import { PlanFormatError, type PlanNode, parseExplain, type QueryPlan } from "./explain.ts"
+import { RefusedError } from "../core/index.ts"
+import {
+  explainCommands,
+  PlanFormatError,
+  type PlanNode,
+  parseExplain,
+  type QueryPlan,
+} from "./explain.ts"
 
 // Real output for the seed on Postgres 18, and for a table like `products` on Postgres 14.
 const fixtures = new URL("../../test/fixtures/explain/", import.meta.url)
@@ -345,6 +352,63 @@ describe("output that is not one plan", () => {
       assert.throws(
         () => parseExplain(text),
         (error) => error instanceof PlanFormatError && reason.test(error.message),
+      )
+    })
+  }
+})
+
+describe("explainCommands", () => {
+  const idle = { analyze: true, transactionState: "idle" } as const
+
+  test("a plain EXPLAIN runs nothing, so there is nothing to undo", () => {
+    assert.deepEqual(explainCommands("DELETE FROM t", { ...idle, analyze: false }), {
+      before: null,
+      explain: "EXPLAIN (FORMAT JSON) DELETE FROM t",
+      after: null,
+    })
+  })
+
+  for (const sql of [
+    "DELETE FROM t",
+    "WITH d AS (DELETE FROM t RETURNING *) TABLE d",
+    "SELECT f()",
+  ]) {
+    test(`ANALYZE of ${sql} is rolled back`, () => {
+      assert.deepEqual(explainCommands(sql, idle), {
+        before: "BEGIN",
+        explain: `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${sql}`,
+        after: "ROLLBACK",
+      })
+    })
+  }
+
+  for (const transactionState of ["in-transaction", "failed"] as const) {
+    test(`the transaction of the user is kept when it is ${transactionState}`, () => {
+      const { before, after } = explainCommands("DELETE FROM t", { ...idle, transactionState })
+      assert.equal(before, "SAVEPOINT postuisql_explain")
+      assert.equal(
+        after,
+        "ROLLBACK TO SAVEPOINT postuisql_explain; RELEASE SAVEPOINT postuisql_explain",
+      )
+    })
+  }
+
+  test("the semicolon and the comments around are left out", () => {
+    const { explain } = explainCommands("-- all\n(SELECT ';' -- one\n, $1); -- end", idle)
+    assert.equal(explain, "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) (SELECT ';' -- one\n, $1)")
+  })
+
+  const refused: [sql: string, reason: RegExp][] = [
+    ["", /no statement to explain/],
+    [" -- nothing\n;", /no statement to explain/],
+    ["SELECT 1; DELETE FROM t", /Only one statement/],
+    ["explain analyze SELECT 1", /EXPLAIN already/],
+  ]
+  for (const [sql, reason] of refused) {
+    test(`${JSON.stringify(sql)} is refused`, () => {
+      assert.throws(
+        () => explainCommands(sql, idle),
+        (error) => error instanceof RefusedError && reason.test(error.message),
       )
     })
   }

@@ -1,4 +1,69 @@
-// Turns the JSON output of EXPLAIN into a tree with the time spent in each node.
+// Builds EXPLAIN statements and turns the JSON they return into a tree with the time spent in each
+// node. Nothing here talks to the server.
+import { RefusedError, type TransactionState } from "../core/index.ts"
+import { splitStatements } from "../sql/statements.ts"
+
+/** What to send to get the plan of a statement, in this order. */
+export interface ExplainCommands {
+  /** Send it first when it is not null. When it fails, send nothing else. */
+  readonly before: string | null
+  /**
+   * Returns one row with one value, the text for `parseExplain`. The explained statement comes
+   * last in it, unchanged, so its `$1`, `$2`... still need their values.
+   */
+  readonly explain: string
+  /**
+   * Undoes what `explain` changed. When it is not null, send it even if `explain` failed or was
+   * cancelled. It can hold two statements, so send it without parameters.
+   */
+  readonly after: string | null
+}
+
+/** How to explain a statement. */
+export interface ExplainOptions {
+  /** Runs the statement to measure it, instead of only planning it. */
+  readonly analyze: boolean
+  /** Where the session stands: a transaction opened by the user must survive. */
+  readonly transactionState: TransactionState
+}
+
+const savepoint = "postuisql_explain"
+
+/**
+ * Builds the commands that explain one statement.
+ *
+ * ANALYZE runs the statement, so it is always undone, even for a SELECT: a function it calls may
+ * write. What Postgres never rolls back, such as the values taken from a sequence, stays.
+ * A read-only profile is not checked here.
+ *
+ * Throws a `RefusedError` when `sql` does not hold exactly one statement, or is an EXPLAIN already.
+ */
+export function explainCommands(sql: string, options: ExplainOptions): ExplainCommands {
+  const statements = splitStatements(sql)
+  const statement = statements[0]
+  if (statement === undefined) {
+    throw new RefusedError("There is no statement to explain. Write one, then try again.")
+  }
+  // EXPLAIN would only apply to the first one, and the others would really run.
+  if (statements.length > 1) {
+    throw new RefusedError("Only one statement can be explained at a time. Select one of them.")
+  }
+  if (/^explain\b/i.test(statement.text)) {
+    throw new RefusedError("This statement is an EXPLAIN already. Remove that word, or run it.")
+  }
+  if (!options.analyze) {
+    return { before: null, explain: `EXPLAIN (FORMAT JSON) ${statement.text}`, after: null }
+  }
+  const explain = `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${statement.text}`
+  if (options.transactionState === "idle") {
+    return { before: "BEGIN", explain, after: "ROLLBACK" }
+  }
+  return {
+    before: `SAVEPOINT ${savepoint}`,
+    explain,
+    after: `ROLLBACK TO SAVEPOINT ${savepoint}; RELEASE SAVEPOINT ${savepoint}`,
+  }
+}
 
 /** A property of a plan as the server names it, such as `Hash Cond`, with its value as text. */
 export interface PlanDetail {
