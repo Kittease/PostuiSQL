@@ -18,10 +18,27 @@ function run(command: string, args: string[], input = "") {
   return { status, stdout, stderr }
 }
 
-for (const args of [["--version"], []]) {
+/** Command lines and the exit code each must end with. */
+const scenarios: [status: number, ...args: string[]][] = [
+  [0, "--version"],
+  [0, "--help"],
+  [0, "commands", "--help"],
+  [0, "commands"],
+  [0, "commands", "--format", "json"],
+  [0, "commands", "--format=csv", "--no-color"],
+  [2],
+  [2, "comands"],
+  [2, "commands", "--formt", "json"],
+  [2, "commands", "--format", "xml"],
+  [2, "postgres://me:secret@localhost/shop"],
+]
+
+for (const [status, ...args] of scenarios) {
   const native = run(resolve(binaryPath), args)
-  assert.equal(native.status, 0, native.stderr)
+  assert.equal(native.status, status, `${args.join(" ")}: ${native.stderr}`)
   assert.deepEqual(native, run(process.execPath, ["src/main.ts", ...args]))
+  assert.equal(native[status === 0 ? "stderr" : "stdout"], "")
+  assert.doesNotMatch(native.stderr, /secret/)
   if (args[0] === "--version") {
     assert.equal(native.stdout, `${manifest.version}\n`)
   }

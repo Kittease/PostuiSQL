@@ -133,12 +133,18 @@ postuisql schema show <profile> <[schema.]table>
 postuisql query <profile> [sql] [--file <path> | -] [--param k=v]... [--limit n] [--write]
 postuisql snippets list | show <name> | run <name> --profile <p> [--param k=v]...
 postuisql reports  list | show <name> | run <name> --profile <p>
+postuisql commands                        list every command
 postuisql agent-guide
+postuisql --version
 ```
 
 - Every command takes `--format table|json|csv`, `--no-color`, `--project-dir <path>`, `--help`.
+- Help is generated from the command definitions in `src/cli/commands/`. It documents the keys of the JSON output: keys may be added, never renamed or removed.
+- A first word that is not a command is a profile or a URL. When it is nearly a command name it is refused with a suggestion; `postuisql -- <profile>` opens it anyway. After `--` nothing is read as a flag or a command.
+- JSON is an array with one object per row. A repeated column name gets a suffix (`id`, `id_2`). In CSV, NULL is an empty field and empty text is `""`. In a table, NULL is `NULL` and control characters are shown as escapes.
+- Tables are cut to the terminal width only when stdout is a terminal. Column widths come from the first 500 rows, so any result streams in bounded memory.
 - `query` runs in a read-only transaction unless `--write` is given; `--write` is refused on a read-only profile.
-- Never prompts when not attached to a terminal.
+- Never prompts, and does not open the UI, unless stdin and stdout are both terminals.
 - Exit codes: `0` ok, `1` query or runtime error, `2` usage, `3` connection or authentication, `4` refused.
 - Data goes to stdout; notices, timing and errors go to stderr.
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -7,14 +7,27 @@ import { fileURLToPath } from "node:url"
 const main = fileURLToPath(new URL("./main.ts", import.meta.url))
 const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"))
 
-function run(...args: string[]): string {
-  return execFileSync(process.execPath, [main, ...args], { encoding: "utf8" })
+function run(...args: string[]) {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [main, ...args], {
+    encoding: "utf8",
+  })
+  return { status, stdout, stderr }
 }
 
 test("--version prints the version from package.json", () => {
-  assert.equal(run("--version"), `${manifest.version}\n`)
+  assert.deepEqual(run("--version"), { status: 0, stdout: `${manifest.version}\n`, stderr: "" })
 })
 
-test("without --version it prints a placeholder", () => {
-  assert.match(run(), /no interface yet/)
+test("a command prints its data on stdout", () => {
+  const { status, stdout, stderr } = run("commands", "--format", "json")
+  assert.equal(status, 0)
+  assert.equal(stderr, "")
+  assert.ok(Array.isArray(JSON.parse(stdout)))
+})
+
+test("the interface does not start without a terminal", () => {
+  const { status, stdout, stderr } = run()
+  assert.equal(status, 2)
+  assert.equal(stdout, "")
+  assert.match(stderr, /needs a terminal/)
 })

@@ -1,0 +1,106 @@
+import { version } from "../version.ts"
+import type { CommandContext } from "./context.ts"
+import type { Command } from "./definition.ts"
+import { CliError, exitCodes, usageError } from "./errors.ts"
+import { helpFor } from "./help.ts"
+import { type CliIo, OutputClosed, type TextOutput } from "./io.ts"
+import { type GlobalOptions, type Input, parse } from "./parse.ts"
+import { createRowWriter } from "./rows.ts"
+
+/** What the interface is opened with. */
+export type UiRequest = {
+  /** A profile name or a URL. */
+  target: string | undefined
+  /** The value of `--project-dir`. */
+  projectDir: string | undefined
+  /** `false` when `--no-color` was given. */
+  color: boolean
+}
+
+/** What the command line needs from the rest of the program. */
+export type CliOptions = {
+  io: CliIo
+  commands: readonly Command[]
+  /** Opens the interface and resolves when it closes. Only called on a terminal. */
+  openUi: (request: UiRequest) => Promise<void>
+}
+
+/** Colors need a terminal and can be turned off with `--no-color`, `NO_COLOR` or `TERM=dumb`. */
+function usesColor(output: TextOutput, io: CliIo, wanted: boolean): boolean {
+  return wanted && output.terminal && (io.env.NO_COLOR ?? "") === "" && io.env.TERM !== "dumb"
+}
+
+/** Whether a person can answer. Without one, nothing may wait for a key. */
+function isInteractive(io: CliIo): boolean {
+  return io.stdinTerminal && io.stdout.terminal
+}
+
+/** Hides the password of a connection URL or string that an error message repeats. */
+function withoutPasswords(message: string): string {
+  return message
+    .replace(/(:\/\/[^\s:@/]*:)\S*@/g, "$1***@")
+    .replace(/(password\s*=\s*)('(?:[^'\\]|\\.)*'|[^\s&"]+)/gi, "$1***")
+}
+
+function createContext(
+  input: Input,
+  options: GlobalOptions,
+  { io, commands }: CliOptions,
+): CommandContext {
+  return {
+    input,
+    projectDir: options.projectDir,
+    interactive: isInteractive(io),
+    rows: (columns) =>
+      createRowWriter(columns, {
+        format: options.format,
+        write: io.stdout.write,
+        width: io.stdout.terminal ? io.stdout.columns : undefined,
+        color: usesColor(io.stdout, io, options.color),
+      }),
+    print: io.stdout.write,
+    note: (line) => io.stderr.write(`${line}\n`),
+    commands,
+  }
+}
+
+async function dispatch(argv: readonly string[], cli: CliOptions): Promise<void> {
+  const { io, commands, openUi } = cli
+  const invocation = parse(argv, commands)
+  if (invocation.kind === "version") {
+    await io.stdout.write(`${version}\n`)
+  } else if (invocation.kind === "help") {
+    await io.stdout.write(helpFor(invocation.topic, commands))
+  } else if (invocation.kind === "ui") {
+    const { target, options } = invocation
+    if (!isInteractive(io)) {
+      const start = target === undefined ? "The" : `"${target}" is not a command, and the`
+      throw usageError(
+        `${start} interface needs a terminal. Run postuisql --help to list the commands that work without one.`,
+      )
+    }
+    await openUi({ target, projectDir: options.projectDir, color: options.color })
+  } else {
+    const command = commands.find((candidate) => candidate.name === invocation.name)
+    await command?.run(createContext(invocation.input, invocation.options, cli))
+  }
+}
+
+/** Runs a command line, reports its errors on stderr and returns the exit code. */
+export async function runCli(argv: readonly string[], cli: CliOptions): Promise<number> {
+  try {
+    await dispatch(argv, cli)
+    return exitCodes.ok
+  } catch (error) {
+    if (error instanceof OutputClosed) {
+      return exitCodes.ok
+    }
+    const { io } = cli
+    const label = usesColor(io.stderr, io, !argv.includes("--no-color"))
+      ? "\x1b[31merror:\x1b[0m"
+      : "error:"
+    const message = error instanceof Error ? error.message : String(error)
+    await io.stderr.write(`${label} ${withoutPasswords(message)}\n`)
+    return error instanceof CliError ? error.exitCode : exitCodes.failure
+  }
+}
