@@ -74,6 +74,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - Never declare a type as an array of itself, such as `type Json = string | Json[]`: scriptc 0.6.0 follows it without end ([scriptc#5611](https://github.com/vercel-labs/scriptc/issues/5611)). macOS and Linux recover, but on Windows scriptc crashes with status 3221225725 and no message. The check refuses such an alias on every system. Put the array in a class, as `TomlList` does.
 - `unknown[]` is no way around it: it compiles without a warning, but a table that is changed and stored back is then merged with the old one.
 - The Windows build has no check of the stack depth: recursion that is too deep ends the program instead of throwing a `RangeError`.
+- Never hold `posix` or `win32` of `node:path` in a variable: call their functions directly, as `src/config/paths.ts` does. scriptc 0.6.0 forgets a part of its runtime then, and on Windows the program does not link (undefined symbol `scr_sym_new`). Only the Windows job shows it, and only for a program where nothing else brings that part in.
 - The check loads each module except `src/main.ts` in Node to list its exports, so a module must not start work when it is imported.
 - `eval` compiles and then throws when it runs. The linter refuses it, not this check.
 

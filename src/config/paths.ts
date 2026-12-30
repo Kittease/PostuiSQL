@@ -61,8 +61,31 @@ function homeDirectory(environment: PathEnvironment): string {
   return named !== undefined && pathOf(environment).isAbsolute(named) ? named : home
 }
 
-function pathOf(environment: PathEnvironment) {
-  return environment.platform === "win32" ? win32 : posix
+/** The functions of `node:path` that depend on the system. */
+interface PathRules {
+  isAbsolute: (path: string) => boolean
+  dirname: (path: string) => string
+  join: (first: string, second: string) => string
+  resolve: (first: string, second?: string) => string
+}
+
+// Not the modules themselves: on Windows, scriptc 0.6.0 cannot link a program that holds `posix` or
+// `win32` in a variable. It leaves out a part of its runtime that they need.
+const posixRules: PathRules = {
+  isAbsolute: (path) => posix.isAbsolute(path),
+  dirname: (path) => posix.dirname(path),
+  join: (first, second) => posix.join(first, second),
+  resolve: (first, second = "") => posix.resolve(first, second),
+}
+const windowsRules: PathRules = {
+  isAbsolute: (path) => win32.isAbsolute(path),
+  dirname: (path) => win32.dirname(path),
+  join: (first, second) => win32.join(first, second),
+  resolve: (first, second = "") => win32.resolve(first, second),
+}
+
+function pathOf(environment: PathEnvironment): PathRules {
+  return environment.platform === "win32" ? windowsRules : posixRules
 }
 
 /** Returns the configuration directory of the user, whether or not it exists. */
