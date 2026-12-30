@@ -354,3 +354,29 @@ describe("the tab", () => {
     assert.equal(ui.app.state.explain.shown, null)
   })
 })
+
+for (const [columns, rows] of [
+  [80, 24],
+  [160, 50],
+] as const) {
+  test(`the mouse points at the nodes, below their heading, at ${columns}x${rows}`, async () => {
+    const ui = await open(deepPlan(60), { columns, rows })
+    await command(ui, "explain analyze")
+    const { list } = ui.app.state.explain
+    const place = ui.terminal.find("Node 4 ")
+    assert.ok(place, ui.screen())
+    ui.press("g", "1")
+    ui.terminal.click(place.x, place.y)
+    assert.deepEqual([ui.app.state.focus, list.cursor], ["results", 3])
+    const top = ui.terminal.find("Node 1 ")
+    assert.ok(top)
+    ui.terminal.click(place.x, top.y - 2)
+    assert.equal(list.cursor, 3, "the heading is no node")
+    ui.press("g", "1")
+    for (let turn = 0; turn < 20; turn++) {
+      ui.terminal.wheel(place.x, place.y, "down")
+    }
+    assert.match(ui.screen(), /Node 60 /)
+    assert.equal(ui.app.state.focus, "profiles")
+  })
+}

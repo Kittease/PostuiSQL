@@ -99,7 +99,7 @@ export interface PointedCell {
   readonly rows: number
 }
 
-/** What the mouse does on the content of a panel or of a tab. Lists need none: the shell does it. */
+/** What the mouse does on the content of a panel or of a tab. A list that fills its place needs none. */
 export interface PanelMouse {
   /**
    * Takes a click, once the panel has the focus. Returns the key that a double click stands for, or

@@ -135,8 +135,8 @@ function drawHeading(area: PanelArea, { sql, analyzed, rows }: ShownPlan): void 
   }
 }
 
-/** The rows of the panel that the heading takes. */
-const headingRows = 2
+/** The rows of the panel that the heading takes, above the list. */
+export const headingRows = 2
 
 /** Draws the content of the Explain tab. */
 export function drawExplain(area: PanelArea): void {
