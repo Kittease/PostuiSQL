@@ -2,6 +2,28 @@
 
 A PostgreSQL client for the terminal with vim-style keys. It is under construction: `docs/spec.md` describes where it is going.
 
+## Install
+
+On macOS and Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Kittease/PostuiSQL/main/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/Kittease/PostuiSQL/main/install.ps1 | iex
+```
+
+This installs the latest release in `~/.local/bin`, or in `%LOCALAPPDATA%\Programs\PostuiSQL` on Windows, and says how to add that directory to your `PATH` when it is missing. It needs macOS 14, a Linux with glibc 2.31 (not Alpine), or Windows on x64. Run it again to update.
+
+Set `POSTUISQL_VERSION` to install another version, such as a pre-release, and `POSTUISQL_INSTALL_DIR` to install in another directory:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Kittease/PostuiSQL/main/install.sh | POSTUISQL_VERSION=1.2.3-rc.1 sh
+```
+
 ## Development database
 
 You need Docker, with Compose. The server runs PostgreSQL 18 and holds an example shop.

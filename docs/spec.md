@@ -317,6 +317,17 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - `tui` is bundled without its compiler. As a normal dependency it would bring scriptc, more than 400 MB.
 - The `package.json` of the repository stays private: `scripts/npm-packages.ts` writes those of the packages.
 
+### Install scripts
+
+`install.sh` (macOS, Linux) and `install.ps1` (Windows) are run from `main` with one command, shown in the README. They find the archive of the machine in the latest final release, compare its checksum, check that the executable starts, then copy it to `~/.local/bin` or `%LOCALAPPDATA%\Programs\PostuiSQL`.
+
+- Any failure leaves the version already installed as it was.
+- They print how to add the directory to `PATH`, and never change `PATH` or a shell file themselves.
+- `POSTUISQL_VERSION` chooses a version, which is the only way to a pre-release. `POSTUISQL_INSTALL_DIR` chooses the directory. `POSTUISQL_RELEASES_URL` is for a mirror, and for the tests.
+- The checksum comes from the same place as the archive: it finds a damaged download, not a release replaced by someone else.
+- They rely on the names of the archives and of the tags. `test/install.test.ts` runs them on archives made by `scripts/archive.ts`; the tests of `install.ps1` need PowerShell and are skipped without it.
+- CI lints them with `shellcheck` and `PSScriptAnalyzer`, which `npm run verify` does not need.
+
 ### Releases
 
 Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI and the five archives, then, only if every job succeeded, a GitHub release with the archives and their checksums. A tag with a suffix, such as `v1.2.3-rc.1`, makes a pre-release. Any other form is refused before the long jobs start.
