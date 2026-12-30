@@ -59,6 +59,16 @@ export interface DataSource {
    * @param update gives what a row became, or null when it was deleted.
    */
   refresh(update: (row: Row) => Row | null): void
+  /**
+   * Reads every row, from the first one, and gives them to `take` a page at a time. The next page is
+   * only asked for once `take` is done, so any number of rows is read in bounded memory.
+   *
+   * The statement runs once more, from its start to its end: its rows are all of the same moment, and
+   * the connection is kept meanwhile. For a statement that ran once, gives the rows that are kept.
+   * Rejects with a `RefusedError` when the columns are no longer `fields`. Inside a transaction
+   * block, giving it up waits for the page that is being read.
+   */
+  readAll(take: (rows: readonly Row[]) => Promise<void>, options?: RequestOptions): Promise<void>
   /** Cancels what is running and frees the rows. The connection stays open. */
   close(): Promise<void>
 }

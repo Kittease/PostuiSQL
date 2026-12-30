@@ -71,6 +71,16 @@ export class SyntheticSource extends Gate implements DataSource {
     return { offset, rows }
   }
 
+  async readAll(
+    take: (rows: readonly Row[]) => Promise<void>,
+    options: RequestOptions = {},
+  ): Promise<void> {
+    for (let offset = 0; offset < this.rowCount; offset += 1000) {
+      const { rows } = await this.fetch(offset, 1000, options)
+      await take(rows)
+    }
+  }
+
   async estimateCount(): Promise<number | null> {
     return null
   }

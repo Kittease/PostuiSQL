@@ -379,6 +379,31 @@ describe("a statement that cannot be read in windows", () => {
     await assert.rejects(source.fetch(0, 10), { problem: "closed" })
   })
 
+  test("gives every row it kept without running again", async () => {
+    const { source, statements } = await run(1200)
+    const seen: (string | null | undefined)[] = []
+    await source.readAll(async (rows) => {
+      seen.push(...rows.map(([id]) => id))
+    })
+    assert.deepEqual([seen.length, seen[0], seen.at(-1)], [1200, "0", "1199"])
+    assert.equal(statements.length, 1)
+    const abort = new AbortController()
+    const reading = source.readAll(async () => abort.abort(), { signal: abort.signal })
+    await assert.rejects(reading, isCancelled)
+    // What was written since is given, without the rows that were deleted.
+    source.refresh(([id]) => (id === "7" ? ["changed"] : null))
+    seen.length = 0
+    await source.readAll(async (rows) => {
+      seen.push(...rows.map(([id]) => id))
+    })
+    assert.deepEqual([seen, statements.length], [["changed"], 1])
+    await source.close()
+    await assert.rejects(
+      source.readAll(async () => {}),
+      { problem: "closed" },
+    )
+  })
+
   test("keeps a part of its rows when there are too many", async () => {
     const { source, statements } = await run(maxKeptRows + 1)
     assert.deepEqual([source.command, source.truncated], [`UPDATE ${maxKeptRows + 1}`, true])

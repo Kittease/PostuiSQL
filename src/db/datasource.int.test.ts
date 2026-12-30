@@ -12,6 +12,7 @@ import {
 } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
 import { timeLimit } from "../../test/helpers/speed.ts"
+import type { ApplyResult, Change } from "../core/change.ts"
 import type { Connection } from "../core/connection.ts"
 import type { DataSource } from "../core/datasource.ts"
 import { isCancelled } from "../core/errors.ts"
@@ -143,6 +144,106 @@ test("keeps the order of a parallel plan, and of a sort with equal keys", async 
       }
       assert.equal(seen.size, 1600, sql)
     }
+  })
+})
+
+test("reads a million rows once and in order, in pages of a bounded size", async () => {
+  await connected(async (connection) => {
+    const source = await openDataSource(connection, events)
+    const first = await firstValues(source, 0)
+    const deep = await firstValues(source, 700_000)
+    const [seenFirst, seenDeep]: [Value[], Value[]] = [[], []]
+    let read = 0
+    let largest = 0
+    const start = performance.now()
+    await source.readAll(async (rows) => {
+      let characters = 0
+      for (const [index, row] of rows.entries()) {
+        const at = read + index
+        if (at < size) {
+          seenFirst.push(row[0] ?? null)
+        } else if (at >= 700_000 && at < 700_000 + size) {
+          seenDeep.push(row[0] ?? null)
+        }
+        for (const value of row) {
+          characters += value?.length ?? 0
+        }
+      }
+      read += rows.length
+      largest = Math.max(largest, characters)
+    })
+    console.log(`audit.events, whole: ${(performance.now() - start).toFixed(0)} ms`)
+    assert.equal(read, eventCount)
+    assert.ok(largest < 4 * 1024 * 1024, `A page of ${largest} characters`)
+    same(seenFirst, first)
+    same(seenDeep, deep)
+    assert.equal(await readValue(connection, "SELECT 'usable'"), "usable")
+  })
+})
+
+test("reading every row can be cancelled, by the caller and by the source", async () => {
+  await connected(async (connection) => {
+    for (const byCaller of [true, false]) {
+      const source = await openDataSource(connection, events)
+      const abort = new AbortController()
+      let pages = 0
+      const reading = source.readAll(
+        async () => {
+          pages++
+          if (pages === 5 && byCaller) {
+            abort.abort()
+          } else if (pages === 5) {
+            await source.close()
+          }
+        },
+        { signal: abort.signal },
+      )
+      assert.ok(isCancelled(await errorOf(reading)))
+      assert.equal(pages, 5)
+      assert.equal(await readValue(connection, "SELECT 'usable'"), "usable")
+    }
+    // The server has not found the first row yet.
+    const slow = "SELECT id FROM audit.events WHERE id < 3 OR pg_sleep(0.01) IS NULL"
+    const source = await openDataSource(connection, slow, [], { windowSize: 1 })
+    const abort = new AbortController()
+    const reading = errorOf(source.readAll(async () => {}, { signal: abort.signal }))
+    await pause(200)
+    const start = performance.now()
+    abort.abort()
+    assert.ok(isCancelled(await reading))
+    assert.ok(performance.now() - start < timeLimit(1000))
+  })
+})
+
+test("reading every row, given up or failed, keeps the transaction of the user", async () => {
+  await connected(async (connection) => {
+    await connection.query("BEGIN; CREATE TABLE unsaved AS SELECT 1 AS n")
+    const source = await openDataSource(connection, events)
+    const abort = new AbortController()
+    const cancelled = source.readAll(async () => abort.abort(), { signal: abort.signal })
+    assert.ok(isCancelled(await errorOf(cancelled)))
+    const full = source.readAll(() => Promise.reject(new Error("The disk is full.")))
+    assert.match(String(await errorOf(full)), /The disk is full\./)
+    assert.equal(connection.transactionState, "in-transaction")
+    assert.equal(await readValue(connection, "SELECT n FROM unsaved"), "1")
+    await connection.query("ROLLBACK")
+  })
+})
+
+test("every row is refused once the columns are others", async () => {
+  await connected(async (connection) => {
+    await connection.query("CREATE TABLE changing AS SELECT n FROM generate_series(1, 3) AS n")
+    const source = await openDataSource(connection, "SELECT * FROM changing WHERE n < $1", ["3"])
+    const seen: Value[] = []
+    const take = async (rows: readonly (readonly Value[])[]) => {
+      seen.push(...rows.map((row) => row[0] ?? null))
+    }
+    await source.readAll(take)
+    same(seen, ["1", "2"])
+    await connection.query("ALTER TABLE changing ADD COLUMN more int")
+    assert.match(String(await errorOf(source.readAll(take))), /The columns of this result have/)
+    same(seen, ["1", "2"])
+    assert.equal(await readValue(connection, "SELECT count(*) FROM changing"), "3")
   })
 })
 
@@ -407,5 +508,42 @@ test("changes are applied with the catalog they were reviewed with, without read
     )
     // The total was not NULL: the statement was sent, and refused.
     assert.equal(result.ok, false)
+  })
+})
+
+// At the end: a trigger adds an event for each order that changes, and tests above count the events.
+test("changes applied while every row is read come after the last one", async () => {
+  await connected(async (connection) => {
+    const data = createDataService(createCatalogService())
+    const before =
+      (await readValue(connection, "SELECT total FROM orders WHERE id = 20000")) ?? null
+    const change: Change = {
+      kind: "update",
+      id: "1",
+      relation: { schema: "public", name: "orders" },
+      key: [{ column: "id", value: "20000" }],
+      edits: [{ column: "total", from: before, to: { kind: "value", value: "43.21" } }],
+    }
+    const source = await openDataSource(connection, "SELECT id, total FROM orders ORDER BY id")
+    const applying: Promise<ApplyResult>[] = []
+    const totals: Value[] = []
+    await source.readAll(async (rows) => {
+      if (applying.length === 0) {
+        applying.push(data.apply(connection, [change]))
+      }
+      totals.push(...rows.map((row) => row[1] ?? null))
+    })
+    assert.equal(totals.length, 20_000)
+    assert.equal(totals.at(-1), before)
+    const [result] = await Promise.all(applying)
+    assert.equal(result?.ok, true)
+
+    source.refresh(() => null)
+    totals.length = 0
+    await source.readAll(async (rows) => {
+      totals.push(...rows.map((row) => row[1] ?? null))
+    })
+    assert.equal(totals.length, 20_000)
+    assert.equal(totals.at(-1), "43.21")
   })
 })

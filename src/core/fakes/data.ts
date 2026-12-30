@@ -24,6 +24,9 @@ import { tokenize } from "./tokens.ts"
 /** How many rows are kept of a statement that cannot be read in windows. */
 const keptRows = 1000
 
+/** How many rows `readAll` gives at a time. */
+const readTogether = 20
+
 /** How many rows of an import are written between two reports of its progress. */
 const importedTogether = 500
 
@@ -273,6 +276,10 @@ function failure(changeId: string | null, error: PgError): ApplyFailure {
   return { ok: false, changeId, problem, message: error.message, column: error.column, error }
 }
 
+function closedError(): ConnectionError {
+  return new ConnectionError("closed", "This result is closed. Run the statement again.")
+}
+
 /** Runs its statement again for each window, except when it can only run once. */
 class FakeDataSource implements DataSource {
   readonly sql: string
@@ -337,13 +344,46 @@ class FakeDataSource implements DataSource {
     }
   }
 
+  async readAll(
+    take: (rows: readonly Row[]) => Promise<void>,
+    options: RequestOptions = {},
+  ): Promise<void> {
+    if (this.closing.signal.aborted) {
+      throw closedError()
+    }
+    if (this.kept !== null) {
+      await take(this.kept)
+      return
+    }
+    const controller = new AbortController()
+    const unfollow = [follow(controller, this.closing.signal), follow(controller, options.signal)]
+    const { signal } = controller
+    try {
+      const portal = await this.connection.openPortal(this.sql, this.params, { signal })
+      try {
+        let done = false
+        while (!done) {
+          const page = await portal.fetch(readTogether, { signal })
+          await take(page.rows)
+          done = page.done
+        }
+      } finally {
+        await portal.close()
+      }
+    } finally {
+      for (const stop of unfollow) {
+        stop()
+      }
+    }
+  }
+
   async close(): Promise<void> {
     this.closing.abort()
   }
 
   private async rows(options: RequestOptions): Promise<readonly Row[]> {
     if (this.closing.signal.aborted) {
-      throw new ConnectionError("closed", "This result is closed. Run the statement again.")
+      throw closedError()
     }
     if (this.kept !== null) {
       return this.kept

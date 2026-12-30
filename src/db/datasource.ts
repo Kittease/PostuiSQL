@@ -2,6 +2,7 @@
 import type { Connection, Portal, RequestOptions } from "../core/connection.ts"
 import type { DataSource, OpenOptions, RowWindow } from "../core/datasource.ts"
 import { ConnectionError, cancelledError, PgError, RefusedError } from "../core/errors.ts"
+import { firstPageRows, nextPageRows } from "../core/pages.ts"
 import type { Field, Notice, ResultSet, Row, Value } from "../core/result.ts"
 import { defaultSettings } from "../core/settings.ts"
 import { movedBy } from "../pg/results.ts"
@@ -82,6 +83,9 @@ function windowQuery(offset: number, limit: number, order: WindowOrder): Wrappin
       }
   }
 }
+
+/** Receives the rows of `DataSource.readAll`. */
+type TakeRows = (rows: readonly Row[]) => Promise<void>
 
 /** A window that was asked to the server. */
 class PendingWindow {
@@ -241,6 +245,11 @@ class WindowedSource implements DataSource {
     this.#total = null
   }
 
+  async readAll(take: TakeRows, options: RequestOptions = {}): Promise<void> {
+    this.#checkOpen()
+    await this.#ask(options, (stop) => this.#readPages(take, stop, options.timeoutMs))
+  }
+
   async close(): Promise<void> {
     this.#closed = true
     this.#cache.clear()
@@ -295,10 +304,10 @@ class WindowedSource implements DataSource {
   }
 
   /** Makes a request that the signal of `options` stops. */
-  async #ask(
+  async #ask<T>(
     options: RequestOptions,
-    request: (stop: AbortController) => Promise<ResultSet>,
-  ): Promise<ResultSet> {
+    request: (stop: AbortController) => Promise<T>,
+  ): Promise<T> {
     const stop = new AbortController()
     const abort = () => stop.abort()
     if (options.signal?.aborted) {
@@ -309,6 +318,61 @@ class WindowedSource implements DataSource {
       return await request(stop)
     } finally {
       options.signal?.removeEventListener("abort", abort)
+    }
+  }
+
+  /** Runs the statement of the user as it is, and gives its rows to `take`. */
+  async #readPages(
+    take: TakeRows,
+    stop: AbortController,
+    timeoutMs: number | undefined,
+  ): Promise<void> {
+    const cancel = new AbortController()
+    // In a transaction block, cancelling would break it: the page that is being read then ends.
+    const abort = () => {
+      if (this.#connection.transactionState === "idle") {
+        cancel.abort()
+      }
+    }
+    this.#stops.add(stop)
+    stop.signal.addEventListener("abort", abort)
+    try {
+      const endTurn = await this.#turns.take(stop.signal)
+      try {
+        const options: RequestOptions = { signal: cancel.signal, timeoutMs }
+        const portal = await this.#connection.openPortal(
+          this.#statement.text,
+          this.#params,
+          options,
+        )
+        try {
+          if (!haveSameColumns(portal.fields, this.#fields)) {
+            throw new RefusedError(
+              "The columns of this result have changed since it was read. Run the statement again.",
+            )
+          }
+          let size = firstPageRows
+          let done = false
+          while (!done) {
+            const page = await portal.fetch(size, options)
+            if (stop.signal.aborted) {
+              throw cancelledError()
+            }
+            await take(page.rows)
+            done = page.done
+            size = nextPageRows(page.rows, size)
+          }
+        } finally {
+          await portal.close()
+        }
+      } finally {
+        endTurn()
+      }
+    } catch (error) {
+      throw error instanceof PgError ? asWritten(error, 0, this.sql, this.#statement) : error
+    } finally {
+      stop.signal.removeEventListener("abort", abort)
+      this.#stops.delete(stop)
     }
   }
 
@@ -467,6 +531,16 @@ class KeptRows implements DataSource {
     this.#rows = this.#rows === null ? null : updatedRows(this.#rows, update)
   }
 
+  async readAll(take: TakeRows, options: RequestOptions = {}): Promise<void> {
+    const rows = this.#read(options)
+    for (let from = 0; from < rows.length; from += pageSize) {
+      await take(rows.slice(from, from + pageSize))
+      if (options.signal?.aborted) {
+        throw cancelledError()
+      }
+    }
+  }
+
   async close(): Promise<void> {
     this.#rows = null
   }
@@ -495,6 +569,24 @@ function updatedRows(rows: readonly Row[], update: (row: Row) => Row | null): Ro
 
 function closedError(): ConnectionError {
   return new ConnectionError("closed", "This result is closed. Run the statement again.")
+}
+
+/** Whether two runs of a statement gave the same columns: a table can change between them. */
+function haveSameColumns(one: readonly Field[], other: readonly Field[]): boolean {
+  return (
+    one.length === other.length &&
+    one.every((field, index) => {
+      const { name, typeOid, tableOid, columnNumber } = field
+      const same = other[index]
+      return (
+        same !== undefined &&
+        same.name === name &&
+        same.typeOid === typeOid &&
+        same.tableOid === tableOid &&
+        same.columnNumber === columnNumber
+      )
+    })
+  )
 }
 
 /** Both numbers are written in the SQL. */
