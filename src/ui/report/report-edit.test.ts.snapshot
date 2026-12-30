@@ -1,0 +1,399 @@
+exports[`creating a report, then its first block, at 160x50 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1                                                                                                                          │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││ The rows will appear here.                                                                                                 │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││                                                                                                                            │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││             ╭─ New report ─────────────────────────────────────────────────╮                                               │
+│                                ││             │ › Name     numbers                                           │                                               │
+│                                ││             │   Save in  ‹ the repository (…/shop/.postuisql) ›            │                                               │
+╰────────────────────────────────╯│             ╰──────────────────────────────────────────────────────────────╯                                               │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  INSERT  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Tab next field · Enter accept · Esc cancel
+`;
+
+exports[`creating a report, then its first block, at 160x50 2`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 6 Report · numbers ───────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ This report has no block to show. Add one: it runs a query and draws its rows.                                             │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k ││                                                                                                                            │
+│   t order_items           3.2M ││                                                                                                                            │
+│   t orders                1.0M ││                                                                                                                            │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││                                                                                                                            │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1     numbers is saved in the repository (…/shop/.postuisql). Add its first block.
+ a add a block · Tab next panel · + zoom · q quit · Esc close · ? help
+`;
+
+exports[`creating a report, then its first block, at 160x50 3`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 6 Report · numbers ───────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ This report has no block to show. Add one: it runs a query and draws its rows.                                             │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k ││                                                                                                                            │
+│   t order_items           3.2M ││                                                                                                                            │
+│   t orders                1.0M ││                                                                                                                            │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││                                                                                                                            │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                        ╭─ Add a block ─────────────────────────╮                                                           │
+│                                ││                        │ What does it run?                     │                                                           │
+│                                ││                        │                                       │                                                           │
+│                                ││                        │ › SQL of its own                      │                                                           │
+│                                ││                        │   Revenue by month · revenue-by-month │                                                           │
+╰────────────────────────────────╯│                        │   pending-orders                      │                                                           │
+╭─ 3 Changes ────────────────────╮│                        │   scratch                             │                                                           │
+│ Nothing queued                 ││                        ╰───────────────────────────────────────╯                                                           │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1     numbers is saved in the repository (…/shop/.postuisql). Add its first block.
+ Enter open · / search · Esc cancel
+`;
+
+exports[`creating a report, then its first block, at 160x50 4`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 6 Report · numbers ───────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ This report has no block to show. Add one: it runs a query and draws its rows.                                             │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k ││                                                                                                                            │
+│   t order_items           3.2M ││                                                                                                                            │
+│   t orders                1.0M ││                                                                                                                            │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││                                                                                                                            │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││             ╭─ New block ──────────────────────────────────────────────────╮                                               │
+│                                ││             │ Tab leaves the SQL. Enter then saves the block.              │                                               │
+│                                ││             │                                                              │                                               │
+│                                ││             │ › SQL       select 1                                         │                                               │
+│                                ││             │                                                              │                                               │
+│                                ││             │                                                              │                                               │
+│                                ││             │                                                              │                                               │
+│                                ││             │                                                              │                                               │
+│                                ││             │                                                              │                                               │
+╰────────────────────────────────╯│             │   Title     optional                                         │                                               │
+╭─ 3 Changes ────────────────────╮│             │   Chart     ‹ table ›                                        │                                               │
+│ Nothing queued                 ││             │   X         column of the categories or dates                │                                               │
+│                                ││             │   Y         columns of numbers, such as revenue, cost        │                                               │
+│                                ││             │   Series    optional: column that splits the numbers         │                                               │
+│                                ││             │   Decimals  optional: from 0 to 9                            │                                               │
+│                                ││             ╰──────────────────────────────────────────────────────────────╯                                               │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  INSERT  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1     numbers is saved in the repository (…/shop/.postuisql). Add its first block.
+ Tab next field · Esc cancel
+`;
+
+exports[`creating a report, then its first block, at 160x50 5`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 6 Report · numbers ───────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ ┏━ Block 1 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ │
+│ ○ shop-staging            repo ││ ┃                                                           n                                                            ┃ │
+│ ○ shop-prod            RO user ││ ┃                                                          ▄█                                                            ┃ │
+╰────────────────────────────────╯│ ┃                                                           █                                                            ┃ │
+╭─ 2 Schema ─────────────────────╮│ ┃                                                          ▀▀▀                                                           ┃ │
+│ ▾ public                       ││ ┃                                                                                                                        ┃ │
+│   t customers            12.4k ││ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ │
+│   t order_items           3.2M ││                                                                                                                            │
+│   t orders                1.0M ││                                                                                                                            │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││                                                                                                                            │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────────────────────── 1 block · refreshed 12:00:00 ─╯
+  NORMAL  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1     numbers is saved in the repository (…/shop/.postuisql). Add its first block.
+ h j k l move · Enter open the query · r refresh · a add a block · e edit · dd remove · Tab next panel · + zoom · q quit · Esc close · ? help
+`;
+
+exports[`creating a report, then its first block, at 80x24 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
+│ ● shop-local      repo ││ 1                                                  │
+╰────────────────────────╯│                                                    │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         │╰────────────────────────────────────────────────────╯
+╰────────────────────────╯╭─ 6  Results  Chart  Explain ───────────────────────╮
+╭─ 4 Que╭─ New report ─────────────────────────────────────────────────╮       │
+│ No que│ › Name     numbers                                           │       │
+│       │   Save in  ‹ the repository (…/shop/.postuisql) ›            │       │
+│       ╰──────────────────────────────────────────────────────────────╯       │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  INSERT  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Tab next field · Enter accept · Esc cancel
+`;
+
+exports[`creating a report, then its first block, at 80x24 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 6 Report · numbers ───────────────────────────────╮
+│ ● shop-local      repo ││ This report has no block to show. Add one: it runs │
+╰────────────────────────╯│ a query and draws its rows.                        │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  NORMAL  shop-local › numbers  numbers is saved in the repository (…/shop/.po…
+ a add a block · Tab next panel · + zoom · q quit · Esc close · ? help
+`;
+
+exports[`creating a report, then its first block, at 80x24 3`] = `
+╭─ 1 Profiles ───────────╮╭─ 6 Report · numbers ───────────────────────────────╮
+│ ● shop-local      repo ││ This report has no block to show. Add one: it runs │
+╰────────────────────────╯│ a query and draws its rows.                        │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued   ╭─ Add a block ─────────────────────────╮                   │
+╰──────────────────│ What does it run?                     │                   │
+╭─ 4 Queries & repo│                                       │                   │
+│ No queries yet   │ › SQL of its own                      │                   │
+│                  │   Revenue by month · revenue-by-month │                   │
+│                  │   pending-orders                      │                   │
+│                  │   scratch                             │                   │
+│                  ╰───────────────────────────────────────╯                   │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  NORMAL  shop-local › numbers  numbers is saved in the repository (…/shop/.po…
+ Enter open · / search · Esc cancel
+`;
+
+exports[`creating a report, then its first block, at 80x24 4`] = `
+╭─ 1 Profiles ───────────╮╭─ 6 Report · numbers ───────────────────────────────╮
+│ ● shop-local      repo ││ This report has no block to show. Add one: it runs │
+╰────────────────────────╯│ a query and draws its rows.                        │
+╭─ 2 Sch╭─ New block ──────────────────────────────────────────────────╮       │
+│ ▾ publ│ Tab leaves the SQL. Enter then saves the block.              │       │
+╰───────│                                                              │       │
+╭─ 3 Cha│ › SQL       select 1                                         │       │
+│ Nothin│                                                              │       │
+╰───────│                                                              │       │
+╭─ 4 Que│                                                              │       │
+│ No que│                                                              │       │
+│       │                                                              │       │
+│       │   Title     optional                                         │       │
+│       │   Chart     ‹ table ›                                        │       │
+│       │   X         column of the categories or dates                │       │
+│       │   Y         columns of numbers, such as revenue, cost        │       │
+│       │   Series    optional: column that splits the numbers         │       │
+│       │   Decimals  optional: from 0 to 9                            │       │
+│       ╰──────────────────────────────────────────────────────────────╯       │
+│                        ││                                                    │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  INSERT  shop-local › numbers  numbers is saved in the repository (…/shop/.po…
+ Tab next field · Esc cancel
+`;
+
+exports[`creating a report, then its first block, at 80x24 5`] = `
+╭─ 1 Profiles ───────────╮╭─ 6 Report · numbers ───────────────────────────────╮
+│ ● shop-local      repo ││ ┏━ Block 1 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ │
+╰────────────────────────╯│ ┃                       n                        ┃ │
+╭─ 2 Schema ─────────────╮│ ┃                      ▄█                        ┃ │
+│ ▾ public               ││ ┃                       █                        ┃ │
+╰────────────────────────╯│ ┃                      ▀▀▀                       ┃ │
+╭─ 3 Changes ────────────╮│ ┃                                                ┃ │
+│ Nothing queued         ││ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+╰────────────────────────╯╰───────────────────── 1 block · refreshed 12:00:00 ─╯
+  NORMAL  shop-local › numbers  numbers is saved in the repository (…/shop/.po…
+ h j k l move · Enter open the query · r refresh · Esc close · ? help
+`;

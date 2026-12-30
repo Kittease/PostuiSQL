@@ -25,7 +25,9 @@ for (const [columns, rows] of [
       run: () => {},
     })
     ui.press("g", "4")
-    assert.equal(hints(ui), `Enter run query · ${everywhere}`)
+    // The panel can have actions of its own too.
+    assert.match(hints(ui), /(^| · )Enter run query · /)
+    assert.doesNotMatch(hints(ui), /Enter open/)
     ui.press("g", "6")
     assert.equal(hints(ui), `[ ] tabs · ${everywhere}`)
     ui.press("?")
@@ -47,8 +49,8 @@ test("at 80 columns, hints are left out whole and the help stays", () => {
     })
   }
   ui.press("g", "4")
-  const kept = "a do thing 1 · b do thing 2 · c do thing 3 · d do thing 4 · ? help"
-  assert.equal(hints(ui), kept)
+  // The panel can have actions of its own, so the number of hints that fit is not fixed.
+  assert.match(hints(ui), /(^| · )a do thing 1( · [b-e] do thing [2-5])* · \? help$/)
   ui.terminal.resize(160, 50)
   assert.match(hints(ui), /f do thing 6 · Tab next panel · \+ zoom · q quit · \? help$/)
 })
