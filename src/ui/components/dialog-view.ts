@@ -6,11 +6,14 @@ import { overlayTheme } from "../theme.ts"
 import {
   type ConfirmDialog,
   cancelDialog,
+  changeField,
   type Dialog,
   type FieldState,
   type FormDialog,
+  type FormNote,
   isTyped,
   openedDialog,
+  pasteInForm,
   rowsBelow,
   type SelectDialog,
 } from "./dialog.ts"
@@ -25,8 +28,8 @@ const frameColumns = 4
 interface Content {
   /** The columns it would like. */
   readonly columns: number
-  /** The rows below the message. */
-  readonly rows: number
+  /** The rows below the message, in a box of that many columns. */
+  readonly rows: (columns: number) => number
   /** How many of them the message leaves, however long it is. */
   readonly least: number
   readonly draw: (area: Area) => void
@@ -74,7 +77,7 @@ function confirmContent(dialog: ConfirmDialog): Content {
   const rows = body === null ? 1 : body.rows + 2
   return {
     columns: Math.max(widthOf(accept + refuse) + 1, body?.columns ?? 0),
-    rows,
+    rows: () => rows,
     least: Math.min(rows, 6),
     draw: (area) => {
       const { frame, theme, rect } = area
@@ -96,7 +99,7 @@ function selectContent({ list }: SelectDialog): Content {
   const rows = list.items.length + (typing ? 1 : 0)
   return {
     columns: Math.max(...list.items.map((item) => widthOf(item.label))) + 2,
-    rows,
+    rows: () => rows,
     least: Math.min(rows, 3),
     draw: ({ frame, theme, rect }) => {
       const drawRow = (row: RowArea) => {
@@ -124,8 +127,26 @@ function drawChoice(area: Area, field: FieldState, focused: boolean): void {
   put(area, 0, 0, `‹ ${truncate(label, Math.max(0, rect.columns - 4))} ›`, style)
 }
 
+/** Draws what a form says on the last rows of an area. Returns the rows left above it. */
+function drawNote(area: Area, note: FormNote): number {
+  const { theme, rect } = area
+  // The field with the cursor and what is wrong with it need two rows, and an empty one follows.
+  const lines = messageLines(note.text, rect.columns, Math.max(1, rect.rows - 3))
+  const colors = {
+    info: theme.text,
+    success: theme.success,
+    warning: theme.warning,
+    error: theme.error,
+  }
+  const start = rect.rows - lines.length
+  for (const [row, line] of lines.entries()) {
+    put(area, 0, start + row, line, { fg: colors[note.level], bg: theme.overlay })
+  }
+  return Math.max(1, start - 1)
+}
+
 function formContent(dialog: FormDialog): Content {
-  const { fields, focused } = dialog
+  const { fields, focused, note } = dialog
   const lines: FormRow[] = []
   for (const [index, field] of fields.entries()) {
     lines.push({ field: index, error: false })
@@ -136,11 +157,11 @@ function formContent(dialog: FormDialog): Content {
   const labels = Math.max(0, ...fields.map((field) => widthOf(field.label)))
   return {
     columns: 60,
-    rows: lines.length,
-    least: Math.min(lines.length, 3),
+    rows: (columns) => lines.length + (note === null ? 0 : wrap(note.text, columns).length + 1),
+    least: Math.min(lines.length + (note === null ? 0 : 2), 3),
     draw: (area) => {
       const { frame, theme, rect } = area
-      const { rows } = rect
+      const rows = note === null ? rect.rows : drawNote(area, note)
       // The field with the cursor and what is wrong with it are always in view.
       const last = lines.findLastIndex((line) => line.field === focused)
       const first = Math.max(0, last - rows + 1)
@@ -173,17 +194,15 @@ function formContent(dialog: FormDialog): Content {
         }
         if (isTyped(field)) {
           drawTextField(inside, {
-            // Two forms in a row do not share the cursors of their fields.
-            id: `dialog-${dialog.serial % 2}.${line.field}`,
+            // Two forms in a row do not share the cursors of their fields, nor does a form with
+            // what it was before a paste filled it.
+            id: `dialog-${dialog.serial % 2}-${dialog.filled % 2}.${line.field}`,
             label: field.label === "" ? dialog.title : field.label,
             value: field.value,
             placeholder: field.placeholder,
             focused: on,
             secret: field.kind === "password",
-            onChange: (value) => {
-              field.value = value
-              field.error = ""
-            },
+            onChange: (value) => changeField(dialog, field, value),
           })
         } else {
           drawChoice(inside, field, on)
@@ -234,9 +253,10 @@ export function drawDialog(area: Area, state: AppState, onKey: (key: Key) => boo
   const inner = Math.min(natural, widest)
   const room = work.rows - 2 - frameRows
   // The message leaves the rows the content cannot do without, and a line between them.
+  const contentRows = content.rows(inner)
   const lines = messageLines(message, inner, room - content.least - 1)
   const start = lines.length === 0 ? 0 : lines.length + 1
-  const rows = Math.min(start + content.rows, room)
+  const rows = Math.min(start + contentRows, room)
   const box = center(work, inner + frameColumns, rows + frameRows)
 
   Trap.Root(
@@ -248,7 +268,7 @@ export function drawDialog(area: Area, state: AppState, onKey: (key: Key) => boo
       open: true,
       // The box is drawn here, like the one of the help.
       glyphs: { border: "none" },
-      keys: onKey,
+      keys: (key) => onKey(key) || (key.name === "paste" && pasteInForm(state, key.text)),
       // Escape is an action of the dialog. This is for agents, and for when it has no key.
       onOpenChange: (open) => {
         if (!open) {

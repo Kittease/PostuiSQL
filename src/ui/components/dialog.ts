@@ -7,6 +7,8 @@
 //   })
 //
 // One dialog is shown at a time: the next one opens when the user has answered the first.
+import { isCancelled } from "../../core/index.ts"
+import { busy } from "../busy.ts"
 import type { Area } from "../draw.ts"
 import type { App } from "../panel.ts"
 import type { AppState } from "../state.ts"
@@ -85,6 +87,38 @@ export interface FieldState {
   error: string
 }
 
+/**
+ * The values of a form, by the name of their field. Fill a `Record<string, string>` one key at a time:
+ * the native check refuses an object literal passed as one, with findings in unrelated modules.
+ */
+export type FormValues = Readonly<Record<string, string>>
+
+/** Something a form says below its fields. */
+export interface FormNote {
+  readonly level: "info" | "success" | "warning" | "error"
+  /** One sentence or more. */
+  readonly text: string
+}
+
+/** What a form takes from a pasted text. */
+export interface PastedFields {
+  /** The new values, by the name of their field. The other fields keep theirs. */
+  readonly values: FormValues
+  readonly note: FormNote | null
+  /** The name of the field to go to, or null to stay on the same one. */
+  readonly focus: string | null
+}
+
+/** Something to try with the values of a form, while it stays open. */
+export interface FormCheck {
+  /** What it does, as in `Testing the connection`. */
+  readonly label: string
+  /** The names of the fields that must be valid first. */
+  readonly needs: readonly string[]
+  /** Gives what the form then says. Should reject as cancelled once the signal is aborted. */
+  readonly run: (values: FormValues, signal: AbortSignal) => Promise<FormNote>
+}
+
 /** Fields to fill in. A prompt is a form with one field. */
 export interface FormDialog {
   readonly kind: "form"
@@ -92,9 +126,19 @@ export interface FormDialog {
   readonly title: string
   readonly message: string
   readonly fields: readonly FieldState[]
+  /** The component whose keys work in this form beside those of every form, or an empty string. */
+  readonly component: string
+  readonly paste: (text: string, values: FormValues) => PastedFields | null
+  readonly check: FormCheck | null
   /** The index of the field with the cursor. */
   focused: number
-  readonly answer: (values: Readonly<Record<string, string>> | null) => void
+  /** Said below the fields until a value changes, or null. */
+  note: FormNote | null
+  /** Stops the check that is running, or null when there is none. */
+  stop: (() => void) | null
+  /** How many times a paste has filled the form: the cursors of its fields then start again. */
+  filled: number
+  readonly answer: (values: FormValues | null) => void
 }
 
 /** A question waiting for the user. */
@@ -215,6 +259,19 @@ export interface FormOptions {
   readonly title: string
   readonly message?: string
   readonly fields: readonly FormField[]
+  /** The name of the field to start on: the first one unless set. */
+  readonly focus?: string
+  /** What the form says from the start below its fields, such as why it is there again. */
+  readonly note?: FormNote | null
+  /**
+   * Gives the form keys of its own: those bound in the context `component:<name>`. They must not be
+   * those of every form.
+   */
+  readonly component?: string
+  /** Fills fields from a pasted text, or gives null to paste it in the field with the cursor. */
+  readonly onPaste?: (text: string, values: FormValues) => PastedFields | null
+  /** What `checkForm` runs. An action has to call it. */
+  readonly check?: FormCheck
 }
 
 const toggleOptions: readonly Option[] = [
@@ -243,21 +300,29 @@ function openField(field: FormField): FieldState {
  * Asks to fill in fields. Gives the values by the name of their field once they are all valid, or
  * null when the user cancels. Without fields, there is nothing to ask and no dialog opens.
  */
-export function form(
-  app: App,
-  { title, message = "", fields }: FormOptions,
-): Promise<Readonly<Record<string, string>> | null> {
+export function form(app: App, options: FormOptions): Promise<FormValues | null> {
+  const { title, message = "", fields, focus, note = null, component = "" } = options
+  const { onPaste = () => null, check = null } = options
   if (fields.length === 0) {
     return Promise.resolve({})
   }
-  return new Promise<Readonly<Record<string, string>> | null>((resolve) => {
+  return new Promise<FormValues | null>((resolve) => {
     app.openDialog({
       kind: "form",
       serial: nextSerial(),
       title,
       message,
       fields: fields.map(openField),
-      focused: 0,
+      component,
+      paste: onPaste,
+      check,
+      focused: Math.max(
+        0,
+        fields.findIndex((field) => field.name === focus),
+      ),
+      note,
+      stop: null,
+      filled: 0,
       answer: resolve,
     })
   })
@@ -307,8 +372,58 @@ export function isTyped(field: FieldState): boolean {
   return field.kind !== "choice" && field.kind !== "toggle"
 }
 
+/** Stops the check that a form is running. Returns false when there is none. */
+export function stopCheck(dialog: Dialog | null): boolean {
+  if (dialog?.kind !== "form" || dialog.stop === null) {
+    return false
+  }
+  dialog.stop()
+  dialog.stop = null
+  dialog.note = null
+  return true
+}
+
+/** Forgets what the form said about its values: they are no longer the same. */
+function valuesChanged(dialog: FormDialog): void {
+  stopCheck(dialog)
+  dialog.note = null
+}
+
+/** Changes the value of a field, as the user does. */
+export function changeField(dialog: FormDialog, field: FieldState, value: string): void {
+  field.value = value
+  field.error = ""
+  valuesChanged(dialog)
+}
+
+/** Gives a pasted text to the form that is open. Returns false when it has no use for it. */
+export function pasteInForm(state: AppState, text: string): boolean {
+  const dialog = openedDialog(state)
+  if (dialog?.kind !== "form") {
+    return false
+  }
+  const pasted = dialog.paste(text, valuesOf(dialog))
+  if (pasted === null) {
+    return false
+  }
+  valuesChanged(dialog)
+  for (const field of dialog.fields) {
+    const value = pasted.values[field.name]
+    if (value !== undefined) {
+      field.value = value
+      field.error = ""
+    }
+  }
+  const focused = dialog.fields.findIndex((field) => field.name === pasted.focus)
+  dialog.focused = focused < 0 ? dialog.focused : focused
+  dialog.note = pasted.note
+  dialog.filled++
+  return true
+}
+
 /** Takes the dialog off the screen. The next one takes its place. */
 function closeDialog(state: AppState): void {
+  stopCheck(openedDialog(state))
   state.dialogs = state.dialogs.slice(1)
   state.searching = null
 }
@@ -356,7 +471,7 @@ export function answerSelect(state: AppState, value: string): void {
   }
 }
 
-function errorOf(field: FieldState, values: Readonly<Record<string, string>>): string {
+function errorOf(field: FieldState, values: FormValues): string {
   const value = values[field.name] ?? ""
   // Spaces can be a password, but not a name.
   const blank = field.kind === "password" ? value === "" : value.trim() === ""
@@ -372,22 +487,75 @@ function errorOf(field: FieldState, values: Readonly<Record<string, string>>): s
   return field.validate(value, values) ?? ""
 }
 
-/** Checks the form, then closes it with its values or goes to the first field that is wrong. */
-function submitForm(state: AppState, dialog: FormDialog): void {
+function valuesOf(dialog: FormDialog): FormValues {
   const values: Record<string, string> = {}
   for (const { name, kind, value } of dialog.fields) {
     values[name] = kind === "integer" ? value.trim() : value
   }
+  return values
+}
+
+/**
+ * Checks fields, all of them unless `names` is given. Goes to the first one that is wrong and
+ * returns false when there is one.
+ */
+function validate(dialog: FormDialog, values: FormValues, names?: readonly string[]): boolean {
   for (const field of dialog.fields) {
-    field.error = errorOf(field, values)
+    const isChecked = names === undefined || names.includes(field.name)
+    field.error = isChecked ? errorOf(field, values) : ""
   }
   const invalid = dialog.fields.findIndex((field) => field.error !== "")
   if (invalid >= 0) {
     dialog.focused = invalid
+  }
+  return invalid < 0
+}
+
+/** Checks the form, then closes it with its values or goes to the first field that is wrong. */
+function submitForm(state: AppState, dialog: FormDialog): void {
+  const values = valuesOf(dialog)
+  if (validate(dialog, values)) {
+    closeDialog(state)
+    dialog.answer(values)
+  }
+}
+
+/**
+ * Runs the check of the form that is open, and says below its fields what came of it. A change of a
+ * value, the key that cancels, and the end of the form stop it.
+ */
+export async function checkForm(app: App): Promise<void> {
+  const dialog = openedDialog(app.state)
+  if (dialog?.kind !== "form" || dialog.check === null) {
     return
   }
-  closeDialog(state)
-  dialog.answer(values)
+  const { label, needs, run } = dialog.check
+  valuesChanged(dialog)
+  const values = valuesOf(dialog)
+  if (!validate(dialog, values, needs)) {
+    return
+  }
+  const stopped = new AbortController()
+  dialog.stop = () => stopped.abort()
+  dialog.note = { level: "info", text: `${label}…` }
+  let note: FormNote
+  try {
+    note = await busy(app, { label }, (signal) => {
+      // When the interface closes.
+      signal.addEventListener("abort", () => stopped.abort())
+      return run(values, stopped.signal)
+    })
+  } catch (error) {
+    if (isCancelled(error)) {
+      return
+    }
+    note = { level: "error", text: error instanceof Error ? error.message : String(error) }
+  }
+  // Once stopped, the form can already say something else.
+  if (!stopped.signal.aborted) {
+    dialog.stop = null
+    dialog.note = note
+  }
 }
 
 /** Does what Enter means: presses the button or submits the form. Lists have their own Enter. */

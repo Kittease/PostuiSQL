@@ -2,13 +2,24 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { createAgent } from "tui/agent"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
-import { themeNames } from "../../core/index.ts"
+import { cancelledError, themeNames } from "../../core/index.ts"
 import { focusPanel, notify } from "../actions.ts"
 import { openSample } from "../demo.ts"
 import { put } from "../draw.ts"
 import { mainPanels, type PanelId, sidebarPanels } from "../state.ts"
 import { darkTheme, themes } from "../theme.ts"
-import { confirm, type DialogBody, type FormField, form, inform, prompt, select } from "./dialog.ts"
+import {
+  checkForm,
+  confirm,
+  type DialogBody,
+  type FormField,
+  type FormNote,
+  type FormOptions,
+  form,
+  inform,
+  prompt,
+  select,
+} from "./dialog.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/components/dialog.test.ts
 const asText = { serializers: [(value: string) => value] }
@@ -775,4 +786,194 @@ test("over the rows of a table, a dialog leaves the cursor of the grid where it 
   await ui.settle()
   assert.equal(answer(), "sales")
   assert.equal(ui.screen(), before)
+})
+
+describe("a form that is filled by a paste", () => {
+  /** Takes `host/user`, and leaves any other text to the field. */
+  const onPaste: FormOptions["onPaste"] = (text) => {
+    const [host, user, ...rest] = text.split("/")
+    if (host === undefined || user === undefined || rest.length > 0) {
+      return null
+    }
+    const note: FormNote = { level: "warning", text: `Filled for ${user}.` }
+    return { values: { host, sslmode: user }, note, focus: "name" }
+  }
+  const paste = (ui: UiTest, text: string) => ui.terminal.input(`\x1b[200~${text}\x1b[201~`)
+
+  test("changes the fields it is given and goes to the one asked for", async () => {
+    const ui = openUiTest()
+    const answer = ask(ui, () => form(ui.app, { title: "New", fields: profileFields, onPaste }))
+    ui.press("tab", "tab", "tab", "tab")
+    paste(ui, "db.example.com/require")
+    assert.match(ui.screen(), /Host +db\.example\.com/)
+    assert.match(ui.screen(), /‹ require ›/)
+    assert.match(ui.screen(), /Filled for require\./)
+    assert.match(ui.screen(), /› Name/)
+    ui.terminal.type("shop")
+    assert.doesNotMatch(ui.screen(), /Filled for/)
+    ui.press("tab", "backspace")
+    ui.press("enter")
+    await ui.settle()
+    const values = answer()
+    assert.ok(values !== "pending" && values !== null)
+    assert.equal(values.name, "shop")
+    // The cursor is at the end of what was pasted.
+    assert.equal(values.host, "db.example.co")
+    assert.equal(values.port, "5432")
+  })
+
+  test("leaves the other texts to the field with the cursor", async () => {
+    const ui = openUiTest()
+    const answer = ask(ui, () => form(ui.app, { title: "New", fields: profileFields, onPaste }))
+    paste(ui, "a name")
+    ui.press("enter")
+    await ui.settle()
+    const values = answer()
+    assert.ok(values !== "pending" && values !== null)
+    assert.equal(values.name, "a name")
+  })
+})
+
+describe("the check of a form", () => {
+  /** Opens a form whose check ends when the test says so. */
+  function open(options: { columns?: number; rows?: number } = {}) {
+    const ui = openUiTest(options)
+    const calls: { host: string; signal: AbortSignal }[] = []
+    let end = (_note: FormNote) => {}
+    let fail = (_error: Error) => {}
+    const answer = ask(ui, () =>
+      form(ui.app, {
+        title: "New",
+        fields: profileFields,
+        check: {
+          label: "Trying",
+          needs: ["host", "port"],
+          run: (values, signal) => {
+            calls.push({ host: values.host ?? "", signal })
+            return new Promise<FormNote>((resolve, reject) => {
+              end = resolve
+              fail = reject
+              signal.addEventListener("abort", () => reject(cancelledError()))
+            })
+          },
+        },
+      }),
+    )
+    const check = () => {
+      ui.app.run(() => checkForm(ui.app))
+      ui.terminal.settle()
+    }
+    const tick = async () => {
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      ui.terminal.settle()
+    }
+    return {
+      ui,
+      answer,
+      calls,
+      check,
+      tick,
+      end: (note: FormNote) => end(note),
+      fail: (error: Error) => fail(error),
+    }
+  }
+
+  test("says below the fields what came of it, and the form stays open", async () => {
+    const { ui, answer, calls, check, tick, end } = open()
+    check()
+    assert.match(ui.screen(), /│ Trying… +│/)
+    end({ level: "success", text: "It works." })
+    await tick()
+    assert.match(ui.screen(), /│ It works\. +│/)
+    assert.doesNotMatch(ui.screen(), /Trying/)
+    // The name is empty, which the check does not need.
+    assert.doesNotMatch(ui.screen(), /cannot be empty/)
+    assert.deepEqual(
+      calls.map(({ host }) => host),
+      ["localhost"],
+    )
+    assert.equal(answer(), "pending")
+  })
+
+  test("an error is said there too, and not in a notification", async () => {
+    const { ui, check, tick, fail } = open()
+    check()
+    fail(new Error("Nobody answers."))
+    await tick()
+    assert.match(ui.screen(), /│ Nobody answers\. +│/)
+    assert.deepEqual(ui.app.state.notifications, [])
+  })
+
+  test("does not start while a field it needs is wrong", async () => {
+    const { ui, calls, check, tick } = open()
+    ui.press("tab", "tab", "x")
+    check()
+    await tick()
+    assert.match(ui.screen(), /This must be a whole number\./)
+    assert.deepEqual(calls, [])
+    assert.deepEqual(ui.app.state.busy, [])
+  })
+
+  test("is all that Escape and Ctrl+c cancel while it runs", async () => {
+    for (const key of ["escape", "ctrl+c"]) {
+      const { ui, answer, calls, check, tick } = open()
+      check()
+      ui.press(key)
+      await tick()
+      assert.equal(calls.at(0)?.signal.aborted, true)
+      assert.doesNotMatch(ui.screen(), /Trying/)
+      assert.deepEqual(ui.app.state.busy, [])
+      assert.equal(answer(), "pending")
+      ui.press(key)
+      await ui.settle()
+      assert.equal(answer(), null)
+    }
+  })
+
+  test("stops when a value changes, and what it says is then ignored", async () => {
+    const { ui, calls, check, tick, end } = open()
+    check()
+    ui.press("tab", "x")
+    assert.equal(calls.at(0)?.signal.aborted, true)
+    end({ level: "success", text: "It works." })
+    await tick()
+    assert.doesNotMatch(ui.screen(), /It works|Trying/)
+  })
+
+  test("a second one replaces the first", async () => {
+    const { ui, calls, check, tick, end } = open()
+    check()
+    check()
+    await tick()
+    assert.deepEqual(
+      calls.map(({ signal }) => signal.aborted),
+      [true, false],
+    )
+    end({ level: "success", text: "It works." })
+    await tick()
+    assert.match(ui.screen(), /It works\./)
+  })
+
+  test("stops when the form is accepted", async () => {
+    const { ui, answer, calls, check } = open()
+    ui.terminal.type("shop")
+    check()
+    ui.press("enter")
+    await ui.settle()
+    assert.equal(calls.at(0)?.signal.aborted, true)
+    assert.notEqual(answer(), "pending")
+  })
+
+  test("the field with the cursor and a long result are both in view on the smallest screen", async () => {
+    const { ui, check, tick, end } = open({ columns: 60, rows: 16 })
+    check()
+    end({ level: "error", text: "A long reason to read. ".repeat(40) })
+    await tick()
+    for (const label of ["Name", "Host", "Port", "Password", "SSL mode", "Read-only"]) {
+      assert.match(ui.screen(), new RegExp(`› ${label}`))
+      assert.match(ui.screen(), /A long reason to read\./)
+      assert.match(ui.screen(), /…/)
+      ui.press("tab")
+    }
+  })
 })

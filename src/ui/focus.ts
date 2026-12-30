@@ -42,8 +42,11 @@ export function focusOf(
     const focus = features.map((feature) => feature.focus?.(state) ?? null)
     return focus.findLast((one) => one !== null) ?? panelFocus(state, panels)
   }
-  return dialog.kind === "select"
-    ? { component: "list", around: "select", modal: true }
+  if (dialog.kind === "select") {
+    return { component: "list", around: "select", modal: true }
+  }
+  return dialog.kind === "form" && dialog.component !== ""
+    ? { component: "form", around: dialog.component, modal: true }
     : { component: dialog.kind, modal: true }
 }
 

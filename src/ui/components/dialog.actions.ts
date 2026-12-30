@@ -6,10 +6,12 @@ import {
   acceptDialog,
   answerConfirm,
   cancelDialog,
+  changeField,
   focusedField,
   openedDialog,
   rowsBelow,
   scrollBody,
+  stopCheck,
 } from "./dialog.ts"
 
 export const order = 25
@@ -66,12 +68,12 @@ export function dialogActions({ state }: App): readonly Action[] {
   }
 
   function changeValue(step: number): void {
-    const field = focusedField(openedDialog(state))
-    if (field !== null && field.options.length > 0) {
+    const dialog = openedDialog(state)
+    const field = focusedField(dialog)
+    if (dialog?.kind === "form" && field !== null && field.options.length > 0) {
       const at = field.options.findIndex((option) => option.value === field.value)
       const next = field.options[wrapIndex(at + step, field.options.length)]
-      field.value = next?.value ?? field.value
-      field.error = ""
+      changeField(dialog, field, next?.value ?? field.value)
     }
   }
 
@@ -165,7 +167,12 @@ export function dialogActions({ state }: App): readonly Action[] {
         ...inSelect("escape", "ctrl+c"),
         ...inForm(always, "escape", "ctrl+c"),
       ],
-      run: () => cancelDialog(state),
+      run: () => {
+        // What the user typed stays when only the check of a form takes too long.
+        if (!stopCheck(openedDialog(state))) {
+          cancelDialog(state)
+        }
+      },
     },
   ]
 }
