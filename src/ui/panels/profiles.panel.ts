@@ -1,9 +1,10 @@
 import { widthOf } from "tui"
 import type { Profile } from "../../core/index.ts"
 import { notify } from "../actions.ts"
-import { type ListItem, setItems } from "../components/list.ts"
+import { goToItem, type ListItem, setItems } from "../components/list.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put, putMessage } from "../draw.ts"
+import { lastProfile, loadLastSession } from "../last-session.ts"
 import type { App, Panel, PanelArea } from "../panel.ts"
 import { connectTo, isConnectedTo } from "../session.ts"
 import type { AppState } from "../state.ts"
@@ -37,6 +38,21 @@ async function load({ state, services }: App): Promise<void> {
   } catch (error) {
     showProfiles(state, "failed", [])
     throw error
+  }
+}
+
+/** Loads the profiles, with the cursor on the one that is opened, or else on the last one used. */
+async function start(app: App): Promise<void> {
+  const { profiles } = app.state
+  await loadLastSession(app)
+  profiles.wanted ??= lastProfile(app)
+  await load(app)
+  const { wanted, items, list } = profiles
+  const index = items.findIndex(
+    ({ scope, name }) => scope === wanted?.scope && name === wanted.name,
+  )
+  if (index >= 0) {
+    goToItem(list, index + 1)
   }
 }
 
@@ -80,6 +96,6 @@ export const profilesPanel: Panel = {
   contentRows: ({ profiles }) => Math.max(1, profiles.items.length),
   list: ({ profiles }) => profiles.list,
   openItem: open,
-  start: (app) => app.run(() => load(app)),
+  start: (app) => app.run(() => start(app)),
   draw,
 }

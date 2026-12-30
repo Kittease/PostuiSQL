@@ -20,6 +20,7 @@ import { notify } from "./actions.ts"
 import { busy } from "./busy.ts"
 import { countChanges } from "./change.actions.ts"
 import { confirm, prompt } from "./components/dialog.ts"
+import { rememberProfile, rememberTable } from "./last-session.ts"
 import type { App } from "./panel.ts"
 import type { AppState } from "./state.ts"
 
@@ -131,6 +132,7 @@ async function connectWith(app: App, destination: Destination): Promise<void> {
     return
   }
   showConnection(app, profile, connection)
+  rememberProfile(app)
   for (const warning of connection.warnings) {
     notify(state, warning, "warning")
   }
@@ -192,6 +194,7 @@ export async function disconnect(app: App): Promise<void> {
   if (!(await mayDropQueue(app))) {
     return
   }
+  rememberTable(app)
   leaveConnection(app)
   notify(app.state, `Disconnected from ${profile.name}.`)
 }
@@ -222,6 +225,7 @@ function leaveConnection(app: App): void {
   }
   state.profile = null
   state.session.connection = null
+  state.lastSession.reopening = null
   if (connection !== null) {
     app.run(() => connection.close())
     tellFollowers(state)
