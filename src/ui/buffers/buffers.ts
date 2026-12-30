@@ -1,6 +1,6 @@
 // The open buffers. The active one is in the fields of the state that panels 5 and 6 show, so that
 // nothing else has to know that there are others: showing another one swaps those fields.
-import { visible } from "../../core/index.ts"
+import { type Scope, visible } from "../../core/index.ts"
 import { dropCellEditor } from "../cell-editor/cell-editor.ts"
 import { createEditor, isModified } from "../editor/editor.ts"
 import { createExplainState } from "../explain/explain.state.ts"
@@ -76,14 +76,37 @@ function isSame(one: OpenObject | null, other: OpenObject): boolean {
   )
 }
 
+/** The buffer of a table or of a snippet, or null when it is not open. */
+export function bufferOf(state: AppState, open: OpenObject): OpenBuffer | null {
+  return state.buffers.list.find((buffer) => isSame(contentOf(state, buffer).open, open)) ?? null
+}
+
 /** Whether a table or a snippet has a buffer. */
 export function isBufferOpen(state: AppState, open: OpenObject): boolean {
-  return state.buffers.list.some((buffer) => isSame(contentOf(state, buffer).open, open))
+  return bufferOf(state, open) !== null
 }
 
 /** What the buffer with that id holds, or null when it is on the screen: the state has it then. */
 export function parkedContent(state: AppState, id: number): BufferContent | null {
   return state.buffers.list.find((buffer) => buffer.id === id)?.content ?? null
+}
+
+/** Changes what a buffer is about, on the screen or not. Its text and its rows stay. */
+export function setOpen(state: AppState, id: number, open: OpenObject): void {
+  const content = parkedContent(state, id)
+  if (content !== null) {
+    content.open = open
+  } else if (id === state.buffers.active) {
+    state.open = open
+  }
+}
+
+/** Makes a scratch query of the buffer of a snippet whose file is gone, if it has one. */
+export function forgetSnippet(state: AppState, scope: Scope, name: string): void {
+  const buffer = bufferOf(state, { kind: "snippet", scope, name })
+  if (buffer !== null) {
+    setOpen(state, buffer.id, withOwnTitle(state, { kind: "query", title: scratch }))
+  }
 }
 
 /** Puts rows in a buffer, which can be behind another one, with the tables they come from. */
@@ -138,10 +161,9 @@ function withOwnTitle(state: AppState, open: OpenObject): OpenObject {
  * query always gets a new one. Returns whether the buffer is new.
  */
 export function openBuffer(state: AppState, open: OpenObject, sql: string): boolean {
-  const { buffers } = state
   closeReport(state)
-  const same = buffers.list.find((buffer) => isSame(contentOf(state, buffer).open, open))
-  if (same !== undefined) {
+  const same = bufferOf(state, open)
+  if (same !== null) {
     showBuffer(state, same.id)
     return false
   }

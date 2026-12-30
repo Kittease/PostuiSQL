@@ -40,11 +40,20 @@ export function createEditor(
 
 /** Whether the text differs from what was opened or last saved. Undoing every edit makes it equal. */
 export function isModified({ vim, saved }: EditorState): boolean {
-  const { lines } = vim.buffer
-  return lines.length !== saved.length || lines.some((line, index) => line !== saved[index])
+  return !isSameText(vim.buffer.lines, saved)
+}
+
+/** Whether two texts have the same lines. */
+export function isSameText(lines: readonly string[], others: readonly string[]): boolean {
+  return lines.length === others.length && lines.every((line, index) => line === others[index])
+}
+
+/** The lines of a text as an editor has them, whatever its line breaks. */
+export function linesOf(text: string): readonly string[] {
+  return new TextBuffer(text).lines
 }
 
 /** Remembers the text that was just saved. The editor may already hold another one. */
 export function setSaved(editor: EditorState, text: string): void {
-  editor.saved = new TextBuffer(text).lines
+  editor.saved = linesOf(text)
 }

@@ -72,7 +72,7 @@ export function profileOfDraft({ values, certificate }: ProfileDraft): Profile {
 }
 
 /** The end of a path, which is what tells two projects apart in a narrow place. */
-function endOf(path: string): string {
+export function endOf(path: string): string {
   const parts = path.split(/[\\/]/)
   return parts.length <= 3 ? path : `…/${parts.slice(-2).join("/")}`
 }
