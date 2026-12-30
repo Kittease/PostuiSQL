@@ -4,6 +4,7 @@ import { type DataSource, defaultSettings, type Row } from "../../core/index.ts"
 import type { RowMark } from "../queue/projection.ts"
 import type { Theme } from "../theme.ts"
 import { type CellLook, type CellRenderer, cellRenderer, cellWidth } from "./cells.ts"
+import { ColumnChoices, columnKeys, maxChosenWidth, minChosenWidth } from "./choices.ts"
 import {
   fitColumns,
   type GridColumn,
@@ -35,6 +36,11 @@ export interface GridOptions {
   readonly cell?: CellRenderer
   /** Tells what to show in the gutter. Without it, no row is marked or selected. */
   readonly gutter?: (index: number, row: Row) => RowGutter
+  /**
+   * The widths and the hidden columns. Pass those of the previous grid of the same buffer when its
+   * statement runs again. Without them, every column is shown and follows its content.
+   */
+  readonly choices?: ColumnChoices
 }
 
 /** A row on the screen. */
@@ -81,11 +87,16 @@ export class Grid {
   readonly columns: readonly GridColumn[]
   /** What `/` looks for in the rows in memory. The functions below change it. */
   readonly search: RowSearch
+  /** What the user chose for the columns, to give to the next grid of the same buffer. */
+  readonly choices: ColumnChoices
+  private readonly keys: readonly string[]
+  /** The columns that are not hidden, by their index in `columns`. */
+  private shown: readonly number[] = []
   private readonly rows: LoadedRows
   private readonly cell: CellRenderer
   private readonly gutter: ((index: number, row: Row) => RowGutter) | null
   /** The widest content seen in each column, so that columns do not shrink while scrolling. */
-  private readonly widths: number[]
+  private widths: number[]
   /** Where the cursor was sent. It can be past the end, until the end is known. */
   private wantedRow = 0
   private wantedColumn = 0
@@ -99,6 +110,8 @@ export class Grid {
   private seeking = false
   /** The height of the rows when they were last drawn, for the moves by a page. */
   private page = 1
+  /** The width of the columns when they were last drawn: none is wider. */
+  private room = maxChosenWidth
 
   constructor(options: GridOptions) {
     this.columns = options.columns
@@ -107,7 +120,11 @@ export class Grid {
     this.search = new RowSearch(this.rows, columns, run, () => this.seek())
     this.cell = options.cell ?? cellRenderer(defaultSettings.ui.nullText)
     this.gutter = options.gutter ?? null
-    this.widths = options.columns.map((column) => Math.min(headerWidth(column), maxColumnWidth))
+    this.widths = this.headerWidths()
+    this.choices = options.choices ?? new ColumnChoices()
+    this.keys = columnKeys(columns.map((column) => column.name))
+    this.listShown()
+    this.goToColumn(0)
   }
 
   /** The row of the cursor, from 0. */
@@ -122,6 +139,11 @@ export class Grid {
   /** The column of the cursor, from 0. */
   get column(): number {
     return this.wantedColumn
+  }
+
+  /** How many columns are hidden. */
+  get hiddenCount(): number {
+    return this.columns.length - this.shown.length
   }
 
   /** How many rows there are, or null until the end was reached. */
@@ -242,14 +264,71 @@ export class Grid {
     this.top = Math.max(0, this.top + distance)
   }
 
-  /** Moves the cursor to a column, or to the nearest one. */
+  /** Moves the cursor to a column, or to the nearest one that is not hidden. */
   goToColumn(index: number): void {
-    this.wantedColumn = Math.max(0, Math.min(index, this.columns.length - 1))
+    const after = this.shown.find((one) => one >= index)
+    const before = this.shown.findLast((one) => one <= index)
+    this.wantedColumn =
+      after === undefined || (before !== undefined && index - before < after - index)
+        ? (before ?? 0)
+        : after
   }
 
-  /** Moves the cursor by a number of columns. */
+  /** Moves the cursor by a number of columns, without counting those that are hidden. */
   moveColumns(distance: number): void {
-    this.goToColumn(this.wantedColumn + distance)
+    const position = this.shown.indexOf(this.wantedColumn) + distance
+    this.wantedColumn = this.shownAt(position)
+  }
+
+  /** Whether a column is hidden. */
+  isHidden(index: number): boolean {
+    return !this.shown.includes(index)
+  }
+
+  /** Makes the column of the cursor wider, or narrower when `change` is negative. */
+  resizeColumn(change: number): void {
+    const key = this.keys[this.wantedColumn]
+    if (key === undefined) {
+      return
+    }
+    // From what is on the screen: a column wider than the panel narrows at the first key.
+    const width = Math.min(this.widthAt(this.wantedColumn), this.room)
+    const widest = Math.max(minChosenWidth, Math.min(this.room, maxChosenWidth))
+    this.choices.setWidth(key, Math.max(minChosenWidth, Math.min(width + change, widest)))
+  }
+
+  /** Makes every column as wide as what is in view needs, as if nothing was seen before. */
+  resetWidths(): void {
+    this.choices.resetWidths()
+    this.widths = this.headerWidths()
+  }
+
+  /**
+   * Hides the column of the cursor, and those after it up to that count. The cursor goes to the
+   * next one. One column is always shown: returns false when there is no other.
+   */
+  hideColumns(count: number): boolean {
+    const position = this.shown.indexOf(this.wantedColumn)
+    const hiding = this.shown.slice(position, position + count)
+    if (hiding.length === this.shown.length) {
+      hiding.pop()
+    }
+    if (hiding.length === 0) {
+      return false
+    }
+    for (const index of hiding) {
+      this.choices.hide(this.keys[index] ?? "")
+    }
+    this.listShown()
+    this.wantedColumn = this.shownAt(position)
+    return true
+  }
+
+  /** Shows a column if it is hidden, and moves the cursor to it. */
+  showColumn(index: number): void {
+    this.choices.show(this.keys[index] ?? "")
+    this.listShown()
+    this.goToColumn(index)
   }
 
   /** Cancels the requests and closes the source. The rows in memory can still be drawn. */
@@ -282,23 +361,29 @@ export class Grid {
     }
 
     const looks = new Map<number, (CellLook | null)[]>()
-    const widthAt = (index: number) => {
+    const widthAt = (position: number) => {
+      const index = this.shown[position] ?? 0
       if (!looks.has(index)) {
         looks.set(index, this.look(theme, index, loaded))
       }
-      return this.widths[index] ?? 0
+      return this.widthAt(index)
     }
-    const { left, wantedColumn: cursor } = this
-    const fit = { left, cursor, count: this.columns.length, room: columns }
-    const placed = fitColumns(fit, widthAt)
-    this.left = placed[0]?.index ?? 0
+    this.room = Math.max(1, columns)
+    // `fitColumns` counts the columns shown: a position there is not an index in `columns`.
+    const cursor = this.shown.indexOf(this.wantedColumn)
+    const from = this.shown.findIndex((index) => index >= this.left)
+    const left = from < 0 ? cursor : from
+    const placed = fitColumns({ left, cursor, count: this.shown.length, room: columns }, widthAt)
     const visibleColumns: VisibleColumn[] = []
-    for (const place of placed) {
-      const column = this.columns[place.index]
+    for (const { index: position, x, width } of placed) {
+      const index = this.shown[position] ?? 0
+      const column = this.columns[index]
       if (column !== undefined) {
-        visibleColumns.push({ place, column, cells: looks.get(place.index) ?? [] })
+        const place: PlacedColumn = { index, x, width }
+        visibleColumns.push({ place, column, cells: looks.get(index) ?? [] })
       }
     }
+    this.left = visibleColumns[0]?.place.index ?? 0
     return { rows: visibleRows, columns: visibleColumns }
   }
 
@@ -317,6 +402,42 @@ export class Grid {
       this.goToRow(match.row)
       this.goToColumn(match.column)
     }
+  }
+
+  /** The widths that show the headers, before any value was seen. */
+  private headerWidths(): number[] {
+    return this.columns.map((column) => Math.min(headerWidth(column), maxColumnWidth))
+  }
+
+  /** The width of a column: the one chosen, or the widest content seen. */
+  private widthAt(index: number): number {
+    return this.choices.widthOf(this.keys[index] ?? "") ?? this.widths[index] ?? 0
+  }
+
+  /** The column at a position among those shown, or the nearest one. */
+  private shownAt(position: number): number {
+    const nearest = Math.max(0, Math.min(position, this.shown.length - 1))
+    return this.shown.length === 0 ? 0 : (this.shown[nearest] ?? 0)
+  }
+
+  /**
+   * Lists the columns that are not hidden. The choices can come from another statement, which had
+   * other columns: when they would hide everything, those columns are shown again.
+   */
+  private listShown(): void {
+    const shown: number[] = []
+    for (const [index, key] of this.keys.entries()) {
+      if (!this.choices.isHidden(key)) {
+        shown.push(index)
+      }
+    }
+    if (shown.length === 0) {
+      for (const [index, key] of this.keys.entries()) {
+        this.choices.show(key)
+        shown.push(index)
+      }
+    }
+    this.shown = shown
   }
 
   /** Renders the visible cells of a column, and widens it to what they need. */

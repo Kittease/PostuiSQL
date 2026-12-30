@@ -166,16 +166,20 @@ function searchPosition(grid: Grid): string {
 }
 
 /**
- * Where the cursor is, for the border of the panel: `row 12 of 340 · status`. A search comes
- * first, because the end is cut when there is no room:
- * `match 3 of 17 in 400 loaded rows · row 12 · status`.
+ * Where the cursor is and how many columns are hidden, for the border of the panel:
+ * `row 12 of 340 · 2 hidden columns · status`. The end is cut when there is no room: a search
+ * comes first (`match 3 of 17 in 400 loaded rows · row 12 · status`), and the name last.
  */
 export function gridPosition(grid: Grid): string {
   const { rowCount } = grid
   const row = rowCount === 0 ? 0 : grid.row + 1
   const position = rowCount === null ? `row ${row}` : `row ${row} of ${rowCount}`
   const counting = grid.isCounting ? ["counting the rows…"] : []
-  return [searchPosition(grid), position, ...counting, grid.columns[grid.column]?.name ?? ""]
+  const { hiddenCount } = grid
+  const columns = hiddenCount === 1 ? "column" : "columns"
+  const hidden = hiddenCount === 0 ? [] : [`${hiddenCount} hidden ${columns}`]
+  const name = grid.columns[grid.column]?.name ?? ""
+  return [searchPosition(grid), position, ...counting, ...hidden, name]
     .filter((part) => part !== "")
     .join(" · ")
 }
