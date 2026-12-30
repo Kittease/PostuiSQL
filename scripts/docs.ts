@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url"
 import { commands } from "../src/cli/commands/index.ts"
 import { guideDocument } from "../src/cli/guide.ts"
 import { configDocument } from "./config-doc.ts"
-import { keysDocument, registeredActions } from "./keys-doc.ts"
+import { keysDocument, registeredActions, registeredCommands } from "./keys-doc.ts"
 import { drawScreenshot, withScreenshot } from "./readme.ts"
 
 const fileOf = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url))
@@ -23,7 +23,7 @@ export interface GeneratedDocument {
 
 /** Every generated document. */
 export const documents: readonly GeneratedDocument[] = [
-  { path: "docs/keys.md", content: () => keysDocument(registeredActions()) },
+  { path: "docs/keys.md", content: () => keysDocument(registeredActions(), registeredCommands()) },
   { path: "docs/config.md", content: configDocument },
   { path: "docs/cli.md", content: cliDocument },
   { path: "README.md", content: readmeDocument },

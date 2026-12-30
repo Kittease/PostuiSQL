@@ -5,10 +5,11 @@ import { join } from "node:path"
 import { type TestContext, test } from "node:test"
 import { configDocument, tokenDescriptions } from "../scripts/config-doc.ts"
 import { documents, outdated } from "../scripts/docs.ts"
-import { keysDocument, registeredActions } from "../scripts/keys-doc.ts"
+import { keysDocument, registeredActions, registeredCommands } from "../scripts/keys-doc.ts"
 import { loadSettings, settingsFileName } from "../src/config/settings.ts"
 import { createFakeServices } from "../src/core/fakes/index.ts"
 import { defaultSettings, type Settings, settingDefinitions } from "../src/core/index.ts"
+import { type Command, usageOf } from "../src/ui/command-line/registry.ts"
 import type { Action } from "../src/ui/keymap/keymap.ts"
 import { formatKeys, parseKeys } from "../src/ui/keymap/keys.ts"
 import { tokenNames } from "../src/ui/theme-settings.ts"
@@ -44,7 +45,7 @@ function keysIn(document: string, heading: string, id: string): string | undefin
 
 test("the keys document lists every action with all its default keys", () => {
   const actions = registeredActions()
-  const document = keysDocument(actions)
+  const document = keysDocument(actions, [])
   assert.ok(actions.length > 20)
   for (const { id, bindings } of actions) {
     assert.ok(document.includes(`| \`${id}\` |`), id)
@@ -55,6 +56,30 @@ test("the keys document lists every action with all its default keys", () => {
   }
 })
 
+test("the keys document lists every command, with its other names and what follows it", () => {
+  const commands = registeredCommands()
+  const document = keysDocument(registeredActions(), commands)
+  assert.ok(commands.length > 10)
+  for (const command of commands) {
+    assert.ok(
+      document.includes(`| \`${usageOf(command)}\` | ${command.description} |`),
+      command.name,
+    )
+  }
+  const command = (name: string, more: Partial<Command>): Command => ({
+    name,
+    description: `do ${name}`,
+    run: () => {},
+    ...more,
+  })
+  const small = keysDocument(
+    [],
+    [command("copy", { argument: "<a|b>" }), command("quit", { aliases: ["q"] })],
+  )
+  assert.ok(small.includes("| `:copy <a\\|b>` | do copy |\n| `:quit or :q` | do quit |\n"))
+  assert.doesNotMatch(keysDocument(registeredActions(), []), /## Commands/)
+})
+
 test("the keys document covers modes, several contexts, odd characters and no keys", () => {
   const action = (id: string, bindings: Action["bindings"]): Action => ({
     id,
@@ -62,20 +87,23 @@ test("the keys document covers modes, several contexts, odd characters and no ke
     bindings,
     run: () => {},
   })
-  const document = keysDocument([
-    action("undo", [
-      { context: "component:grid", keys: "u" },
-      { context: "panel:changes", keys: "U" },
-    ]),
-    action("complete", [{ context: "component:editor", keys: "tab", modes: ["insert"] }]),
-    action("break", [{ context: "component:editor", keys: "b" }]),
-    action("accept", [{ context: "component:search", keys: "enter", modes: ["command"] }]),
-    action("odd", [
-      { context: "global", keys: "|" },
-      { context: "global", keys: "`" },
-    ]),
-    action("export", []),
-  ])
+  const document = keysDocument(
+    [
+      action("undo", [
+        { context: "component:grid", keys: "u" },
+        { context: "panel:changes", keys: "U" },
+      ]),
+      action("complete", [{ context: "component:editor", keys: "tab", modes: ["insert"] }]),
+      action("break", [{ context: "component:editor", keys: "b" }]),
+      action("accept", [{ context: "component:search", keys: "enter", modes: ["command"] }]),
+      action("odd", [
+        { context: "global", keys: "|" },
+        { context: "global", keys: "`" },
+      ]),
+      action("export", []),
+    ],
+    [],
+  )
   assert.equal(keysIn(document, "`component:grid`", "undo"), "`u`")
   assert.equal(keysIn(document, "`panel:changes`", "undo"), "`U`")
   assert.match(document, /\| `tab` \| `complete` \| do complete \(insert mode\) \|/)
@@ -101,7 +129,7 @@ function settingsOf(t: TestContext, example: string): Settings {
 }
 
 test("the example of the keys document has no mistake", (t) => {
-  const [example = ""] = examplesOf(keysDocument(registeredActions()))
+  const [example = ""] = examplesOf(keysDocument(registeredActions(), []))
   assert.equal(settingsOf(t, example).keys.length, 4)
 })
 
