@@ -235,6 +235,9 @@ export function refreshReport(app: App, opened: OpenedReport): void {
   const { connection } = state.session
   if (opened.stop !== null) {
     notify(state, "The report is already being refreshed.")
+  } else if (state.report.refreshing > 0) {
+    // The transaction that is open is that of a report that was just closed.
+    state.report.again = true
   } else if (connection === null) {
     notify(state, "Not connected. The report runs once you connect to a profile.", "warning")
   } else if (connection.transactionState !== "idle") {
@@ -252,7 +255,9 @@ export function refreshReport(app: App, opened: OpenedReport): void {
 function startRefresh(app: App, opened: OpenedReport, connection: Connection): void {
   opened.unschedule?.()
   opened.unschedule = null
+  const { report } = app.state
   const stopped = new AbortController()
+  report.refreshing++
   opened.stop = () => stopped.abort()
   for (const block of opened.blocks) {
     block.activity = "waiting"
@@ -262,13 +267,15 @@ function startRefresh(app: App, opened: OpenedReport, connection: Connection): v
       await runBlocks(app, opened, connection, stopped)
     } finally {
       opened.stop = null
+      report.refreshing--
       for (const block of opened.blocks) {
         block.activity = "idle"
       }
-      if (opened.again) {
-        opened.again = false
-        refreshReport(app, opened)
+      if (report.again && report.opened !== null) {
+        report.again = false
+        refreshReport(app, report.opened)
       } else {
+        report.again = false
         schedule(app, opened)
       }
     }
@@ -351,7 +358,7 @@ function schedule(app: App, opened: OpenedReport): void {
   opened.unschedule = services.clock.after(opened.refreshSeconds * 1000, () => {
     opened.unschedule = null
     const { connection } = state.session
-    if (connection === null || opened.stop !== null) {
+    if (connection === null || state.report.refreshing > 0) {
       return
     }
     // The user did not ask for this one: nothing is said when it has to wait for the next time.
@@ -371,11 +378,12 @@ export function followReport(app: App): void {
     return
   }
   const connected = state.session.connection !== null
+  state.report.again = false
   opened.unschedule?.()
   opened.unschedule = null
   opened.forget()
   if (opened.stop !== null) {
-    opened.again = connected
+    state.report.again = connected
     opened.stop()
   } else if (connected) {
     refreshReport(app, opened)

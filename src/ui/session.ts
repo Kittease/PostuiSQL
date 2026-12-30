@@ -211,10 +211,9 @@ async function mayDropTransaction(app: App): Promise<boolean> {
  */
 export function hasOpenTransaction({ session, report }: AppState): boolean {
   const { connection } = session
-  const isRefreshing = (report.opened?.stop ?? null) !== null
   return (
     connection !== null &&
-    !isRefreshing &&
+    report.refreshing === 0 &&
     !connection.target.readOnly &&
     connection.transactionState === "in-transaction"
   )

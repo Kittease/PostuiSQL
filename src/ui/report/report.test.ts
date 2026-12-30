@@ -309,6 +309,39 @@ describe("running", () => {
     assert.equal(queries(ui).length, 2)
   })
 
+  test("another report opened meanwhile runs once the first one has stopped", async () => {
+    const report = reportOf([tile("select 1"), tile("select 2")])
+    const other = reportOf([tile("select 3")], { name: "other" })
+    const ui = await openWith(report)
+    ui.services.config.reports.items = [report, other]
+    const connection = ui.services.connections.current
+    connection?.pause()
+    ui.press("r")
+    await reach(ui)
+    ui.press(":")
+    ui.terminal.type("report other")
+    ui.press("enter")
+    await reach(ui)
+    assert.equal(opened(ui).name, "other")
+    connection?.resume()
+    await ui.settle()
+    assert.deepEqual(drawn(ui), ["3"])
+    assert.deepEqual(messages(ui), [])
+    assert.equal(ui.app.state.report.refreshing, 0)
+  })
+
+  test("leaving just after closing it asks nothing about its transaction", async () => {
+    const ui = await openWith(reportOf([tile("select 1")]))
+    ui.services.connections.current?.pause()
+    ui.press("r")
+    await reach(ui)
+    ui.press("escape", "q")
+    assert.equal(ui.stops(), 1)
+    assert.equal(ui.app.state.dialogs.length, 0)
+    ui.services.connections.current?.resume()
+    await ui.settle()
+  })
+
   test("a report refreshes itself as often as its file says", async () => {
     const ui = await openWith(reportOf([tile("select 1")], { refreshSeconds: 60 }))
     assert.match(ui.screen(), /every 1 min/)

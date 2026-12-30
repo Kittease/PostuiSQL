@@ -35,8 +35,6 @@ export class OpenedReport {
   refreshedAt: number | null = null
   /** Stops the refresh that is running, or null when there is none. */
   stop: (() => void) | null = null
-  /** Whether to refresh again once the refresh that is stopping is over. */
-  again = false
   /** Gives up the next automatic refresh, or null when none is due. */
   unschedule: (() => void) | null = null
   /** Whether it was closed: nothing it still waits for matters any more. */
@@ -79,14 +77,18 @@ export class OpenedReport {
   }
 }
 
-/** The report that is open, if any. */
+/** The report that is open, if any, and the refreshes that use the connection. */
 export interface ReportState {
   opened: OpenedReport | null
+  /** The refreshes that are not over: that of a report that was closed ends a little later. */
+  refreshing: number
+  /** Whether to refresh the report that is open once the refresh that is stopping is over. */
+  again: boolean
 }
 
 /** No report is open when the app starts. */
 export function createReportState(): ReportState {
-  return { opened: null }
+  return { opened: null, refreshing: 0, again: false }
 }
 
 /** Closes the report that is open, and cancels its queries. The SQL and Results panels are back. */
