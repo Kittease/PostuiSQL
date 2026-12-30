@@ -91,6 +91,12 @@ export interface VimOptions {
   onClipboardError?: (error: unknown) => void
   /** Give the same one to several editors to yank in one and put in another. */
   register?: Register
+  /**
+   * What the `=` operator does: formats the whole lines of `lines`, by editing the buffer. The
+   * edits are one undo step, and the cursor then goes to the first of the lines. Without it, `=`
+   * changes nothing.
+   */
+  format?: (buffer: TextBuffer, lines: Range) => void
 }
 
 /**
@@ -181,6 +187,7 @@ export const vimCommands: readonly VimCommand[] = [
   operator("delete", "Delete what a motion covers, or lines when pressed twice", "d"),
   operator("change", "Replace what a motion covers, or lines when pressed twice", "c"),
   operator("yank", "Copy what a motion covers, or lines when pressed twice", "y"),
+  operator("format", "Format the lines a motion covers, or lines when pressed twice", "="),
   action("delete-character", "Delete the character under the cursor", "x", moving, (vim, count) =>
     vim.deleteCharacters(count),
   ),
@@ -666,6 +673,9 @@ export class Vim {
   }
 
   #operateOnSelection(name: OperatorName): void {
+    if (name === "format") {
+      this.buffer.select("line")
+    }
     const covered = coveredBySelection(this.buffer)
     this.leaveVisual()
     if (covered !== undefined) {
@@ -674,6 +684,10 @@ export class Vim {
   }
 
   #operate(name: OperatorName, covered: Covered): void {
+    if (name === "format") {
+      this.#format(covered)
+      return
+    }
     this.moveTo(covered.from)
     const kept = this.#keep(name, covered)
     if (name === "yank") {
@@ -689,6 +703,18 @@ export class Vim {
         return covered.mode === "line" ? this.#textStart(covered.start.line) : covered.start
       })
     }
+  }
+
+  #format({ start, end, from }: Covered): void {
+    const { format } = this.#options
+    if (format === undefined) {
+      return
+    }
+    this.moveTo(from)
+    this.#asOneStep(() => {
+      format(this.buffer, { start, end })
+      return this.#textStart(start.line)
+    })
   }
 
   /**

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { createFakeServices } from "../../core/fakes/index.ts"
-import type { Position } from "./buffer.ts"
+import type { Position, Range, TextBuffer } from "./buffer.ts"
 import { at, editorAt, esc, press, unhandledText } from "./testing.ts"
 
 /** Where the cursor starts in the text and ends in the result is marked with `|`. */
@@ -322,6 +322,43 @@ describe("the clipboard of the system", () => {
     await new Promise((resolve) => setImmediate(resolve))
     assert.deepEqual(errors, [failure])
     assert.equal(vim.buffer.text, "one\none")
+  })
+})
+
+describe("the = operator", () => {
+  /** Stands for the formatter: writes the lines in capitals, with one more line before them. */
+  function capitals(buffer: TextBuffer, lines: Range): void {
+    buffer.replace(lines, `  --\n${buffer.textIn(lines).toUpperCase()}`)
+  }
+
+  const cases: [keys: string, cursor: Position, text: string, to: Position, why: string][] = [
+    ["==", at(1, 1), "one\n  --\nTWO\nthree", at(1, 2), "the line"],
+    ["=j", at(1, 1), "one\n  --\nTWO\nTHREE", at(1, 2), "the lines of a motion"],
+    ["=w", at(0, 0), "  --\nONE\ntwo\nthree", at(0, 2), "whole lines for any motion"],
+    ["gg=G", at(1, 1), "  --\nONE\nTWO\nTHREE", at(0, 2), "the whole text"],
+    ["vl=", at(1, 0), "one\n  --\nTWO\nthree", at(1, 2), "whole lines for selected characters"],
+    ["v$=", at(1, 0), "one\n  --\nTWO\nthree", at(1, 2), "not the line after a line break"],
+    ["Vk=", at(1, 0), "  --\nONE\nTWO\nthree", at(0, 2), "selected lines"],
+  ]
+  for (const [keys, cursor, text, to, why] of cases) {
+    test(`${keys} gives the hook ${why}, in one undo step`, () => {
+      const vim = editorAt("one\ntwo\nthree", cursor, { format: capitals })
+      press(vim, keys)
+      assert.equal(vim.buffer.text, text)
+      assert.deepEqual(vim.buffer.cursor, to)
+      assert.equal(vim.mode, "normal")
+      assert.equal(vim.register.mode, undefined)
+      press(vim, "u")
+      assert.equal(vim.buffer.text, "one\ntwo\nthree")
+      assert.equal(vim.buffer.undo(), false)
+    })
+  }
+
+  test("without a hook it takes its motion and changes nothing", () => {
+    const vim = editorAt("one\ntwo", at(0, 1))
+    assert.deepEqual(unhandledText(press(vim, "=G==")), [])
+    assert.equal(vim.buffer.text, "one\ntwo")
+    assert.deepEqual(vim.buffer.cursor, at(0, 1))
   })
 })
 

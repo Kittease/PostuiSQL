@@ -15,7 +15,7 @@ export interface CharacterFind extends FindStyle {
 }
 
 /** What can be done to the text that a motion covers. */
-export type OperatorName = "delete" | "change" | "yank"
+export type OperatorName = "delete" | "change" | "yank" | "format"
 
 /** What a motion starts from, besides the text and its cursor. */
 export interface MotionInput {

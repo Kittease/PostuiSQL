@@ -47,7 +47,7 @@ export function coveredByMotion(
   operator: OperatorName,
 ): Covered {
   const { start, end } = ordered({ start: buffer.cursor, end: to })
-  if (span === "line") {
+  if (span === "line" || operator === "format") {
     return coveredLines(buffer, start.line, end.line, start)
   }
   const inIndent = start.column <= indentOf(buffer.lines[start.line] ?? "")
