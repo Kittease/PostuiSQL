@@ -9,11 +9,24 @@ export interface RowWindow {
   readonly rows: readonly Row[]
 }
 
+/** Options of `DataService.open`. */
+export interface OpenOptions extends RequestOptions {
+  /**
+   * How many rows the first window has, 200 unless given. The rows are only read once when the
+   * windows asked for afterwards have the same size.
+   */
+  readonly windowSize?: number
+}
+
 /**
  * The outcome of a statement, with rows that are read a window at a time.
  *
  * A statement that cannot be read in windows, such as `UPDATE ... RETURNING`, has already run
  * exactly once: its rows are kept here, up to a limit.
+ *
+ * A window read again may come from the server again, and shows what others changed meanwhile.
+ * Inside a transaction block, a request that is given up still runs to its end on the server:
+ * cancelling it would break the transaction.
  */
 export interface DataSource {
   /** The statement as the user wrote it. */
@@ -25,13 +38,19 @@ export interface DataSource {
   readonly notices: readonly Notice[]
   /** True when the statement ran once and returned more rows than are kept. */
   readonly truncated: boolean
-  /** How long the last request to the server took. */
+  /** How long the server took to give the last window it was asked for, in milliseconds. */
   readonly lastDurationMs: number
-  /** Reads at most `limit` rows from `offset`. */
+  /**
+   * Reads at most `limit` rows from `offset`. Calls for the same rows share one request, which is
+   * cancelled once all of them are aborted.
+   */
   fetch(offset: number, limit: number, options?: RequestOptions): Promise<RowWindow>
   /** A quick guess of the count of rows, or null when there is none. */
   estimateCount(options?: RequestOptions): Promise<number | null>
-  /** The true count of rows, which can take long on a large table. */
+  /**
+   * The true count of rows, which can take long on a large table. For a statement that ran once,
+   * the count of the rows that are kept.
+   */
   countRows(options?: RequestOptions): Promise<number>
   /** Cancels what is running and frees the rows. The connection stays open. */
   close(): Promise<void>

@@ -26,20 +26,27 @@ export class Turns {
   }
 }
 
-function orAborted(promise: Promise<void>, signal: AbortSignal | undefined): Promise<void> {
+/** Waits for `promise`, or rejects as cancelled as soon as `signal` aborts. */
+export function orAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
   if (signal === undefined) {
     return promise
   }
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) {
-      reject(cancelledError())
-      return
-    }
+  return new Promise<T>((resolve, reject) => {
     const abort = () => reject(cancelledError())
+    if (signal.aborted) {
+      abort()
+    }
     signal.addEventListener("abort", abort)
-    void promise.then(() => {
-      signal.removeEventListener("abort", abort)
-      resolve()
-    })
+    const cleanUp = () => signal.removeEventListener("abort", abort)
+    promise.then(
+      (value) => {
+        cleanUp()
+        resolve(value)
+      },
+      (error: unknown) => {
+        cleanUp()
+        reject(error)
+      },
+    )
   })
 }

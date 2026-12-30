@@ -195,7 +195,7 @@ describe("data sources", () => {
     assert.equal(services.connections.current?.statements.length, 1)
   })
 
-  test("measure the time of the last request", async () => {
+  test("measure the time of the last window", async () => {
     const { services, connection } = await start()
     const source = await services.data.open(connection, "SELECT * FROM orders")
     services.connections.current?.pause()
@@ -203,6 +203,12 @@ describe("data sources", () => {
     services.clock.advance(42)
     services.connections.current?.resume()
     await window
+    assert.equal(source.lastDurationMs, 42)
+    services.connections.current?.pause()
+    const count = source.countRows()
+    services.clock.advance(100)
+    services.connections.current?.resume()
+    await count
     assert.equal(source.lastDurationMs, 42)
   })
 

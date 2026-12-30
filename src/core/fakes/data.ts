@@ -265,7 +265,11 @@ class FakeDataSource implements DataSource {
   }
 
   async fetch(offset: number, limit: number, options: RequestOptions = {}): Promise<RowWindow> {
+    const start = this.clock.now()
     const rows = await this.rows(options)
+    if (this.kept === null) {
+      this.lastDurationMs = this.clock.now() - start
+    }
     return { offset, rows: rows.slice(offset, offset + limit) }
   }
 
@@ -295,7 +299,6 @@ class FakeDataSource implements DataSource {
     }
     const controller = new AbortController()
     const unfollow = [follow(controller, this.closing.signal), follow(controller, options.signal)]
-    const start = this.clock.now()
     try {
       const result = await this.connection.execute(this.sql, this.params, {
         signal: controller.signal,
@@ -303,7 +306,6 @@ class FakeDataSource implements DataSource {
       })
       return result.rows
     } finally {
-      this.lastDurationMs = this.clock.now() - start
       for (const stop of unfollow) {
         stop()
       }

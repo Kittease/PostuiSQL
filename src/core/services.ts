@@ -1,7 +1,7 @@
 import type { CatalogSnapshot, RelationDetail, RelationRef } from "./catalog.ts"
 import type { ApplyResult, Change } from "./change.ts"
 import type { Connection, ConnectionTarget, RequestOptions } from "./connection.ts"
-import type { DataSource } from "./datasource.ts"
+import type { DataSource, OpenOptions } from "./datasource.ts"
 import type { Profile } from "./profile.ts"
 import type { Report } from "./report.ts"
 import type { Value } from "./result.ts"
@@ -50,7 +50,7 @@ export interface DataService {
     connection: Connection,
     sql: string,
     params?: readonly Value[],
-    options?: RequestOptions,
+    options?: OpenOptions,
   ): Promise<DataSource>
   /**
    * Writes every change in one transaction, or none. A change that fails is reported in the
