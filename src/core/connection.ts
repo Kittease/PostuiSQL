@@ -1,7 +1,15 @@
 import type { Field, ResultSet, Row, Value } from "./result.ts"
 
+/** The supported values of `SslMode`, from the least to the most strict. */
+export const sslModes = ["disable", "prefer", "require", "verify-ca", "verify-full"] as const
+
 /** How strictly a connection is encrypted, with the meaning libpq gives each mode. */
-export type SslMode = "disable" | "prefer" | "require" | "verify-ca" | "verify-full"
+export type SslMode = (typeof sslModes)[number]
+
+/** Whether a text is a supported `SslMode`. */
+export function isSslMode(value: string): value is SslMode {
+  return (sslModes as readonly string[]).includes(value)
+}
 
 /** Where and how to connect. The password is never part of it, so it is safe to show. */
 export interface ConnectionTarget {

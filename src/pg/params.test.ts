@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { inspect } from "node:util"
+import type { ConnectionTarget, Profile } from "../core/index.ts"
 import {
   type ConnectionOptions,
   ParamsError,
@@ -62,9 +63,9 @@ describe("connection strings", () => {
     ["postgres://db?password=a%26b=c&", { host: "db", password: "a&b=c" }],
     [
       "postgres://db?sslmode=verify-ca&sslrootcert=%2Fcerts%2Fca.pem",
-      { host: "db", sslmode: "verify-ca", sslrootcert: "/certs/ca.pem" },
+      { host: "db", sslMode: "verify-ca", sslRootCert: "/certs/ca.pem" },
     ],
-    ["postgres://db?ssl=true", { host: "db", sslmode: "require" }],
+    ["postgres://db?ssl=true", { host: "db", sslMode: "require" }],
     [
       "postgres://db?application_name=job&connect_timeout=10&options=-c%20a%3Db",
       { host: "db", applicationName: "job", connectTimeout: 10, options: "-c a=b" },
@@ -94,10 +95,10 @@ describe("connection strings", () => {
   for (const sslmode of ["disable", "prefer", "require", "verify-ca", "verify-full"]) {
     test(`reads sslmode ${sslmode} in both forms`, () => {
       assert.equal(
-        parseConnectionString(`postgres://db?sslmode=${sslmode}`).options.sslmode,
+        parseConnectionString(`postgres://db?sslmode=${sslmode}`).options.sslMode,
         sslmode,
       )
-      assert.equal(parseConnectionString(`sslmode=${sslmode}`).options.sslmode, sslmode)
+      assert.equal(parseConnectionString(`sslmode=${sslmode}`).options.sslMode, sslmode)
     })
   }
 
@@ -157,7 +158,7 @@ describe("connection strings", () => {
 
   test("ignores options of hosting providers with a warning", () => {
     const parsed = parseConnectionString("postgres://db?sslmode=require&channel_binding=require")
-    assert.deepEqual(plain(parsed.options), { host: "db", sslmode: "require" })
+    assert.deepEqual(plain(parsed.options), { host: "db", sslMode: "require" })
     assert.deepEqual(parsed.warnings, [
       'The connection option "channel_binding" is not supported and was ignored.',
     ])
@@ -166,15 +167,15 @@ describe("connection strings", () => {
 
 describe("resolved parameters", () => {
   test("use the defaults when nothing is given", () => {
-    const { host, port, user, database, sslmode, password } = resolveParams({}, system)
+    const { host, port, user, database, sslMode, password } = resolveParams({}, system)
     assert.deepEqual(
-      { host, port, user, database, sslmode, password },
+      { host, port, user, database, sslMode, password },
       {
         host: "localhost",
         port: 5432,
         user: "ada",
         database: "ada",
-        sslmode: "prefer",
+        sslMode: "prefer",
         password: undefined,
       },
     )
@@ -233,8 +234,9 @@ describe("resolved parameters", () => {
       database: "shop",
       user: "bob",
       password: "pw",
-      sslmode: "verify-full",
-      sslrootcert: "C:\\certs\\ca.pem",
+      sslMode: "verify-full",
+      sslRootCert: "C:\\certs\\ca.pem",
+      readOnly: false,
       applicationName: "job",
       connectTimeout: 7,
       options: "-c a=b",
@@ -261,12 +263,48 @@ describe("resolved parameters", () => {
   })
 
   test("verify the server when the authorities of the system are asked for", () => {
-    const explicit = { sslrootcert: "system" }
-    assert.equal(resolveParams({ explicit }, system).sslmode, "verify-full")
+    const explicit = { sslRootCert: "system" }
+    const { sslMode, sslRootCert } = resolveParams({ explicit }, system)
+    assert.deepEqual({ sslMode, sslRootCert }, { sslMode: "verify-full", sslRootCert: null })
     assert.throws(
-      () => resolveParams({ explicit: { ...explicit, sslmode: "require" } }, system),
+      () => resolveParams({ explicit: { ...explicit, sslMode: "require" } }, system),
       /sslrootcert=system needs sslmode=verify-full, not require/,
     )
+  })
+
+  const saved: Profile = {
+    scope: "repo",
+    name: "shop",
+    host: "db",
+    port: 5433,
+    database: "shop",
+    user: "bob",
+    sslMode: "require",
+    sslRootCert: null,
+    readOnly: true,
+  }
+
+  test("take a saved profile and are a connection target, both without an adapter", () => {
+    const target: ConnectionTarget = resolveParams({ profile: saved }, system)
+    const { host, port, database, user, sslMode, sslRootCert, readOnly } = target
+    assert.deepEqual(
+      { scope: "repo", name: "shop", host, port, database, user, sslMode, sslRootCert, readOnly },
+      saved,
+    )
+  })
+
+  test("stay read-only when any source asks for it", () => {
+    const readOnly = (explicit: ConnectionOptions, profile: ConnectionOptions) =>
+      resolveParams({ explicit, profile }, system).readOnly
+    assert.equal(readOnly({}, {}), false)
+    assert.equal(readOnly({ readOnly: true }, { ...saved, readOnly: false }), true)
+    assert.equal(readOnly({ readOnly: false }, saved), true)
+  })
+
+  test("read PGSSLROOTCERT when the profile names no file", () => {
+    const env = { PGSSLROOTCERT: "/certs/ca.pem" }
+    const params = resolveParams({ profile: saved }, { ...system, env })
+    assert.equal(params.sslRootCert, "/certs/ca.pem")
   })
 
   test("work with the machine the test runs on", () => {

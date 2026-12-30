@@ -1,28 +1,18 @@
 import { homedir, userInfo } from "node:os"
+import { type ConnectionTarget, isSslMode, sslModes } from "../core/index.ts"
 import { Secret } from "./secret.ts"
 
-/** The supported values of `sslmode`, from the least to the most strict. */
-export const sslModes = ["disable", "prefer", "require", "verify-ca", "verify-full"] as const
-
-/** How the connection uses TLS, with the meaning libpq gives to `sslmode`. */
-export type SslMode = (typeof sslModes)[number]
-
-/** Whether a text is a supported value of `sslmode`. */
-export function isSslMode(value: string): value is SslMode {
-  return (sslModes as readonly string[]).includes(value)
+/** The parts of a `ConnectionTarget` that a source may leave out. */
+type PartialTarget = {
+  -readonly [Key in keyof ConnectionTarget]?: ConnectionTarget[Key] | undefined
 }
 
-/** What one source (a URL, a profile, the environment) says about a connection. */
-export interface ConnectionOptions {
-  /** A host name, an IP address without brackets, or the directory of a Unix socket. */
-  host?: string | undefined
-  port?: number | undefined
-  database?: string | undefined
-  user?: string | undefined
+/**
+ * What one source (a URL, a profile, the environment) says about a connection. A saved `Profile`
+ * can be used as it is. `sslRootCert` may also be `system`, for the authorities of the machine.
+ */
+export interface ConnectionOptions extends PartialTarget {
   password?: Secret | undefined
-  sslmode?: SslMode | undefined
-  /** Path of a PEM file with the trusted authorities, or `system` for those of the machine. */
-  sslrootcert?: string | undefined
   applicationName?: string | undefined
   /** Seconds to wait for the server. 0 means no limit. */
   connectTimeout?: number | undefined
@@ -30,14 +20,17 @@ export interface ConnectionOptions {
   options?: string | undefined
 }
 
-/** Everything needed to open a connection. Safe to print: the password is a `Secret`. */
-export interface ConnectionParams extends ConnectionOptions {
-  host: string
-  port: number
-  database: string
-  user: string
-  sslmode: SslMode
-  applicationName: string
+/**
+ * Everything needed to open a connection. It is a `ConnectionTarget`, and is as safe to print:
+ * the password is a `Secret`.
+ */
+export interface ConnectionParams extends ConnectionTarget {
+  readonly password: Secret | undefined
+  readonly applicationName: string
+  /** Seconds to wait for the server. 0 means no limit, `undefined` that nobody chose. */
+  readonly connectTimeout: number | undefined
+  /** Command-line options for the server session, such as `-c search_path=sales`. */
+  readonly options: string | undefined
 }
 
 /** The facts about the machine that parameters depend on, so that tests can replace them. */
@@ -103,9 +96,10 @@ export function resolveParams(
   if (!user) {
     throw new ParamsError("The user name is missing. Add it to the connection or set PGUSER.")
   }
-  if (merged.sslrootcert === "system" && (merged.sslmode ?? "verify-full") !== "verify-full") {
+  const systemAuthorities = merged.sslRootCert === "system"
+  if (systemAuthorities && merged.sslMode !== undefined && merged.sslMode !== "verify-full") {
     throw new ParamsError(
-      `sslrootcert=system needs sslmode=verify-full, not ${merged.sslmode}. Change one of them.`,
+      `sslrootcert=system needs sslmode=verify-full, not ${merged.sslMode}. Change one of them.`,
     )
   }
   return {
@@ -114,8 +108,9 @@ export function resolveParams(
     database: merged.database ?? user,
     user,
     password: merged.password,
-    sslmode: merged.sslmode ?? (merged.sslrootcert === "system" ? "verify-full" : "prefer"),
-    sslrootcert: merged.sslrootcert,
+    sslMode: merged.sslMode ?? (systemAuthorities ? "verify-full" : "prefer"),
+    sslRootCert: systemAuthorities ? null : (merged.sslRootCert ?? null),
+    readOnly: merged.readOnly ?? false,
     applicationName: merged.applicationName ?? "postuisql",
     connectTimeout: merged.connectTimeout,
     options: merged.options,
@@ -129,8 +124,8 @@ const fields = {
   dbname: "database",
   user: "user",
   password: "password",
-  sslmode: "sslmode",
-  sslrootcert: "sslrootcert",
+  sslmode: "sslMode",
+  sslrootcert: "sslRootCert",
   application_name: "applicationName",
   connect_timeout: "connectTimeout",
   options: "options",
@@ -177,7 +172,10 @@ function isKeyword(name: string): name is Keyword {
   return Object.hasOwn(fields, name)
 }
 
-/** Takes each option from the first source that has it. An empty text counts as missing. */
+/**
+ * Takes each option from the first source that has it. An empty text counts as missing. The
+ * exception is `readOnly`: one source asking for it is enough.
+ */
 function merge(first: ConnectionOptions, second: ConnectionOptions): ConnectionOptions {
   return {
     host: first.host || second.host || undefined,
@@ -185,8 +183,9 @@ function merge(first: ConnectionOptions, second: ConnectionOptions): ConnectionO
     database: first.database || second.database || undefined,
     user: first.user || second.user || undefined,
     password: first.password ?? second.password,
-    sslmode: first.sslmode ?? second.sslmode,
-    sslrootcert: first.sslrootcert || second.sslrootcert || undefined,
+    sslMode: first.sslMode ?? second.sslMode,
+    sslRootCert: first.sslRootCert || second.sslRootCert || undefined,
+    readOnly: first.readOnly || second.readOnly,
     applicationName: first.applicationName || second.applicationName || undefined,
     connectTimeout: first.connectTimeout ?? second.connectTimeout,
     options: first.options || second.options || undefined,
@@ -223,7 +222,7 @@ function assign(options: ConnectionOptions, keyword: Keyword, value: string, lab
       if (!isSslMode(value)) {
         throw new ParamsError(`${label} must be one of ${sslModes.join(", ")}, not "${value}".`)
       }
-      options.sslmode = value
+      options.sslMode = value
       return
     case "connect_timeout":
       if (!/^-?\d{1,9}$/.test(value)) {
@@ -231,7 +230,11 @@ function assign(options: ConnectionOptions, keyword: Keyword, value: string, lab
       }
       options.connectTimeout = Math.max(0, Number(value))
       return
+    case "sslrootcert":
+      options.sslRootCert = value
+      return
     default:
+      // scriptc only accepts a computed name when all its fields have the same type.
       options[fields[keyword]] = value
   }
 }
