@@ -25,6 +25,12 @@ const blockSize = 64 * 1024
 
 const textOid = 25
 
+/** The type of a column of whole numbers: `bigint`. */
+export const integerOid = 20
+
+/** The type of a column whose values are JSON text, such as the list of the columns of a table. */
+export const jsonOid = 114
+
 /** Columns of text, for rows that PostuiSQL makes itself. */
 export function textColumns(...names: string[]): Column[] {
   return names.map((name) => ({ name, typeOid: textOid }))

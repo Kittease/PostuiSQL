@@ -1,0 +1,110 @@
+// What the commands that take a `<profile>` share: finding it, and connecting to its server.
+import {
+  type Connection,
+  ConnectionError,
+  type FoundPassword,
+  findByName,
+  isCancelled,
+  PgError,
+  type Profile,
+  targetOf,
+} from "../core/index.ts"
+import type { CommandContext } from "./context.ts"
+import { CliError, exitCodes, usageError } from "./errors.ts"
+import { closest } from "./suggest.ts"
+
+/**
+ * Lists the profiles that a name can stand for: without the user profiles that a repository
+ * profile hides. What is wrong in the files goes to stderr.
+ */
+export async function usableProfiles(context: CommandContext): Promise<readonly Profile[]> {
+  const { value, problems } = await context.services.config.profiles.list()
+  for (const problem of problems) {
+    await context.note(`warning: ${problem.message}`)
+  }
+  return value.filter((profile) => findByName(value, profile.name)?.scope === profile.scope)
+}
+
+/** Finds a profile by name. An unknown name is a mistake in the command line. */
+export async function findProfile(context: CommandContext, name: string): Promise<Profile> {
+  if (name.includes("://")) {
+    throw usageError(
+      "This command takes the name of a saved profile, not a URL. Run postuisql profiles list to see the names.",
+    )
+  }
+  const profiles = await usableProfiles(context)
+  const found = findByName(profiles, name)
+  if (found !== null) {
+    return found
+  }
+  const names = profiles.map((profile) => profile.name)
+  if (names.length === 0) {
+    throw usageError(
+      `There is no usable profile "${name}", nor any other. Add one to .postuisql/profiles.toml, in the repository or in your home directory.`,
+    )
+  }
+  const match = closest(name, names)
+  const hint = match === undefined ? "" : ` Did you mean "${match}"?`
+  throw usageError(
+    `There is no usable profile "${name}".${hint} Available profiles: ${names.join(", ")}.`,
+  )
+}
+
+/**
+ * Connects to the server of a profile, gives the connection to `use`, then closes it. The password
+ * is looked for and never asked. Any failure to connect ends the command with exit code 3.
+ */
+export async function withConnection(
+  context: CommandContext,
+  profile: Profile,
+  use: (connection: Connection) => Promise<void>,
+): Promise<void> {
+  const connection = await connect(context, profile)
+  try {
+    for (const warning of connection.warnings) {
+      await context.note(`warning: ${warning}`)
+    }
+    await use(connection)
+  } finally {
+    await connection.close()
+  }
+}
+
+async function connect({ services }: CommandContext, profile: Profile): Promise<Connection> {
+  const target = targetOf(profile)
+  const found = await services.secrets.find(target, { scope: profile.scope, name: profile.name })
+  try {
+    return await services.connections.connect(target, found === null ? null : found.password)
+  } catch (error) {
+    throw isCancelled(error) ? error : connectionFailure(error, profile, found)
+  }
+}
+
+const sources: Readonly<Record<FoundPassword["source"], string>> = {
+  keychain: "the system keychain",
+  environment: "PGPASSWORD",
+  pgpass: "the pgpass file",
+}
+
+function connectionFailure(
+  error: unknown,
+  profile: Profile,
+  found: FoundPassword | null,
+): CliError {
+  if (error instanceof ConnectionError && error.problem === "password-missing") {
+    return new CliError(
+      `The server asks for a password, and none was found for the profile "${profile.name}". PostuiSQL looks in the system keychain, in PGPASSWORD, then in the pgpass file. Set PGPASSWORD, or add a line host:port:database:user:password to the pgpass file.`,
+      exitCodes.connection,
+    )
+  }
+  const message = error instanceof Error ? error.message : String(error)
+  if (!(error instanceof PgError)) {
+    return new CliError(message, exitCodes.connection)
+  }
+  const isWrongPassword = error.code === "28P01" && found !== null
+  const origin = isWrongPassword ? ` The password came from ${sources[found.source]}.` : ""
+  return new CliError(
+    `The server refused the connection: ${message}.${origin}`,
+    exitCodes.connection,
+  )
+}
