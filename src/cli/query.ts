@@ -3,13 +3,14 @@
 import {
   type Clock,
   type Connection,
+  firstPageRows,
   type Notice,
+  nextPageRows,
   PgError,
   type Portal,
   type PortalOptions,
   type Profile,
   RefusedError,
-  type Row,
   type TypeDefinition,
 } from "../core/index.ts"
 import { resultColumns } from "../io/result-columns.ts"
@@ -73,12 +74,6 @@ interface Prepared {
   /** The parameter that each value belongs to. */
   readonly names: readonly string[]
 }
-
-/** The rows of the first page. The size of the next ones follows that of their values. */
-const firstPage = 10
-const largestPage = 10_000
-/** A page holds about this many characters. */
-const pageCharacters = 1024 * 1024
 
 const readOnlyTransaction = "25006"
 
@@ -245,7 +240,7 @@ async function printPortal(
   let isCut = false
   try {
     let left = limit ?? Number.POSITIVE_INFINITY
-    let size = firstPage
+    let size = firstPageRows
     let isOver = false
     while (!isOver) {
       // The statement only runs with the first page, so even no rows at all need one.
@@ -259,7 +254,7 @@ async function printPortal(
       }
       isCut = !page.done && left === 0
       isOver = page.done || isCut
-      size = nextPage(page.rows, size)
+      size = nextPageRows(page.rows, size)
     }
   } finally {
     // A write is only committed now, and can still fail.
@@ -273,19 +268,6 @@ async function printPortal(
     return `${rowCount(count)} (stopped by --limit, there may be more)`
   }
   return describeCommand(portal.command ?? "", fields.length === 0 ? null : count)
-}
-
-/** Keeps the size of pages about the same, whatever the size of the rows. */
-function nextPage(rows: readonly Row[], size: number): number {
-  let characters = 0
-  for (const row of rows) {
-    for (const value of row) {
-      characters += value === null ? 1 : value.length + 1
-    }
-  }
-  const fitting = Math.floor((pageCharacters * rows.length) / Math.max(1, characters))
-  // Rows may get wider all of a sudden, so the size grows step by step.
-  return Math.max(1, Math.min(fitting, size * 4, largestPage))
 }
 
 function rowCount(count: number): string {
