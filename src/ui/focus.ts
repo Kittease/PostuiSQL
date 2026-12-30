@@ -33,7 +33,10 @@ export function focusOf(
   }
   // A search that was typed in a panel ends when a dialog opens: this one is of the dialog.
   if (state.searching !== null) {
-    return { component: "search", modal: true }
+    const { component } = state.searching
+    return component === undefined
+      ? { component: "search", modal: true }
+      : { component, around: "search", modal: true }
   }
   if (isTypingCommand(state)) {
     return { component: "command-line", modal: true }

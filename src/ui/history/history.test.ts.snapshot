@@ -1,0 +1,215 @@
+exports[`at 160x50, the history, a filter and nothing that matches 1`] = `
+╭─ History of shop-local ──────────────────────────────────────────────────────────────────────────────────────────────╮
+│ /                                                                                                                    │
+│ › select nope from ordrs                                                                           failed   just now │
+│   select id from orders                                                                                     just now │
+│   select 59 from customers                                                                                   1 h ago │
+│   select 58 from customers                                                                                   2 h ago │
+│   select 57 from customers                                                                                   3 h ago │
+│   select 56 from customers                                                                                   4 h ago │
+│   select 55 from customers                                                                                   5 h ago │
+│   select 54 from customers                                                                                   6 h ago │
+│   select 53 from customers                                                                                   7 h ago │
+│   select 52 from customers                                                                                   8 h ago │
+│   select 51 from customers                                                                                   9 h ago │
+│   select 50 from customers                                                                                  10 h ago │
+│   select 49 from customers                                                                                  11 h ago │
+│   select 48 from customers                                                                                  12 h ago │
+│   select 47 from customers                                                                                  13 h ago │
+│   select 46 from customers                                                                                  14 h ago │
+│   select 45 from customers                                                                                  15 h ago │
+│   select 44 from customers                                                                                  16 h ago │
+│   select 43 from customers                                                                                  17 h ago │
+│   select 42 from customers                                                                                  18 h ago │
+│   select 41 from customers                                                                                  19 h ago │
+│   select 40 from customers                                                                                  20 h ago │
+│   select 39 from customers                                                                                  21 h ago │
+│   select 38 from customers                                                                                  22 h ago │
+│   select 37 from customers                                                                                  23 h ago │
+│   select 36 from customers                                                                                   1 d ago │
+│   select 35 from customers                                                                                   1 d ago │
+│   select 34 from customers                                                                                   1 d ago │
+│   select 33 from customers                                                                                   1 d ago │
+│   select 32 from customers                                                                                   1 d ago │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│ failed in 0 ms: relation "ordrs" does not exist · just now                                                           │
+│ select nope from ordrs                                                                                               │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────── 64 of 64 ─╯
+`;
+
+exports[`at 160x50, the history, a filter and nothing that matches 2`] = `
+╭─ History of shop-local ──────────────────────────────────────────────────────────────────────────────────────────────╮
+│ /paid                                                                                                                │
+│ › select id, total, status from orders where status = 'paid' order by id;                                    2 d ago │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│ SELECT in 12 ms · 2 d ago                                                                                            │
+│ select id, total,                                                                                                    │
+│        status                                                                                                        │
+│ from orders                                                                                                          │
+│ where status = 'paid'                                                                                                │
+│ order by id;                                                                                                         │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────── 1 of 64 ─╯
+`;
+
+exports[`at 160x50, the history, a filter and nothing that matches 3`] = `
+╭─ History of shop-local ──────────────────────────────────────────────────────────────────────────────────────────────╮
+│ /paid?                                                                                                      no match │
+│ No statement matches. Erase some of the text to see more.                                                            │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────── 0 of 64 ─╯
+`;
+
+exports[`at 80x24, the history, a filter and nothing that matches 1`] = `
+╭─ History of shop-local ────────────────────────────────────────────────────╮
+│ /                                                                          │
+│ › select nope from ordrs                                 failed   just now │
+│   select id from orders                                           just now │
+│   select 59 from customers                                         1 h ago │
+│   select 58 from customers                                         2 h ago │
+│   select 57 from customers                                         3 h ago │
+│   select 56 from customers                                         4 h ago │
+│   select 55 from customers                                         5 h ago │
+│   select 54 from customers                                         6 h ago │
+│   select 53 from customers                                         7 h ago │
+│   select 52 from customers                                         8 h ago │
+│ ────────────────────────────────────────────────────────────────────────── │
+│ failed in 0 ms: relation "ordrs" does not exist · just now                 │
+│ select nope from ordrs                                                     │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰───────────────────────────────────────────────────────────────── 64 of 64 ─╯
+`;
+
+exports[`at 80x24, the history, a filter and nothing that matches 2`] = `
+╭─ History of shop-local ────────────────────────────────────────────────────╮
+│ /paid                                                                      │
+│ › select id, total, status from orders where status = 'paid' o…    2 d ago │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│ ────────────────────────────────────────────────────────────────────────── │
+│ SELECT in 12 ms · 2 d ago                                                  │
+│ select id, total,                                                          │
+│        status                                                              │
+│ from orders                                                                │
+│ where status = 'paid'                                                      │
+│ order by id;                                                               │
+╰────────────────────────────────────────────────────────────────── 1 of 64 ─╯
+`;
+
+exports[`at 80x24, the history, a filter and nothing that matches 3`] = `
+╭─ History of shop-local ────────────────────────────────────────────────────╮
+│ /paid?                                                            no match │
+│ No statement matches. Erase some of the text to see more.                  │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│ ────────────────────────────────────────────────────────────────────────── │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰────────────────────────────────────────────────────────────────── 0 of 64 ─╯
+`;

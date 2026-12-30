@@ -20,6 +20,8 @@ import { busy } from "../busy.ts"
 import { explainError } from "../capability.ts"
 import { dropCellEditor } from "../cell-editor/cell-editor.ts"
 import { confirm, type FormValues } from "../components/dialog.ts"
+import type { HistoryOutcome } from "../history/entries.ts"
+import { recordStatement } from "../history/record.ts"
 import type { App } from "../panel.ts"
 import type { AppState, Notification, OpenObject } from "../state.ts"
 import { askParameters } from "./parameters.ts"
@@ -118,7 +120,8 @@ function leaveSelection(state: AppState): void {
 /** Forgets the rows on the screen and what the last run gave, and stops reading them. */
 export function closeResults(app: App): void {
   const { state } = app
-  if (state.grid !== null && state.focus === "results" && state.dialogs.length === 0) {
+  const typedInRows = state.focus === "results" && state.searching?.component === undefined
+  if (state.grid !== null && typedInRows && state.dialogs.length === 0) {
     // A search being typed in these rows would keep the keys.
     state.searching = null
   }
@@ -248,6 +251,15 @@ async function runAll(
     const asked = new Cancellation()
     const bound = bindNamedParameters(statement.text)
     const params = bound.names.map((name) => values[name] ?? "")
+    const at = services.clock.now()
+    const record = (outcome: HistoryOutcome, detail: string, durationMs: number) =>
+      recordStatement(app, {
+        at,
+        durationMs: Math.round(durationMs),
+        outcome,
+        detail,
+        sql: statement.text,
+      })
     try {
       const source = await busy(app, { label }, (signal) => {
         asked.signal = signal
@@ -257,10 +269,16 @@ async function runAll(
       if (previous !== undefined) {
         results.push(await withoutRows(previous))
       }
-      results.push(await resultOf(statement.text, source))
+      const result = await resultOf(statement.text, source)
+      results.push(result)
+      await record("done", result.command, result.durationMs)
     } catch (error) {
-      if (!asked.wasMade || !isCancelled(error)) {
+      const durationMs = services.clock.now() - at
+      if (asked.wasMade && isCancelled(error)) {
+        await record("cancelled", "", durationMs)
+      } else {
         failure = failureOf(state, error, statement.text, bound, number, count)
+        await record("failed", reasonToKeep(error, bound, params), durationMs)
         if (from !== null && error instanceof PgError && error.position !== null) {
           const position = positionBeforeBinding(statement.text, error.position)
           const offset = from + statement.start + offsetOf(statement.text, position)
@@ -386,6 +404,17 @@ function failureOf(
     detail: detail === null ? null : oneLine(detail),
     hint: hint === null ? null : oneLine(hint),
   }
+}
+
+/**
+ * The message of an error for the history, as the server wrote it. Empty when it quotes the value of
+ * a parameter, which must not be written to the disk: it can be a password.
+ */
+function reasonToKeep(error: unknown, bound: BoundSql, params: readonly string[]): string {
+  const message = error instanceof Error ? error.message : String(error)
+  return params.some((value) => value !== "" && message.includes(value))
+    ? ""
+    : oneLine(messageBeforeBinding(message, bound))
 }
 
 /** A text of the server on one line, without what would disturb the terminal. */

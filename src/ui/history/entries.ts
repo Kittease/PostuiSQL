@@ -12,7 +12,10 @@ export interface HistoryEntry {
   readonly at: number
   readonly durationMs: number
   readonly outcome: HistoryOutcome
-  /** The command tag, such as `UPDATE 3`, or the message of the error. Empty when cancelled. */
+  /**
+   * The command tag, such as `UPDATE 3`, or the message of the error. Empty when cancelled, and when
+   * the message quotes the value of a parameter.
+   */
   readonly detail: string
   /** The statement as the user wrote it. */
   readonly sql: string

@@ -66,6 +66,8 @@ export interface TypedSearch {
   readonly accept: () => string | null
   /** Goes back to where the search started and forgets it. */
   readonly cancel: () => void
+  /** A component whose own keys work too, and win over those of a search. */
+  readonly component?: string
 }
 
 /**
