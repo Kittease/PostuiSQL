@@ -5,6 +5,8 @@ import type {
   Portal,
   RequestOptions,
   ServerInfo,
+  Transaction,
+  TransactionOptions,
   TransactionState,
 } from "../core/connection.ts"
 import { ConnectionError, cancelledError } from "../core/errors.ts"
@@ -101,6 +103,14 @@ class LastingConnection implements Connection {
   ): Promise<Portal> {
     const session = await this.#live(options.signal)
     return session.openPortal(sql, params, options)
+  }
+
+  async transaction<T>(
+    run: (transaction: Transaction) => Promise<T>,
+    options: TransactionOptions = {},
+  ): Promise<T> {
+    const session = await this.#live(options.signal)
+    return session.transaction(run, options)
   }
 
   async cancel(): Promise<void> {

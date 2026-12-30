@@ -5,6 +5,8 @@ import type {
   RequestOptions,
   ServerInfo,
   SslMode,
+  Transaction,
+  TransactionOptions,
   TransactionState,
 } from "../core/connection.ts"
 import { ConnectionError, cancelledError, PgError, RefusedError } from "../core/errors.ts"
@@ -17,7 +19,7 @@ import { Channel } from "./channel.ts"
 import { encodeStartup } from "./protocol/encode.ts"
 import { maxTimeoutMs, Requests } from "./requests.ts"
 import { toPgError } from "./results.ts"
-import { Runner, runQuery } from "./runner.ts"
+import { endTransaction, Runner, runQuery } from "./runner.ts"
 import { Secret } from "./secret.ts"
 import { type SessionSetup, setUpSession } from "./session.ts"
 import { isLocalSocket, openSocket, SocketList, timeoutError } from "./socket.ts"
@@ -278,6 +280,8 @@ class ServerSession implements Session {
   readonly #parameterTypes: TypeRegistry
   readonly #requests = new Requests(() => this.#sendCancel())
   readonly #runner: Runner
+  /** Whether the transaction is one of `transaction`, which tells its caller about a drop. */
+  #ownTransaction = false
 
   constructor(
     channel: Channel,
@@ -307,7 +311,7 @@ class ServerSession implements Session {
   }
 
   get lostTransaction(): boolean {
-    return this.#channel.droppedInTransaction
+    return this.#channel.droppedInTransaction && !this.#ownTransaction
   }
 
   async query(sql: string, options?: RequestOptions): Promise<readonly ResultSet[]> {
@@ -330,12 +334,68 @@ class ServerSession implements Session {
     return this.#runner.openPortal(sql, params, options)
   }
 
+  async transaction<T>(
+    run: (transaction: Transaction) => Promise<T>,
+    options: TransactionOptions = {},
+  ): Promise<T> {
+    this.#channel.checkOpen()
+    const endTurn = await this.#runner.takeTurn(options.signal)
+    try {
+      if (this.#channel.transactionState !== "idle") {
+        throw new RefusedError(
+          "A transaction is already open in this session. Commit it or roll it back, then try again.",
+        )
+      }
+      this.#ownTransaction = true
+      const readOnly = this.target.readOnly || options.readOnly === true
+      return await this.#runTransaction(run, readOnly, options.signal)
+    } finally {
+      if (!this.#channel.ended) {
+        this.#ownTransaction = false
+      }
+      endTurn()
+    }
+  }
+
   async cancel(): Promise<void> {
     await this.#requests.cancel()
   }
 
   async close(): Promise<void> {
     await this.#channel.close()
+  }
+
+  async #runTransaction<T>(
+    run: (transaction: Transaction) => Promise<T>,
+    readOnly: boolean,
+    signal: AbortSignal | undefined,
+  ): Promise<T> {
+    const channel = this.#channel
+    const send = (sql: string, options: RequestOptions) =>
+      this.#runner.request(options, () => runQuery(channel, sql))
+    const inside = new Runner(channel, this.#requests, this.#parameterTypes, {
+      readOnly,
+      inTransaction: true,
+    })
+    let value: T
+    try {
+      await send(readOnly ? "BEGIN READ ONLY" : "BEGIN", { signal })
+      try {
+        value = await run(inside)
+      } finally {
+        await inside.finish()
+      }
+      if (channel.transactionState === "failed") {
+        throw inside.failure ?? abortedError()
+      }
+      await send("COMMIT", {})
+    } catch (error) {
+      await endTransaction(channel, "ROLLBACK").catch(() => {
+        // The connection is gone, and the transaction with it.
+      })
+      throw error
+    }
+    return value
   }
 
   async #sendCancel(): Promise<void> {
@@ -347,4 +407,13 @@ class ServerSession implements Session {
     }
     await sendCancelRequest(this.target, this.server.encrypted, key)
   }
+}
+
+/** For a page of a portal that failed without anybody noticing. */
+function abortedError(): PgError {
+  return new PgError({
+    severity: "ERROR",
+    code: "25P02",
+    message: "A statement of the transaction failed, so nothing was written.",
+  })
 }

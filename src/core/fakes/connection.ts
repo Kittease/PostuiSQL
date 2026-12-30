@@ -5,9 +5,11 @@ import type {
   PortalPage,
   RequestOptions,
   ServerInfo,
+  Transaction,
+  TransactionOptions,
   TransactionState,
 } from "../connection.ts"
-import { ConnectionError, type ConnectionProblem, PgError } from "../errors.ts"
+import { ConnectionError, PgError, RefusedError } from "../errors.ts"
 import type { Field, ResultSet, Row, Value } from "../result.ts"
 import type { TypeDefinition } from "../type-definition.ts"
 import type { FakeDatabase } from "./database.ts"
@@ -17,6 +19,10 @@ import { splitStatements, type Token, tokenize } from "./tokens.ts"
 
 const writes = new Set(
   "insert update delete merge truncate create alter drop grant revoke comment refresh".split(" "),
+)
+
+const transactionCommands = new Set(
+  "abort begin commit end release rollback savepoint start".split(" "),
 )
 
 function result(command: string): ResultSet {
@@ -32,7 +38,9 @@ function refuse(code: string, message: string, position: number | null = null): 
  *
  * Runs the statements `runSelect` understands, transaction commands, and those with an answer
  * from `FakeDatabase.respond`. `failNext` makes the next statement fail, and `pause` keeps
- * statements running until `resume` or `cancel`. `timeoutMs` is ignored.
+ * statements running until `resume` or `cancel`. `drop` loses the session, and the next call opens
+ * another. `timeoutMs` is ignored. Writes fail when the target is read-only, but the statements
+ * that would lift that are not refused.
  */
 export class FakeConnection extends Gate implements Connection {
   readonly target: ConnectionTarget
@@ -43,11 +51,19 @@ export class FakeConnection extends Gate implements Connection {
   /** The text of every call that was sent, in order. */
   readonly statements: string[] = []
   transactionState: TransactionState = "idle"
+  /** How many times a call had to open the session again. */
+  reconnections = 0
+  closed = false
   private readOnlyTransaction = false
-  private problem: ConnectionProblem | null = null
-  /** Settles when the last call in line is over. */
-  private line: Promise<void> = Promise.resolve()
+  /** Counts the sessions that ended: a call that began in one of them is lost. */
+  private session = 0
+  private dropped = false
+  /** Whether the session dropped in a transaction, which the next call has to tell. */
+  private lostTransaction = false
+  private readonly line = new Line()
   private running: AbortController | null = null
+  /** Whether `transaction` is running. */
+  private inTransaction = false
   private portal: FakePortal | null = null
 
   constructor(database: FakeDatabase, target: ConnectionTarget) {
@@ -61,10 +77,6 @@ export class FakeConnection extends Gate implements Connection {
     return this.database.enums.map(
       ({ oid, name, labels }): TypeDefinition => ({ kind: "enum", oid, name, arrayOid: 0, labels }),
     )
-  }
-
-  get closed(): boolean {
-    return this.problem !== null
   }
 
   async query(sql: string, options: RequestOptions = {}): Promise<readonly ResultSet[]> {
@@ -111,17 +123,47 @@ export class FakeConnection extends Gate implements Connection {
     }
   }
 
+  async transaction<T>(
+    run: (transaction: Transaction) => Promise<T>,
+    options: TransactionOptions = {},
+  ): Promise<T> {
+    const endTurn = await this.takeTurn(options.signal)
+    try {
+      if (this.transactionState !== "idle") {
+        throw new RefusedError(
+          "A transaction is already open in this session. Commit it or roll it back, then try again.",
+        )
+      }
+      this.inTransaction = true
+      return await this.runTransaction(run, options)
+    } finally {
+      this.inTransaction = false
+      endTurn()
+    }
+  }
+
   async cancel(): Promise<void> {
     this.running?.abort()
   }
 
   async close(): Promise<void> {
-    this.end("closed")
+    if (!this.closed) {
+      this.closed = true
+      this.end()
+    }
   }
 
-  /** Behaves as if the server had closed the connection. */
+  /**
+   * Behaves as if the server had closed the connection. What is running or waiting rejects, and the
+   * next call connects again, unless it has to tell that a transaction was lost.
+   */
   drop(): void {
-    this.end("lost")
+    if (!this.closed && !this.dropped) {
+      this.dropped = true
+      this.lostTransaction =
+        this.transactionState !== "idle" && this.running === null && !this.inTransaction
+      this.end()
+    }
   }
 
   /** Runs `work` when the calls made before are over. */
@@ -136,7 +178,8 @@ export class FakeConnection extends Gate implements Connection {
 
   /** Does `work` as a request to the server that can be delayed, cancelled and made to fail. */
   async perform<T>(sql: string | null, signal: AbortSignal | undefined, work: () => T): Promise<T> {
-    this.checkOpen()
+    const session = this.session
+    this.checkSession(session)
     if (sql !== null) {
       this.statements.push(sql)
     }
@@ -147,7 +190,7 @@ export class FakeConnection extends Gate implements Connection {
       await this.pass(controller.signal)
       return work()
     } catch (error) {
-      this.checkOpen()
+      this.checkSession(session)
       if (this.transactionState === "in-transaction") {
         this.transactionState = "failed"
       }
@@ -158,43 +201,82 @@ export class FakeConnection extends Gate implements Connection {
     }
   }
 
-  private async takeTurn(signal: AbortSignal | undefined): Promise<() => void> {
-    this.checkOpen()
-    const previous = this.line
-    let endTurn = () => {}
-    this.line = new Promise<void>((resolve) => {
-      endTurn = resolve
-    })
+  private async runTransaction<T>(
+    run: (transaction: Transaction) => Promise<T>,
+    options: TransactionOptions,
+  ): Promise<T> {
+    const session = this.session
+    const send = (sql: string) =>
+      this.perform(sql, undefined, () => this.run(sql, tokenize(sql), []))
+    const inside = new FakeTransaction(this, (sql, params) => this.runOne(sql, params))
+    let value: T
     try {
-      await orAborted(previous, signal)
+      await send(options.readOnly === true ? "BEGIN READ ONLY" : "BEGIN")
+      try {
+        value = await run(inside)
+      } finally {
+        await inside.finish()
+      }
+      this.checkSession(session)
+      if (this.stateNow() === "failed") {
+        throw inside.failure ?? refuse("25P02", "A statement of the transaction failed.")
+      }
+      await send("COMMIT")
     } catch (error) {
-      // Leaves the line, but those behind still have to wait for those in front.
-      previous.then(endTurn)
+      if (session === this.session && !this.closed && this.stateNow() !== "idle") {
+        this.statements.push("ROLLBACK")
+        this.transactionState = "idle"
+        this.readOnlyTransaction = false
+      }
       throw error
     }
-    if (this.closed) {
+    return value
+  }
+
+  /** The type checker does not know that a call changes `transactionState`. */
+  private stateNow(): TransactionState {
+    return this.transactionState
+  }
+
+  private async takeTurn(signal: AbortSignal | undefined): Promise<() => void> {
+    this.checkOpen()
+    if (this.lostTransaction) {
+      this.lostTransaction = false
+      throw lostError(" The transaction that was open is rolled back.")
+    }
+    const session = this.session
+    const endTurn = await this.line.take(signal)
+    if (this.closed || session !== this.session) {
       endTurn()
       this.checkOpen()
+      throw lostError()
+    }
+    if (this.dropped) {
+      this.dropped = false
+      this.reconnections += 1
     }
     return endTurn
   }
 
-  private end(problem: ConnectionProblem): void {
-    if (this.problem !== null) {
-      return
-    }
-    this.problem = problem
+  private end(): void {
+    this.session += 1
     this.transactionState = "idle"
+    this.readOnlyTransaction = false
     this.running?.abort()
-    this.portal?.close()
+    this.portal?.lose()
   }
 
   private checkOpen(): void {
-    if (this.problem === "lost") {
-      throw new ConnectionError("lost", "The server closed the connection. Connect again.")
-    }
-    if (this.problem !== null) {
+    if (this.closed) {
       throw new ConnectionError("closed", "The connection is closed. Connect again.")
+    }
+  }
+
+  /** Throws when the session a call began in is not the one that is open. */
+  private checkSession(session: number): void {
+    this.checkOpen()
+    if (this.dropped || session !== this.session) {
+      throw lostError()
     }
   }
 
@@ -258,12 +340,142 @@ export class FakeConnection extends Gate implements Connection {
   }
 }
 
+/** Callers that wait for each other, in the order they came. */
+class Line {
+  /** Settles when the last one is over. */
+  private last: Promise<void> = Promise.resolve()
+
+  /** Waits for the callers in front, then returns the function that lets the next one go. */
+  async take(signal?: AbortSignal): Promise<() => void> {
+    const previous = this.last
+    let endTurn = () => {}
+    this.last = new Promise<void>((resolve) => {
+      endTurn = resolve
+    })
+    try {
+      await orAborted(previous, signal)
+    } catch (error) {
+      // Leaves the line, but those behind still have to wait for those in front.
+      previous.then(endTurn)
+      throw error
+    }
+    return endTurn
+  }
+}
+
+function lostError(more = ""): ConnectionError {
+  return new ConnectionError("lost", `The connection to the server was lost.${more} Try again.`)
+}
+
+/** What `FakeConnection.transaction` gives to its callback. */
+class FakeTransaction implements Transaction {
+  failure: Error | null = null
+  private readonly connection: FakeConnection
+  private readonly runOne: (sql: string, params: readonly Value[]) => ResultSet
+  private readonly line = new Line()
+  private portal: FakePortal | null = null
+  private finished = false
+
+  constructor(
+    connection: FakeConnection,
+    runOne: (sql: string, params: readonly Value[]) => ResultSet,
+  ) {
+    this.connection = connection
+    this.runOne = runOne
+  }
+
+  async query(sql: string, options: RequestOptions = {}): Promise<readonly ResultSet[]> {
+    const texts = splitStatements(tokenize(sql)).map((tokens) => textOf(sql, tokens))
+    return this.inTurn(sql, options, () =>
+      (texts.length === 0 ? [""] : texts).map((text) => this.runOne(text, [])),
+    )
+  }
+
+  async execute(
+    sql: string,
+    params: readonly Value[],
+    options: RequestOptions = {},
+  ): Promise<ResultSet> {
+    return this.inTurn(sql, options, () => this.runOne(sql, params))
+  }
+
+  async openPortal(
+    sql: string,
+    params: readonly Value[],
+    options: RequestOptions = {},
+  ): Promise<Portal> {
+    this.check(sql)
+    const endTurn = await this.line.take(options.signal)
+    try {
+      const { fields, rows } = await this.perform(sql, options, () => this.runOne(sql, params))
+      const portal = new FakePortal(this.connection, fields, rows, () => {
+        this.portal = null
+        endTurn()
+      })
+      this.portal = portal
+      if (this.finished) {
+        await portal.close()
+      }
+      return portal
+    } catch (error) {
+      endTurn()
+      throw error
+    }
+  }
+
+  /** Refuses new calls, closes the open portal and waits for the calls that are running. */
+  async finish(): Promise<void> {
+    this.finished = true
+    await this.portal?.close()
+    await this.line.take()
+  }
+
+  private async inTurn<T>(sql: string, options: RequestOptions, work: () => T): Promise<T> {
+    this.check(sql)
+    const endTurn = await this.line.take(options.signal)
+    try {
+      return await this.perform(sql, options, work)
+    } finally {
+      endTurn()
+    }
+  }
+
+  private async perform<T>(sql: string, options: RequestOptions, work: () => T): Promise<T> {
+    try {
+      return await this.connection.perform(sql, options.signal, work)
+    } catch (error) {
+      this.failure ??= error instanceof Error ? error : new Error(String(error))
+      throw error
+    }
+  }
+
+  private check(sql: string): void {
+    if (this.finished) {
+      throw new RefusedError("This transaction is over. Start another one.")
+    }
+    for (const tokens of splitStatements(tokenize(sql))) {
+      const word = tokens[0]?.text ?? ""
+      if (transactionCommands.has(word)) {
+        throw new RefusedError(
+          `${word.toUpperCase()} is refused here: these statements already run in one transaction, which ends by itself. Remove it to run the rest.`,
+        )
+      }
+    }
+  }
+}
+
+/** One statement of `sql`, without what is around it. */
+function textOf(sql: string, tokens: readonly Token[]): string {
+  return sql.slice(tokens[0]?.start ?? 0, tokens[tokens.length - 1]?.end ?? 0)
+}
+
 /** The rows of a statement, given out in pages. */
 class FakePortal implements Portal {
   readonly fields: readonly Field[]
   private readonly connection: FakeConnection
   private rows: readonly Row[]
   private release: (() => void) | null
+  private lost = false
 
   constructor(
     connection: FakeConnection,
@@ -278,6 +490,9 @@ class FakePortal implements Portal {
   }
 
   async fetch(limit: number, options: RequestOptions = {}): Promise<PortalPage> {
+    if (this.lost && !this.connection.closed) {
+      throw lostError()
+    }
     if (this.release === null && !this.connection.closed) {
       return { rows: [], done: true }
     }
@@ -298,6 +513,12 @@ class FakePortal implements Portal {
   }
 
   async close(): Promise<void> {
+    this.finish()
+  }
+
+  /** The session it reads from is gone. */
+  lose(): void {
+    this.lost = true
     this.finish()
   }
 

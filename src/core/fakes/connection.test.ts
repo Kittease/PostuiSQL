@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { ConnectionError, isCancelled, PgError } from "../index.ts"
+import { ConnectionError, isCancelled, PgError, type Transaction } from "../index.ts"
 import { computedField, createShopDatabase, FakeConnection, sampleProfiles } from "./index.ts"
 
 const [writable, , readOnly] = sampleProfiles
@@ -35,6 +35,8 @@ test("describes the types of the shop", () => {
     ],
   )
 })
+
+const lost = (error: unknown) => error instanceof ConnectionError && error.problem === "lost"
 
 describe("SELECT", () => {
   test("reads every seed table, with or without its schema", async () => {
@@ -354,12 +356,94 @@ describe("cancelling and closing", () => {
     await connection.close()
   })
 
-  test("drop looks like a lost server, also to an open portal", async () => {
+  test("drop looks like a lost server, and the next call connects again", async () => {
     const connection = connect()
     const portal = await connection.openPortal("select * from orders", [])
+    const waiting = connection.query("select 1")
     connection.drop()
-    const lost = (error: unknown) => error instanceof ConnectionError && error.problem === "lost"
     await assert.rejects(portal.fetch(1), lost)
-    await assert.rejects(connection.query("select 1"), lost)
+    await assert.rejects(waiting, lost)
+    assert.equal(connection.closed, false)
+    assert.equal(connection.reconnections, 0)
+    assert.equal((await connection.query("select 1")).length, 1)
+    assert.equal((await connection.query("select 1")).length, 1)
+    assert.equal(connection.reconnections, 1)
+    await assert.rejects(portal.fetch(1), lost)
+  })
+
+  test("drop in a transaction is told once before anything else runs", async () => {
+    const connection = connect()
+    await connection.query("begin")
+    connection.drop()
+    assert.equal(connection.transactionState, "idle")
+    await assert.rejects(connection.query("select 1"), /The transaction that was open is rolled/)
+    assert.equal((await connection.query("select 1")).length, 1)
+  })
+})
+
+describe("transaction", () => {
+  test("commits when the callback returns, and keeps the others waiting", async () => {
+    const connection = connect()
+    const work = connection.transaction(async (transaction) => {
+      assert.equal(connection.transactionState, "in-transaction")
+      const { rows } = await transaction.execute("select 1", [])
+      return rows.length
+    })
+    const after = connection.query("select 2")
+    assert.equal(await work, 1)
+    await after
+    assert.deepEqual(connection.statements, ["BEGIN", "select 1", "COMMIT", "select 2"])
+    assert.equal(connection.transactionState, "idle")
+  })
+
+  test("rolls back when the callback throws or hides an error", async () => {
+    const connection = connect()
+    const mine = new Error("mine")
+    await assert.rejects(
+      connection.transaction(async () => {
+        throw mine
+      }),
+      mine,
+    )
+    assert.deepEqual(connection.statements, ["BEGIN", "ROLLBACK"])
+    await assert.rejects(
+      connection.transaction(async (transaction) => {
+        await transaction.query("select * from nope").catch(() => {})
+      }),
+      failsWith("42P01"),
+    )
+    assert.equal(connection.transactionState, "idle")
+  })
+
+  test("refuses to nest, to be ended by a statement and to be used after its end", async () => {
+    const connection = connect()
+    const kept: Transaction[] = []
+    await connection.transaction(async (transaction) => {
+      kept.push(transaction)
+      await assert.rejects(transaction.query("select 1; commit"), /COMMIT is refused here/)
+      // Left open on purpose, the second one still waiting for its turn.
+      await transaction.openPortal("select * from orders", [])
+      void transaction.openPortal("select * from orders", [])
+    })
+    await assert.rejects(async () => kept[0]?.query("select 1"), /is over/)
+    await connection.query("begin")
+    await assert.rejects(
+      connection.transaction(async () => {}),
+      /already open/,
+    )
+  })
+
+  test("can be read-only, and fails when the connection drops", async () => {
+    const connection = connect()
+    const write = connection.transaction((transaction) => transaction.query("delete from orders"), {
+      readOnly: true,
+    })
+    await assert.rejects(write, failsWith("25006"))
+    const cut = connection.transaction(async (transaction) => {
+      connection.drop()
+      await transaction.query("select 1")
+    })
+    await assert.rejects(cut, lost)
+    assert.equal((await connection.query("select 1")).length, 1)
   })
 })

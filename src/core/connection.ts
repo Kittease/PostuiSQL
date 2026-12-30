@@ -82,11 +82,30 @@ export interface Portal {
   close(): Promise<void>
 }
 
+/** Options of `Connection.transaction`. */
+export interface TransactionOptions {
+  /** Aborting it gives up the wait for its turn. Give it to the statements to cancel them too. */
+  readonly signal?: AbortSignal
+  /** Refuses every write, as a connection to a read-only target always does. */
+  readonly readOnly?: boolean
+}
+
+/**
+ * A transaction that is open, to run statements in it as on a `Connection`. It begins and ends by
+ * itself: a statement that would do so, such as `COMMIT` or `SAVEPOINT`, is a `RefusedError`.
+ */
+export interface Transaction {
+  query(sql: string, options?: RequestOptions): Promise<readonly ResultSet[]>
+  execute(sql: string, params: readonly Value[], options?: RequestOptions): Promise<ResultSet>
+  /** A portal still open at the end of the transaction is closed. */
+  openPortal(sql: string, params: readonly Value[], options?: RequestOptions): Promise<Portal>
+}
+
 /**
  * A connection to a server.
  *
  * It runs one statement at a time: a call made meanwhile waits for its turn, and an open portal
- * keeps the turn until it is done or closed. A call rejects with a `PgError` when the server
+ * or a transaction keeps the turn until its end. A call rejects with a `PgError` when the server
  * refuses the statement, after which the connection is still usable.
  *
  * When the server drops the connection, the calls already made reject with a `ConnectionError`:
@@ -131,6 +150,19 @@ export interface Connection {
    * page.
    */
   openPortal(sql: string, params: readonly Value[], options?: RequestOptions): Promise<Portal>
+  /**
+   * Runs `run` in a transaction, which is committed when it returns and rolled back when it throws;
+   * the error is then the one it threw. When a statement fails and `run` returns all the same,
+   * nothing is written and the call rejects with the error of that statement.
+   *
+   * Use only the `Transaction` in `run`, and only until it returns: a call on the connection waits
+   * for the end of the transaction, which would never come. Rejects with a `RefusedError` when the
+   * session is already in a transaction, as they do not nest.
+   */
+  transaction<T>(
+    run: (transaction: Transaction) => Promise<T>,
+    options?: TransactionOptions,
+  ): Promise<T>
   /**
    * Cancels the statement that is running; its call rejects with an error `isCancelled` accepts.
    * Does nothing when none is running. Resolves once the statement is over, and rejects when the

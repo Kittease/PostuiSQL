@@ -11,6 +11,8 @@ import type {
   Portal,
   RequestOptions,
   ServerInfo,
+  Transaction,
+  TransactionOptions,
   TransactionState,
 } from "../core/connection.ts"
 import { ConnectionError, RefusedError } from "../core/errors.ts"
@@ -120,6 +122,14 @@ class WatchedConnection implements Connection {
   ): Promise<Portal> {
     this.#count()
     return this.#inner.openPortal(sql, params, options)
+  }
+
+  async transaction<T>(
+    run: (transaction: Transaction) => Promise<T>,
+    options?: TransactionOptions,
+  ): Promise<T> {
+    this.#count()
+    return this.#inner.transaction(run, options)
   }
 
   async cancel(): Promise<void> {

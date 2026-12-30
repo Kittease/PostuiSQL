@@ -63,6 +63,7 @@ test("the next call after a drop connects again, once, whatever the call", async
       () => connection.query("SELECT 1"),
       () => connection.execute("SELECT $1::int", ["1"]),
       async () => (await connection.openPortal("SELECT 1", [])).close(),
+      () => connection.transaction((transaction) => transaction.query("SELECT 1")),
       // Calls made together share the new session.
       () => Promise.all([connection.query("SELECT 1"), connection.query("SELECT 2")]),
     ]
