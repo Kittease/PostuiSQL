@@ -215,6 +215,14 @@ describe("terminal", () => {
     }
   })
 
+  test("the interface is refused where it could not be drawn", async () => {
+    const options = { commands, terminal: 80, stdinTerminal: true, env: { TERM: "dumb" } }
+    const { status, stderr, opened } = await runInMemory(["shop"], options)
+    assert.equal(status, 2)
+    assert.match(stderr, /TERM is dumb\. Set TERM to the name of your terminal/)
+    assert.deepEqual(opened, [])
+  })
+
   test("the interface receives the target, the theme and the global flags", async () => {
     const { opened } = await runInMemory(
       ["shop", "--project-dir", "/work", "--no-color", "--theme=light"],

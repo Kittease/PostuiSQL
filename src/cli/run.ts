@@ -105,6 +105,11 @@ async function dispatch(argv: readonly string[], cli: CliOptions): Promise<void>
         `${start} interface needs a terminal. Run postuisql --help to list the commands that work without one.`,
       )
     }
+    if (io.env.TERM === "dumb") {
+      throw usageError(
+        "The interface cannot be drawn in this terminal: TERM is dumb. Set TERM to the name of your terminal, such as xterm-256color.",
+      )
+    }
     await openUi({ target, demo, theme, projectDir: options.projectDir, color: options.color })
   } else {
     const command = commands.find((candidate) => candidate.name === invocation.name)
