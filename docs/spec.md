@@ -230,7 +230,8 @@ src/
   io/            CSV, JSON and SQL serializers
   ui/            app shell, keymap, theme, components, editor, grid, queue, charts, panels
   cli/           argument parsing and commands
-scripts/         build and smoke test of the native executable
+npm/             command and README of the npm package
+scripts/         build, smoke test and packaging of the native executable
 seed/            SQL for the development database
 test/            helpers and end-to-end scenarios
 ```
@@ -299,13 +300,25 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - Binaries are neither signed by a known developer nor notarized.
 - Another target than the machine's needs `zig` and the scriptc runtime package of the target. Its binary is not run, and the script says so.
 
+### npm packages
+
+`npm run package [target]` also writes two packages in `dist/npm`, installs them in an empty directory and runs them. To try them, run `npm install <path>/dist/npm/*.tgz` in another directory.
+
+- `postuisql-<platform>-<arch>`, with the names Node gives (`postuisql-darwin-arm64`, `postuisql-win32-x64`), holds the executable of one target. npm installs it on that system only.
+- `postuisql` has the packages of all the targets as optional dependencies, at its own version. Its command, `npm/postuisql.ts`, runs the executable, or the program on Node 24 when no executable is installed, as on Alpine.
+- The program is in the package as JavaScript, because Node refuses to run TypeScript under `node_modules`. `tsc` only removes the types.
+- On macOS and Linux the executable replaces the process of Node (`process.execve`, from Node 22.15), so that signals, `Ctrl+z` and exit codes need no relay. Windows cannot do it, and there the command waits for the executable.
+- `tui` is bundled without its compiler. As a normal dependency it would bring scriptc, more than 400 MB.
+- The `package.json` of the repository stays private: `scripts/npm-packages.ts` writes those of the packages.
+
 ### Releases
 
 Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI and the five archives, then, only if every job succeeded, a GitHub release with the archives and their checksums. A tag with a suffix, such as `v1.2.3-rc.1`, makes a pre-release. Any other form is refused before the long jobs start.
 
 - The tag decides the version of the binaries, not `package.json`, so a pre-release needs no commit. Set the same version in `package.json` before the tag of a final release, for those who run the sources.
 - `scripts/release.ts` writes the notes: the commits since the previous tag, grouped by type. A final release starts from the previous final one, so its notes include those of its pre-releases. To read them before publishing, create the tag locally and run `node scripts/release.ts v1.2.3`, which writes `dist/release-notes.md`.
-- The workflow needs no secret beyond the token GitHub gives to each run.
+- After the GitHub release, the npm packages are published, `postuisql` last. A pre-release gets the npm tag `next`, so `npx postuisql` still runs the last final version. A job that failed half-way can be run again: it skips what is already published.
+- Publishing on npm needs a repository secret, `NPM_TOKEN`, which can publish new packages without a one-time password. Without the secret, the job says so and succeeds. Nothing else needs a secret beyond the token GitHub gives to each run.
 - A test refuses a workflow in `.github/workflows/` that the release does not wait for.
 
 ## Testing
