@@ -58,6 +58,45 @@ for (const [columns, rows] of [
       assert.doesNotMatch(ui.screen(), /│ +dd /)
     })
 
+    test("the help and the hints of the shell show the keys in force", (t) => {
+      const toml = `[keys]
+app.help = "f1"
+app.quit = ["Q", "ctrl+q"]
+panel.next = "ctrl+w n"
+panel.zoom = []
+
+[keys."component:help"]
+help.close = "x"
+`
+      const { ui } = openWith(t, toml, { columns, rows })
+      ui.press("g", "6")
+      assert.equal(hints(ui), "dd delete · [ ] tabs · Ctrl+w n next panel · Q quit · F1 help")
+      ui.press("?")
+      assert.equal(ui.app.state.help, null)
+      ui.press("f1")
+      assert.equal(hints(ui), "j k scroll · x close")
+      // Line by line, since the help is longer than the smaller screen.
+      let seen = ""
+      for (let last = ""; last !== ui.screen(); ui.press("j")) {
+        last = ui.screen()
+        seen += last
+      }
+      for (const line of [
+        /│ +Ctrl\+w n +go to the next panel /,
+        /│ +Q or Ctrl\+q +quit /,
+        /│ +F1 +show the keys /,
+        /│ +x +close the help /,
+        /│ +zoom the panel, or put the others back /,
+      ]) {
+        assert.match(seen, line)
+      }
+      assert.doesNotMatch(seen, /│ +(Tab|q|\?|\+) /)
+      ui.press("escape", "q")
+      assert.notEqual(ui.app.state.help, null)
+      ui.press("x")
+      assert.equal(ui.app.state.help, null)
+    })
+
     test("mistakes are announced when the app opens, and the default keys stay", (t) => {
       const toml = '[keys]\ngrid.delete-row = "q"\n"app.quit" = "g"\npanel.zom = "Z"\n'
       const { ui, deleted } = openWith(t, toml, { columns, rows })
@@ -98,4 +137,35 @@ test("keys for one panel only work there", (t) => {
   assert.equal(ui.stops(), 0)
   ui.press("g", "5", "Q")
   assert.equal(ui.stops(), 1)
+})
+
+test("the keys of lists and of the SQL editor can be changed too", async (t) => {
+  const toml = `[keys]
+list.down = "s"
+editor.insert = "K"
+editor.leave-insert = "ctrl+g"
+editor.delete = "X"
+`
+  const { ui } = openWith(t, toml)
+  await ui.settle()
+  assert.deepEqual(ui.app.problems, [])
+  const { profiles, editor } = ui.app.state
+  const cursor = () => profiles.list.cursor
+  ui.press("j")
+  assert.equal(cursor(), 0)
+  ui.press("s")
+  assert.equal(cursor(), 1)
+
+  ui.press("g", "5", "i")
+  assert.equal(ui.app.state.mode, "normal")
+  assert.match(hints(ui), /^K insert · /)
+  ui.press("K", "a", "b", "escape")
+  assert.equal(ui.app.state.mode, "insert")
+  assert.match(hints(ui), /Ctrl\+g normal mode/)
+  ui.press("ctrl+g")
+  assert.equal(ui.app.state.mode, "normal")
+  ui.press("d", "d")
+  assert.deepEqual(editor.vim.buffer.lines, ["ab"])
+  ui.press("X", "X")
+  assert.deepEqual(editor.vim.buffer.lines, [""])
 })
