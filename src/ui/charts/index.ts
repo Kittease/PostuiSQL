@@ -4,6 +4,7 @@ import type { ChartType } from "../../core/index.ts"
 import { type Area, put, putMessage } from "../draw.ts"
 import { drawBars, drawStackedBars } from "./bar.ts"
 import type { ChartData } from "./data.ts"
+import { drawAreas, drawLines } from "./line.ts"
 import { drawShares } from "./shares.ts"
 import { drawTable } from "./table.ts"
 import { drawTile } from "./tile.ts"
@@ -22,6 +23,8 @@ export const chartKinds: readonly ChartKind[] = [
   { type: "bar", draw: drawBars },
   { type: "stacked-bar", draw: drawStackedBars },
   { type: "hbar-stacked", draw: drawShares },
+  { type: "line", draw: drawLines },
+  { type: "area", draw: drawAreas },
   { type: "value", draw: drawTile },
   { type: "table", draw: drawTable },
 ]

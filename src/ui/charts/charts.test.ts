@@ -4,7 +4,7 @@ import { type Color, createTestApp, widthOf } from "tui"
 import { type ChartType, type Row, themeNames } from "../../core/index.ts"
 import { themes } from "../theme.ts"
 import { cellParts, type Part } from "./blocks.ts"
-import { type ChartData, chartData, drawChart } from "./index.ts"
+import { type ChartData, chartData, chartKinds, drawChart } from "./index.ts"
 import { percentages } from "./shares.ts"
 import {
   type ChartTest,
@@ -408,7 +408,7 @@ test("a chart stays inside its area", () => {
     ["漢字漢字漢字漢字", "7"],
   ]
   const theme = themes.dark
-  for (const type of ["bar", "stacked-bar", "hbar-stacked", "line", "value", "table"] as const) {
+  for (const { type } of chartKinds) {
     for (let columns = 1; columns <= 30; columns++) {
       const rect = { x: 3, y: 2, columns, rows: 1 + (columns % 9) }
       const given = type === "hbar-stacked" ? statusRows : rows
@@ -428,7 +428,15 @@ test("a chart stays inside its area", () => {
   }
 })
 
-test("a type without a drawing says so", () => {
-  const { screen } = openChart("line", sales("line", "revenue"), 80, 10)
-  assert.match(screen, /^Charts of type line cannot be drawn yet\./)
+test("every type has a drawing", () => {
+  const types = ["bar", "stacked-bar", "hbar-stacked", "line", "area", "value", "table"] as const
+  for (const type of types) {
+    const { screen } = openChart(type, sales(type, "revenue"), 80, 10)
+    assert.doesNotMatch(screen, /cannot be drawn/)
+    assert.notEqual(screen.trim(), "")
+  }
+  assert.deepEqual(
+    chartKinds.map(({ type }) => type),
+    types,
+  )
 })

@@ -2,7 +2,7 @@
 // the names of the categories. A chart then draws its own marks in what is left.
 import { widthOf } from "tui"
 import { type Area, put } from "../draw.ts"
-import { placeLabels } from "./labels.ts"
+import { type PlacedLabel, placeLabels } from "./labels.ts"
 import { drawLegend, type LegendEntry, legendLines } from "./legend.ts"
 import { formatNumber, tickFormat } from "./numbers.ts"
 import { type Extent, fitScale, type Scale, ticksOf } from "./scale.ts"
@@ -16,6 +16,11 @@ export interface PlotInput {
   readonly extentOf: (shown: number) => Extent
   /** The fewest columns a category can be drawn in. */
   readonly minimumSlot: number
+  /**
+   * Null when each category has columns of its own. Otherwise the marks of all the categories
+   * share the whole width, which is then the only slot, and this places their labels in it.
+   */
+  readonly placeAcross: ((columns: number) => readonly PlacedLabel[]) | null
 }
 
 /** Where the marks of a chart go, in rows and columns of its area. */
@@ -25,9 +30,9 @@ export interface Plot {
   readonly zeroRow: number
   /** The column of the first category. */
   readonly left: number
-  /** The columns of each category. */
+  /** The columns of each category, or of all of them when they share the width. */
   readonly slot: number
-  /** How many categories are drawn, from the first. */
+  /** How many slots are drawn, from the first. */
   readonly shown: number
 }
 
@@ -51,8 +56,9 @@ const widestSlot = 20
 
 /** Finds the place of the marks below `top` rows. Null when they do not fit. */
 function place(rect: Area["rect"], input: PlotInput, top: number, axis: boolean): Placement | null {
-  const { categories, minimumSlot } = input
-  const count = categories.length
+  const { categories, minimumSlot, placeAcross } = input
+  const count = placeAcross === null ? categories.length : 1
+  const widest = placeAcross === null ? Math.max(widestSlot, minimumSlot + 4) : rect.columns
   const framed = rect.rows >= rowsWithAxis
   const labelRows = framed && categories.some((name) => name.trim() !== "") ? 1 : 0
   // The width of the axis depends on the numbers shown, and how many are shown on that width.
@@ -81,7 +87,7 @@ function place(rect: Area["rect"], input: PlotInput, top: number, axis: boolean)
       shown = fitting
       continue
     }
-    const slot = Math.min(Math.floor(columns / shown), Math.max(widestSlot, minimumSlot + 4))
+    const slot = Math.min(Math.floor(columns / shown), widest)
     const left = axisColumns + Math.floor((columns - slot * shown) / 2)
     const plot: Plot = { scale, zeroRow: top + scale.above, left, slot, shown }
     return { plot, zeroLine, ticks, axisColumns }
@@ -117,7 +123,8 @@ function drawAxis(area: Area, placement: Placement): void {
  */
 export function drawPlot(area: Area, input: PlotInput): Plot | null {
   const { theme, rect } = area
-  const { categories, legend } = input
+  const { categories, legend, placeAcross } = input
+  const count = placeAcross === null ? categories.length : 1
   const { columns, rows } = rect
   const framed = rows >= rowsWithAxis
   const lines =
@@ -129,11 +136,11 @@ export function drawPlot(area: Area, input: PlotInput): Plot | null {
 
   let placement = find(lines.length)
   let note = ""
-  if (placement !== null && placement.plot.shown < categories.length) {
+  if (placement !== null && placement.plot.shown < count) {
     // One more row, to say that some categories are missing.
     placement = find(lines.length + 1)
     const shown = formatNumber(placement?.plot.shown ?? 0, 0)
-    note = `${shown} of ${formatNumber(categories.length, 0)} shown`
+    note = `${shown} of ${formatNumber(count, 0)} shown`
   }
   if (placement === null || widthOf(note) > columns) {
     return null
@@ -148,7 +155,11 @@ export function drawPlot(area: Area, input: PlotInput): Plot | null {
   drawAxis(area, placement)
   if (framed) {
     const labelRow = plot.zeroRow + plot.scale.below + 1
-    for (const label of placeLabels(categories.slice(0, plot.shown), plot.slot)) {
+    const labels =
+      placeAcross === null
+        ? placeLabels(categories.slice(0, plot.shown), plot.slot)
+        : placeAcross(plot.slot)
+    for (const label of labels) {
       put(area, plot.left + label.column, labelRow, label.text, { fg: theme.muted })
     }
   }

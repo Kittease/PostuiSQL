@@ -25,6 +25,7 @@ export function drawBars(area: Area, data: ChartData): boolean {
     extentOf: (shown) => extentOf(series.flatMap((one) => one.values.slice(0, shown))),
     // Groups need a space between them. Single bars can touch.
     minimumSlot: count === 1 ? 1 : count + 1,
+    placeAcross: null,
   })
   if (plot === null) {
     return false
@@ -107,6 +108,7 @@ export function drawStackedBars(area: Area, data: ChartData): boolean {
     legend,
     extentOf: (shown) => stackedExtent(series, shown),
     minimumSlot: 1,
+    placeAcross: null,
   })
   if (plot === null) {
     return false
