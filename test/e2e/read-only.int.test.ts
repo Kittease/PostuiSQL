@@ -1,12 +1,13 @@
 // A profile that is read-only: everything can be read, and every way to write is refused.
 import assert from "node:assert/strict"
 import { readFileSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { describe, test } from "node:test"
 import type { TestInterface } from "../helpers/interface.ts"
 import {
   contentOf,
   createShop,
+  keepAfter,
   mainText,
   openFromSchema,
   runCommand,
@@ -48,6 +49,32 @@ const refusedStatements: readonly (readonly [sql: string, message: string])[] = 
   ],
 ]
 
+/** The keys of the grid that change rows, each as it is typed. */
+const editingKeys: readonly (readonly string[])[] = [
+  ["i"],
+  ["enter"],
+  ["E"],
+  ["o"],
+  ["p"],
+  ["d", "d"],
+  // The last key leaves the selection.
+  ["V", "j", "d", "d", "escape"],
+]
+
+/** The same, from the actions that say they edit: one that is added later is tried too. */
+function registeredKeys({ app }: TestInterface): readonly (readonly string[])[] {
+  const editing = app.keymap.actions().filter(({ edits }) => edits === true)
+  return app.keymap
+    .bindings()
+    .filter(
+      ({ action, context, modes }) =>
+        context === "component:grid" &&
+        modes.includes("normal") &&
+        editing.some(({ id }) => id === action),
+    )
+    .map(({ chords }) => chords)
+}
+
 const lastMessage = (ui: TestInterface) => ui.app.state.notifications.at(0)?.message
 
 /** Checks that what was just pressed was refused because of the profile, then forgets the message. */
@@ -59,7 +86,11 @@ async function expectRefused(ui: TestInterface, what: string): Promise<void> {
     what,
   )
   assert.match(statusLine(ui), /This profile is read-only\./)
-  assert.deepEqual([state.cellEditor, state.review, state.dialogs], [null, null, []], what)
+  assert.deepEqual(
+    [state.cellEditor, state.valueEditor, state.review, state.dialogs],
+    [null, null, null, []],
+    what,
+  )
   assert.deepEqual(state.queue.changes, [], what)
   await ui.press("escape")
   assert.equal(lastMessage(ui), undefined, what)
@@ -86,10 +117,33 @@ for (const { columns, rows } of screenSizes) {
       const total = db.psql("SELECT min(total) FROM orders WHERE status = 'paid'")
       assert.match(ui.screen(), new RegExp(` → +paid +${total.replace(".", "\\.")} `))
 
-      // The keys, the clicks and the commands that change rows. TSQL-73 adds o, p and dd.
-      for (const key of ["i", "enter"]) {
-        await ui.press(key)
-        await expectRefused(ui, key)
+      await keepAfter(ui, "1000")
+      assert.match(mainText(ui), /WHERE status = 'paid' 2 AND id > 1000 3 ORDER BY total;/)
+      assert.match(ui.screen(), / ◻ +\d+ +\d+ → +paid /)
+
+      // Foreign keys are followed, both ways.
+      await ui.press("h", "h", "g", "d")
+      assert.match(statusLine(ui), /shop › public\.customers/)
+      await ui.press("g", "r")
+      assert.match(ui.screen(), /orders · customer_id · 10 rows/)
+      await ui.press("enter")
+      assert.match(mainText(ui), /SELECT \* FROM public\.orders 1 WHERE customer_id = \d+;/)
+      await ui.press("ctrl+o", "ctrl+o")
+      assert.match(mainText(ui), /WHERE status = 'paid' 2 AND id > 1000 3 ORDER BY total;/)
+
+      // A value is read whole, and a row is copied, which gives `p` something to paste.
+      await ui.press("l", "K")
+      assert.match(ui.screen(), /─ status ─+╮[^╰]*│ paid +│/)
+      await ui.press("escape", "y", "y")
+      assert.match(ui.clipboard.text, /^id\t.*\n\d+\t\d+\tpaid\t/)
+      await ui.press("escape")
+
+      // The keys, the clicks and the commands that change rows.
+      const registered = registeredKeys(ui)
+      assert.ok(registered.length > 0)
+      for (const keys of [...editingKeys, ...registered]) {
+        await ui.press(...keys)
+        await expectRefused(ui, keys.join(" "))
       }
       // The mouse too: a double click on a status, in a row of the grid.
       const lines = ui.terminal.screen()
@@ -108,6 +162,18 @@ for (const { columns, rows } of screenSizes) {
       }
       await ui.press("g", "3", "a")
       await expectRefused(ui, "a")
+      // The other keys of the queue find nothing in it.
+      for (const [key, nothing] of [
+        ["x", undefined],
+        ["D", "There is nothing to discard."],
+        ["u", "There is nothing to undo."],
+        ["ctrl+r", "There is nothing to redo."],
+      ] as const) {
+        await ui.press(key)
+        assert.equal(lastMessage(ui), nothing, key)
+        assert.deepEqual([state.queue.changes, state.dialogs], [[], []], key)
+        await ui.press("escape")
+      }
 
       // Statements typed in the SQL panel.
       for (const [sql, message] of refusedStatements) {
@@ -136,9 +202,21 @@ for (const { columns, rows } of screenSizes) {
       await writeSql(ui, "select count(*) as orders_left from public.orders")
       await ui.press("enter")
       assert.match(ui.screen(), / ◻ +20000 /)
+      await runCommand(ui, "explain")
+      assert.match(mainText(ui), /Aggregate/)
       const saved = join(project.directory, "count.csv")
       await runCommand(ui, `export csv ${saved}`)
       assert.equal(readFileSync(saved, "utf8").trimEnd(), "orders_left\n20000")
+
+      // Snippets are files of the user, not data: they are saved, and opened with their chart.
+      await runCommand(ui, "saveas count")
+      await ui.press("enter")
+      const snippet = join(dirname(project.profiles), "queries", "count.sql")
+      assert.match(readFileSync(snippet, "utf8"), /^select count\(\*\) as orders_left /)
+      await ui.press("g", "4", "/")
+      ui.terminal.type("revenue")
+      await ui.press("enter", "enter")
+      assert.match(mainText(ui), /█.* bar · 12 rows/)
       assert.deepEqual(contentOf(db), seed)
     })
   })
