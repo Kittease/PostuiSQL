@@ -20,3 +20,11 @@ export function visible(text: string): string {
     return code.length > 2 ? `\\u${code}` : `\\x${code.padStart(2, "0")}`
   })
 }
+
+/** The same for a text of several lines, which stay lines and keep their tabs. */
+export function visibleLines(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.split("\t").map(visible).join("\t"))
+    .join("\n")
+}

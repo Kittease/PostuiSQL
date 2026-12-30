@@ -16,6 +16,7 @@ import { usageError } from "../errors.ts"
 import { findProfile, withConnection } from "../profile.ts"
 import { findRelation } from "../relation.ts"
 import { integerOid, jsonOid, textColumns } from "../rows.ts"
+import { printSection } from "../sections.ts"
 import { closest } from "../suggest.ts"
 
 const profileArgument = { name: "profile", description: "The name of a saved profile" }
@@ -297,24 +298,6 @@ async function printSections(context: CommandContext, description: Description):
     ["name", "unique", "definition"],
     indexes.map((index): Row => [index.name, yesOrNo(index.unique), index.definition]),
   )
-}
-
-/** Prints nothing when there are no rows. */
-async function printSection(
-  context: CommandContext,
-  title: string,
-  headings: readonly string[],
-  content: readonly Row[],
-): Promise<void> {
-  if (content.length === 0) {
-    return
-  }
-  await context.print(`\n${title}:\n`)
-  const rows = context.rows(textColumns(...headings))
-  for (const row of content) {
-    await rows.row(row)
-  }
-  await rows.end()
 }
 
 function yesOrNo(value: boolean): string {

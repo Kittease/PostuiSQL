@@ -309,7 +309,8 @@ function parseParam(content: string, report: (message: string) => void): Snippet
   }
 }
 
-function formatParam(param: SnippetParam): string {
+/** Writes what follows `@param`. Throws when it could not be read back. */
+export function formatParam(param: SnippetParam): string {
   const type = param.type?.trim() ?? ""
   const defaultValue = param.defaultValue?.trim() ?? null
   const content = [
@@ -434,7 +435,8 @@ export function isDecimals(count: number): boolean {
   return Number.isInteger(count) && count >= 0 && count <= 9
 }
 
-function formatChart(chart: ChartSpec): string {
+/** Writes what follows `@chart`. Throws when it could not be read back. */
+export function formatChart(chart: ChartSpec): string {
   const missing = missingSetting(chart)
   if (missing !== null) {
     throw new Error(

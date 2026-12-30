@@ -10,7 +10,7 @@ import {
   statSync,
 } from "node:fs"
 import { dirname, join } from "node:path"
-import type { ConfigProblem, Scope } from "../core/index.ts"
+import type { ConfigDirectories, ConfigProblem, Scope } from "../core/index.ts"
 import { writeConfigFile } from "./files.ts"
 import type { ConfigLocations } from "./paths.ts"
 
@@ -200,6 +200,17 @@ export function createScopedFiles(locations: ConfigLocations, kind: FileKind): S
       }
     },
   }
+}
+
+/** The path of the file that an item is saved in. The same as in the problems of its store. */
+export function pathOfItem(
+  { user, repo }: ConfigDirectories,
+  kind: FileKind,
+  scope: Scope,
+  name: string,
+): string {
+  const directory = scope === "repo" && repo !== null ? repo : user
+  return join(directory, kind.folder, `${name}${kind.extension}`)
 }
 
 /** Whether a name stays below its folder and is not hidden. */

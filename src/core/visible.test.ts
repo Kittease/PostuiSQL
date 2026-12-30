@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { visible } from "./index.ts"
+import { visible, visibleLines } from "./index.ts"
 
 test("control characters become escapes", () => {
   assert.equal(visible("a\nb\tc\r\n"), "a\\nb\\tc\\r\\n")
@@ -15,4 +15,8 @@ test("any other text stays as it is", () => {
   for (const text of ["", "plain \\n", "日本語", "e\u0301", "👩‍👩‍👧", "العربية", "🇫🇷"]) {
     assert.equal(visible(text), text)
   }
+})
+
+test("a text of several lines keeps its lines and its tabs", () => {
+  assert.equal(visibleLines("a\r\n\tb\x1b[31m\n"), "a\n\tb\\x1b[31m\n")
 })
