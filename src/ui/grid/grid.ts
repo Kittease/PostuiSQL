@@ -104,6 +104,8 @@ interface RowRange {
 /** A table of rows with a cell under the cursor. `drawGrid` draws it. */
 export class Grid {
   readonly columns: readonly GridColumn[]
+  /** What the server says of each column, in the same order. */
+  readonly fields: DataSource["fields"]
   /** What `/` looks for in the rows in memory. The functions below change it. */
   readonly search: RowSearch
   /** What the user chose for the columns, to give to the next grid of the same buffer. */
@@ -141,6 +143,7 @@ export class Grid {
   constructor(options: GridOptions) {
     this.columns = options.columns
     const { columns, source, run, windowSize } = options
+    this.fields = source.fields
     this.chosen = new Selection(options.key ?? [])
     this.rows = new LoadedRows(source, run, windowSize, (offset, rows) => {
       this.chosen.learn(offset, rows)
@@ -179,6 +182,11 @@ export class Grid {
   /** How many columns are hidden. */
   get hiddenCount(): number {
     return this.columns.length - this.shown.length
+  }
+
+  /** The columns that are not hidden, by their index in `columns`. */
+  get shownColumns(): readonly number[] {
+    return this.shown
   }
 
   /** How many rows there are, or null until the end was reached. */
@@ -515,6 +523,21 @@ export class Grid {
       take(index, row)
     }
     return [...found.values()].sort((a, b) => a.index - b.index)
+  }
+
+  /**
+   * The row of the cursor and those after it, `count` at most: fewer when the result ends before.
+   * The ones that are not loaded are read first. Rejects as `selectedRows` does.
+   */
+  async rowsFromCursor(count: number, signal?: AbortSignal): Promise<readonly SelectedRow[]> {
+    const { first, end } = this.within(this.row, this.row + count)
+    const refusal = this.refusal(end - first)
+    if (refusal !== null) {
+      throw new Error(refusal)
+    }
+    const indexes = Array.from({ length: end - first }, (_, position) => first + position)
+    const found = await this.rows.read(indexes, signal)
+    return [...found].map(([index, row]): SelectedRow => ({ index, row }))
   }
 
   /** Cancels the requests and closes the source. The rows in memory can still be drawn. */
