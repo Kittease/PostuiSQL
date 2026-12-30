@@ -1,6 +1,13 @@
 // The settings with a fixed name: what they accept and how they change the others. `config.toml`,
 // `:set` and the documentation all follow this list.
-import { defaultSettings, type Settings, type ThemeName, themeNames } from "./settings.ts"
+import {
+  defaultSettings,
+  type GlyphSet,
+  glyphSets,
+  type Settings,
+  type ThemeName,
+  themeNames,
+} from "./settings.ts"
 
 /** The value of a setting with a fixed name. */
 export type SettingValue = string | number | boolean
@@ -27,9 +34,15 @@ const maxWindowSize = 10_000
 
 // Changed settings are written in full, never as `{ ...settings, ui }`: the native build has to
 // know the order of their keys.
-function withUi(settings: Settings, mouse: boolean, theme: ThemeName, nullText: string): Settings {
+function withUi(
+  settings: Settings,
+  mouse: boolean,
+  theme: ThemeName,
+  glyphs: GlyphSet,
+  nullText: string,
+): Settings {
   return {
-    ui: { mouse, theme, nullText },
+    ui: { mouse, theme, glyphs, nullText },
     theme: settings.theme,
     keys: settings.keys,
     editor: settings.editor,
@@ -39,7 +52,8 @@ function withUi(settings: Settings, mouse: boolean, theme: ThemeName, nullText: 
 
 /** The settings with another built-in theme. */
 export function withThemeName(settings: Settings, name: ThemeName): Settings {
-  return withUi(settings, settings.ui.mouse, name, settings.ui.nullText)
+  const { mouse, glyphs, nullText } = settings.ui
+  return withUi(settings, mouse, name, glyphs, nullText)
 }
 
 /** The settings with a colour given to one theme token, in place of the one it was given before. */
@@ -72,13 +86,14 @@ export const settingDefinitions: readonly SettingDefinition[] = [
     read: (settings) => settings.ui.mouse,
     apply: (settings, value) =>
       typeof value === "boolean"
-        ? withUi(settings, value, settings.ui.theme, settings.ui.nullText)
+        ? withUi(settings, value, settings.ui.theme, settings.ui.glyphs, settings.ui.nullText)
         : undefined,
   },
   {
     section: "ui",
     name: "theme",
-    description: "The built-in theme. `--theme` wins over it.",
+    description:
+      "The built-in theme. `--theme` wins over it. `terminal` only uses the 16 colours of the terminal.",
     expected: `${themeNames.slice(0, -1).join(", ")} or ${themeNames.at(-1) ?? ""}`,
     defaultValue: defaultSettings.ui.theme,
     userOnly: false,
@@ -86,6 +101,21 @@ export const settingDefinitions: readonly SettingDefinition[] = [
     apply: (settings, value) => {
       const name = themeNames.find((theme) => theme === value)
       return name === undefined ? undefined : withThemeName(settings, name)
+    },
+  },
+  {
+    section: "ui",
+    name: "glyphs",
+    description:
+      "What lines, marks and bars are drawn with. `ascii` is for a font or a terminal that does not have the others.",
+    expected: glyphSets.join(" or "),
+    defaultValue: defaultSettings.ui.glyphs,
+    userOnly: false,
+    read: (settings) => settings.ui.glyphs,
+    apply: (settings, value) => {
+      const { mouse, theme, nullText } = settings.ui
+      const glyphs = glyphSets.find((one) => one === value)
+      return glyphs === undefined ? undefined : withUi(settings, mouse, theme, glyphs, nullText)
     },
   },
   {
@@ -98,7 +128,7 @@ export const settingDefinitions: readonly SettingDefinition[] = [
     read: (settings) => settings.ui.nullText,
     apply: (settings, value) =>
       typeof value === "string"
-        ? withUi(settings, settings.ui.mouse, settings.ui.theme, value)
+        ? withUi(settings, settings.ui.mouse, settings.ui.theme, settings.ui.glyphs, value)
         : undefined,
   },
   {

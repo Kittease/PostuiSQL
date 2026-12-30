@@ -30,6 +30,7 @@ import { createPointer } from "./mouse.ts"
 import { createNotificationTimer } from "./notifications.ts"
 import type { ActionSet, App, CommandSet, Feature, PanelArea, PanelInput } from "./panel.ts"
 import { panels } from "./panels/index.ts"
+import { drawAscii } from "./plain-cells.ts"
 import { StandardInput, StandardOutput } from "./standard-streams.ts"
 import { type AppState, createState } from "./state.ts"
 import { drawHints, drawPrompt, drawStatus } from "./status.ts"
@@ -323,6 +324,9 @@ export function createApp(
     view: (frame) => {
       screen = frame.rect
       layout = drawApp(frame, app, features, takeKey)
+      if (state.settings.ui.glyphs === "ascii") {
+        drawAscii(frame.cells)
+      }
       notifications.follow()
       turnSpinner()
     },

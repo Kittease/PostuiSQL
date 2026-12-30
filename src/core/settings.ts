@@ -16,6 +16,12 @@ export type ThemeName = "dark" | "light" | "terminal"
 /** Every built-in theme, the default one first. */
 export const themeNames: readonly ThemeName[] = ["dark", "light", "terminal"]
 
+/** What the interface draws its lines, marks and bars with. */
+export type GlyphSet = "unicode" | "ascii"
+
+/** Every set of glyphs, the default one first. */
+export const glyphSets: readonly GlyphSet[] = ["unicode", "ascii"]
+
 /** The colour given to one theme token. */
 export interface ThemeOverride {
   readonly token: string
@@ -30,6 +36,7 @@ export interface Settings {
   readonly ui: {
     readonly mouse: boolean
     readonly theme: ThemeName
+    readonly glyphs: GlyphSet
     /** What the grid draws for NULL. */
     readonly nullText: string
   }
@@ -52,7 +59,7 @@ export interface Settings {
 
 /** The settings used when no file changes them. */
 export const defaultSettings: Settings = {
-  ui: { mouse: true, theme: "dark", nullText: "NULL" },
+  ui: { mouse: true, theme: "dark", glyphs: "unicode", nullText: "NULL" },
   theme: [],
   keys: [],
   editor: { command: null },

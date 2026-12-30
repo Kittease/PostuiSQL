@@ -17,6 +17,7 @@ These are the defaults:
 [ui]
 mouse = true
 theme = "dark"
+glyphs = "unicode"
 null_text = "NULL"
 
 [editor]
@@ -29,7 +30,8 @@ window_size = 200
 | Setting | Default | Values | What it does |
 | --- | --- | --- | --- |
 | `ui.mouse` | `true` | true or false | Whether PostuiSQL takes the mouse. When it does not, the terminal selects text as usual. |
-| `ui.theme` | `"dark"` | dark, light or terminal | The built-in theme. `--theme` wins over it. |
+| `ui.theme` | `"dark"` | dark, light or terminal | The built-in theme. `--theme` wins over it. `terminal` only uses the 16 colours of the terminal. |
+| `ui.glyphs` | `"unicode"` | unicode or ascii | What lines, marks and bars are drawn with. `ascii` is for a font or a terminal that does not have the others. |
 | `ui.null_text` | `"NULL"` | text | What the grid shows for NULL. |
 | `editor.command` | not set | a command | The external editor, with its arguments. Without it, `$VISUAL` then `$EDITOR` are followed. A repository cannot set it. |
 | `grid.window_size` | `200` | a whole number from 1 to 10000 | How many rows are read at a time. A change applies to what is opened after it. |

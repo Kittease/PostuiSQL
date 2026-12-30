@@ -213,6 +213,7 @@ describe(":set", () => {
     for (const [line, said] of [
       ["ui.mouse false", "ui.mouse is false until you quit."],
       ["ui.theme light", "ui.theme is light until you quit."],
+      ["ui.glyphs ascii", "ui.glyphs is ascii until you quit."],
       ['ui.null_text ""', "ui.null_text is empty until you quit."],
       ["ui.null_text a  b", "ui.null_text is a  b until you quit."],
       ["ui.null_text '1'", "ui.null_text is 1 until you quit."],
@@ -224,7 +225,7 @@ describe(":set", () => {
       assert.deepEqual([message(ui)?.message, message(ui)?.level], [said, "success"])
     }
     assert.deepEqual(ui.app.state.settings, {
-      ui: { mouse: false, theme: "light", nullText: "2" },
+      ui: { mouse: false, theme: "light", glyphs: "ascii", nullText: "2" },
       theme: [],
       keys: [],
       editor: { command: "code --wait" },
@@ -266,7 +267,7 @@ describe(":set", () => {
       ["grid.window_size many", "grid.window_size must be a whole number from 1 to 10000."],
       [
         "mouse true",
-        'There is no setting "mouse". Choose one of: ui.mouse, ui.theme, ui.null_text, editor.command, grid.window_size, theme.<token>.',
+        'There is no setting "mouse". Choose one of: ui.mouse, ui.theme, ui.glyphs, ui.null_text, editor.command, grid.window_size, theme.<token>.',
       ],
       ["theme.mutd red", 'There is no colour named "mutd". docs/config.md lists them.'],
       ["theme.mutd", 'There is no colour named "mutd". docs/config.md lists them.'],

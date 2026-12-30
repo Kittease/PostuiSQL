@@ -18,7 +18,7 @@ export async function run(): Promise<void> {
   const file = "/work/shop/.postuisql/config.toml"
   services.config.loadedSettings = {
     value: {
-      ui: { mouse: false, theme: "light", nullText: "(none)" },
+      ui: { mouse: false, theme: "light", glyphs: "unicode", nullText: "(none)" },
       theme: [
         { token: "focus", color: "bright-red", file },
         { token: "syntax.keyword", color: "#ABCDEF", file },

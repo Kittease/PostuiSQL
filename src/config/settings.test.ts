@@ -45,6 +45,7 @@ describe("defaults", () => {
       [
         ["ui", "mouse", ui.mouse],
         ["ui", "theme", ui.theme],
+        ["ui", "glyphs", ui.glyphs],
         ["ui", "null_text", ui.nullText],
         ["editor", "command", editor.command],
         ["grid", "window_size", grid.windowSize],
@@ -88,7 +89,7 @@ window_size = 500
 `)
   assert.deepEqual(problems, [])
   assert.deepEqual(value, {
-    ui: { mouse: false, theme: "light", nullText: "" },
+    ui: { mouse: false, theme: "light", glyphs: "unicode", nullText: "" },
     theme: [
       { token: "muted", color: "#808080", file: userFile },
       { token: "syntax.keyword", color: "blue", file: userFile },
@@ -159,7 +160,7 @@ grid.copy = []
     )
     assert.deepEqual(problems, [])
     assert.deepEqual(value, {
-      ui: { mouse: false, theme: "terminal", nullText: "NULL" },
+      ui: { mouse: false, theme: "terminal", glyphs: "unicode", nullText: "NULL" },
       theme: [
         { token: "muted", color: "gray", file: userFile },
         { token: "error", color: "magenta", file: repositoryFile },
@@ -209,17 +210,17 @@ describe("mistakes are reported with the file and the key, and ignored", () => {
     [
       "[ui]\nmosue = true",
       "ui.mosue",
-      "is not known. The settings of [ui] are mouse, theme, null_text",
+      "is not known. The settings of [ui] are mouse, theme, glyphs, null_text",
     ],
     [
       "[ui]\n'my key' = 1",
       'ui."my key"',
-      "is not known. The settings of [ui] are mouse, theme, null_text",
+      "is not known. The settings of [ui] are mouse, theme, glyphs, null_text",
     ],
     [
       "[ui]\nconstructor = 1",
       "ui.constructor",
-      "is not known. The settings of [ui] are mouse, theme, null_text",
+      "is not known. The settings of [ui] are mouse, theme, glyphs, null_text",
     ],
     ["[ui]\nmouse = 'yes'", "ui.mouse", "must be true or false"],
     ["[ui]\ntheme = 1", "ui.theme", "must be dark, light or terminal in quotes"],
