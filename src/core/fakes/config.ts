@@ -19,10 +19,16 @@ export class FakeStore<T extends ScopedRef> extends Gate implements ScopedStore<
   items: readonly T[]
   /** What `list` reports beside the items. */
   problems: readonly ConfigProblem[] = []
+  private readonly withName: (item: T, name: string) => T
 
-  constructor(items: readonly T[]) {
+  /**
+   * @param withName copies an item under another name. It has to list every property: the native
+   * build cannot tell the key order of a spread of `T`.
+   */
+  constructor(items: readonly T[], withName: (item: T, name: string) => T) {
     super()
     this.items = items
+    this.withName = withName
   }
 
   async list(): Promise<Loaded<readonly T[]>> {
@@ -49,7 +55,8 @@ export class FakeStore<T extends ScopedRef> extends Gate implements ScopedStore<
     if (name !== item.name && this.find(item.scope, name) >= 0) {
       throw new Error(`The name ${name} is already used. Choose another one.`)
     }
-    this.items = this.items.map((saved, index) => (index === at ? { ...current, name } : saved))
+    const renamed = this.withName(current, name)
+    this.items = this.items.map((saved, index) => (index === at ? renamed : saved))
   }
 
   async remove(item: ScopedRef): Promise<void> {
@@ -63,27 +70,31 @@ export class FakeStore<T extends ScopedRef> extends Gate implements ScopedStore<
   }
 }
 
-const profileDefaults = {
-  port: 5432,
-  database: "shop",
-  user: "postgres",
-  sslMode: "prefer",
-  sslRootCert: null,
-  readOnly: false,
-} as const
+function sampleProfile(
+  scope: Scope,
+  name: string,
+  host: string,
+  { sslMode, readOnly }: Pick<Profile, "sslMode" | "readOnly">,
+): Profile {
+  // The same key order as `profileWithName`: the native build refuses a type with two orders.
+  return {
+    scope,
+    name,
+    host,
+    port: 5432,
+    database: "shop",
+    user: "postgres",
+    sslMode,
+    sslRootCert: null,
+    readOnly,
+  }
+}
 
 /** The profiles of the prototype. `shop-prod` is read-only. */
 export const sampleProfiles: readonly Profile[] = [
-  { ...profileDefaults, scope: "repo", name: "shop-local", host: "localhost" },
-  { ...profileDefaults, scope: "repo", name: "shop-staging", host: "staging.internal" },
-  {
-    ...profileDefaults,
-    scope: "user",
-    name: "shop-prod",
-    host: "db.example.com",
-    sslMode: "verify-full",
-    readOnly: true,
-  },
+  sampleProfile("repo", "shop-local", "localhost", { sslMode: "prefer", readOnly: false }),
+  sampleProfile("repo", "shop-staging", "staging.internal", { sslMode: "prefer", readOnly: false }),
+  sampleProfile("user", "shop-prod", "db.example.com", { sslMode: "verify-full", readOnly: true }),
 ]
 
 /** The snippets of the prototype. The first one has a chart. */
@@ -162,6 +173,43 @@ export const sampleReports: readonly Report[] = [
   },
 ]
 
+function profileWithName(profile: Profile, name: string): Profile {
+  return {
+    scope: profile.scope,
+    name,
+    host: profile.host,
+    port: profile.port,
+    database: profile.database,
+    user: profile.user,
+    sslMode: profile.sslMode,
+    sslRootCert: profile.sslRootCert,
+    readOnly: profile.readOnly,
+  }
+}
+
+function snippetWithName(snippet: Snippet, name: string): Snippet {
+  return {
+    scope: snippet.scope,
+    name,
+    text: snippet.text,
+    title: snippet.title,
+    description: snippet.description,
+    params: snippet.params,
+    chart: snippet.chart,
+  }
+}
+
+function reportWithName(report: Report, name: string): Report {
+  return {
+    scope: report.scope,
+    name,
+    title: report.title,
+    refreshSeconds: report.refreshSeconds,
+    params: report.params,
+    blocks: report.blocks,
+  }
+}
+
 /** Configuration kept in memory, filled with the samples. */
 export class FakeConfig extends Gate implements ConfigService {
   readonly directories: ConfigDirectories = {
@@ -169,9 +217,9 @@ export class FakeConfig extends Gate implements ConfigService {
     repo: "/work/shop/.postuisql",
     state: "/home/ada/.postuisql/state",
   }
-  readonly profiles = new FakeStore<Profile>(sampleProfiles)
-  readonly snippets = new FakeStore<Snippet>(sampleSnippets)
-  readonly reports = new FakeStore<Report>(sampleReports)
+  readonly profiles = new FakeStore<Profile>(sampleProfiles, profileWithName)
+  readonly snippets = new FakeStore<Snippet>(sampleSnippets, snippetWithName)
+  readonly reports = new FakeStore<Report>(sampleReports, reportWithName)
   /** What `settings` returns. */
   loadedSettings: Loaded<Settings> = { value: defaultSettings, problems: [] }
 

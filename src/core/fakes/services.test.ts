@@ -363,6 +363,16 @@ describe("config", () => {
     assert.deepEqual(await names(), ["repo/shop-dev", "repo/shop-staging", "user/shop-local"])
   })
 
+  test("renaming an item changes nothing but its name", async () => {
+    const { profiles, snippets, reports } = createFakeServices().config
+    for (const store of [profiles, snippets, reports]) {
+      const [before, ...others] = (await store.list()).value
+      assert.ok(before)
+      await store.rename(before, "renamed")
+      assert.deepEqual((await store.list()).value, [{ ...before, name: "renamed" }, ...others])
+    }
+  })
+
   test("reports problems and settings as told", async () => {
     const { config } = createFakeServices()
     const problem = { file: "profiles.toml", line: 3, key: null, message: "Unexpected text." }
