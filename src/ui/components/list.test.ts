@@ -9,7 +9,7 @@ import { typedText } from "../keymap/keys.ts"
 import { actionsOnList, typeSearch } from "../list.actions.ts"
 import { createState } from "../state.ts"
 import { themes } from "../theme.ts"
-import { createList, currentItem, type ListItem, setItems } from "./list.ts"
+import { createList, currentItem, goToId, type ListItem, setItems } from "./list.ts"
 import { drawLabel, drawList, putLabel, type RowArea } from "./list-view.ts"
 
 interface Options {
@@ -643,4 +643,14 @@ test("a custom row draws what it wants in the colours of its background", () => 
     assert.equal(look(2, 0).fg, name === "terminal" ? theme.text : theme.muted)
     assert.equal(look(7, 0).bg, theme.selection)
   }
+})
+
+test("an item is found by its id, even under a folded one", () => {
+  const child = item("child", 1)
+  const items = [item("one"), item("parent"), child]
+  const ui = openList(items, { folded: ["parent"] })
+  goToId(ui.list, "child")
+  assert.equal(currentItem(ui.list)?.id, "child")
+  goToId(ui.list, "missing")
+  assert.equal(currentItem(ui.list)?.id, "child")
 })

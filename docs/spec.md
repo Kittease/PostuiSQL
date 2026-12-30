@@ -78,6 +78,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in the SQL panel, in place of the report · `r` refresh · `Esc` dismiss an error, then close |
 | History | text to filter · `Enter` put the statement in the SQL panel · `Down` / `Up` or `Ctrl+n` / `Ctrl+p` · `Ctrl+d`, `PageDown` / `PageUp` · `Ctrl+w` / `Ctrl+u` erase a word / everything · `Esc` or `Ctrl+c` close |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
+| Review of the changes | `Enter` apply · the scrolling keys of the cell detail · `Esc` or `q` close · while it applies, `Esc` or `Ctrl+c` cancel · after a failure, `Enter` go to the change that failed, `a` apply again |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
 | Relations | `h j k l` go to the table on that side, with counts · `Enter` put it in the centre · `gd` open it · `]d` / `[d` raise / lower the depth · `[[` `]]` results tabs, since `[` and `]` start other keys here |
 | Chart tab | `c` choose the type and the columns of the chart |
@@ -444,7 +445,7 @@ Rules that keep parallel work from colliding:
   - A queued value is what is edited next. A row queued for deletion is locked.
   - `Tab` goes past the cells of the row that are locked or hidden. After the last one the editor closes.
   - A pasted text keeps its line breaks, unlike in the other fields: it is data. They are drawn as escapes.
-  - Rows that are replaced close the editor, with a message: `closeResults` does it.
+  - Rows that are replaced close the editor, with a message: `closeResults` does it, and so does applying the queue.
   - Quitting while changes are queued asks to review and apply them, to discard them, or to stay.
   - Columns are as wide as the widest content seen, up to 28, and do not shrink while scrolling. `<` and `>` choose another width, from 2 to 160 and never more than the panel; `z=` goes back to the width of what is in view.
   - `zc` hides a column, but not the last one shown. `zo` lists every column with its type: picking one goes to it, and shows it if it was hidden. `/` does not look in hidden columns. The border of the panel counts the hidden columns.
@@ -452,6 +453,11 @@ Rules that keep parallel work from colliding:
   - The widths and the hidden columns are in `Grid.choices`, by the name of the columns. They belong to a buffer: what replaces the grid of a buffer, such as a new run of its statement, passes them to the next one.
 - `src/ui/report/` shows a report (`state.report.opened`). `openReport` opens one from any panel and `closeReport` closes it; `openObject` closes it too, since it changes what the hidden panels show.
   - `hiddenPanels` of `src/ui/actions.ts` lists the panels that are not on the screen: the SQL panel while a report is open. `focusPanel` gives the focus to the results panel instead, which draws the dashboard.
+- The review (`src/ui/review/`, `state.review`) shows `BEGIN`, each statement and `COMMIT`, made from the queue and the catalog when it opens, and applies exactly those. It is refused on a read-only profile, without a connection, and while the user has a transaction open.
+  - While it applies, `state.run.running` is true: neither another statement nor the end of the connection can come in the middle. A count of the rows on the screen is given up, since it would keep the connection.
+  - A success empties the queue with its undo history, since undo must not bring back what is written. `Grid.refresh` then reads the rows in view again, so they have the values of the server, computed columns included, and so does the Chart tab. The cursor, the widths and the hidden columns stay, and the selection is cleared.
+  - A failure keeps the queue and marks the statement at fault with `!`. `Enter` then goes to its change and never writes, so that pressing it twice is safe; `a` applies again.
+  - The rows are not read again after a conflict. A change keeps the value it was made from, so it has to be dropped, then made again on the new rows.
 - `K` in the grid opens the whole value of the cell over the panels (`src/ui/detail/`, `state.detail`). JSON is indented, text is wrapped, and `bytea` is a hex dump.
   - The value stays as the server sent it, and `y` copies exactly that. JSON is laid out without being parsed, so numbers keep their digits and repeated keys stay.
   - Rows are laid out from the start and only as far as they are shown. The number of rows is therefore unknown until the end was reached, except for a short value or a `bytea`. `G` lays out all of it.

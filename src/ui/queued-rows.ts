@@ -1,12 +1,15 @@
 // What links the queue to the rows of the grid: the marks of the rows, and the way from a queued
 // change back to its row.
-import type { Change, Row } from "../core/index.ts"
+import type { AppliedChange, Change, Row } from "../core/index.ts"
 import { focusPanel, notify } from "./actions.ts"
+import { dropCellEditor } from "./cell-editor/cell-editor.ts"
 import { rowName } from "./changes.ts"
+import { forgetChartRows } from "./charts/current.ts"
 import { openTable } from "./open-table.ts"
 import type { App } from "./panel.ts"
 import type { ChangeQueue } from "./queue/model.ts"
 import { type ProjectedRow, projectRow, type RowSource, storedRow } from "./queue/projection.ts"
+import { closeReport } from "./report/report.state.ts"
 import type { AppState } from "./state.ts"
 
 /** What the queue does to the rows of a grid that come from `sources`: their marks and new values. */
@@ -49,6 +52,8 @@ export function goToChangedRow(app: App, change: Change): void {
     app.run(() => openTable(app, { schema, name }))
     return
   }
+  // It hides the rows.
+  closeReport(state)
   state.tab = "results"
   focusPanel(state, "results")
   if (change.kind === "insert") {
@@ -61,4 +66,40 @@ export function goToChangedRow(app: App, change: Change): void {
     return
   }
   state.grid.goToRow(index)
+}
+
+/** A row of the grid once the changes are applied, or null when it was deleted. */
+function appliedRow(
+  { queue, sources }: AppState,
+  written: ReadonlyMap<string, AppliedChange["row"]>,
+  row: Row,
+): Row | null {
+  const values = [...row]
+  for (const source of sources) {
+    const stored = storedRow(source, row)
+    const change = stored === null ? undefined : queue.find(stored)
+    const now = change === undefined ? undefined : written.get(change.id)
+    if (now === null) {
+      return null
+    }
+    for (const { column, index } of source.columns) {
+      const found = now?.find((one) => one.column === column)
+      if (found !== undefined) {
+        values[index] = found.value
+      }
+    }
+  }
+  return values
+}
+
+/**
+ * Shows what the server holds after the queue was applied. Call it before the queue is emptied, which
+ * tells the rows of the changes.
+ */
+export function showApplied(state: AppState, applied: readonly AppliedChange[]): void {
+  const written = new Map(applied.map(({ changeId, row }) => [changeId, row]))
+  // A value being typed would be compared with the row as it was.
+  dropCellEditor(state)
+  forgetChartRows(state)
+  state.grid?.refresh((row) => appliedRow(state, written, row))
 }

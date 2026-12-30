@@ -135,6 +135,13 @@ function wasAborted(signal: AbortSignal | null): boolean {
   return signal?.aborted ?? false
 }
 
+/** Forgets the rows of the chart, because some were written: the tab reads them again. */
+export function forgetChartRows({ chart }: AppState): void {
+  chart.loaded = null
+  chart.drawn = null
+  chart.failed = null
+}
+
 /** Frees the rows of a result that is gone. */
 export function dropChartRows(state: AppState): void {
   const { chart } = state

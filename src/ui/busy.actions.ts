@@ -16,9 +16,10 @@ export function busyActions(app: App): readonly Action[] {
       description: "cancel what is running",
       bindings: [
         { context: "global", keys: "ctrl+c", modes },
-        // The help and the value of a cell hide the global keys, but not that something is running.
+        // What is over the panels hides the global keys, but not that something is running.
         { context: "component:help", keys: "ctrl+c" },
         { context: "component:detail", keys: "ctrl+c" },
+        { context: "component:review", keys: "ctrl+c" },
       ],
       run: () => {
         if (cancelBusy(state)) {

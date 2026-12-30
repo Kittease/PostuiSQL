@@ -4,6 +4,7 @@ import { changesFromCursor, countChanges } from "./changes.ts"
 import { confirm, select } from "./components/dialog.ts"
 import type { Action } from "./keymap/keymap.ts"
 import type { App } from "./panel.ts"
+import { openReview } from "./review/review.ts"
 
 /** Does a step that many times, and no more once it has no effect. Returns how many times it did. */
 function repeat(count: number, step: () => boolean): number {
@@ -31,7 +32,7 @@ async function discardAll(app: App): Promise<void> {
   }
 }
 
-/** Asks what to do with the queued changes, then quits, shows them or stays. */
+/** Asks what to do with the queued changes, then quits, reviews them or stays. */
 async function askBeforeQuitting(app: App): Promise<void> {
   const { state } = app
   const answer = await select(app, {
@@ -45,6 +46,7 @@ async function askBeforeQuitting(app: App): Promise<void> {
   })
   if (answer === "apply") {
     focusPanel(state, "changes")
+    openReview(app)
   } else if (answer === "discard") {
     state.queue.discardAll()
     // Not `close`: the other guards have not been asked.

@@ -212,6 +212,14 @@ export function goToItem(list: ListState, number: number): void {
   moveCursor(list, number - 1)
 }
 
+/** Puts the cursor on the item with that id, and unfolds what hides it. Does nothing without it. */
+export function goToId(list: ListState, id: string): void {
+  const index = list.items.findIndex((item) => item.id === id)
+  if (index >= 0) {
+    reveal(list, index)
+  }
+}
+
 /** Puts the cursor on the last item. */
 export function goToEnd(list: ListState): void {
   list.cursor = rowFrom(list, list.visible.length - 1, -1)

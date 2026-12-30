@@ -38,6 +38,7 @@ export async function run(): Promise<void> {
     "u",
     "q",
     "enter",
+    "escape",
     "D",
     "enter",
     "u",

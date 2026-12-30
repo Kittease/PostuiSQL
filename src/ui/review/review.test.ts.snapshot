@@ -1,0 +1,159 @@
+exports[`at 160x50 > a failure keeps the queue, marks the change and says why 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││   ◻ id pk  customer_id fk  status      total  currency  items                    shipped_at              created_at        │
+│   t products                 8 ││ ~ ◻  1064            19 →  void       348.54  EUR       {"qty":4,"sku":"DK-15"}  NULL                    2026-12-28 17…+00 │
+│   v v_monthly_revenue          ││ - ◻  1063            13 →  refunded   354.86  USD       {"qty":1,"sku":"CB-07"}  2026-12-30 09:35:00+00  2026-12-28 21…+00 │
+│ ▾ audit                        ││   ◻  1062            17 →  refunded   310.49  USD       {"qty":3,"sku":"CB-07"}  2026-12-29 09:58:00+00  2026-12-27 05…+00 │
+│   t events        ╭─ Review 3 changes ───────────────────────────────────────────────────────────────────────────────────────────────────╮ 2026-12-27 03…+00 │
+│                   │ Failed: public.orders #1064 status: pending → void                                                                   │ 2026-12-26 20…+00 │
+│                   │ status of the row of orders with id 1064 was changed elsewhere. Nothing was written.                                 │ 2026-12-26 18…+00 │
+│                   │                                                                                                                      │ 2026-12-25 03…+00 │
+│                   │   BEGIN;                                                                                                             │ 2026-12-25 19…+00 │
+│                   │                                                                                                                      │ 2026-12-25 10…+00 │
+│                   │ ! UPDATE public.orders                                                                                               │ 2026-12-24 01…+00 │
+│                   │   SET status = 'void'                                                                                                │ 2026-12-24 18…+00 │
+│                   │   WHERE id = 1064                                                                                                    │ 2026-12-23 06…+00 │
+│                   │     AND status IS NOT DISTINCT FROM 'pending'                                                                        │ 2026-12-23 04…+00 │
+│                   │   RETURNING *;                                                                                                       │ 2026-12-22 01…+00 │
+│                   │                                                                                                                      │ 2026-12-22 06…+00 │
+╰───────────────────│ - DELETE FROM public.orders                                                                                          │ 2026-12-22 13…+00 │
+╭─ 3 Changes (3) ───│   WHERE id = 1063                                                                                                    │ 2026-12-21 03…+00 │
+│ public.orders     │     AND status IS NOT DISTINCT FROM 'refunded';                                                                      │ 2026-12-21 08…+00 │
+│ ~ #1064 status: pe│                                                                                                                      │ 2026-12-20 03…+00 │
+│ - #1063           │ + INSERT INTO public.customers (name, email, country)                                                                │ 2026-12-20 13…+00 │
+│ public.customers  │   VALUES ('Ada', 'ada@example.com', 'GB')                                                                            │ 2026-12-19 07…+00 │
+│ + new row name: Ad│   RETURNING *;                                                                                                       │ 2026-12-19 04…+00 │
+│                   │                                                                                                                      │ 2026-12-18 14…+00 │
+│                   │   COMMIT;                                                                                                            │ 2026-12-18 15…+00 │
+│                   ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ 2026-12-18 23…+00 │
+╰────────────────────────────────╯│   ◻  1039             9 →  refunded    53.16  USD       {"qty":3,"sku":"WC-09"}  2026-12-19 09:39:00+00  2026-12-17 18…+00 │
+╭─ 4 Queries & reports ──────────╮│   ◻  1038             4 →  shipped    222.23  EUR       {"qty":4,"sku":"MS-12"}  2026-12-19 09:51:00+00  2026-12-17 21…+00 │
+│ No queries yet                 ││   ◻  1037            15 →  paid        69.24  USD       {"qty":1,"sku":"DK-15"}  NULL                    2026-12-16 23…+00 │
+│                                ││   ◻  1036            10 →  cancelled  136.43  USD       {"qty":4,"sku":"HD-40"}  NULL                    2026-12-16 17…+00 │
+│                                ││   ◻  1035            14 →  shipped    184.08  USD       {"qty":1,"sku":"DK-15"}  2026-12-17 09:33:00+00  2026-12-15 04…+00 │
+│                                ││   ◻  1034            19 →  cancelled  140.67  EUR       {"qty":3,"sku":"MS-12"}  NULL                    2026-12-15 17…+00 │
+│                                ││   ◻  1033             5 →  pending    313.62  EUR       {"qty":4,"sku":"WC-09"}  NULL                    2026-12-15 16…+00 │
+│                                ││   ◻  1032            21 →  paid       443.36  EUR       {"qty":2,"sku":"ST-03"}  NULL                    2026-12-14 02…+00 │
+│                                ││   ◻  1031             9 →  refunded   237.42  EUR       {"qty":2,"sku":"CB-07"}  2026-12-16 09:45:00+00  2026-12-14 19…+00 │
+│                                ││   ◻  1030             9 →  paid       211.89  EUR       {"qty":4,"sku":"ST-03"}  NULL                    2026-12-13 20…+00 │
+│                                ││   ◻  1029            15 →  paid       208.86  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-13 12…+00 │
+│                                ││   ◻  1028            17 →  pending    447.47  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-12 23…+00 │
+╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  3 queued  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter go to the change · a apply · j k scroll · Esc close
+`;
+
+exports[`at 160x50 > a shows the statements between BEGIN and COMMIT, and writes nothing 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││   ◻ id pk  customer_id fk  status      total  currency  items                    shipped_at              created_at        │
+│   t products                 8 ││ ~ ◻  1064            19 →  void       348.54  EUR       {"qty":4,"sku":"DK-15"}  NULL                    2026-12-28 17…+00 │
+│   v v_monthly_revenue          ││ - ◻  1063            13 →  refunded   354.86  USD       {"qty":1,"sku":"CB-07"}  2026-12-30 09:35:00+00  2026-12-28 21…+00 │
+│ ▾ audit                        ││   ◻  1062            17 →  refunded   310.49  USD       {"qty":3,"sku":"CB-07"}  2026-12-29 09:58:00+00  2026-12-27 05…+00 │
+│   t events        ╭─ Review 3 changes ───────────────────────────────────────────────────────────────────────────────────────────────────╮ 2026-12-27 03…+00 │
+│                   │ Nothing is written yet. This runs on shop-local, in one transaction.                                                 │ 2026-12-26 20…+00 │
+│                   │                                                                                                                      │ 2026-12-26 18…+00 │
+│                   │   BEGIN;                                                                                                             │ 2026-12-25 03…+00 │
+│                   │                                                                                                                      │ 2026-12-25 19…+00 │
+│                   │ ~ UPDATE public.orders                                                                                               │ 2026-12-25 10…+00 │
+│                   │   SET status = 'void'                                                                                                │ 2026-12-24 01…+00 │
+│                   │   WHERE id = 1064                                                                                                    │ 2026-12-24 18…+00 │
+│                   │     AND status IS NOT DISTINCT FROM 'paid'                                                                           │ 2026-12-23 06…+00 │
+│                   │   RETURNING *;                                                                                                       │ 2026-12-23 04…+00 │
+│                   │                                                                                                                      │ 2026-12-22 01…+00 │
+│                   │ - DELETE FROM public.orders                                                                                          │ 2026-12-22 06…+00 │
+╰───────────────────│   WHERE id = 1063                                                                                                    │ 2026-12-22 13…+00 │
+╭─ 3 Changes (3) ───│     AND status IS NOT DISTINCT FROM 'refunded';                                                                      │ 2026-12-21 03…+00 │
+│ public.orders     │                                                                                                                      │ 2026-12-21 08…+00 │
+│ ~ #1064 status: pa│ + INSERT INTO public.customers (name, email, country)                                                                │ 2026-12-20 03…+00 │
+│ - #1063           │   VALUES ('Ada', 'ada@example.com', 'GB')                                                                            │ 2026-12-20 13…+00 │
+│ public.customers  │   RETURNING *;                                                                                                       │ 2026-12-19 07…+00 │
+│ + new row name: Ad│                                                                                                                      │ 2026-12-19 04…+00 │
+│                   │   COMMIT;                                                                                                            │ 2026-12-18 14…+00 │
+│                   ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ 2026-12-18 15…+00 │
+│                                ││   ◻  1040             6 →  shipped    464.68  EUR       {"qty":2,"sku":"HD-40"}  2026-12-20 09:47:00+00  2026-12-18 23…+00 │
+╰────────────────────────────────╯│   ◻  1039             9 →  refunded    53.16  USD       {"qty":3,"sku":"WC-09"}  2026-12-19 09:39:00+00  2026-12-17 18…+00 │
+╭─ 4 Queries & reports ──────────╮│   ◻  1038             4 →  shipped    222.23  EUR       {"qty":4,"sku":"MS-12"}  2026-12-19 09:51:00+00  2026-12-17 21…+00 │
+│ No queries yet                 ││   ◻  1037            15 →  paid        69.24  USD       {"qty":1,"sku":"DK-15"}  NULL                    2026-12-16 23…+00 │
+│                                ││   ◻  1036            10 →  cancelled  136.43  USD       {"qty":4,"sku":"HD-40"}  NULL                    2026-12-16 17…+00 │
+│                                ││   ◻  1035            14 →  shipped    184.08  USD       {"qty":1,"sku":"DK-15"}  2026-12-17 09:33:00+00  2026-12-15 04…+00 │
+│                                ││   ◻  1034            19 →  cancelled  140.67  EUR       {"qty":3,"sku":"MS-12"}  NULL                    2026-12-15 17…+00 │
+│                                ││   ◻  1033             5 →  pending    313.62  EUR       {"qty":4,"sku":"WC-09"}  NULL                    2026-12-15 16…+00 │
+│                                ││   ◻  1032            21 →  paid       443.36  EUR       {"qty":2,"sku":"ST-03"}  NULL                    2026-12-14 02…+00 │
+│                                ││   ◻  1031             9 →  refunded   237.42  EUR       {"qty":2,"sku":"CB-07"}  2026-12-16 09:45:00+00  2026-12-14 19…+00 │
+│                                ││   ◻  1030             9 →  paid       211.89  EUR       {"qty":4,"sku":"ST-03"}  NULL                    2026-12-13 20…+00 │
+│                                ││   ◻  1029            15 →  paid       208.86  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-13 12…+00 │
+│                                ││   ◻  1028            17 →  pending    447.47  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-12 23…+00 │
+╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  3 queued  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter apply · j k scroll · Esc close
+`;
+
+exports[`at 80x24 > a failure keeps the queue, marks the change and says why 1`] = `
+╭╭─ Review 3 changes ─────────────────────────────────────────────────────────╮╮
+││ Failed: public.orders #1064 status: pending → void                         ││
+╰│ status of the row of orders with id 1064 was changed elsewhere. Nothing    ││
+╭│ was written.                                                               ││
+││                                                                            ││
+╰│   BEGIN;                                                                   ││
+╭│                                                                            ││
+││ ! UPDATE public.orders                                                     │╯
+││   SET status = 'void'                                                      │╮
+││   WHERE id = 1064                                                          ││
+││     AND status IS NOT DISTINCT FROM 'pending'                              ││
+││   RETURNING *;                                                             ││
+││                                                                            ││
+││ - DELETE FROM public.orders                                                ││
+││   WHERE id = 1063                                                          ││
+││     AND status IS NOT DISTINCT FROM 'refunded';                            ││
+││                                                                            ││
+││ + INSERT INTO public.customers (name, email, country)                      ││
+╰│   VALUES ('Ada', 'ada@example.com', 'GB')                                  ││
+╭│   RETURNING *;                                                             ││
+││                                                                            ││
+╰╰─────────────────────────────────────────────────────────────── 1-16 of 17 ─╯╯
+  NORMAL  shop-local › public.orders  3 queued  postgres@localhost:5432/shop
+ Enter go to the change · a apply · j k scroll · Esc close
+`;
+
+exports[`at 80x24 > a shows the statements between BEGIN and COMMIT, and writes nothing 1`] = `
+╭╭─ Review 3 changes ─────────────────────────────────────────────────────────╮╮
+││ Nothing is written yet. This runs on shop-local, in one transaction.       ││
+╰│                                                                            ││
+╭│   BEGIN;                                                                   ││
+││                                                                            ││
+╰│ ~ UPDATE public.orders                                                     ││
+╭│   SET status = 'void'                                                      ││
+││   WHERE id = 1064                                                          │╯
+││     AND status IS NOT DISTINCT FROM 'paid'                                 │╮
+││   RETURNING *;                                                             ││
+││                                                                            ││
+││ - DELETE FROM public.orders                                                ││
+││   WHERE id = 1063                                                          ││
+││     AND status IS NOT DISTINCT FROM 'refunded';                            ││
+││                                                                            ││
+││ + INSERT INTO public.customers (name, email, country)                      ││
+││   VALUES ('Ada', 'ada@example.com', 'GB')                                  ││
+││   RETURNING *;                                                             ││
+╰│                                                                            ││
+╭│   COMMIT;                                                                  ││
+│╰────────────────────────────────────────────────────────────────────────────╯│
+╰────────────────────────╯╰─────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  3 queued  postgres@localhost:5432/shop
+ Enter apply · j k scroll · Esc close
+`;

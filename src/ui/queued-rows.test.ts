@@ -2,7 +2,11 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
 import { openSample } from "./demo.ts"
+import { Grid } from "./grid/grid.ts"
+import { plainColumns, SyntheticSource } from "./grid/testing.ts"
+import type { StoredRowRef } from "./queue/model.ts"
 import { storedRow } from "./queue/projection.ts"
+import { showApplied } from "./queued-rows.ts"
 import type { AppState } from "./state.ts"
 import { darkTheme } from "./theme.ts"
 
@@ -152,4 +156,37 @@ test("a statement that was typed is not replaced without asking", async () => {
   ui.press("y")
   await ui.settle()
   assert.deepEqual(state.open, { kind: "table", relation: { schema: "audit", name: "events" } })
+})
+
+test("a result that is not read again gets the rows the server returned", () => {
+  const { app } = openUiTest()
+  const { state } = app
+  const source = new SyntheticSource(3, 3)
+  const grid = new Grid({ source, columns: plainColumns(source), windowSize: 200, run: app.run })
+  const relation = { schema: "public", name: "products" }
+  const id = { column: "id", index: 0 }
+  state.grid = grid
+  state.sources = [{ relation, key: [id], columns: [id, { column: "price_with_tax", index: 2 }] }]
+  const at = (value: string): StoredRowRef => {
+    return { kind: "stored", relation, key: [{ column: "id", value }] }
+  }
+  state.queue.update(at("1"), { column: "price", from: "1", to: { kind: "value", value: "2" } })
+  state.queue.delete(at("2"))
+  const [update, removal] = state.queue.changes
+  assert.ok(update !== undefined && removal !== undefined)
+  const written = [
+    { column: "id", value: "1" },
+    { column: "price", value: "2.00" },
+    { column: "price_with_tax", value: "2.40" },
+  ]
+  showApplied(state, [
+    { changeId: update.id, row: written },
+    { changeId: removal.id, row: null },
+  ])
+  const after = source.update
+  assert.ok(after !== null)
+  assert.deepEqual(after(["1", "twice", "1.20"]), ["1", "twice", "2.40"])
+  assert.equal(after(["2", "gone", null]), null)
+  assert.deepEqual(after(["3", "other", null]), ["3", "other", null])
+  assert.deepEqual(after([null, "outer join", null]), [null, "outer join", null])
 })
