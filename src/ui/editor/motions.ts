@@ -14,6 +14,9 @@ export interface CharacterFind extends FindStyle {
   character: string
 }
 
+/** What can be done to the text that a motion covers. */
+export type OperatorName = "delete" | "change" | "yank"
+
 /** What a motion starts from, besides the text and its cursor. */
 export interface MotionInput {
   /** The count typed before the motion, or undefined: `G` and `1G` differ. */
@@ -24,6 +27,8 @@ export interface MotionInput {
   find?: CharacterFind | undefined
   /** The last text searched for, by this motion or by one before. */
   pattern?: string | undefined
+  /** The operator waiting for the motion. The word motions cover less for one. */
+  operator?: OperatorName | undefined
 }
 
 /**
@@ -163,9 +168,14 @@ type WordStep = (
 ) => Position
 
 /** Repeats a step `count` times, or until it leads nowhere. */
-function repeat(buffer: TextBuffer, count: number, step: WordStep): Position {
+function repeat(
+  buffer: TextBuffer,
+  count: number,
+  step: WordStep,
+  from: Position = buffer.cursor,
+): Position {
   const kindsAt = kindReader(buffer)
-  let position = buffer.cursor
+  let position = from
   for (let done = 0; done < count; done++) {
     const next = step(position, kindsAt, lastLine(buffer))
     if (next.line === position.line && next.column === position.column) {
@@ -250,17 +260,55 @@ const endOfWord: WordStep = (from, kindsAt, last) => {
   return { line, column }
 }
 
-/** `w`: the start of the next word. An empty line is a word. */
-export const wordForward: Motion = (buffer, { count = 1 }) => ({
-  to: repeat(buffer, count, nextWord),
-  span: "exclusive",
-})
+/** The last word an operator covers: the text up to the next word, but not past the line. */
+const restOfWord: WordStep = (from, kindsAt, last) => {
+  const { length } = kindsAt(from.line)
+  if (length === 0 && from.line < last) {
+    return { line: from.line + 1, column: 0 }
+  }
+  const next = nextWord(from, kindsAt, last)
+  return next.line === from.line ? next : { line: from.line, column: length }
+}
 
-/** `b`: the start of the word, or of the one before. An empty line is a word. */
-export const wordBackward: Motion = (buffer, { count = 1 }) => ({
-  to: repeat(buffer, count, previousWord),
-  span: "exclusive",
-})
+/** The last character of the word under the cursor, which may be the cursor. */
+const endOfThisWord: WordStep = ({ line, column }, kindsAt) => {
+  const kinds = kindsAt(line)
+  let end = column
+  while (end + 1 < kinds.length && kinds[end + 1] === kinds[column]) {
+    end++
+  }
+  return { line, column: end }
+}
+
+/**
+ * `w`: the start of the next word. An empty line is a word. As in vim, an operator leaves the
+ * line break after the last word, and `cw` on a word leaves the blanks after it too.
+ */
+export const wordForward: Motion = (buffer, { count = 1, operator }) => {
+  if (operator === undefined) {
+    return { to: repeat(buffer, count, nextWord), span: "exclusive" }
+  }
+  const { line, column } = buffer.cursor
+  const kind = kindReader(buffer)(line)[column]
+  if (operator === "change" && kind !== undefined && kind !== "blank") {
+    const end = repeat(buffer, 1, endOfThisWord)
+    return { to: repeat(buffer, count - 1, endOfWord, end), span: "inclusive" }
+  }
+  const lastWord = repeat(buffer, count - 1, nextWord)
+  return { to: repeat(buffer, 1, restOfWord, lastWord), span: "exclusive" }
+}
+
+/**
+ * `b`: the start of the word, or of the one before. An empty line is a word. Not possible from
+ * the start of the text.
+ */
+export const wordBackward: Motion = (buffer, { count = 1 }) => {
+  const { line, column } = buffer.cursor
+  if (line === 0 && column === 0) {
+    return undefined
+  }
+  return { to: repeat(buffer, count, previousWord), span: "exclusive" }
+}
 
 /** `e`: the end of the word, or of the next one. */
 export const wordEnd: Motion = (buffer, { count = 1 }) => ({
@@ -299,10 +347,11 @@ export const blockForward: Motion = (buffer, { count = 1 }) => {
   if (line === undefined) {
     return undefined
   }
-  if (line < lastLine(buffer)) {
+  const length = buffer.lineLength(line)
+  if (line < lastLine(buffer) || length === 0) {
     return { to: { line, column: 0 }, span: "exclusive" }
   }
-  return { to: { line, column: Math.max(0, buffer.lineLength(line) - 1) }, span: "inclusive" }
+  return { to: { line, column: length - 1 }, span: "inclusive" }
 }
 
 /** `{`: the empty line before the block of lines, or the start of the text. */

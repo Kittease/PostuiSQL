@@ -46,7 +46,7 @@ function normalize(text: string): string {
 }
 
 /** `range` with its ends in reading order. */
-function ordered({ start, end }: Range): Range {
+export function ordered({ start, end }: Range): Range {
   return comparePositions(start, end) <= 0 ? { start, end } : { start: end, end: start }
 }
 

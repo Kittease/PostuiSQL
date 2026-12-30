@@ -19,6 +19,7 @@ import {
   lineText,
   type Motion,
   type MotionTarget,
+  type OperatorName,
   right,
   top,
   up,
@@ -26,6 +27,14 @@ import {
   wordEnd,
   wordForward,
 } from "./motions.ts"
+import {
+  type Covered,
+  coveredByMotion,
+  coveredBySelection,
+  coveredLines,
+  deleteCovered,
+  Register,
+} from "./operators.ts"
 import {
   findCharacter,
   matchesInLine,
@@ -62,9 +71,21 @@ export interface VimMotionCommand extends VimCommandBase {
   search?: "new" | "repeat"
 }
 
-/** Something the editor does when its keys are pressed: moves the cursor, or anything else. */
+/**
+ * Something the editor does when its keys are pressed: moves the cursor (`motion`), acts on the
+ * text that the next motion covers (`operator`), or anything else (`action`, which is given the
+ * count typed before it).
+ */
 export type VimCommand =
-  VimMotionCommand | (VimCommandBase & { kind: "action"; run: (vim: Vim) => void })
+  | VimMotionCommand
+  | (VimCommandBase & { kind: "operator"; operator: OperatorName })
+  | (VimCommandBase & { kind: "action"; run: (vim: Vim, count: number | undefined) => void })
+
+/** What an editor uses besides its text. */
+export interface VimOptions {
+  /** Give the same one to several editors to yank in one and put in another. */
+  register?: Register
+}
 
 /**
  * What became of a key.
@@ -116,9 +137,14 @@ function action(
   description: string,
   keys: string,
   modes: readonly VimMode[],
-  run: (vim: Vim) => void,
+  run: (vim: Vim, count: number | undefined) => void,
 ): VimCommand {
   return { kind: "action", id: `editor.${id}`, description, bindings: [{ keys, modes }], run }
+}
+
+function operator(name: OperatorName, description: string, keys: string): VimCommand {
+  const bindings: VimBinding[] = [{ keys, modes: moving }]
+  return { kind: "operator", id: `editor.${name}`, description, bindings, operator: name }
 }
 
 /** Every command of the editor with its default keys, in the order the help shows them. */
@@ -146,6 +172,12 @@ export const vimCommands: readonly VimCommand[] = [
   search("search", "Search for text", "/", searchForward, "new"),
   search("search-next", "Go to the next match", "n", searchForward, "repeat"),
   search("search-previous", "Go to the previous match", "N", searchBackward, "repeat"),
+  operator("delete", "Delete what a motion covers, or lines when pressed twice", "d"),
+  operator("change", "Replace what a motion covers, or lines when pressed twice", "c"),
+  operator("yank", "Copy what a motion covers, or lines when pressed twice", "y"),
+  action("delete-character", "Delete the character under the cursor", "x", moving, (vim, count) =>
+    vim.deleteCharacters(count),
+  ),
   action("insert", "Insert before the cursor", "i", ["normal"], (vim) => vim.startInsert()),
   action("append", "Insert after the cursor", "a", ["normal"], (vim) => {
     const { line, column } = vim.buffer.cursor
@@ -205,6 +237,19 @@ interface Entry {
   command: VimCommand
 }
 
+/** An operator that waits for a motion, with the count and the keys typed before that. */
+interface PendingOperator {
+  id: string
+  name: OperatorName
+  count: number | undefined
+  chords: readonly string[]
+}
+
+/** The count of `2d3w`: six words. */
+function multiplied(a: number | undefined, b: number | undefined): number | undefined {
+  return a === undefined && b === undefined ? undefined : Math.min(maxCount, (a ?? 1) * (b ?? 1))
+}
+
 function startsWith(chords: readonly string[], start: readonly string[]): boolean {
   return start.every((chord, index) => chord === chords[index])
 }
@@ -227,8 +272,11 @@ function typedText(key: Key): string | undefined {
  */
 export class Vim {
   readonly buffer: TextBuffer
+  /** What `p` and `P` put: the last text yanked or deleted. */
+  readonly register: Register
   #entries: readonly Entry[]
   #mode: VimMode = "normal"
+  #operator: PendingOperator | undefined
   #count: number | undefined
   #chords: readonly string[] = []
   #keys: readonly Key[] = []
@@ -242,8 +290,13 @@ export class Vim {
   /** The goal of vertical motions, and where the cursor must still be for it to hold. */
   #goal: { readonly cell: number; readonly line: number; readonly column: number } | undefined
 
-  constructor(buffer: TextBuffer, commands: readonly VimCommand[] = vimCommands) {
+  constructor(
+    buffer: TextBuffer,
+    commands: readonly VimCommand[] = vimCommands,
+    options: VimOptions = {},
+  ) {
     this.buffer = buffer
+    this.register = options.register ?? new Register()
     this.#entries = commands.flatMap((command) =>
       command.bindings.map(({ keys, modes }) => ({ chords: parseKeys(keys), modes, command })),
     )
@@ -264,9 +317,12 @@ export class Vim {
     return this.#message
   }
 
-  /** The count and keys typed so far, such as `5g`, or an empty string. */
+  /** The counts and keys typed so far, such as `5g` or `2d3`, or an empty string. */
   get pending(): string {
-    return `${this.#count ?? ""}${formatKeys(this.#chords)}`
+    const operator = this.#operator
+    const start =
+      operator === undefined ? "" : `${operator.count ?? ""}${formatKeys(operator.chords)}`
+    return `${start}${this.#count ?? ""}${formatKeys(this.#chords)}`
   }
 
   /**
@@ -314,8 +370,9 @@ export class Vim {
     return this.#handleChord(chord, key)
   }
 
-  /** Drops the pending count and keys, and the search pattern being typed. */
+  /** Drops the pending operator, count and keys, and the search pattern being typed. */
   reset(): void {
+    this.#operator = undefined
     this.#reading = undefined
     this.#prompt = undefined
     this.#count = undefined
@@ -381,6 +438,15 @@ export class Vim {
     this.moveTo(this.buffer.cursor)
   }
 
+  /** Deletes the selection, or `count` characters from the cursor, inside its line. */
+  deleteCharacters(count: number | undefined): void {
+    if (this.#mode === "visual") {
+      this.#operateOnSelection("delete")
+    } else {
+      this.#operateOnMotion("delete", right(this.buffer, { count, goal: this.#currentGoal() }))
+    }
+  }
+
   /** Adds a digit to the count. Returns false for any other key, and for a `0` that is a motion. */
   #countDigit(chord: string): boolean {
     if (this.#chords.length > 0 || !/^\d$/.test(chord)) {
@@ -396,8 +462,13 @@ export class Vim {
   #handleChord(chord: string, key: Key): VimResult {
     const chords = [...this.#chords, chord]
     const keys = [...this.#keys, key]
+    const operator = this.#operator
     const candidates = this.#entries.filter(
-      (entry) => entry.modes.includes(this.#mode) && startsWith(entry.chords, chords),
+      ({ modes, chords: bound, command }) =>
+        modes.includes(this.#mode) &&
+        startsWith(bound, chords) &&
+        // After an operator: a motion, or the operator again.
+        (operator === undefined || command.kind === "motion" || command.id === operator.id),
     )
     const match = candidates.find((entry) => entry.chords.length === chords.length)
     if (match !== undefined) {
@@ -409,6 +480,13 @@ export class Vim {
         this.#prompt = command.find ? undefined : ""
         return { type: "pending" }
       }
+      if (command.kind === "operator" && operator === undefined && this.#mode === "normal") {
+        this.#operator = { id: command.id, name: command.operator, count: this.#count, chords }
+        this.#count = undefined
+        this.#chords = []
+        this.#keys = keys
+        return { type: "pending" }
+      }
       return this.#complete(command)
     }
     if (candidates.length > 0) {
@@ -417,6 +495,10 @@ export class Vim {
       return { type: "pending" }
     }
     this.reset()
+    if (operator !== undefined) {
+      // As in vim, the key only cancels the operator: the `q` of `dq` must not quit the app.
+      return { type: "handled" }
+    }
     const text = this.#mode === "insert" ? typedText(key) : undefined
     if (text !== undefined) {
       this.insertText(text)
@@ -430,8 +512,9 @@ export class Vim {
     const character = chord === "tab" ? "\t" : typedText(key)
     if (character === undefined || command.find === undefined) {
       const keys = [...this.#keys, key]
+      const isOperand = this.#operator !== undefined
       this.reset()
-      return { type: "unhandled", keys }
+      return isOperand ? { type: "handled" } : { type: "unhandled", keys }
     }
     const { backward, till } = command.find
     this.#find = { character, backward, till }
@@ -461,29 +544,29 @@ export class Vim {
     return { type: "pending" }
   }
 
-  /** Runs a command that has all it needs, with the count typed before it. */
+  /** Runs a command that has all it needs, with the operator and the count typed before it. */
   #complete(command: VimCommand): VimResult {
+    const operator = this.#operator
     const count = this.#count
     this.reset()
-    this.#run(command, count)
+    if (operator === undefined) {
+      this.#run(command, count)
+    } else {
+      this.#runOperator(operator, command, count)
+    }
     return { type: "handled" }
   }
 
   #run(command: VimCommand, count: number | undefined): void {
     if (command.kind === "action") {
-      command.run(this)
+      command.run(this, count)
       return
     }
-    const target = command.motion(this.buffer, {
-      count,
-      goal: this.#currentGoal(),
-      find: this.#find,
-      pattern: this.#pattern,
-    })
-    if (command.search !== undefined) {
-      this.#matchesShown = target !== undefined
-      this.#message = target === undefined ? this.#notFound() : undefined
+    if (command.kind === "operator") {
+      this.#operateOnSelection(command.operator)
+      return
     }
+    const target = this.#targetOf(command, count)
     if (target === undefined) {
       return
     }
@@ -497,10 +580,110 @@ export class Vim {
     this.buffer.beginGroup()
   }
 
+  /** Where a motion leads. A search also sets the matches to show and the message. */
+  #targetOf(
+    command: VimMotionCommand,
+    count: number | undefined,
+    operator?: OperatorName,
+  ): MotionTarget | undefined {
+    const target = command.motion(this.buffer, {
+      count,
+      goal: this.#currentGoal(),
+      find: this.#find,
+      pattern: this.#pattern,
+      operator,
+    })
+    if (command.search !== undefined) {
+      this.#matchesShown = target !== undefined
+      this.#message = target === undefined ? this.#notFound() : undefined
+    }
+    return target
+  }
+
   #notFound(): string {
     return this.#pattern === undefined
       ? "There is no search to repeat. Type / and the text to look for."
       : `"${this.#pattern}" was not found.`
+  }
+
+  /** Runs an operator on what `command` covers: a motion, or lines for the operator again. */
+  #runOperator(operator: PendingOperator, command: VimCommand, count: number | undefined): void {
+    const total = multiplied(operator.count, count)
+    if (command.kind === "motion") {
+      this.#operateOnMotion(operator.name, this.#targetOf(command, total, operator.name))
+      return
+    }
+    const { cursor } = this.buffer
+    const last = this.buffer.lines.length - 1
+    const wanted = cursor.line + (total ?? 1) - 1
+    // As in vim, `2dd` takes the lines there are, except on the last one, where it does nothing.
+    if (cursor.line < last || wanted === last) {
+      this.#operate(
+        operator.name,
+        coveredLines(this.buffer, cursor.line, Math.min(wanted, last), cursor),
+      )
+    }
+  }
+
+  /** Runs an operator up to `target`, or does nothing when the motion was not possible. */
+  #operateOnMotion(name: OperatorName, target: MotionTarget | undefined): void {
+    if (target !== undefined) {
+      this.#operate(name, coveredByMotion(this.buffer, target, name))
+    }
+  }
+
+  #operateOnSelection(name: OperatorName): void {
+    const covered = coveredBySelection(this.buffer)
+    this.leaveVisual()
+    if (covered !== undefined) {
+      this.#operate(name, covered)
+    }
+  }
+
+  #operate(name: OperatorName, covered: Covered): void {
+    this.moveTo(covered.from)
+    this.#keep(name, covered)
+    if (name === "change") {
+      this.startInsert()
+      this.buffer.delete(covered)
+    } else if (name === "delete") {
+      this.#asOneStep(() => {
+        deleteCovered(this.buffer, covered)
+        return covered.mode === "line" ? this.#textStart(covered.start.line) : covered.start
+      })
+    }
+  }
+
+  /**
+   * Puts what is covered in the register. When that is nothing, as for `dh` at the start of a
+   * line or for `dd` on an empty text, the register stays as it is.
+   */
+  #keep(name: OperatorName, covered: Covered): void {
+    const text = this.buffer.textIn(covered)
+    const isLine = covered.mode === "line" && (name === "yank" || this.buffer.text !== "")
+    if (text !== "" || isLine) {
+      this.register.text = text
+      this.register.mode = covered.mode
+    }
+  }
+
+  /** Makes the edits of `edit` one undo step, which ends with the cursor where it returns. */
+  #asOneStep(edit: () => Position | undefined): void {
+    this.buffer.beginGroup()
+    try {
+      const position = edit()
+      if (position !== undefined) {
+        this.moveTo(position)
+      }
+    } finally {
+      this.buffer.endGroup()
+    }
+  }
+
+  /** The first character of `line` after its indent; of the last line when there is no such line. */
+  #textStart(line: number): Position {
+    const last = Math.min(line, this.buffer.lines.length - 1)
+    return { line: last, column: indentOf(this.buffer.lines[last] ?? "") }
   }
 
   #follow({ to, goal }: MotionTarget): void {

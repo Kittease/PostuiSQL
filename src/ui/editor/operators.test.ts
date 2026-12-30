@@ -1,0 +1,218 @@
+import assert from "node:assert/strict"
+import { describe, test } from "node:test"
+import type { Position } from "./buffer.ts"
+import { at, editorAt, esc, press, unhandledText } from "./testing.ts"
+
+/** Where the cursor starts in the text and ends in the result is marked with `|`. */
+type Case = [keys: string, text: string, result: string, register: string, why: string]
+
+function marked(text: string): { text: string; cursor: Position } {
+  const before = text.slice(0, text.indexOf("|")).split("\n")
+  const cursor = at(before.length - 1, before.at(-1)?.length ?? 0)
+  return { text: text.replace("|", ""), cursor }
+}
+
+/**
+ * Presses keys and checks the text, the cursor and the register, where whole lines end with a
+ * line break. The results are those of vim 9.1 with its default options, except for a yank that
+ * covers nothing: it empties vim's register and leaves this one.
+ */
+function operatorTests(cases: readonly Case[]): void {
+  for (const [keys, before, after, register, why] of cases) {
+    test(`${JSON.stringify(keys)} on ${JSON.stringify(before)}: ${why}`, () => {
+      const start = marked(before)
+      const vim = editorAt(start.text, start.cursor)
+      press(vim, keys)
+      const expected = marked(after)
+      assert.equal(vim.buffer.text, expected.text)
+      assert.deepEqual(vim.buffer.cursor, expected.cursor)
+      assert.equal(vim.register.plainText, register)
+      assert.equal(vim.mode, "normal")
+      assert.equal(vim.pending, "")
+      assert.equal(vim.buffer.selection, undefined)
+    })
+  }
+}
+
+describe("d with a motion", () => {
+  operatorTests([
+    ["dw", "one |two three", "one |three", "two ", "the word and the blanks after it"],
+    ["d2w", "|one two three", "|three", "one two ", "as many words as the count"],
+    ["2dw", "|one two three", "|three", "one two ", "the count may come first"],
+    ["2d2w", "|a b c d e", "|e", "a b c d ", "the counts multiply"],
+    ["dw", "a |foo\n  bar", "a| \n  bar", "foo", "the last word leaves the line break"],
+    ["dw", "a |foo  \nbar", "a| \nbar", "foo  ", "and takes the blanks at the end"],
+    ["d2w", "a |foo\n  bar x", "a |x", "foo\n  bar ", "a count crosses lines"],
+    ["d2w", "|foo\nbar\nx", "|x", "foo\nbar\n", "whole lines go away with their break"],
+    ["dw", "|\nbar", "|bar", "\n", "an empty line is a word"],
+    ["dw", "ab|c", "a|b", "c", "the last character of the text"],
+    ["db", "one two| x", "one | x", "two", "back to the start of the word"],
+    ["db", "|one", "|one", "", "nothing before the start of the text"],
+    ["de", "|one two", "| two", "one", "the end of the word is included"],
+    ["d2e", "|abc\nde  ", "|", "abc\nde  \n", "only blanks left: whole lines"],
+    ["dh", "ab|c", "a|c", "b", "the character before"],
+    ["3dl", "a|bcdef", "a|ef", "bcd", "characters after"],
+    ["9dl", "a|bc\nd", "|a\nd", "bc", "not past the line"],
+    ["d0", "  ab|c", "|c", "  ab", "to the start of the line"],
+    ["d^", "  ab|c", "  |c", "ab", "to the first character of the line"],
+    ["d$", "a|bc\nd", "|a\nd", "bc", "to the end of the line, without its break"],
+    ["d2$", "a|bc\nde\nf", "|a\nf", "bc\nde", "to the end of a line below"],
+    ["dj", "a\nb|b\n  c\nd", "a\n|d", "bb\n  c\n", "the lines of both ends"],
+    ["dk", "a\nbb\nc|c\n  d", "a\n  |d", "bb\ncc\n", "upwards"],
+    ["d9j", "a\n|b\nc", "|a", "b\nc\n", "as far as there are lines"],
+    ["dj", "a\n|b", "a\n|b", "", "nothing without a line below"],
+    ["dG", "a\n  b|b\nc", "|a", "  bb\nc\n", "to the last line"],
+    ["d2G", "a\nb\nc|c\nd", "a\n|d", "b\ncc\n", "to the line of the count"],
+    ["dgg", "a\nb|b\n  c", "  |c", "a\nbb\n", "to the first line"],
+    ["dG", "|a\nb", "|", "a\nb\n", "the whole text leaves one empty line"],
+    ["d}", "|a\nb\n\nc", "|\nc", "a\nb\n", "a block of lines, from its start"],
+    ["d}", "a|a\nb\n\nc", "|a\n\nc", "a\nb", "a block of lines, from inside a line"],
+    ["d}", "x\na |b\n", "x\na| \n", "b", "an empty last line stays"],
+    ["d{", "\na\nb|c", "|c", "\na\nb", "back to the empty line"],
+    ["d9}", "|a\nb", "|a\nb", "", "nothing when there are not that many blocks"],
+    ["d\x1b[B", "a\n|b\nc\nd", "a\n|d", "b\nc\n", "arrows are motions too"],
+    ["dl", "a|漢👩‍💻", "a|👩‍💻", "漢", "wide and joined characters are one"],
+  ])
+})
+
+describe("c with a motion", () => {
+  operatorTests([
+    [`cwX${esc}`, "one |two three", "one |X three", "two", "cw leaves the blanks after the word"],
+    [`cwX${esc}`, "on|e two", "on|X two", "e", "cw on the last character of a word"],
+    [`c2wX${esc}`, "|one two three", "|X three", "one two", "with a count"],
+    [`cwX${esc}`, "one|   two", "one|Xtwo", "   ", "cw on blanks takes them all"],
+    [`cwX${esc}`, "|", "|X", "", "cw in an empty text"],
+    [`c$XY${esc}`, "a|bc\nd", "aX|Y\nd", "bc", "to the end of the line"],
+    [`cbX${esc}`, "one two| x", "one |X x", "two", "backwards"],
+    [`chX${esc}`, "|abc", "|Xabc", "", "covering nothing still inserts"],
+    [`cjX${esc}`, "a\n|b\nc\nd", "a\n|X\nd", "b\nc\n", "whole lines leave one to type in"],
+    [`cGX${esc}`, "|a\nb", "|X", "a\nb\n", "the whole text"],
+  ])
+
+  test("the deletion and the typed text are one undo step", () => {
+    const vim = editorAt("one two three", at(0, 4))
+    press(vim, `cwXY${esc}`)
+    assert.equal(vim.buffer.text, "one XY three")
+    assert.equal(vim.buffer.undo(), true)
+    assert.equal(vim.buffer.text, "one two three")
+    assert.deepEqual(vim.buffer.cursor, at(0, 4))
+    assert.equal(vim.buffer.undo(), false)
+  })
+
+  test("it goes to insert mode", () => {
+    const vim = editorAt("one two")
+    press(vim, "cw")
+    assert.equal(vim.mode, "insert")
+    assert.deepEqual(vim.buffer.cursor, at(0, 0))
+  })
+
+  test("a motion that is not possible does not insert", () => {
+    const vim = editorAt("one")
+    press(vim, "cj")
+    assert.equal(vim.mode, "normal")
+  })
+})
+
+describe("y with a motion", () => {
+  operatorTests([
+    ["yw", "one |two three", "one |two three", "two ", "the cursor stays"],
+    ["yb", "one two| x", "one |two x", "two", "or goes to the start of the text"],
+    ["y2w", "|a\nb\nc", "|a\nb\nc", "a\nb", "lines covered by a word motion stay text"],
+    ["yj", "a|b\nc", "a|b\nc", "ab\nc\n", "lines downwards"],
+    ["yk", "ab\nc|d", "a|b\ncd", "ab\ncd\n", "lines upwards, keeping the column"],
+    ["ygg", "ab\nc|d", "|ab\ncd", "ab\ncd\n", "to the first line"],
+    ["y$", "a|bc", "a|bc", "bc", "to the end of the line"],
+    ["ywy0", "|one two", "|one two", "one ", "covering nothing keeps the register"],
+  ])
+})
+
+describe("dd, cc and yy", () => {
+  operatorTests([
+    ["dd", "a\nb|b\n  c", "a\n  |c", "bb\n", "the cursor goes after the indent"],
+    ["dd", "a\n|b", "|a", "b\n", "the last line"],
+    ["dd", "  |a", "|", "  a\n", "the only line"],
+    ["3dd", "a\n|b\nc\nd\ne", "a\n|e", "b\nc\nd\n", "as many lines as the count"],
+    ["d3d", "a\n|b\nc\nd\ne", "a\n|e", "b\nc\nd\n", "with the count in the middle"],
+    ["2d2d", "|a\nb\nc\nd\ne", "|e", "a\nb\nc\nd\n", "the counts multiply"],
+    ["9dd", "a\n|b\nc", "|a", "b\nc\n", "as far as there are lines"],
+    ["2dd", "a\n|b", "a\n|b", "", "a count does nothing on the last line"],
+    [`ccX${esc}`, "a\n  b|b\nc", "a\n|X\nc", "  bb\n", "the line stays, empty"],
+    [`2ccX${esc}`, "|a\nb\nc", "|X\nc", "a\nb\n", "with a count, one line stays"],
+    [`cc${esc}`, "a\nb|b", "a\n|", "bb\n", "without typed text"],
+    ["yy", "a\nb|b\nc", "a\nb|b\nc", "bb\n", "the cursor stays"],
+    ["2yy", "a|a\nb\nc", "a|a\nb\nc", "aa\nb\n", "with a count"],
+    ["yydd", "|", "|", "\n", "an empty text"],
+  ])
+})
+
+describe("x", () => {
+  operatorTests([
+    ["x", "a|bc", "a|c", "b", "the character under the cursor"],
+    ["x", "ab|c", "a|b", "c", "the last one moves the cursor back"],
+    ["3x", "a|bcdef", "a|ef", "bcd", "as many as the count"],
+    ["9x", "a|bc\nd", "|a\nd", "bc", "not past the line"],
+    ["x", "a\n|\nb", "a\n|\nb", "", "nothing on an empty line"],
+  ])
+})
+
+describe("operators in visual mode", () => {
+  operatorTests([
+    ["vlld", "a|bcde", "a|e", "bcd", "the character under the cursor is included"],
+    ["vhhd", "abc|de", "a|e", "bcd", "backwards"],
+    ["vjd", "a|bc\ndef\ng", "a|f\ng", "bc\nde", "across lines"],
+    ["v$d", "a|bc\nde", "a|de", "bc\n", "the line break after $"],
+    ["vlx", "a|bcd", "a|d", "bc", "x deletes too"],
+    ["vey", "one |two x", "one |two x", "two", "y puts the cursor at the start"],
+    ["vbby", "one two |x", "|one two x", "one two x", "even when it was selected backwards"],
+    [`vecX${esc}`, "one |two x", "one |X x", "two", "c deletes and inserts"],
+    ["Vd", "a\nb|b\nc", "a\n|c", "bb\n", "one line"],
+    ["Vjd", "a\n|b\nc\n  d", "a\n  |d", "b\nc\n", "lines"],
+    ["Vkd", "a\nb\n|c", "|a", "b\nc\n", "lines upwards, to the end of the text"],
+    ["Vjy", "a|b\ncd\ne", "|ab\ncd\ne", "ab\ncd\n", "y goes to the first line"],
+    ["Vky", "ab\nc|d", "a|b\ncd", "ab\ncd\n", "and keeps the column upwards"],
+    [`VjcX${esc}`, "a\n|b\nc\nd", "a\n|X\nd", "b\nc\n", "c leaves one line to type in"],
+    ["VGd", "|a\nb", "|", "a\nb\n", "the whole text"],
+  ])
+
+  test("undo brings the cursor back to the start of the selection", () => {
+    const vim = editorAt("a\nb\nc", at(0, 0))
+    press(vim, "Vjd")
+    vim.buffer.undo()
+    assert.equal(vim.buffer.text, "a\nb\nc")
+    assert.deepEqual(vim.buffer.cursor, at(0, 0))
+  })
+})
+
+describe("an operator that waits for its motion", () => {
+  test("is shown with its counts", () => {
+    const vim = editorAt("one\ntwo\nthree")
+    const shown = [..."2d3gg"].map((key) => {
+      press(vim, key)
+      return vim.pending
+    })
+    assert.deepEqual(shown, ["2", "2d", "2d3", "2d3g", ""])
+  })
+
+  test("is cancelled by Escape", () => {
+    const vim = editorAt("one two")
+    assert.deepEqual(
+      press(vim, `2d3${esc}w`).map((result) => result.type),
+      ["pending", "pending", "pending", "handled", "handled"],
+    )
+    assert.equal(vim.buffer.text, "one two")
+    assert.deepEqual(vim.buffer.cursor, at(0, 4))
+  })
+
+  test("is cancelled by any other key, which does nothing else", () => {
+    // Given to the keymap, the q of dq would quit the app and Enter would run the statement.
+    for (const keys of ["dq", "di", "dy", "dgt", "d\r", "dp", "dv", "d2x"]) {
+      const vim = editorAt("one two")
+      assert.deepEqual(unhandledText(press(vim, keys)), [], keys)
+      assert.equal(vim.buffer.text, "one two")
+      assert.equal(vim.mode, "normal")
+      assert.equal(vim.pending, "")
+      press(vim, "w")
+      assert.deepEqual(vim.buffer.cursor, at(0, 4))
+    }
+  })
+})

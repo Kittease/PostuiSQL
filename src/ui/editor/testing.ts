@@ -1,7 +1,7 @@
 // Drives an editor in tests with the bytes a terminal sends.
 import { createKeyReader } from "tui"
 import { type Position, TextBuffer } from "./buffer.ts"
-import { Vim, type VimResult } from "./vim.ts"
+import { Vim, type VimOptions, type VimResult } from "./vim.ts"
 
 /** The byte of the Escape key. */
 export const esc = "\x1b"
@@ -12,10 +12,10 @@ export function at(line: number, column: number): Position {
 }
 
 /** An editor in normal mode with the default keys. */
-export function editorAt(text: string, cursor: Position = at(0, 0)): Vim {
+export function editorAt(text: string, cursor: Position = at(0, 0), options?: VimOptions): Vim {
   const buffer = new TextBuffer(text)
   buffer.moveTo(cursor)
-  return new Vim(buffer)
+  return new Vim(buffer, undefined, options)
 }
 
 /** Sends the bytes of some keys, as a terminal does, and returns what became of each. */

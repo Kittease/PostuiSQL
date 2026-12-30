@@ -1,0 +1,102 @@
+// What the vim operators act on, the register that yanks and deletions go to, and the edits that
+// follow vim's rules for whole lines.
+import { ordered, type Position, type Selection, type TextBuffer } from "./buffer.ts"
+import { indentOf, type MotionTarget, type OperatorName } from "./motions.ts"
+
+/** The text an operator acts on. In `line` mode, the break after the last line is left out. */
+export type Covered = Selection & {
+  /** Where the cursor goes before the operator runs, and where undo brings it back. */
+  readonly from: Position
+}
+
+/** The unnamed register: the last text yanked or deleted. Editors that share one share it. */
+export class Register {
+  /** In `line` mode, the lines without the break after the last one. */
+  text = ""
+  /** `line` when whole lines were taken, which are put back as lines. Undefined when empty. */
+  mode: Selection["mode"] | undefined
+
+  /** The text for other programs: whole lines end with a line break. */
+  get plainText(): string {
+    return this.mode === "line" ? `${this.text}\n` : this.text
+  }
+}
+
+/** The lines from `first` to `last`. */
+export function coveredLines(
+  buffer: TextBuffer,
+  first: number,
+  last: number,
+  from: Position,
+): Covered {
+  return {
+    mode: "line",
+    start: { line: first, column: 0 },
+    end: { line: last, column: buffer.lineLength(last) },
+    from,
+  }
+}
+
+/**
+ * What `operator` covers between the cursor and the target of a motion. The rules are vim's
+ * (`:help exclusive-linewise` and `:help d-special`), which turn some motions into whole lines.
+ */
+export function coveredByMotion(
+  buffer: TextBuffer,
+  { to, span }: MotionTarget,
+  operator: OperatorName,
+): Covered {
+  const { start, end } = ordered({ start: buffer.cursor, end: to })
+  if (span === "line") {
+    return coveredLines(buffer, start.line, end.line, start)
+  }
+  const inIndent = start.column <= indentOf(buffer.lines[start.line] ?? "")
+  let last = end
+  if (span === "inclusive") {
+    last = buffer.clamp({ line: end.line, column: end.column + 1 })
+  } else if (end.column === 0 && end.line > start.line) {
+    // The motion stopped at the start of a line: the line break before it is not covered.
+    const line = end.line - 1
+    if (inIndent) {
+      return coveredLines(buffer, start.line, line, start)
+    }
+    last = { line, column: buffer.lineLength(line) }
+  }
+  if (operator === "delete" && last.line > start.line && inIndent) {
+    const rest = buffer.textIn({
+      start: last,
+      end: { line: last.line, column: buffer.lineLength(last.line) },
+    })
+    if (rest.trim() === "") {
+      return coveredLines(buffer, start.line, last.line, start)
+    }
+  }
+  return { mode: "character", start, end: last, from: start }
+}
+
+/** What an operator covers in visual mode, or undefined when nothing is selected. */
+export function coveredBySelection(buffer: TextBuffer): Covered | undefined {
+  const { selection, cursor } = buffer
+  if (selection === undefined) {
+    return undefined
+  }
+  const { mode, start, end } = selection
+  // As in vim, lines selected upwards leave the cursor in its column.
+  const upwards = mode === "line" && cursor.line < end.line
+  const from = upwards ? cursor : start
+  return { mode, start, end, from }
+}
+
+/** Deletes what is covered, with the line break of whole lines. */
+export function deleteCovered(buffer: TextBuffer, { mode, start, end }: Covered): void {
+  if (mode === "character") {
+    buffer.delete({ start, end })
+  } else if (end.line + 1 < buffer.lines.length) {
+    buffer.delete({ start, end: { line: end.line + 1, column: 0 } })
+  } else if (start.line > 0) {
+    const line = start.line - 1
+    buffer.delete({ start: { line, column: buffer.lineLength(line) }, end })
+  } else {
+    buffer.delete({ start, end })
+  }
+}
