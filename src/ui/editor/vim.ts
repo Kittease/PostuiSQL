@@ -1,0 +1,369 @@
+// Modal editing: turns key presses into motions and edits of a text buffer. Its keys are data, in
+// `vimCommands`, so that the help can list them and the configuration can change them.
+import type { Key } from "tui"
+import type { Mode } from "../keymap/keymap.ts"
+import { chordOf, formatKeys, parseKeys } from "../keymap/keys.ts"
+import type { Position, SelectionMode, TextBuffer } from "./buffer.ts"
+import { cellAt } from "./graphemes.ts"
+import {
+  blockBackward,
+  blockForward,
+  bottom,
+  down,
+  indentOf,
+  left,
+  lineEnd,
+  lineStart,
+  lineText,
+  type Motion,
+  type MotionTarget,
+  right,
+  top,
+  up,
+  wordBackward,
+  wordEnd,
+  wordForward,
+} from "./motions.ts"
+
+/** The modes of the editor. In visual mode, `buffer.selection` says if whole lines are selected. */
+export type VimMode = Exclude<Mode, "command">
+
+/** Keys that run a command, written as `parseKeys` reads them, and the modes they work in. */
+export interface VimBinding {
+  keys: string
+  modes: readonly VimMode[]
+}
+
+interface VimCommandBase {
+  /** A stable name that configuration refers to, such as `editor.word-forward`. */
+  id: string
+  /** What it does, in a few words, for the help. */
+  description: string
+  bindings: readonly VimBinding[]
+}
+
+/** Something the editor does when its keys are pressed: moves the cursor, or anything else. */
+export type VimCommand =
+  | (VimCommandBase & { kind: "motion"; motion: Motion })
+  | (VimCommandBase & { kind: "action"; run: (vim: Vim) => void })
+
+/**
+ * What became of a key.
+ * - `handled`: the editor used it.
+ * - `pending`: it is part of a count or a sequence; `Vim.pending` says what was typed.
+ * - `unhandled`: the editor has no use for `keys`, which are all those typed since the last
+ *   command, count included. The panel can give them to the keymap, in order.
+ */
+export type VimResult =
+  { type: "handled" } | { type: "pending" } | { type: "unhandled"; keys: readonly Key[] }
+
+const moving: readonly VimMode[] = ["normal", "visual"]
+const always: readonly VimMode[] = ["normal", "visual", "insert"]
+
+function motion(
+  id: string,
+  description: string,
+  keys: string,
+  move: Motion,
+  namedKey?: string,
+): VimCommand {
+  const bindings: VimBinding[] = [{ keys, modes: moving }]
+  if (namedKey !== undefined) {
+    bindings.push({ keys: namedKey, modes: always })
+  }
+  return { kind: "motion", id: `editor.${id}`, description, bindings, motion: move }
+}
+
+function action(
+  id: string,
+  description: string,
+  keys: string,
+  modes: readonly VimMode[],
+  run: (vim: Vim) => void,
+): VimCommand {
+  return { kind: "action", id: `editor.${id}`, description, bindings: [{ keys, modes }], run }
+}
+
+/** Every command of the editor with its default keys, in the order the help shows them. */
+export const vimCommands: readonly VimCommand[] = [
+  motion("left", "Move left", "h", left, "left"),
+  motion("down", "Move down", "j", down, "down"),
+  motion("up", "Move up", "k", up, "up"),
+  motion("right", "Move right", "l", right, "right"),
+  motion("word-forward", "Go to the next word", "w", wordForward),
+  motion("word-backward", "Go to the previous word", "b", wordBackward),
+  motion("word-end", "Go to the end of the word", "e", wordEnd),
+  motion("line-start", "Go to the start of the line", "0", lineStart, "home"),
+  motion("line-text", "Go to the first character of the line", "^", lineText),
+  motion("line-end", "Go to the end of the line", "$", lineEnd, "end"),
+  motion("top", "Go to the first line, or to a line number", "gg", top),
+  motion("bottom", "Go to the last line, or to a line number", "G", bottom),
+  motion("block-backward", "Go to the previous blank line", "{", blockBackward),
+  motion("block-forward", "Go to the next blank line", "}", blockForward),
+  action("insert", "Insert before the cursor", "i", ["normal"], (vim) => vim.startInsert()),
+  action("append", "Insert after the cursor", "a", ["normal"], (vim) => {
+    const { line, column } = vim.buffer.cursor
+    vim.startInsert({ line, column: column + 1 })
+  }),
+  action("insert-line-start", "Insert at the start of the line", "I", ["normal"], (vim) => {
+    const { line } = vim.buffer.cursor
+    vim.startInsert({ line, column: indentOf(vim.buffer.lines[line] ?? "") })
+  }),
+  action("append-line-end", "Insert at the end of the line", "A", ["normal"], (vim) => {
+    const { line } = vim.buffer.cursor
+    vim.startInsert({ line, column: vim.buffer.lineLength(line) })
+  }),
+  action("open-below", "Insert on a new line below", "o", ["normal"], (vim) => {
+    const { line } = vim.buffer.cursor
+    vim.startInsert()
+    vim.buffer.insert({ line, column: vim.buffer.lineLength(line) }, "\n")
+  }),
+  action("open-above", "Insert on a new line above", "O", ["normal"], (vim) => {
+    const { line } = vim.buffer.cursor
+    vim.startInsert()
+    vim.buffer.insert({ line, column: 0 }, "\n")
+    vim.buffer.moveTo({ line, column: 0 })
+  }),
+  action("visual", "Select characters", "v", moving, (vim) => vim.toggleVisual("character")),
+  action("visual-line", "Select lines", "V", moving, (vim) => vim.toggleVisual("line")),
+  action("leave-visual", "Stop selecting", "escape", ["visual"], (vim) => vim.leaveVisual()),
+  action("leave-insert", "Go back to normal mode", "escape", ["insert"], (vim) =>
+    vim.leaveInsert(),
+  ),
+  action("new-line", "Break the line", "enter", ["insert"], (vim) => vim.insertText("\n")),
+  action("delete-before", "Delete the character before", "backspace", ["insert"], ({ buffer }) => {
+    const { line, column } = buffer.cursor
+    const start =
+      column > 0
+        ? { line, column: column - 1 }
+        : { line: line - 1, column: line > 0 ? buffer.lineLength(line - 1) : 0 }
+    buffer.delete({ start, end: buffer.cursor })
+  }),
+  action("delete-after", "Delete the character after", "delete", ["insert"], ({ buffer }) => {
+    const { line, column } = buffer.cursor
+    const end =
+      column < buffer.lineLength(line)
+        ? { line, column: column + 1 }
+        : { line: line + 1, column: 0 }
+    buffer.delete({ start: buffer.cursor, end })
+  }),
+]
+
+/** Enough for any text, and far from where numbers lose precision. */
+const maxCount = 999_999_999
+
+/** One sequence of keys and what it runs. */
+interface Entry {
+  chords: readonly string[]
+  modes: readonly VimMode[]
+  command: VimCommand
+}
+
+function startsWith(chords: readonly string[], start: readonly string[]): boolean {
+  return start.every((chord, index) => chord === chords[index])
+}
+
+/** What a key types, or undefined for a key that types nothing. */
+function typedText(key: Key): string | undefined {
+  if (key.name !== "char" || key.ctrl || key.alt) {
+    return undefined
+  }
+  const chord = chordOf(key)
+  return chord === "space" ? " " : (chord ?? undefined)
+}
+
+/**
+ * The modes of the editor over one buffer. Give it each key with `handle`.
+ *
+ * In normal mode the cursor stays on a character; in the other modes it may also stand after the
+ * last one of a line. Everything typed between entering insert mode and leaving it is one undo
+ * step, unless a motion key such as an arrow splits it.
+ */
+export class Vim {
+  readonly buffer: TextBuffer
+  #entries: readonly Entry[]
+  #mode: VimMode = "normal"
+  #count: number | undefined
+  #chords: readonly string[] = []
+  #keys: readonly Key[] = []
+  /** The goal of vertical motions, and where the cursor must still be for it to hold. */
+  #goal: { readonly cell: number; readonly line: number; readonly column: number } | undefined
+
+  constructor(buffer: TextBuffer, commands: readonly VimCommand[] = vimCommands) {
+    this.buffer = buffer
+    this.#entries = commands.flatMap((command) =>
+      command.bindings.map(({ keys, modes }) => ({ chords: parseKeys(keys), modes, command })),
+    )
+  }
+
+  /** The current mode, as the keymap names it. */
+  get mode(): VimMode {
+    return this.#mode
+  }
+
+  /** The count and keys typed so far, such as `5g`, or an empty string. */
+  get pending(): string {
+    return `${this.#count ?? ""}${formatKeys(this.#chords)}`
+  }
+
+  /** Takes a key. */
+  handle(key: Key): VimResult {
+    if (this.#mode === "insert" && key.name === "paste") {
+      this.insertText(key.text)
+      return { type: "handled" }
+    }
+    const chord = chordOf(key)
+    if (chord === null) {
+      return { type: "unhandled", keys: [key] }
+    }
+    if (chord === "escape" && this.#keys.length > 0) {
+      this.reset()
+      return { type: "handled" }
+    }
+    if (this.#mode !== "insert" && this.#countDigit(chord)) {
+      this.#keys = [...this.#keys, key]
+      return { type: "pending" }
+    }
+    return this.#handleChord(chord, key)
+  }
+
+  /** Drops the pending count and keys. */
+  reset(): void {
+    this.#count = undefined
+    this.#chords = []
+    this.#keys = []
+  }
+
+  /**
+   * Moves the cursor to the nearest place where the mode lets it be. The vertical motions that
+   * follow keep to its column.
+   */
+  moveTo(position: Position): void {
+    this.#goal = undefined
+    const { line, column } = this.buffer.clamp(position)
+    const last = this.buffer.lineLength(line) - (this.#mode === "normal" ? 1 : 0)
+    this.buffer.moveTo({ line, column: Math.max(0, Math.min(column, last)) })
+  }
+
+  /**
+   * Enters insert mode at `position`, or at the cursor. Undo brings the cursor back to where it
+   * was before.
+   */
+  startInsert(position: Position = this.buffer.cursor): void {
+    this.buffer.clearSelection()
+    this.buffer.beginGroup()
+    this.#mode = "insert"
+    this.moveTo(position)
+  }
+
+  /** Goes back to normal mode. As in vim, the cursor goes to the last character typed. */
+  leaveInsert(): void {
+    if (this.#mode !== "insert") {
+      return
+    }
+    this.#mode = "normal"
+    const { line, column } = this.buffer.cursor
+    this.moveTo({ line, column: column - 1 })
+    this.buffer.endGroup()
+  }
+
+  /** Puts text at the cursor. */
+  insertText(text: string): void {
+    this.buffer.insert(this.buffer.cursor, text)
+  }
+
+  /** Selects from the cursor, or changes what is selected. Leaves visual mode if it is the same. */
+  toggleVisual(selection: SelectionMode): void {
+    if (this.#mode === "visual" && this.buffer.selection?.mode === selection) {
+      this.leaveVisual()
+      return
+    }
+    this.#mode = "visual"
+    this.buffer.select(selection)
+  }
+
+  /** Drops the selection and goes back to normal mode. */
+  leaveVisual(): void {
+    if (this.#mode !== "visual") {
+      return
+    }
+    this.#mode = "normal"
+    this.buffer.clearSelection()
+    this.moveTo(this.buffer.cursor)
+  }
+
+  /** Adds a digit to the count. Returns false for any other key, and for a `0` that is a motion. */
+  #countDigit(chord: string): boolean {
+    if (this.#chords.length > 0 || !/^\d$/.test(chord)) {
+      return false
+    }
+    if (chord === "0" && this.#count === undefined) {
+      return false
+    }
+    this.#count = Math.min(maxCount, (this.#count ?? 0) * 10 + Number(chord))
+    return true
+  }
+
+  #handleChord(chord: string, key: Key): VimResult {
+    const chords = [...this.#chords, chord]
+    const keys = [...this.#keys, key]
+    const candidates = this.#entries.filter(
+      (entry) => entry.modes.includes(this.#mode) && startsWith(entry.chords, chords),
+    )
+    const match = candidates.find((entry) => entry.chords.length === chords.length)
+    if (match !== undefined) {
+      const count = this.#count
+      this.reset()
+      this.#run(match.command, count)
+      return { type: "handled" }
+    }
+    if (candidates.length > 0) {
+      this.#chords = chords
+      this.#keys = keys
+      return { type: "pending" }
+    }
+    this.reset()
+    const text = this.#mode === "insert" ? typedText(key) : undefined
+    if (text !== undefined) {
+      this.insertText(text)
+      return { type: "handled" }
+    }
+    return { type: "unhandled", keys }
+  }
+
+  #run(command: VimCommand, count: number | undefined): void {
+    if (command.kind === "action") {
+      command.run(this)
+      return
+    }
+    const target = command.motion(this.buffer, { count, goal: this.#currentGoal() })
+    if (target === undefined) {
+      return
+    }
+    if (this.#mode !== "insert") {
+      this.#follow(target)
+      return
+    }
+    // As in vim, what is typed after the cursor has moved is another undo step.
+    this.buffer.endGroup()
+    this.#follow(target)
+    this.buffer.beginGroup()
+  }
+
+  #follow({ to, goal }: MotionTarget): void {
+    this.moveTo(to)
+    if (goal !== undefined) {
+      const { line, column } = this.buffer.cursor
+      this.#goal = { cell: goal, line, column }
+    }
+  }
+
+  #currentGoal(): number {
+    const { cursor } = this.buffer
+    const goal = this.#goal
+    if (goal !== undefined && goal.line === cursor.line && goal.column === cursor.column) {
+      return goal.cell
+    }
+    return cellAt(this.buffer.lines[cursor.line] ?? "", cursor.column)
+  }
+}
