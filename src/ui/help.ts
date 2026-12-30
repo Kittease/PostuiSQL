@@ -1,7 +1,7 @@
 // The list of keys, drawn over the panels. It is made from the registered actions and the keys
 // bound to them, so it is right whatever a feature adds or the user remaps.
-import { center, drawBox, paint, type Rect, truncate, widthOf } from "tui"
-import { type Area, put } from "./draw.ts"
+import { center, type Rect, truncate, widthOf } from "tui"
+import { type Area, drawOverlay, put } from "./draw.ts"
 import { panelFocus } from "./focus.ts"
 import {
   type Action,
@@ -132,23 +132,11 @@ export function drawHelp(area: Area, app: App): void {
   const { frame, theme, rect } = area
   const lines = linesOf(helpGroups(app.keymap, panelFocus(app.state, panels)))
   const box = boxOf(rect, lines.length)
-  const surface = { bg: theme.overlay, fg: theme.focus }
-  frame.cursor = null
-  paint(frame, box, surface)
-  const inner = drawBox(frame.cells, box, {
-    border: "rounded",
-    style: frame.styles.style(surface),
-  })
   const outside: Area = { frame, theme, rect: box }
-  put(outside, 2, 0, " Keys ", { bg: theme.overlay, bold: true })
+  const inside = drawOverlay(outside, "Keys")
 
-  const first = clampHelp(app.state.help?.offset ?? 0, lines.length, inner.rows)
-  const shown = lines.slice(first, first + inner.rows)
-  const inside: Area = {
-    frame,
-    theme,
-    rect: { x: inner.x + 1, y: inner.y, columns: inner.columns - 2, rows: inner.rows },
-  }
+  const first = clampHelp(app.state.help?.offset ?? 0, lines.length, inside.rect.rows)
+  const shown = lines.slice(first, first + inside.rect.rows)
   // Measured on every line, so that the descriptions stay in place while scrolling.
   const widest = Math.max(...lines.map((line) => widthOf(line.keys)))
   const keysWidth = Math.min(widest, inside.rect.columns >> 1)

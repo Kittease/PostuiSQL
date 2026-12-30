@@ -1,4 +1,15 @@
-import { type Frame, mergeStyles, type Rect, type StyleInput, text, truncate, wrap } from "tui"
+import {
+  type Color,
+  drawBox,
+  type Frame,
+  mergeStyles,
+  paint,
+  type Rect,
+  type StyleInput,
+  text,
+  truncate,
+  wrap,
+} from "tui"
 import type { Theme } from "./theme.ts"
 
 /** A part of the screen to draw in. What does not fit in `rect` is cut. */
@@ -42,5 +53,32 @@ export function putMessage(area: Area, message: string, style?: StyleInput): voi
   const { theme, rect } = area
   for (const [row, line] of wrap(message, Math.max(1, rect.columns)).entries()) {
     put(area, 0, row, truncate(line, rect.columns), style ?? { fg: theme.muted })
+  }
+}
+
+/**
+ * Draws an empty box over what is behind the area, with a title in its border. Returns the area
+ * inside, one column away from the border.
+ */
+export function drawOverlay(area: Area, title: string, color: Color = area.theme.focus): Area {
+  const { frame, theme, rect } = area
+  const surface = { bg: theme.overlay, fg: color }
+  frame.cursor = null
+  paint(frame, rect, surface)
+  const inner = drawBox(frame.cells, rect, {
+    border: "rounded",
+    style: frame.styles.style(surface),
+  })
+  const shown = truncate(title, Math.max(0, rect.columns - 6))
+  put(area, 2, 0, ` ${shown} `, { bg: theme.overlay, bold: true })
+  return {
+    frame,
+    theme,
+    rect: {
+      x: inner.x + 1,
+      y: inner.y,
+      columns: Math.max(0, inner.columns - 2),
+      rows: inner.rows,
+    },
   }
 }
