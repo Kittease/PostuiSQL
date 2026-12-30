@@ -168,6 +168,14 @@ GROUP BY 1;
 
 Named parameters use `:name`, as in `psql`. They are always sent as bound parameters, never spliced into the text.
 
+In the interface, running statements with parameters first opens a form, once for the whole run, with one field for each name. It comes before the question about what can lose data, and cancelling it runs nothing.
+
+- The `-- @param` lines at the top of the SQL panel count for all its statements. A field starts with the last value used, or else with the default. Declaring a parameter in another way, such as with a new default, forgets its last value. Values are kept until PostuiSQL closes, never on the disk.
+- A value is checked against its declared type before anything is sent; an enum or a boolean is chosen from a list. A type that PostuiSQL does not know is left to the server. The type is only a check: as in the CLI, the server decides the type of a parameter from the statement, so write `:since::date` where it cannot.
+- An empty field is refused, unless the parameter is declared as text or with an empty default (`-- @param note =`). A value is always text: it cannot be NULL.
+- `:params` opens the form again and runs the same statements. When the text has changed, or when the cursor is on another statement with parameters, it is about the statement under the cursor.
+- `$1` is refused, since nothing names it.
+
 The `-- @` lines are read above the first statement. All are optional:
 
 - `-- @title <text>` and `-- @description <text>`.
