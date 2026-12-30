@@ -1,5 +1,12 @@
 import type { Column, Relation } from "../catalog.ts"
-import type { AppliedChange, ApplyFailure, ApplyResult, Change, NewValue } from "../change.ts"
+import {
+  type AppliedChange,
+  type ApplyFailure,
+  type ApplyResult,
+  applyProblemOf,
+  type Change,
+  type NewValue,
+} from "../change.ts"
 import type { Connection, RequestOptions } from "../connection.ts"
 import type { DataSource, RowWindow } from "../datasource.ts"
 import { ConnectionError, PgError, RefusedError } from "../errors.ts"
@@ -42,22 +49,26 @@ export class FakeData extends Gate implements DataService {
    * Checks the original values, `NOT NULL` and the unique keys. Types and foreign keys are not
    * checked: use `failNext` to see how the app reports such an error.
    */
-  async apply(connection: Connection, changes: readonly Change[]): Promise<ApplyResult> {
+  async apply(
+    connection: Connection,
+    changes: readonly Change[],
+    { signal }: RequestOptions = {},
+  ): Promise<ApplyResult> {
     const fake = fakeOf(connection)
     if (fake.target.readOnly) {
       throw new RefusedError("This profile is read-only. Nothing was written.")
     }
     try {
-      await this.pass()
-      const result = await fake.inTurn(undefined, () =>
-        fake.perform(null, undefined, () => this.write(fake.database, changes)),
+      await this.pass(signal)
+      const result = await fake.inTurn(signal, () =>
+        fake.perform(null, signal, () => this.write(fake.database, changes)),
       )
       if (result.ok) {
         this.applied.push([...changes])
       }
       return result
     } catch (error) {
-      if (error instanceof PgError) {
+      if (error instanceof PgError && signal?.aborted !== true) {
         return failure(null, error)
       }
       throw error
@@ -213,11 +224,7 @@ function conflict(changeId: string, message: string, column: string | null): App
 }
 
 function failure(changeId: string | null, error: PgError): ApplyFailure {
-  const problem = error.code.startsWith("23")
-    ? "constraint"
-    : error.code === "42501"
-      ? "permission"
-      : "error"
+  const problem = applyProblemOf(error)
   return { ok: false, changeId, problem, message: error.message, column: error.column, error }
 }
 

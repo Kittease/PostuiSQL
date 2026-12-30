@@ -335,6 +335,16 @@ describe("applying changes", () => {
     await assert.rejects(services.data.apply(connection, [insert]), { problem: "lost" })
   })
 
+  test("rejects as cancelled when the signal is aborted, and writes nothing", async () => {
+    const { services, connection } = await start()
+    services.data.pause()
+    const controller = new AbortController()
+    const applying = services.data.apply(connection, [insert], { signal: controller.signal })
+    controller.abort()
+    await assert.rejects(applying, isCancelled)
+    assert.equal(services.shop.records("orders").length, 64)
+  })
+
   test("refuses on a read-only profile", async () => {
     const { services, connection } = await start(production)
     await assert.rejects(services.data.apply(connection, [insert]), RefusedError)

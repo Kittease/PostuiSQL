@@ -54,9 +54,17 @@ export interface DataService {
   ): Promise<DataSource>
   /**
    * Writes every change in one transaction, or none. A change that fails is reported in the
-   * result. Rejects with a `RefusedError` on a read-only connection.
+   * result. Rejects with a `RefusedError` on a read-only connection, and when a transaction is
+   * already open in the session. Rejects as cancelled when the signal is aborted, and nothing is
+   * then written; once `COMMIT` is sent, aborting has no effect.
+   *
+   * @param options `timeoutMs` limits each statement, not the whole.
    */
-  apply(connection: Connection, changes: readonly Change[]): Promise<ApplyResult>
+  apply(
+    connection: Connection,
+    changes: readonly Change[],
+    options?: RequestOptions,
+  ): Promise<ApplyResult>
 }
 
 /** Something wrong in a file that did not prevent reading the rest. */

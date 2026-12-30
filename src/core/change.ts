@@ -72,6 +72,15 @@ export interface AppliedChange {
  */
 export type ApplyProblem = "conflict" | "constraint" | "permission" | "error"
 
+/** Which problem an error of the server is, when it stops a queue. */
+export function applyProblemOf({ code }: PgError): ApplyProblem {
+  if (code === "42501") {
+    return "permission"
+  }
+  // Class 23 is for constraints, and class 22 for values the type of the column does not take.
+  return code.startsWith("23") || code.startsWith("22") ? "constraint" : "error"
+}
+
 /** Names the change that failed. Nothing was written, for it or for the others. */
 export interface ApplyFailure {
   readonly ok: false
@@ -82,7 +91,7 @@ export interface ApplyFailure {
   readonly message: string
   /** The column at fault, when it is known. */
   readonly column: string | null
-  /** What the server said, or null for a conflict. */
+  /** What the server said. Null when it said nothing, as for a conflict. */
   readonly error: PgError | null
 }
 
