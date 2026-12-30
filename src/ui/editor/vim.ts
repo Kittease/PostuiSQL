@@ -161,76 +161,76 @@ function operator(name: OperatorName, description: string, keys: string): VimCom
 
 /** Every command of the editor with its default keys, in the order the help shows them. */
 export const vimCommands: readonly VimCommand[] = [
-  motion("left", "Move left", "h", left, "left"),
-  motion("down", "Move down", "j", down, "down"),
-  motion("up", "Move up", "k", up, "up"),
-  motion("right", "Move right", "l", right, "right"),
-  motion("word-forward", "Go to the next word", "w", wordForward),
-  motion("word-backward", "Go to the previous word", "b", wordBackward),
-  motion("word-end", "Go to the end of the word", "e", wordEnd),
-  motion("line-start", "Go to the start of the line", "0", lineStart, "home"),
-  motion("line-text", "Go to the first character of the line", "^", lineText),
-  motion("line-end", "Go to the end of the line", "$", lineEnd, "end"),
-  motion("top", "Go to the first line, or to a line number", "gg", top),
-  motion("bottom", "Go to the last line, or to a line number", "G", bottom),
-  motion("block-backward", "Go to the previous blank line", "{", blockBackward),
-  motion("block-forward", "Go to the next blank line", "}", blockForward),
-  find("find", "Go to a character in the line", "f", { backward: false, till: false }),
-  find("find-back", "Go back to a character in the line", "F", { backward: true, till: false }),
-  find("till", "Go just before a character in the line", "t", { backward: false, till: true }),
-  find("till-back", "Go back to just after a character", "T", { backward: true, till: true }),
-  motion("find-repeat", "Find the same character again", ";", repeatFind),
-  motion("find-reverse", "Find the same character the other way", ",", reverseFind),
-  search("search", "Search for text", "/", searchForward, "new"),
-  search("search-next", "Go to the next match", "n", searchForward, "repeat"),
-  search("search-previous", "Go to the previous match", "N", searchBackward, "repeat"),
-  operator("delete", "Delete what a motion covers, or lines when pressed twice", "d"),
-  operator("change", "Replace what a motion covers, or lines when pressed twice", "c"),
-  operator("yank", "Copy what a motion covers, or lines when pressed twice", "y"),
-  operator("format", "Format the lines a motion covers, or lines when pressed twice", "="),
-  action("delete-character", "Delete the character under the cursor", "x", moving, (vim, count) =>
+  motion("left", "move left", "h", left, "left"),
+  motion("down", "move down", "j", down, "down"),
+  motion("up", "move up", "k", up, "up"),
+  motion("right", "move right", "l", right, "right"),
+  motion("word-forward", "go to the next word", "w", wordForward),
+  motion("word-backward", "go to the previous word", "b", wordBackward),
+  motion("word-end", "go to the end of the word", "e", wordEnd),
+  motion("line-start", "go to the start of the line", "0", lineStart, "home"),
+  motion("line-text", "go to the first character of the line", "^", lineText),
+  motion("line-end", "go to the end of the line", "$", lineEnd, "end"),
+  motion("top", "go to the first line, or to a line number", "gg", top),
+  motion("bottom", "go to the last line, or to a line number", "G", bottom),
+  motion("block-backward", "go to the previous blank line", "{", blockBackward),
+  motion("block-forward", "go to the next blank line", "}", blockForward),
+  find("find", "go to a character in the line", "f", { backward: false, till: false }),
+  find("find-back", "go back to a character in the line", "F", { backward: true, till: false }),
+  find("till", "go just before a character in the line", "t", { backward: false, till: true }),
+  find("till-back", "go back to just after a character", "T", { backward: true, till: true }),
+  motion("find-repeat", "find the same character again", ";", repeatFind),
+  motion("find-reverse", "find the same character the other way", ",", reverseFind),
+  search("search", "search for text", "/", searchForward, "new"),
+  search("search-next", "go to the next match", "n", searchForward, "repeat"),
+  search("search-previous", "go to the previous match", "N", searchBackward, "repeat"),
+  operator("delete", "delete what a motion covers (twice: lines)", "d"),
+  operator("change", "replace what a motion covers (twice: lines)", "c"),
+  operator("yank", "copy what a motion covers (twice: lines)", "y"),
+  operator("format", "format the lines of a motion (twice: lines)", "="),
+  action("delete-character", "delete the character under the cursor", "x", moving, (vim, count) =>
     vim.deleteCharacters(count),
   ),
-  action("put-after", "Paste after the cursor", "p", ["normal"], (vim, count) =>
+  action("put-after", "paste after the cursor", "p", ["normal"], (vim, count) =>
     vim.put("after", count),
   ),
-  action("put-before", "Paste before the cursor", "P", ["normal"], (vim, count) =>
+  action("put-before", "paste before the cursor", "P", ["normal"], (vim, count) =>
     vim.put("before", count),
   ),
-  action("undo", "Undo", "u", ["normal"], (vim, count) => vim.undo(count)),
-  action("redo", "Redo", "ctrl+r", ["normal"], (vim, count) => vim.redo(count)),
-  action("insert", "Insert before the cursor", "i", ["normal"], (vim) => vim.startInsert()),
-  action("append", "Insert after the cursor", "a", ["normal"], (vim) => {
+  action("undo", "undo", "u", ["normal"], (vim, count) => vim.undo(count)),
+  action("redo", "redo", "ctrl+r", ["normal"], (vim, count) => vim.redo(count)),
+  action("insert", "insert before the cursor", "i", ["normal"], (vim) => vim.startInsert()),
+  action("append", "insert after the cursor", "a", ["normal"], (vim) => {
     const { line, column } = vim.buffer.cursor
     vim.startInsert({ line, column: column + 1 })
   }),
-  action("insert-line-start", "Insert at the start of the line", "I", ["normal"], (vim) => {
+  action("insert-line-start", "insert at the start of the line", "I", ["normal"], (vim) => {
     const { line } = vim.buffer.cursor
     vim.startInsert({ line, column: indentOf(vim.buffer.lines[line] ?? "") })
   }),
-  action("append-line-end", "Insert at the end of the line", "A", ["normal"], (vim) => {
+  action("append-line-end", "insert at the end of the line", "A", ["normal"], (vim) => {
     const { line } = vim.buffer.cursor
     vim.startInsert({ line, column: vim.buffer.lineLength(line) })
   }),
-  action("open-below", "Insert on a new line below", "o", ["normal"], (vim) => {
+  action("open-below", "insert on a new line below", "o", ["normal"], (vim) => {
     const { line } = vim.buffer.cursor
     vim.startInsert()
     vim.buffer.insert({ line, column: vim.buffer.lineLength(line) }, "\n")
   }),
-  action("open-above", "Insert on a new line above", "O", ["normal"], (vim) => {
+  action("open-above", "insert on a new line above", "O", ["normal"], (vim) => {
     const { line } = vim.buffer.cursor
     vim.startInsert()
     vim.buffer.insert({ line, column: 0 }, "\n")
     vim.buffer.moveTo({ line, column: 0 })
   }),
-  action("visual", "Select characters", "v", moving, (vim) => vim.toggleVisual("character")),
-  action("visual-line", "Select lines", "V", moving, (vim) => vim.toggleVisual("line")),
-  action("leave-visual", "Stop selecting", "escape", ["visual"], (vim) => vim.leaveVisual()),
-  action("leave-insert", "Go back to normal mode", "escape", ["insert"], (vim) =>
+  action("visual", "select characters", "v", moving, (vim) => vim.toggleVisual("character")),
+  action("visual-line", "select lines", "V", moving, (vim) => vim.toggleVisual("line")),
+  action("leave-visual", "stop selecting", "escape", ["visual"], (vim) => vim.leaveVisual()),
+  action("leave-insert", "go back to normal mode", "escape", ["insert"], (vim) =>
     vim.leaveInsert(),
   ),
-  action("new-line", "Break the line", "enter", ["insert"], (vim) => vim.insertText("\n")),
-  action("delete-before", "Delete the character before", "backspace", ["insert"], ({ buffer }) => {
+  action("new-line", "break the line", "enter", ["insert"], (vim) => vim.insertText("\n")),
+  action("delete-before", "delete the character before", "backspace", ["insert"], ({ buffer }) => {
     const { line, column } = buffer.cursor
     const start =
       column > 0
@@ -238,7 +238,7 @@ export const vimCommands: readonly VimCommand[] = [
         : { line: line - 1, column: line > 0 ? buffer.lineLength(line - 1) : 0 }
     buffer.delete({ start, end: buffer.cursor })
   }),
-  action("delete-after", "Delete the character after", "delete", ["insert"], ({ buffer }) => {
+  action("delete-after", "delete the character after", "delete", ["insert"], ({ buffer }) => {
     const { line, column } = buffer.cursor
     const end =
       column < buffer.lineLength(line)
