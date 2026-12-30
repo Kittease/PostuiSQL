@@ -48,7 +48,7 @@ exports[`at 160x50 > the screen has the structure of the prototype 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-local › public.orders
- q quit
+ Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`at 160x50 > zoom fills the work area with the focused panel, and restores 1`] = `
@@ -101,7 +101,7 @@ exports[`at 160x50 > zoom fills the work area with the focused panel, and restor
 │                                                                                                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-local › public.orders
- q quit
+ [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`at 80x24 > the screen has the structure of the prototype 1`] = `
@@ -128,7 +128,7 @@ exports[`at 80x24 > the screen has the structure of the prototype 1`] = `
 │ No queries yet         ││                                                    │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  shop-local › public.orders
- q quit
+ Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`at 80x24 > zoom fills the work area with the focused panel, and restores 1`] = `
@@ -155,7 +155,7 @@ exports[`at 80x24 > zoom fills the work area with the focused panel, and restore
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-local › public.orders
- q quit
+ [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`at the minimum size, every panel is there and the active tab is visible 1`] = `
@@ -174,5 +174,5 @@ exports[`at the minimum size, every panel is there and the active tab is visible
 │ No queries yet         ││                                │
 ╰────────────────────────╯╰────────────────────────────────╯
   NORMAL  shop-local › public.orders
- q quit
+ Tab next panel · + zoom · q quit · ? help
 `;

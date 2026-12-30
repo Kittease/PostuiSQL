@@ -70,6 +70,6 @@ export function drawStatus(area: Area, state: AppState, pending: string): void {
 }
 
 /** Draws the hint line. */
-export function drawHints(area: Area): void {
-  put(area, 0, 0, "q quit", { fg: area.theme.muted })
+export function drawHints(area: Area, hints: string): void {
+  put(area, 0, 0, hints, { fg: area.theme.muted })
 }

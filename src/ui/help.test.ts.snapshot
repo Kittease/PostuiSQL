@@ -48,7 +48,7 @@ exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected
- q quit
+ j k scroll · Esc close
 `;
 
 exports[`at 80x24 > ? opens the help over the panels, and Escape, ? or q closes it 1`] = `
@@ -75,5 +75,5 @@ exports[`at 80x24 > ? opens the help over the panels, and Escape, ? or q closes 
 │ No╰───────────────────────────────────────────────────────── 1-18 of 27 ─╯   │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected
- q quit
+ j k scroll · Esc close
 `;
