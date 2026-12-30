@@ -19,7 +19,7 @@ import {
 const asText = { serializers: [(value: string) => value] }
 
 function sales(type: ChartType, ...y: readonly string[]): ChartData {
-  return chartData(salesFields, salesRows, { type, x: "month", y, series: null })
+  return chartData(salesFields, salesRows, { type, x: "month", y, series: null, decimals: null })
 }
 
 const orders = chartData(statusFields, statusRows, {
@@ -27,6 +27,7 @@ const orders = chartData(statusFields, statusRows, {
   x: "status",
   y: ["orders"],
   series: null,
+  decimals: null,
 })
 
 /** Bars of one series, or of several, named by a letter. */
@@ -313,7 +314,13 @@ describe("shares", () => {
 
 describe("little data", () => {
   const types = ["bar", "stacked-bar", "hbar-stacked"] as const
-  const spec = (type: ChartType) => ({ type, x: "status", y: ["orders"], series: null })
+  const spec = (type: ChartType) => ({
+    type,
+    x: "status",
+    y: ["orders"],
+    series: null,
+    decimals: null,
+  })
 
   for (const type of types) {
     test(`${type} says that there is nothing to draw`, () => {
@@ -402,7 +409,7 @@ test("a chart stays inside its area", () => {
     for (let columns = 1; columns <= 30; columns++) {
       const rect = { x: 3, y: 2, columns, rows: 1 + (columns % 9) }
       const given = type === "hbar-stacked" ? statusRows : rows
-      const spec = { type, x: "status", y: ["orders"], series: null }
+      const spec = { type, x: "status", y: ["orders"], series: null, decimals: null }
       const terminal = createTestApp({
         columns: 40,
         rows: 14,

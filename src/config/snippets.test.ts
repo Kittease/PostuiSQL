@@ -86,7 +86,7 @@ describe("listing", () => {
       title: "Orders",
       description: null,
       params: [{ name: "since", type: "date", defaultValue: null }],
-      chart: { type: "table", x: null, y: [], series: null },
+      chart: { type: "table", x: null, y: [], series: null, decimals: null },
     })
   })
 

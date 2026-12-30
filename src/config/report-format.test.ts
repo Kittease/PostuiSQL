@@ -54,7 +54,7 @@ row = 2
 const block: ReportBlock = {
   title: "New",
   source: { kind: "sql", sql: "SELECT 1 AS n" },
-  chart: { type: "value", x: null, y: ["n"], series: null },
+  chart: { type: "value", x: null, y: ["n"], series: null, decimals: null },
   row: 3,
   width: 1,
 }
@@ -73,21 +73,21 @@ describe("reading", () => {
         {
           title: "Revenue by month",
           source: { kind: "snippet", name: "revenue-by-month" },
-          chart: { type: "bar", x: "month", y: ["revenue"], series: null },
+          chart: { type: "bar", x: "month", y: ["revenue"], series: null, decimals: null },
           row: 1,
           width: 2,
         },
         {
           title: "",
           source: { kind: "sql", sql: "SELECT count(*) AS n\nFROM orders" },
-          chart: { type: "value", x: null, y: ["n"], series: null },
+          chart: { type: "value", x: null, y: ["n"], series: null, decimals: null },
           row: 1,
           width: 1,
         },
         {
           title: "Pending",
           source: { kind: "snippet", name: "sales/pending" },
-          chart: { type: "table", x: null, y: [], series: null },
+          chart: { type: "table", x: null, y: [], series: null, decimals: null },
           row: 2,
           width: 1,
         },
@@ -110,8 +110,20 @@ describe("reading", () => {
       const { blocks } = report(
         `[[blocks]]\nsql = "x"\ntype = "${type}"\nx = "a"\ny = ["b", "c"]\nseries = "d"\n`,
       )
-      assert.deepEqual(blocks[0]?.chart, { type, x: "a", y: ["b", "c"], series: "d" })
+      assert.deepEqual(blocks[0]?.chart, {
+        type,
+        x: "a",
+        y: ["b", "c"],
+        series: "d",
+        decimals: null,
+      })
     }
+  })
+
+  test("decimals go from 0 to 9", () => {
+    const decimals = (written: string) =>
+      report(`[[blocks]]\nsql = "x"\ntype = "table"\n${written}`).blocks[0]?.chart.decimals
+    assert.deepEqual(["", "decimals = 0", "decimals = 9"].map(decimals), [null, 0, 9])
   })
 
   test("refresh takes seconds, minutes and hours", () => {
@@ -231,6 +243,8 @@ describe("other mistakes are reported and ignored", () => {
     [`${block}title = 1`, "blocks[1].title", /Block 1 has a title that is not text/],
     [`${block}row = 0`, "blocks[1].row", /has a row that is not a whole number from 1\. 1 is/],
     [`${block}width = 1.5`, "blocks[1].width", /has a width that is not a whole number from 1/],
+    [`${block}decimals = 10`, "blocks[1].decimals", /has decimals that are not a whole number/],
+    [`${block}decimals = "2"`, "blocks[1].decimals", /from 0 to 9\. It is ignored\.$/],
     [`${block}colour = 1`, "blocks[1].colour", /has colour, which is not known\. The keys of a/],
   ]
   for (const [text, key, message] of cases) {
@@ -368,10 +382,11 @@ width = 1
       ...original,
       blocks: [{ ...first, ...change }],
     })
-    const chart = { type: "bar", x: null, y: ["a"], series: null } as const
+    const chart = { type: "bar", x: null, y: ["a"], series: null, decimals: null } as const
     const cases: [Report, RegExp][] = [
       [withBlock({ width: 0 }), /cannot be saved\. Block 1 \(Revenue by month\) has a width/],
       [withBlock({ row: 1.5 }), /has a row that/],
+      [withBlock({ chart: { ...first.chart, decimals: 10 } }), /has decimals that/],
       [withBlock({ chart }), /needs x to draw a bar/],
       [withBlock({ source: { kind: "snippet", name: "../a" } }), /not the path of a snippet/],
       [withBlock({ source: { kind: "sql", sql: "" } }), /not a statement/],
@@ -418,6 +433,7 @@ width = 1
         x: "m",
         y: pick([["a"], ["a", "b, c"]], ["a"]),
         series: pick([null, "s"], null),
+        decimals: pick([null, 0, 2], null),
       },
       row: 1 + random(3),
       width: 1 + random(3),

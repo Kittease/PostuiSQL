@@ -5,7 +5,7 @@ import { chartData, foldSeries, parseNumber } from "./data.ts"
 import { fieldsOf } from "./testing.ts"
 
 function spec(options: Partial<ChartSpec>): ChartSpec {
-  return { type: "bar", x: null, y: [], series: null, ...options }
+  return { type: "bar", x: null, y: [], series: null, decimals: null, ...options }
 }
 
 const fields = fieldsOf("day", "region", "sales", "cost")
@@ -39,7 +39,11 @@ describe("the rows of a result", () => {
   })
 
   test("are grouped by x when a column splits them into series", () => {
-    const data = chartData(fields, rows, spec({ x: "day", y: ["sales"], series: "region" }))
+    const data = chartData(
+      fields,
+      rows,
+      spec({ x: "day", y: ["sales"], series: "region", decimals: null }),
+    )
     assert.deepEqual(data.categories, ["Mon", "Tue"])
     assert.deepEqual(data.series, [
       { name: "north", values: [10, null] },
@@ -48,7 +52,11 @@ describe("the rows of a result", () => {
   })
 
   test("name the column too when several are split", () => {
-    const data = chartData(fields, rows, spec({ x: "day", y: ["sales", "cost"], series: "region" }))
+    const data = chartData(
+      fields,
+      rows,
+      spec({ x: "day", y: ["sales", "cost"], series: "region", decimals: null }),
+    )
     assert.deepEqual(
       data.series.map(({ name }) => name),
       ["north sales", "north cost", "south sales", "south cost"],
@@ -69,7 +77,7 @@ describe("the rows of a result", () => {
     const data = chartData(
       fields,
       [[null, null, "1", null]],
-      spec({ x: "day", y: ["sales"], series: "region" }),
+      spec({ x: "day", y: ["sales"], series: "region", decimals: null }),
     )
     assert.deepEqual([data.categories, data.series[0]?.name], [["NULL"], "NULL"])
   })
@@ -80,7 +88,10 @@ test("what cannot be drawn is explained", () => {
     chartData(fields, given, spec(options)).problem ?? ""
   assert.match(problem(rows, { x: "month", y: ["sales"] }), /no column named month\./)
   assert.match(problem(rows, { x: "day", y: ["total"] }), /no column named total\./)
-  assert.match(problem(rows, { x: "day", y: ["sales"], series: "shop" }), /named shop\./)
+  assert.match(
+    problem(rows, { x: "day", y: ["sales"], series: "shop", decimals: null }),
+    /named shop\./,
+  )
   assert.match(problem(rows, { x: "day" }), /no y column/)
   assert.match(problem([], { x: "day", y: ["sales"] }), /returned no rows/)
   assert.match(problem(rows, { x: "day", y: ["region"] }), /region does not hold numbers/)

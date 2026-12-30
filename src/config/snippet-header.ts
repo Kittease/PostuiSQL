@@ -359,16 +359,26 @@ function parseChart(content: string, report: (message: string) => void): ChartSp
       return null
     }
     const setting = match[1] ?? ""
-    if (setting !== "x" && setting !== "y" && setting !== "series") {
-      report(`${setting} is not a chart setting. Use x, y and series, ${chartExample}`)
+    if (setting !== "x" && setting !== "y" && setting !== "series" && setting !== "decimals") {
+      report(`${setting} is not a chart setting. Use x, y, series and decimals, ${chartExample}`)
       return null
     }
     if (settings.has(setting)) {
       report(`The @chart line has ${setting} twice. Write several y columns as y=a,b.`)
       return null
     }
-    const columns: string[] = []
     rest = rest.slice(match[0].length)
+    if (setting === "decimals") {
+      const written = /^\S*/.exec(rest)?.[0] ?? ""
+      if (!/^\d$/.test(written)) {
+        report("The @chart line needs a whole number from 0 to 9 for decimals, such as decimals=2.")
+        return null
+      }
+      settings.set(setting, [written])
+      rest = rest.slice(written.length).trimStart()
+      continue
+    }
+    const columns: string[] = []
     while (true) {
       const quoted = quotedColumn.exec(rest)
       const found = quoted ?? bareColumn.exec(rest)
@@ -398,11 +408,13 @@ function parseChart(content: string, report: (message: string) => void): ChartSp
     settings.set(setting, columns)
   }
 
+  const decimals = settings.get("decimals")?.[0]
   const chart: ChartSpec = {
     type,
     x: settings.get("x")?.[0] ?? null,
     y: settings.get("y") ?? [],
     series: settings.get("series")?.[0] ?? null,
+    decimals: decimals === undefined ? null : Number(decimals),
   }
   const missing = missingSetting(chart)
   if (missing !== null) {
@@ -415,6 +427,11 @@ function parseChart(content: string, report: (message: string) => void): ChartSp
 /** Returns the first setting that a chart needs and does not have, or null. */
 export function missingSetting({ type, x, y }: ChartSpec): "x" | "y" | null {
   return chartNeeds[type].find((setting) => (setting === "x" ? x === null : y.length === 0)) ?? null
+}
+
+/** Whether numbers can be written with that many decimals. */
+export function isDecimals(count: number): boolean {
+  return Number.isInteger(count) && count >= 0 && count <= 9
 }
 
 function formatChart(chart: ChartSpec): string {
@@ -433,6 +450,12 @@ function formatChart(chart: ChartSpec): string {
   }
   if (chart.series !== null) {
     parts.push(`series=${formatColumn(chart.series)}`)
+  }
+  if (chart.decimals !== null) {
+    if (!isDecimals(chart.decimals)) {
+      throw new Error("The chart cannot be saved. Its decimals must be a whole number from 0 to 9.")
+    }
+    parts.push(`decimals=${chart.decimals}`)
   }
   return parts.join(" ")
 }

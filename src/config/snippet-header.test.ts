@@ -22,10 +22,10 @@ const exampleMetadata: SnippetMetadata = {
   title: "Revenue by month",
   description: "Paid and shipped orders",
   params: [{ name: "since", type: "date", defaultValue: "2026-01-01" }],
-  chart: { type: "bar", x: "month", y: ["revenue"], series: null },
+  chart: { type: "bar", x: "month", y: ["revenue"], series: null, decimals: null },
 }
 const empty: SnippetMetadata = { title: null, description: null, params: [], chart: null }
-const table: ChartSpec = { type: "table", x: null, y: [], series: null }
+const table: ChartSpec = { type: "table", x: null, y: [], series: null, decimals: null }
 
 const metadataOf = (text: string) => parseSnippetHeader(text).metadata
 const patch = (text: string, changes: Partial<SnippetMetadata>) =>
@@ -66,18 +66,22 @@ describe("reading", () => {
   const charts: [string, ChartSpec][] = [
     [
       "line x=day y=orders,refunds series=region",
-      { type: "line", x: "day", y: ["orders", "refunds"], series: "region" },
+      { type: "line", x: "day", y: ["orders", "refunds"], series: "region", decimals: null },
     ],
     [
       'bar  y = "Total, net" , "a ""b""" x = ?column?',
-      { type: "bar", x: "?column?", y: ["Total, net", 'a "b"'], series: null },
+      { type: "bar", x: "?column?", y: ["Total, net", 'a "b"'], series: null, decimals: null },
     ],
-    ["value y=total", { type: "value", x: null, y: ["total"], series: null }],
+    ["value y=total", { type: "value", x: null, y: ["total"], series: null, decimals: null }],
     [
       "hbar-stacked y=paid,due",
-      { type: "hbar-stacked", x: null, y: ["paid", "due"], series: null },
+      { type: "hbar-stacked", x: null, y: ["paid", "due"], series: null, decimals: null },
     ],
-    ["table", { type: "table", x: null, y: [], series: null }],
+    ["table", { type: "table", x: null, y: [], series: null, decimals: null }],
+    [
+      "value decimals = 2  y=total",
+      { type: "value", x: null, y: ["total"], series: null, decimals: 2 },
+    ],
   ]
   for (const [content, expected] of charts) {
     test(`@chart ${content}`, () => {
@@ -127,6 +131,11 @@ describe("wrong lines", () => {
     ["@chart bar month revenue", /not clear at month revenue/],
     ["@chart bar x=a y=b color=red", /color is not a chart setting/],
     ["@chart bar x=a y=b y=c", /has y twice/],
+    ["@chart table decimals=1 decimals=2", /has decimals twice/],
+    ["@chart table decimals=", /whole number from 0 to 9 for decimals/],
+    ["@chart table decimals=two", /whole number from 0 to 9 for decimals/],
+    ["@chart table decimals=10", /whole number from 0 to 9 for decimals/],
+    ["@chart table decimals=-1", /whole number from 0 to 9 for decimals/],
     ["@chart bar x=a,b y=c", /only one column for x/],
     ["@chart bar x= y=", /not clear at =/],
     ['@chart bar x="a y=b', /needs a column name after x=/],
@@ -175,7 +184,9 @@ describe("writing", () => {
     const body = "\r\n\t-- why?\nselect  *\r\n  from t -- @chart bar x=a y=b\n;;  \n\n-- @title end"
     const text = `${top}  -- @chart  bar  x=a  y=b\r\n${body}`
     assert.equal(
-      patch(text, { chart: { type: "line", x: "day", y: ["n", "Total net"], series: "s" } }),
+      patch(text, {
+        chart: { type: "line", x: "day", y: ["n", "Total net"], series: "s", decimals: null },
+      }),
       `${top}  -- @chart line x=day y=n,"Total net" series=s\r\n${body}`,
     )
     assert.equal(patch(text, { chart: null }), `${top}${body}`)
@@ -230,7 +241,7 @@ SELECT :a, :b, :c`
     const text = "-- @chart pie\n-- @chart value y=n\n-- @chart table\n-- @titel x\nSELECT 1"
     assert.equal(patch(text, { chart: null }), "-- @titel x\nSELECT 1")
     assert.equal(
-      patch(text, { chart: { type: "value", x: null, y: ["m"], series: null } }),
+      patch(text, { chart: { type: "value", x: null, y: ["m"], series: null, decimals: null } }),
       "-- @chart value y=m\n-- @titel x\nSELECT 1",
     )
   })
@@ -329,7 +340,13 @@ test("any file is kept by an unchanged header, and any header is read back", () 
       chart:
         below(2) === 0
           ? before.chart
-          : { type, x: pick(columns), y: [pick(columns), pick(columns)], series: text(columns) },
+          : {
+              type,
+              x: pick(columns),
+              y: [pick(columns), pick(columns)],
+              series: text(columns),
+              decimals: pick([null, 0, 9]),
+            },
     }
     const patched = patchSnippetHeader(source, next)
     assert.deepEqual(metadataOf(patched), next, JSON.stringify({ source, next, patched }))

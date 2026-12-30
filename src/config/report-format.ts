@@ -14,7 +14,7 @@ import type {
   ScopedRef,
 } from "../core/index.ts"
 import { isInside } from "./scoped-files.ts"
-import { chartTypes, missingSetting } from "./snippet-header.ts"
+import { chartTypes, isDecimals, missingSetting } from "./snippet-header.ts"
 import { formatInline, formatKey, isTable } from "./toml/format.ts"
 import { parseToml, type TomlTable, type TomlValue } from "./toml/parse.ts"
 import { patchToml } from "./toml/patch.ts"
@@ -42,7 +42,7 @@ interface FileReport {
 }
 
 const reportKeys = ["title", "refresh", "params", "blocks"]
-const blockKeys = ["title", "query", "sql", "type", "x", "y", "series", "row", "width"]
+const blockKeys = ["title", "query", "sql", "type", "x", "y", "series", "decimals", "row", "width"]
 const ignored = "It is ignored."
 const leftOut = "The block is left out."
 
@@ -255,7 +255,13 @@ function readBlock(written: TomlValue, index: number, mistakes: Mistake[]): Repo
 
   const leaveOut = (key: string | null, message: string) => report(key, message, leftOut)
   const source = readSource(table, leaveOut)
-  const chart = readChart(table, leaveOut)
+  let decimals: number | null = null
+  if (typeof table.decimals === "number" && isDecimals(table.decimals)) {
+    decimals = table.decimals
+  } else if (table.decimals !== undefined) {
+    report("decimals", "has decimals that are not a whole number from 0 to 9.", ignored)
+  }
+  const chart = readChart(table, decimals, leaveOut)
   return source === null || chart === null ? null : { title, source, chart, row, width }
 }
 
@@ -294,6 +300,7 @@ function readSource(
 
 function readChart(
   table: TomlTable,
+  decimals: number | null,
   leaveOut: (key: string | null, message: string) => void,
 ): ChartSpec | null {
   const types = `Use one of ${chartTypes.join(", ")}.`
@@ -336,7 +343,7 @@ function readChart(
     return null
   }
 
-  const chart: ChartSpec = { type, x, y, series }
+  const chart: ChartSpec = { type, x, y, series, decimals }
   const missing = missingSetting(chart)
   if (missing !== null) {
     const example = missing === "x" ? 'x = "month"' : 'y = ["revenue"]'
@@ -409,6 +416,9 @@ function formatBlock({ title, source, chart, row, width }: ReportBlock): TomlTab
   }
   if (chart.series !== null) {
     table.series = chart.series
+  }
+  if (chart.decimals !== null) {
+    table.decimals = chart.decimals
   }
   table.row = row
   table.width = width

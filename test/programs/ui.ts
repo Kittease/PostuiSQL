@@ -150,7 +150,13 @@ for (const [type, y] of [
   ["stacked-bar", ["revenue", "cost", "balance"]],
   ["hbar-stacked", ["cost"]],
 ] as const) {
-  const data = chartData(salesFields, salesRows, { type, x: "month", y, series: null })
+  const data = chartData(salesFields, salesRows, {
+    type,
+    x: "month",
+    y,
+    series: null,
+    decimals: null,
+  })
   for (const [columns, rows] of [
     [80, 24],
     [20, 5],

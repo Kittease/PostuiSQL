@@ -146,7 +146,7 @@ The `-- @` lines are read above the first statement. All are optional:
 
 - `-- @title <text>` and `-- @description <text>`.
 - `-- @param <name> [type] [= default]`, one line for each parameter. The default is plain text, without quotes.
-- `-- @chart <type> x=<column> y=<column>[,<column>] [series=<column>]`, with the types of reports. `value` and `hbar-stacked` can do without `x`, and `table` needs no column. A column name with spaces, commas, quotes or equals signs goes between double quotes, doubled inside: `y="Total, net"`.
+- `-- @chart <type> x=<column> y=<column>[,<column>] [series=<column>] [decimals=<0 to 9>]`, with the types of reports. `value` and `hbar-stacked` can do without `x`, and `table` needs no column. A column name with spaces, commas, quotes or equals signs goes between double quotes, doubled inside: `y="Total, net"`.
 
 A wrong line is reported with its number and ignored; the snippet can still be used. Changing the metadata rewrites only the lines concerned. A snippet is named by its path below `queries/` without `.sql` (`sales/revenue`). Hidden files, and folders without snippets, are not shown.
 
@@ -173,7 +173,7 @@ A report is named by its file without `.toml`. Files in sub-folders of `reports/
 - `title` is optional: a report without one is called by its name.
 - `refresh` goes from `"1s"` to `"24h"`, in seconds, minutes or hours.
 - `[params]` holds text, numbers or booleans. Put a number between quotes to keep it exactly as written.
-- A block has either `query`, the path of a snippet from `.postuisql` (looked up in both scopes, the repository first), or `sql`. It needs a `type`, and the same columns as a `-- @chart` line of that type. `series` is optional, and `y` can be a single name.
+- A block has either `query`, the path of a snippet from `.postuisql` (looked up in both scopes, the repository first), or `sql`. It needs a `type`, and the same columns as a `-- @chart` line of that type. `series` and `decimals` are optional, and `y` can be a single name.
 - Blocks with the same `row` stand side by side in the order of the file, and share its width in proportion to their `width`. Both are whole numbers and are 1 when missing. A row number that no block has takes no space.
 
 A block whose source, type or columns are wrong is reported and left out. Any other mistake is reported and ignored. A block whose snippet does not exist is reported and stays in its place. Saving a report rewrites only what changed: comments, unknown keys and blocks with a mistake stay in the file.

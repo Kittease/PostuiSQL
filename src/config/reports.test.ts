@@ -38,7 +38,7 @@ function block(title: string, row: number, width: number): ReportBlock {
   return {
     title,
     source: { kind: "sql", sql: "SELECT 1" },
-    chart: { type: "table", x: null, y: [], series: null },
+    chart: { type: "table", x: null, y: [], series: null, decimals: null },
     row,
     width,
   }

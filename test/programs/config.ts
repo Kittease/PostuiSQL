@@ -124,7 +124,7 @@ const changed = patchSnippetHeader(snippet, {
     { name: "n", type: "int", defaultValue: "" },
     { name: "until", type: null, defaultValue: "x" },
   ],
-  chart: { type: "line", x: "d", y: ["Total net"], series: null },
+  chart: { type: "line", x: "d", y: ["Total net"], series: null, decimals: null },
 })
 console.log(JSON.stringify(changed))
 try {
@@ -229,7 +229,7 @@ if (sales !== undefined) {
   const added: ReportBlock = {
     title: "Été",
     source: { kind: "sql", sql: 'SELECT "é"\nFROM t' },
-    chart: { type: "line", x: "d", y: ["a", "b"], series: "s" },
+    chart: { type: "line", x: "d", y: ["a", "b"], series: "s", decimals: null },
     row: 1,
     width: 1,
   }

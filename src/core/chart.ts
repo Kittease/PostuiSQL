@@ -10,4 +10,6 @@ export interface ChartSpec {
   readonly y: readonly string[]
   /** The column whose values split the numbers into series. */
   readonly series: string | null
+  /** How many decimals numbers are written with, from 0 to 9, or null for what they need. */
+  readonly decimals: number | null
 }
