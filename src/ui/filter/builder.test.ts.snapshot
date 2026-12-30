@@ -1,0 +1,319 @@
+exports[`three conditions are added, applied and shown again, at 160x50 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││   ◻ id pk  customer_id fk  status      total  currency  items                    shipped_at              created_at        │
+│   t products                 8 ││   ◻  1064            19 →  paid       348.54  EUR       {"qty":4,"sku":"DK-15"}  NULL                    2026-12-28 17…+00 │
+│   v v_monthly_revenue          ││   ◻  1063            13 →  refunded   354.86  USD       {"qty":1,"sku":"CB-07"}  2026-12-30 09:35:00+00  2026-12-28 21…+00 │
+│ ▾ audit                        ││   ◻  1062            17 →  refunded   310.49  USD       {"qty":3,"sku":"CB-07"}  2026-12-29 09:58:00+00  2026-12-27 05…+00 │
+│   t events               48.0M ││   ◻  1061            20 →  cancelled  484.51  EUR       {"qty":1,"sku":"KB-01"}  NULL                    2026-12-27 03…+00 │
+│                                ││   ◻  1060             3 →  refunded   346.25  EUR       {"qty":3,"sku":"ST-03"}  2026-12-28 09:51:00+00  2026-12-26 20…+00 │
+│                                ││   ◻  1059            11 →  cancelled  396.07  USD       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-26 18…+00 │
+│                                ││   ◻  1058             4 →  paid       400.91  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-25 03…+00 │
+│                                ││   ◻  1057            10 →  paid       228.27  USD       {"qty":4,"sku":"KB-01"}  NULL                    2026-12-25 19…+00 │
+│                                ││   ◻  1056             9 →  paid       365.85  EUR       {"qty":4,"sku":"MS-12"}  NULL                    2026-12-25 10…+00 │
+│                                ││   ◻  1055             8 →  refunded   177.76  EUR       {"qty":2,"sku":"DK-15"}  2026-12-26 09:11:00+00  2026-12-24 01…+00 │
+│                                ││   ◻  1054            22 →  paid        39.63  EUR       {"qty":3,"sku":"KB-01"}  NULL                    2026-12-24 18…+00 │
+│                                ││   ◻  1053            17 →  paid        49.27  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-23 06…+00 │
+│                                ││   ◻  1052     ╭─ Filter builder ─────────────────────────────────────────╮-03"}  NULL                    2026-12-23 04…+00 │
+│                                ││   ◻  1051     │ No condition: every row is shown. Press a to add one.    │-07"}  NULL                    2026-12-22 01…+00 │
+│                                ││   ◻  1050     ╰──────────────────────────────────────────────────────────╯-40"}  2026-12-24 09:57:00+00  2026-12-22 06…+00 │
+╰────────────────────────────────╯│   ◻  1049            18 →  refunded   438.11  EUR       {"qty":2,"sku":"DK-15"}  2026-12-24 09:04:00+00  2026-12-22 13…+00 │
+╭─ 3 Changes ────────────────────╮│   ◻  1048            13 →  refunded   150.84  USD       {"qty":1,"sku":"KB-01"}  2026-12-23 09:22:00+00  2026-12-21 03…+00 │
+│ Nothing queued                 ││   ◻  1047            20 →  refunded   208.34  EUR       {"qty":2,"sku":"DK-15"}  2026-12-23 09:26:00+00  2026-12-21 08…+00 │
+│                                ││   ◻  1046            12 →  shipped    147.81  EUR       {"qty":4,"sku":"CB-07"}  2026-12-22 09:12:00+00  2026-12-20 03…+00 │
+│                                ││   ◻  1045             7 →  cancelled  207.84  EUR       {"qty":1,"sku":"ST-03"}  NULL                    2026-12-20 13…+00 │
+│                                ││   ◻  1044             4 →  shipped    359.35  EUR       {"qty":3,"sku":"WC-09"}  2026-12-21 09:20:00+00  2026-12-19 07…+00 │
+│                                ││   ◻  1043            10 →  pending    192.14  EUR       {"qty":3,"sku":"DK-15"}  NULL                    2026-12-19 04…+00 │
+│                                ││   ◻  1042             4 →  paid        44.11  EUR       {"qty":4,"sku":"MS-12"}  NULL                    2026-12-18 14…+00 │
+│                                ││   ◻  1041             2 →  shipped    286.95  EUR       {"qty":2,"sku":"DK-15"}  2026-12-20 09:07:00+00  2026-12-18 15…+00 │
+│                                ││   ◻  1040             6 →  shipped    464.68  EUR       {"qty":2,"sku":"HD-40"}  2026-12-20 09:47:00+00  2026-12-18 23…+00 │
+╰────────────────────────────────╯│   ◻  1039             9 →  refunded    53.16  USD       {"qty":3,"sku":"WC-09"}  2026-12-19 09:39:00+00  2026-12-17 18…+00 │
+╭─ 4 Queries & reports ──────────╮│   ◻  1038             4 →  shipped    222.23  EUR       {"qty":4,"sku":"MS-12"}  2026-12-19 09:51:00+00  2026-12-17 21…+00 │
+│ No queries yet                 ││   ◻  1037            15 →  paid        69.24  USD       {"qty":1,"sku":"DK-15"}  NULL                    2026-12-16 23…+00 │
+│                                ││   ◻  1036            10 →  cancelled  136.43  USD       {"qty":4,"sku":"HD-40"}  NULL                    2026-12-16 17…+00 │
+│                                ││   ◻  1035            14 →  shipped    184.08  USD       {"qty":1,"sku":"DK-15"}  2026-12-17 09:33:00+00  2026-12-15 04…+00 │
+│                                ││   ◻  1034            19 →  cancelled  140.67  EUR       {"qty":3,"sku":"MS-12"}  NULL                    2026-12-15 17…+00 │
+│                                ││   ◻  1033             5 →  pending    313.62  EUR       {"qty":4,"sku":"WC-09"}  NULL                    2026-12-15 16…+00 │
+│                                ││   ◻  1032            21 →  paid       443.36  EUR       {"qty":2,"sku":"ST-03"}  NULL                    2026-12-14 02…+00 │
+│                                ││   ◻  1031             9 →  refunded   237.42  EUR       {"qty":2,"sku":"CB-07"}  2026-12-16 09:45:00+00  2026-12-14 19…+00 │
+│                                ││   ◻  1030             9 →  paid       211.89  EUR       {"qty":4,"sku":"ST-03"}  NULL                    2026-12-13 20…+00 │
+│                                ││   ◻  1029            15 →  paid       208.86  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-13 12…+00 │
+│                                ││   ◻  1028            17 →  pending    447.47  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-12 23…+00 │
+╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ a add · Enter apply · Esc cancel
+`;
+
+exports[`three conditions are added, applied and shown again, at 160x50 2`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││   ◻ id pk  customer_id fk  status      total  currency  items                    shipped_at              created_at        │
+│   t products                 8 ││   ◻  1064            19 →  paid       348.54  EUR       {"qty":4,"sku":"DK-15"}  NULL                    2026-12-28 17…+00 │
+│   v v_monthly_revenue          ││   ◻  1063            13 →  refunded   354.86  USD       {"qty":1,"sku":"CB-07"}  2026-12-30 09:35:00+00  2026-12-28 21…+00 │
+│ ▾ audit                        ││   ◻  1062            17 →  refunded   310.49  USD       {"qty":3,"sku":"CB-07"}  2026-12-29 09:58:00+00  2026-12-27 05…+00 │
+│   t events               48.0M ││   ◻  1061            20 →  cancelled  484.51  EUR       {"qty":1,"sku":"KB-01"}  NULL                    2026-12-27 03…+00 │
+│                                ││   ◻  1060             3 →  refunded   346.25  EUR       {"qty":3,"sku":"ST-03"}  2026-12-28 09:51:00+00  2026-12-26 20…+00 │
+│                                ││   ◻  1059            11 →  cancelled  396.07  USD       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-26 18…+00 │
+│                                ││   ◻  1058             4 →  paid       400.91  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-25 03…+00 │
+│                                ││   ◻  1057            10 →  paid       228.27  USD       {"qty":4,"sku":"KB-01"}  NULL                    2026-12-25 19…+00 │
+│                                ││   ◻  1056             9 →  paid       365.85  EUR       {"qty":4,"sku":"MS-12"}  NULL                    2026-12-25 10…+00 │
+│                                ││   ◻  1055             8 ╭─ Column to filter ───────────────────╮,"sku":"DK-15"}  2026-12-26 09:11:00+00  2026-12-24 01…+00 │
+│                                ││   ◻  1054            22 │ › id  bigint                         │,"sku":"KB-01"}  NULL                    2026-12-24 18…+00 │
+│                                ││   ◻  1053            17 │   customer_id  bigint                │,"sku":"MS-12"}  NULL                    2026-12-23 06…+00 │
+│                                ││   ◻  1052     ╭─ Filter │   status  order_status               │─────────╮-03"}  NULL                    2026-12-23 04…+00 │
+│                                ││   ◻  1051     │ No condi│   total  numeric                     │ one.    │-07"}  NULL                    2026-12-22 01…+00 │
+│                                ││   ◻  1050     ╰─────────│   currency  char                     │─────────╯-40"}  2026-12-24 09:57:00+00  2026-12-22 06…+00 │
+╰────────────────────────────────╯│   ◻  1049            18 │   items  jsonb                       │,"sku":"DK-15"}  2026-12-24 09:04:00+00  2026-12-22 13…+00 │
+╭─ 3 Changes ────────────────────╮│   ◻  1048            13 │   shipped_at  timestamptz            │,"sku":"KB-01"}  2026-12-23 09:22:00+00  2026-12-21 03…+00 │
+│ Nothing queued                 ││   ◻  1047            20 │   created_at  timestamptz            │,"sku":"DK-15"}  2026-12-23 09:26:00+00  2026-12-21 08…+00 │
+│                                ││   ◻  1046            12 ╰──────────────────────────────────────╯,"sku":"CB-07"}  2026-12-22 09:12:00+00  2026-12-20 03…+00 │
+│                                ││   ◻  1045             7 →  cancelled  207.84  EUR       {"qty":1,"sku":"ST-03"}  NULL                    2026-12-20 13…+00 │
+│                                ││   ◻  1044             4 →  shipped    359.35  EUR       {"qty":3,"sku":"WC-09"}  2026-12-21 09:20:00+00  2026-12-19 07…+00 │
+│                                ││   ◻  1043            10 →  pending    192.14  EUR       {"qty":3,"sku":"DK-15"}  NULL                    2026-12-19 04…+00 │
+│                                ││   ◻  1042             4 →  paid        44.11  EUR       {"qty":4,"sku":"MS-12"}  NULL                    2026-12-18 14…+00 │
+│                                ││   ◻  1041             2 →  shipped    286.95  EUR       {"qty":2,"sku":"DK-15"}  2026-12-20 09:07:00+00  2026-12-18 15…+00 │
+│                                ││   ◻  1040             6 →  shipped    464.68  EUR       {"qty":2,"sku":"HD-40"}  2026-12-20 09:47:00+00  2026-12-18 23…+00 │
+╰────────────────────────────────╯│   ◻  1039             9 →  refunded    53.16  USD       {"qty":3,"sku":"WC-09"}  2026-12-19 09:39:00+00  2026-12-17 18…+00 │
+╭─ 4 Queries & reports ──────────╮│   ◻  1038             4 →  shipped    222.23  EUR       {"qty":4,"sku":"MS-12"}  2026-12-19 09:51:00+00  2026-12-17 21…+00 │
+│ No queries yet                 ││   ◻  1037            15 →  paid        69.24  USD       {"qty":1,"sku":"DK-15"}  NULL                    2026-12-16 23…+00 │
+│                                ││   ◻  1036            10 →  cancelled  136.43  USD       {"qty":4,"sku":"HD-40"}  NULL                    2026-12-16 17…+00 │
+│                                ││   ◻  1035            14 →  shipped    184.08  USD       {"qty":1,"sku":"DK-15"}  2026-12-17 09:33:00+00  2026-12-15 04…+00 │
+│                                ││   ◻  1034            19 →  cancelled  140.67  EUR       {"qty":3,"sku":"MS-12"}  NULL                    2026-12-15 17…+00 │
+│                                ││   ◻  1033             5 →  pending    313.62  EUR       {"qty":4,"sku":"WC-09"}  NULL                    2026-12-15 16…+00 │
+│                                ││   ◻  1032            21 →  paid       443.36  EUR       {"qty":2,"sku":"ST-03"}  NULL                    2026-12-14 02…+00 │
+│                                ││   ◻  1031             9 →  refunded   237.42  EUR       {"qty":2,"sku":"CB-07"}  2026-12-16 09:45:00+00  2026-12-14 19…+00 │
+│                                ││   ◻  1030             9 →  paid       211.89  EUR       {"qty":4,"sku":"ST-03"}  NULL                    2026-12-13 20…+00 │
+│                                ││   ◻  1029            15 →  paid       208.86  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-13 12…+00 │
+│                                ││   ◻  1028            17 →  pending    447.47  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-12 23…+00 │
+╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter open · / search · Esc cancel
+`;
+
+exports[`three conditions are added, applied and shown again, at 160x50 3`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││   ◻ id pk  customer_id fk  status      total  currency  items                    shipped_at              created_at        │
+│   t products                 8 ││   ◻  1064            19 →  paid       348.54  EUR       {"qty":4,"sku":"DK-15"}  NULL                    2026-12-28 17…+00 │
+│   v v_monthly_revenue          ││   ◻  1063            13 →  refunded   354.86  USD       {"qty":1,"sku":"CB-07"}  2026-12-30 09:35:00+00  2026-12-28 21…+00 │
+│ ▾ audit                        ││   ◻  1062            17 →  refunded   310.49  USD       {"qty":3,"sku":"CB-07"}  2026-12-29 09:58:00+00  2026-12-27 05…+00 │
+│   t events               48.0M ││   ◻  1061            20 →  cancelled  484.51  EUR       {"qty":1,"sku":"KB-01"}  NULL                    2026-12-27 03…+00 │
+│                                ││   ◻  1060             3 →  refunded   346.25  EUR       {"qty":3,"sku":"ST-03"}  2026-12-28 09:51:00+00  2026-12-26 20…+00 │
+│                                ││   ◻  1059            11 →  cancelled  396.07  USD       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-26 18…+00 │
+│                                ││   ◻  1058             4 →  paid       400.91  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-25 03…+00 │
+│                                ││   ◻  1057            10 →  paid       228.27  USD       {"qty":4,"sku":"KB-01"}  NULL                    2026-12-25 19…+00 │
+│                                ││   ◻  1056             9 →  paid       365.85  EUR       {"qty":4,"sku":"MS-12"}  NULL                    2026-12-25 10…+00 │
+│                                ││   ◻  1055             8 →  refunded   177.76  EUR       {"qty":2,"sku":"DK-15"}  2026-12-26 09:11:00+00  2026-12-24 01…+00 │
+│                                ││   ◻  1054            22 →  paid        39.63  EUR       {"qty":3,"sku":"KB-01"}  NULL                    2026-12-24 18…+00 │
+│                                ││   ◻  1053   ╭─ Filter by status ───────────────────────────────────────────╮2"}  NULL                    2026-12-23 06…+00 │
+│                                ││   ◻  1052   │ One of: pending, paid, shipped, refunded, cancelled          │3"}  NULL                    2026-12-23 04…+00 │
+│                                ││   ◻  1051   │                                                              │7"}  NULL                    2026-12-22 01…+00 │
+│                                ││   ◻  1050   │   Operator  ‹ IN ›                                           │0"}  2026-12-24 09:57:00+00  2026-12-22 06…+00 │
+╰────────────────────────────────╯│   ◻  1049   │ › Value     paid, shipped                                    │5"}  2026-12-24 09:04:00+00  2026-12-22 13…+00 │
+╭─ 3 Changes ────────────────────╮│   ◻  1048   ╰──────────────────────────────────────────────────────────────╯1"}  2026-12-23 09:22:00+00  2026-12-21 03…+00 │
+│ Nothing queued                 ││   ◻  1047            20 →  refunded   208.34  EUR       {"qty":2,"sku":"DK-15"}  2026-12-23 09:26:00+00  2026-12-21 08…+00 │
+│                                ││   ◻  1046            12 →  shipped    147.81  EUR       {"qty":4,"sku":"CB-07"}  2026-12-22 09:12:00+00  2026-12-20 03…+00 │
+│                                ││   ◻  1045             7 →  cancelled  207.84  EUR       {"qty":1,"sku":"ST-03"}  NULL                    2026-12-20 13…+00 │
+│                                ││   ◻  1044             4 →  shipped    359.35  EUR       {"qty":3,"sku":"WC-09"}  2026-12-21 09:20:00+00  2026-12-19 07…+00 │
+│                                ││   ◻  1043            10 →  pending    192.14  EUR       {"qty":3,"sku":"DK-15"}  NULL                    2026-12-19 04…+00 │
+│                                ││   ◻  1042             4 →  paid        44.11  EUR       {"qty":4,"sku":"MS-12"}  NULL                    2026-12-18 14…+00 │
+│                                ││   ◻  1041             2 →  shipped    286.95  EUR       {"qty":2,"sku":"DK-15"}  2026-12-20 09:07:00+00  2026-12-18 15…+00 │
+│                                ││   ◻  1040             6 →  shipped    464.68  EUR       {"qty":2,"sku":"HD-40"}  2026-12-20 09:47:00+00  2026-12-18 23…+00 │
+╰────────────────────────────────╯│   ◻  1039             9 →  refunded    53.16  USD       {"qty":3,"sku":"WC-09"}  2026-12-19 09:39:00+00  2026-12-17 18…+00 │
+╭─ 4 Queries & reports ──────────╮│   ◻  1038             4 →  shipped    222.23  EUR       {"qty":4,"sku":"MS-12"}  2026-12-19 09:51:00+00  2026-12-17 21…+00 │
+│ No queries yet                 ││   ◻  1037            15 →  paid        69.24  USD       {"qty":1,"sku":"DK-15"}  NULL                    2026-12-16 23…+00 │
+│                                ││   ◻  1036            10 →  cancelled  136.43  USD       {"qty":4,"sku":"HD-40"}  NULL                    2026-12-16 17…+00 │
+│                                ││   ◻  1035            14 →  shipped    184.08  USD       {"qty":1,"sku":"DK-15"}  2026-12-17 09:33:00+00  2026-12-15 04…+00 │
+│                                ││   ◻  1034            19 →  cancelled  140.67  EUR       {"qty":3,"sku":"MS-12"}  NULL                    2026-12-15 17…+00 │
+│                                ││   ◻  1033             5 →  pending    313.62  EUR       {"qty":4,"sku":"WC-09"}  NULL                    2026-12-15 16…+00 │
+│                                ││   ◻  1032            21 →  paid       443.36  EUR       {"qty":2,"sku":"ST-03"}  NULL                    2026-12-14 02…+00 │
+│                                ││   ◻  1031             9 →  refunded   237.42  EUR       {"qty":2,"sku":"CB-07"}  2026-12-16 09:45:00+00  2026-12-14 19…+00 │
+│                                ││   ◻  1030             9 →  paid       211.89  EUR       {"qty":4,"sku":"ST-03"}  NULL                    2026-12-13 20…+00 │
+│                                ││   ◻  1029            15 →  paid       208.86  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-13 12…+00 │
+│                                ││   ◻  1028            17 →  pending    447.47  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-12 23…+00 │
+╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  INSERT  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Tab next field · Enter accept · Esc cancel
+`;
+
+exports[`three conditions are added, applied and shown again, at 160x50 4`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││   ◻ id pk  customer_id fk  status      total  currency  items                    shipped_at              created_at        │
+│   t products                 8 ││   ◻  1064            19 →  paid       348.54  EUR       {"qty":4,"sku":"DK-15"}  NULL                    2026-12-28 17…+00 │
+│   v v_monthly_revenue          ││   ◻  1063            13 →  refunded   354.86  USD       {"qty":1,"sku":"CB-07"}  2026-12-30 09:35:00+00  2026-12-28 21…+00 │
+│ ▾ audit                        ││   ◻  1062            17 →  refunded   310.49  USD       {"qty":3,"sku":"CB-07"}  2026-12-29 09:58:00+00  2026-12-27 05…+00 │
+│   t events               48.0M ││   ◻  1061            20 →  cancelled  484.51  EUR       {"qty":1,"sku":"KB-01"}  NULL                    2026-12-27 03…+00 │
+│                                ││   ◻  1060             3 →  refunded   346.25  EUR       {"qty":3,"sku":"ST-03"}  2026-12-28 09:51:00+00  2026-12-26 20…+00 │
+│                                ││   ◻  1059            11 →  cancelled  396.07  USD       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-26 18…+00 │
+│                                ││   ◻  1058             4 →  paid       400.91  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-25 03…+00 │
+│                                ││   ◻  1057            10 →  paid       228.27  USD       {"qty":4,"sku":"KB-01"}  NULL                    2026-12-25 19…+00 │
+│                                ││   ◻  1056             9 →  paid       365.85  EUR       {"qty":4,"sku":"MS-12"}  NULL                    2026-12-25 10…+00 │
+│                                ││   ◻  1055             8 →  refunded   177.76  EUR       {"qty":2,"sku":"DK-15"}  2026-12-26 09:11:00+00  2026-12-24 01…+00 │
+│                                ││   ◻  1054            22 →  paid        39.63  EUR       {"qty":3,"sku":"KB-01"}  NULL                    2026-12-24 18…+00 │
+│                                ││   ◻  1053     ╭─ Filter builder ─────────────────────────────────────────╮-12"}  NULL                    2026-12-23 06…+00 │
+│                                ││   ◻  1052     │   where status IN ('paid', 'shipped')                    │-03"}  NULL                    2026-12-23 04…+00 │
+│                                ││   ◻  1051     │   and   total >= 100                                     │-07"}  NULL                    2026-12-22 01…+00 │
+│                                ││   ◻  1050     │ › and   id < 1060                                        │-40"}  2026-12-24 09:57:00+00  2026-12-22 06…+00 │
+╰────────────────────────────────╯│   ◻  1049     ╰──────────────────────────────────────────────────────────╯-15"}  2026-12-24 09:04:00+00  2026-12-22 13…+00 │
+╭─ 3 Changes ────────────────────╮│   ◻  1048            13 →  refunded   150.84  USD       {"qty":1,"sku":"KB-01"}  2026-12-23 09:22:00+00  2026-12-21 03…+00 │
+│ Nothing queued                 ││   ◻  1047            20 →  refunded   208.34  EUR       {"qty":2,"sku":"DK-15"}  2026-12-23 09:26:00+00  2026-12-21 08…+00 │
+│                                ││   ◻  1046            12 →  shipped    147.81  EUR       {"qty":4,"sku":"CB-07"}  2026-12-22 09:12:00+00  2026-12-20 03…+00 │
+│                                ││   ◻  1045             7 →  cancelled  207.84  EUR       {"qty":1,"sku":"ST-03"}  NULL                    2026-12-20 13…+00 │
+│                                ││   ◻  1044             4 →  shipped    359.35  EUR       {"qty":3,"sku":"WC-09"}  2026-12-21 09:20:00+00  2026-12-19 07…+00 │
+│                                ││   ◻  1043            10 →  pending    192.14  EUR       {"qty":3,"sku":"DK-15"}  NULL                    2026-12-19 04…+00 │
+│                                ││   ◻  1042             4 →  paid        44.11  EUR       {"qty":4,"sku":"MS-12"}  NULL                    2026-12-18 14…+00 │
+│                                ││   ◻  1041             2 →  shipped    286.95  EUR       {"qty":2,"sku":"DK-15"}  2026-12-20 09:07:00+00  2026-12-18 15…+00 │
+│                                ││   ◻  1040             6 →  shipped    464.68  EUR       {"qty":2,"sku":"HD-40"}  2026-12-20 09:47:00+00  2026-12-18 23…+00 │
+╰────────────────────────────────╯│   ◻  1039             9 →  refunded    53.16  USD       {"qty":3,"sku":"WC-09"}  2026-12-19 09:39:00+00  2026-12-17 18…+00 │
+╭─ 4 Queries & reports ──────────╮│   ◻  1038             4 →  shipped    222.23  EUR       {"qty":4,"sku":"MS-12"}  2026-12-19 09:51:00+00  2026-12-17 21…+00 │
+│ No queries yet                 ││   ◻  1037            15 →  paid        69.24  USD       {"qty":1,"sku":"DK-15"}  NULL                    2026-12-16 23…+00 │
+│                                ││   ◻  1036            10 →  cancelled  136.43  USD       {"qty":4,"sku":"HD-40"}  NULL                    2026-12-16 17…+00 │
+│                                ││   ◻  1035            14 →  shipped    184.08  USD       {"qty":1,"sku":"DK-15"}  2026-12-17 09:33:00+00  2026-12-15 04…+00 │
+│                                ││   ◻  1034            19 →  cancelled  140.67  EUR       {"qty":3,"sku":"MS-12"}  NULL                    2026-12-15 17…+00 │
+│                                ││   ◻  1033             5 →  pending    313.62  EUR       {"qty":4,"sku":"WC-09"}  NULL                    2026-12-15 16…+00 │
+│                                ││   ◻  1032            21 →  paid       443.36  EUR       {"qty":2,"sku":"ST-03"}  NULL                    2026-12-14 02…+00 │
+│                                ││   ◻  1031             9 →  refunded   237.42  EUR       {"qty":2,"sku":"CB-07"}  2026-12-16 09:45:00+00  2026-12-14 19…+00 │
+│                                ││   ◻  1030             9 →  paid       211.89  EUR       {"qty":4,"sku":"ST-03"}  NULL                    2026-12-13 20…+00 │
+│                                ││   ◻  1029            15 →  paid       208.86  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-13 12…+00 │
+│                                ││   ◻  1028            17 →  pending    447.47  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-12 23…+00 │
+╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ a add · e edit · c column · dd remove · Enter apply · Esc cancel
+`;
+
+exports[`three conditions are added, applied and shown again, at 80x24 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│         ╭─ Filter builder ─────────────────────────────────────────╮al  cur… │
+│         │ No condition: every row is shown. Press a to add one.    │54  EUR  │
+│         ╰──────────────────────────────────────────────────────────╯86  USD  │
+╰────────────────────────╯│   ◻  1062            17 →  refunded   310.49  USD  │
+╭─ 2 Schema ─────────────╮│   ◻  1061            20 →  cancelled  484.51  EUR  │
+│ ▾ public               ││   ◻  1060             3 →  refunded   346.25  EUR  │
+╰────────────────────────╯│   ◻  1059            11 →  cancelled  396.07  USD  │
+╭─ 3 Changes ────────────╮│   ◻  1058             4 →  paid       400.91  EUR  │
+│ Nothing queued         ││   ◻  1057            10 →  paid       228.27  USD  │
+╰────────────────────────╯│   ◻  1056             9 →  paid       365.85  EUR  │
+╭─ 4 Queries & reports ──╮│   ◻  1055             8 →  refunded   177.76  EUR  │
+│ No queries yet         ││   ◻  1054            22 →  paid        39.63  EUR  │
+╰────────────────────────╯╰─────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ a add · Enter apply · Esc cancel
+`;
+
+exports[`three conditions are added, applied and shown again, at 80x24 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                   ╭─ Column to filter ───────────────────╮                   │
+│                   │ › id  bigint                         │───────────────────╯
+│                   │   customer_id  bigint                │xplain  Relations ─╮
+│         ╭─ Filter │   status  order_status               │─────────╮al  cur… │
+│         │ No condi│   total  numeric                     │ one.    │54  EUR  │
+│         ╰─────────│   currency  char                     │─────────╯86  USD  │
+╰───────────────────│   items  jsonb                       │ded   310.49  USD  │
+╭─ 2 Schema ────────│   shipped_at  timestamptz            │lled  484.51  EUR  │
+│ ▾ public          │   created_at  timestamptz            │ded   346.25  EUR  │
+╰───────────────────╰──────────────────────────────────────╯lled  396.07  USD  │
+╭─ 3 Changes ────────────╮│   ◻  1058             4 →  paid       400.91  EUR  │
+│ Nothing queued         ││   ◻  1057            10 →  paid       228.27  USD  │
+╰────────────────────────╯│   ◻  1056             9 →  paid       365.85  EUR  │
+╭─ 4 Queries & reports ──╮│   ◻  1055             8 →  refunded   177.76  EUR  │
+│ No queries yet         ││   ◻  1054            22 →  paid        39.63  EUR  │
+╰────────────────────────╯╰─────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ Enter open · / search · Esc cancel
+`;
+
+exports[`three conditions are added, applied and shown again, at 80x24 3`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│       ╭─ Filter by status ───────────────────────────────────────────╮tions ─╮
+│       │ One of: pending, paid, shipped, refunded, cancelled          │  cur… │
+│       │                                                              │  EUR  │
+│       │   Operator  ‹ IN ›                                           │  USD  │
+╰───────│ › Value     paid, shipped                                    │  USD  │
+╭─ 2 Sch╰──────────────────────────────────────────────────────────────╯  EUR  │
+│ ▾ public               ││   ◻  1060             3 →  refunded   346.25  EUR  │
+╰────────────────────────╯│   ◻  1059            11 →  cancelled  396.07  USD  │
+╭─ 3 Changes ────────────╮│   ◻  1058             4 →  paid       400.91  EUR  │
+│ Nothing queued         ││   ◻  1057            10 →  paid       228.27  USD  │
+╰────────────────────────╯│   ◻  1056             9 →  paid       365.85  EUR  │
+╭─ 4 Queries & reports ──╮│   ◻  1055             8 →  refunded   177.76  EUR  │
+│ No queries yet         ││   ◻  1054            22 →  paid        39.63  EUR  │
+╰────────────────────────╯╰─────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  INSERT  shop-local › public.orders  postgres@localhost:5432/shop
+ Tab next field · Enter accept · Esc cancel
+`;
+
+exports[`three conditions are added, applied and shown again, at 80x24 4`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│         ╭─ Filter builder ─────────────────────────────────────────╮lations ─╮
+│         │   where status IN ('paid', 'shipped')                    │al  cur… │
+│         │   and   total >= 100                                     │54  EUR  │
+│         │ › and   id < 1060                                        │86  USD  │
+╰─────────╰──────────────────────────────────────────────────────────╯49  USD  │
+╭─ 2 Schema ─────────────╮│   ◻  1061            20 →  cancelled  484.51  EUR  │
+│ ▾ public               ││   ◻  1060             3 →  refunded   346.25  EUR  │
+╰────────────────────────╯│   ◻  1059            11 →  cancelled  396.07  USD  │
+╭─ 3 Changes ────────────╮│   ◻  1058             4 →  paid       400.91  EUR  │
+│ Nothing queued         ││   ◻  1057            10 →  paid       228.27  USD  │
+╰────────────────────────╯│   ◻  1056             9 →  paid       365.85  EUR  │
+╭─ 4 Queries & reports ──╮│   ◻  1055             8 →  refunded   177.76  EUR  │
+│ No queries yet         ││   ◻  1054            22 →  paid        39.63  EUR  │
+╰────────────────────────╯╰─────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ a add · e edit · c column · dd remove · Enter apply · Esc cancel
+`;
