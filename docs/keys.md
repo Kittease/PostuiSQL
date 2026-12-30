@@ -50,6 +50,7 @@ Context: `global`
 | `+` | `panel.zoom` | zoom the panel, or put the others back |
 | `q` | `app.quit` | quit |
 | `escape` | `notification.dismiss` | dismiss the message of the status line |
+| `ctrl+c` | `busy.cancel` | cancel what is running |
 | `?` | `app.help` | show the keys |
 
 ## List
@@ -78,7 +79,7 @@ Context: `component:search`
 | Keys | Action | What it does |
 | --- | --- | --- |
 | `enter` | `search.accept` | stay on the match |
-| `escape` | `search.cancel` | go back to where the search started |
+| `escape` or `ctrl+c` | `search.cancel` | go back to where the search started |
 | `backspace` | `search.erase` | erase a character, or leave an empty search |
 | `ctrl+w` | `search.erase-word` | erase a word |
 | `ctrl+u` | `search.erase-all` | erase the whole search |
@@ -160,6 +161,7 @@ Context: `component:help`
 
 | Keys | Action | What it does |
 | --- | --- | --- |
+| `ctrl+c` | `busy.cancel` | cancel what is running |
 | `j` or `down` | `help.down` | scroll down |
 | `k` or `up` | `help.up` | scroll up |
 | `ctrl+d` or `pagedown` | `help.half-page-down` | scroll half a page down |

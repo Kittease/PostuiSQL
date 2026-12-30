@@ -33,19 +33,19 @@ exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes
 │                                ││         │   +                   zoom the panel, or put the others back         │                                           │
 │                                ││         │   q                   quit                                           │                                           │
 │                                ││         │   Esc                 dismiss the message of the status line         │                                           │
-│                                ││         │   ?                   show the keys                                  │                                           │
-╰────────────────────────────────╯│         │                                                                      │                                           │
-╭─ 4 Queries & reports ──────────╮│         │ Search                                                               │                                           │
-│ No queries yet                 ││         │   Enter               stay on the match                              │                                           │
-│                                ││         │   Esc                 go back to where the search started            │                                           │
+│                                ││         │   Ctrl+c              cancel what is running                         │                                           │
+╰────────────────────────────────╯│         │   ?                   show the keys                                  │                                           │
+╭─ 4 Queries & reports ──────────╮│         │                                                                      │                                           │
+│ No queries yet                 ││         │ Search                                                               │                                           │
+│                                ││         │   Enter               stay on the match                              │                                           │
+│                                ││         │   Esc or Ctrl+c       go back to where the search started            │                                           │
 │                                ││         │   Backspace           erase a character, or leave an empty search    │                                           │
 │                                ││         │   Ctrl+w              erase a word                                   │                                           │
 │                                ││         │   Ctrl+u              erase the whole search                         │                                           │
 │                                ││         │                                                                      │                                           │
 │                                ││         │ Editor                                                               │                                           │
 │                                ││         │   h or Left           move left                                      │                                           │
-│                                ││         │   j or Down           move down                                      │                                           │
-│                                ││         ╰──────────────────────────────────────────────────────── 1-44 of 110 ─╯                                           │
+│                                ││         ╰──────────────────────────────────────────────────────── 1-44 of 111 ─╯                                           │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close
@@ -72,7 +72,7 @@ exports[`at 80x24 > ? opens the help over the panels, and Escape, ? or q closes 
 │ No│   [                   show the previous tab of the results           │   │
 ╰───│   ]                   show the next tab of the results               │   │
 ╭─ 4│   Tab or Ctrl+w w     go to the next panel                           │   │
-│ No╰──────────────────────────────────────────────────────── 1-18 of 110 ─╯   │
+│ No╰──────────────────────────────────────────────────────── 1-18 of 111 ─╯   │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close

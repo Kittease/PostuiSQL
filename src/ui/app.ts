@@ -1,4 +1,4 @@
-import { type Frame, type Key, paint, type Rect, runApp } from "tui"
+import { type Frame, type Key, paint, type Rect, runApp, widthOf } from "tui"
 import {
   type ConfigProblem,
   isCancelled,
@@ -9,6 +9,7 @@ import {
 } from "../core/index.ts"
 import { actionSets } from "./action-sets.ts"
 import { notify } from "./actions.ts"
+import { busyLine, spinnerInterval } from "./busy.ts"
 import type { Area } from "./draw.ts"
 import { editorOptions } from "./editor/actions.ts"
 import { focusOf } from "./focus.ts"
@@ -48,6 +49,9 @@ export interface AppShell extends App {
   /** Resolves when no effect is running. */
   idle: () => Promise<void>
 }
+
+/** The columns of the hint line that what is running leaves for the pinned hints. */
+const roomForHints = 24
 
 /** The component that reads its own keys, when the next key is for it. */
 function inputOf(state: AppState): PanelInput | undefined {
@@ -98,12 +102,17 @@ function drawApp(frame: Frame, app: App): void {
     panel.draw(area)
   }
   drawStatus({ frame, theme, rect: layout.status }, state, pendingKeys(app))
+  const focus = focusOf(state, panels)
+  const { columns } = layout.hints
+  const now = app.services.clock.now()
+  const running = busyLine(state, now, keymap, state.mode, focus, columns - roomForHints)
+  const room = running === "" ? columns : columns - widthOf(running) - 2
   const prompt = inputOf(state)?.prompt(state) ?? null
-  if (prompt === null) {
-    const hints = hintLine(keymap, state.mode, focusOf(state, panels), layout.hints.columns)
-    drawHints({ frame, theme, rect: layout.hints }, hints)
-  } else {
-    drawPrompt({ frame, theme, rect: layout.hints }, prompt)
+  const hints = prompt === null ? hintLine(keymap, state.mode, focus, room) : ""
+  drawHints({ frame, theme, rect: layout.hints }, hints, running)
+  if (prompt !== null) {
+    const { x, y, rows } = layout.hints
+    drawPrompt({ frame, theme, rect: { x, y, columns: room, rows } }, prompt)
   }
   if (state.help !== null) {
     drawHelp(screen, app)
@@ -165,6 +174,18 @@ export function createApp(
     return type === "handled" || type === "pending" || type === "cancelled"
   }
 
+  let stopSpinner: (() => void) | null = null
+
+  /** Draws again in a moment while something is running, to turn the spinner. */
+  function turnSpinner(): void {
+    if (state.busy.length > 0 && stopSpinner === null) {
+      stopSpinner = services.clock.after(spinnerInterval, () => {
+        stopSpinner = null
+        host?.redraw()
+      })
+    }
+  }
+
   const problems = [...settings.problems]
   const app: AppShell = {
     problems,
@@ -194,6 +215,7 @@ export function createApp(
       screen = frame.rect
       drawApp(frame, app)
       notifications.follow()
+      turnSpinner()
     },
     keys: (key) => {
       const pending = pendingKeys(app)
@@ -219,6 +241,7 @@ export function createApp(
     detach: () => {
       host = null
       notifications.stop()
+      stopSpinner?.()
     },
     busy: () => running.size > 0,
     idle: async () => {

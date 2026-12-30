@@ -95,6 +95,15 @@ test("while a search is typed, no other key works", async () => {
   assert.equal(state.focus, "schema")
 })
 
+test("Ctrl+c cancels a search, and not the app", async () => {
+  const ui = openUiTest()
+  await ui.settle()
+  ui.press("/", "p", "ctrl+c")
+  assert.equal(ui.app.state.searching, null)
+  assert.equal(ui.app.state.profiles.list.search.pattern, "")
+  assert.equal(ui.stops(), 0)
+})
+
 test("a panel without a list ignores the keys of lists", () => {
   const ui = openUiTest()
   ui.press("g", "6", "/", "j", "n")

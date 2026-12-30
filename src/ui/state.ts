@@ -33,6 +33,19 @@ export interface Notification {
   readonly level: "info" | "success" | "warning" | "error"
 }
 
+/** Work that is running, as the hint line shows it. */
+export interface BusyTask {
+  readonly id: number
+  /** What it does, as in `Connecting to shop`. */
+  readonly label: string
+  /** When it started, by the clock of the services. */
+  readonly since: number
+  /** Asks it to stop, or null when it cannot. */
+  readonly cancel: (() => void) | null
+  /** Whether it was asked to stop. */
+  readonly cancelling: boolean
+}
+
 /** The list of keys, while it is open over the panels. */
 export interface HelpState {
   /** The first line in view. A resize can leave it past the end: drawing and scrolling allow it. */
@@ -75,6 +88,10 @@ export interface AppState {
   notifications: readonly Notification[]
   /** How many messages there have been, to number the next one. */
   notified: number
+  /** What is running, in the order it started. */
+  busy: readonly BusyTask[]
+  /** How many tasks there have been, to number the next one. */
+  started: number
   help: HelpState | null
   /** The list whose search is being typed. It takes every key. */
   searching: ListState | null
@@ -101,6 +118,8 @@ export function createState(theme: ThemeName, editorOptions: VimOptions = {}): A
     grid: null,
     notifications: [],
     notified: 0,
+    busy: [],
+    started: 0,
     help: null,
     searching: null,
     profiles: { status: "loading", items: [], list: createList() },

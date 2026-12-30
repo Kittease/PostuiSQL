@@ -122,3 +122,14 @@ test("nothing is left to wait for once the app has left the screen", () => {
   ui.services.clock.advance(10_000)
   assert.equal(ui.app.state.notifications.length, 1)
 })
+
+test("Escape dismisses an error from the editor in normal mode, and first leaves the others", () => {
+  const ui = openUiTest()
+  ui.press("g", "5", "i")
+  ui.update((state) => notify(state, "The server closed the connection.", "error"))
+  ui.press("escape")
+  assert.equal(ui.app.state.mode, "normal")
+  assert.equal(ui.app.state.notifications.length, 1)
+  ui.press("escape")
+  assert.deepEqual(ui.app.state.notifications, [])
+})

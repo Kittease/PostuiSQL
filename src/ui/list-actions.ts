@@ -206,7 +206,7 @@ export function actionsOnList(state: AppState, target: ListTarget): readonly Act
       id: "search.cancel",
       description: "go back to where the search started",
       hint: { label: "cancel" },
-      bindings: [inSearch("escape")],
+      bindings: [inSearch("escape"), inSearch("ctrl+c")],
       run: cancel,
     },
     {

@@ -93,7 +93,8 @@ export function drawPrompt(area: Area, prompt: string): void {
   frame.cursor = { x: rect.x + end, y: rect.y, shape: "bar" }
 }
 
-/** Draws the hint line. */
-export function drawHints(area: Area, hints: string): void {
+/** Draws the hint line: the hints, and what is running on the right. */
+export function drawHints(area: Area, hints: string, running: string): void {
   put(area, 0, 0, hints, { fg: area.theme.muted })
+  put(area, area.rect.columns - widthOf(running), 0, running, { fg: area.theme.focus })
 }
