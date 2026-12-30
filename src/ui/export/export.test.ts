@@ -199,6 +199,27 @@ test("a folder is not a file: the name is asked, inside it", async () => {
   assert.equal(csv(join("out", "orders.csv")).length, orders(ui).length + 1)
 })
 
+test("a file that is created during the export is not replaced without asking", async () => {
+  const { ui, go, run, csv, message } = await open({ columns: 160, rows: 50 })
+  const { files } = ui.services
+  const path = resolve("all.csv")
+  const openWriter = files.openWriter.bind(files)
+  files.openWriter = (name) => {
+    files.contents.set(path, "of another program")
+    return openWriter(name)
+  }
+  await run("export csv all.csv")
+  assert.match(dialogText(ui), /all\.csv was created during the export\./)
+  await go("n")
+  assert.equal(files.contents.get(path), "of another program")
+  assert.equal(message(), "all.csv is kept. The rows were not exported.")
+  assert.equal(files.writing, 0)
+  files.contents.delete(path)
+  await run("export csv all.csv")
+  await go("y")
+  assert.equal(csv("all.csv").length, orders(ui).length + 1)
+})
+
 test("the rows are counted while they are written, and Ctrl+c leaves no file", async () => {
   const { ui, go, run, csv, message } = await open({ columns: 160, rows: 50 })
   const { files } = ui.services
