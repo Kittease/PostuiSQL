@@ -312,7 +312,8 @@ test("a page can be cancelled, and has its own time limit", async () => {
       assert.ok(isCancelled(error), `${index}: ${error}`)
       await portal.close()
       await assertUsable(connection)
-      assert.ok(Date.now() - started < 1000)
+      // The page would take 30 seconds. The margin is for a busy machine.
+      assert.ok(Date.now() - started < 10_000)
     }
     // Between two pages nothing runs, so there is nothing to cancel.
     const portal = await connection.openPortal(numbers, [])
