@@ -14,7 +14,7 @@ import { Authenticator } from "./auth/authenticator.ts"
 import { AuthenticationError } from "./auth/errors.ts"
 import { Channel } from "./channel.ts"
 import { encodeCopyFail, encodeQuery, encodeStartup } from "./protocol/encode.ts"
-import { copyRefusal, ResultCollector } from "./results.ts"
+import { copyRefusal, ResultCollector, toPgError } from "./results.ts"
 import { Secret } from "./secret.ts"
 import { isLocalSocket, openSocket, timeoutError } from "./socket.ts"
 import { Turns } from "./turns.ts"
@@ -171,7 +171,7 @@ async function logIn(
   await channel.exchange(encodeStartup(startupParameters(target, options)), (message) => {
     switch (message.type) {
       case "errorResponse":
-        throw new PgError({ ...message.fields })
+        throw toPgError(message.fields)
       case "noticeResponse":
         if (message.fields.severity === "WARNING") {
           warnings.push(message.fields.message)

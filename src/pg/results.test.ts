@@ -58,10 +58,15 @@ test("rows, fields and notices belong to the statement they came with", () => {
 })
 
 test("an error replaces the results and keeps every field", () => {
+  assert.ok(failure.type === "errorResponse")
+  const { localizedSeverity: _, ...fields } = failure.fields
   assert.throws(
     () => collect(complete("BEGIN"), failure),
-    (error) =>
-      error instanceof PgError && error.constraint === "orders_pkey" && error.position === 15,
+    (error) => {
+      assert.ok(error instanceof PgError)
+      assert.deepEqual({ ...error, message: error.message }, { ...fields, name: "PgError" })
+      return true
+    },
   )
 })
 

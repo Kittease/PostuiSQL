@@ -38,7 +38,7 @@ export class ResultCollector {
         this.#beforeCopy ??= this.#results.length
         break
       case "errorResponse":
-        this.#error ??= new PgError({ ...message.fields })
+        this.#error ??= toPgError(message.fields)
         break
       default:
         break
@@ -79,6 +79,29 @@ export class ResultCollector {
 function countOf(command: string): number | null {
   const count = / (\d+)$/.exec(command)?.[1]
   return count === undefined ? null : Number(count)
+}
+
+/** The error the server reported. */
+export function toPgError(fields: ReportFields): PgError {
+  return new PgError({
+    severity: fields.severity,
+    code: fields.code,
+    message: fields.message,
+    detail: fields.detail,
+    hint: fields.hint,
+    position: fields.position,
+    internalPosition: fields.internalPosition,
+    internalQuery: fields.internalQuery,
+    where: fields.where,
+    schema: fields.schema,
+    table: fields.table,
+    column: fields.column,
+    dataType: fields.dataType,
+    constraint: fields.constraint,
+    file: fields.file,
+    line: fields.line,
+    routine: fields.routine,
+  })
 }
 
 function toNotice(fields: ReportFields): Notice {
