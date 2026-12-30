@@ -31,6 +31,13 @@ export type ToolRunner = (command: string, args: string[], input: string) => Pro
 /** Long enough for a person to type a password in a dialog opened by the keychain. */
 const defaultTimeout = 60_000
 
+/**
+ * How often the program wakes up while a tool runs. With scriptc 0.6.0 on macOS, the native build
+ * can miss the end of a tool, more often on a busy machine. It then sleeps until the next timer,
+ * which was the time limit, and only notices the end when it wakes up.
+ */
+const wakeInterval = 50
+
 /** Runs a system tool without a shell and without blocking the interface while it works. */
 export function runTool(
   command: string,
@@ -47,6 +54,9 @@ export function runTool(
       reject(new ToolError("timeout", command))
     }, timeout)
 
+    // Not stopped by the time limit: the end of the killed tool can be missed too.
+    const waker = setInterval(() => {}, wakeInterval)
+
     child.stdout.on("data", (chunk: Buffer) => {
       stdout.push(chunk)
     })
@@ -57,10 +67,12 @@ export function runTool(
     child.stdin.on("error", () => {})
     child.on("error", () => {
       clearTimeout(timer)
+      clearInterval(waker)
       reject(new ToolError("not-found", command))
     })
     child.on("close", (status: number | null) => {
       clearTimeout(timer)
+      clearInterval(waker)
       resolve({
         status,
         stdout: Buffer.concat(stdout).toString("utf8"),
