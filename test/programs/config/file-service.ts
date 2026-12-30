@@ -48,7 +48,9 @@ export async function run(): Promise<void> {
   try {
     await files.appendText("~/out/folder", "x")
   } catch (error) {
-    console.log(error instanceof Error && error.message)
+    const message = error instanceof Error ? error.message : ""
+    // On Windows, Node opens the folder and fails to write, and the native build fails to open it.
+    console.log(process.platform === "win32" ? message.replace(/: E[A-Z]+: .*$/, "") : message)
   }
   try {
     await files.remove("~/out/folder")
