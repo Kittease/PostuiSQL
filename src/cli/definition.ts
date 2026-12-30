@@ -1,3 +1,4 @@
+import { themeNames } from "../core/index.ts"
 import type { CommandContext } from "./context.ts"
 
 /** A `--flag` of a command. Without `value` it is a switch that is on when given. */
@@ -76,5 +77,11 @@ export const globalFlags: readonly FlagDefinition[] = [
 /** The flags accepted only without a command. */
 export const rootFlags: readonly FlagDefinition[] = [
   { name: "demo", description: "Open the interface on sample data, without a server" },
+  {
+    name: "theme",
+    value: "name",
+    choices: themeNames,
+    description: "The colors of the interface (default: dark)",
+  },
   { name: "version", description: "Print the version" },
 ]

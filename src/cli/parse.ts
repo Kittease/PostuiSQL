@@ -1,3 +1,4 @@
+import { type ThemeName, themeNames } from "../core/index.ts"
 import {
   type CommandDefinition,
   type FlagDefinition,
@@ -37,7 +38,14 @@ export type Invocation =
   /** `topic` is a command, the first words of several commands, or empty for the whole program. */
   | { kind: "help"; topic: string; options: GlobalOptions }
   /** Open the interface, on a profile name or a URL when `target` is given, or on sample data. */
-  | { kind: "ui"; target: string | undefined; demo: boolean; options: GlobalOptions }
+  | {
+      kind: "ui"
+      target: string | undefined
+      demo: boolean
+      /** The value of `--theme`. */
+      theme: ThemeName | undefined
+      options: GlobalOptions
+    }
   | { kind: "command"; name: string; input: Input; options: GlobalOptions }
 
 function alternatives(values: readonly string[]): string {
@@ -280,5 +288,7 @@ export function parse(argv: readonly string[], commands: readonly CommandDefinit
   if (demo && target !== undefined) {
     throw usageError(`--demo opens sample data, not "${target}". Remove one of them.`)
   }
-  return { kind: "ui", target, demo, options }
+  const name = given.get("theme")?.[0]
+  const theme = themeNames.find((candidate) => candidate === name)
+  return { kind: "ui", target, demo, theme, options }
 }

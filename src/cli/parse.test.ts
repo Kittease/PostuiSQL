@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { themeNames } from "../core/index.ts"
 import type { CommandDefinition } from "./definition.ts"
 import { CliError } from "./errors.ts"
 import { parse } from "./parse.ts"
@@ -136,15 +137,11 @@ describe("mistakes", () => {
 describe("without a command", () => {
   test("opens the interface, on a profile or a URL when given", () => {
     const options = { format: "table", color: true, projectDir: undefined }
-    assert.deepEqual(parse([], commands), { kind: "ui", target: undefined, demo: false, options })
-    assert.deepEqual(parse(["shop"], commands), {
-      kind: "ui",
-      target: "shop",
-      demo: false,
-      options,
-    })
+    const ui = { kind: "ui", demo: false, theme: undefined, options }
+    assert.deepEqual(parse([], commands), { ...ui, target: undefined })
+    assert.deepEqual(parse(["shop"], commands), { ...ui, target: "shop" })
     const url = "postgres://localhost/shop"
-    assert.deepEqual(parse([url], commands), { kind: "ui", target: url, demo: false, options })
+    assert.deepEqual(parse([url], commands), { ...ui, target: url })
   })
 
   test("--demo opens the interface on sample data, which leaves no place for a profile", () => {
@@ -154,6 +151,16 @@ describe("without a command", () => {
     assert.equal(invocation.options.color, false)
     refuses(["--demo", "shop"], /--demo opens sample data, not "shop"/)
     refuses(["query", "--demo"], /Unknown flag --demo/)
+  })
+
+  test("--theme chooses one of the built-in themes", () => {
+    for (const theme of themeNames) {
+      const invocation = parse(["--demo", "--theme", theme], commands)
+      assert.ok(invocation.kind === "ui")
+      assert.equal(invocation.theme, theme)
+    }
+    refuses(["--theme", "ligth"], /--theme must be dark, light or terminal, not "ligth".*light\?/)
+    refuses(["query", "--theme", "light"], /Unknown flag --theme/)
   })
 
   test("-- opens a profile named like a command", () => {

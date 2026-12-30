@@ -10,9 +10,9 @@ const io = processIo()
 process.exitCode = await runCli(process.argv.slice(2), {
   io,
   commands,
-  openUi: async ({ target, demo, color }) => {
+  openUi: async ({ target, demo, theme, color }) => {
     if (demo) {
-      await runUi(createFakeServices(), { color, theme: "dark" })
+      await runUi(createFakeServices(), { color, theme: theme ?? "dark" })
       return
     }
     if (target !== undefined) {

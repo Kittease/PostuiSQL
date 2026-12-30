@@ -32,6 +32,7 @@ const scenarios: [status: number, ...args: string[]][] = [
   [2, "comands"],
   [2, "--demo"],
   [2, "--demo", "shop"],
+  [2, "--demo", "--theme", "ligth"],
   [2, "commands", "--formt", "json"],
   [2, "commands", "--format", "xml"],
   [2, "postgres://me:secret@localhost/shop"],

@@ -184,6 +184,7 @@ There is no pie chart: `hbar-stacked` (one horizontal stacked bar with percentag
 ```
 postuisql [profile | url]                 open the UI
 postuisql --demo                          open the UI on sample data in memory
+postuisql ... --theme <name>              open the UI in this theme: dark, light or terminal
 postuisql profiles list | show <name>
 postuisql schema list <profile> [--schema <s>]
 postuisql schema show <profile> <[schema.]table>

@@ -188,13 +188,18 @@ describe("terminal", () => {
     }
   })
 
-  test("the interface receives the target and the global flags", async () => {
-    const { opened } = await runInMemory(["shop", "--project-dir", "/work", "--no-color"], {
-      commands,
-      terminal: 80,
-      stdinTerminal: true,
-    })
-    assert.deepEqual(opened, [{ target: "shop", demo: false, projectDir: "/work", color: false }])
+  test("the interface receives the target, the theme and the global flags", async () => {
+    const { opened } = await runInMemory(
+      ["shop", "--project-dir", "/work", "--no-color", "--theme=light"],
+      {
+        commands,
+        terminal: 80,
+        stdinTerminal: true,
+      },
+    )
+    assert.deepEqual(opened, [
+      { target: "shop", demo: false, theme: "light", projectDir: "/work", color: false },
+    ])
   })
 })
 
