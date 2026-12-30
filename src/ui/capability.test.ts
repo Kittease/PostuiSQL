@@ -3,7 +3,7 @@ import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
 import { createFakeServices } from "../core/fakes/index.ts"
 import { PgError, RefusedError } from "../core/index.ts"
-import { mayEdit } from "./capability.ts"
+import { guardEdits, mayEdit } from "./capability.ts"
 import type { ActionSet } from "./panel.ts"
 
 const readOnlyMessage = "This profile is read-only. Connect with another one to edit."
@@ -22,7 +22,7 @@ async function connected(
       id: "sample.delete",
       description: "delete the row",
       hint: { label: "delete row" },
-      bindings: [{ context: "panel:profiles", keys: "d d" }],
+      bindings: [{ context: "panel:queries", keys: "d d" }],
       edits: true,
       run: ({ count }) => {
         if (mayEdit(state, lock)) {
@@ -34,7 +34,7 @@ async function connected(
       id: "sample.look",
       description: "look at the row",
       hint: { label: "look" },
-      bindings: [{ context: "panel:profiles", keys: "o" }],
+      bindings: [{ context: "panel:queries", keys: "o" }],
       run: () => done.push("look"),
     },
   ]
@@ -43,6 +43,7 @@ async function connected(
   ui.press(name === "shop-prod" ? "G" : "0", "enter")
   await ui.settle()
   assert.equal(ui.app.state.profile?.name, name)
+  ui.press("g", "4")
   return { ui, done }
 }
 
@@ -75,9 +76,9 @@ test("a writable profile runs it, with its count and its hint", async () => {
 
 test("the check follows the profile when the connection changes", async () => {
   const { ui, done } = await connected("shop-prod")
-  ui.press("g", "g", "enter")
+  ui.press("g", "1", "g", "g", "enter")
   await ui.settle()
-  ui.press("d", "d")
+  ui.press("g", "4", "d", "d")
   assert.deepEqual(done, ["delete 1"])
   assert.match(hints(ui), /delete row/)
 })
@@ -116,6 +117,19 @@ test("a hint keeps its own conditions", async () => {
   assert.match(hints(ui), /\? help.*P paste rows$|P paste rows.*\? help$/)
   ui.press("tab")
   assert.doesNotMatch(hints(ui), /paste rows/)
+})
+
+test("an action that edits still leaves its keys to the contexts around", () => {
+  const ui = openUiTest()
+  const guarded = guardEdits(ui.app.state, {
+    id: "sample.delete",
+    description: "delete the row",
+    bindings: [{ context: "panel:queries", keys: "d d" }],
+    edits: true,
+    yields: () => true,
+    run: () => {},
+  })
+  assert.equal(guarded.yields?.(), true)
 })
 
 describe("a statement the session refuses", () => {

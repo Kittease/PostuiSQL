@@ -14,8 +14,8 @@ export async function run(): Promise<void> {
     {
       id: "sample.delete",
       description: "delete the row",
-      hint: { label: "delete row", panel: "profiles" },
-      bindings: [{ context: "panel:profiles", keys: "d d" }],
+      hint: { label: "delete row", panel: "queries" },
+      bindings: [{ context: "panel:queries", keys: "d d" }],
       edits: true,
       run: ({ count }) => console.log(`deleted ${count}`),
     },
@@ -23,9 +23,9 @@ export async function run(): Promise<void> {
   const ui = openUiTest({ columns: 160, rows: 50, actions })
   await ui.settle()
   for (const place of ["g g", "G"]) {
-    ui.press(...place.split(" "), "enter")
+    ui.press("g", "1", ...place.split(" "), "enter")
     await ui.settle()
-    ui.press("2", "d", "d")
+    ui.press("g", "4", "2", "d", "d")
     console.log(ui.screen())
   }
   ui.press("escape")

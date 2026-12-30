@@ -68,6 +68,11 @@ export interface Action {
    * hides its hint: `run` is not called.
    */
   edits?: boolean
+  /**
+   * Whether it has no use for its keys now. They then run what the contexts around bind them to, and
+   * this action only when that is nothing. Unset, it always keeps them.
+   */
+  yields?: () => boolean
   run: (invocation: Invocation) => void
 }
 
@@ -250,9 +255,23 @@ export function createKeymap(): Keymap {
     )
   }
 
+  /** Whether an action leaves its keys to another one, bound in one of the contexts around. */
+  function isYielded(binding: ActiveBinding, mode: Mode, around: readonly Context[]): boolean {
+    return (
+      find(binding.action).yields?.() === true &&
+      bindings.some(
+        (other) =>
+          around.includes(other.context) &&
+          other.modes.includes(mode) &&
+          (startsWith(other.chords, binding.chords) || startsWith(binding.chords, other.chords)),
+      )
+    )
+  }
+
   function reachable(mode: Mode, focus: Focus): ActiveBinding[] {
     const found: ActiveBinding[] = []
-    for (const context of contextsOf(focus)) {
+    const contexts = contextsOf(focus)
+    for (const [index, context] of contexts.entries()) {
       const own = bindings.filter(
         (binding) =>
           binding.context === context &&
@@ -260,7 +279,8 @@ export function createKeymap(): Keymap {
           !found.some(
             (inner) =>
               startsWith(inner.chords, binding.chords) || startsWith(binding.chords, inner.chords),
-          ),
+          ) &&
+          !isYielded(binding, mode, contexts.slice(index + 1)),
       )
       found.push(...own)
     }
@@ -306,12 +326,13 @@ export function createKeymap(): Keymap {
     }
 
     chords.push(chord)
-    for (const context of contexts) {
+    for (const [index, context] of contexts.entries()) {
       const matches = bindings.filter(
         (binding) =>
           binding.context === context &&
           binding.modes.includes(mode) &&
-          startsWith(binding.chords, chords),
+          startsWith(binding.chords, chords) &&
+          !isYielded(binding, mode, contexts.slice(index + 1)),
       )
       if (matches.length === 0) {
         continue

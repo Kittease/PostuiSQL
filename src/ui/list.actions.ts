@@ -198,6 +198,8 @@ export function actionsOnList(state: AppState, target: ListTarget): readonly Act
       id: "list.next-match",
       description: "go to the next match",
       bindings: [inList("n")],
+      // A panel can have a use for this key, such as adding an item.
+      yields: () => (target.list()?.search.pattern ?? "") === "",
       run: ({ count }) => onList((list) => nextMatch(list, count)),
     },
     {

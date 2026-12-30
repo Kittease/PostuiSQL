@@ -38,7 +38,7 @@ export function guardEdits(state: AppState, action: Action): Action {
   if (action.edits !== true) {
     return action
   }
-  const { id, description, hint, bindings, run } = action
+  const { id, description, hint, bindings, yields, run } = action
   const guarded: Action = {
     id,
     description,
@@ -49,6 +49,9 @@ export function guardEdits(state: AppState, action: Action): Action {
         run(invocation)
       }
     },
+  }
+  if (yields !== undefined) {
+    guarded.yields = yields
   }
   if (hint !== undefined) {
     const { label, panel, pinned, when } = hint

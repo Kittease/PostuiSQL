@@ -245,6 +245,43 @@ describe("contexts", () => {
   })
 })
 
+describe("an action that yields", () => {
+  let useful = false
+
+  beforeEach(() => {
+    useful = false
+    keymap.register({
+      id: "next-match",
+      description: "Do next-match",
+      bindings: [on("component:list", "n")],
+      yields: () => !useful,
+      run: () => ran.push("next-match"),
+    })
+    focus = { panel: "profiles", component: "list" }
+  })
+
+  const reached = () => keymap.reachable(mode, focus).map(({ action }) => action)
+
+  test("leaves its keys to the contexts around while it has no use for them", () => {
+    add("new", on("panel:profiles", "n"))
+    press("n")
+    assert.deepEqual(ran, ["new"])
+    assert.deepEqual(reached(), ["new"])
+    useful = true
+    press("n")
+    assert.deepEqual(ran, ["new", "next-match"])
+    assert.deepEqual(reached(), ["next-match"])
+  })
+
+  test("runs all the same when nothing around is bound to them", () => {
+    add("new", on("panel:queries", "n"))
+    add("other", on("global", "n", "visual"))
+    press("n")
+    assert.deepEqual(ran, ["next-match"])
+    assert.deepEqual(reached(), ["next-match"])
+  })
+})
+
 describe("a modal component", () => {
   beforeEach(() => {
     add("quit", on("global", "q"))
