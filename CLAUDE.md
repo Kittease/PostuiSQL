@@ -51,8 +51,8 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - `npm run verify` passes: lint and format (Biome), typecheck, unit and UI tests, native check of every module, native build with Node islands forbidden, smoke run of the binary.
 - Each behaviour has a test: unit tests for pure code, headless UI tests for anything interactive, integration tests against the seed database for anything that sends SQL.
 - UI changes are checked at 80x24 and at 160x50.
-- Public functions and types have a short doc comment. Documentation generated from registries is regenerated.
-- A ticket that adds or changes an action runs `npm run docs` and commits `docs/keys.md`.
+- Public functions and types have a short doc comment.
+- `docs/keys.md` is not in the diff: it is generated from the actions with `npm run docs` before a release, which refuses an old one.
 - No new runtime dependency unless the native build passes with it, and the reason is written on the ticket.
 
 ## Native check
@@ -85,7 +85,21 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - Stricter compiler options go in `tsconfig.check.json`, used by `npm run typecheck`. `tsconfig.json` is read by scriptc, which applies it to `tui`'s sources too: an option they do not satisfy breaks the native build.
 - Prefer checked reads (`??`, `?.`, `=== undefined`) of an array index to `!` or `as`. Out of range, Node gives `undefined`, but the native binary throws `RangeError`. The linter refuses `!`; nothing catches `as`.
 - Follow the dependency direction in `docs/spec.md`. UI and CLI code reach the outside world only through `Services` from `src/core`, so they can be tested on fakes.
-- A feature registers itself (panel, action, command) from its own file. Avoid editing shared files beyond one registration line: it is what lets several agents work in parallel.
+- A feature registers itself by the names of its files, and edits no shared file: it is what lets several agents work in parallel. `npm run generate` writes the registries, in `src/generated/`, which git ignores. Every npm script that needs them runs it first. Run it yourself after adding, renaming or removing such a file, or after a rebase, when you call `node` directly.
+
+  | File | Exports |
+  | --- | --- |
+  | `src/ui/panels/<name>.panel.ts` | `<name>Panel`, and `place`: `"sidebar"` or `"main"` |
+  | `src/ui/tabs/<name>.tab.ts` | `<name>Tab` |
+  | `src/ui/**/<name>.actions.ts` | `<name>Actions`, a function of the app |
+  | `src/ui/**/<name>.state.ts` | the type `<Name>State` and `create<Name>State()`, found in `state.<name>` |
+  | `src/ui/**/<name>.feature.ts` | `<name>Feature`: work at start and stop, what is drawn over the panels and takes the keys |
+  | `src/cli/commands/<name>.commands.ts` | `<name>Commands`, a list |
+
+  A name such as `row-detail` is `rowDetail` in code. Files are sorted by path. Only when the place on the screen or in the help matters, add `export const order = <number>`: without it, it is 100.
+- Do not add a field to `AppState` or a call to `createApp` for one feature: use a state and a feature file.
+- A native comparison is a file of its own in `test/programs/ui/` or `test/programs/config/`, which exports `run` and `expected`. Every integration test of `src/pg` and `src/db` also runs natively, unless a line `// Not run natively: <reason>` excludes it.
+- Do not write a test or a snapshot that lists every action, panel or command: give the app fixed ones, as `src/ui/help.test.ts` does.
 - Key bindings are registered actions with an id and a description. Never read raw keys in a panel.
 - Draw with theme tokens. Measure text with `widthOf`, `truncate` and `wrap`, never `string.length`.
 - scriptc copies an object when it is passed as another type (warning SC6001), so never rely on `===` between objects: compare scope and name, or ids.

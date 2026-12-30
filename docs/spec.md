@@ -241,6 +241,7 @@ src/
   sql/           tokenizer, statements, formatter, rewriter, completion
   config/        paths, TOML, profiles, secrets, settings, snippets, reports
   io/            CSV, JSON and SQL serializers
+  generated/     registries, written by scripts/generate.ts and not tracked
   ui/            app shell, keymap, theme, components, editor, grid, queue, charts, panels
   cli/           argument parsing and commands
 npm/             command and README of the npm package
@@ -283,14 +284,15 @@ Contracts that every module relies on (`src/core/index.ts`):
 
 Rules that keep parallel work from colliding:
 
-- A feature adds its own files and one registration line (panel registry, action registry, command registry). Do not edit another feature's module to wire yours in.
-- A panel is a file of `src/ui/panels/` and a results tab a file of `src/ui/tabs/`, each with one line in the `index.ts` beside it. The shell draws the frame around them. They never import each other: they share the state (`src/ui/state.ts`), and a test enforces it.
+- A feature adds its own files and edits no shared one. `scripts/generate.ts` finds panels, tabs, actions, states, features and commands by the names of their files, listed in `CLAUDE.md`, and writes the registries in `src/generated/`. That directory is not tracked: `npm ci` and the npm scripts write it.
+- What a feature keeps is in a `<name>.state.ts` file and appears as `state.<name>`. What it adds to the shell (work at start and stop, something drawn over the panels, taking the keys) is in a `<name>.feature.ts` file.
+- A panel is a file of `src/ui/panels/` and a results tab a file of `src/ui/tabs/`. The number of a panel is its place on the screen, down the sidebar, then down the main pane. The shell draws the frame around them. They never import each other: they share the state (`src/ui/state.ts`), and a test enforces it.
 - The UI is one state object, actions that mutate it, and async effects that go through `Services` and then redraw.
 - Every key binding is a registered action with an id and a description. Help, hints, documentation and remapping are generated from that registry.
-- `npm run docs` writes the generated documentation, `docs/keys.md` for the actions. A test fails when it is out of date: run it after adding or changing an action.
-- A feature exports its actions as a function of the app, with one line in `src/ui/action-sets.ts`. An action with a `hint` is in the hint line wherever its keys work. The help lists every action, starting with the contexts of the focus.
+- `npm run docs` writes the generated documentation, `docs/keys.md` for the actions. Run it before the tag of a release, not in each ticket: the release stops when it is out of date.
+- A feature exports its actions as a function of the app. An action with a `hint` is in the hint line wherever its keys work. The help lists every action, starting with the contexts of the focus.
 - A panel says which of its components has the focus (`component`), so that `component:<name>` bindings apply.
-- Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list-actions.ts` then work on it, and `openItem` receives the item to open.
+- Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list.actions.ts` then work on it, and `openItem` receives the item to open.
   - A tree is a flat list in reading order, where each item has a depth. A search also looks in folded branches, and unfolds the one of the match.
   - `drawList` keeps the size of the view and its first row in the list. Only `drawList`, `drawEditor`, which keeps `editor.scroll`, and `drawGrid` write to the state while drawing.
   - A row is drawn with the theme it receives, whose colours suit its background, the cursor included.
@@ -370,7 +372,7 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 
 Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI and the five archives, then, only if every job succeeded, a GitHub release with the archives and their checksums. A tag with a suffix, such as `v1.2.3-rc.1`, makes a pre-release. Any other form is refused before the long jobs start.
 
-- The tag decides the version of the binaries, not `package.json`, so a pre-release needs no commit. Set the same version in `package.json` before the tag of a final release, for those who run the sources.
+- The tag decides the version of the binaries, not `package.json`, so a pre-release needs no commit. Set the same version in `package.json` before the tag of a final release, for those who run the sources. Run `npm run docs` before any tag, and commit what changed.
 - `scripts/release.ts` writes the notes: the commits since the previous tag, grouped by type. A final release starts from the previous final one, so its notes include those of its pre-releases. To read them before publishing, create the tag locally and run `node scripts/release.ts v1.2.3`, which writes `dist/release-notes.md`.
 - After the GitHub release, the npm packages are published, `postuisql` last. A pre-release gets the npm tag `next`, so `npx postuisql` still runs the last final version. A job that failed half-way can be run again: it skips what is already published.
 - Publishing on npm needs a repository secret, `NPM_TOKEN`, which can publish new packages without a one-time password. Without the secret, the job says so and succeeds. Nothing else needs a secret beyond the token GitHub gives to each run.
@@ -380,7 +382,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 - Unit tests (`*.test.ts`, node:test) next to the code.
 - UI tests drive the real app headlessly on fakes (`openUiTest` in `test/helpers/ui.ts`): press keys, read the screen, assert.
-- Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere. Those of the connection run a second time compiled to a native executable, TLS included, against a server started by the test with the certificates of `test/fixtures/tls/`. `test/cli.int.test.ts` runs the command line itself, with Node and as a native executable.
+- Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere. Those of `src/pg` and `src/db` run a second time compiled to a native executable, TLS included, against a server started by the test with the certificates of `test/fixtures/tls/`. `test/cli.int.test.ts` runs the command line itself, with Node and as a native executable.
 - End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
 - CI (`.github/workflows/ci.yml`) runs the steps of `npm run verify` on Linux, macOS and Windows, the keychain test on macOS and Windows, and the integration tests on Linux. Windows builds need `zig`, which scriptc links with there. A step runs even when an earlier one failed.
 - `.github/workflows/binaries.yml` runs `npm run package` for each target on a runner of that system, which runs the packed binary before uploading it.
