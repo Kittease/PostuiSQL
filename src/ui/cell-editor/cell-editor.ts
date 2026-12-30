@@ -1,7 +1,7 @@
 // Editing a cell of the grid in its place. Nothing is written to the database: a value that is
 // confirmed goes into the queue of changes.
 import { createTextEditing, type Key } from "tui"
-import { type NewValue, visible } from "../../core/index.ts"
+import { type NewValue, type Value, visible } from "../../core/index.ts"
 import { type Codec, InvalidValueError } from "../../pg/types/index.ts"
 import { notify } from "../actions.ts"
 import { mayEdit } from "../capability.ts"
@@ -16,7 +16,7 @@ export const cellEditorComponent = "cell-editor"
 export type SpecialValue = "null" | "default"
 
 /** Marks a value that cannot be queued: the message is a sentence for the user. */
-interface Refused {
+export interface Refused {
   readonly kind: "refused"
   readonly message: string
 }
@@ -24,7 +24,7 @@ interface Refused {
 const editing = createTextEditing()
 
 /** The text that stands for a value while it is edited. A boolean is a word, not `t`. */
-function textOf(value: string, codec: Codec): string {
+export function textOf(value: string, codec: Codec): string {
   const decoded = codec.decode(value)
   return decoded.kind === "boolean" ? String(decoded.value) : value
 }
@@ -121,17 +121,7 @@ export class CellEditor {
         ? { kind: "default" }
         : refused(`${name} has no default, and cannot be NULL. Type a value.`)
     }
-    if (original !== null && text === textOf(original, codec)) {
-      return { kind: "value", value: original }
-    }
-    try {
-      return { kind: "value", value: codec.encode(text) }
-    } catch (error) {
-      if (error instanceof InvalidValueError) {
-        return refused(error.message)
-      }
-      throw error
-    }
+    return valueFromText(original, codec, text)
   }
 
   private setText(text: string, cursor: number): void {
@@ -144,6 +134,21 @@ export class CellEditor {
 
 function refused(message: string): Refused {
   return { kind: "refused", message }
+}
+
+/** The value that a text stands for: the original when it is the same, or what the codec reads. */
+export function valueFromText(original: Value, codec: Codec, text: string): NewValue | Refused {
+  if (original !== null && text === textOf(original, codec)) {
+    return { kind: "value", value: original }
+  }
+  try {
+    return { kind: "value", value: codec.encode(text) }
+  } catch (error) {
+    if (error instanceof InvalidValueError) {
+      return refused(error.message)
+    }
+    throw error
+  }
 }
 
 function isCtrl(key: Key, ...letters: readonly string[]): boolean {
@@ -159,15 +164,15 @@ function explainNoCatalog({ session, schema }: AppState): string {
       : "The tables are still being read. Try again in a moment."
 }
 
-/** Edits the cell under the cursor of the grid, or tells why it cannot be. */
-export function editCell(state: AppState): void {
+/** The cell under the cursor of the grid. When it cannot be edited, tells why and returns null. */
+export function cellToEdit(state: AppState): CellTarget | null {
   const { grid } = state
   if (grid === null) {
-    return
+    return null
   }
   if (grid.isCounting) {
     notify(state, "Wait until the rows are counted.", "warning")
-    return
+    return null
   }
   const row = grid.rowAt(grid.row)
   if (row === undefined) {
@@ -177,19 +182,33 @@ export function editCell(state: AppState): void {
         ? "There is no value to edit: the result has no rows."
         : "This row is not loaded yet. Try again in a moment.",
     )
-    return
+    return null
   }
   const targets = targetsOf(state, grid)
   if (targets === null) {
     notify(state, explainNoCatalog(state), "warning")
-    return
+    return null
   }
   const target = cellTarget(targets, state.queue, grid, row, grid.column)
   if (target.kind === "locked") {
     mayEdit(state, target.reason)
-  } else if (mayEdit(state)) {
+    return null
+  }
+  return mayEdit(state) ? target : null
+}
+
+/** Edits the cell under the cursor of the grid in its place, or tells why it cannot be. */
+export function editCell(state: AppState): void {
+  const target = cellToEdit(state)
+  if (target !== null) {
     state.cellEditor = new CellEditor(target)
   }
+}
+
+/** Queues the new value of a cell. The original one removes the change instead. */
+export function queueValue({ queue }: AppState, target: CellTarget, to: NewValue): void {
+  const { row, column, original } = target
+  queue.update(row, { column: column.name, from: original, to })
 }
 
 /**
@@ -206,8 +225,7 @@ export function queueCell(state: AppState): boolean {
     editor.problem = to.message
     return false
   }
-  const { row, column, original } = editor.target
-  state.queue.update(row, { column: column.name, from: original, to })
+  queueValue(state, editor.target, to)
   state.cellEditor = null
   return true
 }
@@ -246,10 +264,11 @@ export function queueCellAndNext(state: AppState): void {
   }
 }
 
-/** Closes the editor because its rows leave the screen, and says that the value is lost. */
+/** Closes the editor of a cell, in its place or over the panels, because its rows leave the screen, and says that the value is lost. */
 export function dropCellEditor(state: AppState): void {
-  if (state.cellEditor !== null) {
+  if (state.cellEditor !== null || state.valueEditor !== null) {
     state.cellEditor = null
+    state.valueEditor = null
     notify(state, "The rows were replaced: the value being typed was not queued.", "warning")
   }
 }

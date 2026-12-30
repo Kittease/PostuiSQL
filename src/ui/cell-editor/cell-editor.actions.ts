@@ -31,9 +31,9 @@ export function cellEditorActions({ state }: App): readonly Action[] {
   return [
     {
       id: "grid.edit",
-      description: "edit the value of the cell",
+      description: "edit the value in its cell",
       hint: { label: "edit" },
-      bindings: [inGrid("i", ["normal"]), inGrid("enter", ["normal"])],
+      bindings: [inGrid("i", ["normal"])],
       edits: true,
       run: () => editCell(state),
     },
