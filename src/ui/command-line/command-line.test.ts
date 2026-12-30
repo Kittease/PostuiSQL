@@ -73,7 +73,7 @@ for (const [columns, rows] of [
 
 test("a command gets all that follows its name, and the line is closed when it runs", () => {
   const ui = openUiTest()
-  const calls = record(ui, "where", "<cond>")
+  const calls = record(ui, "keep", "<cond>")
   let open = true
   ui.app.commands.register({
     name: "look",
@@ -82,7 +82,7 @@ test("a command gets all that follows its name, and the line is closed when it r
       open = ui.app.state.commandLine.typed !== null
     },
   })
-  run(ui, "where note = 'a  b'  ")
+  run(ui, "keep note = 'a  b'  ")
   run(ui, "look")
   assert.deepEqual(calls, ["note = 'a  b'"])
   assert.equal(open, false)

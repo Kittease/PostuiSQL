@@ -3,14 +3,14 @@
 import { type RelationRef, visible } from "../core/index.ts"
 import { focusPanel, notify, openObject } from "./actions.ts"
 import { confirm } from "./components/dialog.ts"
-import { isModified } from "./editor/editor.ts"
+import { wasTyped } from "./filter/filter.ts"
 import type { App } from "./panel.ts"
 import { closeResults, runOpened } from "./run/run.ts"
 
 /** Asks before the statement that was typed in the SQL panel is replaced by `name`. */
 export async function mayReplaceStatement(app: App, name: string): Promise<boolean> {
   return (
-    !isModified(app.state.editor) ||
+    !wasTyped(app.state) ||
     confirm(app, {
       title: `Open ${visible(name)}`,
       message: "Replace the statement in the SQL panel? What you typed there will be lost.",

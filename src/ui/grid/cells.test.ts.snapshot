@@ -48,7 +48,7 @@ exports[`the samples of every type of the seed > at 160x50 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────── row 1 of 5 · id number · 0 ms ─╯
   NORMAL  not connected
- i edit · Space select · / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+ i edit · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`the samples of every type of the seed > at 160x50 2`] = `
@@ -101,7 +101,7 @@ exports[`the samples of every type of the seed > at 160x50 2`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────── row 1 of 5 · a_category enum · 0 ms ─╯
   NORMAL  not connected
- i edit · Space select · / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+ i edit · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`the samples of every type of the seed > at 80x24 1`] = `
@@ -128,7 +128,7 @@ exports[`the samples of every type of the seed > at 80x24 1`] = `
 │ No queries yet         ││                                                    │
 ╰────────────────────────╯╰──────────────────── row 1 of 5 · id number · 0 ms ─╯
   NORMAL  not connected
- i edit · Space select · / find · K whole value · [ ] tabs · ? help
+ i edit · Space select · / find · f filter · K whole value · [ ] tabs · ? help
 `;
 
 exports[`the samples of every type of the seed > at 80x24 2`] = `
@@ -155,7 +155,7 @@ exports[`the samples of every type of the seed > at 80x24 2`] = `
 │ No queries yet         ││                                                    │
 ╰────────────────────────╯╰────────────── row 1 of 5 · a_category enum · 0 ms ─╯
   NORMAL  not connected
- i edit · Space select · / find · K whole value · [ ] tabs · ? help
+ i edit · Space select · / find · f filter · K whole value · [ ] tabs · ? help
 `;
 
 exports[`the samples of every type of the seed > in one grid 1`] = `
@@ -174,5 +174,5 @@ exports[`the samples of every type of the seed > in one grid 1`] = `
 │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── row 1 of 5 · id number · 0 ms ─╯
   NORMAL  not connected
- i edit · Space select · / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+ i edit · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;

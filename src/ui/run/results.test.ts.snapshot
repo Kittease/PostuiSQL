@@ -48,7 +48,7 @@ exports[`a table, an error above its rows, and a command, at 160x50 1`] = `
 │                                ││   ◻    37  2026-12-01 00:37:00+00  user-1   update  {"table":"orders","id":1038}                                           │
 ╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────── row 1 of ~48000000 · id bigint · 0 ms ─╯
   NORMAL  shop-local › audit.events  postgres@localhost:5432/shop · PostgreSQL 18.1
- i edit · Space select · / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+ i edit · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`a table, an error above its rows, and a command, at 160x50 2`] = `
@@ -101,7 +101,7 @@ exports[`a table, an error above its rows, and a command, at 160x50 2`] = `
 │                                ││   ◻    36  2026-12-01 00:36:00+00  user-0   insert  {"table":"orders","id":1037}                                           │
 ╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────── row 1 of ~48000000 · id bigint · 0 ms ─╯
   NORMAL  shop-local › audit.events  postgres@localhost:5432/shop · PostgreSQL 18.1                                              relation "nope" does not exist
- i edit · Space select · / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · Esc dismiss · ? help
+ i edit · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · Esc dismiss · ? help
 `;
 
 exports[`a table, an error above its rows, and a command, at 160x50 3`] = `
@@ -181,7 +181,7 @@ exports[`a table, an error above its rows, and a command, at 80x24 1`] = `
 │ No queries yet         ││   ◻    11  2026-12-01 00:11:00+00  user-11  delete │
 ╰────────────────────────╯╰──────────── row 1 of ~48000000 · id bigint · 0 ms ─╯
   NORMAL  shop-local › audit.events  postgres@localhost:5432/shop
- i edit · Space select · / find · K whole value · [ ] tabs · ? help
+ i edit · Space select · / find · f filter · K whole value · [ ] tabs · ? help
 `;
 
 exports[`a table, an error above its rows, and a command, at 80x24 2`] = `
@@ -208,7 +208,7 @@ exports[`a table, an error above its rows, and a command, at 80x24 2`] = `
 │ No queries yet         ││   ◻    10  2026-12-01 00:10:00+00  user-10  update │
 ╰────────────────────────╯╰──────────── row 1 of ~48000000 · id bigint · 0 ms ─╯
   NORMAL  shop-local › audit.events              relation "nope" does not exist
- i edit · Space select · / find · K whole value · Esc dismiss · ? help
+ i edit · Space select · / find · f filter · Esc dismiss · ? help
 `;
 
 exports[`a table, an error above its rows, and a command, at 80x24 3`] = `

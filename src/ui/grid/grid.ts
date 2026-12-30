@@ -612,6 +612,15 @@ export class Grid {
     this.left = other.left
   }
 
+  /**
+   * Puts the cursor on the column where it is in another grid, whose rows were filtered or sorted.
+   * It starts from the first row: the others are not in the same place any more.
+   */
+  takeColumnOf(other: Grid): void {
+    this.goToColumn(other.column)
+    this.left = other.left
+  }
+
   /** Stops counting the rows, to leave the connection to something else. */
   stopCounting(): void {
     this.toEnd = false

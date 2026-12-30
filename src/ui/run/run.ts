@@ -110,6 +110,29 @@ export function runWithParameters(app: App): void {
   startRun(app, [here], { from: 0 })
 }
 
+/**
+ * Runs the statement that starts at an offset of the SQL panel, whose filters or sort were just
+ * changed.
+ *
+ * @param ofRows whether it was the statement of the rows on the screen. The cursor then stays on its
+ * column, and the parameters that had a value keep it. Otherwise, the user is asked for them.
+ */
+export function runFiltered(app: App, start: number, ofRows: boolean): void {
+  const { state } = app
+  leaveSelection(state)
+  const statements = splitStatements(state.editor.vim.buffer.text)
+  const statement = statements.find((one) => one.start === start)
+  if (statement === undefined) {
+    return
+  }
+  const names = namedParameters(statement.text)
+  const { shown, failed } = state.parameters
+  const values = ofRows
+    ? [shown, failed].find((given) => names.every((name) => given[name] !== undefined))
+    : undefined
+  startRun(app, [statement], { from: 0, values, quiet: true, keepColumn: ofRows })
+}
+
 function leaveSelection(state: AppState): void {
   const { vim } = state.editor
   vim.leaveVisual()
@@ -143,26 +166,26 @@ interface RunOptions {
   /** Where the text of the statements starts in the SQL panel, or null when it is not there. */
   readonly from: number | null
   /** The values of the parameters. Without them, the user is asked. */
-  readonly values?: FormValues
+  readonly values?: FormValues | undefined
   /** Whether nothing is said when it works, because the rows are what the user asked for. */
   readonly quiet?: boolean
   /** Whether the statements already ran, and worked. */
   readonly repeated?: boolean
+  /** Whether the rows have the columns of those on the screen: the cursor then stays on its own. */
+  readonly keepColumn?: boolean
 }
 
-/** Starts statements, or tells why it cannot. */
-function startRun(app: App, statements: readonly Statement[], options: RunOptions): void {
-  const { state } = app
-  const { run, session } = state
-  const { connection } = session
-  if (state.report.opened !== null) {
+/** The connection to run a statement on, or null when none can start now: the user is told why. */
+export function readyConnection(state: AppState): Connection | null {
+  const { run, session, report } = state
+  if (report.opened !== null) {
     // A statement that nobody sees must not run: it could write.
     notify(
       state,
       "A report hides the SQL panel. Close it to see the statement, then run it.",
       "warning",
     )
-    return
+    return null
   }
   if (run.running) {
     notify(
@@ -170,14 +193,24 @@ function startRun(app: App, statements: readonly Statement[], options: RunOption
       "A statement is still running. Cancel it first, or wait for it to end.",
       "warning",
     )
+    return null
+  }
+  if (session.connection === null) {
+    notify(state, "Not connected. Press Enter on a profile, then run it again.", "warning")
+  }
+  return session.connection
+}
+
+/** Starts statements, or tells why it cannot. */
+function startRun(app: App, statements: readonly Statement[], options: RunOptions): void {
+  const { state } = app
+  const { run } = state
+  const connection = readyConnection(state)
+  if (connection === null) {
     return
   }
   if (statements.length === 0) {
     notify(state, "There is no statement to run.", "warning")
-    return
-  }
-  if (connection === null) {
-    notify(state, "Not connected. Press Enter on a profile, then run it again.", "warning")
     return
   }
   const highest = statements.reduce(
@@ -232,7 +265,7 @@ async function runAll(
   connection: Connection,
   statements: readonly Statement[],
   values: FormValues,
-  { from, quiet = false }: RunOptions,
+  { from, quiet = false, keepColumn = false }: RunOptions,
 ): Promise<void> {
   const { state, services } = app
   const text = state.editor.vim.buffer.text
@@ -305,7 +338,8 @@ async function runAll(
     state.run.buffer = bufferOf(state.open)
     state.parameters.shown = values
     if (last.source !== null) {
-      showRows(app, connection, last.source, { windowSize, previous, again })
+      const keep = again ? "cell" : keepColumn ? "column" : null
+      showRows(app, connection, last.source, { windowSize, previous, keep, statement: last.sql })
     }
   }
   state.run.failure = failure

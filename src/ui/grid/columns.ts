@@ -25,14 +25,15 @@ export interface ColumnKeys {
 }
 
 /**
- * Describes a column that the rows are not sorted by. Numbers are aligned on the right. Take the
- * kind and the name of the type from its codec: without a name, the kind stands for it.
+ * Describes a column. Numbers are aligned on the right. Take the kind and the name of the type from
+ * its codec: without a name, the kind stands for it.
  */
 export function columnOf(
   name: string,
   kind: ValueKind,
   keys: ColumnKeys,
   typeName: string = kind,
+  sort: GridColumn["sort"] = null,
 ): GridColumn {
   return {
     name,
@@ -41,7 +42,7 @@ export function columnOf(
     align: kind === "number" ? "right" : "left",
     key: keys.primary ? "pk" : keys.foreign ? "fk" : null,
     reference: keys.foreign,
-    sort: null,
+    sort,
   }
 }
 

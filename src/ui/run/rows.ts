@@ -11,6 +11,8 @@ import type {
 import { analyzeEditability, type KeyField } from "../../db/editability.ts"
 import { createTypeRegistry, type TypeRegistry } from "../../pg/types/index.ts"
 import { relationsRead } from "../../sql/relations-read.ts"
+import { type Filters, readFilters, type Sort } from "../../sql/rewrite.ts"
+import { chipsOf } from "../filter/chips.ts"
 import { liveCellRenderer } from "../grid/cells.ts"
 import { type ColumnKeys, columnOf, type GridColumn } from "../grid/columns.ts"
 import { Grid } from "../grid/grid.ts"
@@ -23,8 +25,13 @@ export interface RowsOptions {
   readonly windowSize: number
   /** The grid that was there, when it was about the same buffer. */
   readonly previous: Grid | null
-  /** Whether that grid had the rows of the same statement: the cursor then stays in place. */
-  readonly again: boolean
+  /**
+   * What the cursor keeps of its place in that grid: all of it when it had the rows of the same
+   * statement, the column when these were only filtered or sorted.
+   */
+  readonly keep: "cell" | "column" | null
+  /** The statement as the user wrote it, to show its filters and its sort. */
+  readonly statement: string
 }
 
 /** Puts the rows of a source in the Results tab. What was there must be closed. */
@@ -32,14 +39,17 @@ export function showRows(
   app: App,
   connection: Connection,
   source: DataSource,
-  { windowSize, previous, again }: RowsOptions,
+  { windowSize, previous, keep, statement }: RowsOptions,
 ): void {
   const { state, services } = app
   const { fields, sql } = source
   const types = createTypeRegistry(connection.types)
+  const filters: Filters = readFilters(statement) ?? { conditions: [], sorts: [] }
+  const { sorts } = filters
+  state.filter.chips = chipsOf(statement, sorts)
   const grid = new Grid({
     source,
-    columns: columnsOf(fields, types, null),
+    columns: columnsOf(fields, types, null, sorts),
     windowSize,
     run: app.run,
     cell: liveCellRenderer(() => state.settings.ui.nullText),
@@ -53,15 +63,17 @@ export function showRows(
       after: (delayMs, callback) => services.clock.after(delayMs, callback),
     },
   })
-  if (previous !== null && again) {
+  if (previous !== null && keep === "cell") {
     grid.takePlaceOf(previous)
+  } else if (previous !== null && keep === "column") {
+    grid.takeColumnOf(previous)
   }
   state.grid = grid
   if (fields.some(({ tableOid }) => tableOid !== 0)) {
     app.run(async () => {
       const catalog = await services.catalog.snapshot(connection)
       if (!grid.isClosed) {
-        grid.describe(columnsOf(fields, types, catalog), rowKeyOf(fields, sql, catalog))
+        grid.describe(columnsOf(fields, types, catalog, sorts), rowKeyOf(fields, sql, catalog))
         state.sources = sourcesOf(fields, sql, catalog)
       }
     })
@@ -73,11 +85,23 @@ export function columnsOf(
   fields: readonly Field[],
   types: TypeRegistry,
   catalog: CatalogSnapshot | null,
+  sorts: readonly Sort[],
 ): GridColumn[] {
   return fields.map((field) => {
     const { kind, typeName } = types.codec(field.typeOid)
-    return columnOf(field.name, kind, keysOf(field, catalog), typeName)
+    const sort = directionOf(field.name, sorts)
+    return columnOf(field.name, kind, keysOf(field, catalog), typeName, sort)
   })
+}
+
+/** How a statement sorts its rows by a column, or null when it does not. */
+function directionOf(name: string, sorts: readonly Sort[]): GridColumn["sort"] {
+  for (const sort of sorts) {
+    if (sort.kind === "column" && sort.column === name) {
+      return sort.descending ? "descending" : "ascending"
+    }
+  }
+  return null
 }
 
 /** The keys of the table that the column of a field belongs to, whatever the query names it. */

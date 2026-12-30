@@ -1,5 +1,6 @@
 import { truncate, wrap } from "tui"
 import { put, putMessage } from "../draw.ts"
+import { drawChips } from "../filter/chips.ts"
 import { drawGrid, gridPosition } from "../grid/draw.ts"
 import { gridComponent } from "../grid/grid.actions.ts"
 import type { PanelArea, ResultsTab } from "../panel.ts"
@@ -7,6 +8,9 @@ import { linesAboveRows, type ReportLine, reportOf } from "../run/report.ts"
 import type { AppState } from "../state.ts"
 
 export const order = 10
+
+/** The fewest rows left for the grid, its header included, for the filters to be written above. */
+const leastGridRows = 3
 
 /** The transaction of the user. The one that a report runs its queries in is not theirs. */
 function transactionOf({ session, report }: AppState) {
@@ -56,8 +60,13 @@ function draw(area: PanelArea): void {
   }
   const lines = linesAboveRows(state.run, transactionOf(state), state.notifications)
   // At least half of the panel stays for the rows.
-  const used = drawLines(area, lines, Math.floor(rect.rows / 2))
+  let used = drawLines(area, lines, Math.floor(rect.rows / 2))
   const { x, y, columns, rows } = rect
+  const { chips } = state.filter
+  if (chips.length > 0 && rows - used > leastGridRows) {
+    drawChips({ frame, theme, rect: { x, y: y + used, columns, rows: 1 } }, chips)
+    used++
+  }
   const below = { x, y: y + used, columns, rows: rows - used }
   drawGrid({ frame, theme, rect: below }, grid, focused)
 }
