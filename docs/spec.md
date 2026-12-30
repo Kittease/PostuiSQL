@@ -94,6 +94,8 @@ Two scopes with the same layout. The repository scope is the nearest `.postuisql
 ~/.postuisql/state/    # history, last session (user scope only)
 ```
 
+`state/session.json` holds the last profile that was connected to and the table that was open. The table is opened again when that profile is the next one connected to, if it still exists and the SQL panel is empty. A repository profile is remembered with the path of its `.postuisql`. A connection from a URL changes nothing in this file. A missing or damaged file counts as no last session.
+
 ```toml
 # profiles.toml
 [profiles.shop-local]
@@ -223,6 +225,10 @@ postuisql agent-guide
 postuisql --version
 ```
 
+- Without an argument, the UI opens on the Profiles panel, not connected, with the cursor on the last profile used. On a profile or a URL, it connects at once and opens on the Schema panel.
+  - A profile that does not exist, or a URL that cannot be used, is a usage error (`2`) before the UI opens. A connection that fails is a dialog in the UI, which then goes to the profiles.
+  - A URL starts with `postgres://` or `postgresql://`. The `PG*` variables complete it. It is not saved as a profile, and is named `host/database`, which no profile can be called.
+  - The password of a URL stays in memory: it is never written to a file, offered to the keychain or shown. The shell can still keep the command line in its history, and other users can see it in the list of processes: `PGPASSWORD` and pgpass avoid both.
 - Every command takes `--format table|json|csv`, `--no-color`, `--project-dir <path>`, `--help`.
 - Help is generated from the command definitions in `src/cli/commands/`. It documents the keys of the JSON output: keys may be added, never renamed or removed.
 - A first word that is not a command is a profile or a URL. When it is nearly a command name it is refused with a suggestion; `postuisql -- <profile>` opens it anyway. After `--` nothing is read as a flag or a command.
@@ -367,6 +373,8 @@ Rules that keep parallel work from colliding:
   - Rows are laid out from the start and only as far as they are shown. The number of rows is therefore unknown until the end was reached, except for a short value or a `bytea`. `G` lays out all of it.
   - After a resize, the same part of the value is in view.
 - `src/ui/session.ts` holds the connection of the interface: `state.session.connection`, to `state.profile`. `connectTo` opens it, `disconnect` closes it, and nothing else sets either of them.
+  - `state.profile` has a `scope` of null for a server given by a URL (`connectToServer`). Whatever is kept about a connection, on the disk or in the keychain, must leave those out.
+  - `src/launch.ts` reads the argument of the command line, and `openStart` of `src/ui/start.ts` connects to what it found.
   - The new connection is opened before the previous one is closed, so an attempt that fails or is cancelled changes nothing. The grid and the open table go with the connection; the text of the editor stays.
   - The queued changes are about the database of the connection. Leaving it asks first, then empties the queue and its history.
   - A password is asked when none is found or when the server refuses it, whatever its source. Any other failure is a dialog with the whole message, which offers to try again.
