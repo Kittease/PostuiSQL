@@ -17,7 +17,10 @@ This document records the decisions taken before the backlog was written. A tick
   - The keychain is reached through the tool of each system (`security`, `secret-tool`, Windows PowerShell), with passwords on standard input and output only, never in process arguments.
   - An entry is filed under `PostuiSQL` and `user/<profile>`, or `repo:<directory>/<profile>` so that a cloned repository cannot receive the password of another one.
   - Resolution order: keychain, `PGPASSWORD`, pgpass, prompt. An unavailable keychain is reported and skipped.
-- **SSL** modes `disable`, `prefer` (default), `require`, `verify-ca`, `verify-full`.
+- **SSL** modes `disable`, `prefer` (default), `require`, `verify-ca`, `verify-full`, with the meaning libpq gives them.
+  - `prefer` tries again without encryption when the server fails to set it up, or when its rules refuse an encrypted connection. It does not after a wrong password.
+  - `require` accepts any certificate, unless `sslrootcert` names authorities to check it against. A Unix socket is never encrypted.
+  - A password the server asks for in clear text on an unencrypted connection is sent, as libpq does, and `Connection.warnings` says so.
 - **Paging.** Continuous virtual scrolling with windowed fetches; `G` reaches the real last row. Explicit pages are the accepted fallback if performance targets cannot be met.
 - **Snippets and reports** are files that can be committed and shared with a team.
 - **Agents are first-class users** through a documented CLI.
@@ -229,6 +232,7 @@ Contracts that every module relies on (`src/core/index.ts`):
 - A value is the text the server sends, or null: `t` for true, all the digits of a bigint, `{a,b}` for an array. Codecs turn it into something to draw; the change queue compares and writes the text.
 - The codecs are in `src/pg/types/`, found by type OID in a registry that each connection owns, because the OIDs of user types differ between databases. Typed text is checked before it is sent. Dates are only read as year-month-day, since `01/02/2026` means two days depending on a server setting. What needs the table or the server version (length, precision, constraints) is left to the server.
 - A connection runs one statement at a time and later calls wait for their turn. Anything that waits for the server takes an `AbortSignal`, and `isCancelled` recognises the error of a cancelled request.
+- A connection that cannot be opened or is gone is a `ConnectionError`, whose `problem` tells why: `password-missing` means that the user has to be asked. What the server refuses is a `PgError`, a wrong password included (`28P01`). COPY to or from the client is a `RefusedError`, and the connection stays usable.
 - `Services` takes the connection as an argument (`catalog.snapshot(connection)`, `data.open(connection, sql)`), and no service holds a "current" one.
 - Do not compare these objects by identity (`===`): the native build may copy an object when it is passed as another type. Compare ids, or scope and name.
 - `src/core/fakes/` has every service in memory (`createFakeServices`), with controls to delay, fail and inspect calls. It is what UI tests and the demo run on.
@@ -258,12 +262,12 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - Avoid `Intl` features that need ICU data beside the executable.
 - Two TypeScript configs. `tsconfig.json` is the one scriptc reads, and scriptc applies it to the sources of our dependencies too, so it holds only options that `tui` satisfies. `tsconfig.check.json` extends it with stricter options for our own code (`noUncheckedIndexedAccess`) and is the one `npm run typecheck` uses.
 - scriptc skips code that the entry does not use, so a passing build says nothing about a module that is not wired in yet. `npm run check:native` compiles every module under `src/`, used or not. `CLAUDE.md` lists what makes it fail.
-- The smoke test runs the built binary, not the TypeScript. It also builds and runs a minimal `tui` program (`test/fixtures/tui.ts`), so a change that stops `tui` from compiling is noticed, and a program that computes the answers of each login method (`test/programs/auth.ts`), so the cryptography is proven natively.
+- The smoke test runs the built binary, not the TypeScript. It also builds and runs a minimal `tui` program (`test/fixtures/tui.ts`), so a change that stops `tui` from compiling is noticed, and a program that computes the answers of each login method (`test/programs/auth.ts`), so the cryptography is proven natively. When `TEST_DATABASE_URL` is set, it also builds and runs a program that connects to that server and runs a query.
 
 ## Testing
 
 - Unit tests (`*.test.ts`, node:test) next to the code.
 - UI tests drive the real app headlessly on fakes (`openUiTest` in `test/helpers/ui.ts`): press keys, read the screen, assert.
-- Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere.
+- Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere. Those of the connection run a second time compiled to a native executable, TLS included, against a server started by the test with the certificates of `test/fixtures/tls/`.
 - End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
 - CI (`.github/workflows/ci.yml`) runs the steps of `npm run verify` on Linux, macOS and Windows, the keychain test on macOS and Windows, and the integration tests on Linux. Windows builds need `zig`, which scriptc links with there.

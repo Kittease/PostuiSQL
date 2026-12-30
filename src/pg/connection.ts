@@ -1,0 +1,339 @@
+import type { Socket } from "node:net"
+import type {
+  Connection,
+  ConnectionTarget,
+  Portal,
+  RequestOptions,
+  ServerInfo,
+  SslMode,
+  TransactionState,
+} from "../core/connection.ts"
+import { ConnectionError, cancelledError, PgError, RefusedError } from "../core/errors.ts"
+import type { ResultSet, Value } from "../core/result.ts"
+import { Authenticator } from "./auth/authenticator.ts"
+import { AuthenticationError } from "./auth/errors.ts"
+import { Channel } from "./channel.ts"
+import { encodeCopyFail, encodeQuery, encodeStartup } from "./protocol/encode.ts"
+import { copyRefusal, ResultCollector } from "./results.ts"
+import { Secret } from "./secret.ts"
+import { isLocalSocket, openSocket, timeoutError } from "./socket.ts"
+import { Turns } from "./turns.ts"
+
+const defaultTimeoutMs = 10_000
+/** A longer delay would overflow the timer, which then fires at once. */
+const maxTimeoutMs = 2 ** 31 - 1
+
+/** Options of `connect`. */
+export interface ConnectOptions extends RequestOptions {
+  /** How long to wait for an open session: 10 seconds unless given, and 0 for no limit. */
+  readonly timeoutMs?: number
+  /** The name shown by `pg_stat_activity`: `postuisql` unless given. */
+  readonly applicationName?: string
+  /** Command-line options for the server session, such as `-c search_path=sales`. */
+  readonly serverOptions?: string
+}
+
+/**
+ * Opens a session on a server, as `ConnectionService.connect` describes.
+ *
+ * With `sslMode` `prefer`, a server that offers encryption but fails to set it up, or that refuses
+ * this user when encrypted, is tried again without encryption.
+ */
+export async function connect(
+  target: ConnectionTarget,
+  password: string | null,
+  options: ConnectOptions = {},
+): Promise<Connection> {
+  const { signal, timeoutMs = defaultTimeoutMs } = options
+  if (signal?.aborted) {
+    throw cancelledError()
+  }
+  const secret = password === null ? undefined : new Secret(password)
+  const sockets = new SocketList()
+  let cleanUp = () => {}
+  try {
+    return await new Promise<Connection>((resolve, reject) => {
+      // Rejecting comes first: destroying a socket also makes `open` reject, for a lesser reason.
+      const abort = () => reject(cancelledError())
+      const timer =
+        timeoutMs > 0
+          ? setTimeout(() => reject(timeoutError(target)), Math.min(timeoutMs, maxTimeoutMs))
+          : undefined
+      signal?.addEventListener("abort", abort)
+      cleanUp = () => {
+        clearTimeout(timer)
+        signal?.removeEventListener("abort", abort)
+      }
+      open(target, secret, options, sockets).then(resolve, reject)
+    })
+  } catch (error) {
+    sockets.destroy()
+    throw error
+  } finally {
+    cleanUp()
+  }
+}
+
+/** The sockets opened by one call to `connect`. Once destroyed, it lets no other one live. */
+class SocketList {
+  /** Functions, since scriptc has no typed array of sockets. */
+  #destroyers: (() => void)[] = []
+  #destroyed = false
+
+  get destroyed(): boolean {
+    return this.#destroyed
+  }
+
+  add(socket: Socket): void {
+    this.#destroyers.push(() => socket.destroy())
+    if (this.#destroyed) {
+      this.clear()
+    }
+  }
+
+  /** Destroys the sockets opened so far, before another try. */
+  clear(): void {
+    for (const destroy of this.#destroyers) {
+      destroy()
+    }
+    this.#destroyers = []
+  }
+
+  destroy(): void {
+    this.#destroyed = true
+    this.clear()
+  }
+}
+
+/** Opens a session, with a second try without encryption when `prefer` allows it. */
+async function open(
+  target: ConnectionTarget,
+  password: Secret | undefined,
+  options: ConnectOptions,
+  sockets: SocketList,
+): Promise<Connection> {
+  if (target.sslMode !== "prefer") {
+    return openWith(target.sslMode, target, password, options, sockets)
+  }
+  try {
+    return await openWith("prefer", target, password, options, sockets)
+  } catch (error) {
+    if (sockets.destroyed || !blamesEncryption(error)) {
+      throw error
+    }
+    sockets.clear()
+    try {
+      return await openWith("disable", target, password, options, sockets)
+    } catch (second) {
+      // Refused both ways: the first answer is about the connection the user would rather have.
+      throw refusesConnection(second) ? error : second
+    }
+  }
+}
+
+function blamesEncryption(error: unknown): boolean {
+  return (error instanceof ConnectionError && error.problem === "tls") || refusesConnection(error)
+}
+
+/** Whether the rules of the server (`pg_hba.conf`) do not let this user in from here. */
+function refusesConnection(error: unknown): boolean {
+  return error instanceof PgError && error.code === "28000"
+}
+
+async function openWith(
+  sslMode: SslMode,
+  target: ConnectionTarget,
+  password: Secret | undefined,
+  options: ConnectOptions,
+  sockets: SocketList,
+): Promise<Connection> {
+  const { socket, encrypted } = await openSocket(target, sslMode, (opened) => sockets.add(opened))
+  const channel = new Channel(socket)
+  try {
+    const warnings = await logIn(channel, target, password, options, encrypted)
+    return new ServerConnection(channel, target, describeServer(channel, encrypted), warnings)
+  } catch (error) {
+    throw error instanceof AuthenticationError ? toConnectionError(error) : error
+  }
+}
+
+/** Starts the session and returns what the user should know about it. */
+async function logIn(
+  channel: Channel,
+  target: ConnectionTarget,
+  password: Secret | undefined,
+  options: ConnectOptions,
+  encrypted: boolean,
+): Promise<string[]> {
+  const authenticator = new Authenticator(target.user, password)
+  const warnings: string[] = []
+  let authenticated = false
+  await channel.exchange(encodeStartup(startupParameters(target, options)), (message) => {
+    switch (message.type) {
+      case "errorResponse":
+        throw new PgError({ ...message.fields })
+      case "noticeResponse":
+        if (message.fields.severity === "WARNING") {
+          warnings.push(message.fields.message)
+        }
+        return false
+      case "readyForQuery":
+        // Otherwise a false server could skip the proof that it knows the password.
+        if (!authenticated) {
+          throw new AuthenticationError(
+            "protocol",
+            "The server opened the session before the end of the login, so it may not be the one you expect. Check the host and the port.",
+          )
+        }
+        return true
+      default: {
+        const answer = authenticator.answer(message)
+        if (answer !== null) {
+          channel.write(answer)
+        }
+        if (message.type === "authenticationOk") {
+          authenticated = true
+        }
+        if (
+          message.type === "authenticationCleartextPassword" &&
+          !encrypted &&
+          !isLocalSocket(target)
+        ) {
+          warnings.push(
+            "The password was sent without encryption, so others on the network could read it. Use sslmode=require, or SCRAM passwords on the server.",
+          )
+        }
+        return false
+      }
+    }
+  })
+  return warnings
+}
+
+function startupParameters(
+  target: ConnectionTarget,
+  options: ConnectOptions,
+): Record<string, string> {
+  const parameters: Record<string, string> = {
+    user: target.user,
+    database: target.database,
+    client_encoding: "UTF8",
+    application_name: options.applicationName ?? "postuisql",
+  }
+  if (options.serverOptions !== undefined) {
+    parameters.options = options.serverOptions
+  }
+  if (target.readOnly) {
+    // The server applies it after `options`, which therefore cannot lift it.
+    parameters.default_transaction_read_only = "on"
+  }
+  return parameters
+}
+
+function describeServer(channel: Channel, encrypted: boolean): ServerInfo {
+  const version = channel.parameters.get("server_version") ?? ""
+  return { version, versionNumber: parseVersion(version), encrypted }
+}
+
+/** Reads `18.1 (Debian 18.1-1)`, `19beta1` or `9.6.3` as the server numbers its versions. */
+export function parseVersion(version: string): number {
+  const parts = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(version)
+  const major = Number(parts?.[1] ?? 0)
+  const minor = Number(parts?.[2] ?? 0)
+  // Before 10, the first two numbers made the major version.
+  return major >= 10
+    ? major * 10_000 + minor
+    : major * 10_000 + minor * 100 + Number(parts?.[3] ?? 0)
+}
+
+/** Says a login we gave up in the terms of the core, the only ones the UI and the CLI know. */
+function toConnectionError(error: AuthenticationError): ConnectionError {
+  switch (error.problem) {
+    case "password-missing":
+      return new ConnectionError("password-missing", error.message)
+    case "protocol":
+      return new ConnectionError("protocol", error.message)
+    default:
+      return new ConnectionError("login", error.message)
+  }
+}
+
+/**
+ * A session on a real server.
+ *
+ * Not there yet: parameters and portals, which reject, and cancelling a statement that was sent
+ * (`cancel`, `signal`, `timeoutMs`). A signal does cancel a statement that waits for its turn.
+ */
+class ServerConnection implements Connection {
+  readonly target: ConnectionTarget
+  readonly server: ServerInfo
+  readonly warnings: readonly string[]
+  readonly #channel: Channel
+  readonly #turns = new Turns()
+
+  constructor(
+    channel: Channel,
+    target: ConnectionTarget,
+    server: ServerInfo,
+    warnings: readonly string[],
+  ) {
+    this.#channel = channel
+    this.target = target
+    this.server = server
+    this.warnings = warnings
+  }
+
+  get transactionState(): TransactionState {
+    return this.#channel.transactionState
+  }
+
+  get closed(): boolean {
+    return this.#channel.ended
+  }
+
+  async query(sql: string, options: RequestOptions = {}): Promise<readonly ResultSet[]> {
+    const request = encodeQuery(sql)
+    this.#channel.checkOpen()
+    const endTurn = await this.#turns.take(options.signal)
+    try {
+      const results = new ResultCollector()
+      await this.#channel.exchange(request, (message) => {
+        results.add(message)
+        if (message.type === "copyInResponse") {
+          this.#channel.write(encodeCopyFail(copyRefusal))
+        }
+        return message.type === "readyForQuery"
+      })
+      return results.finish()
+    } finally {
+      endTurn()
+    }
+  }
+
+  async execute(
+    _sql: string,
+    _params: readonly Value[],
+    _options?: RequestOptions,
+  ): Promise<ResultSet> {
+    throw new RefusedError("Statements with parameters are not supported yet.")
+  }
+
+  async openPortal(
+    _sql: string,
+    _params: readonly Value[],
+    _options?: RequestOptions,
+  ): Promise<Portal> {
+    throw new RefusedError("Reading rows in pages is not supported yet.")
+  }
+
+  async cancel(): Promise<void> {
+    if (!this.#channel.busy) {
+      return
+    }
+    throw new RefusedError("Cancelling a statement is not supported yet.")
+  }
+
+  async close(): Promise<void> {
+    await this.#channel.close()
+  }
+}

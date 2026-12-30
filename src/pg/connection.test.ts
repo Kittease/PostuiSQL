@@ -1,0 +1,378 @@
+// The cases the development server cannot produce, against servers that misbehave on purpose.
+import assert from "node:assert/strict"
+import { connect as dial, type Socket } from "node:net"
+import { describe, test } from "node:test"
+import {
+  certificate,
+  closedPort,
+  listen,
+  listenWithTls,
+  serverError,
+  serverMessage,
+  welcome,
+} from "../../test/helpers/servers.ts"
+import type { ConnectionTarget } from "../core/connection.ts"
+import { ConnectionError, type ConnectionProblem, isCancelled, PgError } from "../core/errors.ts"
+import { connect, parseVersion } from "./connection.ts"
+import { encodeSslRequest } from "./protocol/encode.ts"
+
+const password = "s3cret-é"
+
+function target(port: number, changes: Partial<ConnectionTarget> = {}): ConnectionTarget {
+  return {
+    host: "127.0.0.1",
+    port,
+    database: "shop",
+    user: "ada",
+    sslMode: "disable",
+    sslRootCert: null,
+    readOnly: false,
+    ...changes,
+  }
+}
+
+/** Accepts a rejection that is a `ConnectionError`, with a message that never has the password. */
+function failsWith(problem: ConnectionProblem, message: RegExp) {
+  return (error: unknown) => {
+    assert.ok(error instanceof ConnectionError, String(error))
+    assert.equal(error.problem, problem, error.message)
+    assert.match(error.message, message)
+    assert.doesNotMatch(error.message, /s3cret/)
+    return true
+  }
+}
+
+/** Whether these bytes ask for encryption rather than for a session. */
+function asksForTls(chunk: Buffer): boolean {
+  return chunk.equals(encodeSslRequest())
+}
+
+/** A server that answers `replies` one by one, each time the client sends something. */
+function script(...replies: (Buffer | string)[]): Promise<number> {
+  return listen((socket) => {
+    const left = [...replies]
+    socket.on("data", () => {
+      const reply = left.shift()
+      if (reply !== undefined) {
+        socket.write(reply)
+      }
+    })
+  })
+}
+
+describe("reaching the server", () => {
+  test("a closed port fails at once and says what to check", async () => {
+    const port = await closedPort()
+    const started = Date.now()
+    await assert.rejects(
+      connect(target(port), password, { timeoutMs: 5000 }),
+      failsWith("unreachable", new RegExp(`^127\\.0\\.0\\.1:${port} refused the connection\\.`)),
+    )
+    assert.ok(Date.now() - started < 5000)
+    await assert.rejects(
+      connect(target(port, { host: "localhost" }), password),
+      failsWith("unreachable", /^localhost:\d+ refused the connection\./),
+    )
+  })
+
+  test("an unknown host is named", async () => {
+    await assert.rejects(
+      connect(target(5432, { host: "no-such-host.invalid" }), password),
+      failsWith("unreachable", /no-such-host\.invalid/),
+    )
+  })
+
+  test("a missing Unix socket is named", { skip: process.platform === "win32" }, async () => {
+    await assert.rejects(
+      connect(target(5432, { host: "/no/such/directory", sslMode: "verify-full" }), password),
+      failsWith("unreachable", /no PostgreSQL socket at \/no\/such\/directory\/\.s\.PGSQL\.5432/),
+    )
+  })
+
+  test("a server that stays silent fails after the timeout, whatever the step", async () => {
+    const steps: [port: number, changes: Partial<ConnectionTarget>][] = [
+      [await script(), {}],
+      [await script(), { sslMode: "prefer" }],
+      [await script("S"), { sslMode: "prefer" }],
+      [await script("S"), { sslMode: "require" }],
+      [await script("N", serverMessage("R", "\0\0\0\x03")), { sslMode: "prefer" }],
+    ]
+    await Promise.all(
+      steps.map(async ([port, changes]) => {
+        const started = Date.now()
+        await assert.rejects(
+          connect(target(port, changes), password, { timeoutMs: 100 }),
+          failsWith("timeout", /did not answer in time/),
+        )
+        assert.ok(Date.now() - started < 2000)
+      }),
+    )
+  })
+
+  test("giving up closes the socket", async () => {
+    let closed = () => {}
+    const socketClosed = new Promise<void>((resolve) => {
+      closed = resolve
+    })
+    let reached = () => {}
+    const serverReached = new Promise<void>((resolve) => {
+      reached = resolve
+    })
+    const port = await listen((socket) => {
+      socket.on("data", () => reached())
+      socket.on("close", () => closed())
+    })
+    const abort = new AbortController()
+    const attempt = assert.rejects(
+      connect(target(port), password, { signal: abort.signal, timeoutMs: 0 }),
+      isCancelled,
+    )
+    await serverReached
+    abort.abort()
+    await attempt
+    await socketClosed
+    await assert.rejects(connect(target(port), password, { signal: abort.signal }), isCancelled)
+  })
+
+  test("a server that hangs up, or is not PostgreSQL, is reported", async () => {
+    const hangsUp = await listen((socket) => socket.destroy())
+    for (const sslMode of ["disable", "require"] as const) {
+      await assert.rejects(connect(target(hangsUp, { sslMode }), password), ConnectionError)
+    }
+    const web = await script("HTTP/1.1 400 Bad Request\r\n\r\n")
+    for (const sslMode of ["disable", "prefer", "require"] as const) {
+      await assert.rejects(
+        connect(target(web, { sslMode }), password),
+        failsWith("protocol", /Check the host and the port/),
+      )
+    }
+  })
+})
+
+describe("logging in", () => {
+  const cleartext = serverMessage("R", "\0\0\0\x03")
+
+  test("a password sent without encryption gives a warning", async () => {
+    let sent = ""
+    const port = await listen((socket) => {
+      socket.once("data", () => {
+        socket.write(cleartext)
+        socket.once("data", (chunk: Buffer) => {
+          sent = chunk.toString("utf8", 5)
+          socket.write(welcome)
+        })
+      })
+    })
+    const connection = await connect(target(port), password)
+    assert.equal(sent, `${password}\0`)
+    assert.equal(connection.warnings.length, 1)
+    assert.match(connection.warnings[0] ?? "", /password was sent without encryption/)
+    assert.doesNotMatch(JSON.stringify(connection), /s3cret/)
+    await connection.close()
+  })
+
+  test("a password sent with encryption gives none", async () => {
+    const port = await listenWithTls(await script(cleartext, welcome))
+    const connection = await connect(target(port, { sslMode: "require" }), password)
+    assert.equal(connection.server.encrypted, true)
+    assert.deepEqual(connection.warnings, [])
+    await connection.close()
+  })
+
+  test("a warning of the server is kept, and a notice is not", async () => {
+    const say = (severity: string, text: string) =>
+      serverMessage("N", `S${severity}\0C00000\0M${text}\0\0`)
+    const port = await script(
+      Buffer.concat([say("NOTICE", "hello"), say("WARNING", "collation mismatch"), welcome]),
+    )
+    const connection = await connect(target(port), null)
+    assert.deepEqual(connection.warnings, ["collation mismatch"])
+    assert.equal(connection.server.version, "18.1")
+    assert.equal(connection.server.versionNumber, 180001)
+    await connection.close()
+  })
+
+  test("a login we give up is told in the terms of the core, and closes the socket", async () => {
+    const attempts: [Buffer, string | null, ConnectionProblem, RegExp][] = [
+      [cleartext, null, "password-missing", /asks for the password of ada/],
+      [cleartext, "", "password-missing", /asks for the password of ada/],
+      [serverMessage("R", "\0\0\0\x07"), password, "login", /GSSAPI/],
+      [serverMessage("R", "\0\0\0\x0aOTHER\0\0"), password, "login", /OTHER/],
+      [serverMessage("R", "\0\0\0\x63"), password, "protocol", /method 99/],
+      [serverMessage("Z", "I"), password, "protocol", /before the end of the login/],
+    ]
+    for (const [reply, given, problem, message] of attempts) {
+      let closed = () => {}
+      const socketClosed = new Promise<void>((resolve) => {
+        closed = resolve
+      })
+      const port = await listen((socket) => {
+        socket.on("close", () => closed())
+        socket.on("data", () => socket.write(reply))
+      })
+      await assert.rejects(connect(target(port), given), failsWith(problem, message))
+      await socketClosed
+    }
+  })
+
+  test("a server cannot skip its part of SCRAM", async () => {
+    const scram = serverMessage("R", "\0\0\0\x0aSCRAM-SHA-256\0\0")
+    for (const shortcut of [welcome, serverMessage("Z", "I")]) {
+      const port = await script(scram, shortcut)
+      await assert.rejects(connect(target(port), password), failsWith("protocol", /login/))
+    }
+  })
+})
+
+describe("sslmode prefer", () => {
+  /** Offers encryption, then does `handshake`; `plain` answers those who come without it. */
+  function halfEncrypted(handshake: (socket: Socket) => void, plain: Buffer): Promise<number> {
+    return listen((socket) => {
+      socket.once("data", (chunk: Buffer) => {
+        if (asksForTls(chunk)) {
+          socket.write("S")
+          socket.once("data", () => handshake(socket))
+        } else {
+          socket.write(plain)
+        }
+      })
+    })
+  }
+
+  const failures: Record<string, (socket: Socket) => void> = {
+    "hangs up": (socket) => socket.destroy(),
+    "answers something else": (socket) => socket.write("not TLS at all"),
+  }
+  for (const [name, handshake] of Object.entries(failures)) {
+    test(`connects without encryption when the server ${name}`, async () => {
+      const port = await halfEncrypted(handshake, welcome)
+      const connection = await connect(target(port, { sslMode: "prefer" }), password)
+      assert.equal(connection.server.encrypted, false)
+      await connection.close()
+      await assert.rejects(
+        connect(target(port, { sslMode: "require" }), password),
+        failsWith("tls", /encrypted/),
+      )
+    })
+  }
+
+  test("reports the TLS error when the server also refuses to go without", async () => {
+    const refusal = serverError("FATAL", "28000", "no pg_hba.conf entry, no encryption")
+    const port = await halfEncrypted((socket) => socket.destroy(), refusal)
+    await assert.rejects(
+      connect(target(port, { sslMode: "prefer" }), password),
+      failsWith("tls", /encrypted/),
+    )
+  })
+
+  test("tries without encryption when the rules refuse it, but not on a wrong password", async () => {
+    for (const code of ["28000", "28P01"]) {
+      const encryptedServer = await listenWithTls(
+        await script(serverError("FATAL", code, "refused")),
+      )
+      let plainAttempts = 0
+      const port = await listen((socket) => {
+        socket.once("data", (chunk: Buffer) => {
+          if (!asksForTls(chunk)) {
+            plainAttempts++
+            socket.write(welcome)
+            return
+          }
+          const upstream = dial(encryptedServer, "127.0.0.1")
+          upstream.on("error", () => {})
+          upstream.write(chunk)
+          upstream.pipe(socket)
+          socket.pipe(upstream)
+        })
+      })
+      const attempt = connect(target(port, { sslMode: "prefer" }), password)
+      if (code === "28000") {
+        const connection = await attempt
+        assert.equal(connection.server.encrypted, false)
+        await connection.close()
+        assert.equal(plainAttempts, 1)
+      } else {
+        await assert.rejects(attempt, (error) => error instanceof PgError && error.code === code)
+        assert.equal(plainAttempts, 0)
+      }
+    }
+  })
+})
+
+describe("encryption", () => {
+  test("bytes added after the answer of the server are refused", async () => {
+    const port = await script(Buffer.concat([Buffer.from("S"), welcome]))
+    await assert.rejects(
+      connect(target(port, { sslMode: "require" }), password),
+      failsWith("protocol", /did not answer like a PostgreSQL server/),
+    )
+  })
+
+  test("a wrong sslrootcert is reported before anything is sent", async () => {
+    let reached = false
+    const port = await listen(() => {
+      reached = true
+    })
+    const missing = "/no/such/ca.crt"
+    const key = certificate("server").replace(/crt$/, "key")
+    for (const [sslRootCert, message] of [
+      [missing, /\/no\/such\/ca\.crt cannot be read/],
+      [key, /holds no certificate/],
+    ] as const) {
+      await assert.rejects(
+        connect(target(port, { sslMode: "verify-full", sslRootCert }), password),
+        failsWith("tls", message),
+      )
+    }
+    assert.equal(reached, false)
+  })
+})
+
+describe("an open connection", () => {
+  test("ends when the server sends something unreadable", async () => {
+    const port = await script(welcome, serverMessage("D", "\0\x01"))
+    const connection = await connect(target(port), null)
+    const lost = failsWith("protocol", /cannot read/)
+    await assert.rejects(connection.query("select 1"), lost)
+    assert.equal(connection.closed, true)
+    await assert.rejects(connection.query("select 1"), lost)
+  })
+
+  test("is lost when the socket closes without a word", async () => {
+    const port = await listen((socket) => {
+      socket.once("data", () => {
+        socket.write(welcome)
+        socket.once("data", () => socket.destroy())
+      })
+    })
+    const connection = await connect(target(port), null)
+    await assert.rejects(
+      connection.query("select 1"),
+      failsWith("lost", /^The connection to the server was lost.*Connect again\.$/),
+    )
+    assert.equal(connection.closed, true)
+  })
+
+  test("closes even when the server does not react", async () => {
+    const port = await script(welcome)
+    const connection = await connect(target(port), null)
+    const running = assert.rejects(connection.query("select 1"), failsWith("closed", /is closed/))
+    const started = Date.now()
+    await connection.close()
+    await running
+    assert.ok(Date.now() - started < 5000)
+  })
+})
+
+test("versions are numbered as the server does", () => {
+  for (const [version, number] of [
+    ["18.1", 180001],
+    ["14.20 (Debian 14.20-1.pgdg13+1)", 140020],
+    ["19beta1", 190000],
+    ["19devel", 190000],
+    ["9.6.24", 90624],
+    ["", 0],
+  ] as const) {
+    assert.equal(parseVersion(version), number)
+  }
+})
