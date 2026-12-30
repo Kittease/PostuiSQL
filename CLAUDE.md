@@ -94,6 +94,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
   | `src/ui/**/<name>.actions.ts` | `<name>Actions`, a function of the app |
   | `src/ui/**/<name>.state.ts` | the type `<Name>State` and `create<Name>State()`, found in `state.<name>` |
   | `src/ui/**/<name>.feature.ts` | `<name>Feature`: work at start and stop, what is drawn over the panels and takes the keys |
+  | `src/ui/**/<name>.commands.ts` | `<name>Commands`, a function of the app: the commands typed after `:` |
   | `src/cli/commands/<name>.commands.ts` | `<name>Commands`, a list |
 
   A name such as `row-detail` is `rowDetail` in code. Files are sorted by path. Only when the place on the screen or in the help matters, add `export const order = <number>`: without it, it is 100.
