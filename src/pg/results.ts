@@ -1,0 +1,87 @@
+import { PgError, RefusedError } from "../core/errors.ts"
+import type { Field, Notice, ResultSet, Row } from "../core/result.ts"
+import type { BackendMessage, ReportFields } from "./protocol/messages.ts"
+
+/** What the user reads when a statement needs COPY data to travel. */
+export const copyRefusal = "COPY to or from the client is not supported yet."
+
+/** Builds the results of a request from the messages that answer it. */
+export class ResultCollector {
+  readonly #results: ResultSet[] = []
+  #fields: readonly Field[] = []
+  #rows: Row[] = []
+  #notices: Notice[] = []
+  #error: PgError | null = null
+  /** How many results came before a COPY that needs the client, or null without one. */
+  #beforeCopy: number | null = null
+
+  /** Takes the next message. Those that say nothing about a result are ignored. */
+  add(message: BackendMessage): void {
+    switch (message.type) {
+      case "rowDescription":
+        this.#fields = message.fields
+        break
+      case "dataRow":
+        this.#rows.push(message.row)
+        break
+      case "noticeResponse":
+        this.#notices.push(toNotice(message.fields))
+        break
+      case "commandComplete":
+        this.#endStatement(message.command)
+        break
+      case "emptyQueryResponse":
+        this.#endStatement("")
+        break
+      case "copyInResponse":
+      case "copyOutResponse":
+        this.#beforeCopy ??= this.#results.length
+        break
+      case "errorResponse":
+        this.#error ??= new PgError({ ...message.fields })
+        break
+      default:
+        break
+    }
+  }
+
+  /** Returns one result for each statement, or throws the first error. */
+  finish(): readonly ResultSet[] {
+    if (this.#beforeCopy !== null) {
+      // An error undoes what follows a COPY. It is not reported: a COPY that waits for data always
+      // ends with one, and its code would pass for a cancelled statement.
+      const ranMore = this.#error === null && this.#results.length > this.#beforeCopy + 1
+      throw new RefusedError(
+        ranMore ? `${copyRefusal} The statements after it did run.` : copyRefusal,
+      )
+    }
+    if (this.#error !== null) {
+      throw this.#error
+    }
+    return this.#results
+  }
+
+  #endStatement(command: string): void {
+    this.#results.push({
+      fields: this.#fields,
+      rows: this.#rows,
+      command,
+      rowCount: countOf(command),
+      notices: this.#notices,
+    })
+    this.#fields = []
+    this.#rows = []
+    this.#notices = []
+  }
+}
+
+/** The count at the end of a command tag, such as the 5 of `INSERT 0 5`. */
+function countOf(command: string): number | null {
+  const count = / (\d+)$/.exec(command)?.[1]
+  return count === undefined ? null : Number(count)
+}
+
+function toNotice(fields: ReportFields): Notice {
+  const { severity, code, message, detail, hint } = fields
+  return { severity, code, message, detail, hint }
+}
