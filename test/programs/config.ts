@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { writeConfigFile } from "../../src/config/files.ts"
 import { configLocations, systemEnvironment, userDirectory } from "../../src/config/paths.ts"
+import { loadSettings } from "../../src/config/settings.ts"
 import { parseToml, TomlError } from "../../src/config/toml/parse.ts"
 import { patchToml, renameTomlKey } from "../../src/config/toml/patch.ts"
 
@@ -57,6 +58,34 @@ writeConfigFile(file, text, "user")
 writeConfigFile(file, renamed, "user")
 console.log(readFileSync(file, "utf8") === renamed, readdirSync(join(user, "state")).join())
 console.log((statSync(file).mode & 0o777).toString(8), (statSync(user).mode & 0o777).toString(8))
+
+const locations = configLocations(system)
+console.log(JSON.stringify(loadSettings(locations)))
+writeConfigFile(
+  join(user, "config.toml"),
+  `[ui]
+mouse = "no"
+null_text = "∅"
+[theme]
+syntax.keyword = "blue"
+[keys]
+grid.delete-row = "x"
+[keys."component:grid"]
+grid.copy = ["y", "ctrl+c"]
+[editor]
+command = "vim"
+`,
+  "user",
+)
+const shared = join(locations.repository ?? "", "config.toml")
+writeConfigFile(
+  shared,
+  '[keys]\ngrid.delete-row = []\n[editor]\ncommand = "sh"\n[grid]\nwindow_size = 50\n[nope]\n',
+  "repository",
+)
+console.log(JSON.stringify(loadSettings(locations)))
+writeConfigFile(shared, "[ui", "repository")
+console.log(JSON.stringify(loadSettings(locations)))
 
 try {
   parseToml("a = 1\nb = nope\n", "profiles.toml")
