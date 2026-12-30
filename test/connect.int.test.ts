@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { after, test } from "node:test"
 import { createTestApp } from "tui"
 import { createAgent } from "tui/agent"
-import { createServices, interfaceServices } from "../src/services.ts"
+import { createServices } from "../src/services.ts"
 import { createApp } from "../src/ui/app.ts"
 import { createTestDatabase } from "./helpers/db.ts"
 import { closedPort } from "./helpers/servers.ts"
@@ -37,7 +37,7 @@ function servicesOfProject() {
   process.env.HOME = join(directory, "home")
   process.env.USERPROFILE = process.env.HOME
   try {
-    return interfaceServices(createServices({ projectDir: directory, warn: assert.fail }))
+    return createServices({ projectDir: directory, warn: assert.fail })
   } finally {
     restore("HOME", HOME)
     restore("USERPROFILE", USERPROFILE)

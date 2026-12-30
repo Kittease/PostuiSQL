@@ -7,7 +7,7 @@ import { configLocations, systemEnvironment } from "./config/paths.ts"
 import { loadSettings } from "./config/settings.ts"
 import { createFakeServices } from "./core/fakes/index.ts"
 import { type Services, systemClock } from "./core/index.ts"
-import { createServices, interfaceServices, type RealServices } from "./services.ts"
+import { createServices, createSystemClipboard } from "./services.ts"
 import { notify } from "./ui/actions.ts"
 import { runUi } from "./ui/app.ts"
 import { openSample } from "./ui/demo.ts"
@@ -15,22 +15,20 @@ import { openSample } from "./ui/demo.ts"
 const io = processIo()
 
 /**
- * Sample data in memory, on which time passes for real, with the settings and the text editor of
- * the user.
+ * Sample data in memory, on which time passes for real, with the settings, the text editor and the
+ * clipboard of the user.
  */
 function demoServices(projectDir: string | undefined): Services {
-  const { connections, catalog, data, config, secrets, clipboard, files } = createFakeServices()
+  const { connections, catalog, data, config, secrets, files } = createFakeServices()
   config.loadedSettings = loadSettings(configLocations(systemEnvironment(), projectDir))
   const clock = systemClock
+  const clipboard = createSystemClipboard()
   const externalEditor = createExternalEditor({ platform: process.platform, env: process.env })
   return { connections, catalog, data, config, secrets, clipboard, externalEditor, clock, files }
 }
 
 /** The real services. A project directory that cannot be used is a mistake in the command line. */
-function realServices(
-  projectDir: string | undefined,
-  warn: (message: string) => void,
-): RealServices {
+function realServices(projectDir: string | undefined, warn: (message: string) => void): Services {
   try {
     return createServices({ projectDir, warn })
   } catch (error) {
@@ -65,7 +63,7 @@ process.exitCode = await runCli(process.argv.slice(2), {
     }
     // A line on stderr would be written over the interface: a warning becomes a message in it.
     let warn = (_message: string) => {}
-    const services = interfaceServices(realServices(projectDir, (message) => warn(message)))
+    const services = realServices(projectDir, (message) => warn(message))
     await runUi(services, {
       color,
       theme,
