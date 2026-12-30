@@ -534,7 +534,7 @@ Rules that keep parallel work from colliding:
   - Hidden columns are not copied, and the message says how many there are. `sql` needs plain columns of one table, and names the one to hide when there are others.
   - The selection is cleared once it is copied, and stays when the clipboard fails.
   - `state.copy.rows` keeps the rows copied last, hidden columns included, with their fields and `state.sources`. They are kept even when the clipboard fails. Copying one value does not replace them.
-- `:export` (`src/ui/export/`) writes the selected rows in a file, or every row of the statement when none is selected. They are read again from the server and written as they come, so the file is of the moment of the export, not of what the grid shows. Queued changes are not in it.
+- `:export` (`src/ui/export/`) writes the selected rows in a file, or every row of the statement when none is selected. Every row is read again from the server and written as it comes, so the file is of the moment of the export, not of what the grid shows. Queued changes are not in it.
   - Without a path it asks for one, and suggests the name of what is open. It asks before it replaces a file, and again when one was created meanwhile. The file only appears once it is complete: a cancelled or failed export leaves what was there.
   - Until it ends, the connection does nothing else: rows that are not in memory and other statements wait. `Ctrl+c` cancels it. In a transaction, it stops after the page that is being read, to keep the transaction open.
   - Hidden columns are left out, and `sql` needs plain columns of one table, as for `:copy`. The values of identity columns are written, and the sequences of the target table do not follow.
