@@ -35,6 +35,28 @@ describe("wrapped text", () => {
     test(name, () => assert.deepEqual(wrapped(text, width), expected))
   }
 
+  test("does not cut a word that starts in another colour, when the next row can have it", () => {
+    const spans = ["id ", "NOT", " ", "NULL", " now", "()", " abcdefghij"].map((text) => ({
+      text,
+      tone: "plain" as const,
+    }))
+    const at = (width: number) => {
+      let line: Line | null = { indent: 0, hanging: 0, spans }
+      const next = () => {
+        const given = line
+        line = null
+        return given
+      }
+      return textOf(new WrappedRows({ next }, width))
+    }
+    assert.deepEqual(at(9), ["id NOT ", "NULL ", "now() abc", "defghij"])
+    assert.deepEqual(at(10), ["id NOT ", "NULL now() ", "abcdefghij"])
+    assert.deepEqual(at(3), ["id ", "NOT ", "NUL", "L ", "now", "() ", "abc", "def", "ghi", "j"])
+    for (let width = 1; width < 40; width++) {
+      assert.equal(at(width).join(""), "id NOT NULL now() abcdefghij")
+    }
+  })
+
   test("loses nothing, and no row is too wide, at any width", () => {
     const text =
       "Lorem 漢字ipsum  dolor🎉 sit e\u0301e\u0301 amet,\tconsectetur-adipiscing 👩‍👩‍👧 elit "

@@ -154,6 +154,8 @@ export class WrappedRows implements ValueRows {
   /** Takes what fits in a row from the rest of the line. */
   #takeSpans(line: Line, width: number): Span[] {
     const taken: Span[] = []
+    const first = this.#span
+    const start = this.#index
     let room = width
     while (this.#span < line.spans.length) {
       const span = line.spans[this.#span]
@@ -165,6 +167,9 @@ export class WrappedRows implements ValueRows {
       if (end === this.#index && taken.length === 0) {
         // A character wider than the row is cut, or no row would ever have it.
         end = clusterEnd(clusterAt(text, end))
+      } else if (end === this.#index && text.charAt(end) === " ") {
+        // As in `backToWord`: the space that ends a full row is not drawn.
+        end++
       }
       if (end > this.#index) {
         const part = text.slice(this.#index, end)
@@ -179,6 +184,41 @@ export class WrappedRows implements ValueRows {
       this.#span++
       this.#index = 0
     }
-    return taken
+    return this.#keepWords(line, taken, width, first, start)
+  }
+
+  /**
+   * Gives back the word that the end of a row cuts, when it started in an earlier span and fits in
+   * the next row. `first` and `start` are the span and the index where the row starts.
+   */
+  #keepWords(line: Line, taken: Span[], width: number, first: number, start: number): Span[] {
+    const rest = line.spans[this.#span]?.text.slice(this.#index) ?? ""
+    if (rest === "" || rest.startsWith(" ") || (taken.at(-1)?.text.endsWith(" ") ?? true)) {
+      return taken
+    }
+    let last = taken.length - 1
+    let word = ""
+    while (last >= 0 && !(taken[last]?.text ?? "").includes(" ")) {
+      word = (taken[last]?.text ?? "") + word
+      last--
+    }
+    const span = taken[last]
+    if (span === undefined) {
+      return taken
+    }
+    const end = span.text.lastIndexOf(" ") + 1
+    word = span.text.slice(end) + word
+    const isIndent = last === 0 && span.text.slice(0, end).trim() === ""
+    if (isIndent || widthOf(word + (/^[^ ]*/.exec(rest)?.[0] ?? "")) > width) {
+      return taken
+    }
+    this.#passed -= word.length
+    this.#span = first + last
+    this.#index = (last === 0 ? start : 0) + end
+    if (this.#index >= (line.spans[this.#span]?.text.length ?? 0)) {
+      this.#span++
+      this.#index = 0
+    }
+    return [...taken.slice(0, last), { text: span.text.slice(0, end), tone: span.tone }]
   }
 }
