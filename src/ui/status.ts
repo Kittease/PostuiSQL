@@ -2,7 +2,6 @@
 import { type Color, clusterAt, clusterEnd, truncate, widthOf } from "tui"
 import { isReadOnly } from "./capability.ts"
 import { type Area, put } from "./draw.ts"
-import { modeOf } from "./focus.ts"
 import type { Mode } from "./keymap/keymap.ts"
 import { describeConnection } from "./session.ts"
 import type { AppState, Notification, OpenObject } from "./state.ts"
@@ -60,9 +59,8 @@ function drawDescription(area: Area, column: number, parts: readonly string[], e
  * keys typed so far, and the first notification. Where the profile is connected to is only there
  * when there is room left.
  */
-export function drawStatus(area: Area, state: AppState, pending: string): void {
+export function drawStatus(area: Area, state: AppState, mode: Mode, pending: string): void {
   const { theme, rect } = area
-  const mode = modeOf(state)
   const from =
     put(area, 0, 0, ` ${mode.toUpperCase()} `, {
       fg: theme.onAccent,

@@ -48,16 +48,25 @@ export function focusOf(
 }
 
 /**
- * The mode the next key is read in. A search, the command line and a dialog have their own: `state.mode` is the one
- * of the panels, which waits behind them.
+ * The mode the next key is read in. A search, the command line and a dialog have their own, and so
+ * do some components of the panels. `state.mode` is the one of the other panels, which waits behind
+ * them.
  */
-export function modeOf(state: AppState): Mode {
+export function modeOf(
+  state: AppState,
+  panels: readonly Panel[],
+  features: readonly Feature[] = [],
+): Mode {
   if (state.searching !== null || isTypingCommand(state)) {
     return "command"
   }
   const dialog = openedDialog(state)
   if (dialog === null) {
-    return state.mode
+    // The help or a feature can be over the panel, whose component does not get the key.
+    const covered =
+      state.help !== null || features.some((feature) => (feature.focus?.(state) ?? null) !== null)
+    const panel = panels.find((candidate) => candidate.id === state.focus)
+    return (covered ? null : panel?.mode?.(state)) ?? state.mode
   }
   const field = focusedField(dialog)
   return field !== null && isTyped(field) ? "insert" : "normal"

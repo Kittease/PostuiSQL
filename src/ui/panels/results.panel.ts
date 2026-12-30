@@ -21,5 +21,6 @@ export const resultsPanel: Panel = {
   tabs,
   footer: (state) => activeTab(state).footer?.(state) ?? "",
   component: (state) => activeTab(state).component?.(state) ?? null,
+  mode: (state) => activeTab(state).mode?.(state) ?? null,
   draw: (area) => activeTab(area.state).draw(area),
 }

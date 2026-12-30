@@ -79,6 +79,7 @@ export interface AppState extends FeatureStates {
   settings: Settings
   /** The colours of `settings`. */
   theme: Theme
+  /** The mode, unless the component with the focus has its own: `modeOf` tells which one counts. */
   mode: Mode
   focus: PanelId
   /** The sidebar panel that had the focus last: it is the one expanded on a short terminal. */

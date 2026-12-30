@@ -146,9 +146,9 @@ function drawApp(
     const area: PanelArea = { frame, theme, rect, state, focused }
     panel.draw(area)
   }
-  drawStatus({ frame, theme, rect: layout.status }, state, pendingKeys(app, features))
   const focus = focusOf(state, panels, features)
-  const mode = modeOf(state)
+  const mode = modeOf(state, panels, features)
+  drawStatus({ frame, theme, rect: layout.status }, state, mode, pendingKeys(app, features))
   const { columns } = layout.hints
   const now = app.services.clock.now()
   const running = busyLine(state, now, keymap, mode, focus, columns - roomForHints)
@@ -224,7 +224,8 @@ export function createApp(
 
   /** Gives a key to the keymap. Returns whether the key did something. */
   function press(key: Key): boolean {
-    const { type } = keymap.handle(key, modeOf(state), focusOf(state, panels, features))
+    const mode = modeOf(state, panels, features)
+    const { type } = keymap.handle(key, mode, focusOf(state, panels, features))
     if (type === "passthrough" && state.searching !== null) {
       const text = typedText(key)
       typeSearch(state, text)

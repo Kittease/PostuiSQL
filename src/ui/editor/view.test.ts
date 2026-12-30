@@ -7,6 +7,7 @@ import { createFakeServices } from "../../core/fakes/index.ts"
 import { themeNames } from "../../core/index.ts"
 import { focusPanel, openObject, toggleZoom } from "../actions.ts"
 import { modeOf } from "../focus.ts"
+import { panels } from "../panels/index.ts"
 import { darkTheme, themes } from "../theme.ts"
 import { isModified } from "./editor.ts"
 import { gutterColumns, scrolledTo } from "./view.ts"
@@ -371,9 +372,9 @@ describe("keys", () => {
       assert.match(last(), /^i insert/)
       assert.deepEqual(place(), [0, 1])
       ui.press("g", "1", "/", "s", "t")
-      assert.equal(modeOf(state), "command")
+      assert.equal(modeOf(state, panels), "command")
       ui.press("enter")
-      assert.equal(modeOf(state), "normal")
+      assert.equal(modeOf(state, panels), "normal")
       assert.match(last(), /^Enter open/)
       assert.deepEqual(place(), [1, 1])
       // The search of the list is not the one that the editor repeats.

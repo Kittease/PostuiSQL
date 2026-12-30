@@ -4,7 +4,7 @@ import type { Command, Commands } from "./command-line/registry.ts"
 import type { Dialog } from "./components/dialog.ts"
 import type { ListItem, ListState } from "./components/list.ts"
 import type { Area } from "./draw.ts"
-import type { Action, Focus, Keymap } from "./keymap/keymap.ts"
+import type { Action, Focus, Keymap, Mode } from "./keymap/keymap.ts"
 import type { AppState, OpenObject, PanelId, TabId } from "./state.ts"
 
 /** The running app, as panels and effects see it. */
@@ -125,6 +125,11 @@ export interface Panel {
    * wins when both are given.
    */
   list?: (state: AppState) => ListState | null
+  /**
+   * The mode of that component, or null when it has none of its own: `AppState.mode` is then the
+   * one that counts. For a component that knows its mode itself, such as the grid.
+   */
+  mode?: (state: AppState) => Mode | null
   /** Opens an item of the list, when its keys are pressed. */
   openItem?: (app: App, item: ListItem) => void
   /** Set when the panel has a component that reads its keys itself. */
@@ -146,5 +151,7 @@ export interface ResultsTab {
   footer?: (state: AppState) => string
   /** The component of the tab that has the focus with it, or null, as for a panel. */
   component?: (state: AppState) => string | null
+  /** The mode of that component, or null, as for a panel. */
+  mode?: (state: AppState) => Mode | null
   draw: (area: PanelArea) => void
 }
