@@ -371,7 +371,12 @@ function toTable(profile: Profile, current: TomlTable | null, directory: string)
       table[key] = value
     }
   }
-  const certificate = writtenCertificate(profile, current?.sslrootcert, directory)
+  const certificate = writtenCertificate(
+    profile.sslMode,
+    profile.sslRootCert,
+    current?.sslrootcert,
+    directory,
+  )
   add("host", profile.host, null)
   add("port", profile.port, 5432)
   add("database", profile.database, null)
@@ -389,7 +394,8 @@ function toTable(profile: Profile, current: TomlTable | null, directory: string)
  * file says is kept when it still means the same.
  */
 function writtenCertificate(
-  { sslMode, sslRootCert }: Profile,
+  sslMode: SslMode,
+  sslRootCert: string | null,
   written: TomlValue | undefined,
   directory: string,
 ): string | null {
