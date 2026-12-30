@@ -37,6 +37,8 @@ test("the interface draws the same screens natively and with Node", (t) => {
     "9,007,199,254,740,993.00",
     "+1,478 more",
     "Oct 2025",
+    "row 1000000 of 1000000",
+    "The rows could not be read",
   ]) {
     assert.ok(expected.stdout.includes(text), `The program did not print "${text}".`)
   }
