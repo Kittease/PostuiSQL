@@ -32,6 +32,8 @@ export interface AppShell extends App {
   start: (host: Host) => void
   /** Disconnects the app from its screen: work that ends later no longer draws. */
   detach: () => void
+  /** Whether an effect is running. */
+  busy: () => boolean
   /** Resolves when no effect is running. */
   idle: () => Promise<void>
 }
@@ -186,6 +188,7 @@ export function createApp(services: Services, theme: ThemeName): AppShell {
     detach: () => {
       host = null
     },
+    busy: () => running.size > 0,
     idle: async () => {
       while (running.size > 0) {
         await Promise.all(running)

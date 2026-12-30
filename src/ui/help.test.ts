@@ -110,7 +110,7 @@ test("a resize keeps the help full, and scrolling goes on from what is shown", (
   const before = helpLines(ui)
   ui.press("k")
   assert.deepEqual(helpLines(ui).slice(1), before.slice(0, -1))
-  ui.terminal.resize(160, 120)
+  ui.terminal.resize(160, 140)
   assert.doesNotMatch(ui.screen(), /\d+-\d+ of/)
   assert.equal(helpLines(ui)[0], "List")
 })

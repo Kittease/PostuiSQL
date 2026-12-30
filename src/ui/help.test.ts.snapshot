@@ -45,7 +45,7 @@ exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes
 │                                ││         │   h or Left           move left                                      │                                           │
 │                                ││         │   j or Down           move down                                      │                                           │
 │                                ││         │   k or Up             move up                                        │                                           │
-│                                ││         ╰───────────────────────────────────────────────────────── 1-44 of 95 ─╯                                           │
+│                                ││         ╰──────────────────────────────────────────────────────── 1-44 of 109 ─╯                                           │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close
@@ -72,7 +72,7 @@ exports[`at 80x24 > ? opens the help over the panels, and Escape, ? or q closes 
 │ No│   [                   show the previous tab of the results           │   │
 ╰───│   ]                   show the next tab of the results               │   │
 ╭─ 4│   Tab or Ctrl+w w     go to the next panel                           │   │
-│ No╰───────────────────────────────────────────────────────── 1-18 of 95 ─╯   │
+│ No╰──────────────────────────────────────────────────────── 1-18 of 109 ─╯   │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close

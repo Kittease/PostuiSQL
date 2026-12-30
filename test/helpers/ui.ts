@@ -25,7 +25,10 @@ export interface UiTest {
   press: (...shortcuts: string[]) => void
   /** Changes the state as an action would, and draws. */
   update: (change: (state: AppState) => void) => void
-  /** Waits for the effects that are running, and draws. Never resolves while a fake is paused. */
+  /**
+   * Waits for the effects that are running, and for those that drawing starts, such as the rows
+   * around the ones in view. Never resolves while a fake is paused.
+   */
   settle: () => Promise<void>
   /** The screen as text, one line per row. */
   screen: () => string
@@ -75,8 +78,10 @@ export function openUiTest(options: UiTestOptions = {}): UiTest {
       terminal.settle()
     },
     settle: async () => {
-      await app.idle()
-      terminal.settle()
+      do {
+        await app.idle()
+        terminal.settle()
+      } while (app.busy())
     },
     screen: () => terminal.screen().join("\n"),
     stops: () => stops,

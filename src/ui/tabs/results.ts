@@ -1,9 +1,22 @@
 import { putMessage } from "../draw.ts"
-import type { ResultsTab } from "../panel.ts"
+import { gridComponent } from "../grid/actions.ts"
+import { drawGrid, gridPosition } from "../grid/draw.ts"
+import type { PanelArea, ResultsTab } from "../panel.ts"
+
+function draw(area: PanelArea): void {
+  const { grid } = area.state
+  if (grid === null) {
+    putMessage(area, "The rows will appear here.")
+  } else {
+    drawGrid(area, grid, area.focused)
+  }
+}
 
 /** The rows of the statement. */
 export const resultsTab: ResultsTab = {
   id: "results",
   title: "Results",
-  draw: (area) => putMessage(area, "The rows will appear here."),
+  footer: ({ grid }) => (grid === null ? "" : gridPosition(grid)),
+  component: ({ grid }) => (grid === null ? null : gridComponent),
+  draw,
 }
