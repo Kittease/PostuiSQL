@@ -120,7 +120,7 @@ Two scopes with the same layout. The repository scope is the nearest `.postuisql
   history/*.jsonl      # one file for each profile, one JSON object for each statement
 ```
 
-`state/session.json` holds the last profile that was connected to and the table that was open. The table is opened again when that profile is the next one connected to, if it still exists and the SQL panel is empty. Its rows are read too, and the focus stays where it is. A repository profile is remembered with the path of its `.postuisql`. A connection from a URL changes nothing in this file. A missing or damaged file counts as no last session.
+`state/session.json` holds the last profile that was connected to and the table that was open. The table is opened again when that profile is the next one connected to, if it still exists and the SQL panel is empty. Its rows are read too, and the focus stays where it is. A repository profile is remembered with the path of its `.postuisql`. A connection from a URL changes nothing in this file, nor does a table of another database that `:db` went to. A missing or damaged file counts as no last session.
 
 ```toml
 # profiles.toml
@@ -442,13 +442,15 @@ Rules that keep parallel work from colliding:
   - The value stays as the server sent it, and `y` copies exactly that. JSON is laid out without being parsed, so numbers keep their digits and repeated keys stay.
   - Rows are laid out from the start and only as far as they are shown. The number of rows is therefore unknown until the end was reached, except for a short value or a `bytea`. `G` lays out all of it.
   - After a resize, the same part of the value is in view.
-- `src/ui/session.ts` holds the connection of the interface: `state.session.connection`, to `state.profile`. `connectTo` opens it, `disconnect` closes it, and nothing else sets either of them.
+- `src/ui/session.ts` holds the connection of the interface: `state.session.connection`, to `state.profile`. `connectTo` and `connectToServer` open it, `switchDatabase` replaces it by one to another database of the server, `disconnect` closes it, and nothing else sets either of them.
   - `state.profile` has a `scope` of null for a server given by a URL (`connectToServer`). Whatever is kept about a connection, on the disk or in the keychain, must leave those out.
   - `src/launch.ts` reads the argument of the command line, and `openStart` of `src/ui/start.ts` connects to what it found.
   - The new connection is opened before the previous one is closed, so an attempt that fails or is cancelled changes nothing. The grid and the open table go with the connection; the text of the editor stays.
   - The queued changes are about the database of the connection. Leaving it asks first, then empties the queue and its history.
   - A password is asked when none is found or when the server refuses it, whatever its source. Any other failure is a dialog with the whole message, which offers to try again.
   - The offer to save a typed password is made once for each profile when the user declines it, until the interface closes. Without a keychain there is no offer, and the reason is given once.
+  - `:db` lists the databases of the server and `:db <name>` goes to one. The user, the encryption, the read-only mode, the options and the password stay the same. `state.session.password` keeps the password in memory, as a `Secret`, until the connection is left.
+  - `state.profile` has the settings the profile had when it was connected to, whatever the database in use. `connection.target` says which database is in use: read it, not `profile.database`. When they differ, the status line shows `shop-local/analytics`, and `Enter` on the profile goes back to its own database. A server opened from a URL has no saved profile: its name follows the database.
   - Closing the interface cancels what is running and closes the connection.
   - What shows something of the database adds itself with `followConnection`, and is called each time the connection is replaced or closed.
 - The schema panel (`src/ui/panels/schema.ts`) lists the relations by schema, those of the search path first. System schemas are hidden until `.` shows them, folded.
