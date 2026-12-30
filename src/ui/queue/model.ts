@@ -129,7 +129,8 @@ export class ChangeQueue {
         to.kind === "default"
           ? queued.values.filter((one) => one.column !== column)
           : withColumn(queued.values, { column, to })
-      return this.#do([this.#replace(queued, { ...queued, values })])
+      const { id, relation } = queued
+      return this.#do([this.#replace(queued, { kind: "insert", id, relation, values })])
     }
     if (row.kind === "new") {
       return false
@@ -156,7 +157,9 @@ export class ChangeQueue {
       }
       return this.#do([this.#append(change)])
     }
-    return this.#do([this.#replace(queued, kept.length === 0 ? null : { ...queued, edits: kept })])
+    const { id, relation, key } = queued
+    const change: UpdateChange = { kind: "update", id, relation, key, edits: kept }
+    return this.#do([this.#replace(queued, kept.length === 0 ? null : change)])
   }
 
   /**

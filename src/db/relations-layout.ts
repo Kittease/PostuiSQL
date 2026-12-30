@@ -538,7 +538,8 @@ function drawEdges(
   })
   const edges: RelationEdge[] = []
   const hiddenForeignKeys: ForeignKey[] = []
-  drawRoutes(area, boxes, routes).forEach((points, index) => {
+  const places = boxes.map(({ x, y, columns, rows }) => ({ x, y, columns, rows }))
+  drawRoutes(area, places, routes).forEach((points, index) => {
     const foreignKey = graph.foreignKeys[index] as ForeignKey
     if (points === null) {
       hiddenForeignKeys.push(foreignKey)
