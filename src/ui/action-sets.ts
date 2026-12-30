@@ -1,6 +1,7 @@
 import { busyActions } from "./busy.ts"
 import { dialogActions } from "./components/dialog-actions.ts"
 import { editorActions } from "./editor/actions.ts"
+import { externalEditorActions } from "./editor/external.ts"
 import { gridActions } from "./grid/actions.ts"
 import { helpActions } from "./help.ts"
 import { listActions } from "./list-actions.ts"
@@ -15,6 +16,7 @@ export const actionSets: readonly ActionSet[] = [
   listActions,
   dialogActions,
   editorActions,
+  externalEditorActions,
   gridActions,
   busyActions,
   helpActions,

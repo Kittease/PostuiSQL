@@ -554,3 +554,15 @@ describe("settle", () => {
     assert.equal(vim.buffer.text, "one")
   })
 })
+
+test("another text in place of the whole one is one undo step, and the cursor stays", () => {
+  const vim = editorAt("one\ntwo\nthree", at(1, 2))
+  vim.replaceText("ONE\r\nTWO\r\nTHREE")
+  assert.equal(vim.buffer.text, "ONE\nTWO\nTHREE")
+  assert.deepEqual(vim.buffer.cursor, at(1, 2))
+  vim.undo()
+  assert.equal(vim.buffer.text, "one\ntwo\nthree")
+  assert.deepEqual(vim.buffer.cursor, at(1, 2))
+  vim.replaceText("")
+  assert.deepEqual(vim.buffer.cursor, at(0, 0))
+})

@@ -494,6 +494,15 @@ export class Vim {
     this.#asOneStep(() => put(this.buffer, this.register, side, count))
   }
 
+  /** Puts another text in place of the whole one, as one undo step. The cursor stays in its place. */
+  replaceText(text: string): void {
+    const { cursor, end } = this.buffer
+    this.#asOneStep(() => {
+      this.buffer.replace({ start: { line: 0, column: 0 }, end }, text)
+      return cursor
+    })
+  }
+
   /** Reverses the last `count` steps, as far as there are. */
   undo(count = 1): void {
     for (let done = 0; done < count && this.buffer.undo(); done++) {}

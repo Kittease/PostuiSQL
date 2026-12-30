@@ -48,7 +48,7 @@ exports[`at 160x50 > a line wider than the panel scrolls with the cursor 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected › scratch
- i insert · v select · Tab next panel · + zoom · q quit · ? help
+ i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`at 160x50 > the numbers are relative to the line of the cursor, and follow it 1`] = `
@@ -101,7 +101,7 @@ exports[`at 160x50 > the numbers are relative to the line of the cursor, and fol
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected › scratch
- i insert · v select · Tab next panel · + zoom · q quit · ? help
+ i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`at 160x50 > the numbers are relative to the line of the cursor, and follow it 2`] = `
@@ -154,7 +154,7 @@ exports[`at 160x50 > the numbers are relative to the line of the cursor, and fol
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected › scratch
- i insert · v select · Tab next panel · + zoom · q quit · ? help
+ i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`at 80x24 > a line wider than the panel scrolls with the cursor 1`] = `
@@ -181,7 +181,7 @@ exports[`at 80x24 > a line wider than the panel scrolls with the cursor 1`] = `
 │ No queries yet         ││                                                    │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected › scratch
- i insert · v select · Tab next panel · + zoom · q quit · ? help
+ i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · ? help
 `;
 
 exports[`at 80x24 > the numbers are relative to the line of the cursor, and follow it 1`] = `
@@ -208,7 +208,7 @@ exports[`at 80x24 > the numbers are relative to the line of the cursor, and foll
 │ No queries yet         ││                                                    │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected › scratch
- i insert · v select · Tab next panel · + zoom · q quit · ? help
+ i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · ? help
 `;
 
 exports[`at 80x24 > the numbers are relative to the line of the cursor, and follow it 2`] = `
@@ -235,5 +235,5 @@ exports[`at 80x24 > the numbers are relative to the line of the cursor, and foll
 │ No queries yet         ││                                                    │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected › scratch
- i insert · v select · Tab next panel · + zoom · q quit · ? help
+ i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · ? help
 `;

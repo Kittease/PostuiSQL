@@ -169,6 +169,7 @@ Context: `component:editor`
 | `enter` | `editor.new-line` | break the line (insert mode) |
 | `backspace` | `editor.delete-before` | delete the character before (insert mode) |
 | `delete` | `editor.delete-after` | delete the character after (insert mode) |
+| `ctrl+e` | `editor.open-external` | open the text in $EDITOR |
 
 ## Grid
 
