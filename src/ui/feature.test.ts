@@ -49,3 +49,37 @@ test("a feature starts, draws over the panels, takes the keys and stops with the
   ui.app.detach()
   assert.deepEqual(calls, ["start on profiles", "stop"])
 })
+
+test("a feature takes what is typed in its own mode, except the keys that are bound", () => {
+  let typed = ""
+  const field: Feature = {
+    focus: () => ({ component: "field", modal: true }),
+    mode: () => "insert",
+    type: (_app, key) => {
+      typed += key.name === "paste" ? `<${key.text}>` : key.text
+      return true
+    },
+  }
+  const clear: Action = {
+    id: "field.clear",
+    description: "clear the field",
+    bindings: [{ context: "component:field", keys: "enter", modes: ["insert"] }],
+    run: () => {
+      typed += "!"
+    },
+  }
+  const ui = openUiTest({ features: [field], actions: () => [clear] })
+  assert.match(ui.screen(), / INSERT /)
+  ui.press("q", "1", "?")
+  ui.terminal.input("\x1b[200~a b\x1b[201~")
+  ui.press("enter")
+  assert.equal(typed, "q1?<a b>!")
+  assert.equal(ui.stops(), 0)
+  // The help is in front of it: it gets the keys, in the mode of the app.
+  ui.update((state) => {
+    state.help = { offset: 0 }
+  })
+  assert.doesNotMatch(ui.screen(), / INSERT /)
+  ui.press("x")
+  assert.equal(typed, "q1?<a b>!")
+})

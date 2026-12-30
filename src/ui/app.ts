@@ -19,7 +19,7 @@ import { commandSets } from "./command-sets.ts"
 import { drawDialog } from "./components/dialog-view.ts"
 import type { Area } from "./draw.ts"
 import { editorOptions } from "./editor/editor.actions.ts"
-import { focusOf, isTypingCommand, modeOf } from "./focus.ts"
+import { featureInFront, focusOf, isTypingCommand, modeOf } from "./focus.ts"
 import { hintLine } from "./hints.ts"
 import { type Context, createKeymap } from "./keymap/keymap.ts"
 import { typedText } from "./keymap/keys.ts"
@@ -234,6 +234,12 @@ export function createApp(
     }
     if (type === "passthrough" && state.commandLine.typed !== null && isTypingCommand(state)) {
       return editLine(state.commandLine.typed, key)
+    }
+    if (type === "passthrough") {
+      const feature = featureInFront(state, features)
+      if (feature?.type !== undefined) {
+        return feature.type(app, key)
+      }
     }
     return type === "handled" || type === "pending" || type === "cancelled"
   }

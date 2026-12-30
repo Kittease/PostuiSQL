@@ -51,6 +51,19 @@ export function focusOf(
 }
 
 /**
+ * The feature that gets the next key in place of the panel, or null when none does or when something
+ * else is in front of it. As in `focusOf`, the last one drawn wins.
+ */
+export function featureInFront(state: AppState, features: readonly Feature[]): Feature | null {
+  return openedDialog(state) !== null ||
+    state.help !== null ||
+    state.searching !== null ||
+    isTypingCommand(state)
+    ? null
+    : (features.findLast((feature) => (feature.focus?.(state) ?? null) !== null) ?? null)
+}
+
+/**
  * The mode the next key is read in. A search, the command line and a dialog have their own, and so
  * do some components of the panels. `state.mode` is the one of the other panels, which waits behind
  * them.
@@ -66,10 +79,10 @@ export function modeOf(
   const dialog = openedDialog(state)
   if (dialog === null) {
     // The help or a feature can be over the panel, whose component does not get the key.
-    const covered =
-      state.help !== null || features.some((feature) => (feature.focus?.(state) ?? null) !== null)
+    const feature = featureInFront(state, features)
+    const covered = state.help !== null || feature !== null
     const panel = panels.find((candidate) => candidate.id === state.focus)
-    return (covered ? null : panel?.mode?.(state)) ?? state.mode
+    return (covered ? feature?.mode?.(state) : panel?.mode?.(state)) ?? state.mode
   }
   const field = focusedField(dialog)
   return field !== null && isTyped(field) ? "insert" : "normal"

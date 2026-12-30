@@ -70,6 +70,13 @@ export interface Feature {
   draw?: (screen: Area, app: App) => void
   /** What takes the keys in place of the focused panel, or null when the feature does not. */
   focus?: (state: AppState) => Focus | null
+  /** The mode its keys are read in, while it takes them. Without it, that of the app. */
+  mode?: (state: AppState) => Mode | null
+  /**
+   * Takes what is typed while the feature has the keys: those that no binding wants, in a mode where
+   * keys are text. Returns whether the key was of use.
+   */
+  type?: (app: App, key: Key) => boolean
 }
 
 /** What a panel or a tab receives to draw its content. The shell has drawn what is around. */
