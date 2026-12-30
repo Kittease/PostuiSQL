@@ -69,6 +69,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | --- | --- |
 | Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer shown before / forward again · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
 | Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `[` `]` results tabs · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice · select: the keys of lists |
 | Command line | text, edited as in a shell · `Enter` run · `Tab` / `Shift+Tab` complete the name, then the next / previous one · `Up` / `Down` or `Ctrl+p` / `Ctrl+n` earlier / later commands · `Esc`, `Ctrl+c` or `Backspace` on an empty line leave |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button, `j k` scroll · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice, `Enter` starts a line in a text of several lines · select: the keys of lists |
@@ -107,6 +108,11 @@ Each table, snippet or scratch query that is opened is a buffer, with its own te
 - A table or a snippet that is already open is shown again with its result, not opened twice. A query always gets a buffer of its own.
 - `:bd` asks to save or discard the changes of a snippet, and asks before the text typed in a table or a query is lost. It is refused while a report hides the buffer.
 - A statement goes on when another buffer is shown, and its result goes to the buffer that ran it. That buffer cannot be closed meanwhile.
+- `gd` on a cell with a foreign key shows the row it references, in the buffer of its table: `SELECT * FROM public.customers WHERE id = 17;`. `gr` lists the foreign keys that point to the row under the cursor, each with its number of rows, and shows those of the one that is picked.
+  - Every column of a composite key is compared. The rows on the screen must have them all. When a column has several foreign keys, `gd` asks which one to follow.
+  - A NULL, in any column of the key, leads nowhere, and the status line says so. `gd` follows the value that the cell shows, be it queued. `gr` uses the one of the server.
+  - The filters and the sort of the other table are replaced, and `X` shows all of it. What was typed there is kept: the rows then get a buffer of their own.
+  - `Ctrl+o` goes back to the same cell. When other rows of the same table took the place of the earlier ones, as from an order to its customer to the orders of that customer, the earlier ones are read again.
 - `Ctrl+i` is `Tab` in a terminal without the keyboard protocol of kitty, where it goes to the next panel. `gi` goes forward in every terminal.
 - Leaving a connection closes the tables. The one on the screen, and those whose text was changed, stay as scratch queries.
 
@@ -478,6 +484,10 @@ Rules that keep parallel work from colliding:
   - Work that ends later must remember `state.buffers.active` when it starts, as a run does in `state.run.buffer`: another buffer can be on the screen by then.
   - `setRows` gives a buffer its grid and its sources, be it on the screen or not. The rows of a buffer that is left are no longer counted, since the connection answers one request at a time.
   - `showBuffer` and `openObject` add the buffer that is left to those `Ctrl+o` goes back to, and close a report that hides the buffers.
+  - A jump (`state.buffers.back` and `forward`) leads to a buffer as it was left. What shows other rows of a table in its buffer calls `replaceRows` (`src/ui/buffers/jumps.ts`): the jumps to that buffer then remember its statement and its cell, and `walkJumps` runs that statement again. Never call it for a buffer where the user typed: going back would run what they typed.
+- `src/ui/follow/` follows foreign keys, with the links that `src/db/linked-rows.ts` finds in the snapshot that the Schema panel read.
+  - The server does not say through which alias a column was read. In a statement that reads a table twice, only the cell under the cursor is sure to be of its row.
+  - The rows of a list are counted one table after the other, in read-only transactions, for 5 seconds at most in all. Those that the server refuses or has no time to count are listed as `not counted`, and so are all of them while the user has a transaction open.
 - The suggestions of the SQL editor (`src/ui/editor/completion.ts`, `state.completion`) come from `complete` of `src/sql`. The panel gives them each key first, in the context `component:completion`, and the editor gets all the others.
   - The list opens after a character of a name or a dot, and after a space where a relation is expected. It closes when the word is complete, so that `Enter` breaks the line. `Ctrl+Space` or `Ctrl+n` opens it anywhere, also on a complete word.
   - It is below the line of the cursor, or above it when there is no room, and never over it. A letter tells the kind: `T` relation or alias, `C` column, `S` schema, `F` function, `K` keyword.
