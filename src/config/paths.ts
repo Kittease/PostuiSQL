@@ -11,8 +11,9 @@ export interface ConfigLocations {
   /** `~/.postuisql`. It may not exist yet. */
   user: string
   /**
-   * The nearest `.postuisql` above the working directory, or the one of `--project-dir`, which may
-   * not exist yet. Undefined when there is none.
+   * The nearest `.postuisql` above the working directory, or else the one to create in it. With
+   * `--project-dir`, the one of that directory. It may not exist yet. Undefined in the home
+   * directory, whose `.postuisql` is the user scope.
    */
   repo: string | undefined
 }
@@ -144,17 +145,19 @@ export function configLocations(
   projectDir?: string,
 ): ConfigLocations {
   const user = userDirectory(environment)
-  if (projectDir === undefined) {
-    return { user, repo: findRepositoryDirectory(environment) }
-  }
   const path = pathOf(environment)
+  // The home directory only has a user scope: the same files must not be read as both.
+  const inside = (directory: string) =>
+    isHome(environment, directory) ? undefined : path.join(directory, configDirectoryName)
+  if (projectDir === undefined) {
+    const found = findRepositoryDirectory(environment)
+    return { user, repo: found ?? inside(path.resolve(environment.cwd)) }
+  }
   const project = path.resolve(environment.cwd, projectDir)
   if (!environment.isDirectory(project)) {
     throw new Error(
       `The project directory ${project} does not exist. Check the path given to --project-dir.`,
     )
   }
-  // The home directory only has a user scope: the same files must not be read as both.
-  const repo = isHome(environment, project) ? undefined : path.join(project, configDirectoryName)
-  return { user, repo }
+  return { user, repo: inside(project) }
 }

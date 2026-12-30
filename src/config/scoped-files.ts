@@ -79,7 +79,7 @@ export function createScopedFiles(locations: ConfigLocations, kind: FileKind): S
     const root = scope === "repo" ? roots.repo : roots.user
     if (root === null) {
       throw new Error(
-        "There is no .postuisql directory in this repository. Create one, or use the user scope.",
+        "There is no repository in the home directory. Use the user scope, or open PostuiSQL in the directory of a project.",
       )
     }
     return root

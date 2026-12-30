@@ -118,7 +118,16 @@ describe("locations", () => {
       user: "/home/ada/.postuisql",
       repo: "/srv/shop/.postuisql",
     })
-    assert.equal(configLocations(linux("/srv")).repo, undefined)
+  })
+
+  test("without a .postuisql above, the one to create is in the working directory", () => {
+    assert.equal(configLocations(linux("/srv/shop")).repo, "/srv/shop/.postuisql")
+    assert.equal(configLocations(windows("D:\\shop")).repo, "D:\\shop\\.postuisql")
+    assert.equal(configLocations(linux("/home/ada/shop")).repo, "/home/ada/shop/.postuisql")
+  })
+
+  test("the home directory has no repository scope to create", () => {
+    assert.equal(configLocations(linux("/home/ada")).repo, undefined)
   })
 
   test("--project-dir replaces the search, relative to the working directory", () => {

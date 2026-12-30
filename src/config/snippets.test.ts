@@ -221,8 +221,8 @@ describe("saving", () => {
   test("without a repository, only the user scope can be used", async () => {
     const outside = createSnippetStore({ user: join(root, "user"), repo: undefined })
     const ref = { scope: "repo", name: "a" } as const
-    await assert.rejects(outside.save(parseSnippet(ref, "")), /no \.postuisql directory/)
-    await assert.rejects(outside.rename(ref, "b"), /no \.postuisql directory/)
+    await assert.rejects(outside.save(parseSnippet(ref, "")), /no repository in the home/)
+    await assert.rejects(outside.rename(ref, "b"), /no repository in the home/)
     await outside.remove(ref)
     assert.deepEqual(await outside.read(ref), { value: null, problems: [] })
     await outside.save(parseSnippet({ scope: "user", name: "a" }, ""))

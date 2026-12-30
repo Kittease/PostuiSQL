@@ -57,7 +57,7 @@ describe("the report files", () => {
     assert.deepEqual(await store.list(), { value: [], problems: [] })
     const outside = createReportStore({ user: join(root, "user"), repo: undefined })
     assert.deepEqual(await outside.list(), { value: [], problems: [] })
-    await assert.rejects(outside.save(sales), /no \.postuisql directory/)
+    await assert.rejects(outside.save(sales), /no repository in the home/)
   })
 
   test("the .toml files of both scopes are listed, sorted, without sub-folders", async () => {
