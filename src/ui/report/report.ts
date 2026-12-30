@@ -8,6 +8,8 @@ import {
   type Connection,
   findByName,
   type Report,
+  type ReportBlock,
+  type ReportParam,
   type ScopedRef,
   type Snippet,
   snippetSql,
@@ -25,13 +27,14 @@ import { readBlock } from "./query.ts"
 import { type BlockState, closeReport, OpenedReport } from "./report.state.ts"
 
 /** The files as they were when the report was opened. */
-interface SavedFiles {
+export interface SavedFiles {
   readonly reports: readonly Report[]
   readonly snippets: readonly Snippet[]
   readonly problems: readonly ConfigProblem[]
 }
 
-async function readFiles({ services }: App): Promise<SavedFiles> {
+/** Reads the reports and the snippets of both scopes. */
+export async function readFiles({ services }: App): Promise<SavedFiles> {
   const reports = await services.config.reports.list()
   const snippets = await services.config.snippets.list()
   return {
@@ -72,7 +75,7 @@ async function pickReport(app: App, { reports }: SavedFiles): Promise<string | n
   // One of the user is hidden by the one of the repository with the same name.
   const usable = reports.filter(({ scope, name }) => findByName(reports, name)?.scope === scope)
   if (usable.length === 0) {
-    notify(app.state, "There is no report yet. They are the .toml files of .postuisql/reports.")
+    notify(app.state, "There is no report yet. Create one from the Queries & reports panel.")
     return null
   }
   return select(app, {
@@ -113,22 +116,39 @@ function missingMessage(app: App, files: SavedFiles, name: string): string {
 }
 
 /** A parameter of a report, with the value it starts with. */
-interface Parameter {
+export interface Parameter {
   readonly name: string
   readonly type: string | null
   /** The one of the report, or else of the first snippet that has one, or null. */
   readonly value: string | null
 }
 
-/** The parameters of the queries, each once, in the order they are met. */
-function parametersOf(report: Report, snippets: readonly Snippet[]): Parameter[] {
+/** The query of a block as it is written, or null when its snippet cannot be used. */
+export function sqlOfBlock({ source }: ReportBlock, snippets: readonly Snippet[]): string | null {
+  if (source.kind === "sql") {
+    return source.sql
+  }
+  const snippet = findByName(snippets, source.name)
+  return snippet === null ? null : snippetSql(snippet)
+}
+
+/**
+ * The parameters of the queries, each once, in the order they are met.
+ *
+ * @param params the values that the report gives.
+ */
+export function parametersOf(
+  blocks: readonly ReportBlock[],
+  params: readonly ReportParam[],
+  snippets: readonly Snippet[],
+): Parameter[] {
   const found: Parameter[] = []
-  for (const { source } of report.blocks) {
+  for (const block of blocks) {
+    const { source } = block
     const snippet = source.kind === "snippet" ? findByName(snippets, source.name) : null
-    const sql = source.kind === "sql" ? source.sql : snippet === null ? "" : snippetSql(snippet)
-    for (const name of namedParameters(sql)) {
+    for (const name of namedParameters(sqlOfBlock(block, snippets) ?? "")) {
       const declared = snippet?.params.find((param) => param.name === name)
-      const given = report.params.find((param) => param.name === name)
+      const given = params.find((param) => param.name === name)
       const at = found.findIndex((parameter) => parameter.name === name)
       const known = found.at(at < 0 ? found.length : at)
       const next: Parameter = {
@@ -147,13 +167,15 @@ function parametersOf(report: Report, snippets: readonly Snippet[]): Parameter[]
 }
 
 /** Asks for the values of the parameters. Gives null when the user cancels. */
-async function askValues(
+export async function askValues(
   app: App,
   title: string,
   parameters: readonly Parameter[],
+  message = "",
 ): Promise<Map<string, string> | null> {
   const answer = await form(app, {
     title: `Parameters of ${visible(title)}`,
+    message,
     fields: parameters.map(
       ({ name, type, value }): FormField => ({
         name,
@@ -180,40 +202,18 @@ const shownProblems = 3
 async function showReport(app: App, report: Report, files: SavedFiles): Promise<void> {
   const { state } = app
   const { snippets } = files
-  const values = await askValues(app, report.title, parametersOf(report, snippets))
+  const parameters = parametersOf(report.blocks, report.params, snippets)
+  const values = await askValues(app, report.title, parameters)
   if (values === null) {
     return
   }
-  const used: string[] = []
-  const blocks = report.blocks.map((block, index): BlockState => {
-    const { source, title } = block
-    let sql: string | null = null
-    let fallback = `Block ${index + 1}`
-    if (source.kind === "sql") {
-      sql = source.sql
-    } else {
-      used.push(source.name)
-      fallback = source.name
-      const snippet = findByName(snippets, source.name)
-      sql = snippet === null ? null : snippetSql(snippet)
-    }
-    return {
-      block,
-      title: visible(title.trim() === "" ? fallback : title.trim()),
-      sql,
-      activity: "idle",
-      chart: null,
-      error: null,
-      cut: false,
-    }
-  })
+  const used = report.blocks.flatMap(({ source }) =>
+    source.kind === "snippet" ? [source.name] : [],
+  )
   closeReport(state)
-  const opened = new OpenedReport(
-    report.name,
-    visible(report.title),
-    report.refreshSeconds,
-    blocks,
-    values,
+  const opened = new OpenedReport(report, values)
+  opened.setBlocks(
+    report.blocks.map((block) => opened.newBlock(block, sqlOfBlock(block, snippets))),
   )
   state.report.opened = opened
   focusPanel(state, "results")
@@ -229,17 +229,33 @@ async function showReport(app: App, report: Report, files: SavedFiles): Promise<
   }
 }
 
-/** Runs every query of the report again, or tells why it cannot. */
-export function refreshReport(app: App, opened: OpenedReport): void {
+/**
+ * Runs every query of the report again, or tells why it cannot.
+ *
+ * @param only the block to run, when it was just added or changed: the others stay as they are.
+ */
+export function refreshReport(
+  app: App,
+  opened: OpenedReport,
+  only: BlockState | null = null,
+): void {
   const { state } = app
   const { connection } = state.session
   if (opened.stop !== null) {
-    notify(state, "The report is already being refreshed.")
+    if (only === null) {
+      notify(state, "The report is already being refreshed.")
+    } else {
+      // The refresh that is running gets to it.
+      only.activity = "waiting"
+    }
   } else if (state.report.refreshing > 0) {
     // The transaction that is open is that of a report that was just closed.
     state.report.again = true
   } else if (connection === null) {
-    notify(state, "Not connected. The report runs once you connect to a profile.", "warning")
+    // A block says by itself that it waits for a connection.
+    if (only === null) {
+      notify(state, "Not connected. The report runs once you connect to a profile.", "warning")
+    }
   } else if (connection.transactionState !== "idle") {
     notify(
       state,
@@ -248,11 +264,16 @@ export function refreshReport(app: App, opened: OpenedReport): void {
     )
     schedule(app, opened)
   } else if (opened.blocks.length > 0) {
-    startRefresh(app, opened, connection)
+    startRefresh(app, opened, connection, only)
   }
 }
 
-function startRefresh(app: App, opened: OpenedReport, connection: Connection): void {
+function startRefresh(
+  app: App,
+  opened: OpenedReport,
+  connection: Connection,
+  only: BlockState | null,
+): void {
   opened.unschedule?.()
   opened.unschedule = null
   const { report, grid } = app.state
@@ -262,11 +283,12 @@ function startRefresh(app: App, opened: OpenedReport, connection: Connection): v
   report.refreshing++
   opened.stop = () => stopped.abort()
   for (const block of opened.blocks) {
-    block.activity = "waiting"
+    block.activity = only === null || only.id === block.id ? "waiting" : "idle"
   }
+  const isWhole = opened.blocks.every(({ activity }) => activity === "waiting")
   app.run(async () => {
     try {
-      await runBlocks(app, opened, connection, stopped)
+      await runBlocks(app, opened, connection, stopped, isWhole)
     } finally {
       opened.stop = null
       report.refreshing--
@@ -284,36 +306,46 @@ function startRefresh(app: App, opened: OpenedReport, connection: Connection): v
   })
 }
 
-/** Runs the queries one after the other. One that fails does not stop those after it. */
+/**
+ * Runs the queries that wait, one after the other. One that fails does not stop those after it. The
+ * blocks can change meanwhile: the next one is looked for each time.
+ *
+ * @param isWhole whether every block runs, so that the time of the refresh is that of all of them.
+ */
 async function runBlocks(
   app: App,
   opened: OpenedReport,
   connection: Connection,
   stopped: AbortController,
+  isWhole: boolean,
 ): Promise<void> {
   const { state, services } = app
-  const { blocks, title, values } = opened
-  const labelOf = (number: number) => `Refreshing ${title}: ${number} of ${blocks.length}`
+  const nextOf = () => opened.blocks.findIndex(({ activity }) => activity === "waiting")
+  const labelOf = (index: number) =>
+    `Refreshing ${opened.title}: ${index + 1} of ${opened.blocks.length}`
   let cancelled = false
-  await busy(app, { label: labelOf(1) }, async (signal, relabel) => {
+  await busy(app, { label: labelOf(nextOf()) }, async (signal, relabel) => {
     signal.addEventListener("abort", () => {
       cancelled = true
       stopped.abort()
     })
-    for (const [index, block] of blocks.entries()) {
-      if (stopped.signal.aborted) {
+    for (let index = nextOf(); index >= 0 && !stopped.signal.aborted; index = nextOf()) {
+      const block = opened.blocks.at(index)
+      if (block === undefined) {
         return
       }
       block.activity = "running"
-      relabel(labelOf(index + 1))
-      await runBlock(connection, block, values, stopped.signal)
+      relabel(labelOf(index))
+      await runBlock(connection, block, opened.values, stopped.signal)
       block.activity = "idle"
     }
   })
-  if (!stopped.signal.aborted) {
+  if (cancelled) {
+    if (!opened.ended) {
+      notify(state, "Cancelled. Refresh the report to run the other queries.")
+    }
+  } else if (!stopped.signal.aborted && isWhole) {
     opened.refreshedAt = services.clock.now()
-  } else if (cancelled && !opened.ended) {
-    notify(state, "Cancelled. Refresh the report to run the other queries.")
   }
 }
 
@@ -360,12 +392,12 @@ function schedule(app: App, opened: OpenedReport): void {
   opened.unschedule = services.clock.after(opened.refreshSeconds * 1000, () => {
     opened.unschedule = null
     const { connection } = state.session
-    if (connection === null || state.report.refreshing > 0) {
+    if (connection === null || state.report.refreshing > 0 || opened.blocks.length === 0) {
       return
     }
     // The user did not ask for this one: nothing is said when it has to wait for the next time.
     if (connection.transactionState === "idle") {
-      startRefresh(app, opened, connection)
+      startRefresh(app, opened, connection, null)
     } else {
       schedule(app, opened)
     }

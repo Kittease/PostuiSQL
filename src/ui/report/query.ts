@@ -26,7 +26,8 @@ export interface BlockRows {
 const readOnlyTransaction = "25006"
 
 /** What is wrong with the SQL of a block before it is sent, or null. */
-function problemOf(sql: string, positional: number): string | null {
+export function problemOfSql(sql: string): string | null {
+  const { positional } = bindNamedParameters(sql)
   const { length } = splitStatements(sql)
   if (length === 0) {
     return "This block has no statement. Write one in its query."
@@ -50,11 +51,11 @@ export async function readBlock(
   values: ReadonlyMap<string, string>,
   signal: AbortSignal,
 ): Promise<BlockRows> {
-  const bound = bindNamedParameters(sql)
-  const problem = problemOf(sql, bound.positional)
+  const problem = problemOfSql(sql)
   if (problem !== null) {
     throw new Error(problem)
   }
+  const bound = bindNamedParameters(sql)
   const params = bound.names.map((name) => values.get(name) ?? "")
   try {
     return await connection.transaction(

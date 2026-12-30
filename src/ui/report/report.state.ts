@@ -1,4 +1,5 @@
-import type { ReportBlock } from "../../core/index.ts"
+import type { Report, ReportBlock, ReportParam, Scope } from "../../core/index.ts"
+import { visible } from "../../core/index.ts"
 import type { ChartData } from "../charts/data.ts"
 
 /** What a block is about to do. `idle` when nothing is asked of it. */
@@ -6,9 +7,12 @@ export type BlockActivity = "idle" | "waiting" | "running"
 
 /** A block of the report that is open, and what its query gave. */
 export interface BlockState {
-  readonly block: ReportBlock
+  /** Tells it from the others while the report is open, wherever it is moved. */
+  readonly id: number
+  /** The block as the file has it. */
+  block: ReportBlock
   /** What it is called: its title, or else its snippet or its number. */
-  readonly title: string
+  title: string
   /** The query as it is written, or null when its snippet cannot be used. */
   readonly sql: string | null
   activity: BlockActivity
@@ -20,15 +24,27 @@ export interface BlockState {
   cut: boolean
 }
 
+/** What a block is called: its title, or else its snippet or its number. */
+function titleOf({ title, source }: ReportBlock, index: number): string {
+  const name = source.kind === "snippet" ? source.name : `Block ${index + 1}`
+  return visible(title.trim() === "" ? name : title.trim())
+}
+
 /** The report that is open in place of the SQL and Results panels. */
 export class OpenedReport {
+  readonly scope: Scope
   readonly name: string
   readonly title: string
   /** The time between two automatic refreshes, or null for none. */
   readonly refreshSeconds: number | null
-  readonly blocks: readonly BlockState[]
-  /** The values of the parameters, as the user gave them when it opened. */
-  readonly values: ReadonlyMap<string, string>
+  /** The values that the file gives to parameters. */
+  params: readonly ReportParam[]
+  /** The blocks of the file, in its order. Only `setBlocks` replaces them. */
+  blocks: readonly BlockState[] = []
+  /** The values of the parameters, as the user gave them when it opened or when a block came. */
+  values: ReadonlyMap<string, string>
+  /** Resolves when the changes made so far are in the file: they are written one by one. */
+  saving: Promise<void> = Promise.resolve()
   /** The index of the block under the cursor. */
   focused = 0
   /** When the last refresh that went to its end did, by the clock of the services, or null. */
@@ -44,18 +60,47 @@ export class OpenedReport {
   /** The first line of blocks in view. Only `drawDashboard` writes it. */
   first = 0
 
-  constructor(
-    name: string,
-    title: string,
-    refreshSeconds: number | null,
-    blocks: readonly BlockState[],
-    values: ReadonlyMap<string, string>,
-  ) {
-    this.name = name
-    this.title = title
-    this.refreshSeconds = refreshSeconds
-    this.blocks = blocks
+  /** How many blocks it has had, to number the next one. */
+  private added = 0
+
+  constructor(report: Report, values: ReadonlyMap<string, string>) {
+    this.scope = report.scope
+    this.name = report.name
+    this.title = visible(report.title)
+    this.refreshSeconds = report.refreshSeconds
+    this.params = report.params
     this.values = values
+  }
+
+  /** Makes the state of a block that has not run. `setBlocks` then puts it in the report. */
+  newBlock(block: ReportBlock, sql: string | null): BlockState {
+    this.added++
+    return {
+      id: this.added,
+      block,
+      title: "",
+      sql,
+      activity: "idle",
+      chart: null,
+      error: null,
+      cut: false,
+    }
+  }
+
+  /** Replaces the blocks. The cursor stays on the same one, or else at the same place. */
+  setBlocks(blocks: readonly BlockState[]): void {
+    const current = this.blocks.at(this.focused)?.id
+    this.blocks = blocks
+    for (const [index, state] of blocks.entries()) {
+      state.title = titleOf(state.block, index)
+    }
+    const at = blocks.findIndex(({ id }) => id === current)
+    this.focused = at >= 0 ? at : Math.max(0, Math.min(this.focused, blocks.length - 1))
+  }
+
+  /** The blocks as the file has them. */
+  written(): ReportBlock[] {
+    return this.blocks.map(({ block }) => block)
   }
 
   /** Forgets what the queries gave: it came from a connection that is gone. */

@@ -122,10 +122,13 @@ export function drawDashboard(
 ): void {
   const { frame, theme, rect } = area
   const { columns, rows } = rect
-  const blocks = opened.blocks.map(({ block }) => block)
+  const blocks = opened.written()
   opened.columns = columns
   if (blocks.length === 0) {
-    putMessage(area, `This report has no block to show. Add some to reports/${opened.name}.toml.`)
+    putMessage(
+      area,
+      "This report has no block to show. Add one: it runs a query and draws its rows.",
+    )
     return
   }
   const lines = linesOf(blocks, columns)

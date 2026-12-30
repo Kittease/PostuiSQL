@@ -9,8 +9,7 @@ import { reportComponent } from "./view.ts"
 
 /** Moves to the block on that side, as many times as the count. */
 function moveBlock(opened: OpenedReport, direction: Direction, count: number): void {
-  const blocks = opened.blocks.map(({ block }) => block)
-  const lines = linesOf(blocks, opened.columns)
+  const lines = linesOf(opened.written(), opened.columns)
   for (let step = 0; step < count; step++) {
     const next = blockBeside(lines, opened.focused, direction)
     if (next === opened.focused) {
@@ -43,7 +42,8 @@ export function reportActions(app: App): readonly Action[] {
       },
     }
   }
-  const move: Hint = { label: "move" }
+  const hasBlocks = () => (state.report.opened?.blocks.length ?? 0) > 0
+  const move: Hint = { label: "move", when: hasBlocks }
   const moveTo = (direction: Direction, name: string, where: string, arrow: string) =>
     inReport(name, `go to the block ${where}`, [direction, arrow], move, (opened, { count }) =>
       moveBlock(opened, direction, count),
@@ -66,14 +66,14 @@ export function reportActions(app: App): readonly Action[] {
       "open-query",
       "open the query of the block in the SQL panel",
       ["enter"],
-      { label: "open the query" },
+      { label: "open the query", when: hasBlocks },
       (opened) => app.run(() => openBlock(app, opened)),
     ),
     inReport(
       "refresh",
       "run the queries of the report again",
       ["r"],
-      { label: "refresh" },
+      { label: "refresh", when: hasBlocks },
       (opened) => refreshReport(app, opened),
     ),
     close,
