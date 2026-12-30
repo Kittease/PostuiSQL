@@ -1,0 +1,330 @@
+import type {
+  CatalogSnapshot,
+  ForeignKey,
+  Index,
+  Key,
+  Relation,
+  Column as RelationColumn,
+} from "../../core/index.ts"
+import { relationRef } from "../../core/index.ts"
+import { foreignKeysOf, type RelationForeignKeys, withoutSystemSchemas } from "../../db/catalog.ts"
+import { relationKey } from "../../db/relations.ts"
+import type { Column, Row } from "../../io/rows.ts"
+import type { CommandContext } from "../context.ts"
+import type { Command } from "../definition.ts"
+import { usageError } from "../errors.ts"
+import { findProfile, withConnection } from "../profile.ts"
+import { findRelation } from "../relation.ts"
+import { integerOid, jsonOid, textColumns } from "../rows.ts"
+import { closest } from "../suggest.ts"
+import { visible } from "../table.ts"
+
+const profileArgument = { name: "profile", description: "The name of a saved profile" }
+
+/** What the rows of both commands start with. */
+const relationOutput = [
+  { name: "schema", description: "The schema it is in" },
+  { name: "name", description: "Its name, without quotes" },
+  {
+    name: "kind",
+    description: "table, partitioned-table, foreign-table, view or materialized-view",
+  },
+  {
+    name: "estimated_rows",
+    description: "The estimate of the planner, or null when there is none, as for a view",
+  },
+]
+
+const relationColumns: readonly Column[] = [
+  ...textColumns("schema", "name", "kind"),
+  { name: "estimated_rows", typeOid: integerOid },
+]
+
+function relationRow({ schema, name, kind, estimatedRows }: Relation): Row {
+  return [schema, name, kind, estimatedRows === null ? null : String(estimatedRows)]
+}
+
+/** `postuisql schema list`: the tables and views that a query can name. */
+export const schemaListCommand: Command = {
+  name: "schema list",
+  summary: "List the tables and views of a database",
+  arguments: [profileArgument],
+  flags: [
+    {
+      name: "schema",
+      value: "name",
+      description: "Only this schema. The schemas of PostgreSQL are only listed when named here",
+    },
+  ],
+  output: relationOutput,
+  examples: [
+    "postuisql schema list shop",
+    "postuisql schema list shop --schema public --format json",
+  ],
+  run: async (context) => {
+    const profile = await findProfile(context, context.input.required("profile"))
+    await withConnection(context, profile, async (connection) => {
+      const snapshot = await context.services.catalog.snapshot(connection)
+      const relations = relationsIn(snapshot, context.input.text("schema"))
+      const rows = context.rows(relationColumns)
+      for (const relation of relations) {
+        await rows.row(relationRow(relation))
+      }
+      await rows.end()
+    })
+  },
+}
+
+function relationsIn(snapshot: CatalogSnapshot, schema: string | undefined): readonly Relation[] {
+  const listed = withoutSystemSchemas(snapshot)
+  if (schema === undefined) {
+    return listed.relations
+  }
+  if (snapshot.schemas.some((each) => each.name === schema)) {
+    return snapshot.relations.filter((relation) => relation.schema === schema)
+  }
+  const names = listed.schemas.map((each) => each.name)
+  const match = closest(schema, names)
+  const hint = match === undefined ? "" : ` Did you mean "${match}"?`
+  throw usageError(
+    `There is no schema "${schema}" in the database "${snapshot.database}".${hint} Available schemas: ${names.join(", ")}.`,
+  )
+}
+
+/** Everything `schema show` prints about a relation. */
+interface Description {
+  readonly relation: Relation
+  readonly foreignKeys: RelationForeignKeys
+  readonly indexes: readonly Index[]
+}
+
+/** `postuisql schema show`: what is needed to query a table and to join it with others. */
+export const schemaShowCommand: Command = {
+  name: "schema show",
+  summary: "Show the columns, keys, foreign keys and indexes of a table or a view",
+  arguments: [
+    profileArgument,
+    {
+      name: "[schema.]table",
+      description:
+        "The table or view. Without a schema, the search path decides. A name with a dot goes between double quotes",
+    },
+  ],
+  output: [
+    ...relationOutput,
+    {
+      name: "columns",
+      description: "List of: name, type, nullable, default, identity, generated",
+    },
+    { name: "primary_key", description: "name, columns; or null when there is none" },
+    { name: "unique_keys", description: "The unique constraints. List of: name, columns" },
+    {
+      name: "foreign_keys",
+      description:
+        "The references to other tables. List of: name, columns, to_schema, to_table, to_columns, on_update, on_delete",
+    },
+    {
+      name: "referenced_by",
+      description:
+        "The references from other tables. List of: name, columns, from_schema, from_table, from_columns, on_update, on_delete",
+    },
+    {
+      name: "indexes",
+      description: "List of: name, keys, unique, primary, method, definition",
+    },
+  ],
+  examples: [
+    "postuisql schema show shop orders",
+    "postuisql schema show shop audit.events --format json",
+  ],
+  run: async (context) => {
+    const profile = await findProfile(context, context.input.required("profile"))
+    await withConnection(context, profile, async (connection) => {
+      const { catalog } = context.services
+      const snapshot = await catalog.snapshot(connection)
+      const relation = findRelation(snapshot, context.input.required("[schema.]table"))
+      const ref = relationRef(relation)
+      const { indexes } = await catalog.detail(connection, ref)
+      const foreignKeys = foreignKeysOf(snapshot, ref)
+      if (context.format === "table") {
+        await printSections(context, { relation, foreignKeys, indexes })
+      } else {
+        await printRow(context, { relation, foreignKeys, indexes })
+      }
+    })
+  },
+}
+
+/** Prints one row, whose lists are JSON. */
+async function printRow(context: CommandContext, description: Description): Promise<void> {
+  const { relation, foreignKeys, indexes } = description
+  const { primaryKey } = relation
+  const lists = [
+    "columns",
+    "primary_key",
+    "unique_keys",
+    "foreign_keys",
+    "referenced_by",
+    "indexes",
+  ]
+  const rows = context.rows([
+    ...relationColumns,
+    ...lists.map((name): Column => ({ name, typeOid: jsonOid })),
+  ])
+  await rows.row([
+    ...relationRow(relation),
+    jsonList(relation.columns.map(columnJson)),
+    primaryKey === null ? null : keyJson(primaryKey),
+    jsonList(relation.uniqueKeys.map(keyJson)),
+    jsonList(foreignKeys.outgoing.map(outgoingJson)),
+    jsonList(foreignKeys.incoming.map(incomingJson)),
+    jsonList(indexes.map(indexJson)),
+  ])
+  await rows.end()
+}
+
+function jsonList(items: readonly string[]): string {
+  return `[${items.join(",")}]`
+}
+
+function columnJson(column: RelationColumn): string {
+  return JSON.stringify({
+    name: column.name,
+    type: column.typeName,
+    nullable: column.nullable,
+    default: column.defaultValue,
+    identity: column.identity,
+    generated: column.generated,
+  })
+}
+
+function keyJson(key: Key): string {
+  return JSON.stringify({ name: key.name, columns: key.columns })
+}
+
+function outgoingJson(key: ForeignKey): string {
+  return JSON.stringify({
+    name: key.name,
+    columns: key.columns,
+    to_schema: key.to.schema,
+    to_table: key.to.name,
+    to_columns: key.referencedColumns,
+    on_update: key.onUpdate,
+    on_delete: key.onDelete,
+  })
+}
+
+function incomingJson(key: ForeignKey): string {
+  return JSON.stringify({
+    name: key.name,
+    columns: key.referencedColumns,
+    from_schema: key.from.schema,
+    from_table: key.from.name,
+    from_columns: key.columns,
+    on_update: key.onUpdate,
+    on_delete: key.onDelete,
+  })
+}
+
+function indexJson(index: Index): string {
+  return JSON.stringify({
+    name: index.name,
+    keys: index.keys,
+    unique: index.unique,
+    primary: index.primary,
+    method: index.method,
+    definition: index.definition,
+  })
+}
+
+/** Prints a heading, then a small table for each kind of thing that the relation has. */
+async function printSections(context: CommandContext, description: Description): Promise<void> {
+  const { relation, foreignKeys, indexes } = description
+  const { primaryKey, estimatedRows } = relation
+  const size = estimatedRows === null ? "" : `, about ${estimatedRows} rows`
+  await context.print(visible(`${relationKey(relationRef(relation))} (${relation.kind}${size})`))
+  await context.print("\n")
+
+  await printSection(
+    context,
+    "Columns",
+    ["name", "type", "nullable", "default", "notes"],
+    relation.columns.map(
+      (column): Row => [
+        column.name,
+        column.typeName,
+        yesOrNo(column.nullable),
+        column.defaultValue ?? "",
+        notesOn(column),
+      ],
+    ),
+  )
+  const keys = relation.uniqueKeys.map((key): Row => ["unique", key.name, key.columns.join(", ")])
+  if (primaryKey !== null) {
+    keys.unshift(["primary", primaryKey.name, primaryKey.columns.join(", ")])
+  }
+  await printSection(context, "Keys", ["kind", "name", "columns"], keys)
+  await printSection(
+    context,
+    "Foreign keys",
+    ["columns", "references", "on update", "on delete", "name"],
+    foreignKeys.outgoing.map(
+      (key): Row => [
+        key.columns.join(", "),
+        `${relationKey(key.to)} (${key.referencedColumns.join(", ")})`,
+        key.onUpdate,
+        key.onDelete,
+        key.name,
+      ],
+    ),
+  )
+  await printSection(
+    context,
+    "Referenced by",
+    ["columns", "from", "on update", "on delete", "name"],
+    foreignKeys.incoming.map(
+      (key): Row => [
+        key.referencedColumns.join(", "),
+        `${relationKey(key.from)} (${key.columns.join(", ")})`,
+        key.onUpdate,
+        key.onDelete,
+        key.name,
+      ],
+    ),
+  )
+  await printSection(
+    context,
+    "Indexes",
+    ["name", "unique", "definition"],
+    indexes.map((index): Row => [index.name, yesOrNo(index.unique), index.definition]),
+  )
+}
+
+/** Prints nothing when there are no rows. */
+async function printSection(
+  context: CommandContext,
+  title: string,
+  headings: readonly string[],
+  content: readonly Row[],
+): Promise<void> {
+  if (content.length === 0) {
+    return
+  }
+  await context.print(`\n${title}:\n`)
+  const rows = context.rows(textColumns(...headings))
+  for (const row of content) {
+    await rows.row(row)
+  }
+  await rows.end()
+}
+
+function yesOrNo(value: boolean): string {
+  return value ? "yes" : "no"
+}
+
+function notesOn(column: RelationColumn): string {
+  if (column.generated) {
+    return "generated"
+  }
+  return column.identity === null ? "" : `identity ${column.identity}`
+}
