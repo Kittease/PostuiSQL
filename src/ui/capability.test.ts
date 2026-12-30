@@ -21,8 +21,8 @@ async function connected(
     {
       id: "sample.delete",
       description: "delete the row",
-      hint: { label: "delete row" },
-      bindings: [{ context: "panel:queries", keys: "d d" }],
+      hint: { label: "delete row", panel: "queries", pinned: true },
+      bindings: [{ context: "panel:queries", keys: "x x" }],
       edits: true,
       run: ({ count }) => {
         if (mayEdit(state, lock)) {
@@ -33,7 +33,7 @@ async function connected(
     {
       id: "sample.look",
       description: "look at the row",
-      hint: { label: "look" },
+      hint: { label: "look", panel: "queries", pinned: true },
       bindings: [{ context: "panel:queries", keys: "o" }],
       run: () => done.push("look"),
     },
@@ -57,7 +57,7 @@ for (const [columns, rows] of [
     assert.match(ui.screen(), /shop-prod {3}READ-ONLY /)
     assert.doesNotMatch(hints(ui), /delete row/)
     assert.match(hints(ui), /o look/)
-    ui.press("3", "d", "d")
+    ui.press("3", "x", "x")
     assert.deepEqual(done, [])
     assert.deepEqual(messages(ui), [readOnlyMessage])
     assert.match(ui.screen(), /This profile is read-only/)
@@ -68,8 +68,8 @@ for (const [columns, rows] of [
 
 test("a writable profile runs it, with its count and its hint", async () => {
   const { ui, done } = await connected("shop-local")
-  assert.match(hints(ui), /d ?d delete row/)
-  ui.press("3", "d", "d")
+  assert.match(hints(ui), /x ?x delete row/)
+  ui.press("3", "x", "x")
   assert.deepEqual(done, ["delete 3"])
   assert.deepEqual(messages(ui), [])
 })
@@ -78,7 +78,7 @@ test("the check follows the profile when the connection changes", async () => {
   const { ui, done } = await connected("shop-prod")
   ui.press("g", "1", "g", "g", "enter")
   await ui.settle()
-  ui.press("g", "4", "d", "d")
+  ui.press("g", "4", "x", "x")
   assert.deepEqual(done, ["delete 1"])
   assert.match(hints(ui), /delete row/)
 })
@@ -90,7 +90,7 @@ test("what is locked is refused with its reason, after the one of the profile", 
     ["shop-prod", readOnlyMessage],
   ] as const) {
     const { ui, done } = await connected(name, { lock })
-    ui.press("d", "d")
+    ui.press("x", "x")
     assert.deepEqual(done, [])
     assert.deepEqual(messages(ui), [message])
   }

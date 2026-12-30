@@ -65,7 +65,7 @@ for (const [columns, rows] of [
         const lines = ui.terminal.screen()
         assert.ok(lines[0]?.startsWith(`╭─ ${titles[id]}`), id)
         assert.equal(lines[0]?.length, columns)
-        assert.match(lines[rows - 3] ?? "", /^╰─+╯$/)
+        assert.match(lines[rows - 3] ?? "", /^╰─.*─╯$/)
         for (const other of order.filter((candidate) => candidate !== id)) {
           assert.equal(ui.terminal.find(titles[other]), null, `${other} behind ${id}`)
         }

@@ -36,17 +36,17 @@ exports[`:db lists the databases and goes to the one picked, at 160x50 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
  Enter open · / search · Esc cancel
 `;
@@ -72,8 +72,8 @@ exports[`:db lists the databases and goes to the one picked, at 80x24 1`] = `
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
-╰────────────────────────╯╰────────────────────────────────────────────────────╯
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
   NORMAL  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
  Enter open · / search · Esc cancel
 `;

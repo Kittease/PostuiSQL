@@ -36,17 +36,17 @@ exports[`at 160x50, zo lists every column with its type, and shows a hidden one 
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────── row 1 of 5 · 2 hidden columns · c4 text · 0 ms ─╯
+╰────────────────────── snippet ─╯╰─────────────────────────────────────────────────────────────────────────── row 1 of 5 · 2 hidden columns · c4 text · 0 ms ─╯
   NORMAL  not connected
  Enter open · / search · Esc cancel
 `;
@@ -72,8 +72,8 @@ exports[`at 80x24, zo lists every column with its type, and shows a hidden one 1
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
-╰────────────────────────╯╰─── row 1 of 5 · 2 hidden columns · c4 text · 0 ms ─╯
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰─── row 1 of 5 · 2 hidden columns · c4 text · 0 ms ─╯
   NORMAL  not connected
  Enter open · / search · Esc cancel
 `;

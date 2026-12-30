@@ -29,14 +29,14 @@ exports[`the sample report > at 120x40 1`] = `
 │                                ││ │     │          ▅ ▃ █ █ █ █ █ █ █      ││    │⢀⠷⠓⠃⠣⢆    ⡇      ⠘⠉               │ │
 ╰────────────────────────────────╯│ │     │        ▇ █ █ █ █ █ █ █ █ █      ││    │⠜    ⠈⡆⡀⣠⠋                        │ │
 ╭─ 4 Queries & reports ──────────╮│ │     │    █ ▄ █ █ █ █ █ █ █ █ █ █      ││    │      ⠘⠉                          │ │
-│ No queries yet                 ││ │ 25k ┤    █ █ █ █ █ █ █ █ █ █ █ █      ││ 25 ┤                                  │ │
-│                                ││ │     │    █ █ █ █ █ █ █ █ █ █ █ █      ││    │                                  │ │
-│                                ││ │     │    █ █ █ █ █ █ █ █ █ █ █ █      ││    │                                  │ │
-│                                ││ │     │    █ █ █ █ █ █ █ █ █ █ █ █      ││    │                                  │ │
-│                                ││ │   0 └──────────────────────────────── ││  0 └───────────────────────────────── │ │
-│                                ││ │          Jan Mar May Jul Sep Nov      ││     Nov 2026       Dec                │ │
+│ repo  …/shop/.postuisql        ││ │ 25k ┤    █ █ █ █ █ █ █ █ █ █ █ █      ││ 25 ┤                                  │ │
+│ ◇ pending-orders               ││ │     │    █ █ █ █ █ █ █ █ █ █ █ █      ││    │                                  │ │
+│ ◇ revenue-by-month             ││ │     │    █ █ █ █ █ █ █ █ █ █ █ █      ││    │                                  │ │
+│ ▦ sales-dashboard              ││ │     │    █ █ █ █ █ █ █ █ █ █ █ █      ││    │                                  │ │
+│ user  ~/.postuisql             ││ │   0 └──────────────────────────────── ││  0 └───────────────────────────────── │ │
+│ ◇ scratch                      ││ │          Jan Mar May Jul Sep Nov      ││     Nov 2026       Dec                │ │
 │                                ││ ╰───────────────────────────────────────╯╰───────────────────────────────────────╯ │
-╰────────────────────────────────╯╰────────────────────────────────────── 4 blocks · refreshed 12:00:00 · every 1 min ─╯
+╰────────────────────── snippet ─╯╰────────────────────────────────────── 4 blocks · refreshed 12:00:00 · every 1 min ─╯
   NORMAL  shop-local › Sales dashboard  postgres@localhost:5432/shop · PostgreSQL 18.1
  h j k l move · Enter open the query · r refresh · a add a block · e edit · dd remove · Esc close · ? help
 `;
@@ -79,17 +79,17 @@ exports[`the sample report > at 160x50 1`] = `
 │                                ││ │      │                     ▃▃▃ ███ ▆▆▆ ███ ███ ███ ███    ││ 40 ┤ ⡜⠈     ⠈⢆    ⡤⠔⠁                                     │ │
 ╰────────────────────────────────╯│ │      │             ▃▃▃     ███ ███ ███ ███ ███ ███ ███    ││    │⠊        ⠈⡆⢀ ⣰⠁                                       │ │
 ╭─ 4 Queries & reports ──────────╮│ │  40k ┤         ▂▂▂ ███ ▇▇▇ ███ ███ ███ ███ ███ ███ ███    ││    │          ⠸⠃⠉                                         │ │
-│ No queries yet                 ││ │      │ ▂▂▂     ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
-│                                ││ │      │ ███ ▅▅▅ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
-│                                ││ │      │ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││ 20 ┤                                                      │ │
-│                                ││ │  20k ┤ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
-│                                ││ │      │ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
-│                                ││ │      │ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
+│ repo  …/shop/.postuisql        ││ │      │ ▂▂▂     ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
+│ ◇ pending-orders               ││ │      │ ███ ▅▅▅ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
+│ ◇ revenue-by-month             ││ │      │ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││ 20 ┤                                                      │ │
+│ ▦ sales-dashboard              ││ │  20k ┤ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
+│ user  ~/.postuisql             ││ │      │ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
+│ ◇ scratch                      ││ │      │ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
 │                                ││ │      │ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
 │                                ││ │    0 └─────────────────────────────────────────────────── ││  0 └───────────────────────────────────────────────────── │ │
 │                                ││ │        Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec    ││       Nov 9 2026    Nov 23        Dec 7      Dec 21       │ │
 │                                ││ ╰───────────────────────────────────────────────────────────╯╰───────────────────────────────────────────────────────────╯ │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────── 4 blocks · refreshed 12:00:00 · every 1 min ─╯
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────── 4 blocks · refreshed 12:00:00 · every 1 min ─╯
   NORMAL  shop-local › Sales dashboard  postgres@localhost:5432/shop · PostgreSQL 18.1
  h j k l move · Enter open the query · r refresh · a add a block · e edit · dd remove · H J K L move the block · < > width · Esc close · ? help
 `;
@@ -107,8 +107,8 @@ exports[`the sample report > at 60x16 1`] = `
 │ Nothing queued         ││ │ 1,043          10  pending │ │
 ╰────────────────────────╯│ │ +5 more · 5 columns hidden │ │
 ╭─ 4 Queries & reports ──╮│ ╰────────────────────────────╯ │
-│ No queries yet         ││ ↓ 2 blocks                     │
-╰────────────────────────╯╰─ 4 blocks · refreshed 12:00:… ─╯
+│ ◇ pending-orders       ││ ↓ 2 blocks                     │
+╰────────────── snippet ─╯╰─ 4 blocks · refreshed 12:00:… ─╯
   NORMAL  shop-local › Sales dashboard
  h j k l move · Enter open the query · Esc close · ? help
 `;
@@ -134,8 +134,8 @@ exports[`the sample report > at 80x24 1`] = `
 │ Nothing queued         ││ │      │ ████████████   ││    │                  │ │
 ╰────────────────────────╯│ │    0 └─────────────── ││  0 └───────────────── │ │
 ╭─ 4 Queries & reports ──╮│ │        Jan May Sep    ││     Nov 1 2026        │ │
-│ No queries yet         ││ ╰───────────────────────╯╰───────────────────────╯ │
-╰────────────────────────╯╰────── 4 blocks · refreshed 12:00:00 · every 1 min ─╯
+│ ◇ pending-orders       ││ ╰───────────────────────╯╰───────────────────────╯ │
+╰────────────── snippet ─╯╰────── 4 blocks · refreshed 12:00:00 · every 1 min ─╯
   NORMAL  shop-local › Sales dashboard  postgres@localhost:5432/shop
  h j k l move · Enter open the query · r refresh · Esc close · ? help
 `;

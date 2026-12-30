@@ -16,6 +16,9 @@ const replacements: readonly (readonly [string, string])[] = [
   ["◀←‹", "<"],
   ["▲▴↑", "^"],
   ["■", "#"],
+  // A snippet and a report.
+  ["◇", "s"],
+  ["▦", "r"],
   // Bars and columns: what is nearly full, half full and nearly empty.
   ["█▇▆▉▊▋▓▐", "#"],
   ["▅▄▌▍▒", "="],

@@ -36,17 +36,17 @@ exports[`at 160x50 > the tab shows how the open table is made 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────── table · 8 columns ─╯
+╰────────────────────── snippet ─╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────── table · 8 columns ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
  Enter open · / search · D DDL · y copy DDL · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
@@ -89,17 +89,17 @@ exports[`at 160x50 > the tab shows how the open table is made 2`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────────────────────────────────── DDL · 1-14 of 14 ─╯
+╰────────────────────── snippet ─╯╰───────────────────────────────────────────────────────────────────────────────────────────────────────── DDL · 1-14 of 14 ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
  D DDL · y copy DDL · j k scroll · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
@@ -125,8 +125,8 @@ exports[`at 80x24 > the tab shows how the open table is made 1`] = `
 │ Nothing queued         ││   created_at        timestamptz    no    now()     │
 ╰────────────────────────╯│ Index                     Kind     Definition      │
 ╭─ 4 Queries & reports ──╮│   orders_pkey             primary  btree (id)      │
-│ No queries yet         ││   orders_customer_id_idx           btree (custome… │
-╰────────────────────────╯╰──────────────────────────────── table · 8 columns ─╯
+│ ◇ pending-orders       ││   orders_customer_id_idx           btree (custome… │
+╰────────────── snippet ─╯╰──────────────────────────────── table · 8 columns ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
  Enter open · / search · D DDL · y copy DDL · [ ] tabs · ? help
 `;
@@ -152,8 +152,8 @@ exports[`at 80x24 > the tab shows how the open table is made 2`] = `
 │ Nothing queued         ││       NULL,                                        │
 ╰────────────────────────╯│   items jsonb NOT NULL,                            │
 ╭─ 4 Queries & reports ──╮│   shipped_at timestamp with time zone,             │
-│ No queries yet         ││   created_at timestamp with time zone DEFAULT      │
-╰────────────────────────╯╰───────────────────────────────── DDL · 1-12 of 22 ─╯
+│ ◇ pending-orders       ││   created_at timestamp with time zone DEFAULT      │
+╰────────────── snippet ─╯╰───────────────────────────────── DDL · 1-12 of 22 ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
  D DDL · y copy DDL · j k scroll · [ ] tabs · Tab next panel · + zoom · ? help
 `;

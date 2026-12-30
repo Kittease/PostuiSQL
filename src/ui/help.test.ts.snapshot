@@ -36,17 +36,17 @@ exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes
 │                                ││        │   r                do editor.r                                         │                                          │
 ╰────────────────────────────────╯│        │   s                do editor.s                                         │                                          │
 ╭─ 4 Queries & reports ──────────╮│        │   t                do editor.t                                         │                                          │
-│ No queries yet                 ││        │   u                do editor.u                                         │                                          │
-│                                ││        │   v                do editor.v                                         │                                          │
-│                                ││        │   w                do editor.w                                         │                                          │
-│                                ││        │   x                do editor.x                                         │                                          │
-│                                ││        │   y                do editor.y                                         │                                          │
-│                                ││        │   z                do editor.z                                         │                                          │
+│ repo  …/shop/.postuisql        ││        │   u                do editor.u                                         │                                          │
+│ ◇ pending-orders               ││        │   v                do editor.v                                         │                                          │
+│ ◇ revenue-by-month             ││        │   w                do editor.w                                         │                                          │
+│ ▦ sales-dashboard              ││        │   x                do editor.x                                         │                                          │
+│ user  ~/.postuisql             ││        │   y                do editor.y                                         │                                          │
+│ ◇ scratch                      ││        │   z                do editor.z                                         │                                          │
 │                                ││        │                                                                        │                                          │
 │                                ││        │ Grid                                                                   │                                          │
 │                                ││        │   a                do grid.a                                           │                                          │
 │                                ││        ╰─────────────────────────────────────────────────────────── 1-44 of 68 ─╯                                          │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close
 `;
@@ -72,8 +72,8 @@ exports[`at 80x24 > ? opens the help over the panels, and Escape, ? or q closes 
 │ N│   a                do editor.a                                         │  │
 ╰──│   b                do editor.b                                         │  │
 ╭─ │   c                do editor.c                                         │  │
-│ N╰─────────────────────────────────────────────────────────── 1-18 of 68 ─╯  │
-╰────────────────────────╯╰────────────────────────────────────────────────────╯
+│ ◇╰─────────────────────────────────────────────────────────── 1-18 of 68 ─╯  │
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close
 `;

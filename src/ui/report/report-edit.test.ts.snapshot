@@ -36,17 +36,17 @@ exports[`creating a report, then its first block, at 160x50 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   INSERT  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
  Tab next field · Enter accept · Esc cancel
 `;
@@ -89,17 +89,17 @@ exports[`creating a report, then its first block, at 160x50 2`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ numbers                      ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰─────────────────────── report ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1     numbers is saved in the repository (…/shop/.postuisql). Add its first block.
  a add a block · Tab next panel · + zoom · q quit · Esc close · ? help
 `;
@@ -142,17 +142,17 @@ exports[`creating a report, then its first block, at 160x50 3`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ numbers                      ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰─────────────────────── report ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1     numbers is saved in the repository (…/shop/.postuisql). Add its first block.
  Enter open · / search · Esc cancel
 `;
@@ -195,17 +195,17 @@ exports[`creating a report, then its first block, at 160x50 4`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ numbers                      ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰─────────────────────── report ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   INSERT  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1     numbers is saved in the repository (…/shop/.postuisql). Add its first block.
  Tab next field · Esc cancel
 `;
@@ -248,17 +248,17 @@ exports[`creating a report, then its first block, at 160x50 5`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ numbers                      ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────────────────────── 1 block · refreshed 12:00:00 ─╯
+╰─────────────────────── report ─╯╰───────────────────────────────────────────────────────────────────────────────────────────── 1 block · refreshed 12:00:00 ─╯
   NORMAL  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1     numbers is saved in the repository (…/shop/.postuisql). Add its first block.
  h j k l move · Enter open the query · r refresh · a add a block · e edit · dd remove · Tab next panel · + zoom · q quit · Esc close · ? help
 `;
@@ -274,18 +274,18 @@ exports[`creating a report, then its first block, at 80x24 1`] = `
 │ Nothing queued         │╰────────────────────────────────────────────────────╯
 ╰────────────────────────╯╭─ 6  Results  Chart  Explain ───────────────────────╮
 ╭─ 4 Que╭─ New report ─────────────────────────────────────────────────╮       │
-│ No que│ › Name     numbers                                           │       │
-│       │   Save in  ‹ the repository (…/shop/.postuisql) ›            │       │
-│       ╰──────────────────────────────────────────────────────────────╯       │
+│ repo  │ › Name     numbers                                           │       │
+│ ◇ pend│   Save in  ‹ the repository (…/shop/.postuisql) ›            │       │
+│ ◇ reve╰──────────────────────────────────────────────────────────────╯       │
+│ user  ~/.postuisql     ││                                                    │
+│ ◇ scratch              ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
-│                        ││                                                    │
-│                        ││                                                    │
-╰────────────────────────╯╰────────────────────────────────────────────────────╯
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
   INSERT  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
  Tab next field · Enter accept · Esc cancel
 `;
@@ -301,18 +301,18 @@ exports[`creating a report, then its first block, at 80x24 2`] = `
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
+│ repo  …/shop/.postuis… ││                                                    │
+│ ◇ pending-orders       ││                                                    │
+│ ◇ revenue-by-month     ││                                                    │
+│ ▦ numbers              ││                                                    │
+│ user  ~/.postuisql     ││                                                    │
+│ ◇ scratch              ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
-│                        ││                                                    │
-│                        ││                                                    │
-│                        ││                                                    │
-│                        ││                                                    │
-│                        ││                                                    │
-╰────────────────────────╯╰────────────────────────────────────────────────────╯
+╰─────────────── report ─╯╰────────────────────────────────────────────────────╯
   NORMAL  shop-local › numbers  numbers is saved in the repository (…/shop/.po…
  a add a block · Tab next panel · + zoom · q quit · Esc close · ? help
 `;
@@ -328,18 +328,18 @@ exports[`creating a report, then its first block, at 80x24 3`] = `
 │ Nothing queued   ╭─ Add a block ─────────────────────────╮                   │
 ╰──────────────────│ What does it run?                     │                   │
 ╭─ 4 Queries & repo│                                       │                   │
-│ No queries yet   │ › SQL of its own                      │                   │
-│                  │   Revenue by month · revenue-by-month │                   │
-│                  │   pending-orders                      │                   │
-│                  │   scratch                             │                   │
-│                  ╰───────────────────────────────────────╯                   │
+│ repo  …/shop/.pos│ › SQL of its own                      │                   │
+│ ◇ pending-orders │   Revenue by month · revenue-by-month │                   │
+│ ◇ revenue-by-mont│   pending-orders                      │                   │
+│ ▦ numbers        │   scratch                             │                   │
+│ user  ~/.postuisq╰───────────────────────────────────────╯                   │
+│ ◇ scratch              ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
-│                        ││                                                    │
-╰────────────────────────╯╰────────────────────────────────────────────────────╯
+╰─────────────── report ─╯╰────────────────────────────────────────────────────╯
   NORMAL  shop-local › numbers  numbers is saved in the repository (…/shop/.po…
  Enter open · / search · Esc cancel
 `;
@@ -355,18 +355,18 @@ exports[`creating a report, then its first block, at 80x24 4`] = `
 │ Nothin│                                                              │       │
 ╰───────│                                                              │       │
 ╭─ 4 Que│                                                              │       │
-│ No que│                                                              │       │
-│       │                                                              │       │
-│       │   Title     optional                                         │       │
-│       │   Chart     ‹ table ›                                        │       │
-│       │   X         column of the categories or dates                │       │
-│       │   Y         columns of numbers, such as revenue, cost        │       │
+│ repo  │                                                              │       │
+│ ◇ pend│                                                              │       │
+│ ◇ reve│   Title     optional                                         │       │
+│ ▦ numb│   Chart     ‹ table ›                                        │       │
+│ user  │   X         column of the categories or dates                │       │
+│ ◇ scra│   Y         columns of numbers, such as revenue, cost        │       │
 │       │   Series    optional: column that splits the numbers         │       │
 │       │   Decimals  optional: from 0 to 9                            │       │
 │       ╰──────────────────────────────────────────────────────────────╯       │
 │                        ││                                                    │
 │                        ││                                                    │
-╰────────────────────────╯╰────────────────────────────────────────────────────╯
+╰─────────────── report ─╯╰────────────────────────────────────────────────────╯
   INSERT  shop-local › numbers  numbers is saved in the repository (…/shop/.po…
  Tab next field · Esc cancel
 `;
@@ -382,18 +382,18 @@ exports[`creating a report, then its first block, at 80x24 5`] = `
 │ Nothing queued         ││ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
+│ repo  …/shop/.postuis… ││                                                    │
+│ ◇ pending-orders       ││                                                    │
+│ ◇ revenue-by-month     ││                                                    │
+│ ▦ numbers              ││                                                    │
+│ user  ~/.postuisql     ││                                                    │
+│ ◇ scratch              ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
-│                        ││                                                    │
-│                        ││                                                    │
-│                        ││                                                    │
-│                        ││                                                    │
-│                        ││                                                    │
-╰────────────────────────╯╰───────────────────── 1 block · refreshed 12:00:00 ─╯
+╰─────────────── report ─╯╰───────────────────── 1 block · refreshed 12:00:00 ─╯
   NORMAL  shop-local › numbers  numbers is saved in the repository (…/shop/.po…
  h j k l move · Enter open the query · r refresh · Esc close · ? help
 `;

@@ -36,7 +36,7 @@ exports[`at 160x50 > a line wider than the panel scrolls with the cursor 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ Loading…                       ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
@@ -89,7 +89,7 @@ exports[`at 160x50 > the numbers are relative to the line of the cursor, and fol
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ Loading…                       ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
@@ -142,7 +142,7 @@ exports[`at 160x50 > the numbers are relative to the line of the cursor, and fol
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ Loading…                       ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
@@ -178,7 +178,7 @@ exports[`at 80x24 > a line wider than the panel scrolls with the cursor 1`] = `
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
+│ Loading…               ││                                                    │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected › scratch
  Enter run · i insert · v select · Ctrl+e $EDITOR · Tab next panel · ? help
@@ -205,7 +205,7 @@ exports[`at 80x24 > the numbers are relative to the line of the cursor, and foll
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
+│ Loading…               ││                                                    │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected › scratch
  Enter run · i insert · v select · Ctrl+e $EDITOR · Tab next panel · ? help
@@ -232,7 +232,7 @@ exports[`at 80x24 > the numbers are relative to the line of the cursor, and foll
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
+│ Loading…               ││                                                    │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected › scratch
  Enter run · i insert · v select · Ctrl+e $EDITOR · Tab next panel · ? help

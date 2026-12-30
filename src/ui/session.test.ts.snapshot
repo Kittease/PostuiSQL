@@ -36,17 +36,17 @@ exports[`at 160x50 > Enter connects: the panel and the status line show it 1`] =
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-prod   READ-ONLY   postgres@db.example.com:5432/shop · PostgreSQL 18.1
  Enter open · / search · x disconnect · n new · e edit · y duplicate · dd delete · Tab next panel · + zoom · q quit · ? help
 `;
@@ -89,17 +89,17 @@ exports[`at 160x50 > each step of a login with a password is explained 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   INSERT  not connected
  Enter accept · Esc cancel
 `;
@@ -142,17 +142,17 @@ exports[`at 160x50 > each step of a login with a password is explained 2`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   INSERT  not connected
  Enter accept · Esc cancel
 `;
@@ -195,17 +195,17 @@ exports[`at 160x50 > each step of a login with a password is explained 3`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
  y yes · n no · Tab other button · Enter accept · Esc cancel
 `;
@@ -248,17 +248,17 @@ exports[`at 160x50 > each step of a login with a password is explained 4`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
  y yes · n no · Tab other button · Enter accept · Esc cancel
 `;
@@ -284,8 +284,8 @@ exports[`at 80x24 > Enter connects: the panel and the status line show it 1`] = 
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
-╰────────────────────────╯╰────────────────────────────────────────────────────╯
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
   NORMAL  shop-prod   READ-ONLY   postgres@db.example.com:5432/shop
  Enter open · / search · x disconnect · n new · e edit · y duplicate · ? help
 `;
@@ -311,8 +311,8 @@ exports[`at 80x24 > each step of a login with a password is explained 1`] = `
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
-╰────────────────────────╯╰────────────────────────────────────────────────────╯
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
   INSERT  not connected
  Enter accept · Esc cancel
 `;
@@ -338,8 +338,8 @@ exports[`at 80x24 > each step of a login with a password is explained 2`] = `
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
-╰────────────────────────╯╰────────────────────────────────────────────────────╯
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
   INSERT  not connected
  Enter accept · Esc cancel
 `;
@@ -365,8 +365,8 @@ exports[`at 80x24 > each step of a login with a password is explained 3`] = `
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
-╰────────────────────────╯╰────────────────────────────────────────────────────╯
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
   NORMAL  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
  y yes · n no · Tab other button · Enter accept · Esc cancel
 `;
@@ -392,8 +392,8 @@ exports[`at 80x24 > each step of a login with a password is explained 4`] = `
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
-╰────────────────────────╯╰────────────────────────────────────────────────────╯
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
   NORMAL  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
  y yes · n no · Tab other button · Enter accept · Esc cancel
 `;

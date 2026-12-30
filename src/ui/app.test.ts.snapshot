@@ -36,17 +36,17 @@ exports[`at 160x50 > the screen has the structure of the prototype 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-local › public.orders
  Enter open · / search · Tab next panel · + zoom · q quit · ? help
 `;
@@ -125,8 +125,8 @@ exports[`at 80x24 > the screen has the structure of the prototype 1`] = `
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
-╰────────────────────────╯╰────────────────────────────────────────────────────╯
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
   NORMAL  shop-local › public.orders
  Enter open · / search · Tab next panel · + zoom · q quit · ? help
 `;
@@ -171,8 +171,8 @@ exports[`at the minimum size, every panel is there and the active tab is visible
 │ Nothing queued         ││                                │
 ╰────────────────────────╯│                                │
 ╭─ 4 Queries & reports ──╮│                                │
-│ No queries yet         ││                                │
-╰────────────────────────╯╰────────────────────────────────╯
+│ ◇ pending-orders       ││                                │
+╰────────────── snippet ─╯╰────────────────────────────────╯
   NORMAL  shop-local › public.orders
  Enter open · / search · Tab next panel · + zoom · ? help
 `;

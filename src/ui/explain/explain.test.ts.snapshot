@@ -36,17 +36,17 @@ exports[`a plan at 160x50: measured, only planned, and one of its nodes 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰─────────────────────────────────────── slowest node: 10.0 ms (80%) of its own · 70× more rows than expected · 1,000 loops ─╯
+╰────────────────────── snippet ─╯╰─────────────────────────────────────── slowest node: 10.0 ms (80%) of its own · 70× more rows than expected · 1,000 loops ─╯
   NORMAL  shop-local › scratch  postgres@localhost:5432/shop · PostgreSQL 18.1                                                             Measured in 12.5 ms.
  Enter open · / search · y copy the plan · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
@@ -89,17 +89,17 @@ exports[`a plan at 160x50: measured, only planned, and one of its nodes 2`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰─────────────────────────────────────── slowest node: 10.0 ms (80%) of its own · 70× more rows than expected · 1,000 loops ─╯
+╰────────────────────── snippet ─╯╰─────────────────────────────────────── slowest node: 10.0 ms (80%) of its own · 70× more rows than expected · 1,000 loops ─╯
   NORMAL  shop-local › scratch  postgres@localhost:5432/shop · PostgreSQL 18.1                                                             Measured in 12.5 ms.
  j k scroll · y copy · Esc close
 `;
@@ -142,17 +142,17 @@ exports[`a plan at 160x50: measured, only planned, and one of its nodes 3`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────────────────────────────────── cost 0.00..20.00 ─╯
+╰────────────────────── snippet ─╯╰───────────────────────────────────────────────────────────────────────────────────────────────────────── cost 0.00..20.00 ─╯
   NORMAL  shop-local › scratch  postgres@localhost:5432/shop · PostgreSQL 18.1
  Enter open · / search · y copy the plan · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
@@ -178,8 +178,8 @@ exports[`a plan at 80x24: measured, only planned, and one of its nodes 1`] = `
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
-╰────────────────────────╯╰─ slowest node: 10.0 ms (80%) of its own · 70× mo… ─╯
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰─ slowest node: 10.0 ms (80%) of its own · 70× mo… ─╯
   NORMAL  shop-local › scratch                             Measured in 12.5 ms.
  Enter open · / search · y copy the plan · [ ] tabs · Tab next panel · ? help
 `;
@@ -205,8 +205,8 @@ exports[`a plan at 80x24: measured, only planned, and one of its nodes 2`] = `
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
-╰────────────────────────╯╰─ slowest node: 10.0 ms (80%) of its own · 70× mo… ─╯
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰─ slowest node: 10.0 ms (80%) of its own · 70× mo… ─╯
   NORMAL  shop-local › scratch                             Measured in 12.5 ms.
  j k scroll · y copy · Esc close
 `;
@@ -232,8 +232,8 @@ exports[`a plan at 80x24: measured, only planned, and one of its nodes 3`] = `
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
-╰────────────────────────╯╰───────────────────────────────── cost 0.00..20.00 ─╯
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰───────────────────────────────── cost 0.00..20.00 ─╯
   NORMAL  shop-local › scratch  postgres@localhost:5432/shop · PostgreSQL 18.1
  Enter open · / search · y copy the plan · [ ] tabs · Tab next panel · ? help
 `;

@@ -90,7 +90,8 @@ for (const [columns, rows] of sizes) {
     // The column fills the panel. One key is enough to see it change.
     await go("9 9 9 >")
     assert.deepEqual(headerOf(ui), ["c0"])
-    assert.doesNotMatch(ui.screen(), /…/)
+    // The place of the files in the Queries panel is cut too.
+    assert.doesNotMatch(ui.screen(), /…(?!\/shop)/)
     await go("1 0 <")
     assert.equal(ui.terminal.find(" c1 ") !== null, true)
     // On a wider screen, no column is wider than what is read of a value.

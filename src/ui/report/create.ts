@@ -4,6 +4,8 @@ import { notify } from "../actions.ts"
 import { confirm, type FormNote, type FormValues, form } from "../components/dialog.ts"
 import type { App } from "../panel.ts"
 import { describeScope } from "../profiles/profile-form.ts"
+import { loadQueries } from "../queries/files.ts"
+import { idOf } from "../queries/tree.ts"
 import { sentence } from "../session.ts"
 import { openReport, readFiles } from "./report.ts"
 
@@ -52,6 +54,7 @@ export async function createReport(app: App): Promise<void> {
       note = { level: "error", text: `The report was not created. ${sentence(error)}` }
       continue
     }
+    await loadQueries(app, idOf("report", scope, name))
     await openReport(app, { scope, name })
     const place = describeScope(config.directories, scope)
     notify(app.state, `${visible(name)} is saved in ${place}. Add its first block.`, "success")

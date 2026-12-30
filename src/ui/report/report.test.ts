@@ -686,11 +686,16 @@ describe("choosing a report", () => {
     await command(ui, "report numbers")
     assert.match(ui.screen(), /Problems in numbers/)
     assert.match(ui.screen(), /Block 2 has both query and sql\./)
-    assert.doesNotMatch(ui.screen(), /Another mistake/)
+    // The status line has it, as the Queries panel does not list that report.
+    assert.doesNotMatch(ui.terminal.screen().slice(0, -2).join("\n"), /Another mistake/)
     await press(ui, "enter")
     assert.deepEqual(drawn(ui), ["1"])
     await command(ui, "report broken")
-    assert.deepEqual(messages(ui), ["This is not TOML."])
+    const errors = ui.app.state.notifications.filter(({ level }) => level === "error")
+    assert.deepEqual(
+      errors.map(({ message }) => message),
+      ["This is not TOML."],
+    )
   })
 
   test("a report without blocks says how to add some", async () => {

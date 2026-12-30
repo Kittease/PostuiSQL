@@ -36,12 +36,12 @@ exports[`at 160x50 > a nested JSON value is indented and scrolls 1`] = `
 │                   │         ]                                                                                                            │                   │
 ╰───────────────────│       },                                                                                                             │                   │
 ╭─ 4 Queries & repor│       {                                                                                                              │                   │
-│ No queries yet    │         "sku": "USB-4",                                                                                              │                   │
-│                   │         "tags": [                                                                                                    │                   │
-│                   │           "漢字",                                                                                                    │                   │
-│                   │           "b"                                                                                                        │                   │
-│                   │         ]                                                                                                            │                   │
-│                   │       },                                                                                                             │                   │
+│ repo  …/shop/.post│         "sku": "USB-4",                                                                                              │                   │
+│ ◇ pending-orders  │         "tags": [                                                                                                    │                   │
+│ ◇ revenue-by-month│           "漢字",                                                                                                    │                   │
+│ ▦ sales-dashboard │           "b"                                                                                                        │                   │
+│ user  ~/.postuisql│         ]                                                                                                            │                   │
+│ ◇ scratch         │       },                                                                                                             │                   │
 │                   │       {                                                                                                              │                   │
 │                   │         "sku": "USB-5",                                                                                              │                   │
 │                   │         "tags": [                                                                                                    │                   │
@@ -89,12 +89,12 @@ exports[`at 160x50 > a nested JSON value is indented and scrolls 2`] = `
 │                   │       },                                                                                                             │                   │
 ╰───────────────────│       {                                                                                                              │                   │
 ╭─ 4 Queries & repor│         "sku": "USB-11",                                                                                             │                   │
-│ No queries yet    │         "tags": [                                                                                                    │                   │
-│                   │           "漢字",                                                                                                    │                   │
-│                   │           "b"                                                                                                        │                   │
-│                   │         ]                                                                                                            │                   │
-│                   │       }                                                                                                              │                   │
-│                   │     ],                                                                                                               │                   │
+│ repo  …/shop/.post│         "tags": [                                                                                                    │                   │
+│ ◇ pending-orders  │           "漢字",                                                                                                    │                   │
+│ ◇ revenue-by-month│           "b"                                                                                                        │                   │
+│ ▦ sales-dashboard │         ]                                                                                                            │                   │
+│ user  ~/.postuisql│       }                                                                                                              │                   │
+│ ◇ scratch         │     ],                                                                                                               │                   │
 │                   │     "note": "Leave the parcel with the neighbour on the second floor, never in front of the door, and ring twice     │                   │
 │                   │       before leaving."                                                                                               │                   │
 │                   │   }                                                                                                                  │                   │
@@ -142,17 +142,17 @@ exports[`at 160x50 > a text is wrapped, with its line ends 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────── row 1 of 1 · text_0 text · 0 ms ─╯
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────── row 1 of 1 · text_0 text · 0 ms ─╯
   NORMAL  not connected
  j k scroll · y copy · Esc close
 `;
@@ -195,12 +195,12 @@ exports[`at 160x50 > binary data is a hex dump 1`] = `
 │                   │ 0230  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
 ╰───────────────────│ 0240  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
 ╭─ 4 Queries & repor│ 0250  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
-│ No queries yet    │ 0260  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
-│                   │ 0270  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
-│                   │ 0280  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
-│                   │ 0290  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
-│                   │ 02a0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
-│                   │ 02b0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│ repo  …/shop/.post│ 0260  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│ ◇ pending-orders  │ 0270  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│ ◇ revenue-by-month│ 0280  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│ ▦ sales-dashboard │ 0290  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│ user  ~/.postuisql│ 02a0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
+│ ◇ scratch         │ 02b0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
 │                   │ 02c0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
 │                   │ 02d0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
 │                   │ 02e0  00 ff 48 65 6c 6c 6f 0a 00 ff 48 65 6c 6c 6f 0a  ..Hello...Hello.                                              │                   │
@@ -285,8 +285,8 @@ exports[`at 80x24 > a text is wrapped, with its line ends 1`] = `
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
-│ No queries yet         ││                                                    │
-╰────────────────────────╯╰────────────────── row 1 of 1 · text_0 text · 0 ms ─╯
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────── row 1 of 1 · text_0 text · 0 ms ─╯
   NORMAL  not connected
  j k scroll · y copy · Esc close
 `;

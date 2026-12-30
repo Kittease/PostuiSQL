@@ -2,8 +2,14 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { widthOf } from "tui"
 import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
+import { helpActions } from "./help.actions.ts"
 import { hintLine } from "./hints.ts"
 import { type Binding, createKeymap, type Hint } from "./keymap/keymap.ts"
+import { listActions } from "./list.actions.ts"
+import { shellActions } from "./shell.actions.ts"
+
+/** Those of the shell only: the panels have actions of their own, more with each feature. */
+const onlyActions = [shellActions, listActions, helpActions]
 
 function hints(ui: UiTest): string {
   return ui.terminal.screen().at(-1)?.trim() ?? ""
@@ -14,20 +20,19 @@ for (const [columns, rows] of [
   [160, 50],
 ] as const) {
   test(`the hints follow the focused panel at ${columns}x${rows}`, () => {
-    const ui = openUiTest({ columns, rows })
+    const ui = openUiTest({ columns, rows, onlyActions })
     const everywhere = "Tab next panel · + zoom · q quit · ? help"
     assert.match(hints(ui), /^Enter open · \/ search · /)
     ui.app.keymap.register({
       id: "queries.run",
       description: "run the query",
       hint: { label: "run query" },
-      bindings: [{ context: "panel:queries", keys: "enter" }],
+      bindings: [{ context: "panel:queries", keys: "x" }],
       run: () => {},
     })
+    assert.doesNotMatch(hints(ui), /run query/)
     ui.press("g", "4")
-    // The panel can have actions of its own too.
-    assert.match(hints(ui), /(^| · )Enter run query · /)
-    assert.doesNotMatch(hints(ui), /Enter open/)
+    assert.match(hints(ui), / · x run query · /)
     ui.press("g", "6")
     assert.equal(hints(ui), `[ ] tabs · ${everywhere}`)
     ui.press("?")
@@ -38,7 +43,7 @@ for (const [columns, rows] of [
 }
 
 test("at 80 columns, hints are left out whole and the help stays", () => {
-  const ui = openUiTest()
+  const ui = openUiTest({ onlyActions })
   for (const [index, key] of ["a", "b", "c", "d", "e", "f"].entries()) {
     ui.app.keymap.register({
       id: `queries.${key}`,
@@ -49,7 +54,6 @@ test("at 80 columns, hints are left out whole and the help stays", () => {
     })
   }
   ui.press("g", "4")
-  // The panel can have actions of its own, so the number of hints that fit is not fixed.
   assert.match(hints(ui), /(^| · )a do thing 1( · [b-e] do thing [2-5])* · \? help$/)
   ui.terminal.resize(160, 50)
   assert.match(hints(ui), /f do thing 6 · Tab next panel · \+ zoom · q quit · \? help$/)

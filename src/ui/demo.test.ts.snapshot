@@ -36,17 +36,17 @@ exports[`the demo shows the rows of a table as the prototype does, at 160x50 1`]
 │                                ││   ◻  1040             6 →  shipped    464.68  EUR       {"qty":2,"sku":"HD-40"}  2026-12-20 09:47:00+00  2026-12-18 23…+00 │
 ╰────────────────────────────────╯│   ◻  1039             9 →  refunded    53.16  USD       {"qty":3,"sku":"WC-09"}  2026-12-19 09:39:00+00  2026-12-17 18…+00 │
 ╭─ 4 Queries & reports ──────────╮│   ◻  1038             4 →  shipped    222.23  EUR       {"qty":4,"sku":"MS-12"}  2026-12-19 09:51:00+00  2026-12-17 21…+00 │
-│ No queries yet                 ││   ◻  1037            15 →  paid        69.24  USD       {"qty":1,"sku":"DK-15"}  NULL                    2026-12-16 23…+00 │
-│                                ││   ◻  1036            10 →  cancelled  136.43  USD       {"qty":4,"sku":"HD-40"}  NULL                    2026-12-16 17…+00 │
-│                                ││   ◻  1035            14 →  shipped    184.08  USD       {"qty":1,"sku":"DK-15"}  2026-12-17 09:33:00+00  2026-12-15 04…+00 │
-│                                ││   ◻  1034            19 →  cancelled  140.67  EUR       {"qty":3,"sku":"MS-12"}  NULL                    2026-12-15 17…+00 │
-│                                ││   ◻  1033             5 →  pending    313.62  EUR       {"qty":4,"sku":"WC-09"}  NULL                    2026-12-15 16…+00 │
-│                                ││   ◻  1032            21 →  paid       443.36  EUR       {"qty":2,"sku":"ST-03"}  NULL                    2026-12-14 02…+00 │
+│ repo  …/shop/.postuisql        ││   ◻  1037            15 →  paid        69.24  USD       {"qty":1,"sku":"DK-15"}  NULL                    2026-12-16 23…+00 │
+│ ◇ pending-orders               ││   ◻  1036            10 →  cancelled  136.43  USD       {"qty":4,"sku":"HD-40"}  NULL                    2026-12-16 17…+00 │
+│ ◇ revenue-by-month             ││   ◻  1035            14 →  shipped    184.08  USD       {"qty":1,"sku":"DK-15"}  2026-12-17 09:33:00+00  2026-12-15 04…+00 │
+│ ▦ sales-dashboard              ││   ◻  1034            19 →  cancelled  140.67  EUR       {"qty":3,"sku":"MS-12"}  NULL                    2026-12-15 17…+00 │
+│ user  ~/.postuisql             ││   ◻  1033             5 →  pending    313.62  EUR       {"qty":4,"sku":"WC-09"}  NULL                    2026-12-15 16…+00 │
+│ ◇ scratch                      ││   ◻  1032            21 →  paid       443.36  EUR       {"qty":2,"sku":"ST-03"}  NULL                    2026-12-14 02…+00 │
 │                                ││   ◻  1031             9 →  refunded   237.42  EUR       {"qty":2,"sku":"CB-07"}  2026-12-16 09:45:00+00  2026-12-14 19…+00 │
 │                                ││   ◻  1030             9 →  paid       211.89  EUR       {"qty":4,"sku":"ST-03"}  NULL                    2026-12-13 20…+00 │
 │                                ││   ◻  1029            15 →  paid       208.86  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-13 12…+00 │
 │                                ││   ◻  1028            17 →  pending    447.47  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-12 23…+00 │
-╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+╰────────────────────── snippet ─╯╰─────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
  i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
@@ -89,17 +89,17 @@ exports[`the demo shows the rows of a table as the prototype does, at 160x50 2`]
 │                                ││   ◻           14 →  cancelled  174.03  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-06 15:19:00+00   │
 ╰────────────────────────────────╯│   ◻            8 →  paid       238.90  EUR       {"qty":3,"sku":"HD-40"}  NULL                    2026-12-05 08:44:00+00   │
 ╭─ 4 Queries & reports ──────────╮│   ◻           22 →  shipped    365.86  EUR       {"qty":2,"sku":"LP-22"}  2026-12-07 09:33:00+00  2026-12-05 07:12:00+00   │
-│ No queries yet                 ││   ◻           23 →  shipped    339.38  EUR       {"qty":1,"sku":"WC-09"}  2026-12-06 09:46:00+00  2026-12-04 03:17:00+00   │
-│                                ││   ◻           14 →  refunded   252.85  EUR       {"qty":1,"sku":"CB-07"}  2026-12-06 09:17:00+00  2026-12-04 00:50:00+00   │
-│                                ││   ◻           24 →  paid       275.80  EUR       {"qty":1,"sku":"ST-03"}  NULL                    2026-12-04 01:22:00+00   │
-│                                ││   ◻            5 →  refunded   446.07  EUR       {"qty":3,"sku":"ST-03"}  2026-12-05 09:41:00+00  2026-12-03 01:50:00+00   │
-│                                ││   ◻            7 →  shipped    123.12  EUR       {"qty":3,"sku":"MS-12"}  2026-12-05 09:57:00+00  2026-12-03 06:20:00+00   │
-│                                ││   ◻           15 →  paid        40.35  EUR       {"qty":3,"sku":"KB-01"}  NULL                    2026-12-02 20:17:00+00   │
+│ repo  …/shop/.postuisql        ││   ◻           23 →  shipped    339.38  EUR       {"qty":1,"sku":"WC-09"}  2026-12-06 09:46:00+00  2026-12-04 03:17:00+00   │
+│ ◇ pending-orders               ││   ◻           14 →  refunded   252.85  EUR       {"qty":1,"sku":"CB-07"}  2026-12-06 09:17:00+00  2026-12-04 00:50:00+00   │
+│ ◇ revenue-by-month             ││   ◻           24 →  paid       275.80  EUR       {"qty":1,"sku":"ST-03"}  NULL                    2026-12-04 01:22:00+00   │
+│ ▦ sales-dashboard              ││   ◻            5 →  refunded   446.07  EUR       {"qty":3,"sku":"ST-03"}  2026-12-05 09:41:00+00  2026-12-03 01:50:00+00   │
+│ user  ~/.postuisql             ││   ◻            7 →  shipped    123.12  EUR       {"qty":3,"sku":"MS-12"}  2026-12-05 09:57:00+00  2026-12-03 06:20:00+00   │
+│ ◇ scratch                      ││   ◻           15 →  paid        40.35  EUR       {"qty":3,"sku":"KB-01"}  NULL                    2026-12-02 20:17:00+00   │
 │                                ││   ◻            3 →  shipped    359.78  USD       {"qty":1,"sku":"CB-07"}  2026-12-04 09:44:00+00  2026-12-02 18:25:00+00   │
 │                                ││   ◻            6 →  paid       387.82  EUR       {"qty":4,"sku":"LP-22"}  NULL                    2026-12-01 21:08:00+00   │
 │                                ││   ◻            5 →  pending    487.30  EUR       {"qty":1,"sku":"KB-01"}  NULL                    2026-12-01 06:47:00+00   │
 │                                ││   ◻            1 →  refunded   496.84  EUR       {"qty":2,"sku":"WC-09"}  2026-12-03 09:24:00+00  2026-12-01 22:20:00+00   │
-╰────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────── row 64 of 64 · created_at timestamptz · 0 ms ─╯
+╰────────────────────── snippet ─╯╰───────────────────────────────────────────────────────────────────────────── row 64 of 64 · created_at timestamptz · 0 ms ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
  i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
@@ -125,8 +125,8 @@ exports[`the demo shows the rows of a table as the prototype does, at 80x24 1`] 
 │ Nothing queued         ││   ◻  1057            10 →  paid       228.27  USD  │
 ╰────────────────────────╯│   ◻  1056             9 →  paid       365.85  EUR  │
 ╭─ 4 Queries & reports ──╮│   ◻  1055             8 →  refunded   177.76  EUR  │
-│ No queries yet         ││   ◻  1054            22 →  paid        39.63  EUR  │
-╰────────────────────────╯╰─────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+│ ◇ pending-orders       ││   ◻  1054            22 →  paid        39.63  EUR  │
+╰────────────── snippet ─╯╰─────────────────── row 1 of 64 · id bigint · 0 ms ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
  i edit · o new · dd delete · Space select · / find · f filter · ? help
 `;
@@ -152,8 +152,8 @@ exports[`the demo shows the rows of a table as the prototype does, at 80x24 2`] 
 │ Nothing queued         ││   ◻ 2026-12-04 09:44:00+00  2026-12-02 18:25:00+00 │
 ╰────────────────────────╯│   ◻ NULL                    2026-12-01 21:08:00+00 │
 ╭─ 4 Queries & reports ──╮│   ◻ NULL                    2026-12-01 06:47:00+00 │
-│ No queries yet         ││   ◻ 2026-12-03 09:24:00+00  2026-12-01 22:20:00+00 │
-╰────────────────────────╯╰───── row 64 of 64 · created_at timestamptz · 0 ms ─╯
+│ ◇ pending-orders       ││   ◻ 2026-12-03 09:24:00+00  2026-12-01 22:20:00+00 │
+╰────────────── snippet ─╯╰───── row 64 of 64 · created_at timestamptz · 0 ms ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
  i edit · o new · dd delete · Space select · / find · f filter · ? help
 `;

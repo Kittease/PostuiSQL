@@ -36,17 +36,17 @@ exports[`f on a value, then s twice on a column, at 160x50 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯│                                                                                                                            │
 ╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
-│ No queries yet                 ││                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
-╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────── row 1 of 23 · total numeric · 0 ms ─╯
+╰────────────────────── snippet ─╯╰─────────────────────────────────────────────────────────────────────────────────────── row 1 of 23 · total numeric · 0 ms ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
  i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
@@ -72,8 +72,8 @@ exports[`f on a value, then s twice on a column, at 80x24 1`] = `
 │ Nothing queued         ││   ◻  1056             9 →  paid     365.85  EUR    │
 ╰────────────────────────╯│   ◻  1064            19 →  paid     348.54  EUR    │
 ╭─ 4 Queries & reports ──╮│   ◻  1022             3 →  paid     328.50  EUR    │
-│ No queries yet         ││   ◻  1019            13 →  paid     276.76  EUR    │
-╰────────────────────────╯╰─────────────── row 1 of 23 · total numeric · 0 ms ─╯
+│ ◇ pending-orders       ││   ◻  1019            13 →  paid     276.76  EUR    │
+╰────────────── snippet ─╯╰─────────────── row 1 of 23 · total numeric · 0 ms ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
  i edit · o new · dd delete · Space select · / find · f filter · ? help
 `;
