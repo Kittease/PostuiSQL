@@ -5,6 +5,7 @@ import {
   encodeBind,
   encodeCancelRequest,
   encodeClose,
+  encodeCopyFail,
   encodeDescribe,
   encodeExecute,
   encodeFlush,
@@ -61,6 +62,7 @@ const fixtures: [name: string, actual: Buffer, expected: string][] = [
   ["Close a portal", encodeClose("portal", "p1"), "C\x00\x00\x00\x08Pp1\0"],
   ["Sync", encodeSync(), "S\x00\x00\x00\x04"],
   ["Flush", encodeFlush(), "H\x00\x00\x00\x04"],
+  ["CopyFail", encodeCopyFail("no é"), "f\x00\x00\x00\x0ano \xc3\xa9\0"],
   ["Terminate", encodeTerminate(), "X\x00\x00\x00\x04"],
 ]
 

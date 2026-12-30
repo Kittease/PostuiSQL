@@ -5,6 +5,7 @@ import {
   encodeBind,
   encodeCancelRequest,
   encodeClose,
+  encodeCopyFail,
   encodeDescribe,
   encodeExecute,
   encodeFlush,
@@ -36,6 +37,7 @@ const encoded = [
   encodeClose("portal", "p1"),
   encodeSync(),
   encodeFlush(),
+  encodeCopyFail("no é"),
   encodeTerminate(),
 ]
 for (const bytes of encoded) {

@@ -56,6 +56,9 @@ export type BackendMessage =
     }
   | { readonly type: "copyInResponse"; readonly formats: CopyFormats }
   | { readonly type: "copyOutResponse"; readonly formats: CopyFormats }
+  /** A part of the data of a COPY. PostuiSQL does not read it, so the data is not kept. */
+  | { readonly type: "copyData" }
+  | { readonly type: "copyDone" }
   | { readonly type: "protocolError"; readonly error: ProtocolError }
 
 /** Bytes from the server that are not a message we know. */

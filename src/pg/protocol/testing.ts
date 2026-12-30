@@ -193,6 +193,8 @@ export const messageFixtures: readonly MessageFixture[] = [
     type: "copyOutResponse",
     formats: { format: "binary", columnFormats: ["binary"] },
   }),
+  fixture("CopyData", "d\x00\x00\x00\x081\t2\n", { type: "copyData" }),
+  fixture("CopyDone", "c\x00\x00\x00\x04", { type: "copyDone" }),
   fixture("CopyOutResponse with an unknown format", "H\x00\x00\x00\x07\x02\x00\x00", null),
   fixture(
     "a message of unknown type that looks like others",

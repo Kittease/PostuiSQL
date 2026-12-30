@@ -119,6 +119,14 @@ export function encodeFlush(): Buffer {
   return message("H", [])
 }
 
+/**
+ * Answers `copyInResponse` when there is no data to send. The COPY then fails with an error that
+ * quotes `reason`.
+ */
+export function encodeCopyFail(reason: string): Buffer {
+  return message("f", [cstring(reason)])
+}
+
 /** Ends the session. */
 export function encodeTerminate(): Buffer {
   return message("X", [])

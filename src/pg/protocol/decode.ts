@@ -64,6 +64,11 @@ function readMessage(type: string, reader: Reader): BackendMessage {
       return { type: "copyInResponse", formats: readCopyFormats(reader) }
     case "H":
       return { type: "copyOutResponse", formats: readCopyFormats(reader) }
+    case "d":
+      reader.skipRest()
+      return { type: "copyData" }
+    case "c":
+      return { type: "copyDone" }
     case "R":
       return readAuthentication(reader)
     default:
@@ -278,6 +283,10 @@ class Reader {
   /** A copy of all the bytes left. */
   rest(): Buffer {
     return this.bytes(this.#body.length - this.#at)
+  }
+
+  skipRest(): void {
+    this.#at = this.#body.length
   }
 
   expectEnd(): void {
