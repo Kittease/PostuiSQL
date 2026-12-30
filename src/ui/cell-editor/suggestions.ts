@@ -106,9 +106,9 @@ export class CellSuggestions {
   private stopSearch: (() => void) | null = null
 
   constructor(target: CellTarget, snapshot: CatalogSnapshot, types: readonly TypeDefinition[]) {
-    const { column, codec, row } = target
+    const { column, codec, relation } = target
     this.codec = codec
-    this.reference = referenceOf(row.relation, column.name, snapshot, types)
+    this.reference = referenceOf(relation, column.name, snapshot, types)
     // The rows that exist say more than the labels of the type.
     this.choices = this.reference === null ? choicesOf(column, codec, types) : []
     this.words = wordsOf(column, codec)

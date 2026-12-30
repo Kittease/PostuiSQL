@@ -18,7 +18,7 @@ import { type ColumnKeys, columnOf, type GridColumn } from "../grid/columns.ts"
 import { Grid } from "../grid/grid.ts"
 import type { App } from "../panel.ts"
 import type { RowSource, SourceColumn } from "../queue/projection.ts"
-import { queuedChanges } from "../queued-rows.ts"
+import { queuedChanges, queuedNewRows } from "../queued-rows.ts"
 
 /** How the rows are read and drawn. */
 export interface RowsOptions {
@@ -47,6 +47,8 @@ export function showRows(
   const filters: Filters = readFilters(statement) ?? { conditions: [], sorts: [] }
   const { sorts } = filters
   state.filter.chips = chipsOf(statement, sorts)
+  // Set once the catalog tells that rows can be added to the table they come from.
+  let insertable: RowSource | null = null
   const grid = new Grid({
     source,
     columns: columnsOf(fields, types, null, sorts),
@@ -55,6 +57,7 @@ export function showRows(
     cell: liveCellRenderer(() => state.settings.ui.nullText),
     // The sources are only known later.
     changes: (row) => queuedChanges(state.queue, state.sources)(row),
+    newRows: queuedNewRows(state.queue, () => insertable),
     choices: previous?.choices,
     count: {
       // In a transaction, the server would end the count even once it is given up.
@@ -75,6 +78,7 @@ export function showRows(
       if (!grid.isClosed) {
         grid.describe(columnsOf(fields, types, catalog, sorts), rowKeyOf(fields, sql, catalog))
         state.sources = sourcesOf(fields, sql, catalog)
+        insertable = rowTargetOf(fields, sql, catalog).source
       }
     })
   }
@@ -135,6 +139,30 @@ export function rowKeyOf(
   return rows.kind === "editable" && relationsRead(sql).length === 1
     ? rows.key.map(({ field }) => field)
     : []
+}
+
+/** Where the rows of a result can be added and deleted. */
+export interface RowsTarget {
+  /** Where the columns of the table are in the result, or null when `lock` is set. */
+  readonly source: RowSource | null
+  readonly table: Relation | null
+  /** Why rows cannot be added nor deleted, without a final period, or null when they can. */
+  readonly lock: string | null
+}
+
+/** Finds the table where the rows of a result can be added and deleted. */
+export function rowTargetOf(
+  fields: readonly Field[],
+  sql: string,
+  catalog: CatalogSnapshot,
+): RowsTarget {
+  const { rows } = analyzeEditability(fields, sql, catalog)
+  if (rows.kind === "locked") {
+    return { source: null, table: null, lock: rows.reason }
+  }
+  const { schema, name } = rows.relation
+  const table = catalog.relations.find((one) => one.schema === schema && one.name === name) ?? null
+  return { source: sourceOf(rows.relation, rows.key, fields, catalog), table, lock: null }
 }
 
 /** The tables whose rows can be told apart in a result, for the queue to find them. */

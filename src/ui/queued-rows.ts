@@ -5,10 +5,18 @@ import { focusPanel, notify } from "./actions.ts"
 import { dropCellEditor } from "./cell-editor/cell-editor.ts"
 import { rowName } from "./changes.ts"
 import { forgetChartRows } from "./charts/current.ts"
+import type { NewRows } from "./grid/new-rows.ts"
 import { openTable } from "./open-table.ts"
 import type { App } from "./panel.ts"
 import type { ChangeQueue } from "./queue/model.ts"
-import { type ProjectedRow, projectRow, type RowSource, storedRow } from "./queue/projection.ts"
+import {
+  type ProjectedNewRow,
+  type ProjectedRow,
+  projectNewRows,
+  projectRow,
+  type RowSource,
+  storedRow,
+} from "./queue/projection.ts"
 import { closeReport } from "./report/report.state.ts"
 import type { AppState } from "./state.ts"
 
@@ -18,6 +26,21 @@ export function queuedChanges(
   sources: readonly RowSource[],
 ): (row: Row) => ProjectedRow {
   return (row) => projectRow(queue, sources, row)
+}
+
+/**
+ * The new rows of the queue for the table that a grid shows. `source` gives that table, or null as long
+ * as it is not known, and when no row can be added to the result.
+ */
+export function queuedNewRows(queue: ChangeQueue, source: () => RowSource | null): NewRows {
+  return {
+    // Nothing is shown before the table is known: that is not the same as an empty queue.
+    revision: () => (source() === null ? 0 : queue.revision + 1),
+    rows: (): readonly ProjectedNewRow[] => {
+      const table = source()
+      return table === null ? [] : projectNewRows(queue, table)
+    },
+  }
 }
 
 /** The source of the grid that has the table of a change. */
@@ -47,7 +70,10 @@ function findRow(state: AppState, source: RowSource, change: Change): number | n
 export function goToChangedRow(app: App, change: Change): void {
   const { state } = app
   const source = sourceOf(state, change)
-  if (state.grid === null || source === undefined) {
+  const { grid } = state
+  // Going there comes first: the other panels are only left when there is a row to go to.
+  const isShown = change.kind !== "insert" || grid?.goToNewRow(change.id) === true
+  if (grid === null || source === undefined || !isShown) {
     const { schema, name } = change.relation
     app.run(() => openTable(app, { schema, name }))
     return
@@ -57,7 +83,6 @@ export function goToChangedRow(app: App, change: Change): void {
   state.tab = "results"
   focusPanel(state, "results")
   if (change.kind === "insert") {
-    notify(state, "A new row is not among the rows of the table until it is applied.")
     return
   }
   const index = findRow(state, source, change)
@@ -65,7 +90,7 @@ export function goToChangedRow(app: App, change: Change): void {
     notify(state, `Row ${rowName(change)} is not loaded. Scroll to it.`, "warning")
     return
   }
-  state.grid.goToRow(index)
+  grid.goToRow(index)
 }
 
 /** A row of the grid once the changes are applied, or null when it was deleted. */

@@ -1,15 +1,16 @@
 // Which cells of the grid can be edited, and what is known of each one: the table and the row its
 // value is written to, its type, and what the queue already holds for it.
-import type { CatalogSnapshot, Column, NewValue, Row, Value } from "../../core/index.ts"
+import type { CatalogSnapshot, Column, NewValue, RelationRef, Value } from "../../core/index.ts"
 import {
   analyzeEditability,
   type Editability,
+  type EditTarget,
   keyOfRow,
   type Locked,
 } from "../../db/editability.ts"
 import { type Codec, createTypeRegistry, type TypeRegistry } from "../../pg/types/index.ts"
 import type { Grid } from "../grid/grid.ts"
-import type { ChangeQueue, StoredRowRef } from "../queue/model.ts"
+import type { ChangeQueue, NewRowRef, RowRef, StoredRowRef } from "../queue/model.ts"
 import type { AppState } from "../state.ts"
 
 /** What can be edited in the rows of a grid. */
@@ -22,11 +23,14 @@ export interface GridTargets {
 /** A cell that can be edited. */
 export interface CellTarget {
   readonly kind: "cell"
-  readonly row: StoredRowRef
+  /** The row, which can be a new one that only exists in the queue. */
+  readonly row: RowRef
+  /** The table that the row is in, or will be. */
+  readonly relation: RelationRef
   /** The column of the table, which the query may have named otherwise. */
   readonly column: Column
   readonly codec: Codec
-  /** The value that was read. */
+  /** The value that was read. Null in a new row. */
   readonly original: Value
   /** What the cell will hold once the queue is applied. */
   readonly current: NewValue
@@ -53,14 +57,20 @@ function locked(reason: string): Locked {
   return { kind: "locked", reason }
 }
 
-/** Finds what a cell is written to, or why it cannot be edited. `index` is that of its field. */
-export function cellTarget(
+/** The column that a cell is written to. */
+interface WrittenColumn {
+  readonly kind: "column"
+  readonly target: EditTarget
+  readonly column: Column
+  readonly codec: Codec
+}
+
+/** Finds the column that the values of a field are written to, or why they cannot be. */
+function columnAt(
   { editability, snapshot, types }: GridTargets,
-  queue: ChangeQueue,
   { fields }: Grid,
-  row: Row,
   index: number,
-): CellTarget | Locked {
+): WrittenColumn | Locked {
   const target = editability.columns[index]
   const field = fields[index]
   if (target === undefined || field === undefined) {
@@ -70,15 +80,44 @@ export function cellTarget(
     return target
   }
   const { relation } = target
-  const key = keyOfRow(target.key, row)
-  if (key === null) {
-    return locked(`The query found no row of ${relation.name} here, so there is nothing to edit`)
-  }
   const column = snapshot.relations
     .find(({ schema, name }) => schema === relation.schema && name === relation.name)
     ?.columns.find(({ name }) => name === target.column)
   if (column === undefined) {
     return locked("This column is not in the schema that was read: refresh the schema")
+  }
+  return { kind: "column", target, column, codec: types.codec(field.typeOid) }
+}
+
+/**
+ * Finds what a cell of the row under the cursor is written to, or why it cannot be edited. `index` is
+ * that of its field. Returns null when the row is not loaded.
+ */
+export function cellTarget(
+  targets: GridTargets,
+  queue: ChangeQueue,
+  grid: Grid,
+  index: number,
+): CellTarget | Locked | null {
+  const { newRow } = grid
+  const row = grid.rowAt(grid.row)
+  if (newRow === null && row === undefined) {
+    return null
+  }
+  const found = columnAt(targets, grid, index)
+  if (found.kind === "locked") {
+    return found
+  }
+  const { target, column, codec } = found
+  const { relation } = target
+  if (newRow !== null || row === undefined) {
+    const current = newRow?.overlay.get(index) ?? { kind: "default" }
+    const added: NewRowRef = { kind: "new", id: newRow?.row.id ?? "" }
+    return { kind: "cell", row: added, relation, column, codec, original: null, current }
+  }
+  const key = keyOfRow(target.key, row)
+  if (key === null) {
+    return locked(`The query found no row of ${relation.name} here, so there is nothing to edit`)
   }
   const stored: StoredRowRef = { kind: "stored", relation, key }
   const change = queue.find(stored)
@@ -91,8 +130,9 @@ export function cellTarget(
   return {
     kind: "cell",
     row: stored,
+    relation,
     column,
-    codec: types.codec(field.typeOid),
+    codec,
     original,
     current: edit?.to ?? { kind: "value", value: original },
   }

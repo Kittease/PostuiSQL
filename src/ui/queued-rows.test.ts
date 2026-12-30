@@ -124,12 +124,11 @@ for (const [columns, rows] of [
   })
 }
 
-test("a row that is not loaded and a new row are explained", async () => {
+test("a row that is not loaded is explained", async () => {
   const ui = await openOrders(160, 50)
   ui.update(({ queue }) => {
     const relation = { schema: "public", name: "orders" }
     queue.delete({ kind: "stored", relation, key: [{ column: "id", value: "7" }] })
-    queue.insert(relation, [])
   })
   ui.press("g", "3", "enter")
   assert.match(ui.screen(), /Row #7 is not loaded\. Scroll to it\./)

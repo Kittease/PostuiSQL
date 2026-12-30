@@ -21,18 +21,18 @@ export const gridMouse: PanelMouse = {
       }
       return null
     }
-    const index = grid.rowOnLine(row - 1)
-    if (index === null) {
+    const line = grid.lineAt(row - 1)
+    if (line === null) {
       return null
     }
     if (onBox) {
-      const refusal = grid.toggleRow(index)
+      const refusal = grid.toggleLine(line)
       if (refusal !== null) {
         notify(state, refusal, "warning")
       }
       return null
     }
-    grid.goToRow(index)
+    grid.goToLine(line)
     const pointed = grid.columnAt(column - gutterColumns)
     if (pointed === null) {
       return null

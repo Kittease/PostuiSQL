@@ -58,10 +58,13 @@ function drawGutter(area: Area, line: number, gutter: RowGutter, bg: Color): voi
     const { sign, color } = markOf(gutter.mark, theme)
     put(area, 0, line, sign, { fg: color, bg, bold: true })
   }
-  put(area, boxColumn, line, boxOf(gutter.selected), {
-    fg: gutter.selected ? theme.focus : theme.faint,
-    bg,
-  })
+  // A new row cannot be selected.
+  if (gutter.mark !== "new") {
+    put(area, boxColumn, line, boxOf(gutter.selected), {
+      fg: gutter.selected ? theme.focus : theme.faint,
+      bg,
+    })
+  }
 }
 
 /** Writes a text with what the search matches highlighted. Returns the column after it. */
@@ -99,9 +102,11 @@ export function drawGrid(area: Area, grid: Grid, focused: boolean): void {
     drawHeader(area, column, place, focused && place.index === grid.column)
   }
 
-  for (const [position, { index, gutter }] of view.rows.entries()) {
+  for (const [position, { index, current, gutter }] of view.rows.entries()) {
     const line = position + 1
-    const current = index === grid.row
+    const mark = gutter?.mark ?? null
+    const rowColor = mark === "new" ? theme.added : theme.changed
+    const isDeleted = mark === "deleted"
     const bg =
       gutter?.selected === true ? theme.selection : current ? theme.currentRow : theme.background
     if (bg !== theme.background) {
@@ -132,11 +137,17 @@ export function drawGrid(area: Area, grid: Grid, focused: boolean): void {
       }
       const bright = onCell && focused
       const isChanged = changed[position] === true
-      const fg = bright ? theme.onCursor : isChanged ? theme.changed : color
+      const fg = bright
+        ? theme.onCursor
+        : isDeleted
+          ? theme.removed
+          : isChanged && !(mark === "new" && italic)
+            ? rowColor
+            : color
       // Bold too: the colour of the cursor hides that of the value.
-      const style = { fg, bg: under, italic, bold: isChanged }
+      const style = { fg, bg: under, italic, bold: isChanged, strikethrough: isDeleted }
       const tailStyle = { fg: bright ? theme.onCursor : theme.muted, bg: under }
-      if (pattern === "" || !search.includes(index, place.index)) {
+      if (pattern === "" || index === null || !search.includes(index, place.index)) {
         const end = put(area, start, line, text, style)
         put(area, end, line, tail, tailStyle)
         continue
@@ -154,7 +165,7 @@ export function drawGrid(area: Area, grid: Grid, focused: boolean): void {
       putMatches(area, end, line, tail, pattern, tailStyle, match)
     }
   }
-  if (grid.rowCount === 0) {
+  if (grid.rowCount === 0 && grid.newCount === 0) {
     put(area, gutterColumns, 1, truncate("No rows", rect.columns - gutterColumns), {
       fg: theme.muted,
     })
@@ -174,7 +185,7 @@ function searchPosition(grid: Grid): string {
     return ""
   }
   const { count } = search
-  const position = search.positionOf({ row, column })
+  const position = grid.newRow === null ? search.positionOf({ row, column }) : null
   const found = !search.isDone
     ? "searching…"
     : count === 0
@@ -192,7 +203,8 @@ function searchPosition(grid: Grid): string {
  * hidden, the type of its column and the time the last rows took:
  * `row 12 of 340 · 3 selected · 2 hidden columns · status text · 12 ms`. `~340` is an estimate. The
  * end is cut when there is no room, and a search comes first:
- * `match 3 of 17 in 400 loaded rows · row 12 · status text · 12 ms`.
+ * `match 3 of 17 in 400 loaded rows · row 12 · status text · 12 ms`. A row that only exists in the
+ * queue has no number: `new row · status text · 12 ms`.
  */
 export function gridPosition(grid: Grid): string {
   const { rowCount, estimate, command, isTruncated, selectedCount } = grid
@@ -203,7 +215,7 @@ export function gridPosition(grid: Grid): string {
       : estimate !== null
         ? ` of ~${estimate}`
         : ""
-  const position = `row ${row}${count}`
+  const position = grid.newRow === null ? `row ${row}${count}` : "new row"
   const counting = grid.isCounting ? ["counting the rows…"] : []
   const selected = selectedCount === 0 ? [] : [`${selectedCount} selected`]
   const { hiddenCount } = grid

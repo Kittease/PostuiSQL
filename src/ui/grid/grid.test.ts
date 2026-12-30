@@ -351,7 +351,8 @@ test("the gutter shows marks that differ without colour, and selected rows", asy
   await ui.settle()
   ui.press("j", "space", "g", "g")
   for (const [row, line, color] of [
-    [0, "+ ◻ r0c0", darkTheme.added],
+    // Without a box: a new row cannot be selected.
+    [0, "+   r0c0", darkTheme.added],
     [1, "~ ◼ r1c0", darkTheme.changed],
     [2, "- ◻ r2c0", darkTheme.removed],
     [3, "  ◻ r3c0", null],

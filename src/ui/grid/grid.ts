@@ -3,7 +3,7 @@
 // `DataSource` it reads.
 import type { Rect } from "tui"
 import { type DataSource, defaultSettings, type Row } from "../../core/index.ts"
-import type { ProjectedRow, RowMark } from "../queue/projection.ts"
+import type { ProjectedNewRow, ProjectedRow, RowMark } from "../queue/projection.ts"
 import type { Theme } from "../theme.ts"
 import { type CellLook, type CellRenderer, cellRenderer, cellWidth, defaultLook } from "./cells.ts"
 import { ColumnChoices, columnKeys, maxChosenWidth, minChosenWidth } from "./choices.ts"
@@ -15,6 +15,7 @@ import {
   maxColumnWidth,
   type PlacedColumn,
 } from "./columns.ts"
+import { NewRowPlaces, type NewRowSpot, type NewRows } from "./new-rows.ts"
 import { type BackgroundCount, LoadedRows, type RunEffect } from "./rows.ts"
 import { RowSearch } from "./search.ts"
 import { type SelectedRow, Selection } from "./selection.ts"
@@ -40,6 +41,8 @@ export interface GridOptions {
   readonly cell?: CellRenderer
   /** Tells what the queue does to a row that was read. Without it, no row is changed. */
   readonly changes?: (row: Row) => ProjectedRow
+  /** The rows of the queue to show among those that are read. Without it, there are none. */
+  readonly newRows?: NewRows
   /**
    * Where every column of the primary key is in a row. Rows with the same key are one row for the
    * selection. Without it, a selected row is known by its place in the result.
@@ -63,11 +66,16 @@ export const maxRange = 10_000
 // Short, for the status line to show all of them on a small screen.
 const rangeTooLong = "Too many rows: select at most 10,000."
 
+const newNotSelected = "A new row cannot be selected."
+
 const stillCounting = "Wait until the rows are counted."
 
 /** A row on the screen. */
 export interface VisibleRow {
-  readonly index: number
+  /** Its place in the result, or null for a new row. */
+  readonly index: number | null
+  /** Whether the cursor is on it. */
+  readonly current: boolean
   /** Null while the row is not loaded, unless it is selected. */
   readonly gutter: RowGutter | null
 }
@@ -100,6 +108,16 @@ interface SearchOrigin {
   readonly column: number
   readonly top: number
   readonly left: number
+  /** The id of the new row it was on, or null. */
+  readonly newRow: string | null
+}
+
+/** Rows of a grid that something is about to be done to. */
+export interface RowsAtCursor {
+  /** The ids of the new ones. */
+  readonly newRows: readonly string[]
+  /** The places of the others in the result. */
+  readonly indexes: readonly number[]
 }
 
 /**
@@ -109,6 +127,10 @@ interface SearchOrigin {
 export function fitRows(top: number, cursor: number, count: number | null, page: number): number {
   const first = Math.max(cursor - page + 1, Math.min(top, cursor))
   return Math.max(0, count === null ? first : Math.min(first, count - page))
+}
+
+function inOrder(rows: Iterable<SelectedRow>): SelectedRow[] {
+  return [...rows].sort((a, b) => a.index - b.index)
 }
 
 /** Consecutive rows, from `first` to before `end`. */
@@ -134,6 +156,8 @@ export class Grid {
   private readonly rows: LoadedRows
   private readonly cell: CellRenderer
   private readonly changes: ((row: Row) => ProjectedRow) | null
+  /** Where the new rows are among those of the result. */
+  private readonly added: NewRowPlaces
   /** Read it with `selection`, which leaves out the rows that no longer exist. */
   private readonly chosen: Selection
   /** Where the range of rows being selected starts. It ends at the cursor. */
@@ -145,8 +169,11 @@ export class Grid {
   /** Where the cursor was sent. It can be past the end, until the end is known. */
   private wantedRow = 0
   private wantedColumn = 0
+  /** The id of the new row the cursor was sent to: `wantedRow` is then the row below it. */
+  private wantedNew: string | null = null
   /** Whether the cursor goes to the last row as soon as the rows are counted. */
   private toEnd = false
+  /** The first line on the screen, new rows included. */
   private top = 0
   private left = 0
   /** Set while the text of a search is being typed. */
@@ -182,6 +209,7 @@ export class Grid {
     )
     this.cell = options.cell ?? cellRenderer(defaultSettings.ui.nullText)
     this.changes = options.changes ?? null
+    this.added = new NewRowPlaces(options.newRows ?? null)
     this.widths = this.headerWidths()
     this.choices = options.choices ?? new ColumnChoices()
     this.keys = columnKeys(columns.map((column) => column.name))
@@ -194,13 +222,23 @@ export class Grid {
     return this.described
   }
 
-  /** The row of the cursor, from 0. */
+  /** The row of the cursor in the result, from 0. On a new row, it is the nearest one: see `newRow`. */
   get row(): number {
     const { count } = this.rows
     if (count === null) {
       return this.wantedRow
     }
     return Math.max(0, this.toEnd ? count - 1 : Math.min(this.wantedRow, count - 1))
+  }
+
+  /** The new row under the cursor, or null when the cursor is on a row of the result. */
+  get newRow(): ProjectedNewRow | null {
+    return this.added.at(this.newPosition())
+  }
+
+  /** How many new rows are shown. */
+  get newCount(): number {
+    return this.added.count
   }
 
   /** The column of the cursor, from 0. */
@@ -276,7 +314,8 @@ export class Grid {
   /** Starts a search from the cursor: `typeSearch` gives it its text. */
   startSearch(): void {
     const { row, column, top, left } = this
-    this.origin = { row, column, top, left }
+    const newRow = this.newRow?.row.id ?? null
+    this.origin = { row, column, top, left, newRow }
     this.search.start("", { row, column })
   }
 
@@ -324,7 +363,13 @@ export class Grid {
    * memory. Returns whether a cell matches.
    */
   searchAgain(count: number): boolean {
-    const match = this.search.next({ row: this.row, column: this.column }, count)
+    const below = this.newRow === null ? null : this.rowBelowCursor()
+    // From a new row, the matches are those of the rows below it, then those above.
+    const from =
+      below === null
+        ? { row: this.row, column: this.column }
+        : { row: below, column: count > 0 ? -1 : 0 }
+    const match = this.search.next(from, count)
     if (match === null) {
       return false
     }
@@ -333,21 +378,78 @@ export class Grid {
     return true
   }
 
-  /** Moves the cursor to a row, or to the last one when there are fewer. */
+  /** Moves the cursor to a row of the result, or to the last one when there are fewer. */
   goToRow(index: number): void {
+    this.wantedNew = null
+    this.sendTo(index)
+  }
+
+  /** Moves the cursor to a new row. Returns false when it is not shown. */
+  goToNewRow(id: string): boolean {
+    const position = this.added.positionOf(id)
+    if (position < 0) {
+      return false
+    }
+    this.wantedNew = id
+    this.sendTo(this.added.rowBelow(position, this.rows.count))
+    return true
+  }
+
+  /** Moves the cursor to the first line, be it a new row. */
+  goToFirstRow(): void {
+    this.goToLine(0)
+  }
+
+  /** The place above or below the cursor, for `placeNewRows`. */
+  spot(side: NewRowSpot["side"]): NewRowSpot {
+    const { newRow } = this
+    const row = newRow === null ? this.row : this.rowBelowCursor()
+    // Below the cursor of a result without rows, there is nothing to be below of.
+    return this.rows.count === 0 && newRow === null
+      ? { side: "above", row: 0, beside: null }
+      : { side, row, beside: newRow?.row.id ?? null }
+  }
+
+  /** Shows new rows at a place, in that order, and moves the cursor to the first one. */
+  placeNewRows(ids: readonly string[], spot: NewRowSpot): void {
+    this.added.put(ids, spot)
+    this.goToNewRow(ids[0] ?? "")
+  }
+
+  /** The row of the cursor and those on the lines below it, `count` at most. */
+  linesFromCursor(count: number): RowsAtCursor {
+    const { rows, added } = this
+    const newRows: string[] = []
+    const indexes: number[] = []
+    const first = this.cursorLine
+    const end = Math.min(first + count, this.lineCount ?? first + count)
+    for (let line = first; line < end; line++) {
+      const { kind, index } = added.onLine(line, rows.count)
+      const id = kind === "new" ? added.at(index)?.row.id : undefined
+      if (id !== undefined) {
+        newRows.push(id)
+      } else {
+        indexes.push(index)
+      }
+    }
+    return { newRows, indexes }
+  }
+
+  private sendTo(index: number): void {
     this.toEnd = false
     this.wantedRow = Math.max(0, index)
     this.rows.stopCount()
     this.rows.retry()
   }
 
-  /** Moves the cursor by a number of rows. */
+  /** Moves the cursor by a number of lines, new rows included. */
   moveRows(distance: number): void {
-    this.goToRow(this.row + distance)
+    this.goToLine(this.cursorLine + distance)
   }
 
-  /** Moves the cursor to the last row, which may have to be counted first. */
+  /** Moves the cursor to the last line, be it a new row. The rows may have to be counted first. */
   goToLastRow(): void {
+    this.wantedNew = null
     this.toEnd = true
     this.rows.retry()
     this.rows.startCount()
@@ -362,23 +464,27 @@ export class Grid {
   }
 
   /**
-   * Moves the rows in view by a number of rows, down or up, and not past the ends. The cursor only
+   * Moves the lines in view by a number of lines, down or up, and not past the ends. The cursor only
    * moves to stay in view.
    */
   scrollRows(distance: number): void {
-    const { count } = this.rows
-    const lowest = count === null ? Number.POSITIVE_INFINITY : Math.max(0, count - this.page)
+    const { lineCount } = this
+    const lowest =
+      lineCount === null ? Number.POSITIVE_INFINITY : Math.max(0, lineCount - this.page)
     const top = Math.max(0, Math.min(this.top + distance, lowest))
-    this.goToRow(Math.max(top, Math.min(this.row, top + this.page - 1)))
+    this.goToLine(Math.max(top, Math.min(this.cursorLine, top + this.page - 1)))
     this.top = top
   }
 
-  /** The row that was last drawn on a line below the header, counted from 0, or null. */
-  rowOnLine(line: number): number | null {
-    const index = this.top + line
-    const { count } = this.rows
-    const isDrawn = line >= 0 && line < this.page && (count === null || index < count)
-    return isDrawn ? index : null
+  /**
+   * The line, new rows included, that was last drawn at a place below the header, counted from 0.
+   * Null when nothing is drawn there.
+   */
+  lineAt(place: number): number | null {
+    const line = this.top + place
+    const { lineCount } = this
+    const isDrawn = place >= 0 && place < this.page && (lineCount === null || line < lineCount)
+    return isDrawn ? line : null
   }
 
   /**
@@ -509,6 +615,9 @@ export class Grid {
   toggleSelected(count = 1): string | null {
     const { rows, selection } = this
     const range = this.range()
+    if (range === null && this.newRow !== null) {
+      return newNotSelected
+    }
     const { first, end } = range ?? this.within(this.row, this.row + count)
     const refusal = this.refusal(end - first)
     if (refusal !== null) {
@@ -525,22 +634,23 @@ export class Grid {
       }
     }
     if (range === null) {
-      this.moveRows(count)
+      // Past the new rows, which cannot be selected.
+      this.goToRow(this.row + count)
     }
     this.anchor = null
     return null
   }
 
   /**
-   * Moves the cursor to a row, then does what `toggleSelected` does there: a range that is being
-   * selected ends on that row. The cursor stays on it.
+   * Moves the cursor to a line, then does what `toggleSelected` does there: a range that is being
+   * selected ends on that line. The cursor stays on it.
    *
    * @returns why nothing was done, as a sentence for the user, or null.
    */
-  toggleRow(index: number): string | null {
-    this.goToRow(index)
+  toggleLine(line: number): string | null {
+    this.goToLine(line)
     const refusal = this.toggleSelected()
-    this.goToRow(index)
+    this.goToLine(line)
     return refusal
   }
 
@@ -550,7 +660,7 @@ export class Grid {
    * @returns why nothing was done, as a sentence for the user, or null.
    */
   startRange(): string | null {
-    const refusal = this.refusal(1)
+    const refusal = this.newRow === null ? this.refusal(1) : newNotSelected
     if (refusal === null) {
       this.anchor = this.row
     }
@@ -589,6 +699,23 @@ export class Grid {
    * sentence for the user when the range is too long, and when the rows cannot be read.
    */
   async selectedRows(signal?: AbortSignal): Promise<readonly SelectedRow[]> {
+    const { found, unread } = this.gatherSelected()
+    for (const [index, row] of await this.rows.read(unread, signal)) {
+      found.set(this.selection.nameOf(index, row), { index, row })
+    }
+    return inOrder(found.values())
+  }
+
+  /**
+   * The same rows without waiting, or null when some have to be read first. Throws as `selectedRows`
+   * rejects.
+   */
+  selectedInMemory(): readonly SelectedRow[] | null {
+    const { found, unread } = this.gatherSelected()
+    return unread.length === 0 ? inOrder(found.values()) : null
+  }
+
+  private gatherSelected(): { found: Map<string, SelectedRow>; unread: number[] } {
     const { rows, selection } = this
     const range = this.range()
     if (range !== null) {
@@ -615,10 +742,7 @@ export class Grid {
         take(index, row ?? null)
       }
     }
-    for (const [index, row] of await rows.read(unread, signal)) {
-      take(index, row)
-    }
-    return [...found.values()].sort((a, b) => a.index - b.index)
+    return { found, unread }
   }
 
   /**
@@ -631,7 +755,17 @@ export class Grid {
     if (refusal !== null) {
       throw new Error(refusal)
     }
-    const indexes = Array.from({ length: end - first }, (_, position) => first + position)
+    return this.readRows(
+      Array.from({ length: end - first }, (_, position) => first + position),
+      signal,
+    )
+  }
+
+  /** Rows of the result by their place, read first when they are not loaded. */
+  async readRows(
+    indexes: readonly number[],
+    signal?: AbortSignal,
+  ): Promise<readonly SelectedRow[]> {
     const found = await this.rows.read(indexes, signal)
     return [...found].map(([index, row]): SelectedRow => ({ index, row }))
   }
@@ -660,7 +794,11 @@ export class Grid {
 
   /** Puts the cursor and the view where they are in another grid, whose statement ran again. */
   takePlaceOf(other: Grid): void {
+    this.added.takePlacesOf(other.added)
+    const newRow = other.newRow?.row.id ?? null
     this.goToRow(other.row)
+    // It is only shown once the tables of the rows are known.
+    this.wantedNew = newRow
     this.goToColumn(other.column)
     this.top = other.top
     this.left = other.left
@@ -701,19 +839,34 @@ export class Grid {
    */
   show(theme: Theme, columns: number, rows: number): GridView {
     const count = this.rows.count
-    this.wantedRow = this.row
+    // Before `toEnd` is forgotten: the last line can be a new row.
+    this.wantedNew = this.newRow?.row.id ?? this.wantedNew
+    this.wantedRow = this.newRow === null ? this.row : this.rowBelowCursor()
     if (count !== null) {
       this.toEnd = false
     }
     this.page = Math.max(1, rows)
-    this.top = fitRows(this.top, this.wantedRow, count, this.page)
+    const { lineCount, cursorLine } = this
+    this.top = fitRows(this.top, cursorLine, lineCount, this.page)
     const end = this.top + Math.max(0, rows)
-    this.rows.show(this.top, end)
+    const first = this.rowFromLine(this.top)
+    // One at least, even when new rows fill the screen: the end of the rows is only known by reading.
+    this.rows.show(first, Math.max(first + 1, this.rowFromLine(end)))
 
     const loaded: (Row | undefined)[] = []
     const projected: (ProjectedRow | null)[] = []
     const visibleRows: VisibleRow[] = []
-    for (let index = this.top; index < Math.min(end, count ?? end); index++) {
+    for (let line = this.top; line < Math.min(end, lineCount ?? end); line++) {
+      const current = line === cursorLine
+      const { kind, index } = this.added.onLine(line, count)
+      const newRow = kind === "new" ? this.added.at(index) : null
+      if (newRow !== null) {
+        const { mark, overlay } = newRow
+        loaded.push(undefined)
+        projected.push({ mark, overlay })
+        visibleRows.push({ index: null, current, gutter: { mark, selected: false } })
+        continue
+      }
       const row = this.rows.at(index)
       loaded.push(row)
       const selected = this.isSelected(index)
@@ -722,6 +875,7 @@ export class Grid {
       const mark: RowMark | null = change?.mark ?? null
       visibleRows.push({
         index,
+        current,
         gutter: row === undefined && !selected ? null : { mark, selected },
       })
     }
@@ -756,8 +910,60 @@ export class Grid {
     return { rows: visibleRows, columns: visibleColumns }
   }
 
-  private goToOrigin({ row, column, top, left }: SearchOrigin): void {
+  /** How many lines there are, or null while the rows are not counted. */
+  private get lineCount(): number | null {
+    const { count } = this.rows
+    return count === null ? null : count + this.added.count
+  }
+
+  /** The line of the cursor. */
+  private get cursorLine(): number {
+    const { count } = this.rows
+    const position = this.newPosition()
+    return position < 0 ? this.added.lineOfRow(this.row, count) : this.added.lineOf(position, count)
+  }
+
+  /** The position of the cursor among the new rows, or -1 when it is not on one. */
+  private newPosition(): number {
+    const { added } = this
+    const { count } = this.rows
+    if (this.toEnd) {
+      const last = added.count - 1
+      return count !== null && last >= 0 && added.rowBelow(last, count) === count ? last : -1
+    }
+    const position = this.wantedNew === null ? -1 : added.positionOf(this.wantedNew)
+    // Without rows in the result, there is nowhere else to be.
+    return position < 0 && count === 0 && added.count > 0 ? 0 : position
+  }
+
+  /** The row of the result below the new row of the cursor. It is past the end after the last one. */
+  private rowBelowCursor(): number {
+    return this.added.rowBelow(this.newPosition(), this.rows.count)
+  }
+
+  /** The first row of the result from a line on. */
+  private rowFromLine(line: number): number {
+    const { count } = this.rows
+    const { kind, index } = this.added.onLine(line, count)
+    return kind === "new" ? this.added.rowBelow(index, count) : index
+  }
+
+  /** Moves the cursor to a line, new rows included, or to the last one when there are fewer. */
+  goToLine(line: number): void {
+    const { lineCount } = this
+    const last = lineCount === null ? line : Math.min(line, lineCount - 1)
+    const { kind, index } = this.added.onLine(Math.max(0, last), this.rows.count)
+    const id = kind === "new" ? this.added.at(index)?.row.id : undefined
+    if (id === undefined) {
+      this.goToRow(index)
+    } else {
+      this.goToNewRow(id)
+    }
+  }
+
+  private goToOrigin({ row, column, top, left, newRow }: SearchOrigin): void {
     this.goToRow(row)
+    this.wantedNew = newRow
     this.goToColumn(column)
     this.top = top
     this.left = left
@@ -836,6 +1042,11 @@ export class Grid {
     // Rows may have been removed since the range was started.
     const last = (this.rows.count ?? anchor + 1) - 1
     const start = Math.max(0, Math.min(anchor, last))
+    if (this.newRow !== null) {
+      // The new row itself is not selected, nor the row on its other side.
+      const below = this.rowBelowCursor()
+      return start < below ? this.within(start, below) : this.within(below, start + 1)
+    }
     return this.within(Math.min(start, row), Math.max(start, row) + 1)
   }
 
@@ -862,13 +1073,19 @@ export class Grid {
     let width = this.widths[index] ?? 0
     const cells: (CellLook | null)[] = []
     for (const [position, row] of rows.entries()) {
-      const queued = projected[position]?.overlay.get(index)
+      const change = projected[position] ?? null
+      const queued = change?.overlay.get(index)
       const look =
-        row === undefined
-          ? null
-          : queued?.kind === "default"
-            ? defaultLook(theme)
-            : this.cell(queued === undefined ? (row[index] ?? null) : queued.value, column, theme)
+        queued?.kind === "default"
+          ? defaultLook(theme)
+          : queued !== undefined
+            ? this.cell(queued.value, column, theme)
+            : row !== undefined
+              ? this.cell(row[index] ?? null, column, theme)
+              : // Nothing is known of what the query computes from a new row.
+                change?.mark === "new"
+                ? { text: "", tail: "", color: theme.muted, italic: false }
+                : null
       cells.push(look)
       if (look !== null && width < maxColumnWidth) {
         width = Math.max(width, Math.min(cellWidth(look), maxColumnWidth))

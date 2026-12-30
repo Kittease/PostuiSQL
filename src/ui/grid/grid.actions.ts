@@ -90,7 +90,7 @@ export function gridActions(app: App): readonly Action[] {
       grid.goToColumn(grid.columns.length - 1),
     ),
     move(app, "first-row", "go to the first row, or to that of the count", ["gg"], (grid, on) =>
-      grid.goToRow(on.count - 1),
+      on.counted ? grid.goToRow(on.count - 1) : grid.goToFirstRow(),
     ),
     move(app, "last-row", "go to the last row, or to that of the count", ["G"], (grid, on) =>
       on.counted ? grid.goToRow(on.count - 1) : grid.goToLastRow(),

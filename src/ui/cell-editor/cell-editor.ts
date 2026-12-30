@@ -183,7 +183,7 @@ function isCtrl(key: Key, ...letters: readonly string[]): boolean {
 }
 
 /** Says why the rows cannot be edited yet: that depends on the tables, which are not known. */
-function explainNoCatalog({ session, schema }: AppState): string {
+export function explainNoCatalog({ session, schema }: AppState): string {
   return session.connection === null
     ? "Not connected. Press Enter on a profile to edit its rows."
     : schema.status === "failed"
@@ -216,8 +216,7 @@ export function cellToEdit(state: AppState): CellTarget | null {
     notify(state, "Wait until the rows are counted.", "warning")
     return null
   }
-  const row = grid.rowAt(grid.row)
-  if (row === undefined) {
+  if (grid.newRow === null && grid.rowAt(grid.row) === undefined) {
     notify(
       state,
       grid.rowCount === 0
@@ -231,7 +230,10 @@ export function cellToEdit(state: AppState): CellTarget | null {
     notify(state, explainNoCatalog(state), "warning")
     return null
   }
-  const target = cellTarget(targets, state.queue, grid, row, grid.column)
+  const target = cellTarget(targets, state.queue, grid, grid.column)
+  if (target === null) {
+    return null
+  }
   if (target.kind === "locked") {
     mayEdit(state, target.reason)
     return null
@@ -277,15 +279,14 @@ export function queueCell(state: AppState): boolean {
 
 /** The next column on the right whose value can be edited in the row of the cursor, or null. */
 function nextTarget(state: AppState, grid: Grid): { index: number; target: CellTarget } | null {
-  const row = grid.rowAt(grid.row)
   const targets = targetsOf(state, grid)
-  if (row === undefined || targets === null) {
+  if (targets === null) {
     return null
   }
   for (const index of grid.shownColumns) {
     if (index > grid.column) {
-      const target = cellTarget(targets, state.queue, grid, row, index)
-      if (target.kind === "cell") {
+      const target = cellTarget(targets, state.queue, grid, index)
+      if (target?.kind === "cell") {
         return { index, target }
       }
     }

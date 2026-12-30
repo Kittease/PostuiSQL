@@ -292,10 +292,8 @@ describe("a double click", () => {
       assert.ok(editor !== null, ui.screen())
       const from = editor.text
       assert.equal(editor.target.column.name, "status")
-      assert.deepEqual(
-        editor.target.row.key.map(({ value }) => value),
-        ["1062"],
-      )
+      const { row } = editor.target
+      assert.deepEqual("key" in row ? row.key.map(({ value }) => value) : null, ["1062"])
       assert.match(ui.screen(), / INSERT /)
       // The mouse leaves what is being typed alone, on the cell itself and elsewhere.
       ui.press("end", "ctrl+u")

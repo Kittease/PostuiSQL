@@ -14,6 +14,16 @@ function openDetail({ state }: App): void {
   if (grid === null || column === undefined) {
     return
   }
+  const { newRow } = grid
+  if (newRow !== null) {
+    const to = newRow.overlay.get(grid.column) ?? { kind: "default" }
+    if (to.kind === "default") {
+      notify(state, "The server gives this value once the row is applied.")
+    } else {
+      state.detail = new Detail(column, to.value)
+    }
+    return
+  }
   const row = grid.rowAt(grid.row)
   if (row !== undefined) {
     state.detail = new Detail(column, row[grid.column] ?? null)
