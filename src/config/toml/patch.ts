@@ -24,6 +24,10 @@ import {
 /** Part of an edit order: at the same place, new lines of a section come before new sections. */
 type EditKind = "lines" | "section" | "remove" | "replace"
 
+/**
+ * Always created with its keys in the order kind, text, start, end, like the tokens of the fake
+ * database: the native build gives one key order to all the objects with the same keys.
+ */
 interface Edit extends Span {
   kind: EditKind
   text: string
@@ -283,7 +287,7 @@ class Patch {
         : isPair
           ? formatValue(next, this.lineEnd)
           : formatInline(next)
-    this.edits.push({ kind: "replace", start, end, text })
+    this.edits.push({ kind: "replace", text, start, end })
     return true
   }
 
@@ -313,14 +317,15 @@ class Patch {
 
   private remove(node: Node): void {
     if (node.kind === "pair") {
-      this.edits.push({ kind: "remove", ...node.lines, text: "" })
+      this.edits.push({ kind: "remove", text: "", start: node.lines.start, end: node.lines.end })
     } else if (node.kind === "table-array") {
       for (const item of node.items) {
         this.remove(item)
       }
     } else {
       if (node.section !== undefined) {
-        this.edits.push({ kind: "remove", ...node.section, text: "" })
+        const { start, end } = node.section
+        this.edits.push({ kind: "remove", text: "", start, end })
       }
       for (const child of node.children.values()) {
         this.remove(child)
@@ -335,7 +340,7 @@ class Patch {
   }
 
   private insert(kind: EditKind, position: number, text: string): void {
-    this.edits.push({ kind, start: position, end: position, text })
+    this.edits.push({ kind, text, start: position, end: position })
   }
 
   /** Returns the text with every edit made. */
