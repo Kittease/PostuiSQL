@@ -290,6 +290,15 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - Binaries are neither signed by a known developer nor notarized.
 - Another target than the machine's needs `zig` and the scriptc runtime package of the target. Its binary is not run, and the script says so.
 
+### Releases
+
+Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI and the five archives, then, only if every job succeeded, a GitHub release with the archives and their checksums. A tag with a suffix, such as `v1.2.3-rc.1`, makes a pre-release. Any other form is refused before the long jobs start.
+
+- The tag decides the version of the binaries, not `package.json`, so a pre-release needs no commit. Set the same version in `package.json` before the tag of a final release, for those who run the sources.
+- `scripts/release.ts` writes the notes: the commits since the previous tag, grouped by type. A final release starts from the previous final one, so its notes include those of its pre-releases. To read them before publishing, create the tag locally and run `node scripts/release.ts v1.2.3`, which writes `dist/release-notes.md`.
+- The workflow needs no secret beyond the token GitHub gives to each run.
+- A test refuses a workflow in `.github/workflows/` that the release does not wait for.
+
 ## Testing
 
 - Unit tests (`*.test.ts`, node:test) next to the code.
