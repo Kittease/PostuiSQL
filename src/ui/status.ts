@@ -41,8 +41,8 @@ function drawNotification(
 }
 
 /**
- * Draws the status line: the mode, the profile, what is open, the keys typed so far, and the
- * first notification.
+ * Draws the status line: the mode, the profile, what is open, how many changes are queued, the
+ * keys typed so far, and the first notification.
  */
 export function drawStatus(area: Area, state: AppState, pending: string): void {
   const { theme, rect } = area
@@ -57,8 +57,12 @@ export function drawStatus(area: Area, state: AppState, pending: string): void {
   const profile = state.profile?.name ?? "not connected"
   const open = state.open === null ? "" : ` › ${nameOf(state.open)}`
   const badge = state.profile?.readOnly === true ? " READ-ONLY " : ""
+  const { length } = state.queue.changes
+  const queued = length === 0 ? "" : `${length} queued`
+  // The badge and the count are what must not be missed, so the names are the ones to be cut.
+  const kept = [badge, queued].reduce((sum, part) => sum + (part === "" ? 0 : 2 + widthOf(part)), 0)
   const pendingWidth = pending === "" ? 0 : 2 + widthOf(pending)
-  const wanted = widthOf(profile + open) + (badge === "" ? 0 : 2 + widthOf(badge)) + pendingWidth
+  const wanted = widthOf(profile + open) + kept + pendingWidth
   const notification = state.notifications.at(0)
   const right =
     notification === undefined
@@ -70,8 +74,7 @@ export function drawStatus(area: Area, state: AppState, pending: string): void {
     put(area, right - widthOf(pending), 0, pending, { bold: true })
   }
 
-  // The badge is what must not be missed, so the names are the ones to be cut.
-  const names = end - from - (badge === "" ? 0 : 2 + widthOf(badge))
+  const names = end - from - kept
   const shownProfile = truncate(profile, Math.max(0, names))
   let column = put(area, from, 0, shownProfile, {
     fg: state.profile === null ? theme.muted : theme.text,
@@ -81,7 +84,14 @@ export function drawStatus(area: Area, state: AppState, pending: string): void {
     fg: theme.muted,
   })
   if (badge !== "") {
-    put(area, column + 2, 0, badge, { fg: theme.onAccent, bg: theme.warning, bold: true })
+    column = put(area, column + 2, 0, badge, {
+      fg: theme.onAccent,
+      bg: theme.warning,
+      bold: true,
+    })
+  }
+  if (queued !== "") {
+    put(area, column + 2, 0, queued, { fg: theme.changed, bold: true })
   }
 }
 
