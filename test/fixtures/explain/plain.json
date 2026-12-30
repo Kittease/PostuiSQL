@@ -1,0 +1,31 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Sort",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Startup Cost": 1071.73,
+      "Total Cost": 1090.48,
+      "Plan Rows": 7500,
+      "Plan Width": 106,
+      "Disabled": false,
+      "Sort Key": ["total DESC"],
+      "Plans": [
+        {
+          "Node Type": "Seq Scan",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Relation Name": "orders",
+          "Alias": "orders",
+          "Startup Cost": 0.0,
+          "Total Cost": 589.0,
+          "Plan Rows": 7500,
+          "Plan Width": 106,
+          "Disabled": false,
+          "Filter": "(status = 'paid'::order_status)"
+        }
+      ]
+    }
+  }
+]
