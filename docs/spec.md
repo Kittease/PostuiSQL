@@ -214,6 +214,10 @@ postuisql --version
 - JSON and CSV come from the writers of `src/io/`, so the CLI and exports share their conventions. JSON is an array with one object per row. A repeated column name gets a suffix (`id`, `id_2`). In CSV, NULL is an empty field and empty text is `""`. In a table, NULL is `NULL` and control characters are shown as escapes.
 - Tables are cut to the terminal width only when stdout is a terminal. Column widths come from the first 500 rows, so any result streams in bounded memory.
 - `query` runs in a read-only transaction unless `--write` is given; `--write` is refused on a read-only profile.
+- `schema show` gives one row, whose `columns`, keys, `foreign_keys`, `referenced_by` and `indexes` are JSON lists. As a table, it is laid out in sections instead. Without a schema, a table is found through the search path, as in a query.
+- `schema list` leaves out the schemas of PostgreSQL, unless `--schema` names one.
+- A command that takes a `<profile>` takes the name of a saved one, not a URL. It looks for the password in the keychain, in `PGPASSWORD`, then in the pgpass file, and never asks for it. Mistakes in `profiles.toml` are warnings on stderr.
+- A profile, a schema or a table that does not exist is a usage error (`2`) that names what exists. Whatever prevents connecting ends with `3`, a database that does not exist included.
 - Never prompts, and does not open the UI, unless stdin and stdout are both terminals.
 - Exit codes: `0` ok, `1` query or runtime error, `2` usage, `3` connection or authentication, `4` refused.
 - Data goes to stdout; notices, timing and errors go to stderr.
@@ -225,6 +229,7 @@ TypeScript, run directly by Node 24 during development and compiled to one nativ
 ```
 src/
   main.ts        argv dispatch: CLI command or UI
+  services.ts    creates the real services, for main.ts
   core/          contracts shared by every module, and in-memory fakes
   pg/            our own PostgreSQL wire-protocol client
   db/            catalog, editability, change sets, windowed data source, DDL, plans, relations
@@ -253,6 +258,8 @@ Contracts that every module relies on (`src/core/index.ts`):
 - `Connection.openPortal` reads rows in pages and keeps the connection until the portal is done or closed. Outside of a transaction block the statement is committed at that moment. The `statement_timeout` of the server counts from the opening to the last page, the time between the pages included.
 - A connection that cannot be opened or is gone is a `ConnectionError`, whose `problem` tells why: `password-missing` means that the user has to be asked. What the server refuses is a `PgError`, a wrong password included (`28P01`). COPY to or from the client is a `RefusedError`, and the connection stays usable.
 - `src/db/catalog.ts` reads a snapshot of the whole catalog in one request and keeps it for the connection until `refresh`; indexes, checks and triggers are read for one relation when it is looked at. The snapshot includes the system schemas, for completion: what lists relations hides them with `withoutSystemSchemas` unless the user asks. A generated column has no `defaultValue`.
+- `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. Commands receive theirs in `CommandContext.services`, and find a profile and connect with `src/cli/profile.ts`.
+- The real `ConnectionService` connects where the target says. `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` add to it, and `PGSSLROOTCERT` when it names no authorities.
 - `Services` takes the connection as an argument (`catalog.snapshot(connection)`, `data.open(connection, sql)`), and no service holds a "current" one.
 - Do not compare these objects by identity (`===`): the native build may copy an object when it is passed as another type. Compare ids, or scope and name.
 - `src/core/fakes/` has every service in memory (`createFakeServices`), with controls to delay, fail and inspect calls. It is what UI tests and the demo run on.
@@ -342,7 +349,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 - Unit tests (`*.test.ts`, node:test) next to the code.
 - UI tests drive the real app headlessly on fakes (`openUiTest` in `test/helpers/ui.ts`): press keys, read the screen, assert.
-- Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere. Those of the connection run a second time compiled to a native executable, TLS included, against a server started by the test with the certificates of `test/fixtures/tls/`.
+- Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere. Those of the connection run a second time compiled to a native executable, TLS included, against a server started by the test with the certificates of `test/fixtures/tls/`. `test/cli.int.test.ts` runs the command line itself, with Node and as a native executable.
 - End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
 - CI (`.github/workflows/ci.yml`) runs the steps of `npm run verify` on Linux, macOS and Windows, the keychain test on macOS and Windows, and the integration tests on Linux. Windows builds need `zig`, which scriptc links with there.
 - `.github/workflows/binaries.yml` runs `npm run package` for each target on a runner of that system, which runs the packed binary before uploading it.
