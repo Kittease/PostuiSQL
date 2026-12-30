@@ -1,0 +1,49 @@
+exports[`the form at 160x50 1`] = `
+╭─ Parameters ─────────────────────────────────────────────────╮
+│ select id from orders where status = :status and created_at… │
+│                                                              │
+│ › status (order_status)  ‹ pending ›                         │
+│   since (date)           yesterday or so                     │
+│   total                                                      │
+╰──────────────────────────────────────────────────────────────╯
+h l change · Tab next field · Enter accept · Esc cancel
+`;
+
+exports[`the form at 160x50 2`] = `
+╭─ Parameters ─────────────────────────────────────────────────╮
+│ select id from orders where status = :status and created_at… │
+│                                                              │
+│   status (order_status)  ‹ pending ›                         │
+│ › since (date)           yesterday or so                     │
+│                          "yesterday or so" is not a valid    │
+│                          date. Write it as 2026-12-30.       │
+│   total                                                      │
+│                          This cannot be empty.               │
+╰──────────────────────────────────────────────────────────────╯
+Tab next field · Enter accept · Esc cancel
+`;
+
+exports[`the form at 80x24 1`] = `
+╭─ Parameters ─────────────────────────────────────────────────╮
+│ select id from orders where status = :status and created_at… │
+│                                                              │
+│ › status (order_status)  ‹ pending ›                         │
+│   since (date)           yesterday or so                     │
+│   total                                                      │
+╰──────────────────────────────────────────────────────────────╯
+h l change · Tab next field · Enter accept · Esc cancel
+`;
+
+exports[`the form at 80x24 2`] = `
+╭─ Parameters ─────────────────────────────────────────────────╮
+│ select id from orders where status = :status and created_at… │
+│                                                              │
+│   status (order_status)  ‹ pending ›                         │
+│ › since (date)           yesterday or so                     │
+│                          "yesterday or so" is not a valid    │
+│                          date. Write it as 2026-12-30.       │
+│   total                                                      │
+│                          This cannot be empty.               │
+╰──────────────────────────────────────────────────────────────╯
+Tab next field · Enter accept · Esc cancel
+`;

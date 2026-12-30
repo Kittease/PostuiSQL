@@ -202,3 +202,96 @@ test("cancelling a query in a transaction gives it up, and keeps the transaction
     assert.equal(ui.app.state.session.connection?.transactionState, "in-transaction")
   })
 })
+
+describe("parameters", () => {
+  /** Runs what is under the cursor, with these values in the form that opens. */
+  async function runWith(ui: TestInterface, ...values: string[]): Promise<void> {
+    await ui.press("enter")
+    for (const [index, value] of values.entries()) {
+      if (index > 0) {
+        ui.terminal.press("tab")
+      }
+      ui.terminal.press("ctrl+u")
+      ui.terminal.type(value)
+    }
+    await ui.press("enter")
+  }
+
+  test("a value is asked once and bound, and further rows are read with it", async (t) => {
+    const ui = await openEditor("select * from public.orders where status = :status")
+    t.after(ui.finish)
+    await ui.press("enter")
+    assert.match(ui.screen(), /› status/)
+    ui.terminal.type("refunded")
+    await ui.press("enter")
+    assert.deepEqual(ui.app.state.dialogs, [])
+    assert.equal(ui.app.state.run.failure, null)
+    const source = ui.app.state.run.results.at(-1)?.source
+    const status = source?.fields.findIndex(({ name }) => name === "status") ?? -1
+    const window = await source?.fetch(1000, 5)
+    assert.deepEqual(
+      window?.rows.map((row) => row[status]),
+      Array<string>(5).fill("refunded"),
+    )
+    const count = db.psql("select count(*) from public.orders where status = 'refunded'")
+    assert.equal(String(await source?.countRows()), count)
+  })
+
+  test("a value with quotes is only ever a value", async (t) => {
+    db.psql("create table quoted (id int, value text)")
+    const value = `O'Brien"'); drop table quoted; --`
+    const sql =
+      "insert into quoted values (:id, :value);\nselect id from quoted where value = :value;"
+    const ui = await openEditor(sql)
+    t.after(ui.finish)
+    await runWith(ui, "1", value)
+    assert.deepEqual(commands(ui), ["INSERT 0 1"])
+    assert.equal(db.psql("select value from quoted"), value)
+    // The value is the last one used, so it is already in the form.
+    await ui.press("j", "enter")
+    await ui.press("enter")
+    assert.deepEqual(await firstRow(ui), ["1"])
+  })
+
+  test("the declared types are checked before anything is sent", async (t) => {
+    const sql =
+      "-- @param since date = 31/12/2025\n-- @param least int = many\nselect 1 where now() > :since and 5 > :least"
+    const ui = await openEditor(sql, { line: 2 })
+    t.after(ui.finish)
+    await ui.press("enter")
+    await ui.press("enter")
+    assert.match(ui.screen(), /is not a valid date/)
+    assert.match(ui.screen(), /is not a valid integer/)
+    assert.deepEqual(ui.app.state.run.results, [])
+    ui.terminal.press("ctrl+u")
+    ui.terminal.type("2025-12-31")
+    ui.terminal.press("tab")
+    ui.terminal.press("ctrl+u")
+    ui.terminal.type("3")
+    await ui.press("enter")
+    assert.deepEqual(commands(ui), ["SELECT"])
+    assert.equal(ui.app.state.run.failure, null)
+  })
+
+  test("cancelling the form does not run the statement", async (t) => {
+    const before = db.psql("select count(*) from public.newsletter_signups")
+    const ui = await openEditor("delete from public.newsletter_signups where :really::bool")
+    t.after(ui.finish)
+    await ui.press("enter")
+    ui.terminal.type("true")
+    await ui.press("escape")
+    assert.equal(ui.app.state.run.running, false)
+    assert.equal(db.psql("select count(*) from public.newsletter_signups"), before)
+  })
+
+  test("errors name the parameter as it is written", async (t) => {
+    const ui = await openEditor("select 1 from public.orders where id = :id;\nselect 2 from :name;")
+    t.after(ui.finish)
+    await runWith(ui, "abc")
+    assert.match(message(ui), /^:id: "abc" is not a valid bigint\./)
+    ui.terminal.press("j")
+    await runWith(ui, "orders")
+    assert.equal(message(ui), 'syntax error at or near ":name"')
+    assert.deepEqual(cursorOf(ui), { line: 1, column: 14 })
+  })
+})

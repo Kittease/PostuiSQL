@@ -210,8 +210,12 @@ describe("what does not run", () => {
   for (const [name, sql, options, expected] of [
     ["without a connection", "select 1", { profile: null }, /Not connected\. Press Enter on a/],
     ["an empty text", " -- nothing\n", {}, /There is no statement to run\./],
-    ["a named parameter", "select :id", {}, /cannot ask for the value of :id yet/],
-    ["a numbered parameter", "select $2", {}, /cannot ask for the value of \$2 yet/],
+    [
+      "a numbered parameter",
+      "select $2, :id",
+      {},
+      /\$2 cannot be given a value\. Write it as :name/,
+    ],
   ] as const) {
     test(`${name} is explained`, async () => {
       const ui = await openEditor(sql, options)

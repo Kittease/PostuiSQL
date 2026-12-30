@@ -7,14 +7,21 @@ import {
   PgError,
   visible,
 } from "../../core/index.ts"
-import { bindNamedParameters } from "../../sql/parameters.ts"
+import {
+  type BoundSql,
+  bindNamedParameters,
+  messageBeforeBinding,
+  namedParameters,
+  positionBeforeBinding,
+} from "../../sql/parameters.ts"
 import { type Statement, splitStatements, statementAt } from "../../sql/statements.ts"
 import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { explainError } from "../capability.ts"
-import { confirm } from "../components/dialog.ts"
+import { confirm, type FormValues } from "../components/dialog.ts"
 import type { App } from "../panel.ts"
 import type { AppState, Notification } from "../state.ts"
+import { askParameters } from "./parameters.ts"
 import { describeRisks, summaryOf } from "./report.ts"
 import type { RunFailure, StatementResult } from "./run.state.ts"
 
@@ -38,6 +45,39 @@ export function runAtCursor(app: App): void {
 export function runBuffer(app: App): void {
   leaveSelection(app.state)
   startRun(app, splitStatements(app.state.editor.vim.buffer.text), 0)
+}
+
+/**
+ * Asks for the parameters again, then runs: the statements of the last form, or the one under the
+ * cursor when it is another one with parameters, or when the text has changed.
+ */
+export function runWithParameters(app: App): void {
+  const { state } = app
+  leaveSelection(state)
+  const { buffer } = state.editor.vim
+  const { text } = buffer
+  const current = statementAt(text, buffer.offsetAt(buffer.cursor))
+  const here = current !== undefined && namedParameters(current.text).length > 0 ? current : null
+  const { asked } = state.parameters
+  if (asked !== null && asked.text === text) {
+    const { statements, from } = asked
+    const isAmongThem =
+      here !== null &&
+      statements.some(({ start, end }) => from + start < here.end && here.start < from + end)
+    if (here === null || isAmongThem) {
+      startRun(app, statements, from)
+      return
+    }
+  }
+  if (here === null) {
+    notify(
+      state,
+      "The statement under the cursor has no parameter. Write one as :name, then run it.",
+      "warning",
+    )
+    return
+  }
+  startRun(app, [here], 0)
 }
 
 function leaveSelection(state: AppState): void {
@@ -91,40 +131,26 @@ function startRun(app: App, statements: readonly Statement[], from: number): voi
     notify(state, "Not connected. Press Enter on a profile, then run it again.", "warning")
     return
   }
-  const parameter = firstParameter(statements)
-  if (parameter !== null) {
-    notify(
-      state,
-      `PostuiSQL cannot ask for the value of ${parameter} yet. Write the value in its place.`,
-      "warning",
-    )
+  const highest = statements.reduce(
+    (most, { text }) => Math.max(most, bindNamedParameters(text).positional),
+    0,
+  )
+  if (highest > 0) {
+    notify(state, `$${highest} cannot be given a value. Write it as :name instead.`, "warning")
     return
   }
   run.running = true
   app.run(async () => {
     try {
-      if (await mayRun(app, connection, statements)) {
-        await runAll(app, connection, statements, from)
+      const { text } = state.editor.vim.buffer
+      const values = await askParameters(app, connection, text, statements, from)
+      if (values !== null && (await mayRun(app, connection, statements))) {
+        await runAll(app, connection, statements, from, values)
       }
     } finally {
       run.running = false
     }
   })
-}
-
-/** The first parameter that has no value, as it is written, or null. */
-function firstParameter(statements: readonly Statement[]): string | null {
-  for (const { text } of statements) {
-    const { names, positional } = bindNamedParameters(text)
-    const name = names.at(0)
-    if (name !== undefined) {
-      return `:${name}`
-    }
-    if (positional > 0) {
-      return `$${positional}`
-    }
-  }
-  return null
 }
 
 /** Asks before running what can lose data. Nothing is asked when the server refuses writes. */
@@ -152,6 +178,7 @@ async function runAll(
   connection: Connection,
   statements: readonly Statement[],
   from: number,
+  values: FormValues,
 ): Promise<void> {
   const { state, services } = app
   const text = state.editor.vim.buffer.text
@@ -167,10 +194,12 @@ async function runAll(
     const number = index + 1
     const label = count === 1 ? "Running the statement" : `Running statement ${number} of ${count}`
     const asked = new Cancellation()
+    const bound = bindNamedParameters(statement.text)
+    const params = bound.names.map((name) => values[name] ?? "")
     try {
       const source = await busy(app, { label }, (signal) => {
         asked.signal = signal
-        return services.data.open(connection, statement.text, [], { signal, windowSize })
+        return services.data.open(connection, bound.sql, params, { signal, windowSize })
       })
       const previous = results.pop()
       if (previous !== undefined) {
@@ -179,9 +208,10 @@ async function runAll(
       results.push(await resultOf(statement.text, source))
     } catch (error) {
       if (!asked.wasMade || !isCancelled(error)) {
-        failure = failureOf(state, error, statement.text, number, count)
+        failure = failureOf(state, error, statement.text, bound, number, count)
         if (error instanceof PgError && error.position !== null) {
-          const offset = from + statement.start + offsetOf(statement.text, error.position)
+          const position = positionBeforeBinding(statement.text, error.position)
+          const offset = from + statement.start + offsetOf(statement.text, position)
           goToError(state, text, offset)
         }
         break
@@ -263,9 +293,11 @@ function failureOf(
   state: AppState,
   error: unknown,
   sql: string,
+  bound: BoundSql,
   number: number,
   count: number,
 ): RunFailure {
+  const reason = messageBeforeBinding(explainError(state, error), bound)
   const place = count === 1 ? "" : `Statement ${number} of ${count}: `
   const known = error instanceof PgError ? error : null
   const detail = known?.detail ?? null
@@ -273,7 +305,7 @@ function failureOf(
   return {
     sql,
     number,
-    message: `${place}${oneLine(explainError(state, error))}`,
+    message: `${place}${oneLine(reason)}`,
     detail: detail === null ? null : oneLine(detail),
     hint: hint === null ? null : oneLine(hint),
   }
