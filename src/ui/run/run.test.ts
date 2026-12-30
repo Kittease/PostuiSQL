@@ -66,7 +66,8 @@ async function command(ui: UiTest, line: string): Promise<void> {
 }
 
 const messages = (ui: UiTest) => ui.app.state.notifications.map(({ message }) => message)
-const sent = (ui: UiTest) => ui.services.connections.current?.statements ?? []
+/** What was sent, each text once: the fake sends a query again for each window of its rows. */
+const sent = (ui: UiTest) => [...new Set(ui.services.connections.current?.statements)]
 const cursorOf = (ui: UiTest) => ui.app.state.editor.vim.buffer.cursor
 const commands = (ui: UiTest) => ui.app.state.run.results.map(({ command }) => command)
 const prose = (ui: UiTest) => ui.screen().replace(/[│╭╮╰╯─\s]+/g, " ")
@@ -135,17 +136,22 @@ describe("what runs", () => {
       ui.app.state.run.results.map(({ source }) => source !== null),
       [false, false, true],
     )
-    assert.match(prose(ui), /0 ms · select name from customers .*0 ms · select 1/)
+    // They are in the grid.
+    assert.match(ui.screen(), /◻ +\?column\?/)
+    assert.match(ui.screen(), /◻ +1 /)
   })
 
-  test("opening a table forgets what the last run gave", async () => {
+  test("opening a table replaces what the last run gave", async () => {
     const ui = await openEditor("select 1")
     await press(ui, "enter")
     assert.equal(ui.app.state.run.results.length, 1)
     ui.app.run(() => openTable(ui.app, { schema: "public", name: "orders" }))
     await press(ui, "tab", "enter")
     assert.match(ui.app.state.editor.vim.buffer.text, /orders/)
-    assert.deepEqual(ui.app.state.run.results, [])
+    assert.deepEqual(
+      ui.app.state.run.results.map(({ sql }) => sql),
+      ["SELECT * FROM public.orders"],
+    )
   })
 
   test("reads as many rows at once as the settings say", async () => {
@@ -193,7 +199,10 @@ describe("what runs", () => {
     assert.notEqual(ui.app.state.run.failure, null)
     assert.notEqual(ui.app.state.grid, null)
     await press(ui, "j", "enter")
-    assert.equal(ui.app.state.grid, null)
+    assert.deepEqual(
+      ui.app.state.grid?.columns.map(({ name }) => name),
+      ["?column?"],
+    )
     assert.deepEqual(ui.app.state.sources, [])
   })
 

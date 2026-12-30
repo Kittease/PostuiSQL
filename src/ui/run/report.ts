@@ -3,7 +3,8 @@ import { truncate } from "tui"
 import { type Notice, type TransactionState, visible } from "../../core/index.ts"
 import type { Statement, StatementRisk } from "../../sql/statements.ts"
 import { writeDuration } from "../duration.ts"
-import type { RunState, StatementResult } from "./run.state.ts"
+import type { Notification } from "../state.ts"
+import type { RunFailure, RunState, StatementResult } from "./run.state.ts"
 
 /** A line of a report. */
 export interface ReportLine {
@@ -52,6 +53,12 @@ export function describeRisks(statements: readonly Statement[]): string {
   return described.join("\n\n")
 }
 
+/** Says that statements which wrote something would do it again. */
+export function describeRepeat(statements: readonly Statement[]): string {
+  const quoted = statements.map(({ text }) => excerptOf(text))
+  return [...quoted, "It changes the database, and would do it a second time."].join("\n")
+}
+
 function noticeLine({ severity, message, detail, hint }: Notice): ReportLine {
   const parts = [`${severity}: ${message}`]
   if (detail !== null) {
@@ -64,31 +71,72 @@ function noticeLine({ severity, message, detail, hint }: Notice): ReportLine {
   return { text, tone: severity === "WARNING" ? "warning" : "muted" }
 }
 
+/** The most lines of notices above the rows of a statement. */
+const noticesAboveRows = 3
+
+function failureLines({ message, detail, hint }: RunFailure): ReportLine[] {
+  const lines: ReportLine[] = [{ text: message, tone: "error" }]
+  if (detail !== null) {
+    lines.push({ text: `Detail: ${detail}`, tone: "text" })
+  }
+  if (hint !== null) {
+    lines.push({ text: `Hint: ${hint}`, tone: "text" })
+  }
+  return lines
+}
+
+function transactionLines(transaction: TransactionState): ReportLine[] {
+  switch (transaction) {
+    case "idle":
+      return []
+    case "in-transaction": {
+      const text = "A transaction is open. COMMIT keeps its changes, ROLLBACK drops them."
+      return [{ text, tone: "warning" }]
+    }
+    case "failed": {
+      const text = "An error broke the transaction that is open. Run ROLLBACK to end it."
+      return [{ text, tone: "warning" }]
+    }
+  }
+}
+
 /**
- * What the Results tab says about the last run: what failed, what each statement did, and whether a
+ * What is written above the rows of the last statement that gave some: what failed since, until the
+ * user dismisses its message, then the open transaction, then what the server said.
+ */
+export function linesAboveRows(
+  { results, failure }: RunState,
+  transaction: TransactionState,
+  notifications: readonly Notification[],
+): readonly ReportLine[] {
+  const isShown = notifications.some(
+    ({ level, message }) => level === "error" && message === failure?.message,
+  )
+  const notices = results.flatMap((result) => result.notices)
+  const lines = [
+    ...(failure !== null && isShown ? failureLines(failure) : []),
+    ...transactionLines(transaction),
+    ...notices.slice(0, noticesAboveRows).map(noticeLine),
+  ]
+  const left = notices.length - noticesAboveRows
+  if (left > 0) {
+    lines.push({ text: `And ${left} more ${left === 1 ? "notice" : "notices"}.`, tone: "muted" })
+  }
+  return lines
+}
+
+/**
+ * What the Results tab says about the last run when it gave no rows: what failed, what each statement did, and whether a
  * transaction is open. Empty before the first run.
  */
 export function reportOf(
   { results, failure }: RunState,
   transaction: TransactionState,
 ): readonly ReportLine[] {
-  const lines: ReportLine[] = []
-  if (failure !== null) {
-    lines.push({ text: failure.message, tone: "error" })
-    if (failure.detail !== null) {
-      lines.push({ text: `Detail: ${failure.detail}`, tone: "text" })
-    }
-    if (failure.hint !== null) {
-      lines.push({ text: `Hint: ${failure.hint}`, tone: "text" })
-    }
-  }
-  if (transaction === "in-transaction") {
-    const text = "A transaction is open. COMMIT keeps its changes, ROLLBACK drops them."
-    lines.push({ text, tone: "warning" })
-  } else if (transaction === "failed") {
-    const text = "An error broke the transaction that is open. Run ROLLBACK to end it."
-    lines.push({ text, tone: "warning" })
-  }
+  const lines = [
+    ...(failure === null ? [] : failureLines(failure)),
+    ...transactionLines(transaction),
+  ]
   // A run that failed at once left the results of the one before: they are not about this one.
   const own = failure === null || failure.number > 1 ? results : []
   for (const { sql, command, durationMs, notices } of own) {

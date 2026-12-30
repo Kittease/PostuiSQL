@@ -7,7 +7,7 @@ export const expected: readonly string[] = [
   "- #1060",
   "Drop 3 changes from the queue?",
   "3 changes not written to the database yet.",
-  "Run the statement to see the rows",
+  "row 1 of ~48000000 · id bigint",
 ]
 
 export async function run(): Promise<void> {

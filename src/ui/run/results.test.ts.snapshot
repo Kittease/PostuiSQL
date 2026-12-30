@@ -1,0 +1,239 @@
+exports[`a table, an error above its rows, and a command, at 160x50 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · events ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM audit.events;                                                                                            │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││   ◻ id pk  at                      actor    action  payload                                                                │
+│   t products                 8 ││   ◻     1  2026-12-01 00:01:00+00  user-1   update  {"table":"orders","id":1002}                                           │
+│   v v_monthly_revenue          ││   ◻     2  2026-12-01 00:02:00+00  user-2   update  {"table":"orders","id":1003}                                           │
+│ ▾ audit                        ││   ◻     3  2026-12-01 00:03:00+00  user-3   delete  {"table":"orders","id":1004}                                           │
+│   t events               48.0M ││   ◻     4  2026-12-01 00:04:00+00  user-4   insert  {"table":"orders","id":1005}                                           │
+│                                ││   ◻     5  2026-12-01 00:05:00+00  user-5   update  {"table":"orders","id":1006}                                           │
+│                                ││   ◻     6  2026-12-01 00:06:00+00  user-6   update  {"table":"orders","id":1007}                                           │
+│                                ││   ◻     7  2026-12-01 00:07:00+00  NULL     delete  {"table":"orders","id":1008}                                           │
+│                                ││   ◻     8  2026-12-01 00:08:00+00  user-8   insert  {"table":"orders","id":1009}                                           │
+│                                ││   ◻     9  2026-12-01 00:09:00+00  user-9   update  {"table":"orders","id":1010}                                           │
+│                                ││   ◻    10  2026-12-01 00:10:00+00  user-10  update  {"table":"orders","id":1011}                                           │
+│                                ││   ◻    11  2026-12-01 00:11:00+00  user-11  delete  {"table":"orders","id":1012}                                           │
+│                                ││   ◻    12  2026-12-01 00:12:00+00  user-0   insert  {"table":"orders","id":1013}                                           │
+│                                ││   ◻    13  2026-12-01 00:13:00+00  user-1   update  {"table":"orders","id":1014}                                           │
+│                                ││   ◻    14  2026-12-01 00:14:00+00  NULL     update  {"table":"orders","id":1015}                                           │
+│                                ││   ◻    15  2026-12-01 00:15:00+00  user-3   delete  {"table":"orders","id":1016}                                           │
+╰────────────────────────────────╯│   ◻    16  2026-12-01 00:16:00+00  user-4   insert  {"table":"orders","id":1017}                                           │
+╭─ 3 Changes ────────────────────╮│   ◻    17  2026-12-01 00:17:00+00  user-5   update  {"table":"orders","id":1018}                                           │
+│ Nothing queued                 ││   ◻    18  2026-12-01 00:18:00+00  user-6   update  {"table":"orders","id":1019}                                           │
+│                                ││   ◻    19  2026-12-01 00:19:00+00  user-7   delete  {"table":"orders","id":1020}                                           │
+│                                ││   ◻    20  2026-12-01 00:20:00+00  user-8   insert  {"table":"orders","id":1021}                                           │
+│                                ││   ◻    21  2026-12-01 00:21:00+00  NULL     update  {"table":"orders","id":1022}                                           │
+│                                ││   ◻    22  2026-12-01 00:22:00+00  user-10  update  {"table":"orders","id":1023}                                           │
+│                                ││   ◻    23  2026-12-01 00:23:00+00  user-11  delete  {"table":"orders","id":1024}                                           │
+│                                ││   ◻    24  2026-12-01 00:24:00+00  user-0   insert  {"table":"orders","id":1025}                                           │
+│                                ││   ◻    25  2026-12-01 00:25:00+00  user-1   update  {"table":"orders","id":1026}                                           │
+╰────────────────────────────────╯│   ◻    26  2026-12-01 00:26:00+00  user-2   update  {"table":"orders","id":1027}                                           │
+╭─ 4 Queries & reports ──────────╮│   ◻    27  2026-12-01 00:27:00+00  user-3   delete  {"table":"orders","id":1028}                                           │
+│ No queries yet                 ││   ◻    28  2026-12-01 00:28:00+00  NULL     insert  {"table":"orders","id":1029}                                           │
+│                                ││   ◻    29  2026-12-01 00:29:00+00  user-5   update  {"table":"orders","id":1030}                                           │
+│                                ││   ◻    30  2026-12-01 00:30:00+00  user-6   update  {"table":"orders","id":1031}                                           │
+│                                ││   ◻    31  2026-12-01 00:31:00+00  user-7   delete  {"table":"orders","id":1032}                                           │
+│                                ││   ◻    32  2026-12-01 00:32:00+00  user-8   insert  {"table":"orders","id":1033}                                           │
+│                                ││   ◻    33  2026-12-01 00:33:00+00  user-9   update  {"table":"orders","id":1034}                                           │
+│                                ││   ◻    34  2026-12-01 00:34:00+00  user-10  update  {"table":"orders","id":1035}                                           │
+│                                ││   ◻    35  2026-12-01 00:35:00+00  NULL     delete  {"table":"orders","id":1036}                                           │
+│                                ││   ◻    36  2026-12-01 00:36:00+00  user-0   insert  {"table":"orders","id":1037}                                           │
+│                                ││   ◻    37  2026-12-01 00:37:00+00  user-1   update  {"table":"orders","id":1038}                                           │
+╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────── row 1 of ~48000000 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › audit.events  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Space select · / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`a table, an error above its rows, and a command, at 160x50 2`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · events [+] ───────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   select * from nope                                                                                                     │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││ relation "nope" does not exist                                                                                             │
+│   t products                 8 ││   ◻ id pk  at                      actor    action  payload                                                                │
+│   v v_monthly_revenue          ││   ◻     1  2026-12-01 00:01:00+00  user-1   update  {"table":"orders","id":1002}                                           │
+│ ▾ audit                        ││   ◻     2  2026-12-01 00:02:00+00  user-2   update  {"table":"orders","id":1003}                                           │
+│   t events               48.0M ││   ◻     3  2026-12-01 00:03:00+00  user-3   delete  {"table":"orders","id":1004}                                           │
+│                                ││   ◻     4  2026-12-01 00:04:00+00  user-4   insert  {"table":"orders","id":1005}                                           │
+│                                ││   ◻     5  2026-12-01 00:05:00+00  user-5   update  {"table":"orders","id":1006}                                           │
+│                                ││   ◻     6  2026-12-01 00:06:00+00  user-6   update  {"table":"orders","id":1007}                                           │
+│                                ││   ◻     7  2026-12-01 00:07:00+00  NULL     delete  {"table":"orders","id":1008}                                           │
+│                                ││   ◻     8  2026-12-01 00:08:00+00  user-8   insert  {"table":"orders","id":1009}                                           │
+│                                ││   ◻     9  2026-12-01 00:09:00+00  user-9   update  {"table":"orders","id":1010}                                           │
+│                                ││   ◻    10  2026-12-01 00:10:00+00  user-10  update  {"table":"orders","id":1011}                                           │
+│                                ││   ◻    11  2026-12-01 00:11:00+00  user-11  delete  {"table":"orders","id":1012}                                           │
+│                                ││   ◻    12  2026-12-01 00:12:00+00  user-0   insert  {"table":"orders","id":1013}                                           │
+│                                ││   ◻    13  2026-12-01 00:13:00+00  user-1   update  {"table":"orders","id":1014}                                           │
+│                                ││   ◻    14  2026-12-01 00:14:00+00  NULL     update  {"table":"orders","id":1015}                                           │
+╰────────────────────────────────╯│   ◻    15  2026-12-01 00:15:00+00  user-3   delete  {"table":"orders","id":1016}                                           │
+╭─ 3 Changes ────────────────────╮│   ◻    16  2026-12-01 00:16:00+00  user-4   insert  {"table":"orders","id":1017}                                           │
+│ Nothing queued                 ││   ◻    17  2026-12-01 00:17:00+00  user-5   update  {"table":"orders","id":1018}                                           │
+│                                ││   ◻    18  2026-12-01 00:18:00+00  user-6   update  {"table":"orders","id":1019}                                           │
+│                                ││   ◻    19  2026-12-01 00:19:00+00  user-7   delete  {"table":"orders","id":1020}                                           │
+│                                ││   ◻    20  2026-12-01 00:20:00+00  user-8   insert  {"table":"orders","id":1021}                                           │
+│                                ││   ◻    21  2026-12-01 00:21:00+00  NULL     update  {"table":"orders","id":1022}                                           │
+│                                ││   ◻    22  2026-12-01 00:22:00+00  user-10  update  {"table":"orders","id":1023}                                           │
+│                                ││   ◻    23  2026-12-01 00:23:00+00  user-11  delete  {"table":"orders","id":1024}                                           │
+│                                ││   ◻    24  2026-12-01 00:24:00+00  user-0   insert  {"table":"orders","id":1025}                                           │
+╰────────────────────────────────╯│   ◻    25  2026-12-01 00:25:00+00  user-1   update  {"table":"orders","id":1026}                                           │
+╭─ 4 Queries & reports ──────────╮│   ◻    26  2026-12-01 00:26:00+00  user-2   update  {"table":"orders","id":1027}                                           │
+│ No queries yet                 ││   ◻    27  2026-12-01 00:27:00+00  user-3   delete  {"table":"orders","id":1028}                                           │
+│                                ││   ◻    28  2026-12-01 00:28:00+00  NULL     insert  {"table":"orders","id":1029}                                           │
+│                                ││   ◻    29  2026-12-01 00:29:00+00  user-5   update  {"table":"orders","id":1030}                                           │
+│                                ││   ◻    30  2026-12-01 00:30:00+00  user-6   update  {"table":"orders","id":1031}                                           │
+│                                ││   ◻    31  2026-12-01 00:31:00+00  user-7   delete  {"table":"orders","id":1032}                                           │
+│                                ││   ◻    32  2026-12-01 00:32:00+00  user-8   insert  {"table":"orders","id":1033}                                           │
+│                                ││   ◻    33  2026-12-01 00:33:00+00  user-9   update  {"table":"orders","id":1034}                                           │
+│                                ││   ◻    34  2026-12-01 00:34:00+00  user-10  update  {"table":"orders","id":1035}                                           │
+│                                ││   ◻    35  2026-12-01 00:35:00+00  NULL     delete  {"table":"orders","id":1036}                                           │
+│                                ││   ◻    36  2026-12-01 00:36:00+00  user-0   insert  {"table":"orders","id":1037}                                           │
+╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────── row 1 of ~48000000 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › audit.events  postgres@localhost:5432/shop · PostgreSQL 18.1                                              relation "nope" does not exist
+ Space select · / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · Esc dismiss · ? help
+`;
+
+exports[`a table, an error above its rows, and a command, at 160x50 3`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · events [+] ───────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   insert into orders default values                                                                                      │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││ INSERT 0 1 · 0 ms                                                                                                          │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││                                                                                                                            │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local › audit.events  postgres@localhost:5432/shop · PostgreSQL 18.1                                                          INSERT 0 1 in 0 ms
+ [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`a table, an error above its rows, and a command, at 80x24 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · events ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM audit.events;                    │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│                        ││   ◻ id pk  at                      actor    action │
+│                        ││   ◻     1  2026-12-01 00:01:00+00  user-1   update │
+│                        ││   ◻     2  2026-12-01 00:02:00+00  user-2   update │
+╰────────────────────────╯│   ◻     3  2026-12-01 00:03:00+00  user-3   delete │
+╭─ 2 Schema ─────────────╮│   ◻     4  2026-12-01 00:04:00+00  user-4   insert │
+│ ▾ public               ││   ◻     5  2026-12-01 00:05:00+00  user-5   update │
+╰────────────────────────╯│   ◻     6  2026-12-01 00:06:00+00  user-6   update │
+╭─ 3 Changes ────────────╮│   ◻     7  2026-12-01 00:07:00+00  NULL     delete │
+│ Nothing queued         ││   ◻     8  2026-12-01 00:08:00+00  user-8   insert │
+╰────────────────────────╯│   ◻     9  2026-12-01 00:09:00+00  user-9   update │
+╭─ 4 Queries & reports ──╮│   ◻    10  2026-12-01 00:10:00+00  user-10  update │
+│ No queries yet         ││   ◻    11  2026-12-01 00:11:00+00  user-11  delete │
+╰────────────────────────╯╰──────────── row 1 of ~48000000 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › audit.events  postgres@localhost:5432/shop
+ Space select · / find · K whole value · [ ] tabs · Tab next panel · ? help
+`;
+
+exports[`a table, an error above its rows, and a command, at 80x24 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · events [+] ───────────────────────────────╮
+│ ● shop-local      repo ││ 1   select * from nope                             │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│                        ││ relation "nope" does not exist                     │
+│                        ││   ◻ id pk  at                      actor    action │
+│                        ││   ◻     1  2026-12-01 00:01:00+00  user-1   update │
+╰────────────────────────╯│   ◻     2  2026-12-01 00:02:00+00  user-2   update │
+╭─ 2 Schema ─────────────╮│   ◻     3  2026-12-01 00:03:00+00  user-3   delete │
+│ ▾ public               ││   ◻     4  2026-12-01 00:04:00+00  user-4   insert │
+╰────────────────────────╯│   ◻     5  2026-12-01 00:05:00+00  user-5   update │
+╭─ 3 Changes ────────────╮│   ◻     6  2026-12-01 00:06:00+00  user-6   update │
+│ Nothing queued         ││   ◻     7  2026-12-01 00:07:00+00  NULL     delete │
+╰────────────────────────╯│   ◻     8  2026-12-01 00:08:00+00  user-8   insert │
+╭─ 4 Queries & reports ──╮│   ◻     9  2026-12-01 00:09:00+00  user-9   update │
+│ No queries yet         ││   ◻    10  2026-12-01 00:10:00+00  user-10  update │
+╰────────────────────────╯╰──────────── row 1 of ~48000000 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › audit.events              relation "nope" does not exist
+ Space select · / find · K whole value · [ ] tabs · Esc dismiss · ? help
+`;
+
+exports[`a table, an error above its rows, and a command, at 80x24 3`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · events [+] ───────────────────────────────╮
+│ ● shop-local      repo ││ 1   insert into orders default values              │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│                        ││ INSERT 0 1 · 0 ms                                  │
+│                        ││                                                    │
+│                        ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  NORMAL  shop-local › audit.events                          INSERT 0 1 in 0 ms
+ [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;

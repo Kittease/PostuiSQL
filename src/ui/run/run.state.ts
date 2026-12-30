@@ -36,6 +36,8 @@ export interface RunState {
    * last one still has its rows. A run that fails at once leaves those of the run before.
    */
   results: readonly StatementResult[]
+  /** What was open when `results` came, to know whether the next ones are about the same buffer. */
+  buffer: string
   /** What stopped the last run, or null when it went to its end or was cancelled. */
   failure: RunFailure | null
   /** How the last run ended, as the status line said it, or null. */
@@ -44,5 +46,5 @@ export interface RunState {
 
 /** Before anything runs. */
 export function createRunState(): RunState {
-  return { running: false, results: [], failure: null, outcome: null }
+  return { running: false, results: [], buffer: "", failure: null, outcome: null }
 }

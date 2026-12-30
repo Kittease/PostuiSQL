@@ -82,7 +82,7 @@ describe("runs on the seed", () => {
     await ui.press("enter")
     assert.deepEqual(commands(ui), ["SELECT"])
     assert.deepEqual(await firstRow(ui), [db.psql(countOrders)])
-    assert.match(ui.screen(), /SELECT · \d+ ms/)
+    assert.match(ui.screen(), / row 1 of 1 · count bigint · \d+ ms ─/)
   })
 
   test("the selection", async (t) => {

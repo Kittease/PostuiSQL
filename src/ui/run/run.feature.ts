@@ -20,7 +20,10 @@ async function askBeforeQuitting(app: App): Promise<void> {
   }
 }
 
-/** Keeps the interface open while a transaction is, and asks what to do with it. */
+/**
+ * Keeps the interface open while a transaction is, and asks what to do with it. Stops reading the
+ * rows once the interface has closed.
+ */
 export const runFeature: Feature = {
   start: (app) => {
     app.guardQuit(() => {
@@ -31,4 +34,6 @@ export const runFeature: Feature = {
       return false
     })
   },
+  // A count that runs would keep the server busy, and the program open.
+  stop: ({ state }) => state.grid?.close(),
 }

@@ -175,13 +175,14 @@ describe("what is remembered", () => {
 })
 
 describe("the table that was open", () => {
-  test("is opened again with its profile, without moving the focus", async () => {
+  test("is opened again with its profile and its rows, without moving the focus", async () => {
     const ui = await openAfter(staging)
     await press(ui, "enter")
     assert.deepEqual(ui.app.state.open, { kind: "table", relation: orders })
     assert.match(sqlOf(ui), /^SELECT \* FROM .*orders.*;$/)
     assert.match(ui.screen(), /shop-staging › public\.orders/)
     assert.equal(ui.app.state.focus, "profiles")
+    assert.match(ui.screen(), /◻ +1064 /)
   })
 
   test("is not opened with another profile", async () => {

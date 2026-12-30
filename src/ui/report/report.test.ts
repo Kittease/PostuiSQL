@@ -11,6 +11,8 @@ import {
   type ReportParam,
 } from "../../core/index.ts"
 import { focusPanel, notify, openObject } from "../actions.ts"
+import { countDelayMs } from "../grid/rows.ts"
+import { openTable } from "../open-table.ts"
 import { darkTheme } from "../theme.ts"
 import { rowLimit } from "./query.ts"
 import { openReport } from "./report.ts"
@@ -692,4 +694,50 @@ test("Escape dismisses an error before it closes the report", async () => {
   assert.notEqual(ui.app.state.report.opened, null)
   await press(ui, "escape")
   assert.equal(ui.app.state.report.opened, null)
+})
+
+describe("the rows that a report hides", () => {
+  const events = { schema: "audit", name: "events" }
+
+  test("are not counted while its queries run", async () => {
+    const report = reportOf([tile("select 1")])
+    const ui = await openApp({ services: numberServices(report) })
+    ui.app.run(() => openTable(ui.app, events))
+    await ui.settle()
+    const { grid } = ui.app.state
+    const connection = ui.services.connections.current
+    assert.ok(grid && connection)
+    connection.pause()
+    ui.advance(countDelayMs)
+    // The count holds the connection. It is given up for the report.
+    ui.press(":")
+    ui.terminal.type("report numbers")
+    ui.press("enter")
+    await reach(ui)
+    connection.resume()
+    await ui.settle()
+    assert.deepEqual(drawn(ui), ["1"])
+    assert.equal(grid.rowCount, null)
+    await press(ui, "escape")
+    assert.match(ui.screen(), / row 1 of ~48000000 /)
+  })
+
+  test("come after its queries when a table is opened meanwhile", async () => {
+    const report = reportOf([tile("select 1"), tile("select 2")])
+    const ui = await openWith(report)
+    const connection = ui.services.connections.current
+    connection?.pause()
+    ui.press("r")
+    await reach(ui)
+    ui.app.run(() => openTable(ui.app, events))
+    await reach(ui)
+    assert.equal(ui.app.state.report.opened, null)
+    // The transaction of the report is not one that the user has to end.
+    assert.doesNotMatch(ui.screen(), /transaction is open/)
+    connection?.resume()
+    await ui.settle()
+    assert.equal(ui.app.state.report.refreshing, 0)
+    assert.match(ui.screen(), / row 1 of ~48000000 · id bigint /)
+    assert.deepEqual(messages(ui), [])
+  })
 })

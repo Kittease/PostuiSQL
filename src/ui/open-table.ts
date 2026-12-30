@@ -1,10 +1,11 @@
-// Opening something from another panel: its statement goes into the SQL panel.
+// Opening something from another panel: its statement goes into the SQL panel. That of a table runs
+// at once, to show its rows.
 import { type RelationRef, visible } from "../core/index.ts"
 import { focusPanel, notify, openObject } from "./actions.ts"
 import { confirm } from "./components/dialog.ts"
 import { isModified } from "./editor/editor.ts"
 import type { App } from "./panel.ts"
-import { closeResults } from "./run/run.ts"
+import { closeResults, runOpened } from "./run/run.ts"
 
 /** Asks before the statement that was typed in the SQL panel is replaced by `name`. */
 export async function mayReplaceStatement(app: App, name: string): Promise<boolean> {
@@ -25,8 +26,13 @@ export async function openTable(app: App, { schema, name }: RelationRef): Promis
   if (!(await mayReplaceStatement(app, name))) {
     return
   }
+  if (state.run.running) {
+    const message = "A statement is still running. Cancel it first, or wait for it to end."
+    notify(state, message, "warning")
+    return
+  }
   closeResults(app)
   openObject(state, { kind: "table", relation: { schema, name } })
-  focusPanel(state, "sql")
-  notify(state, `Run the statement to see the rows of ${visible(`${schema}.${name}`)}.`)
+  focusPanel(state, "results")
+  runOpened(app)
 }

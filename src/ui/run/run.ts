@@ -20,9 +20,10 @@ import { busy } from "../busy.ts"
 import { explainError } from "../capability.ts"
 import { confirm, type FormValues } from "../components/dialog.ts"
 import type { App } from "../panel.ts"
-import type { AppState, Notification } from "../state.ts"
+import type { AppState, Notification, OpenObject } from "../state.ts"
 import { askParameters } from "./parameters.ts"
-import { describeRisks, summaryOf } from "./report.ts"
+import { describeRepeat, describeRisks, summaryOf } from "./report.ts"
+import { showRows } from "./rows.ts"
 import type { RunFailure, StatementResult } from "./run.state.ts"
 
 /** Runs the statements that are selected, or else the one under the cursor. */
@@ -32,19 +33,44 @@ export function runAtCursor(app: App): void {
   const { selection } = buffer
   if (selection === undefined) {
     const statement = statementAt(buffer.text, buffer.offsetAt(buffer.cursor))
-    startRun(app, statement === undefined ? [] : [statement], 0)
+    startRun(app, statement === undefined ? [] : [statement], { from: 0 })
     return
   }
   const statements = splitStatements(buffer.textIn(selection))
   const from = buffer.offsetAt(selection.start)
   leaveSelection(app.state)
-  startRun(app, statements, from)
+  startRun(app, statements, { from })
 }
 
 /** Runs every statement of the SQL panel, in order. */
 export function runBuffer(app: App): void {
   leaveSelection(app.state)
-  startRun(app, splitStatements(app.state.editor.vim.buffer.text), 0)
+  startRun(app, splitStatements(app.state.editor.vim.buffer.text), { from: 0 })
+}
+
+/** Shows the rows of the table that was just opened: its statement is in the SQL panel. */
+export function runOpened(app: App): void {
+  startRun(app, splitStatements(app.state.editor.vim.buffer.text), { from: 0, quiet: true })
+}
+
+/**
+ * Runs again the statement whose result is on the screen, whatever the SQL panel has now, with the
+ * same values for its parameters. Asks first when it did more than read.
+ */
+export function runAgain(app: App): void {
+  const { state } = app
+  const { results, failure } = state.run
+  const last = results.at(-1)
+  // Without rows, the Results tab is about what failed.
+  const failed = state.grid === null ? failure : null
+  const sql = failed?.sql ?? last?.sql
+  if (sql === undefined) {
+    notify(state, "Nothing was run yet. Run a statement first.")
+    return
+  }
+  const { shown, failed: tried } = state.parameters
+  const values = failed === null ? shown : tried
+  startRun(app, splitStatements(sql), { from: null, values, repeated: failed === null })
 }
 
 /**
@@ -65,7 +91,7 @@ export function runWithParameters(app: App): void {
       here !== null &&
       statements.some(({ start, end }) => from + start < here.end && here.start < from + end)
     if (here === null || isAmongThem) {
-      startRun(app, statements, from)
+      startRun(app, statements, { from })
       return
     }
   }
@@ -77,7 +103,7 @@ export function runWithParameters(app: App): void {
     )
     return
   }
-  startRun(app, [here], 0)
+  startRun(app, [here], { from: 0 })
 }
 
 function leaveSelection(state: AppState): void {
@@ -106,12 +132,20 @@ export function closeResults(app: App): void {
   }
 }
 
-/**
- * Starts statements, or tells why it cannot.
- *
- * @param from where the text they were split from starts in the SQL panel.
- */
-function startRun(app: App, statements: readonly Statement[], from: number): void {
+/** What is particular to a run. */
+interface RunOptions {
+  /** Where the text of the statements starts in the SQL panel, or null when it is not there. */
+  readonly from: number | null
+  /** The values of the parameters. Without them, the user is asked. */
+  readonly values?: FormValues
+  /** Whether nothing is said when it works, because the rows are what the user asked for. */
+  readonly quiet?: boolean
+  /** Whether the statements already ran, and worked. */
+  readonly repeated?: boolean
+}
+
+/** Starts statements, or tells why it cannot. */
+function startRun(app: App, statements: readonly Statement[], options: RunOptions): void {
   const { state } = app
   const { run, session } = state
   const { connection } = session
@@ -152,9 +186,12 @@ function startRun(app: App, statements: readonly Statement[], from: number): voi
   app.run(async () => {
     try {
       const { text } = state.editor.vim.buffer
-      const values = await askParameters(app, connection, text, statements, from)
-      if (values !== null && (await mayRun(app, connection, statements))) {
-        await runAll(app, connection, statements, from, values)
+      const values =
+        options.values ??
+        (await askParameters(app, connection, text, statements, options.from ?? 0))
+      const repeated = options.repeated ?? false
+      if (values !== null && (await mayRun(app, connection, statements, repeated))) {
+        await runAll(app, connection, statements, values, options)
       }
     } finally {
       run.running = false
@@ -167,15 +204,17 @@ async function mayRun(
   app: App,
   connection: Connection,
   statements: readonly Statement[],
+  repeated: boolean,
 ): Promise<boolean> {
   const risky = statements.filter(({ risks }) => risks.length > 0)
-  if (risky.length === 0 || connection.target.readOnly) {
+  const written = repeated ? statements.filter(({ writes }) => writes) : []
+  if (connection.target.readOnly || (risky.length === 0 && written.length === 0)) {
     return true
   }
   const name = app.state.profile?.name ?? connection.target.database
   return confirm(app, {
-    title: `Run on ${name}?`,
-    message: describeRisks(risky),
+    title: `Run ${repeated ? "again " : ""}on ${name}?`,
+    message: risky.length > 0 ? describeRisks(risky) : describeRepeat(written),
     yes: "Run",
     danger: true,
   })
@@ -186,14 +225,16 @@ async function runAll(
   app: App,
   connection: Connection,
   statements: readonly Statement[],
-  from: number,
   values: FormValues,
+  { from, quiet = false }: RunOptions,
 ): Promise<void> {
   const { state, services } = app
   const text = state.editor.vim.buffer.text
   // A copy: it can be the same list, with more in it.
   const warnings = [...connection.warnings]
   forgetOutcome(state)
+  // The rows on the screen must not keep the connection busy.
+  state.grid?.stopCounting()
   const { windowSize } = state.settings.grid
   const count = statements.length
   const results: StatementResult[] = []
@@ -218,7 +259,7 @@ async function runAll(
     } catch (error) {
       if (!asked.wasMade || !isCancelled(error)) {
         failure = failureOf(state, error, statement.text, bound, number, count)
-        if (error instanceof PgError && error.position !== null) {
+        if (from !== null && error instanceof PgError && error.position !== null) {
           const position = positionBeforeBinding(statement.text, error.position)
           const offset = from + statement.start + offsetOf(statement.text, position)
           goToError(state, text, offset)
@@ -232,11 +273,22 @@ async function runAll(
       break
     }
   }
-  if (results.length > 0) {
+  const last = results.at(-1)
+  if (last !== undefined) {
+    const previous = state.run.buffer === bufferOf(state.open) ? state.grid : null
+    const again =
+      state.run.results.at(-1)?.sql === last.sql &&
+      hasSameValues(last.sql, state.parameters.shown, values)
     closeResults(app)
     state.run.results = results
+    state.run.buffer = bufferOf(state.open)
+    state.parameters.shown = values
+    if (last.source !== null) {
+      showRows(app, connection, last.source, { windowSize, previous, again })
+    }
   }
   state.run.failure = failure
+  state.parameters.failed = values
   for (const warning of connection.warnings) {
     if (!warnings.includes(warning)) {
       notify(state, warning, "warning")
@@ -246,9 +298,23 @@ async function runAll(
     sayOutcome(state, failure.message, "error")
   } else if (cancelledAt > 0) {
     sayOutcome(state, cancelMessage(connection, cancelledAt, count, results.length), "info")
-  } else {
+  } else if (!quiet) {
     sayOutcome(state, summaryOf(results), "success")
   }
+}
+
+/** Whether the parameters of a statement have the same values in both. */
+function hasSameValues(sql: string, one: FormValues, other: FormValues): boolean {
+  return namedParameters(sql).every((name) => (one[name] ?? "") === (other[name] ?? ""))
+}
+
+/** Tells what is open from anything else that can be. */
+function bufferOf(open: OpenObject | null): string {
+  return open === null
+    ? ""
+    : open.kind === "table"
+      ? JSON.stringify([open.relation.schema, open.relation.name])
+      : open.title
 }
 
 /** Whether the user asked to cancel a statement. */

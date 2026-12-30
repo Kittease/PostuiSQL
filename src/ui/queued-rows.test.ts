@@ -109,9 +109,13 @@ for (const [columns, rows] of [
         kind: "table",
         relation: { schema: "audit", name: "events" },
       })
-      assert.equal(state.grid, null)
-      assert.equal(state.focus, "sql")
-      assert.match(ui.screen(), /Run the statement to see the rows/)
+      assert.equal(state.focus, "results")
+      assert.equal(state.editor.vim.buffer.text, "SELECT * FROM audit.events;")
+      assert.match(ui.screen(), /◻ id pk {2}at .*actor/)
+      assert.match(ui.screen(), /row 1 of ~48000000 · id bigint · /)
+      // Its rows are there now: Enter goes to the one of the change.
+      ui.press("g", "3", "enter")
+      assert.equal(state.grid?.row, 6)
     })
   })
 }

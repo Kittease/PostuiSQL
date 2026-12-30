@@ -356,3 +356,51 @@ describe(":params", () => {
     assert.deepEqual(sent, [])
   })
 })
+
+describe("R", () => {
+  const sql = "select id from orders where status = :status"
+  const bound = "select id from orders where status = $1"
+
+  test("runs the statement of the rows again with the same values, without asking", async () => {
+    const { ui, sent } = await openEditor(sql)
+    await press(ui, "enter")
+    fill(ui, "paid")
+    await press(ui, "enter")
+    await press(ui, "g", "6", "3", "j", "R")
+    assert.equal(openedDialog(ui.app.state), null)
+    assert.deepEqual(
+      new Set(sent.map(([text, params]) => JSON.stringify([text, params]))),
+      new Set([JSON.stringify([bound, ["paid"]])]),
+    )
+    assert.equal(ui.app.state.grid?.row, 3)
+    // Other values give other rows: the cursor starts again from the first one.
+    await press(ui, "g", "5", "enter")
+    fill(ui, "refunded")
+    await press(ui, "enter")
+    assert.equal(ui.app.state.grid?.row, 0)
+    // A run that fails with other values leaves the rows: they come from those before.
+    ui.services.shop.failOn(
+      "orders",
+      new PgError({ severity: "ERROR", code: "57014", message: "slow" }),
+    )
+    await press(ui, "enter")
+    fill(ui, "cancelled")
+    await press(ui, "enter")
+    await press(ui, "g", "6", "R")
+    assert.deepEqual(sent.at(-1), [bound, ["refunded"]])
+  })
+
+  test("tries what failed again with the same values, when there are no rows", async () => {
+    const { ui, sent } = await openEditor(sql)
+    ui.services.connections.current?.failNext(
+      new PgError({ severity: "ERROR", code: "57014", message: "slow" }),
+    )
+    await press(ui, "enter")
+    fill(ui, "paid")
+    await press(ui, "enter")
+    await press(ui, "g", "6", "R")
+    assert.equal(openedDialog(ui.app.state), null)
+    assert.deepEqual(sent.at(-1), [bound, ["paid"]])
+    assert.notEqual(ui.app.state.run.results.length, 0)
+  })
+})

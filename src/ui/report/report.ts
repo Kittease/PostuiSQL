@@ -255,8 +255,10 @@ export function refreshReport(app: App, opened: OpenedReport): void {
 function startRefresh(app: App, opened: OpenedReport, connection: Connection): void {
   opened.unschedule?.()
   opened.unschedule = null
-  const { report } = app.state
+  const { report, grid } = app.state
   const stopped = new AbortController()
+  // The rows that the report hides must not keep the connection busy.
+  grid?.stopCounting()
   report.refreshing++
   opened.stop = () => stopped.abort()
   for (const block of opened.blocks) {

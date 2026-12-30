@@ -101,7 +101,7 @@ for (const [columns, rows] of [
       }
     })
 
-    test("Enter puts the statement of the relation in the SQL panel", async () => {
+    test("Enter opens the relation: its statement, and its rows", async () => {
       const ui = await openSchema({ columns, rows })
       await press(ui, "G", "enter")
       const { state } = ui.app
@@ -111,7 +111,8 @@ for (const [columns, rows] of [
         kind: "table",
         relation: { schema: "audit", name: "events" },
       })
-      assert.equal(state.focus, "sql")
+      assert.equal(state.focus, "results")
+      assert.match(ui.screen(), / row 1 of ~48000000 /)
       const at = ui.terminal.find("t events")
       assert.ok(at)
       const { fg, bold } = ui.terminal.cell(at.x + 2, at.y)
@@ -251,9 +252,8 @@ describe("opening", () => {
     await press(ui, "enter", "enter")
     assert.equal(textOf(ui), 'SELECT * FROM "Odd.Schema"."two\n""lines""";')
     assert.ok(lines(ui).includes('  t two\\n"lines"'), lines(ui).join("\n"))
-    assert.deepEqual(messages(ui), [
-      'Run the statement to see the rows of Odd.Schema.two\\n"lines".',
-    ])
+    assert.equal(ui.app.state.focus, "results")
+    assert.equal(ui.app.state.run.results[0]?.sql, 'SELECT * FROM "Odd.Schema"."two\n""lines"""')
   })
 
   test("asks before it replaces a statement that was typed", async () => {
@@ -281,7 +281,7 @@ describe("opening", () => {
     assert.notEqual(state.grid, null)
     await press(ui, "g", "2", "j", "enter")
     assert.equal(textOf(ui), "SELECT * FROM public.products;")
-    assert.equal(state.grid, null)
+    assert.equal(state.run.results[0]?.sql, "SELECT * FROM public.products")
   })
 })
 

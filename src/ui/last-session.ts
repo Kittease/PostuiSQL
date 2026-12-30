@@ -5,6 +5,7 @@ import type { ActiveProfile, RelationRef, ScopedRef, Services } from "../core/in
 import { notify, openObject } from "./actions.ts"
 import type { LastSession } from "./last-session.state.ts"
 import type { App } from "./panel.ts"
+import { runOpened } from "./run/run.ts"
 import type { AppState } from "./state.ts"
 
 /** The file that holds the last session. */
@@ -102,7 +103,7 @@ async function save(app: App, profile: ScopedRef, table: RelationRef | null): Pr
 
 /**
  * Remembers the profile that was just connected to. When it is the one that was used last, the
- * table that was open is opened again.
+ * table that was open is opened again, with its rows. The focus stays where it is.
  */
 export function rememberProfile(app: App): void {
   const { profile } = app.state
@@ -152,6 +153,7 @@ async function reopen(app: App, table: RelationRef): Promise<void> {
     const exists = relations.some((one) => one.schema === schema && one.name === name)
     if (exists && !connection.closed && isUntouched(state)) {
       openObject(state, { kind: "table", relation: table })
+      runOpened(app)
     }
   } catch (error) {
     // Leaving the connection meanwhile is not a failure.
