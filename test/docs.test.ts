@@ -15,15 +15,15 @@ import { tokenNames } from "../src/ui/theme-settings.ts"
 import { openUiTest } from "./helpers/ui.ts"
 
 // Whether docs/keys.md is up to date is checked by the release, not here: see scripts/docs.ts.
-test("docs/config.md is up to date", () => {
-  const old = outdated(
+test("docs/config.md is up to date", async () => {
+  const old = await outdated(
     documents.filter(({ path }) => path === "docs/config.md"),
     (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8"),
   )
   assert.deepEqual(old, [], "Run: npm run docs -- docs/config.md")
 })
 
-test("a document is out of date when it would be written differently", () => {
+test("a document is out of date when it would be written differently", async () => {
   const saved = new Map([
     ["docs/a.md", "same"],
     ["docs/b.md", "old"],
@@ -32,10 +32,7 @@ test("a document is out of date when it would be written differently", () => {
     path,
     content: () => (path === "docs/a.md" ? "same" : "new"),
   }))
-  assert.deepEqual(
-    outdated(documents, (path) => saved.get(path) ?? ""),
-    ["docs/b.md"],
-  )
+  assert.deepEqual(await outdated(documents, (path) => saved.get(path) ?? ""), ["docs/b.md"])
 })
 
 /** The keys column of the row of an action, in the section of a context. */
