@@ -130,10 +130,24 @@ function endOfOperator(sql: string, start: number): number {
  * space: `a[1: n]`.
  */
 export function tokenize(sql: string): Token[] {
+  return readTokens(sql, 0, "", () => false)
+}
+
+/**
+ * Reads the tokens from the offset `from` on, where a token starts. `before` is what `wordBefore`
+ * gives there. It stops at the end of the text, or before a token for which `isKnown` is true: it
+ * receives the offset of that token, and what `wordBefore` gives there.
+ */
+export function readTokens(
+  sql: string,
+  from: number,
+  before: string,
+  isKnown: (start: number, before: string) => boolean,
+): Token[] {
   const tokens: Token[] = []
-  let start = 0
+  let start = from
   // The last token that is neither space nor comment, in lower case when it is a word.
-  let previous = ""
+  let previous = before
   // 'a' 'b' on two lines is one string to PostgreSQL: after E'a', 'b' has backslash escapes too.
   let afterEscapeString = false
   let lineBreakSince = false
@@ -154,7 +168,7 @@ export function tokenize(sql: string): Token[] {
     }
   }
 
-  while (start < sql.length) {
+  while (start < sql.length && (afterEscapeString || !isKnown(start, previous))) {
     let end = match(whitespace, sql, start)
     if (end !== -1) {
       add("whitespace", end)
@@ -239,4 +253,58 @@ export function tokenize(sql: string): Token[] {
   }
 
   return tokens
+}
+
+/**
+ * The word or symbol before the token at `index`, which is all that its reading depends on besides
+ * the text that follows: words are in lower case, and there is none at the start. Null after a
+ * string, which depends on more.
+ */
+export function wordBefore(tokens: readonly Token[], index: number): string | null {
+  for (let at = index - 1; at >= 0; at--) {
+    const token = tokens[at]
+    if (token === undefined) return ""
+    switch (token.kind) {
+      case "whitespace":
+      case "line-comment":
+      case "block-comment":
+        break
+      case "string":
+        return null
+      case "keyword":
+      case "identifier":
+        return token.text.toLowerCase()
+      default:
+        return token.text
+    }
+  }
+  return ""
+}
+
+/** The index of the first token that ends after `offset`, or how many there are. */
+export function tokenAfter(tokens: readonly Token[], offset: number): number {
+  let low = 0
+  let high = tokens.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if ((tokens[middle]?.end ?? 0) > offset) {
+      high = middle
+    } else {
+      low = middle + 1
+    }
+  }
+  return low
+}
+
+/**
+ * The index of the last space before `offset`, from `first` on, that what is after it cannot
+ * change: the tokens before it stay the same whatever is written from `offset` on. -1 without one.
+ */
+export function lastSpaceBefore(tokens: readonly Token[], offset: number, first = 0): number {
+  for (let index = tokenAfter(tokens, offset - 1); index >= first; index--) {
+    const token = tokens[index]
+    const isSpace = token?.kind === "whitespace" && token.start < offset
+    if (isSpace && wordBefore(tokens, index) !== null) return index
+  }
+  return -1
 }

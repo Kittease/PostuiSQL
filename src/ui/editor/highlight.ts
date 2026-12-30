@@ -1,6 +1,7 @@
 // Which part of each line has which colour. The tokenizer needs the whole text, because a string
 // or a comment can start many lines above: the tokens are kept until the text changes.
-import { type Token, tokenize } from "../../sql/tokenizer.ts"
+import { EditedTokens } from "../../sql/edited-tokens.ts"
+import { type Token, tokenAfter } from "../../sql/tokenizer.ts"
 import type { SyntaxColors } from "../theme.ts"
 
 /** A token of the colours of SQL text. */
@@ -37,67 +38,42 @@ function syntaxOf({ kind }: Token, next: Token | undefined): SyntaxToken | null 
 export interface SyntaxHighlighter {
   /** The coloured parts of `lines[line]`, from left to right. */
   spans: (lines: readonly string[], line: number) => readonly SyntaxSpan[]
+  /** The tokens of a text in SQL, valid until it changes. Other languages have none. */
+  tokens?: (lines: readonly string[]) => readonly Token[]
 }
 
 /** The colours of the lines of one SQL text at a time. */
 export class Highlighter implements SyntaxHighlighter {
-  #lines: readonly string[] = []
-  #tokens: readonly Token[] = []
-  /** The offset of each line in the text. */
-  #starts: readonly number[] = []
+  readonly #text = new EditedTokens()
+
+  /** The tokens of the text, valid until it changes: see `EditedTokens`. */
+  tokens(lines: readonly string[]): readonly Token[] {
+    return this.#text.read(lines)
+  }
 
   /**
    * The coloured parts of `lines[line]`, from left to right. The text is only read again when
    * `lines` is another array, as it is after each edit of a `TextBuffer`.
    */
   spans(lines: readonly string[], line: number): SyntaxSpan[] {
-    if (lines !== this.#lines) {
-      this.#read(lines)
-    }
-    const from = this.#starts[line] ?? 0
+    const tokens = this.#text.read(lines)
+    const from = this.#text.startOf(line)
     const length = lines[line]?.length ?? 0
     if (length === 0) {
       return []
     }
     const spans: SyntaxSpan[] = []
-    for (let index = this.#firstTokenAfter(from); index < this.#tokens.length; index++) {
-      const token = this.#tokens[index]
+    for (let index = tokenAfter(tokens, from); index < tokens.length; index++) {
+      const token = tokens[index]
       if (token === undefined || token.start >= from + length) {
         break
       }
-      const syntax = syntaxOf(token, this.#tokens[index + 1])
+      const syntax = syntaxOf(token, tokens[index + 1])
       if (syntax !== null) {
         const start = Math.max(0, token.start - from)
         spans.push({ start, end: Math.min(length, token.end - from), syntax })
       }
     }
     return spans
-  }
-
-  #read(lines: readonly string[]): void {
-    const starts: number[] = []
-    let offset = 0
-    for (const line of lines) {
-      starts.push(offset)
-      offset += line.length + 1
-    }
-    this.#lines = lines
-    this.#starts = starts
-    this.#tokens = tokenize(lines.join("\n"))
-  }
-
-  /** The index of the first token that ends after `offset`. */
-  #firstTokenAfter(offset: number): number {
-    let low = 0
-    let high = this.#tokens.length
-    while (low < high) {
-      const middle = (low + high) >> 1
-      if ((this.#tokens[middle]?.end ?? 0) > offset) {
-        high = middle
-      } else {
-        low = middle + 1
-      }
-    }
-    return low
   }
 }
