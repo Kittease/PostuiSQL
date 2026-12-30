@@ -48,7 +48,7 @@ exports[`the demo shows the rows of a table as the prototype does, at 160x50 1`]
 │                                ││   ◻  1028            17 →  pending    447.47  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-12 23…+00 │
 ╰────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id ─╯
   NORMAL  shop-local › public.orders
- [ ] tabs · Tab next panel · + zoom · q quit · ? help
+ / find · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`the demo shows the rows of a table as the prototype does, at 160x50 2`] = `
@@ -101,7 +101,7 @@ exports[`the demo shows the rows of a table as the prototype does, at 160x50 2`]
 │                                ││   ◻            1 →  refunded   496.84  EUR       {"qty":2,"sku":"WC-09"}  2026-12-03 09:24:00+00  2026-12-01 22:20:00+00   │
 ╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────── row 64 of 64 · created_at ─╯
   NORMAL  shop-local › public.orders
- [ ] tabs · Tab next panel · + zoom · q quit · ? help
+ / find · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`the demo shows the rows of a table as the prototype does, at 80x24 1`] = `
@@ -128,7 +128,7 @@ exports[`the demo shows the rows of a table as the prototype does, at 80x24 1`] 
 │ No queries yet         ││   ◻  1054            22 →  paid        39.63  EUR  │
 ╰────────────────────────╯╰───────────────────────────────── row 1 of 64 · id ─╯
   NORMAL  shop-local › public.orders
- [ ] tabs · Tab next panel · + zoom · q quit · ? help
+ / find · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`the demo shows the rows of a table as the prototype does, at 80x24 2`] = `
@@ -155,5 +155,5 @@ exports[`the demo shows the rows of a table as the prototype does, at 80x24 2`] 
 │ No queries yet         ││   ◻ 2026-12-03 09:24:00+00  2026-12-01 22:20:00+00 │
 ╰────────────────────────╯╰──────────────────────── row 64 of 64 · created_at ─╯
   NORMAL  shop-local › public.orders
- [ ] tabs · Tab next panel · + zoom · q quit · ? help
+ / find · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;

@@ -12,6 +12,7 @@ import {
   type PlacedColumn,
 } from "./columns.ts"
 import { LoadedRows, type RunEffect } from "./rows.ts"
+import { RowSearch } from "./search.ts"
 
 /** What the gutter shows for a row. */
 export interface RowGutter {
@@ -56,6 +57,14 @@ export interface GridView {
   readonly columns: readonly VisibleColumn[]
 }
 
+/** The place a search started from, to go back to it. */
+interface SearchOrigin {
+  readonly row: number
+  readonly column: number
+  readonly top: number
+  readonly left: number
+}
+
 /**
  * Picks the first row to show: rows scroll as little as possible to have the cursor in view, and
  * leave no empty place at the bottom while some are hidden at the top.
@@ -70,6 +79,8 @@ const emptyGutter: RowGutter = { mark: null, selected: false }
 /** A table of rows with a cell under the cursor. `drawGrid` draws it. */
 export class Grid {
   readonly columns: readonly GridColumn[]
+  /** What `/` looks for in the rows in memory. The functions below change it. */
+  readonly search: RowSearch
   private readonly rows: LoadedRows
   private readonly cell: CellRenderer
   private readonly gutter: ((index: number, row: Row) => RowGutter) | null
@@ -82,12 +93,18 @@ export class Grid {
   private toEnd = false
   private top = 0
   private left = 0
+  /** Set while the text of a search is being typed. */
+  private origin: SearchOrigin | null = null
+  /** Whether the cursor still has to go to the first match of what is typed. */
+  private seeking = false
   /** The height of the rows when they were last drawn, for the moves by a page. */
   private page = 1
 
   constructor(options: GridOptions) {
     this.columns = options.columns
-    this.rows = new LoadedRows(options.source, options.run, options.windowSize)
+    const { columns, source, run, windowSize } = options
+    this.rows = new LoadedRows(source, run, windowSize, () => this.search.resume())
+    this.search = new RowSearch(this.rows, columns, run, () => this.seek())
     this.cell = options.cell ?? cellRenderer(defaultSettings.ui.nullText)
     this.gutter = options.gutter ?? null
     this.widths = options.columns.map((column) => Math.min(headerWidth(column), maxColumnWidth))
@@ -120,6 +137,76 @@ export class Grid {
   /** The values of a row, or undefined while it is not loaded. */
   rowAt(index: number): Row | undefined {
     return this.rows.at(index)
+  }
+
+  /** How many rows are in memory: the search only looks in those. */
+  get loadedCount(): number {
+    return this.rows.loaded().reduce((sum, { rows }) => sum + rows.length, 0)
+  }
+
+  /** Whether the text of a search is being typed. */
+  get isTypingSearch(): boolean {
+    return this.origin !== null
+  }
+
+  /** Starts a search from the cursor: `typeSearch` gives it its text. */
+  startSearch(): void {
+    const { row, column, top, left } = this
+    this.origin = { row, column, top, left }
+    this.search.start("", { row, column })
+  }
+
+  /**
+   * Changes the text of the search that has started, and goes to the first match from where it
+   * started, around the end of the rows. Without a match, the cursor is where it started.
+   */
+  typeSearch(pattern: string): void {
+    const { origin } = this
+    if (origin === null) {
+      return
+    }
+    this.goToOrigin(origin)
+    this.search.start(pattern, { row: origin.row, column: origin.column })
+    this.seeking = true
+    this.seek()
+  }
+
+  /** Ends the typing and keeps the text, for `searchAgain`. Returns whether a cell matches. */
+  acceptSearch(): boolean {
+    this.search.finish()
+    this.seek()
+    this.seeking = false
+    this.origin = null
+    return this.search.pattern === "" || this.search.count > 0
+  }
+
+  /** Goes back to where the search started and forgets its text. */
+  cancelSearch(): void {
+    if (this.origin !== null) {
+      this.goToOrigin(this.origin)
+    }
+    this.clearSearch()
+  }
+
+  /** Forgets the text of the search: nothing is highlighted any more. */
+  clearSearch(): void {
+    this.origin = null
+    this.seeking = false
+    this.search.start("", { row: 0, column: 0 })
+  }
+
+  /**
+   * Goes that many matches forward, or back when it is negative, around the ends of the rows in
+   * memory. Returns whether a cell matches.
+   */
+  searchAgain(count: number): boolean {
+    const match = this.search.next({ row: this.row, column: this.column }, count)
+    if (match === null) {
+      return false
+    }
+    this.goToRow(match.row)
+    this.goToColumn(match.column)
+    return true
   }
 
   /** Moves the cursor to a row, or to the last one when there are fewer. */
@@ -208,6 +295,23 @@ export class Grid {
       }
     }
     return { rows: visibleRows, columns: visibleColumns }
+  }
+
+  private goToOrigin({ row, column, top, left }: SearchOrigin): void {
+    this.goToRow(row)
+    this.goToColumn(column)
+    this.top = top
+    this.left = left
+  }
+
+  /** Goes to the first match of what is typed, once it is known. */
+  private seek(): void {
+    const match = this.seeking ? this.search.first() : null
+    if (match !== null) {
+      this.seeking = false
+      this.goToRow(match.row)
+      this.goToColumn(match.column)
+    }
   }
 
   /** Renders the visible cells of a column, and widens it to what they need. */

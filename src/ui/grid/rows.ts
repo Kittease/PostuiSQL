@@ -12,6 +12,22 @@ interface WindowRequest {
   readonly controller: AbortController
 }
 
+/** Rows that were read together, with what the search found in them. */
+export class LoadedWindow {
+  /** The index of the first row in the result. */
+  readonly offset: number
+  readonly rows: readonly Row[]
+  /** How many of the rows were searched. */
+  tested = 0
+  /** The cells that match, in the order they are read. See `RowSearch` for the numbers. */
+  matches: number[] = []
+
+  constructor(offset: number, rows: readonly Row[]) {
+    this.offset = offset
+    this.rows = rows
+  }
+}
+
 /**
  * Reads a source by windows of a fixed size, those on the screen first. It only asks for what is
  * on the screen and a page around it, and cancels what was scrolled past.
@@ -20,12 +36,15 @@ export class LoadedRows {
   private readonly source: DataSource
   private readonly run: RunEffect
   private readonly windowSize: number
+  private readonly onReceive: () => void
   /** The windows read, by their number from 0. */
-  private readonly windows = new Map<number, readonly Row[]>()
+  private readonly windows = new Map<number, LoadedWindow>()
   private readonly requests = new Map<number, WindowRequest>()
   /** The windows that could not be read. They wait for `retry`, or each frame would ask again. */
   private readonly failed = new Set<number>()
   private lastRequest = 0
+  /** The windows on the screen and around it when it was last drawn. */
+  private near: readonly number[] = []
   private known: number | null = null
   /** A row from which there is nothing, while the exact count is not known. */
   private emptyFrom: number | null = null
@@ -33,9 +52,16 @@ export class LoadedRows {
   private countFailed = false
   private closed = false
 
-  constructor(source: DataSource, run: RunEffect, windowSize: number) {
+  /** `onReceive` is called after each window that was read. */
+  constructor(
+    source: DataSource,
+    run: RunEffect,
+    windowSize: number,
+    onReceive: () => void = () => {},
+  ) {
     this.source = source
     this.run = run
+    this.onReceive = onReceive
     this.windowSize = Math.max(1, Math.floor(windowSize))
   }
 
@@ -51,10 +77,21 @@ export class LoadedRows {
 
   /** A row by its index in the result, or undefined while it is not loaded. */
   at(index: number): Row | undefined {
-    const number = Math.floor(index / this.windowSize)
-    const rows = this.windows.get(number)
-    const position = index - number * this.windowSize
-    return rows === undefined || position >= rows.length ? undefined : rows[position]
+    const window = this.windowAt(index)
+    const position = index - (window?.offset ?? 0)
+    return window === undefined || position >= window.rows.length
+      ? undefined
+      : window.rows[position]
+  }
+
+  /** The window in memory around a row, or undefined when it is not loaded. */
+  windowAt(index: number): LoadedWindow | undefined {
+    return this.windows.get(Math.floor(index / this.windowSize))
+  }
+
+  /** The windows in memory, from the first rows to the last. There can be a gap between two. */
+  loaded(): LoadedWindow[] {
+    return [...this.windows.values()].sort((one, other) => one.offset - other.offset)
   }
 
   /**
@@ -82,7 +119,8 @@ export class LoadedRows {
         this.request(number)
       }
     }
-    this.evict(around)
+    this.near = around
+    this.evict()
     if (this.emptyFrom !== null && end > this.emptyFrom && !this.countFailed) {
       const before = this.windowBeforeEnd(this.emptyFrom)
       if (!this.windows.has(before) && !this.requests.has(before)) {
@@ -170,6 +208,8 @@ export class LoadedRows {
         if (isCurrent()) {
           this.requests.delete(number)
           this.receive(number, rows)
+          this.evict()
+          this.onReceive()
         }
       } catch (error) {
         if (isCurrent()) {
@@ -185,7 +225,7 @@ export class LoadedRows {
     const offset = number * this.windowSize
     const end = offset + rows.length
     if (rows.length > 0) {
-      this.windows.set(number, rows)
+      this.windows.set(number, new LoadedWindow(offset, rows))
     }
     if (rows.length === this.windowSize) {
       // Rows may have been added since the end was found.
@@ -217,7 +257,8 @@ export class LoadedRows {
   }
 
   /** Forgets the windows farthest from the screen when there are too many. */
-  private evict(around: readonly number[]): void {
+  private evict(): void {
+    const around = this.near
     const limit = Math.max(around.length, Math.ceil(keptRows / this.windowSize))
     const middle = ((around[0] ?? 0) + (around[around.length - 1] ?? 0)) / 2
     while (this.windows.size > limit) {

@@ -1,6 +1,7 @@
 // Draws a grid: a header that stays in place, a gutter, and the visible cells.
-import { type Color, paint, truncate, widthOf } from "tui"
-import { type Area, put } from "../draw.ts"
+import { type Color, drawMatches, findMatch, paint, type StyleInput, truncate, widthOf } from "tui"
+import { drawSearchLine } from "../components/search-line.ts"
+import { type Area, put, styleOn } from "../draw.ts"
 import type { RowMark } from "../queue/projection.ts"
 import type { Theme } from "../theme.ts"
 import { type CellLook, fitCell } from "./cells.ts"
@@ -56,13 +57,32 @@ function drawGutter(area: Area, line: number, gutter: RowGutter, bg: Color): voi
   put(area, boxColumn, line, box, { fg: gutter.selected ? theme.focus : theme.faint, bg })
 }
 
+/** Writes a text with what the search matches highlighted. Returns the column after it. */
+function putMatches(
+  area: Area,
+  column: number,
+  line: number,
+  text: string,
+  pattern: string,
+  style: StyleInput,
+  match: StyleInput,
+): number {
+  const { frame, theme, rect } = area
+  const whole = styleOn(theme, style)
+  const [x, y] = [rect.x + column, rect.y + line]
+  return drawMatches(frame, x, y, text, pattern, whole, rect, match) - rect.x
+}
+
 /**
- * Draws the grid in the whole area. The cursor is only bright with the focus. Drawing requests
+ * Draws the grid in the whole area, with the text of the search below it while it is typed. The cursor is only bright with the focus. Drawing requests
  * the rows that are missing: they appear once the source answers.
  */
 export function drawGrid(area: Area, grid: Grid, focused: boolean): void {
   const { frame, theme, rect } = area
-  const view = grid.show(theme, rect.columns - gutterColumns, rect.rows - 1)
+  const { search, isTypingSearch } = grid
+  const { pattern } = search
+  const rows = rect.rows - 1 - (isTypingSearch ? 1 : 0)
+  const view = grid.show(theme, rect.columns - gutterColumns, rows)
 
   put(area, boxColumn, 0, "◻", { fg: theme.muted })
   for (const { place, column } of view.columns) {
@@ -91,12 +111,25 @@ export function drawGrid(area: Area, grid: Grid, focused: boolean): void {
         paint(frame, { x: rect.x + x, y: rect.y + line, columns: width, rows: 1 }, { bg: under })
       }
       const bright = onCell && focused
-      const end = put(area, start, line, text, {
-        fg: bright ? theme.onCursor : color,
-        bg: under,
-        italic,
-      })
-      put(area, end, line, tail, { fg: bright ? theme.onCursor : theme.muted, bg: under })
+      const fg = bright ? theme.onCursor : color
+      const style = { fg, bg: under, italic }
+      const tailStyle = { fg: bright ? theme.onCursor : theme.muted, bg: under }
+      if (pattern === "" || !search.includes(index, place.index)) {
+        const end = put(area, start, line, text, style)
+        put(area, end, line, tail, tailStyle)
+        continue
+      }
+      // Underlined on the colour of the cursor, which could not be seen under another one.
+      const match = onCell
+        ? styleOn(theme, { fg, bg: under, italic, bold: true, underline: true })
+        : { fg: theme.onAccent, bg: theme.match }
+      const inTail = findMatch(tail, pattern) >= 0
+      const end =
+        inTail || findMatch(text, pattern) >= 0
+          ? putMatches(area, start, line, text, pattern, style, match)
+          : // The match is not in what the cell shows, such as the end of a long value.
+            put(area, start, line, text, match)
+      putMatches(area, end, line, tail, pattern, tailStyle, match)
     }
   }
   if (grid.rowCount === 0) {
@@ -104,15 +137,45 @@ export function drawGrid(area: Area, grid: Grid, focused: boolean): void {
       fg: theme.muted,
     })
   }
+  if (isTypingSearch) {
+    const { x, y, columns } = rect
+    const last = { x, y: y + rect.rows - 1, columns, rows: 1 }
+    const missed = search.isDone && pattern !== "" && search.count === 0
+    drawSearchLine({ frame, theme, rect: last }, pattern, missed)
+  }
 }
 
-/** Where the cursor is, for the border of the panel: `row 12 of 340 · status`. */
+/** What the search found, and in how many rows when some are not in memory. */
+function searchPosition(grid: Grid): string {
+  const { search, row, column, rowCount, loadedCount } = grid
+  if (search.pattern === "") {
+    return ""
+  }
+  const { count } = search
+  const position = search.positionOf({ row, column })
+  const found = !search.isDone
+    ? "searching…"
+    : count === 0
+      ? "no match"
+      : position !== null
+        ? `match ${position} of ${count}`
+        : count === 1
+          ? "1 match"
+          : `${count} matches`
+  return loadedCount === rowCount ? found : `${found} in ${loadedCount} loaded rows`
+}
+
+/**
+ * Where the cursor is, for the border of the panel: `row 12 of 340 · status`. A search comes
+ * first, because the end is cut when there is no room:
+ * `match 3 of 17 in 400 loaded rows · row 12 · status`.
+ */
 export function gridPosition(grid: Grid): string {
   const { rowCount } = grid
   const row = rowCount === 0 ? 0 : grid.row + 1
   const position = rowCount === null ? `row ${row}` : `row ${row} of ${rowCount}`
   const counting = grid.isCounting ? ["counting the rows…"] : []
-  return [position, ...counting, grid.columns[grid.column]?.name ?? ""]
+  return [searchPosition(grid), position, ...counting, grid.columns[grid.column]?.name ?? ""]
     .filter((part) => part !== "")
     .join(" · ")
 }
