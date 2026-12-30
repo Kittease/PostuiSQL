@@ -12,6 +12,8 @@ export interface SessionState {
   keychainReported: boolean
   /** Whether the interface is closed: a connection that opens later is not kept. */
   ended: boolean
+  /** Called each time the connection is replaced or closed. Add to them with `followConnection`. */
+  readonly followers: (() => void)[]
 }
 
 /** The session before anything is connected. */
@@ -22,5 +24,6 @@ export function createSessionState(): SessionState {
     declined: new Set<string>(),
     keychainReported: false,
     ended: false,
+    followers: [],
   }
 }

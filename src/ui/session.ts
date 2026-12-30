@@ -77,6 +77,21 @@ export function showConnection(app: App, profile: Profile, connection: Connectio
   leaveConnection(app)
   app.state.profile = profile
   app.state.session.connection = connection
+  tellFollowers(app.state)
+}
+
+/**
+ * Calls `follower` each time `state.session.connection` changes, once it has: what a panel shows of
+ * a database goes with its connection. It is not called when the interface closes.
+ */
+export function followConnection({ session }: AppState, follower: () => void): void {
+  session.followers.push(follower)
+}
+
+function tellFollowers({ session }: AppState): void {
+  for (const follower of session.followers) {
+    follower()
+  }
 }
 
 /**
@@ -140,6 +155,7 @@ function leaveConnection(app: App): void {
   state.session.connection = null
   if (connection !== null) {
     app.run(() => connection.close())
+    tellFollowers(state)
   }
 }
 
@@ -259,7 +275,7 @@ function failureMessage(error: unknown): string {
 }
 
 /** The message of an error, which may come from a server, as a sentence on one line. */
-function sentence(error: unknown): string {
+export function sentence(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
   const line = visible(message.replace(/\s*\n\s*/g, " ").trim())
   return /[.!?]$/.test(line) ? line : `${line}.`
