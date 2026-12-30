@@ -7,3 +7,6 @@ export const binaryPath = join("dist", `postuisql${suffix}`)
 
 /** Where the smoke test builds its minimal tui program, relative to the root of the repository. */
 export const tuiBinaryPath = join("dist", `smoke-tui${suffix}`)
+
+/** Where the native check builds its generated program, relative to the root of the repository. */
+export const nativeCheckBinaryPath = join("dist", `native-check${suffix}`)

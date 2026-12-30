@@ -226,6 +226,7 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - No dynamic `import()` or `require` with computed names, no `eval`, no `new Function`.
 - Avoid `Intl` features that need ICU data beside the executable.
 - Two TypeScript configs. `tsconfig.json` is the one scriptc reads, and scriptc applies it to the sources of our dependencies too, so it holds only options that `tui` satisfies. `tsconfig.check.json` extends it with stricter options for our own code (`noUncheckedIndexedAccess`) and is the one `npm run typecheck` uses.
+- scriptc skips code that the entry does not use, so a passing build says nothing about a module that is not wired in yet. `npm run check:native` compiles every module under `src/`, used or not. `CLAUDE.md` lists what makes it fail.
 - The smoke test runs the built binary, not the TypeScript. It also builds and runs a minimal `tui` program (`test/fixtures/tui.ts`), so a change that stops `tui` from compiling is noticed.
 
 ## Testing
@@ -234,4 +235,4 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - UI tests drive the real app headlessly on fakes (`createTestApp`): press keys, read the screen, assert.
 - Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere.
 - End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
-- CI runs lint, typecheck, unit tests and a native build with a smoke run on Linux, macOS and Windows, plus integration tests on Linux.
+- CI runs lint, typecheck, unit tests, the native check and a native build with a smoke run on Linux, macOS and Windows, plus integration tests on Linux.

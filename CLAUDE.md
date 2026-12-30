@@ -48,16 +48,33 @@ If the orchestrator sends you review feedback, address it with new commits on th
 ## Definition of done
 
 - Every acceptance criterion of the ticket is met and demonstrated.
-- `npm run verify` passes: lint and format (Biome), typecheck, unit and UI tests, native build with Node islands forbidden, smoke run of the binary.
+- `npm run verify` passes: lint and format (Biome), typecheck, unit and UI tests, native check of every module, native build with Node islands forbidden, smoke run of the binary.
 - Each behaviour has a test: unit tests for pure code, headless UI tests for anything interactive, integration tests against the seed database for anything that sends SQL.
 - UI changes are checked at 80x24 and at 160x50.
 - Public functions and types have a short doc comment. Documentation generated from registries is regenerated.
 - No new runtime dependency unless the native build passes with it, and the reason is written on the ticket.
 
+## Native check
+
+`npm run check:native`, part of `npm run verify`, compiles every module under `src/` with Node islands forbidden, including modules nothing imports yet and functions nothing calls yet. You do not need a throwaway entry point to prove that your module compiles.
+
+| scriptc reports | In `src/` | In a dependency |
+| --- | --- | --- |
+| Code it cannot compile | fails | fails if one of our modules reaches it |
+| A statement that compiles but throws when it runs | fails | fails |
+| A warning that the code can behave differently from Node | fails | shown |
+| A performance hint (`SC61xx`) | shown | shown |
+
+- Any other kind of warning in `src/` fails too. Fix the code: a `// scriptc-allow` comment does not silence the check.
+- Fix a performance hint when the code runs often, for example by replacing `any` with a type.
+- The check loads each module except `src/main.ts` in Node to list its exports, so a module must not start work when it is imported.
+- `eval` compiles and then throws when it runs. The linter refuses it, not this check.
+
 ## Code rules
 
 - TypeScript must be erasable (no enums, parameter properties, namespaces); Node 24 runs the files directly.
 - Stricter compiler options go in `tsconfig.check.json`, used by `npm run typecheck`. `tsconfig.json` is read by scriptc, which applies it to `tui`'s sources too: an option they do not satisfy breaks the native build.
+- Prefer checked reads (`??`, `?.`, `=== undefined`) of an array index to `!` or `as`. Out of range, Node gives `undefined`, but the native binary throws `RangeError`. The linter refuses `!`; nothing catches `as`.
 - Follow the dependency direction in `docs/spec.md`. UI and CLI code reach the outside world only through `Services` from `src/core`, so they can be tested on fakes.
 - A feature registers itself (panel, action, command) from its own file. Avoid editing shared files beyond one registration line: it is what lets several agents work in parallel.
 - Key bindings are registered actions with an id and a description. Never read raw keys in a panel.

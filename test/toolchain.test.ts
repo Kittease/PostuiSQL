@@ -1,11 +1,12 @@
 // Proves that the checks refuse what they are there to refuse.
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { execFile } from "node:child_process"
 import {
   copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -14,6 +15,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { after, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { isRefused } from "../scripts/native-findings.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const biome = fileURLToPath(import.meta.resolve("@biomejs/biome/bin/biome"))
@@ -30,9 +32,23 @@ function fixture(files: Record<string, string>): string {
   return directory
 }
 
-function node(cwd: string, args: string[]) {
-  const { status, stdout, stderr } = spawnSync(process.execPath, args, { cwd, encoding: "utf8" })
-  return { status, output: stdout + stderr }
+/** Runs Node without blocking, so that concurrent tests do run at the same time. */
+function node(cwd: string, args: string[]): Promise<{ status: number | null; output: string }> {
+  return new Promise((done) => {
+    const child = execFile(process.execPath, args, { cwd }, (_error, stdout, stderr) => {
+      done({ status: child.exitCode, output: stdout + stderr })
+    })
+  })
+}
+
+/** Writes a copy of the project that holds only the given source files. */
+function project(files: Record<string, string>): string {
+  const directory = fixture(files)
+  for (const name of ["package.json", "tsconfig.json", "tsconfig.check.json"]) {
+    copyFileSync(join(root, name), join(directory, name))
+  }
+  symlinkSync(join(root, "node_modules"), join(directory, "node_modules"), "junction")
+  return directory
 }
 
 after(() => {
@@ -44,12 +60,7 @@ after(() => {
 describe("typecheck", { concurrency: true }, () => {
   /** Runs the typecheck script of package.json on a copy of the project holding one source file. */
   function typecheck(source: string) {
-    const directory = fixture({ "src/a.ts": source })
-    for (const name of ["package.json", "tsconfig.json", "tsconfig.check.json"]) {
-      copyFileSync(join(root, name), join(directory, name))
-    }
-    symlinkSync(join(root, "node_modules"), join(directory, "node_modules"), "junction")
-    return node(directory, ["--run", "typecheck"])
+    return node(project({ "src/a.ts": source }), ["--run", "typecheck"])
   }
 
   const refused = {
@@ -58,57 +69,65 @@ describe("typecheck", { concurrency: true }, () => {
     namespaces: "export namespace N { export const a = 1 }\n",
   }
   for (const [name, source] of Object.entries(refused)) {
-    test(`refuses ${name}`, () => {
-      const { status, output } = typecheck(source)
+    test(`refuses ${name}`, async () => {
+      const { status, output } = await typecheck(source)
       assert.notEqual(status, 0)
       assert.match(output, /TS1294/)
     })
   }
 
-  test("refuses an unchecked indexed access", () => {
-    const { status, output } = typecheck(
+  test("refuses an unchecked indexed access", async () => {
+    const { status, output } = await typecheck(
       "export function first(names: string[]): string {\n  return names[0]\n}\n",
     )
     assert.notEqual(status, 0)
     assert.match(output, /src\/a\.ts.*TS2322/)
   })
 
-  test("accepts a checked indexed access", () => {
-    const { status, output } = typecheck(
+  test("accepts a checked indexed access", async () => {
+    const { status, output } = await typecheck(
       'export function first(names: string[]): string {\n  return names[0] ?? ""\n}\n',
     )
     assert.equal(status, 0, output)
   })
 
-  test("accepts erasable syntax", () => {
-    const { status, output } = typecheck(
+  test("accepts erasable syntax", async () => {
+    const { status, output } = await typecheck(
       'export type Color = "red"\nexport const a: Color = "red"\n',
     )
     assert.equal(status, 0, output)
   })
 })
 
-describe("lint", () => {
+describe("lint", { concurrency: true }, () => {
   function lint(source: string) {
     const directory = fixture({ "a.ts": source })
     copyFileSync(join(root, "biome.json"), join(directory, "biome.json"))
     return node(directory, [biome, "check", "--error-on-warnings", "."])
   }
 
-  test("refuses a formatting violation", () => {
-    const { status, output } = lint("export const a   =  'b';\n")
+  test("refuses a formatting violation", async () => {
+    const { status, output } = await lint("export const a   =  'b';\n")
     assert.notEqual(status, 0)
     assert.match(output, /format/)
   })
 
-  test("accepts formatted code", () => {
-    const { status, output } = lint('export const a = "b"\n')
+  test("refuses a non-null assertion on an index", async () => {
+    const { status, output } = await lint(
+      "export function first(names: string[]): string {\n  return names[0]!\n}\n",
+    )
+    assert.notEqual(status, 0)
+    assert.match(output, /noNonNullAssertion/)
+  })
+
+  test("accepts formatted code", async () => {
+    const { status, output } = await lint('export const a = "b"\n')
     assert.equal(status, 0, output)
   })
 })
 
 describe("build", () => {
-  test("refuses a package that needs a Node island and removes the old executable", () => {
+  test("refuses a package that needs a Node island and removes the old executable", async () => {
     // Changing accessors at run time is one of the reasons `pg` cannot compile to native code.
     const directory = fixture({
       "package.json": '{ "type": "module" }',
@@ -121,7 +140,7 @@ describe("build", () => {
         "module.exports = {}\nmodule.exports.__defineGetter__('value', function () { return 1 })\n",
       "out/app": "an older executable",
     })
-    const { status, output } = node(directory, [
+    const { status, output } = await node(directory, [
       join(root, "scripts/build.ts"),
       "app.ts",
       join("out", "app"),
@@ -130,4 +149,90 @@ describe("build", () => {
     assert.match(output, /SC8002/)
     assert.equal(existsSync(join(directory, "out/app")), false)
   })
+})
+
+describe("native check", { concurrency: true }, () => {
+  const main = 'console.log("started")\n'
+
+  function check(files: Record<string, string>) {
+    const directory = project({ "src/main.ts": main, ...files })
+    return node(directory, [join(root, "scripts/check-native.ts")])
+  }
+
+  test("is part of npm run verify", () => {
+    const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
+    assert.match(scripts.verify, /npm run check:native/)
+    assert.equal(scripts["check:native"], "node scripts/check-native.ts")
+  })
+
+  test("refuses what scriptc cannot compile in modules that nothing imports", async () => {
+    const plural = 'new Intl.PluralRules("ar").select(1)'
+    const { status, output } = await check({
+      "src/function.ts": `export function a(): string {\n  return ${plural}\n}\n`,
+      "src/arrow.ts": `export const a = (): string =>\n  ${plural}\n`,
+      "src/generic.ts": `export function a<T>(b: T): string {\n  return ${plural} + String(b)\n}\n`,
+      "src/method.ts": `export class A {\n  b(): string {\n    return ${plural}\n  }\n}\n`,
+    })
+    assert.notEqual(status, 0)
+    for (const place of ["function.ts:2", "arrow.ts:2", "generic.ts:2", "method.ts:3"]) {
+      assert.match(output, new RegExp(`${place}:\\d+ - refused SC2020`))
+    }
+    assert.match(output, /Native check failed: 4 to fix/)
+  })
+
+  test("refuses a statement that would throw at run time", async () => {
+    const { status, output } = await check({
+      "src/a.ts":
+        "export function a(): unknown {\n  const all: any = Intl\n  return new all.PluralRules('ar')\n}\n",
+    })
+    assert.notEqual(status, 0)
+    assert.match(output, /a\.ts:\d+:\d+ - refused SC\d+: .*throws when this line runs/)
+  })
+
+  test("reports a performance hint without failing", async () => {
+    const { status, output } = await check({
+      "src/a.ts":
+        "export function a(o: any): unknown {\n  let sum = 0\n  for (const b of o) sum += b.c\n  return sum\n}\n",
+    })
+    assert.equal(status, 0, output)
+    assert.match(output, /a\.ts:\d+:\d+ - note SC61\d\d/)
+  })
+
+  test("accepts a module that compiles, and ignores tests", async () => {
+    const { status, output } = await check({
+      "src/a.ts": "export const a = 1\n",
+      "src/a.test.ts": "throw new Error('loaded')\n",
+    })
+    assert.equal(status, 0, output)
+    assert.match(output, /Native check passed: 2 modules/)
+    assert.doesNotMatch(output, /started/)
+  })
+
+  const ours = "/project/src/a.ts"
+  const dependency = "/project/node_modules/tui/a.ts"
+  const rule: [
+    refused: boolean,
+    severity: string,
+    category: string,
+    scope: string,
+    file: string,
+  ][] = [
+    [true, "error", "unsupported", "reached", ours],
+    [true, "error", "unsupported", "unreached", ours],
+    [true, "error", "unsupported", "deferred", ours],
+    [true, "warning", "divergence", "reached", ours],
+    [true, "warning", "a category added later", "reached", ours],
+    [false, "warning", "performance", "reached", ours],
+    [true, "error", "unsupported", "reached", dependency],
+    [true, "error", "unsupported", "deferred", dependency],
+    [false, "error", "unsupported", "unreached", dependency],
+    [false, "warning", "divergence", "reached", dependency],
+  ]
+  for (const [refused, severity, category, scope, file] of rule) {
+    const place = file === ours ? "our code" : "a dependency"
+    test(`${refused ? "refuses" : "allows"} in ${place}: ${severity}, ${category}, ${scope}`, () => {
+      const finding = { code: "SC1", line: 1, column: 1, message: "" }
+      assert.equal(isRefused({ ...finding, severity, category, scope, file }), refused)
+    })
+  }
 })
