@@ -28,6 +28,8 @@ function Install-PostuiSQL {
   # The second variable is that of the system when PowerShell itself is a 32-bit program.
   $machine = $env:PROCESSOR_ARCHITEW6432
   if (-not $machine) { $machine = $env:PROCESSOR_ARCHITECTURE }
+  # A program can start PowerShell without either. The registry of the system has the value too.
+  if (-not $machine) { $machine = [Environment]::GetEnvironmentVariable('PROCESSOR_ARCHITECTURE', 'Machine') }
   if ($machine -ne 'AMD64') {
     throw "PostuiSQL was not installed. There is no Windows binary for the '$machine' architecture, only for x64 (AMD64). On macOS and Linux, run install.sh instead."
   }

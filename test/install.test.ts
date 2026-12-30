@@ -332,7 +332,8 @@ describe("install.ps1", { skip }, () => {
           TMP: temporary,
           TMPDIR: temporary,
           PROCESSOR_ARCHITECTURE: "AMD64",
-          PROCESSOR_ARCHITEW6432: "",
+          // Not empty: Windows would give its value to PROCESSOR_ARCHITECTURE.
+          PROCESSOR_ARCHITEW6432: undefined,
           LOCALAPPDATA: home,
           POSTUISQL_RELEASES_URL: url,
           ...more,
@@ -393,6 +394,12 @@ describe("install.ps1", { skip }, () => {
       test("names an architecture without a binary", async () => {
         const arm = { PROCESSOR_ARCHITECTURE: "ARM64" }
         await refuses(/no Windows binary for the 'ARM64' architecture, only for x64/, arm)
+      })
+
+      const unnamed = { skip: !windows && "Only Windows has a registry" }
+      test("finds the architecture when the environment does not name it", unnamed, async () => {
+        const { output } = await install({ PROCESSOR_ARCHITECTURE: undefined })
+        assert.match(output, /^Downloading PostuiSQL 1\.2\.3 for windows-x64\n/)
       })
 
       test("says what to do when the release cannot be found", async () => {
