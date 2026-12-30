@@ -76,6 +76,7 @@ function createContext(input: Input, options: GlobalOptions, cli: CliOptions): C
     services: openServices(options.projectDir, cli),
     format: options.format,
     interactive: isInteractive(io),
+    readStdin: io.readStdin,
     rows: (columns) =>
       printRows(columns, {
         format: options.format,

@@ -1,3 +1,5 @@
+import { readStdinText } from "../config/text-files.ts"
+
 /** Where a command writes text. */
 export type TextOutput = {
   /** Writes text and resolves when the stream has taken it, so a slow reader slows the command. */
@@ -14,6 +16,8 @@ export type CliIo = {
   stderr: TextOutput
   /** Whether stdin is a terminal. */
   stdinTerminal: boolean
+  /** Reads stdin to its end, as text. */
+  readStdin: () => Promise<string>
   env: Record<string, string | undefined>
 }
 
@@ -56,6 +60,7 @@ export function processIo(): CliIo {
       // A notice nobody can read must not stop the command.
     }),
     stdinTerminal: process.stdin.isTTY === true,
+    readStdin: async () => readStdinText(),
     env: process.env,
   }
 }

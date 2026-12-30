@@ -9,6 +9,8 @@ export type TestProcess = {
   terminal?: number
   /** Whether stdin is a terminal (default: `false`). */
   stdinTerminal?: boolean
+  /** What is sent to stdin. */
+  stdin?: string
   env?: Record<string, string | undefined>
   /** The services of the command. By default, new fakes with the sample data. */
   services?: FakeServices
@@ -35,6 +37,8 @@ export async function runInMemory(argv: readonly string[], options: TestProcess)
         secrets: services.secrets,
         connections: services.connections,
         catalog: services.catalog,
+        clock: services.clock,
+        files: { readText: (path) => services.files.readText(path) },
       }
     },
     commands: options.commands,
@@ -56,6 +60,7 @@ export async function runInMemory(argv: readonly string[], options: TestProcess)
         columns: options.terminal,
       },
       stdinTerminal: options.stdinTerminal ?? false,
+      readStdin: async () => options.stdin ?? "",
       env: options.env ?? {},
     },
     openUi: async (request) => {

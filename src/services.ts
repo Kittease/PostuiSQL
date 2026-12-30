@@ -4,7 +4,8 @@ import { createExternalEditor } from "./config/external-editor.ts"
 import { configLocations, systemEnvironment } from "./config/paths.ts"
 import { createSecretStore } from "./config/secrets.ts"
 import { createConfigService } from "./config/service.ts"
-import type { ConnectionTarget, Services } from "./core/index.ts"
+import { createTextFiles } from "./config/text-files.ts"
+import { type ConnectionTarget, type Services, systemClock, type TextFiles } from "./core/index.ts"
 import { createCatalogService } from "./db/catalog.ts"
 import { readPgpass } from "./pg/pgpass.ts"
 import { createConnectionService } from "./pg/service.ts"
@@ -12,8 +13,8 @@ import { createConnectionService } from "./pg/service.ts"
 /** The services that work on a real server and on the files of the user, so far. */
 export type RealServices = Pick<
   Services,
-  "config" | "secrets" | "connections" | "catalog" | "externalEditor"
->
+  "config" | "secrets" | "connections" | "catalog" | "externalEditor" | "clock"
+> & { readonly files: TextFiles }
 
 /** Settings of `createServices`. */
 export interface ServicesOptions {
@@ -46,5 +47,7 @@ export function createServices({ projectDir, warn }: ServicesOptions): RealServi
     connections: createConnectionService(),
     catalog: createCatalogService(),
     externalEditor: createExternalEditor({ platform: process.platform, env: process.env }),
+    clock: systemClock,
+    files: createTextFiles(),
   }
 }

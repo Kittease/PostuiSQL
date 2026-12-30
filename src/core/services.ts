@@ -208,6 +208,9 @@ export interface FileService {
   remove(path: string): Promise<void>
 }
 
+/** The part of `FileService` that only reads files chosen by the user. */
+export type TextFiles = Pick<FileService, "readText">
+
 /**
  * The only way for the UI and the CLI to reach the server, the disk and the system. Pure
  * functions, such as the SQL tokenizer, are imported directly.

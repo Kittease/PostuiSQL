@@ -1,8 +1,10 @@
 import type {
   CatalogService,
+  Clock,
   ConfigService,
   ConnectionService,
   SecretService,
+  TextFiles,
 } from "../core/index.ts"
 import type { Column } from "../io/rows.ts"
 import type { CommandDefinition } from "./definition.ts"
@@ -15,6 +17,8 @@ export interface CliServices {
   readonly secrets: SecretService
   readonly connections: ConnectionService
   readonly catalog: CatalogService
+  readonly clock: Clock
+  readonly files: TextFiles
 }
 
 /** What a command receives to do its work. */
@@ -32,6 +36,8 @@ export type CommandContext = {
    * wait for an answer: throw a `CliError` that says how to give it on the command line.
    */
   interactive: boolean
+  /** Reads stdin to its end. Only for a command line that asks for it. */
+  readStdin: () => Promise<string>
   /** Starts the rows of the result on stdout, in the format the user asked for. */
   rows: (columns: readonly Column[]) => RowPrinter
   /** Writes text that is the result itself, such as a document, on stdout. */
