@@ -91,8 +91,12 @@ export function parkedContent(state: AppState, id: number): BufferContent | null
   return state.buffers.list.find((buffer) => buffer.id === id)?.content ?? null
 }
 
-/** Changes what a buffer is about, on the screen or not. Its text and its rows stay. */
+/**
+ * Changes what a buffer is about, on the screen or not. Its text and its rows stay. The jumps forget
+ * the earlier rows of a table that it had: going back would put their statement in place of the text.
+ */
 export function setOpen(state: AppState, id: number, open: OpenObject): void {
+  forgetRowsOfJumps(state, id)
   const content = parkedContent(state, id)
   if (content !== null) {
     content.open = open
@@ -414,10 +418,14 @@ export function leaveTables(state: AppState): void {
     state.open = null
   }
   // The rows that jumps remember were in that database.
-  const { buffers } = state
+  forgetRowsOfJumps(state, null)
+}
+
+/** Makes the jumps to a buffer, or to all of them without an id, show it as it is. */
+function forgetRowsOfJumps({ buffers }: AppState, id: number | null): void {
   const withoutRows = (jumps: readonly Jump[]) =>
     jumpsWithout(
-      jumps.map(({ buffer }) => jumpTo(buffer)),
+      jumps.map((jump) => (id === null || jump.buffer === id ? jumpTo(jump.buffer) : jump)),
       0,
       buffers.active,
     )

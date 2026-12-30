@@ -343,6 +343,24 @@ describe(":saveas", () => {
     assert.ok(saved(ui).includes("repo/tries/one: select 1;"))
   })
 
+  test("the earlier rows of a table do not come back in its place", async () => {
+    const ui = await openPanel()
+    ui.app.run(() => openSample(ui.app))
+    await ui.settle()
+    ui.update((state) => {
+      const { buffers, editor } = state
+      // As after following a foreign key to other rows of the same table.
+      const rows = { text: "select 1;", values: {}, row: 0, column: 0 }
+      buffers.back = [{ buffer: buffers.active, rows }]
+      editor.vim.replaceText("select 2;")
+    })
+    await command(ui, "saveas kept")
+    await press(ui, "enter")
+    await press(ui, "ctrl+o")
+    assert.equal(textOf(ui), "select 2;")
+    assert.match(messages(ui).at(-1) ?? "", /There is no earlier buffer/)
+  })
+
   test("refuses the name of a snippet that is open", async () => {
     const ui = await openPanel()
     await goTo(ui, "revenue")
