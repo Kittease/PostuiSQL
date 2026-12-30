@@ -1,4 +1,9 @@
 import { join } from "node:path"
 
+const suffix = process.platform === "win32" ? ".exe" : ""
+
 /** Where the native executable is built, relative to the root of the repository. */
-export const binaryPath = join("dist", process.platform === "win32" ? "postuisql.exe" : "postuisql")
+export const binaryPath = join("dist", `postuisql${suffix}`)
+
+/** Where the smoke test builds its minimal tui program, relative to the root of the repository. */
+export const tuiBinaryPath = join("dist", `smoke-tui${suffix}`)
