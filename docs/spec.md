@@ -98,7 +98,13 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 - `Ctrl+c` cancels the statement and those that wait after it. In an open transaction, a query that is read in windows is only given up: the server ends it before it takes another statement.
 - While a report is open, `:run` is refused: the statement it would run is hidden.
 - `R` in the Results panel runs the statement of these rows again, whatever the SQL panel has now. Its parameters keep their values, without a form. The cursor, the widths and the hidden columns stay. It asks first when the statement writes, since it would do so a second time.
-- Opening a table runs its statement and puts the focus on the rows. It asks before it replaces a statement that was typed.
+- Opening a table runs its statement and puts the focus on the rows. It asks before it replaces a statement that was typed. Filters and sorts added from the grid or with `:where` do not count as typed.
+- `s`, `f`, `X` and `:where` change the statement of the rows in the SQL panel, as one undo step, and run it. The cursor stays on its column, and parameters keep their values. Undo only changes the text: `Enter` runs it.
+  - `s` sorts by the column under the cursor: ascending, descending, then no longer. The columns that already sort the rows stay more important. A type without an order, such as `json`, is refused.
+  - `f` adds `column = value`, or `IS NULL`. A type without a usable `=`, such as `json` or `point`, is compared as text.
+  - `X` gives back the statement there was before these keys and `:where` changed it. Pressed again, or when they did not change it, it removes the conditions and the sort that the user typed, where they can be edited in place.
+  - They are refused when the SQL panel no longer has the statement of the rows. `:where` then filters the statement under the cursor.
+- The first line of the Results tab shows the conditions and the sort of the statement that gave the rows, whoever wrote them: `status = 'paid'`, `total ▼`. It is left out when the panel is too short. The header marks the sorted columns too.
 - While a statement runs, the connection cannot be closed or replaced. Leaving the connection or PostuiSQL with an open transaction asks first, since that rolls it back.
 
 `:history` lists what was run on the profile, each statement once, the newest first, and filters it as you type. `Enter` puts the statement in the SQL panel, as a scratch text, and does not run it.
@@ -385,6 +391,7 @@ Contracts that every module relies on (`src/core/index.ts`):
   - The estimated count is the one of the planner, and comes with the first window. The exact count is a `count(*)`, and keeps the connection until it ends or is cancelled.
 - A connection that cannot be opened or is gone is a `ConnectionError`, whose `problem` tells why: `password-missing` means that the user has to be asked. What the server refuses is a `PgError`, a wrong password included (`28P01`). COPY to or from the client is a `RefusedError`, and the connection stays usable.
 - `state.run` (`src/ui/run/run.state.ts`) holds what the last run gave: for each statement its text, fields, command tag, time and notices, and the `DataSource` of the last one. `closeResults` of `src/ui/run/run.ts` is the only way to drop it with the grid.
+- `src/ui/filter/filter.ts` changes the filters and the sort of the rows. `state.filter.originals` has the statement there was before, for each one it wrote, and `state.filter.chips` what is written above the rows.
 - `showRows` in `src/ui/run/rows.ts` makes the grid of a result. The rows are drawn before the catalog is read: the keys of the columns, the key that the selection knows the rows by and `state.sources` come after, and never when the grid was closed meanwhile.
 - The history (`src/ui/history/`) is written by `recordStatement` through `Services.files`, for its owner only. The name of a file has a hash of the scope, the repository and the name of the profile, so two repositories never share one. A failure to write is told once and never stops a run.
   - `StatementResult.id` tells two runs apart. What keeps something about a result compares it, never the objects.
