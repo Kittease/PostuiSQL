@@ -35,6 +35,8 @@ npm run format      # fix the format
 
 `npm run verify` runs the linter, the type checker, the tests, the native check, the build, and a short run of the executable. While you work, one step is often enough: `npm test`, or `node --test src/sql/format.test.ts` for one file.
 
+To run the checks of several checkouts at the same time on one machine, set `POSTUISQL_JOBS` and `POSTUISQL_SLOTS`, explained in `scripts/limits.ts`: they limit how many tests and compiles run at once.
+
 ## Documentation
 
 | File | Where it comes from |

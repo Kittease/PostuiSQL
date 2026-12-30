@@ -333,7 +333,7 @@ src/
   ui/            app shell, keymap, theme, components, editor, grid, queue, charts, panels
   cli/           argument parsing and commands
 npm/             command and README of the npm package
-scripts/         build, smoke test and packaging of the native executable
+scripts/         build, smoke test and packaging of the native executable, limits of a shared machine
 seed/            SQL for the development database
 test/            helpers and end-to-end scenarios
 ```

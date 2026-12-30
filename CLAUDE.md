@@ -56,6 +56,12 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - The documents written by hand (`README.md`, `docs/files.md`, `docs/faq.md`, `docs/CONTRIBUTING.md`) stay true: `test/user-docs.test.ts` checks their keys, commands, example files and links. The note at the top of the README says what the interface cannot do yet: the release corrects it, not each ticket.
 - No new runtime dependency unless the native build passes with it, and the reason is written on the ticket.
 
+## Shared machine
+
+- `POSTUISQL_JOBS=<n>` runs at most `n` test files at the same time. `POSTUISQL_SLOTS=<n>` lets at most `n` compiles run on the whole machine: the others wait in a queue, in `POSTUISQL_SLOTS_DIR`, an absolute path that every worktree must share. Unset, they limit nothing.
+- When they are set, keep them for every command, and run tests with `npm test` or `node scripts/test.ts <file>`: `node --test` does not read `POSTUISQL_JOBS`. A command that seems to do nothing can be waiting for its slot: let it wait.
+- Start scriptc only through `scripts/build.ts` or `runScriptc` of `scripts/scriptc.ts`, which take the slot. A test that limits the time of a build uses `buildLimit` of `scripts/limits.ts`.
+
 ## Native check
 
 `npm run check:native`, part of `npm run verify`, compiles every module under `src/` with Node islands forbidden, including modules nothing imports yet and functions nothing calls yet. You do not need a throwaway entry point to prove that your module compiles.
