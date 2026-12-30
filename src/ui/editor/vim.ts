@@ -604,9 +604,10 @@ export class Vim {
     const character = chord === "tab" ? "\t" : typedText(key)
     if (character === undefined || command.find === undefined) {
       const keys = [...this.#keys, key]
-      const isOperand = this.#operator !== undefined
+      // Enter only cancels too: given back, it would run the statement.
+      const isUsed = this.#operator !== undefined || chord === "enter"
       this.reset()
-      return isOperand ? { type: "handled" } : { type: "unhandled", keys }
+      return isUsed ? { type: "handled" } : { type: "unhandled", keys }
     }
     const { backward, till } = command.find
     this.#find = { character, backward, till }

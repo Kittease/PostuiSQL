@@ -408,6 +408,15 @@ describe("keys the editor does not use", () => {
     assert.equal(vim.mode, "normal")
   })
 
+  test("Enter only cancels a find: given back, it would run the statement", () => {
+    for (const keys of ["f", "F", "2t", "T"]) {
+      const vim = editorAt("one two", at(0, 2))
+      assert.deepEqual(unhandledText(press(vim, `${keys}${enter}`)), [], keys)
+      assert.equal(vim.pending, "")
+      assert.deepEqual(vim.buffer.cursor, at(0, 2))
+    }
+  })
+
   test("an unknown sequence gives back all its keys, count included", () => {
     const vim = editorAt("one\ntwo")
     assert.deepEqual(unhandledText(press(vim, "g1")), ["g1"])
