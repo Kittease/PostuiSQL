@@ -35,6 +35,18 @@ export interface SettingDefinition {
 
 const maxWindowSize = 10_000
 
+// Changed settings are written in full, never as `{ ...settings, ui }`: the native build has to
+// know the order of their keys.
+function withUi(settings: Settings, mouse: boolean, theme: string, nullText: string): Settings {
+  return {
+    ui: { mouse, theme, nullText },
+    theme: settings.theme,
+    keys: settings.keys,
+    editor: settings.editor,
+    grid: settings.grid,
+  }
+}
+
 /** Every setting with a fixed name, in the order of the documentation. */
 export const settingDefinitions: readonly SettingDefinition[] = [
   {
@@ -46,7 +58,7 @@ export const settingDefinitions: readonly SettingDefinition[] = [
     userOnly: false,
     apply: (settings, value) =>
       typeof value === "boolean"
-        ? { ...settings, ui: { ...settings.ui, mouse: value } }
+        ? withUi(settings, value, settings.ui.theme, settings.ui.nullText)
         : undefined,
   },
   {
@@ -57,7 +69,9 @@ export const settingDefinitions: readonly SettingDefinition[] = [
     defaultValue: defaultSettings.ui.theme,
     userOnly: false,
     apply: (settings, value) =>
-      isFilled(value) ? { ...settings, ui: { ...settings.ui, theme: value } } : undefined,
+      isFilled(value)
+        ? withUi(settings, settings.ui.mouse, value, settings.ui.nullText)
+        : undefined,
   },
   {
     section: "ui",
@@ -68,7 +82,7 @@ export const settingDefinitions: readonly SettingDefinition[] = [
     userOnly: false,
     apply: (settings, value) =>
       typeof value === "string"
-        ? { ...settings, ui: { ...settings.ui, nullText: value } }
+        ? withUi(settings, settings.ui.mouse, settings.ui.theme, value)
         : undefined,
   },
   {
@@ -80,7 +94,15 @@ export const settingDefinitions: readonly SettingDefinition[] = [
     // Otherwise a cloned repository could choose a program that runs on the user's computer.
     userOnly: true,
     apply: (settings, value) =>
-      isFilled(value) ? { ...settings, editor: { command: value } } : undefined,
+      isFilled(value)
+        ? {
+            ui: settings.ui,
+            theme: settings.theme,
+            keys: settings.keys,
+            editor: { command: value },
+            grid: settings.grid,
+          }
+        : undefined,
   },
   {
     section: "grid",
@@ -91,7 +113,13 @@ export const settingDefinitions: readonly SettingDefinition[] = [
     userOnly: false,
     apply: (settings, value) =>
       typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= maxWindowSize
-        ? { ...settings, grid: { windowSize: value } }
+        ? {
+            ui: settings.ui,
+            theme: settings.theme,
+            keys: settings.keys,
+            editor: settings.editor,
+            grid: { windowSize: value },
+          }
         : undefined,
   },
 ]
@@ -243,7 +271,8 @@ class Reader {
     const token = path.slice(1).join(".")
     const others = this.settings.theme.filter((other) => other.token !== token)
     const theme = [...others, { token, color: value, file: this.file }]
-    this.settings = { ...this.settings, theme }
+    const { ui, keys, editor, grid } = this.settings
+    this.settings = { ui, theme, keys, editor, grid }
   }
 
   private keyOverride(path: string[], value: TomlValue): void {
@@ -263,13 +292,12 @@ class Reader {
       (other) => other.action !== action || other.context !== context,
     )
     const all = [...others, { context, action, keys, file: this.file }]
-    this.settings = {
-      ...this.settings,
-      keys: [
-        ...all.filter((override) => override.context === null),
-        ...all.filter((override) => override.context !== null),
-      ],
-    }
+    const { ui, theme, editor, grid } = this.settings
+    const ordered = [
+      ...all.filter((override) => override.context === null),
+      ...all.filter((override) => override.context !== null),
+    ]
+    this.settings = { ui, theme, keys: ordered, editor, grid }
   }
 
   /** Reports a key. `reason` follows its name, without a final period. */
