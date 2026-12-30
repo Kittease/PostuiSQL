@@ -223,6 +223,13 @@ test("the command line takes the keys, and gives the range back when it closes",
   assert.deepEqual([grid.selectedCount, grid.isSelectingRange], [4, true])
 })
 
+test("rows stay selected when the column of their key is hidden", async () => {
+  const { ui, go, selected } = await open(5, {}, { key: [0] })
+  await go("space space z c")
+  assert.deepEqual(await selected(), valuesOf(0, 1))
+  assert.match(ui.screen(), /row 3 of 5 · 2 selected · 1 hidden column · c1/)
+})
+
 test("every move of the cursor extends the range", async () => {
   for (const [keys, last] of [
     ["down", 1],
