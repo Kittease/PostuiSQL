@@ -84,7 +84,13 @@ const reportsListCommand: Command = {
   name: "reports list",
   summary: "List the saved reports",
   output,
-  examples: ["postuisql reports list", "postuisql reports list --format json"],
+  examples: [
+    {
+      command: "postuisql reports list --format json",
+      stdout:
+        '[{"name":"sales-dashboard","scope":"repo","path":"/home/ada/shop/.postuisql/reports/sales-dashboard.toml","title":"Sales dashboard","refresh_seconds":null,"parameters":[{"name":"since","value":"2026-12-01"}],"block_count":2}]',
+    },
+  ],
   run: async (context) => {
     const reports = await usableItems(context, await context.services.config.reports.list())
     const rows = context.rows(columnsOf(context))
@@ -109,8 +115,11 @@ const reportsShowCommand: Command = {
     },
   ],
   examples: [
-    "postuisql reports show sales-dashboard",
-    "postuisql reports show sales-dashboard --format json",
+    {
+      command: "postuisql reports show sales-dashboard --format json",
+      stdout:
+        '[{"name":"sales-dashboard","scope":"repo","path":"/home/ada/shop/.postuisql/reports/sales-dashboard.toml","title":"Sales dashboard","refresh_seconds":null,"parameters":[{"name":"since","value":"2026-12-01"}],"block_count":2,"blocks":[{"title":"Revenue by month","snippet":"sales/revenue","sql":null,"type":"bar","x":"month","y":["revenue"],"series":null,"decimals":null,"row":1,"width":1},{"title":"Pending orders","snippet":null,"sql":"SELECT count(*) AS orders FROM orders WHERE status = \'pending\'","type":"value","x":null,"y":["orders"],"series":null,"decimals":null,"row":1,"width":1}]}]',
+    },
   ],
   run: async (context) => {
     const report = await findReport(context)
@@ -203,8 +212,15 @@ const reportsRunCommand: Command = {
     { name: "value", description: "Only in CSV: the value" },
   ],
   examples: [
-    "postuisql reports run sales-dashboard --profile shop",
-    "postuisql reports run sales-dashboard --profile shop --format json",
+    {
+      command: "postuisql reports run sales-dashboard --profile shop --format json",
+      stdout: `[{"block":1,"title":"Revenue by month","snippet":"sales/revenue","type":"bar","rows":[{"month":"2026-12","orders":938,"revenue":681264.80}]
+,"error":null},
+{"block":2,"title":"Pending orders","snippet":null,"type":"value","rows":[{"orders":2500}]
+,"error":null}]`,
+      stderr: `Block 1 (Revenue by month): 1 row in 12 ms
+Block 2 (Pending orders): 1 row in 12 ms`,
+    },
   ],
   run: async (context) => {
     const report = await findReport(context)

@@ -17,6 +17,15 @@ export const exitCodes = {
 /** One of the documented exit codes. */
 export type ExitCode = (typeof exitCodes)[keyof typeof exitCodes]
 
+/** What each exit code means, for the help and the guide. */
+export const exitCodeMeanings: readonly (readonly [code: string, meaning: string])[] = [
+  ["0", "The command succeeded"],
+  ["1", "A query failed, or something went wrong while running"],
+  ["2", "The command line is wrong"],
+  ["3", "The server cannot be reached or refused the credentials"],
+  ["4", "PostuiSQL refused to do it"],
+]
+
 /** An error a command reports on stderr as a plain sentence, with the exit code it ends with. */
 export class CliError extends Error {
   readonly exitCode: ExitCode

@@ -58,8 +58,10 @@ const schemaListCommand: Command = {
   ],
   output: relationOutput,
   examples: [
-    "postuisql schema list shop",
-    "postuisql schema list shop --schema public --format json",
+    {
+      command: "postuisql schema list shop --schema audit --format json",
+      stdout: '[{"schema":"audit","name":"events","kind":"table","estimated_rows":1000000}]',
+    },
   ],
   run: async (context) => {
     const profile = await findProfile(context, context.input.required("profile"))
@@ -134,8 +136,11 @@ const schemaShowCommand: Command = {
     },
   ],
   examples: [
-    "postuisql schema show shop orders",
-    "postuisql schema show shop audit.events --format json",
+    {
+      command: "postuisql schema show shop order_line_returns --format json",
+      stdout:
+        '[{"schema":"public","name":"order_line_returns","kind":"table","estimated_rows":200,"columns":[{"name":"id","type":"bigint","nullable":false,"default":null,"identity":"by-default","generated":false},{"name":"order_id","type":"bigint","nullable":false,"default":null,"identity":null,"generated":false},{"name":"line_number","type":"integer","nullable":false,"default":null,"identity":null,"generated":false},{"name":"reason","type":"text","nullable":true,"default":null,"identity":null,"generated":false},{"name":"returned_at","type":"timestamp with time zone","nullable":false,"default":null,"identity":null,"generated":false}],"primary_key":{"name":"order_line_returns_pkey","columns":["id"]},"unique_keys":[],"foreign_keys":[{"name":"order_line_returns_order_id_line_number_fkey","columns":["order_id","line_number"],"to_schema":"public","to_table":"order_lines","to_columns":["order_id","line_number"],"on_update":"no-action","on_delete":"no-action"}],"referenced_by":[],"indexes":[{"name":"order_line_returns_pkey","keys":["id"],"unique":true,"primary":true,"method":"btree","definition":"CREATE UNIQUE INDEX order_line_returns_pkey ON public.order_line_returns USING btree (id)"}]}]',
+    },
   ],
   run: async (context) => {
     const profile = await findProfile(context, context.input.required("profile"))

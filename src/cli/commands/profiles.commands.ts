@@ -41,7 +41,15 @@ const profilesListCommand: Command = {
   name: "profiles list",
   summary: "List the saved profiles",
   output,
-  examples: ["postuisql profiles list", "postuisql profiles list --format json"],
+  examples: [
+    {
+      command: "postuisql profiles list",
+      stdout: `name     scope  host       port  database  user  sslmode  read_only
+-------  -----  ---------  ----  --------  ----  -------  ---------
+shop     repo   localhost  5432  shop      ada   prefer   false
+shop-ro  repo   localhost  5432  shop      ada   prefer   true`,
+    },
+  ],
   run: async (context) => {
     const profiles = await usableProfiles(context)
     const rows = context.rows(columns)
@@ -61,7 +69,13 @@ const profilesShowCommand: Command = {
     ...output,
     { name: "sslrootcert", description: "The certificate authorities to trust, or null" },
   ],
-  examples: ["postuisql profiles show shop --format json"],
+  examples: [
+    {
+      command: "postuisql profiles show shop --format json",
+      stdout:
+        '[{"name":"shop","scope":"repo","host":"localhost","port":5432,"database":"shop","user":"ada","sslmode":"prefer","read_only":false,"sslrootcert":null}]',
+    },
+  ],
   run: async (context) => {
     const profile = await findProfile(context, context.input.required("name"))
     const rows = context.rows([...columns, ...textColumns("sslrootcert")])

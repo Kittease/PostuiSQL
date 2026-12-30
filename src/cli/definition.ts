@@ -1,5 +1,6 @@
 import { themeNames } from "../core/index.ts"
 import type { CommandContext } from "./context.ts"
+import type { ExitCode } from "./errors.ts"
 
 /** A `--flag` of a command. Without `value` it is a switch that is on when given. */
 export type FlagDefinition = {
@@ -36,6 +37,21 @@ export type OutputKey = {
   description: string
 }
 
+/**
+ * A command line with what it answers on the sample files of the guide (`src/cli/guide.ts`) and the
+ * development database. `test/agent-guide.int.test.ts` runs every example of the guide and compares.
+ */
+export type CommandExample = {
+  /** One line for a POSIX shell. */
+  command: string
+  /** What it prints on stdout, without the last line break. Empty when it prints nothing. */
+  stdout: string
+  /** What it prints on stderr, written like `stdout`. The test accepts any duration. */
+  stderr?: string
+  /** The exit code, when it is not 0. */
+  status?: ExitCode
+}
+
 /** Everything the parser, the help and the documentation need to know about a command. */
 export type CommandDefinition = {
   /** The words that call it, such as `profiles list`. */
@@ -49,8 +65,8 @@ export type CommandDefinition = {
    * remove one. Leave it out when the keys depend on the input, as for a query.
    */
   output?: readonly OutputKey[]
-  /** Complete command lines, shown in the help. */
-  examples?: readonly string[]
+  /** Shown in the help, and in the guide with their answers. They all succeed. */
+  examples?: readonly CommandExample[]
 }
 
 /** A command: its definition and what it does. */

@@ -81,7 +81,13 @@ const snippetsListCommand: Command = {
   name: "snippets list",
   summary: "List the saved queries",
   output,
-  examples: ["postuisql snippets list", "postuisql snippets list --format json"],
+  examples: [
+    {
+      command: "postuisql snippets list --format json",
+      stdout:
+        '[{"name":"sales/revenue","scope":"repo","path":"/home/ada/shop/.postuisql/queries/sales/revenue.sql","title":"Revenue by month","description":null,"parameters":[{"name":"since","type":"date","default":"2026-11-01"}],"chart":"bar x=month y=revenue"}]',
+    },
+  ],
   run: async (context) => {
     const snippets = await usableItems(context, await context.services.config.snippets.list())
     const rows = context.rows(columnsOf(context))
@@ -99,8 +105,13 @@ const snippetsShowCommand: Command = {
   arguments: [nameArgument],
   output: [...output, { name: "sql", description: "The whole file, comments included" }],
   examples: [
-    "postuisql snippets show sales/revenue",
-    "postuisql snippets show sales/revenue --format json",
+    {
+      command: "postuisql snippets show sales/revenue | head -n 4",
+      stdout: `sales/revenue (repo, /home/ada/shop/.postuisql/queries/sales/revenue.sql)
+
+-- .postuisql/queries/sales/revenue.sql
+-- @title Revenue by month`,
+    },
   ],
   run: async (context) => {
     const snippet = await findSnippet(context)
@@ -137,8 +148,12 @@ const snippetsRunCommand: Command = {
     },
   ],
   examples: [
-    "postuisql snippets run sales/revenue --profile shop",
-    "postuisql snippets run sales/revenue --profile shop --param since=2026-01-01 --format json",
+    {
+      command:
+        "postuisql snippets run sales/revenue --profile shop --param since=2026-12-01 --format json",
+      stdout: '[{"month":"2026-12","orders":938,"revenue":681264.80}]',
+      stderr: "1 row in 12 ms",
+    },
   ],
   run: async (context) => {
     const { input } = context

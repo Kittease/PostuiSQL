@@ -44,10 +44,41 @@ const queryCommand: Command = {
     },
   ],
   examples: [
-    'postuisql query shop "SELECT * FROM orders" --limit 10',
-    'postuisql query shop "SELECT * FROM orders WHERE id = :id" --param id=42 --format json',
-    "postuisql query shop --file report.sql --format csv > report.csv",
-    "postuisql query shop \"UPDATE orders SET status = 'paid' WHERE id = 42\" --write",
+    {
+      command: 'postuisql query shop "SELECT id, status, total FROM orders ORDER BY id" --limit 3',
+      stdout: `id  status     total
+--  -------  -------
+ 1  shipped  1324.94
+ 2  paid     1081.88
+ 3  pending   649.90`,
+      stderr: "3 rows (stopped by --limit, there may be more) in 12 ms",
+    },
+    {
+      command:
+        'postuisql query shop "SELECT id, total, details, shipped_at FROM orders WHERE id = :id" --param id=42 --format json',
+      stdout:
+        '[{"id":42,"total":1081.88,"details":{"gift": false, "coupon": null, "channel": "web"},"shipped_at":null}]',
+      stderr: "1 row in 12 ms",
+    },
+    {
+      command:
+        "postuisql query shop --file .postuisql/queries/sales/revenue.sql --param since=2026-12-01 --format csv",
+      stdout: `month,orders,revenue
+2026-12,938,681264.80`,
+      stderr: "1 row in 12 ms",
+    },
+    {
+      command:
+        'echo "SELECT count(*) AS customers FROM customers" | postuisql query shop - --format json',
+      stdout: '[{"customers":2000}]',
+      stderr: "1 row in 12 ms",
+    },
+    {
+      command:
+        'postuisql query shop "UPDATE products SET stock = :stock WHERE id = :id RETURNING id, stock" --param id=7 --param stock=370 --write --format json',
+      stdout: '[{"id":7,"stock":370}]',
+      stderr: "UPDATE: 1 row in 12 ms",
+    },
   ],
   run: async (context) => {
     const { input } = context

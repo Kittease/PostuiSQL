@@ -5,8 +5,10 @@ import {
   globalFlags,
   rootFlags,
 } from "./definition.ts"
+import { exitCodeMeanings } from "./errors.ts"
 
-type Entry = readonly [term: string, description: string]
+/** What is written on the command line, and what it means. */
+export type Entry = readonly [term: string, description: string]
 
 /** A title and its entries, with the descriptions aligned. */
 function section(title: string, entries: readonly Entry[]): string {
@@ -18,7 +20,8 @@ function section(title: string, entries: readonly Entry[]): string {
   return `\n${title}:\n${lines.join("\n")}\n`
 }
 
-function argumentTerm(argument: ArgumentDefinition): string {
+/** An argument as it is written in the usage. */
+export function argumentTerm(argument: ArgumentDefinition): string {
   return argument.optional === true ? `[${argument.name}]` : `<${argument.name}>`
 }
 
@@ -26,7 +29,8 @@ function flagTerm(flag: FlagDefinition): string {
   return flag.value === undefined ? `--${flag.name}` : `--${flag.name} <${flag.value}>`
 }
 
-function flagEntry(flag: FlagDefinition): Entry {
+/** A flag with its value, and everything to know about it. */
+export function flagEntry(flag: FlagDefinition): Entry {
   const short = flag.short === undefined ? "" : `-${flag.short}, `
   const choices = flag.choices === undefined ? "" : `. One of: ${flag.choices.join(", ")}`
   const repeatable = flag.repeatable === true ? ". Can be repeated" : ""
@@ -50,7 +54,7 @@ export function usage(command: CommandDefinition): string {
 
 /** The help of one command. */
 export function commandHelp(command: CommandDefinition): string {
-  const examples = (command.examples ?? []).map((example) => `  ${example}\n`)
+  const examples = (command.examples ?? []).map(({ command: line }) => `  ${line}\n`)
   return [
     `${command.summary}.\n\nUsage:\n  ${usage(command)}\n`,
     section(
@@ -84,13 +88,7 @@ function rootHelp(commands: readonly CommandDefinition[]): string {
     "Usage:\n  postuisql [profile | url]    open the interface\n  postuisql <command>          run a command\n",
     section("Commands", commands.map(commandEntry)),
     section("Flags", [...rootFlags, ...globalFlags].map(flagEntry)),
-    section("Exit codes", [
-      ["0", "The command succeeded"],
-      ["1", "A query failed, or something went wrong while running"],
-      ["2", "The command line is wrong"],
-      ["3", "The server cannot be reached or refused the credentials"],
-      ["4", "PostuiSQL refused to do it"],
-    ]),
+    section("Exit codes", exitCodeMeanings),
     "\nData goes to stdout. Errors and notices go to stderr.\n",
     "Run postuisql <command> --help for the flags and the output of a command.\n",
   ].join("")

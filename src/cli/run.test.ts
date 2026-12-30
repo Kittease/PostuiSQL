@@ -27,7 +27,7 @@ const wide: Command = {
     { name: "param", value: "name=value", repeatable: true, description: "A parameter" },
   ],
   output: [{ name: "text", description: "The text" }],
-  examples: ["postuisql wide show --times 2"],
+  examples: [{ command: "postuisql wide show --times 2", stdout: "xx" }],
   run: async (context) => {
     const rows = context.rows(textColumns("text"))
     await rows.row([context.input.text("text") ?? "x".repeat(200)])

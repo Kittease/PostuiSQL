@@ -14,7 +14,13 @@ const commandsCommand: Command = {
     { name: "usage", description: "The command line, with its arguments and its own flags" },
     { name: "summary", description: "What the command does" },
   ],
-  examples: ["postuisql commands --format json"],
+  examples: [
+    {
+      command: "postuisql commands --format csv | head -n 2",
+      stdout: `command,usage,summary
+profiles list,postuisql profiles list,List the saved profiles`,
+    },
+  ],
   run: async (context) => {
     const rows = context.rows(textColumns("command", "usage", "summary"))
     for (const command of context.commands) {
