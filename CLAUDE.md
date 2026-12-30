@@ -52,6 +52,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - Each behaviour has a test: unit tests for pure code, headless UI tests for anything interactive, integration tests against the seed database for anything that sends SQL.
 - UI changes are checked at 80x24 and at 160x50.
 - Public functions and types have a short doc comment. Documentation generated from registries is regenerated.
+- A ticket that adds or changes an action runs `npm run docs` and commits `docs/keys.md`.
 - No new runtime dependency unless the native build passes with it, and the reason is written on the ticket.
 
 ## Native check
