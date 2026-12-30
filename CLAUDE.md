@@ -57,6 +57,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
 ## Code rules
 
 - TypeScript must be erasable (no enums, parameter properties, namespaces); Node 24 runs the files directly.
+- Stricter compiler options go in `tsconfig.check.json`, used by `npm run typecheck`. `tsconfig.json` is read by scriptc, which applies it to `tui`'s sources too: an option they do not satisfy breaks the native build.
 - Follow the dependency direction in `docs/spec.md`. UI and CLI code reach the outside world only through `Services` from `src/core`, so they can be tested on fakes.
 - A feature registers itself (panel, action, command) from its own file. Avoid editing shared files beyond one registration line: it is what lets several agents work in parallel.
 - Key bindings are registered actions with an id and a description. Never read raw keys in a panel.

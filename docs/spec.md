@@ -179,7 +179,8 @@ Rules that keep parallel work from colliding:
 - TypeScript must be erasable: no enums, parameter properties or namespaces.
 - No dynamic `import()` or `require` with computed names, no `eval`, no `new Function`.
 - Avoid `Intl` features that need ICU data beside the executable.
-- The smoke test runs the built binary, not the TypeScript.
+- Two TypeScript configs. `tsconfig.json` is the one scriptc reads, and scriptc applies it to the sources of our dependencies too, so it holds only options that `tui` satisfies. `tsconfig.check.json` extends it with stricter options for our own code (`noUncheckedIndexedAccess`) and is the one `npm run typecheck` uses.
+- The smoke test runs the built binary, not the TypeScript. It also builds and runs a minimal `tui` program (`test/fixtures/tui.ts`), so a change that stops `tui` from compiling is noticed.
 
 ## Testing
 
