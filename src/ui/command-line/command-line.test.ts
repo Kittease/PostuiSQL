@@ -3,6 +3,7 @@ import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { notify } from "../actions.ts"
 import { confirm } from "../components/dialog.ts"
+import { shellCommands } from "../shell.commands.ts"
 import { darkTheme } from "../theme.ts"
 
 /** The last line and the column of the cursor in it, after the margin of one column. */
@@ -209,8 +210,9 @@ describe("history", () => {
 })
 
 describe("Tab", () => {
+  /** Only these names and those of the shell, whatever commands the features add. */
   function openWithNames(): UiTest {
-    const ui = openUiTest()
+    const ui = openUiTest({ onlyCommands: [shellCommands] })
     for (const name of ["export", "explain", "format"]) {
       record(ui, name, "[x]")
     }
