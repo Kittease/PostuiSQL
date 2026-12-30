@@ -382,4 +382,4 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 - End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
 - CI (`.github/workflows/ci.yml`) runs the steps of `npm run verify` on Linux, macOS and Windows, the keychain test on macOS and Windows, and the integration tests on Linux. Windows builds need `zig`, which scriptc links with there. A step runs even when an earlier one failed.
 - `.github/workflows/binaries.yml` runs `npm run package` for each target on a runner of that system, which runs the packed binary before uploading it.
-- On `main`, each run of a workflow has a concurrency group of its own, so a new commit never cancels the run of the previous one.
+- On `main`, a run that has started always finishes, and at most one run of each workflow waits: that of the newest commit. A commit merged in between may have no result of its own. On other branches and pull requests, a new push cancels the previous run. A release is never cancelled and never waits for another run.

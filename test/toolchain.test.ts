@@ -218,14 +218,6 @@ describe("CI workflow", () => {
         assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d/)
       }
     })
-
-    test(`${name} finishes every run on main`, () => {
-      const text = readFileSync(join(root, ".github/workflows", name), "utf8")
-      assert.match(
-        text,
-        /^ {2}group: .*\$\{\{ github\.ref == 'refs\/heads\/main' && github\.run_id \|\| github\.ref \}\}$/m,
-      )
-    })
   }
 })
 

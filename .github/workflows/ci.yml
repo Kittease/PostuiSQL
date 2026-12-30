@@ -10,12 +10,13 @@ on:
 permissions:
   contents: read
 
-# A new push cancels the run of the previous one on the same branch or pull request. On main each run
-# has a group of its own, so every merge gets a complete result: runs that share a group also cancel
-# each other while they wait.
+# On main a run that has started always finishes, and at most one waits: GitHub replaces the waiting
+# run by the newest. On another branch or a pull request, a new push cancels the run of the previous
+# one. A release has a group of its own, so nothing cancels it or makes it wait.
+# Not github.workflow: in a called workflow it is the name of the caller.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ startsWith(github.ref, 'refs/tags/') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
   run:
