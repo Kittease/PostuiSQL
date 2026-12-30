@@ -23,7 +23,8 @@ export function databaseUrl(database: string, role: Role = "postuisql"): string 
 export function psql(database: string, sql: string, role: Role = "postuisql"): string {
   // The container's own name, unlike its socket or 127.0.0.1, makes the server ask for a password.
   const url = `postgres://${role}:${role}@postgres:5432/${database}`
-  const { status, stdout, stderr, error } = spawnSync(
+  // Not destructured: scriptc cannot, and integration tests also run as native executables.
+  const result = spawnSync(
     "docker",
     [
       ...["compose", "exec", "-T", "postgres"],
@@ -32,18 +33,20 @@ export function psql(database: string, sql: string, role: Role = "postuisql"): s
     ],
     { cwd: root, encoding: "utf8", input: sql, maxBuffer: 64 * 1024 * 1024 },
   )
-  if (error && "code" in error && error.code === "ENOENT") {
+  if (result.error && "code" in result.error && result.error.code === "ENOENT") {
     throw new Error("Docker is not installed or not on the PATH. Install it, then try again.")
   }
-  if (/is not running|cannot connect to the docker daemon/i.test(stderr ?? "")) {
+  if (/is not running|cannot connect to the docker daemon/i.test(result.stderr ?? "")) {
     throw new Error(
       "The development database is not running. Start Docker, run npm run db:up, then try again.",
     )
   }
-  if (status !== 0) {
-    throw new Error(`psql failed on database ${database}: ${error?.message ?? stderr.trim()}`)
+  if (result.status !== 0) {
+    throw new Error(
+      `psql failed on database ${database}: ${result.error?.message ?? result.stderr.trim()}`,
+    )
   }
-  return stdout.trimEnd()
+  return result.stdout.trimEnd()
 }
 
 /** Tells whether the server has a database of this name. */
