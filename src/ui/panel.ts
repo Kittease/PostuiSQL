@@ -26,6 +26,11 @@ export interface App {
    * `prompt`, `select` and `form` of `components/dialog.ts` instead.
    */
   openDialog: (dialog: Dialog) => void
+  /**
+   * Leaves the terminal to another program while `work` runs, then draws the interface again. No
+   * key reaches the interface meanwhile.
+   */
+  lendTerminal: (work: () => Promise<void>) => Promise<void>
   /** Closes the interface, unless a guard refuses. */
   quit: () => void
   /** Closes the interface without asking the guards. */

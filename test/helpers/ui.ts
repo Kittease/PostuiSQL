@@ -43,6 +43,8 @@ export interface UiTest {
   screen: () => string
   /** How many times the app asked to close. */
   stops: () => number
+  /** How many times the app left the terminal to another program. */
+  lends: () => number
 }
 
 /**
@@ -68,10 +70,15 @@ export function openUiTest(options: UiTestOptions = {}): UiTest {
   const app = createApp(services, theme, services.config.loadedSettings, sets)
   const terminal = createTestApp({ columns, rows, view: app.view, keys: app.keys })
   let stops = 0
+  let lends = 0
   app.start({
     redraw: () => terminal.frame.redraw(),
     stop: () => {
       stops++
+    },
+    lend: async (work) => {
+      lends++
+      await work()
     },
   })
   return {
@@ -105,5 +112,6 @@ export function openUiTest(options: UiTestOptions = {}): UiTest {
     },
     screen: () => terminal.screen().join("\n"),
     stops: () => stops,
+    lends: () => lends,
   }
 }

@@ -1,4 +1,4 @@
-import { type Frame, type Key, paint, type Rect, runApp, widthOf } from "tui"
+import { type Frame, type Key, paint, type Rect, widthOf } from "tui"
 import {
   type ConfigProblem,
   isCancelled,
@@ -24,14 +24,18 @@ import { endSearch, typeSearch } from "./list-actions.ts"
 import { createNotificationTimer } from "./notifications.ts"
 import type { ActionSet, App, PanelArea, PanelInput } from "./panel.ts"
 import { panels } from "./panels/index.ts"
+import { StandardInput, StandardOutput } from "./standard-streams.ts"
 import { type AppState, createState } from "./state.ts"
 import { drawHints, drawPrompt, drawStatus } from "./status.ts"
+import { openTerminal } from "./terminal.ts"
 import { componentTheme } from "./theme.ts"
 
 /** What the app needs from the terminal, or from the screen of a test. */
 export interface Host {
   redraw: () => void
   stop: () => void
+  /** Gives the terminal back while `work` runs, then draws again. */
+  lend: (work: () => Promise<void>) => Promise<void>
 }
 
 /** The app before it has a screen. Pass `view` and `keys` to tui, then call `start`. */
@@ -230,6 +234,7 @@ export function createApp(
       host?.redraw()
       dialogOpened()
     },
+    lendTerminal: (work) => (host === null ? work() : host.lend(work)),
     quit: () => {
       // `every` stops at the first guard that refuses.
       if (guards.every((mayQuit) => mayQuit())) {
@@ -306,8 +311,12 @@ export async function runUi(services: Services, options: UiOptions): Promise<voi
   for (const problem of app.problems) {
     await note(problem.message)
   }
-  const terminal = color ? runApp({ view, keys }) : runApp({ view, keys, colors: "none" })
-  app.start({ redraw: () => terminal.redraw(), stop: () => terminal.stop() })
+  const input = new StandardInput()
+  const output = new StandardOutput()
+  const terminal = openTerminal(
+    color ? { view, keys, input, output } : { view, keys, input, output, colors: "none" },
+  )
+  app.start(terminal)
   if (open !== undefined) {
     app.run(() => open(app))
   }
