@@ -4,6 +4,7 @@
 // that flag, a machine that has the libnode pack would silently build a binary needing Node.
 import { mkdirSync, rmSync } from "node:fs"
 import { dirname } from "node:path"
+import { nativeCallOptions } from "./native-calls.ts"
 import { describeCrash } from "./native-findings.ts"
 import { binaryPath } from "./paths.ts"
 import { runScriptc } from "./scriptc.ts"
@@ -17,6 +18,7 @@ mkdirSync(dirname(output), { recursive: true })
 let status: number | null = null
 try {
   const args = ["build", entry, "-o", output, "--node-islands=off", "--strip", "--no-keep-llvm"]
+  args.push(...nativeCallOptions(entry))
   status = (await runScriptc(args, "inherit")).status
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)

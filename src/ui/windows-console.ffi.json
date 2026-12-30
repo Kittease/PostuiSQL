@@ -1,0 +1,35 @@
+{
+  "ffi_format": 7,
+  "functions": [
+    {
+      "name": "winGetStdHandle",
+      "symbol": "GetStdHandle",
+      "params": ["u32"],
+      "returns": "pointer"
+    },
+    {
+      "name": "winGetConsoleMode",
+      "symbol": "GetConsoleMode",
+      "params": ["pointer", "mutable-bytes"],
+      "returns": "i32"
+    },
+    {
+      "name": "winSetConsoleMode",
+      "symbol": "SetConsoleMode",
+      "params": ["pointer", "u32"],
+      "returns": "i32"
+    },
+    {
+      "name": "winGetNumberOfConsoleInputEvents",
+      "symbol": "GetNumberOfConsoleInputEvents",
+      "params": ["pointer", "mutable-bytes"],
+      "returns": "i32"
+    },
+    {
+      "name": "winReadConsoleInput",
+      "symbol": "ReadConsoleInputW",
+      "params": ["pointer", "mutable-bytes", "mutable-bytes"],
+      "returns": "i32"
+    }
+  ]
+}

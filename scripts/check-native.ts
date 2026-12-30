@@ -7,6 +7,7 @@ import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, relative, resolve, sep } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { readJobs } from "./limits.ts"
+import { nativeCallOptions } from "./native-calls.ts"
 import { describeCrash, type Finding, findSelfArrays, isRefused } from "./native-findings.ts"
 import { nativeCheckBinaryPath } from "./paths.ts"
 import { run } from "./run.ts"
@@ -71,7 +72,7 @@ if (selfArrays.length > 0) {
 await writeEntry(modules)
 const build = fileURLToPath(new URL("build.ts", import.meta.url))
 const covering = runScriptc(
-  ["coverage", entry, "--node-islands=off", "--print=diagnostics"],
+  ["coverage", entry, "--node-islands=off", "--print=diagnostics", ...nativeCallOptions(entry)],
   "pipe",
 )
 if (readJobs() === 1) {
