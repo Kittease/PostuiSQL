@@ -1,6 +1,6 @@
 // Converts between columns, counted in the characters people see (grapheme clusters), and
 // indexes in a JavaScript string. The clusters are tui's, so the cursor and the drawing agree.
-import { clusterAt, clusterEnd } from "tui"
+import { clusterAt, clusterEnd, clusterWidth, widthOf } from "tui"
 
 /** How many grapheme clusters `line` holds. */
 export function clusterCount(line: string): number {
@@ -28,4 +28,38 @@ export function columnAt(line: string, index: number): number {
     column++
   }
   return column
+}
+
+/** How many terminal cells the text before `column` takes. */
+export function cellAt(line: string, column: number): number {
+  return widthOf(line.slice(0, indexAt(line, column)))
+}
+
+/** The column of the cluster drawn over `cell`; the column after the last one when it is shorter. */
+export function columnAtCell(line: string, cell: number): number {
+  let column = 0
+  let index = 0
+  let passed = 0
+  while (index < line.length) {
+    const cluster = clusterAt(line, index)
+    passed += clusterWidth(cluster)
+    if (passed > cell) {
+      break
+    }
+    index = clusterEnd(cluster)
+    column++
+  }
+  return column
+}
+
+/** The grapheme clusters of `line`, in order. */
+export function clustersOf(line: string): string[] {
+  const clusters: string[] = []
+  let index = 0
+  while (index < line.length) {
+    const end = clusterEnd(clusterAt(line, index))
+    clusters.push(line.slice(index, end))
+    index = end
+  }
+  return clusters
 }
