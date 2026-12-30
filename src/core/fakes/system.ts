@@ -1,0 +1,144 @@
+import type { ConnectionTarget } from "../connection.ts"
+import type { ScopedRef } from "../scope.ts"
+import type {
+  Clipboard,
+  Clock,
+  FileEntry,
+  FileService,
+  FoundPassword,
+  SecretService,
+  SecretStatus,
+} from "../services.ts"
+import { Gate } from "./gate.ts"
+
+/** A keychain in memory. */
+export class FakeSecrets extends Gate implements SecretService {
+  /** Set it to see the app without a keychain: reading then finds nothing and writing fails. */
+  state: SecretStatus = { available: true }
+  /** What `PGPASSWORD` or the pgpass file would give. */
+  fallback: FoundPassword | null = null
+  private passwords = new Map<string, string>()
+
+  async status(): Promise<SecretStatus> {
+    return this.state
+  }
+
+  async get(profile: ScopedRef): Promise<string | null> {
+    await this.pass()
+    return this.state.available ? (this.passwords.get(this.key(profile)) ?? null) : null
+  }
+
+  async set(profile: ScopedRef, password: string): Promise<void> {
+    await this.pass()
+    if (!this.state.available) {
+      throw new Error(this.state.reason)
+    }
+    this.passwords.set(this.key(profile), password)
+  }
+
+  async remove(profile: ScopedRef): Promise<void> {
+    await this.pass()
+    this.passwords.delete(this.key(profile))
+  }
+
+  async find(_target: ConnectionTarget, profile: ScopedRef | null): Promise<FoundPassword | null> {
+    const password = profile === null ? null : await this.get(profile)
+    return password === null ? this.fallback : { password, source: "keychain" }
+  }
+
+  private key({ scope, name }: ScopedRef): string {
+    return `${scope}/${name}`
+  }
+}
+
+/** A clipboard in memory. */
+export class FakeClipboard extends Gate implements Clipboard {
+  /** The last text copied. */
+  text = ""
+
+  async write(text: string): Promise<void> {
+    await this.pass()
+    this.text = text
+  }
+}
+
+/** Time that only passes when a test says so. */
+export class FakeClock implements Clock {
+  private time: number
+  private timers: { at: number; callback: () => void }[] = []
+
+  /** @param start defaults to 30 December 2026 at 12:00 UTC, just after the last order. */
+  constructor(start: number = Date.UTC(2026, 11, 30, 12)) {
+    this.time = start
+  }
+
+  now(): number {
+    return this.time
+  }
+
+  after(delayMs: number, callback: () => void): () => void {
+    const timer = { at: this.time + Math.max(0, delayMs), callback }
+    this.timers.push(timer)
+    return () => {
+      this.timers = this.timers.filter((other) => other !== timer)
+    }
+  }
+
+  /** Moves forward and calls back what was due meanwhile, in order. */
+  advance(ms: number): void {
+    const end = this.time + ms
+    for (;;) {
+      const due = this.timers.filter((timer) => timer.at <= end)
+      const next = due.reduce<(typeof due)[number] | null>(
+        (first, timer) => (first === null || timer.at < first.at ? timer : first),
+        null,
+      )
+      if (next === null) {
+        break
+      }
+      this.timers = this.timers.filter((timer) => timer !== next)
+      this.time = next.at
+      next.callback()
+    }
+    this.time = end
+  }
+}
+
+/** Files in memory, with `/` between folders. */
+export class FakeFiles extends Gate implements FileService {
+  /** The content of each file by path. */
+  readonly contents = new Map<string, string>()
+
+  async readText(path: string): Promise<string | null> {
+    await this.pass()
+    return this.contents.get(path) ?? null
+  }
+
+  async writeText(path: string, text: string): Promise<void> {
+    await this.pass()
+    this.contents.set(path, text)
+  }
+
+  async appendText(path: string, text: string): Promise<void> {
+    await this.pass()
+    this.contents.set(path, (this.contents.get(path) ?? "") + text)
+  }
+
+  async list(path: string): Promise<readonly FileEntry[]> {
+    await this.pass()
+    const folder = path.endsWith("/") ? path : `${path}/`
+    const entries = new Map<string, FileEntry>()
+    for (const file of this.contents.keys()) {
+      if (file.startsWith(folder)) {
+        const [name = "", ...rest] = file.slice(folder.length).split("/")
+        entries.set(name, { name, kind: rest.length === 0 ? "file" : "directory" })
+      }
+    }
+    return [...entries.values()].sort((a, b) => (a.name < b.name ? -1 : 1))
+  }
+
+  async remove(path: string): Promise<void> {
+    await this.pass()
+    this.contents.delete(path)
+  }
+}

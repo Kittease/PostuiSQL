@@ -1,0 +1,458 @@
+import assert from "node:assert/strict"
+import { describe, test } from "node:test"
+import {
+  type Change,
+  ConnectionError,
+  findByName,
+  isCancelled,
+  PgError,
+  type Profile,
+  RefusedError,
+  type Services,
+} from "../index.ts"
+import {
+  computedField,
+  createFakeServices,
+  createShopDatabase,
+  type FakeServices,
+  fakeColumn,
+  fakeTable,
+  sampleProfiles,
+  sampleSnippets,
+} from "./index.ts"
+
+const local = findByName(sampleProfiles, "shop-local") as Profile
+const production = findByName(sampleProfiles, "shop-prod") as Profile
+const denied = new PgError({ severity: "ERROR", code: "42501", message: "permission denied" })
+
+async function start(profile = local) {
+  const services = createFakeServices()
+  const connection = await services.connections.connect(profile, null)
+  return { services, connection }
+}
+
+test("the fakes can be used wherever services are expected, and share nothing", async () => {
+  const services: Services = createFakeServices()
+  assert.deepEqual(Object.keys(services).sort(), [
+    "catalog",
+    "clipboard",
+    "clock",
+    "config",
+    "connections",
+    "data",
+    "files",
+    "secrets",
+    "shop",
+  ])
+  const { services: other } = await start()
+  await other.config.profiles.remove(local)
+  assert.equal((await services.config.profiles.list()).value.length, 3)
+  assert.deepEqual(createShopDatabase().records("orders"), other.shop.records("orders"))
+})
+
+describe("connections", () => {
+  test("open on the database of the profile", async () => {
+    const { services, connection } = await start()
+    assert.equal(services.connections.current, connection)
+    assert.equal(connection.target, local)
+    await connection.close()
+    assert.equal(services.connections.current, null)
+  })
+
+  test("refuse a wrong password and an unknown database", async () => {
+    const { connections } = createFakeServices()
+    connections.password = "right"
+    await assert.rejects(connections.connect(local, "wrong"), { code: "28P01" })
+    await connections.connect(local, "right")
+    await assert.rejects(connections.connect({ ...local, database: "nope" }, "right"), {
+      code: "3D000",
+    })
+  })
+
+  test("fail as told, and can be cancelled while they wait", async () => {
+    const { connections } = createFakeServices()
+    connections.failNext(new ConnectionError("unreachable", "localhost:5432 does not answer."))
+    await assert.rejects(connections.connect(local, null), { problem: "unreachable" })
+    connections.pause()
+    const abort = new AbortController()
+    const attempt = connections.connect(local, null, { signal: abort.signal })
+    abort.abort()
+    await assert.rejects(attempt, isCancelled)
+    assert.equal(connections.current, null)
+  })
+})
+
+describe("catalog", () => {
+  test("lists the shop", async () => {
+    const { services, connection } = await start()
+    const snapshot = await services.catalog.snapshot(connection)
+    assert.deepEqual(
+      snapshot.relations.map(({ schema, name, kind }) => `${schema}.${name} ${kind}`),
+      [
+        "audit.events table",
+        "public.customers table",
+        "public.order_items table",
+        "public.orders table",
+        "public.products table",
+        "public.v_monthly_revenue view",
+      ],
+    )
+    assert.deepEqual(
+      snapshot.schemas.filter((schema) => !schema.system).map((schema) => schema.name),
+      ["audit", "public"],
+    )
+    assert.deepEqual(
+      snapshot.foreignKeys.map(({ from, columns, to }) => `${from.name}.${columns} ${to.name}`),
+      [
+        "orders.customer_id customers",
+        "order_items.order_id orders",
+        "order_items.product_id products",
+      ],
+    )
+    assert.deepEqual(snapshot.enums[0]?.labels.length, 5)
+    assert.deepEqual(await services.catalog.databases(connection), ["postgres", "shop"])
+  })
+
+  test("sees a new table after a refresh only", async () => {
+    const { services, connection } = await start()
+    const count = async () => (await services.catalog.snapshot(connection)).relations.length
+    assert.equal(await count(), 6)
+    services.shop.tables.push(
+      fakeTable({
+        oid: 17000,
+        name: "notes",
+        columns: [fakeColumn("body", "text")],
+        rows: [["hi"]],
+      }),
+    )
+    assert.equal(await count(), 6)
+    await services.catalog.refresh(connection)
+    assert.equal(await count(), 7)
+    assert.deepEqual((await connection.query("select * from notes"))[0]?.rows, [["hi"]])
+  })
+
+  test("gives the detail and the DDL of a relation", async () => {
+    const { services, connection } = await start()
+    const orders = { schema: "public", name: "orders" }
+    const { indexes } = await services.catalog.detail(connection, orders)
+    assert.deepEqual(
+      indexes.map((index) => index.name),
+      ["orders_pkey", "orders_customer_id_idx", "orders_created_at_idx"],
+    )
+    const ddl = await services.catalog.ddl(connection, orders)
+    assert.match(
+      ddl,
+      /^CREATE TABLE public\.orders \(\n {2}id bigint GENERATED BY DEFAULT AS IDENTITY NOT NULL,/,
+    )
+    assert.match(ddl, /FOREIGN KEY \(customer_id\) REFERENCES public\.customers \(id\)/)
+    const view = { schema: "public", name: "v_monthly_revenue" }
+    assert.match(await services.catalog.ddl(connection, view), /^CREATE VIEW .* AS\nSELECT/)
+    await assert.rejects(services.catalog.detail(connection, { schema: "public", name: "nope" }), {
+      code: "42P01",
+    })
+  })
+
+  test("fails as told and on a closed connection", async () => {
+    const { services, connection } = await start()
+    services.catalog.failNext(denied)
+    await assert.rejects(services.catalog.snapshot(connection), denied)
+    await connection.close()
+    await assert.rejects(services.catalog.snapshot(connection), { problem: "closed" })
+  })
+})
+
+describe("data sources", () => {
+  test("fetch windows and count", async () => {
+    const { services, connection } = await start()
+    const source = await services.data.open(connection, "SELECT * FROM audit.events;")
+    assert.equal(source.fields.length, 5)
+    assert.equal(source.command, null)
+    const window = await source.fetch(4990, 50)
+    assert.equal(window.offset, 4990)
+    assert.deepEqual([window.rows.length, window.rows[0]?.[0]], [10, "4991"])
+    assert.deepEqual((await source.fetch(9000, 50)).rows, [])
+    assert.equal(await source.estimateCount(), 48_000_000)
+    assert.equal(await source.countRows(), 5000)
+  })
+
+  test("estimate the rows of a filtered statement and bind its parameters", async () => {
+    const { services, connection } = await start()
+    const sql = "SELECT * FROM orders WHERE id <= $1"
+    const source = await services.data.open(connection, sql, ["1010"])
+    assert.equal(await source.estimateCount(), 10)
+    assert.equal((await source.fetch(0, 100)).rows.length, 10)
+  })
+
+  test("run a statement without windows once, and keep a part of its rows", async () => {
+    const { services, connection } = await start()
+    const sql = "UPDATE orders SET total = 0 RETURNING id"
+    const rows = Array.from({ length: 1200 }, (_, index) => [String(index)])
+    services.shop.respond(sql, { fields: [computedField("id", 20)], rows, command: "UPDATE 1200" })
+    const source = await services.data.open(connection, sql)
+    assert.deepEqual([source.command, source.truncated], ["UPDATE 1200", true])
+    assert.equal((await source.fetch(990, 50)).rows.length, 10)
+    assert.equal(services.connections.current?.statements.length, 1)
+  })
+
+  test("measure the time of the last request", async () => {
+    const { services, connection } = await start()
+    const source = await services.data.open(connection, "SELECT * FROM orders")
+    services.connections.current?.pause()
+    const window = source.fetch(0, 10)
+    services.clock.advance(42)
+    services.connections.current?.resume()
+    await window
+    assert.equal(source.lastDurationMs, 42)
+  })
+
+  test("raise errors, and stop when cancelled or closed", async () => {
+    const { services, connection } = await start()
+    await assert.rejects(services.data.open(connection, "SELECT * FROM nope"), { code: "42P01" })
+    const source = await services.data.open(connection, "SELECT * FROM orders")
+    services.connections.current?.failNext(denied)
+    await assert.rejects(source.fetch(0, 10), denied)
+    services.connections.current?.pause()
+    const abort = new AbortController()
+    const count = source.countRows({ signal: abort.signal })
+    abort.abort()
+    await assert.rejects(count, isCancelled)
+    const window = source.fetch(0, 10)
+    await source.close()
+    await assert.rejects(window, isCancelled)
+    await assert.rejects(source.fetch(0, 10), { problem: "closed" })
+    assert.equal(connection.closed, false)
+  })
+})
+
+describe("applying changes", () => {
+  const orders = { schema: "public", name: "orders" }
+  const key = [{ column: "id", value: "1042" }]
+  const order = (services: FakeServices, id: string) =>
+    services.shop.records("orders").find((record) => record.id === id)
+  const update = (from: string | null, to: string | null): Change => ({
+    kind: "update",
+    id: "u",
+    relation: orders,
+    key,
+    edits: [{ column: "total", from, to: { kind: "value", value: to } }],
+  })
+  const insert: Change = {
+    kind: "insert",
+    id: "i",
+    relation: orders,
+    values: [
+      { column: "customer_id", to: { kind: "value", value: "17" } },
+      { column: "total", to: { kind: "value", value: "10.00" } },
+      { column: "status", to: { kind: "default" } },
+      { column: "items", to: { kind: "value", value: "{}" } },
+    ],
+  }
+
+  test("writes inserts, updates and deletes, and returns the rows", async () => {
+    const { services, connection } = await start()
+    const total = order(services, "1042")?.total ?? null
+    const remove: Change = {
+      kind: "delete",
+      id: "d",
+      relation: orders,
+      key: [{ column: "id", value: "1001" }],
+      original: [{ column: "status", value: order(services, "1001")?.status ?? null }],
+    }
+    const changes = [insert, update(total, "1.50"), remove]
+    const result = await services.data.apply(connection, changes)
+    assert.ok(result.ok)
+    assert.deepEqual(
+      result.applied.map(({ changeId, row }) => [changeId, row?.[0]?.value ?? null]),
+      [
+        ["i", "1065"],
+        ["u", "1042"],
+        ["d", null],
+      ],
+    )
+    assert.deepEqual(order(services, "1065"), {
+      id: "1065",
+      customer_id: "17",
+      status: "pending",
+      total: "10.00",
+      currency: "EUR",
+      items: "{}",
+      shipped_at: null,
+      created_at: "2026-12-30 12:00:00+00",
+    })
+    assert.equal(order(services, "1042")?.total, "1.50")
+    assert.equal(order(services, "1001"), undefined)
+    assert.deepEqual(services.data.applied, [changes])
+    const read = await connection.query("select total from orders where id = 1042")
+    assert.deepEqual(read[0]?.rows, [["1.50"]])
+  })
+
+  test("writes nothing when a row changed or vanished", async () => {
+    const { services, connection } = await start()
+    const result = await services.data.apply(connection, [insert, update("0.00", "1.50")])
+    assert.ok(!result.ok)
+    assert.deepEqual([result.problem, result.changeId, result.column], ["conflict", "u", "total"])
+    assert.match(result.message, /id 1042 was changed elsewhere/)
+    assert.equal(services.shop.records("orders").length, 64)
+    const gone: Change = {
+      kind: "delete",
+      id: "d",
+      relation: orders,
+      key: [{ column: "id", value: "9" }],
+      original: [],
+    }
+    const missing = await services.data.apply(connection, [gone])
+    assert.ok(!missing.ok)
+    assert.deepEqual([missing.problem, missing.column], ["conflict", null])
+  })
+
+  test("reports the constraints that are violated", async () => {
+    const { services, connection } = await start()
+    const total = order(services, "1042")?.total ?? null
+    const empty = await services.data.apply(connection, [update(total, null)])
+    assert.ok(!empty.ok)
+    assert.deepEqual(
+      [empty.problem, empty.column, empty.error?.code],
+      ["constraint", "total", "23502"],
+    )
+    const taken: Change = {
+      ...insert,
+      values: [...insert.values, { column: "id", to: { kind: "value", value: "1042" } }],
+    }
+    const duplicate = await services.data.apply(connection, [taken])
+    assert.ok(!duplicate.ok)
+    assert.equal(duplicate.error?.constraint, "orders_pkey")
+    assert.equal(services.shop.records("orders").length, 64)
+  })
+
+  test("reports the error it is told to raise", async () => {
+    const { services, connection } = await start()
+    services.data.failNext(denied)
+    const result = await services.data.apply(connection, [insert])
+    assert.ok(!result.ok)
+    assert.deepEqual([result.problem, result.error], ["permission", denied])
+    services.connections.current?.failNext(new ConnectionError("lost", "Gone."))
+    await assert.rejects(services.data.apply(connection, [insert]), { problem: "lost" })
+  })
+
+  test("refuses on a read-only profile", async () => {
+    const { services, connection } = await start(production)
+    await assert.rejects(services.data.apply(connection, [insert]), RefusedError)
+    assert.deepEqual(services.connections.current?.statements, [])
+  })
+})
+
+describe("config", () => {
+  test("saves, renames and removes items by scope and name", async () => {
+    const { profiles } = createFakeServices().config
+    const names = async () =>
+      (await profiles.list()).value.map(({ scope, name }) => `${scope}/${name}`)
+    await profiles.save({ ...local, scope: "user" })
+    await profiles.save({ ...local, port: 5433 })
+    assert.deepEqual(await names(), [
+      "repo/shop-local",
+      "repo/shop-staging",
+      "user/shop-prod",
+      "user/shop-local",
+    ])
+    assert.equal(findByName((await profiles.list()).value, "shop-local")?.port, 5433)
+    await assert.rejects(profiles.rename(local, "shop-staging"), /already used/)
+    await assert.rejects(profiles.rename({ scope: "user", name: "nope" }, "x"), /no nope/)
+    await profiles.rename(local, "shop-dev")
+    await profiles.remove(production)
+    await profiles.remove(production)
+    assert.deepEqual(await names(), ["repo/shop-dev", "repo/shop-staging", "user/shop-local"])
+  })
+
+  test("reports problems and settings as told", async () => {
+    const { config } = createFakeServices()
+    const problem = { file: "profiles.toml", line: 3, key: null, message: "Unexpected text." }
+    config.profiles.problems = [problem]
+    assert.deepEqual((await config.profiles.list()).problems, [problem])
+    assert.equal((await config.settings()).value.grid.windowSize, 200)
+    config.snippets.failNext(new Error("disk full"))
+    await assert.rejects(config.snippets.save(sampleSnippets[0] as never), /disk full/)
+  })
+
+  test("the fake shop answers every sample snippet and report block", async () => {
+    const { services, connection } = await start()
+    const snippets = (await services.config.snippets.list()).value
+    for (const snippet of snippets) {
+      const source = await services.data.open(connection, snippet.text)
+      assert.ok((await source.fetch(0, 5)).rows.length > 0, snippet.name)
+    }
+    for (const report of (await services.config.reports.list()).value) {
+      for (const { source, chart, title } of report.blocks) {
+        const sql = source.kind === "sql" ? source.sql : findByName(snippets, source.name)?.text
+        const data = await services.data.open(connection, sql as string)
+        const columns = data.fields.map((field) => field.name)
+        for (const column of chart.x === null ? chart.y : [chart.x, ...chart.y]) {
+          assert.ok(columns.includes(column), `${title} has no column ${column}`)
+        }
+      }
+    }
+  })
+})
+
+describe("system", () => {
+  test("the keychain comes before the fallback", async () => {
+    const { secrets } = createFakeServices()
+    assert.equal(await secrets.find(local, local), null)
+    secrets.fallback = { password: "from-file", source: "pgpass" }
+    await secrets.set(local, "saved")
+    assert.deepEqual(await secrets.find(local, local), { password: "saved", source: "keychain" })
+    assert.deepEqual(await secrets.find(local, null), secrets.fallback)
+    await secrets.remove(local)
+    assert.equal(await secrets.get(local), null)
+  })
+
+  test("a missing keychain says why", async () => {
+    const { secrets } = createFakeServices()
+    secrets.state = { available: false, reason: "No keychain is running." }
+    assert.deepEqual(await secrets.status(), secrets.state)
+    await assert.rejects(secrets.set(local, "saved"), /No keychain is running/)
+    assert.equal(await secrets.get(local), null)
+  })
+
+  test("the clipboard keeps the last text", async () => {
+    const { clipboard } = createFakeServices()
+    await clipboard.write("1042")
+    assert.equal(clipboard.text, "1042")
+  })
+
+  test("the clock calls back in order, only when it is moved", () => {
+    const { clock } = createFakeServices()
+    const start = clock.now()
+    const calls: [string, number][] = []
+    const note = (name: string) => () => calls.push([name, clock.now() - start])
+    clock.after(200, note("late"))
+    clock.after(100, () => {
+      note("early")()
+      clock.after(50, note("nested"))
+    })
+    clock.after(120, note("stopped"))()
+    clock.advance(99)
+    assert.deepEqual(calls, [])
+    clock.advance(101)
+    assert.deepEqual(calls, [
+      ["early", 100],
+      ["nested", 150],
+      ["late", 200],
+    ])
+  })
+
+  test("files are read, written, listed and removed", async () => {
+    const { files } = createFakeServices()
+    assert.equal(await files.readText("/tmp/a.sql"), null)
+    await files.writeText("/tmp/a.sql", "select 1")
+    await files.appendText("/tmp/a.sql", ";\n")
+    await files.appendText("/tmp/sub/b.sql", "select 2")
+    assert.equal(await files.readText("/tmp/a.sql"), "select 1;\n")
+    assert.deepEqual(await files.list("/tmp"), [
+      { name: "a.sql", kind: "file" },
+      { name: "sub", kind: "directory" },
+    ])
+    await files.remove("/tmp/a.sql")
+    assert.equal(await files.readText("/tmp/a.sql"), null)
+    assert.deepEqual(await files.list("/nowhere"), [])
+  })
+})
