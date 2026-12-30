@@ -2,7 +2,6 @@
 import assert from "node:assert/strict"
 import { writeFileSync } from "node:fs"
 import { test } from "node:test"
-import { openObject, showTab } from "../src/ui/actions.ts"
 import { createTestDatabase } from "./helpers/db.ts"
 import { createTestProject, type TestInterface } from "./helpers/interface.ts"
 
@@ -14,15 +13,14 @@ const project = createTestProject(
 // The password of the role of the development server is its name.
 writeFileSync(project.pgpass, `${hostname}:${port}:*:postuisql:postuisql\n`, { mode: 0o600 })
 
-/** The Relations tab of `orders`, with the focus. */
+/** Opens `orders` from the Schema panel, then its Relations tab. */
 async function openOrders(size: { columns: number; rows: number }): Promise<TestInterface> {
   const ui = await project.open(size)
   await ui.press("enter")
-  const { state } = ui.app
-  openObject(state, { kind: "table", relation: { schema: "public", name: "orders" } })
-  showTab(state, "relations")
-  await ui.press("g", "6")
-  assert.deepEqual(state.notifications, [])
+  await ui.press("g", "2", "/", ..."orders", "enter", "enter")
+  await ui.press("[")
+  assert.equal(ui.app.state.tab, "relations")
+  assert.deepEqual(ui.app.state.notifications, [])
   return ui
 }
 
@@ -58,4 +56,21 @@ test("a greater depth adds the tables behind them, on both sizes", async (t) => 
   const shown = tables(ui).length
   assert.ok(shown >= 2 && shown < all.length)
   assert.match(ui.screen(), new RegExp(` ${all.length - shown} tables hidden ─╯`))
+})
+
+test("gd shows the rows of the table with the focus, which is then the centre", async (t) => {
+  const ui = await openOrders({ columns: 160, rows: 50 })
+  t.after(ui.finish)
+  await ui.press("h", "g", "d")
+  const { state } = ui.app
+  assert.deepEqual([state.tab, state.focus], ["results", "results"])
+  assert.equal(state.editor.vim.buffer.text, "SELECT * FROM public.customers;")
+  assert.deepEqual(
+    state.grid?.columns.slice(0, 3).map((column) => column.name),
+    ["id", "external_id", "email"],
+  )
+  assert.match(ui.screen(), /row 1 of /)
+  await ui.press("[")
+  assert.match(ui.screen(), /public\.customers · depth 1/)
+  assert.deepEqual(tables(ui), ["customers", "orders"])
 })

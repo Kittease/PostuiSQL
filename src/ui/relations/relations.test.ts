@@ -169,6 +169,11 @@ test("gd opens the table with the focus, and shows the rows of the one that is o
   const { open, editor } = ui.app.state
   assert.deepEqual(open, { kind: "table", relation: { schema: "public", name: "customers" } })
   assert.equal(editor.vim.buffer.text, "SELECT * FROM public.customers;")
+  assert.equal(ui.app.state.tab, "results")
+  assert.equal(ui.app.state.focus, "results")
+  assert.ok(ui.app.state.grid?.columns.some((column) => column.name === "email"))
+  await go(ui, "[")
+  assert.equal(title(ui), "public.customers · depth 1")
 })
 
 test("another table starts in the centre, and so does the first one when it is open again", async () => {

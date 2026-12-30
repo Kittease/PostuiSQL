@@ -10,6 +10,7 @@ export const expected: readonly string[] = [
   "1 table hidden",
   "There is no table further away.",
   "SELECT * FROM public.products;",
+  "row 1 of 8",
 ]
 
 export async function run(): Promise<void> {
