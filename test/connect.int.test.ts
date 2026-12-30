@@ -1,7 +1,7 @@
 // Opens the interface on the real services: profiles in files, the keychain of the system, and a
 // copy of the seed.
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, test } from "node:test"
@@ -183,4 +183,52 @@ test("a statement typed on a read-only profile cannot write, even as a role that
   )
   assert.match(await run("SET transaction_read_only = off"), /is refused here.*can only read/)
   assert.equal(db.psql("SELECT count(*) FROM orders"), orders)
+})
+
+test("creates a profile from the URL of the seed, tests it and saves it", async (t) => {
+  const file = join(directory, ".postuisql", "profiles.toml")
+  const before = readFileSync(file, "utf8")
+  rmSync(pgpass, { force: true })
+  const ui = await openInterface()
+  t.after(async () => {
+    writeFileSync(file, before)
+    await ui.finish()
+  })
+  const tested = async (result: RegExp) => {
+    ui.terminal.press("ctrl+t")
+    // It ends as soon as the answer is there: the limit only catches a hang.
+    for (const start = Date.now(); !result.test(ui.screen()) && Date.now() - start < 60_000; ) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 50))
+      ui.terminal.settle()
+    }
+    assert.match(ui.screen(), result)
+  }
+  const paste = (password: string) =>
+    ui.terminal.input(
+      `\x1b[200~postgres://readonly:${password}@${hostname}:${port}/${db.name}\x1b[201~`,
+    )
+  await ui.press("n")
+  paste("wr0ng")
+  await tested(/The server refused this password/)
+  paste("readonly")
+  await tested(/The connection works: PostgreSQL 18\./)
+  await expectSessions(0)
+  await ui.press("enter")
+  // A computer without a keychain gives a warning in place of the offer.
+  if (ui.app.state.dialogs.length > 0) {
+    assert.match(ui.screen(), /Save the password\?/)
+    await ui.press("n")
+  }
+  const added = readFileSync(file, "utf8").slice(before.length)
+  assert.match(added, new RegExp(`\\[profiles\\.${db.name}\\]`))
+  assert.match(added, /user = "readonly"/)
+  assert.doesNotMatch(added, /pass|wr0ng/)
+  await ui.press("enter")
+  ui.terminal.type("readonly")
+  await ui.press("enter")
+  if (ui.app.state.dialogs.length > 0) {
+    await ui.press("n")
+  }
+  assert.equal(ui.app.state.profile?.name, db.name)
+  await expectSessions(1)
 })
