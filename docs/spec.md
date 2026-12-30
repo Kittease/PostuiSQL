@@ -221,7 +221,7 @@ postuisql query <profile> [sql] [--file <path> | -] [--param k=v]... [--limit n]
 postuisql snippets list | show <name> | run <name> --profile <p> [--param k=v]...
 postuisql reports  list | show <name> | run <name> --profile <p>
 postuisql commands                        list every command
-postuisql agent-guide
+postuisql agent-guide                     print the guide for agents and scripts
 postuisql --version
 ```
 
@@ -231,6 +231,10 @@ postuisql --version
   - The password of a URL stays in memory: it is never written to a file, offered to the keychain or shown. The shell can still keep the command line in its history, and other users can see it in the list of processes: `PGPASSWORD` and pgpass avoid both.
 - Every command takes `--format table|json|csv`, `--no-color`, `--project-dir <path>`, `--help`.
 - Help is generated from the command definitions in `src/cli/commands/`. It documents the keys of the JSON output: keys may be added, never renamed or removed.
+- `agent-guide` prints one Markdown text: concepts, safety rules, output, exit codes, and every command with its arguments, flags, keys and examples. `docs/cli.md` is the same text.
+  - `src/cli/guide.ts` writes it from the command definitions. It stays under 400 lines, so that an agent can read all of it.
+  - An example is a command line with its answer. `test/agent-guide.int.test.ts` reads them in the printed guide, saves the files that it shows, and runs them on the seed. Only durations can differ.
+  - `--format json` and `csv` give the text in one row, under `guide`.
 - A first word that is not a command is a profile or a URL. When it is nearly a command name it is refused with a suggestion; `postuisql -- <profile>` opens it anyway. After `--` nothing is read as a flag or a command.
 - JSON and CSV come from the writers of `src/io/`, so the CLI and exports share their conventions. JSON is an array with one object per row. A repeated column name gets a suffix (`id`, `id_2`). In CSV, NULL is an empty field and empty text is `""`. In a table, NULL is `NULL` and control characters are shown as escapes.
 - Tables are cut to the terminal width only when stdout is a terminal. Column widths come from the first 500 rows, so any result streams in bounded memory.
@@ -336,7 +340,7 @@ Rules that keep parallel work from colliding:
 - A panel is a file of `src/ui/panels/` and a results tab a file of `src/ui/tabs/`. The number of a panel is its place on the screen, down the sidebar, then down the main pane. The shell draws the frame around them. They never import each other: they share the state (`src/ui/state.ts`), and a test enforces it.
 - The UI is one state object, actions that mutate it, and async effects that go through `Services` and then redraw.
 - Every key binding is a registered action with an id and a description. Help, hints, documentation and remapping are generated from that registry.
-- `npm run docs` writes the generated documentation: `docs/keys.md` for the actions, `docs/config.md` for the settings. Run it before the tag of a release, not in each ticket: the release stops when it is out of date. Only a ticket that changes a setting or a theme token runs `npm run docs -- docs/config.md`.
+- `npm run docs` writes the generated documentation: `docs/keys.md` for the actions, `docs/config.md` for the settings and `docs/cli.md` for the command line. Run it before the tag of a release, not in each ticket: the release stops when it is out of date. Only a ticket that changes a setting or a theme token runs `npm run docs -- docs/config.md`.
 - A feature exports its actions as a function of the app. An action with a `hint` is in the hint line wherever its keys work. The help lists every action, starting with the contexts of the focus.
 - A panel says which of its components has the focus (`component`), so that `component:<name>` bindings apply.
 - Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list.actions.ts` then work on it, and `openItem` receives the item to open.

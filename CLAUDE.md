@@ -52,7 +52,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - Each behaviour has a test: unit tests for pure code, headless UI tests for anything interactive, integration tests against the seed database for anything that sends SQL.
 - UI changes are checked at 80x24 and at 160x50.
 - Public functions and types have a short doc comment.
-- `docs/keys.md` is not in the diff: it is generated from the actions with `npm run docs` before a release, which refuses an old one. `docs/config.md` is, when a setting or a theme token changes: run `npm run docs -- docs/config.md`.
+- `docs/keys.md` and `docs/cli.md` are not in the diff: they are generated from the actions and the commands with `npm run docs` before a release, which refuses an old one. `docs/config.md` is, when a setting or a theme token changes: run `npm run docs -- docs/config.md`.
 - No new runtime dependency unless the native build passes with it, and the reason is written on the ticket.
 
 ## Native check
@@ -101,6 +101,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - Do not add a field to `AppState` or a call to `createApp` for one feature: use a state and a feature file.
 - A native comparison is a file of its own in `test/programs/ui/` or `test/programs/config/`, which exports `run` and `expected`. Every integration test of `src/pg` and `src/db` also runs natively, unless a line `// Not run natively: <reason>` excludes it.
 - The machine is shared: a test that compares a time uses `timeLimit` of `test/helpers/speed.ts`, never a bare number. Wait for the event itself rather than for a number of milliseconds, and give a limit that only catches a hang at least a minute.
+- A command needs an example with its answer in its definition: `npm run test:int` runs those of the guide on the seed. The guide has at most 400 lines.
 - Do not write a test or a snapshot that lists every action, panel or command: give the app fixed ones, as `src/ui/help.test.ts` does.
 - Key bindings are registered actions with an id and a description. Never read raw keys in a panel.
 - Draw with theme tokens. Measure text with `widthOf`, `truncate` and `wrap`, never `string.length`.
