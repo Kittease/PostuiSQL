@@ -60,6 +60,23 @@ const patched = patchToml(
 const renamed = renameTomlKey(patched, ["profiles", "shop"], "my shop", "profiles.toml")
 console.log(renamed)
 
+// Deep enough to overflow the stack of a program that gets less of it than Node on some system.
+const depth = 500
+for (const nested of [
+  `a = ${"[".repeat(depth)}1${"]".repeat(depth)}\n`,
+  `a = ${"{ b = ".repeat(depth)}1${" }".repeat(depth)}\n`,
+]) {
+  const table = parseToml(nested, "nested.toml")
+  console.log(patchToml(nested, table, "nested.toml") === nested)
+  console.log(patchToml(nested, { a: new TomlList([table, 2]) }, "nested.toml"))
+  // An async function has a stack of its own in the native build.
+  const patchLater = async () => {
+    await null
+    return patchToml("", parseToml(nested, "nested.toml"), "nested.toml")
+  }
+  console.log((await patchLater()).length)
+}
+
 const { user } = configLocations(system)
 const file = join(user, "state", "profiles.toml")
 writeConfigFile(file, text, "user")
