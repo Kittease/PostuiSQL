@@ -1,9 +1,13 @@
 // Runs a program in a terminal of its own, with the `script` command of macOS and Linux.
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 
 /** Why a test that needs a terminal is skipped, or false. */
 export const withoutTerminal =
-  process.platform === "win32" ? "Windows has no command that opens a terminal" : false
+  process.platform === "win32"
+    ? "Windows has no command that opens a terminal"
+    : spawnSync("/bin/sh", ["-c", "command -v script"]).status === 0
+      ? false
+      : "the script command, which opens a terminal, is not installed"
 
 /** A program running in a terminal of 160x50. */
 export interface TerminalProgram {
