@@ -93,6 +93,8 @@ The files in `seed/` run in alphabetical order. They always produce the same row
 | `mv_product_sales` | 40 | materialized view |
 | `audit.events` | 1,000,000 | large table |
 
+`seed/.postuisql/queries/` has a sample snippet for this database, with a chart.
+
 The seed is loaded once into a template database, `seed_<hash>`, named after the content of `seed/`. After you change a file, `npm run db:reset` or `npm run test:int` loads the new version beside the old one, so other checkouts are not disturbed.
 
 ### Integration tests

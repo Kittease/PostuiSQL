@@ -80,6 +80,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
 | Relations | `h j k l` go to the table on that side, with counts · `Enter` put it in the centre · `gd` open it · `]d` / `[d` raise / lower the depth · `[[` `]]` results tabs, since `[` and `]` start other keys here |
+| Chart tab | `c` choose the type and the columns of the chart |
 | Profiles | `Enter` connect · `x` disconnect · `n` new · `e` edit · `y` duplicate · `dd` delete · in the form, `Ctrl+t` test the connection. While the list has a search, `n` goes to the next match: `/` then `Esc` forgets the search |
 | Schema | `Enter` open the table · `R` read the schemas and tables again · `.` show or hide the system schemas · the other keys of lists |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
@@ -252,6 +253,14 @@ How rows become a chart:
 - When every `x` of a `line` or an `area` is a date or a timestamp, the points are in the order of time and as far apart as in time, with round dates under them. The hours are those of the rows: a time zone changes nothing. With any other `x`, NULL included, the points are at the same distance, in the order of the rows.
 - When there are more categories than columns, `line` and `area` still draw them all. In the other types, the first ones are drawn and a line says how many: `60 of 1,500 shown`. As the area gets smaller, a chart writes fewer labels, then leaves out its axis, then says `too small`.
 
+The Chart tab draws the last result as the `-- @chart` line of the SQL panel says. That line is the only place where the chart is: typing it there changes the chart too, for a snippet or for any other text.
+
+- Opening a snippet that has a chart runs it and shows the Chart tab. When its text does more than read, it is opened and not run.
+- `c` opens a form with the type, the `x` column, the `y` columns and the series column. The `y` columns are written as on the line: `revenue, "Total, net"`. It refuses one that does not hold numbers, except for a `table`. `decimals` has no field and stays as it was.
+- The form changes the line in the SQL panel, as one undo step. When a snippet is open, it also saves the line in its file, and nothing else of what was typed. The chart of any other text is not in a file.
+- A chart is made of the first 5,000 rows, and the border of the panel says so when there are more. The rows are read when the tab is shown, once for each run. `R` runs the statement again there too, and draws the new rows.
+- Without a chart, with a wrong line, or with columns that the result does not have, the tab says what to write.
+
 ## CLI
 
 ```
@@ -357,6 +366,7 @@ Contracts that every module relies on (`src/core/index.ts`):
 - `state.run` (`src/ui/run/run.state.ts`) holds what the last run gave: for each statement its text, fields, command tag, time and notices, and the `DataSource` of the last one. `closeResults` of `src/ui/run/run.ts` is the only way to drop it with the grid.
 - `showRows` in `src/ui/run/rows.ts` makes the grid of a result. The rows are drawn before the catalog is read: the keys of the columns, the key that the selection knows the rows by and `state.sources` come after, and never when the grid was closed meanwhile.
 - The history (`src/ui/history/`) is written by `recordStatement` through `Services.files`, for its owner only. The name of a file has a hash of the scope, the repository and the name of the profile, so two repositories never share one. A failure to write is told once and never stops a run.
+  - `StatementResult.id` tells two runs apart. What keeps something about a result compares it, never the objects.
 - `src/db/catalog.ts` reads a snapshot of the whole catalog in one request and keeps it for the connection until `refresh`; indexes, checks and triggers are read for one relation when it is looked at. The snapshot includes the system schemas, for completion: what lists relations hides them with `withoutSystemSchemas` unless the user asks. A generated column has no `defaultValue`.
 - `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. Commands receive theirs in `CommandContext.services`, find a profile and connect with `src/cli/profile.ts`, find a snippet or a report with `src/cli/saved.ts`, and run SQL with `src/cli/query.ts`.
 - The real `ConnectionService` connects where the target says. `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` add to it, and `PGSSLROOTCERT` when it names no authorities.
@@ -420,6 +430,8 @@ Rules that keep parallel work from colliding:
   - What must stay in view when a cell is cut is its `tail`: the size of a `bytea`, the time zone of a timestamp, and the ` →` of a value that points to another table.
   - `/` looks in the rows in memory (`RowSearch`), in the text the server sent and not in what a renderer makes of it, except that a boolean is `true` or `false`. NULL never matches. The footer counts the cells that match, and the rows searched when some are not in memory: `match 3 of 17 in 400 loaded rows`.
   - A search is done by turns of a few milliseconds, so that a key is answered within a frame. What was found is kept with each window of rows and dropped with it. Rows that arrive later are searched too.
+- `openSnippet` (`src/ui/open-snippet.ts`) opens a snippet from any panel. `state.open` then has its scope and its name.
+- The Chart tab (`src/ui/charts/current.ts`, `state.chart`) keeps the rows it has read, and what it made of them for the last result and mapping. `chart.feature.ts` starts the reading when the tab is drawn. While a statement that ran again is read, its previous chart stays.
 - The queue of changes is `state.queue`. A feature modifies it with the methods of `ChangeQueue`, and the Changes panel, the counts and the marks of the grid follow by themselves.
   - `state.sources` says which tables the rows of `state.grid` come from. It is empty until the catalog was read, so read it when it is used. Whoever sets the grid sets both.
   - `state.sources` says which tables the rows of `state.grid` come from. Whoever sets the grid sets both, and gives the grid `queuedChanges(queue, sources)`: the marks of the rows, and the new values, which are drawn in place of those that were read, bold and in their own colour.

@@ -86,7 +86,7 @@ The lines that start with `-- @` come before the statement, and are all optional
 
 - `-- @title <text>` and `-- @description <text>` say what it is.
 - `-- @param <name> [type] [= default]` describes a parameter, one line for each. The default is written without quotes.
-- `-- @chart <type> x=<column> y=<column>[,<column>] [series=<column>] [decimals=<0 to 9>]` says how to draw the rows. The types are those of [reports](#charts). A column name with spaces goes between double quotes.
+- `-- @chart <type> x=<column> y=<column>[,<column>] [series=<column>] [decimals=<0 to 9>]` says how to draw the rows. The types are those of [reports](#charts). A column name with spaces goes between double quotes. In the Chart tab of the interface, <kbd>c</kbd> changes this line with a form.
 
 In the SQL, `:name` stands for the value of a parameter. The value is sent apart from the statement and never becomes a part of its text. Add a cast, as in `:since::date`, when the server cannot tell the type.
 
