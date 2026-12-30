@@ -392,6 +392,7 @@ Contracts that every module relies on (`src/core/index.ts`):
   - Windows must agree on the order of the rows. They never use a parallel plan, and when the plan has a sort they sort all the rows, because `LIMIT` alone moves rows with equal keys. Only the first window may run in parallel, and it is read again when the plan was parallel or had a sort.
   - The order can still change where the server picks another plan for deep windows, or when rows are written meanwhile. An `ORDER BY` that ends with a unique key avoids it.
   - The estimated count is the one of the planner, and comes with the first window. The exact count is a `count(*)`, and keeps the connection until it ends or is cancelled.
+- `DataSource.readAll` runs the statement once more, from its start to its end, and gives its rows in pages of about 1 MB (`nextPageRows` of `src/core/pages.ts`, which the CLI uses too). It keeps the connection meanwhile. A statement that ran once is not run again: its kept rows are given.
 - A connection that cannot be opened or is gone is a `ConnectionError`, whose `problem` tells why: `password-missing` means that the user has to be asked. What the server refuses is a `PgError`, a wrong password included (`28P01`). COPY to or from the client is a `RefusedError`, and the connection stays usable.
 - `state.run` (`src/ui/run/run.state.ts`) holds what the last run gave: for each statement its text, fields, command tag, time and notices, and the `DataSource` of the last one. `closeResults` of `src/ui/run/run.ts` is the only way to drop it with the grid.
 - `src/ui/filter/filter.ts` changes the filters and the sort of the rows. `state.filter.originals` has the statement there was before, for each one it wrote, and `state.filter.chips` what is written above the rows.
@@ -420,8 +421,8 @@ Contracts that every module relies on (`src/core/index.ts`):
 - `services.clipboard` copies with the tool of the system, which reads the text on its standard input: `pbcopy` on macOS, Windows PowerShell on Windows, and on Linux `wl-copy` under Wayland, else `xclip`, else `xsel`. A tool that fails is an error that says what to do.
   - Through SSH, or when no tool is installed, the terminal copies the text: it receives an OSC 52 escape sequence. A terminal that does not know it ignores it, and PostuiSQL cannot tell. In tmux 3.3 and later, this needs `set -g allow-passthrough on`.
   - Many terminals drop a long sequence, so past 74,994 characters of base64 (56 kB of text) the copy is refused.
-  - `--demo` uses the real clipboard too.
-- `services.files` works on the disk, for files the user chose and the state of the app. `writeText` replaces a file in one step, as the configuration files are, and `~` at the start of a path is the home directory.
+  - `--demo` uses the real clipboard too, and `:export` writes real files there.
+- `services.files` works on the disk, for files the user chose and the state of the app. `writeText` replaces a file in one step, as the configuration files are, and `~` at the start of a path is the home directory. `openWriter` does the same for a file written in parts: it is a hidden file beside the target, `.<name>.<random>.tmp`, until it is finished. A program that is killed leaves that file.
 - `src/core/fakes/` has every service in memory (`createFakeServices`), with controls to delay, fail and inspect calls. It is what UI tests and the demo run on.
 
 Rules that keep parallel work from colliding:
@@ -533,6 +534,10 @@ Rules that keep parallel work from colliding:
   - Hidden columns are not copied, and the message says how many there are. `sql` needs plain columns of one table, and names the one to hide when there are others.
   - The selection is cleared once it is copied, and stays when the clipboard fails.
   - `state.copy.rows` keeps the rows copied last, hidden columns included, with their fields and `state.sources`. They are kept even when the clipboard fails. Copying one value does not replace them.
+- `:export` (`src/ui/export/`) writes the selected rows in a file, or every row of the statement when none is selected. They are read again from the server and written as they come, so the file is of the moment of the export, not of what the grid shows. Queued changes are not in it.
+  - Without a path it asks for one, and suggests the name of what is open. It asks before it replaces a file, and again when one was created meanwhile. The file only appears once it is complete: a cancelled or failed export leaves what was there.
+  - Until it ends, the connection does nothing else: rows that are not in memory and other statements wait. `Ctrl+c` cancels it. In a transaction, it stops after the page that is being read, to keep the transaction open.
+  - Hidden columns are left out, and `sql` needs plain columns of one table, as for `:copy`. The values of identity columns are written, and the sequences of the target table do not follow.
 - `AppState.mode` is the mode of the app, unless the component with the focus has its own (`mode` of a panel or a tab), such as the visual mode of the grid. `modeOf` tells which one counts.
 - Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.
 - An effect asks the user with `confirm`, `prompt`, `select` and `form` (`src/ui/components/dialog.ts`), which give a promise of the answer: null, or false for `confirm`, when the user cancels. One dialog is shown at a time, the next ones wait. It takes every key, and leaves the focus and the mode of the panels as they were, except that it ends a search being typed. `select` shows a list like any other. In a `danger` confirmation, `Enter` says no unless the user moves to the other button.

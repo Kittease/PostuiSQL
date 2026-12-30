@@ -6,7 +6,7 @@ PostgreSQL 14 and later. The tests run on PostgreSQL 18.
 
 ## Can I try it without a database?
 
-Yes. `postuisql --demo` opens the interface on sample data in memory, with your settings and your keys. Nothing is saved.
+Yes. `postuisql --demo` opens the interface on sample data in memory, with your settings and your keys. Nothing is saved, except the files you export.
 
 ## Where are my passwords?
 
