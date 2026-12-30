@@ -28,7 +28,7 @@ import { createTypeRegistry } from "../pg/types/index.ts"
 const listedSchema = `(n.nspname !~ '^pg_(toast|temp_)' OR n.oid = pg_catalog.pg_my_temp_schema())`
 
 /** Tables, partitioned tables, foreign tables, views and materialized views. `c` is `pg_class`. */
-const listedRelation = `c.relkind IN ('r', 'p', 'f', 'v', 'm')`
+export const listedRelation = `c.relkind IN ('r', 'p', 'f', 'v', 'm')`
 
 /** The names of the columns of a constraint, in its order. */
 function columnNames(relation: string, numbers: string): string {
@@ -204,9 +204,7 @@ export async function readDetail(
 ): Promise<RelationDetail> {
   const { rows } = await connection.execute(detailSql, [relation.schema, relation.name])
   if (rows.length === 0) {
-    // As the server says it for a statement on that relation.
-    const message = `relation "${relation.schema}.${relation.name}" does not exist`
-    throw new PgError({ severity: "ERROR", code: "42P01", message })
+    throw missingRelation(relation)
   }
   const indexes: Index[] = []
   const checks: CheckConstraint[] = []
@@ -230,6 +228,12 @@ export async function readDetail(
     }
   }
   return { indexes, checks, triggers }
+}
+
+/** The error of a relation that does not exist, as the server says it for a statement on it. */
+export function missingRelation({ schema, name }: RelationRef): PgError {
+  const message = `relation "${schema}.${name}" does not exist`
+  return new PgError({ severity: "ERROR", code: "42P01", message })
 }
 
 /** Puts the columns and the keys in their relations, found by OID. */
@@ -319,7 +323,8 @@ function append<T>(lists: Map<string, T[]>, key: string, item: T): void {
   }
 }
 
-function isTrue(value: Value | undefined): boolean {
+/** Reads a boolean. False for NULL. */
+export function isTrue(value: Value | undefined): boolean {
   return value === "t"
 }
 

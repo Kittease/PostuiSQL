@@ -1,9 +1,9 @@
 // The catalog of the database a connection is on, read once and kept until it is refreshed.
 import type { CatalogSnapshot, ForeignKey, RelationDetail, RelationRef } from "../core/catalog.ts"
 import type { Connection } from "../core/connection.ts"
-import { RefusedError } from "../core/errors.ts"
 import type { CatalogService } from "../core/services.ts"
 import { readDatabases, readDetail, readSnapshot } from "./catalog-queries.ts"
+import { readDdl } from "./ddl.ts"
 import { relationKey } from "./relations.ts"
 
 /** What was read on one connection. */
@@ -72,8 +72,8 @@ class ServerCatalog implements CatalogService {
     }
   }
 
-  async ddl(_connection: Connection, _relation: RelationRef): Promise<string> {
-    throw new RefusedError("Showing the SQL that creates a relation is not supported yet.")
+  async ddl(connection: Connection, relation: RelationRef): Promise<string> {
+    return readDdl(connection, relation)
   }
 
   /** A closed connection has nothing cached: reading again tells why it is closed. */
