@@ -225,6 +225,46 @@ export function goToEnd(list: ListState): void {
   list.cursor = rowFrom(list, list.visible.length - 1, -1)
 }
 
+/**
+ * Puts the cursor on the item drawn on a line of the view, counted from 0. Does nothing where there
+ * is none, nor on a header.
+ */
+export function goToLine(list: ListState, line: number): void {
+  const row = list.offset + line
+  if (line >= 0 && line < list.rows && canHaveCursor(list, row)) {
+    list.cursor = row
+  }
+}
+
+/**
+ * Moves what is in view by a number of rows, down or up, and not past the ends. The cursor only
+ * moves to stay in view.
+ */
+export function scrollList(list: ListState, distance: number): void {
+  const rows = Math.max(1, list.rows)
+  const lowest = Math.max(0, list.visible.length - rows)
+  const offset = Math.max(0, Math.min(list.offset + distance, lowest))
+  const last = offset + rows - 1
+  list.offset = offset
+  if (list.cursor < 0) {
+    return
+  }
+  if (list.cursor < offset || list.cursor > last) {
+    const step = list.cursor < offset ? 1 : -1
+    const edge = step === 1 ? offset : last
+    const inside = rowFrom(list, edge, step)
+    list.cursor = inside >= 0 ? inside : rowFrom(list, edge, step === 1 ? -1 : 1)
+  }
+  // Just below a header, the cursor would bring it back into view, and the list would not move.
+  while (distance > 0 && offsetFor(list, rows) < offset) {
+    const next = rowFrom(list, list.cursor + 1, 1)
+    if (next < 0) {
+      return
+    }
+    list.cursor = next
+  }
+}
+
 /** Folds or unfolds the branch under the cursor. Does nothing on another item. */
 export function toggleFold(list: ListState): void {
   const item = currentItem(list)

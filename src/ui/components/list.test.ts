@@ -9,7 +9,15 @@ import { typedText } from "../keymap/keys.ts"
 import { actionsOnList, typeSearch } from "../list.actions.ts"
 import { createState } from "../state.ts"
 import { themes } from "../theme.ts"
-import { createList, currentItem, goToId, type ListItem, setItems } from "./list.ts"
+import {
+  createList,
+  currentItem,
+  goToId,
+  goToLine,
+  type ListItem,
+  scrollList,
+  setItems,
+} from "./list.ts"
 import { drawLabel, drawList, putLabel, type RowArea } from "./list-view.ts"
 
 interface Options {
@@ -653,4 +661,78 @@ test("an item is found by its id, even under a folded one", () => {
   assert.equal(currentItem(ui.list)?.id, "child")
   goToId(ui.list, "missing")
   assert.equal(currentItem(ui.list)?.id, "child")
+})
+
+describe("the mouse", () => {
+  const sections = [
+    header("one"),
+    ...numbered(4),
+    header("two"),
+    ...["a", "b", "c", "d"].map((label) => item(label)),
+  ]
+
+  test("a line of the view gives its item, but not a header nor an empty line", () => {
+    const ui = openList(sections, { rows: 4 })
+    const lines = () =>
+      [-1, 0, 1, 2, 3, 4].map((line) => {
+        goToLine(ui.list, line)
+        return ui.current()
+      })
+    assert.deepEqual(lines(), ["item 1", "item 1", "item 1", "item 2", "item 3", "item 3"])
+    ui.press("G")
+    assert.equal(ui.list.offset, 6)
+    assert.deepEqual(lines(), ["d", "a", "b", "c", "d", "d"])
+    ui.terminal.resize(24, 20)
+    ui.terminal.settle()
+    goToLine(ui.list, 15)
+    assert.equal(ui.current(), "d")
+  })
+
+  test("scrolling reaches both ends, whatever the height, with the cursor in view", () => {
+    for (let rows = 1; rows <= 12; rows++) {
+      for (const distance of [1, 3]) {
+        const ui = openList(sections, { rows })
+        const scroll = (by: number) => {
+          for (let turn = 0; turn < sections.length; turn++) {
+            scrollList(ui.list, by)
+            ui.redraw()
+            assert.ok(ui.cursorRow() >= 0, `${rows} rows, by ${by}`)
+          }
+        }
+        scroll(distance)
+        assert.match(ui.screen(), /d$/)
+        scroll(-distance)
+        assert.match(ui.screen(), rows === 1 ? /^item 1$/ : /^one\nitem 1/)
+      }
+    }
+  })
+
+  test("the cursor stays on its item while it is in view", () => {
+    const ui = openList(numbered(100), { rows: 10 })
+    ui.press("5 j")
+    for (const [distance, current, first] of [
+      [3, "item 6", "item 4"],
+      [3, "item 7", "item 7"],
+      [-3, "item 7", "item 4"],
+      [-50, "item 7", "item 1"],
+      [500, "item 91", "item 91"],
+      [-3, "item 91", "item 88"],
+      [-10, "item 87", "item 78"],
+    ] as const) {
+      scrollList(ui.list, distance)
+      ui.redraw()
+      assert.deepEqual([ui.current(), ui.terminal.screen()[0]], [current, first])
+    }
+  })
+
+  test("a list without a cursor scrolls too", () => {
+    const ui = openList(
+      ["a", "b", "c"].map((label) => header(label)),
+      { rows: 2 },
+    )
+    scrollList(ui.list, 3)
+    ui.redraw()
+    assert.equal(ui.screen(), "b\nc")
+    assert.equal(ui.current(), null)
+  })
 })
