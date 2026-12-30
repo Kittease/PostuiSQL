@@ -77,6 +77,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in the SQL panel, in place of the report · `r` refresh · `Esc` dismiss an error, then close |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
+| Relations | `h j k l` go to the table on that side, with counts · `Enter` put it in the centre · `gd` open it · `]d` / `[d` raise / lower the depth · `[[` `]]` results tabs, since `[` and `]` start other keys here |
 | Profiles | `Enter` connect · `x` disconnect · `n` new · `e` edit · `y` duplicate · `dd` delete · in the form, `Ctrl+t` test the connection. While the list has a search, `n` goes to the next match: `/` then `Esc` forgets the search |
 | Schema | `Enter` open the table · `R` read the schemas and tables again · `.` show or hide the system schemas · the other keys of lists |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
@@ -441,6 +442,10 @@ Rules that keep parallel work from colliding:
   - `Space` selects a row, or no longer, and goes down. `V` starts a range that follows the cursor. `Space` ends it: its rows are selected, or no longer when they all were. `Esc` forgets the range, then clears the highlights of a search, then an error, then the selection. A search extends the range.
   - A selected row is known by its primary key (the `key` option of `Grid`), so it stays selected when rows before it are added or removed. Without a key, or while it is not loaded, it is known by its place. The selection belongs to the grid: a statement that runs again has a new grid, and nothing selected.
   - What works on the selection asks `grid.selectedCount`, awaits `grid.selectedRows()`, which includes the range and reads the rows that were never loaded, then calls `grid.clearSelection()`. A range has 10,000 rows at most.
+- The Relations tab (`src/ui/relations/`, `state.relations`) draws the layout of `src/db/relations-layout.ts` from the snapshot that the Schema panel read. What a table references is on its left, and what references it on its right.
+  - `Enter` changes the centre and nothing else: the open table, its statement and its rows stay. Opening another table starts again from it, at depth 1.
+  - The box with the focus has a thick border, and its lines stand out. The border of the panel gives its full name, and counts the tables and the foreign keys there is no room for. Zooming the panel makes room.
+  - The diagram is laid out while drawing, and only when the tables, the centre, the depth or the size changed.
 - `src/ui/copy/` copies from the grid. `y` copies the value under the cursor, or the selected rows, or that many rows with a count. A second `y` on the same cell within a second copies the row instead: `yy` cannot be an action of its own, since the keymap refuses keys that start with those of another action.
   - Rows are tab-separated, with a header. `:copy` writes the selected rows, or the one of the cursor, in the format it is given. The values are those the server sent: queued changes are not in them.
   - Hidden columns are not copied, and the message says how many there are. `sql` needs plain columns of one table, and names the one to hide when there are others.
