@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { placePopup } from "./completion-view.ts"
+import { placePopup } from "./suggestion-list.ts"
 
 describe("placePopup", () => {
   // A screen of 24 rows, whose last two are the bars.

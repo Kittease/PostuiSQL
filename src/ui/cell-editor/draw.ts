@@ -1,8 +1,8 @@
 // Draws the value being typed over its cell, and what is wrong with it below.
 import { paint, type Rect, truncate, widthOf, wrap } from "tui"
 import { visible } from "../../core/index.ts"
+import { placePopup } from "../components/suggestion-list.ts"
 import { type Area, put } from "../draw.ts"
-import { placePopup } from "../editor/completion-view.ts"
 import { clustersOf } from "../editor/graphemes.ts"
 import type { AppState } from "../state.ts"
 import { overlayTheme } from "../theme.ts"
