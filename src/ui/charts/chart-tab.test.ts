@@ -12,6 +12,7 @@ import { PgError, type Row, type Snippet } from "../../core/index.ts"
 import { focusPanel, openObject, showTab } from "../actions.ts"
 import { isModified } from "../editor/editor.ts"
 import { openSnippet } from "../open-snippet.ts"
+import { openReport } from "../report/report.ts"
 import { maxChartRows } from "./current.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/charts/chart-tab.test.ts
@@ -255,11 +256,7 @@ describe("the tab", () => {
       fields: salesFields,
       rows: [...salesRows, ["Apr", "Oslo", "900", "10"]],
     })
-    ui.update((state) => {
-      focusPanel(state, "sql")
-      state.editor.vim.moveTo({ line: 2, column: 0 })
-    })
-    await press(ui, "enter")
+    await press(ui, "R")
     assert.deepEqual(drawn(ui)?.categories, ["Jan", "Feb", "Mar", "Apr"])
     assert.match(ui.screen(), /bar · 4 rows/)
   })
@@ -299,17 +296,13 @@ describe("the tab", () => {
     const ui = await connect()
     await open(ui, monthly)
     ui.update((state) => showTab(state, "results"))
-    ui.update((state) => {
-      focusPanel(state, "sql")
-      state.editor.vim.moveTo({ line: 2, column: 0 })
-    })
-    await press(ui, "enter")
+    await press(ui, "R")
     const error = new PgError({ severity: "ERROR", code: "57014", message: "too slow" })
     ui.services.connections.current?.failNext(error)
     ui.update((state) => showTab(state, "chart"))
     await ui.settle()
     assert.match(ui.screen(), /too slow/)
-    await press(ui, "enter")
+    await press(ui, "R")
     assert.match(ui.screen(), /bar · 3 rows/)
   })
 
@@ -317,11 +310,7 @@ describe("the tab", () => {
     const ui = await connect()
     await open(ui, monthly)
     ui.update((state) => showTab(state, "results"))
-    ui.update((state) => {
-      focusPanel(state, "sql")
-      state.editor.vim.moveTo({ line: 2, column: 0 })
-    })
-    await press(ui, "enter")
+    await press(ui, "R")
     ui.services.connections.current?.pause()
     ui.update((state) => showTab(state, "chart"))
     await new Promise<void>((resolve) => setImmediate(resolve))
@@ -354,6 +343,29 @@ describe("opening a snippet", () => {
       assert.match(message(ui), /does more than read, so it was not run\.$/)
     }
     assert.equal(ui.services.connections.current?.statements.length, count)
+  })
+
+  test("shows its rows in the Results tab too, and says nothing when it works", async () => {
+    const ui = await connect()
+    const before = ui.app.state.notifications.length
+    await open(ui, monthly)
+    assert.equal(ui.app.state.notifications.length, before)
+    ui.update((state) => showTab(state, "results"))
+    await ui.settle()
+    assert.match(ui.screen(), /Mar .*Oslo .*200/)
+  })
+
+  test("closes the report that hides the SQL panel", async () => {
+    const ui = await connect()
+    const { reports } = ui.services.config
+    const report = reports.items.at(0)
+    assert.ok(report)
+    ui.app.run(() => openReport(ui.app, report))
+    await ui.settle()
+    assert.notEqual(ui.app.state.report.opened, null)
+    await open(ui, monthly)
+    assert.equal(ui.app.state.report.opened, null)
+    assert.match(ui.screen(), /bar · 3 rows/)
   })
 
   test("asks for its parameters, then draws the chart", async () => {
