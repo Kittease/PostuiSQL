@@ -2,6 +2,7 @@
 import { type Color, drawMatches, findMatch, paint, type StyleInput, truncate, widthOf } from "tui"
 import { drawSearchLine } from "../components/search-line.ts"
 import { type Area, put, styleOn } from "../draw.ts"
+import { writeDuration } from "../duration.ts"
 import type { RowMark } from "../queue/projection.ts"
 import type { Theme } from "../theme.ts"
 import { type CellLook, fitCell } from "./cells.ts"
@@ -80,8 +81,9 @@ function putMatches(
 }
 
 /**
- * Draws the grid in the whole area, with the text of the search below it while it is typed. The cursor is only bright with the focus. Drawing requests
- * the rows that are missing: they appear once the source answers.
+ * Draws the grid in the whole area, with the text of the search below it while it is typed. The
+ * cursor is only bright with the focus. Drawing requests the rows that are missing: they appear
+ * once the source answers.
  */
 export function drawGrid(area: Area, grid: Grid, focused: boolean): void {
   const { frame, theme, rect } = area
@@ -173,22 +175,40 @@ function searchPosition(grid: Grid): string {
 }
 
 /**
- * Where the cursor is, how many rows are selected and how many columns are hidden, for the border
- * of the panel: `row 12 of 340 · 3 selected · 2 hidden columns · status`. The end is cut when there
- * is no room: a search comes first (`match 3 of 17 in 400 loaded rows · row 12 · status`), and the
- * name last.
+ * Where the cursor is, for the border of the panel, with how many rows are selected and columns
+ * hidden, the type of its column and the time the last rows took:
+ * `row 12 of 340 · 3 selected · 2 hidden columns · status text · 12 ms`. `~340` is an estimate. The
+ * end is cut when there is no room, and a search comes first:
+ * `match 3 of 17 in 400 loaded rows · row 12 · status text · 12 ms`.
  */
 export function gridPosition(grid: Grid): string {
-  const { rowCount, selectedCount } = grid
+  const { rowCount, estimate, command, isTruncated, selectedCount } = grid
   const row = rowCount === 0 ? 0 : grid.row + 1
-  const position = rowCount === null ? `row ${row}` : `row ${row} of ${rowCount}`
+  const count =
+    rowCount !== null
+      ? ` of ${isTruncated ? "the first " : ""}${rowCount}`
+      : estimate !== null
+        ? ` of ~${estimate}`
+        : ""
+  const position = `row ${row}${count}`
   const counting = grid.isCounting ? ["counting the rows…"] : []
   const selected = selectedCount === 0 ? [] : [`${selectedCount} selected`]
   const { hiddenCount } = grid
   const columns = hiddenCount === 1 ? "column" : "columns"
   const hidden = hiddenCount === 0 ? [] : [`${hiddenCount} hidden ${columns}`]
-  const name = grid.columns[grid.column]?.name ?? ""
-  return [searchPosition(grid), position, ...counting, ...selected, ...hidden, name]
+  const column = grid.columns[grid.column]
+  const described = column === undefined ? "" : `${column.name} ${column.typeName}`
+  const time = writeDuration(grid.durationMs)
+  return [
+    searchPosition(grid),
+    position,
+    ...counting,
+    ...selected,
+    ...hidden,
+    described,
+    command ?? "",
+    time,
+  ]
     .filter((part) => part !== "")
     .join(" · ")
 }

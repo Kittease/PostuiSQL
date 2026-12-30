@@ -7,6 +7,23 @@ export type RunEffect = (effect: () => Promise<void>) => void
 /** Told of the rows that were just read, from `offset` on. */
 export type RowsRead = (offset: number, rows: readonly Row[]) => void
 
+/**
+ * How the rows are counted without the user asking. The source answers one request at a time, so
+ * such a count waits until nothing else is read, and is given up as soon as something is.
+ */
+export interface BackgroundCount {
+  /** Whether the source may be kept busy now. */
+  readonly mayCount: () => boolean
+  /** Calls back once after a delay, unless the returned function is called before. */
+  readonly after: (delayMs: number, callback: () => void) => () => void
+}
+
+/** How long nothing is read before the rows are counted, so that scrolling does not start it. */
+export const countDelayMs = 300
+
+/** The longest such a count takes: the server has better to do. `G` counts without a limit. */
+const countLimitMs = 10_000
+
 /** How many rows are kept, besides those on the screen and around them. */
 const keptRows = 10_000
 
@@ -40,6 +57,7 @@ export class LoadedRows {
   private readonly run: RunEffect
   private readonly windowSize: number
   private readonly onReceive: RowsRead
+  private readonly background: BackgroundCount | null
   /** The windows read, by their number from 0. */
   private readonly windows = new Map<number, LoadedWindow>()
   private readonly requests = new Map<number, WindowRequest>()
@@ -53,19 +71,35 @@ export class LoadedRows {
   private emptyFrom: number | null = null
   private counting: AbortController | null = null
   private countFailed = false
+  /** Whether nobody asked for the count that runs. */
+  private countsAlone = false
+  /** Gives up waiting to count, or null when nothing waits. */
+  private stopWaiting: (() => void) | null = null
+  private backgroundFailed = false
+  private guess: number | null = null
+  private guessAsked = false
+  /** The end of the farthest rows that were read. */
+  private seen = 0
+  /** How many windows `read` waits for. */
+  private reading = 0
   private closed = false
   private changes = 0
 
-  /** `onReceive` is called after each window that was read, be it kept or not. */
+  /**
+   * `onReceive` is called after each window that was read, be it kept or not. Without `background`,
+   * the rows are only counted when something needs it.
+   */
   constructor(
     source: DataSource,
     run: RunEffect,
     windowSize: number,
     onReceive: RowsRead = () => {},
+    background: BackgroundCount | null = null,
   ) {
     this.source = source
     this.run = run
     this.onReceive = onReceive
+    this.background = background
     this.windowSize = Math.max(1, Math.floor(windowSize))
   }
 
@@ -74,9 +108,20 @@ export class LoadedRows {
     return this.known
   }
 
-  /** Whether the rows are being counted. */
+  /** About how many rows there are, or null when the count is known or nothing tells. */
+  get estimate(): number | null {
+    // More rows were read than that: it is wrong.
+    return this.known !== null || this.guess === null || this.guess <= this.seen ? null : this.guess
+  }
+
+  /** Whether the rows are being counted because something needs it. */
   get isCounting(): boolean {
-    return this.counting !== null
+    return this.counting !== null && !this.countsAlone
+  }
+
+  /** Whether `close` was called. */
+  get isClosed(): boolean {
+    return this.closed
   }
 
   /** A number that is another one each time rows were loaded or forgotten. */
@@ -147,6 +192,8 @@ export class LoadedRows {
         this.startCount()
       }
     }
+    this.askEstimate()
+    this.countInBackground()
   }
 
   /**
@@ -170,8 +217,14 @@ export class LoadedRows {
       let rows = this.windows.get(number)?.rows
       if (rows === undefined) {
         const options = signal === undefined ? {} : { signal }
-        const answer = await this.source.fetch(offset, this.windowSize, options)
-        rows = answer.rows
+        this.stopBackgroundCount()
+        this.reading++
+        try {
+          const answer = await this.source.fetch(offset, this.windowSize, options)
+          rows = answer.rows
+        } finally {
+          this.reading--
+        }
         this.onReceive(offset, rows)
       }
       for (const index of inWindow) {
@@ -187,6 +240,7 @@ export class LoadedRows {
 
   /** Counts the rows, unless the count is known. */
   startCount(): void {
+    this.stopBackgroundCount()
     if (this.known !== null || this.counting !== null || this.closed) {
       return
     }
@@ -212,11 +266,17 @@ export class LoadedRows {
     })
   }
 
-  /** Stops counting: the connection is free again for the rows. */
+  /** Stops the count that something needed: the connection is free again for the rows. */
   stopCount(): void {
-    const controller = this.counting
-    this.counting = null
-    controller?.abort()
+    if (!this.countsAlone) {
+      this.abortCount()
+    }
+  }
+
+  /** Stops any count, to leave the connection to something else. */
+  stopCounting(): void {
+    this.stopBackgroundCount()
+    this.stopCount()
   }
 
   /** Lets what failed be requested again. */
@@ -231,12 +291,92 @@ export class LoadedRows {
       return
     }
     this.closed = true
-    this.stopCount()
+    this.stopCounting()
     for (const request of this.requests.values()) {
       request.controller.abort()
     }
     this.requests.clear()
     this.run(() => this.source.close())
+  }
+
+  private abortCount(): void {
+    const controller = this.counting
+    this.counting = null
+    this.countsAlone = false
+    controller?.abort()
+  }
+
+  private stopBackgroundCount(): void {
+    this.stopWaiting?.()
+    this.stopWaiting = null
+    if (this.countsAlone) {
+      this.abortCount()
+    }
+  }
+
+  /** Asks once for the estimate. It is only an indication: a failure is not worth a message. */
+  private askEstimate(): void {
+    if (this.guessAsked || this.known !== null) {
+      return
+    }
+    this.guessAsked = true
+    this.run(async () => {
+      try {
+        this.guess = await this.source.estimateCount()
+      } catch {
+        this.guess = null
+      }
+    })
+  }
+
+  /** Counts the rows once nothing has been read for a moment, if that is allowed. */
+  private countInBackground(): void {
+    const { background } = this
+    if (background === null || this.known !== null || this.backgroundFailed) {
+      return
+    }
+    if (!background.mayCount()) {
+      this.stopBackgroundCount()
+      return
+    }
+    if (
+      this.stopWaiting !== null ||
+      this.counting !== null ||
+      this.requests.size + this.reading > 0
+    ) {
+      return
+    }
+    this.stopWaiting = background.after(countDelayMs, () => {
+      this.stopWaiting = null
+      if (background.mayCount() && this.known === null && this.counting === null) {
+        this.countAlone()
+      }
+    })
+  }
+
+  private countAlone(): void {
+    const controller = new AbortController()
+    this.counting = controller
+    this.countsAlone = true
+    this.run(async () => {
+      let count: number | null = null
+      try {
+        const { signal } = controller
+        count = await this.source.countRows({ signal, timeoutMs: countLimitMs })
+      } catch {
+        // The estimate stays. What went wrong is told when the user asks for something.
+      }
+      if (controller.signal.aborted) {
+        return
+      }
+      this.counting = null
+      this.countsAlone = false
+      this.backgroundFailed = count === null
+      if (count !== null) {
+        this.known = count
+        this.emptyFrom = null
+      }
+    })
   }
 
   /** The numbers of the windows that hold these rows, without those past the end. */
@@ -251,6 +391,7 @@ export class LoadedRows {
   }
 
   private request(number: number): void {
+    this.stopBackgroundCount()
     const id = ++this.lastRequest
     const controller = new AbortController()
     this.requests.set(number, { id, controller })
@@ -281,6 +422,7 @@ export class LoadedRows {
     const offset = number * this.windowSize
     const end = offset + rows.length
     if (rows.length > 0) {
+      this.seen = Math.max(this.seen, end)
       this.windows.set(number, new LoadedWindow(offset, rows))
       this.changes++
     }

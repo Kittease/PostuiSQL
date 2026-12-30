@@ -2,6 +2,7 @@
 import { truncate } from "tui"
 import { type Notice, type TransactionState, visible } from "../../core/index.ts"
 import type { Statement, StatementRisk } from "../../sql/statements.ts"
+import { writeDuration } from "../duration.ts"
 import type { RunState, StatementResult } from "./run.state.ts"
 
 /** A line of a report. */
@@ -16,11 +17,6 @@ const excerptWidth = 60
 /** A statement on one line, cut when it is long. */
 export function excerptOf(sql: string): string {
   return truncate(visible(sql.replace(/\s+/g, " ")), excerptWidth)
-}
-
-/** Writes a duration: `12 ms`, `12.3 s`. */
-export function writeDuration(ms: number): string {
-  return ms < 10_000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`
 }
 
 /** What a run that went to its end did: `UPDATE 3 in 12 ms`. */

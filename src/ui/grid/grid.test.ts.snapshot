@@ -46,7 +46,7 @@ exports[`at 160x50 > only visible cells are drawn, and only the windows around a
 │                                ││   ◻ r34c0  r34c1  r34c2  r34c3  r34c4  r34c5  r34c6  r34c7  r34c8  r34c9  r34c10  r34c11  r34c12  r34c13  r34c14  r34c15   │
 │                                ││   ◻ r35c0  r35c1  r35c2  r35c3  r35c4  r35c5  r35c6  r35c7  r35c8  r35c9  r35c10  r35c11  r35c12  r35c13  r35c14  r35c15   │
 │                                ││   ◻ r36c0  r36c1  r36c2  r36c3  r36c4  r36c5  r36c6  r36c7  r36c8  r36c9  r36c10  r36c11  r36c12  r36c13  r36c14  r36c15   │
-╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────── row 1 · c0 ─╯
+╰────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────────────────────── row 1 · c0 text · 0 ms ─╯
   NORMAL  not connected
  Space select · / find · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
 `;
@@ -73,7 +73,7 @@ exports[`at 80x24 > only visible cells are drawn, and only the windows around ar
 ╰────────────────────────╯│   ◻ r8c0   r8c1   r8c2   r8c3   r8c4   r8c5   r8c6 │
 ╭─ 4 Queries & reports ──╮│   ◻ r9c0   r9c1   r9c2   r9c3   r9c4   r9c5   r9c6 │
 │ No queries yet         ││   ◻ r10c0  r10c1  r10c2  r10c3  r10c4  r10c5  r10… │
-╰────────────────────────╯╰─────────────────────────────────────── row 1 · c0 ─╯
+╰────────────────────────╯╰─────────────────────────── row 1 · c0 text · 0 ms ─╯
   NORMAL  not connected
  Space select · / find · K whole value · [ ] tabs · Tab next panel · ? help
 `;

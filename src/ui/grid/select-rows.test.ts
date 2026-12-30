@@ -99,7 +99,7 @@ for (const [columns, rows] of sizes) {
         assert.deepEqual(await selected(), valuesOf(...expected))
         assert.equal(grid.row, row)
         const footer = expected.length === 0 ? "" : ` · ${expected.length} selected`
-        assert.ok(ui.screen().includes(` row ${row + 1}${footer} · c0 ─╯`), ui.screen())
+        assert.ok(ui.screen().includes(` row ${row + 1}${footer} · c0 text · 0 ms ─╯`), ui.screen())
       })
     }
 

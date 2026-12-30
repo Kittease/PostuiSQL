@@ -109,7 +109,7 @@ for (const [columns, rows] of sizes) {
     await go("z c")
     assert.deepEqual(headerOf(ui), ["c0", "c1", "c3", "c4"])
     assert.equal(grid.column, 3)
-    assert.match(ui.screen(), /row 1 · 1 hidden column · c3 ─╯/)
+    assert.match(ui.screen(), /row 1 · 1 hidden column · c3 text · 0 ms ─╯/)
     assert.doesNotMatch(ui.screen(), /r\d+c2/)
     await go("h")
     assert.equal(grid.column, 1)
@@ -119,7 +119,7 @@ for (const [columns, rows] of sizes) {
     await go("2 l")
     assert.equal(grid.column, 3)
     await go("z c")
-    assert.match(ui.screen(), /row 1 · 2 hidden columns · c4 ─╯/)
+    assert.match(ui.screen(), /row 1 · 2 hidden columns · c4 text · 0 ms ─╯/)
     // The last column is hidden: the cursor has nowhere to go but back.
     await go("z c")
     assert.deepEqual(headerOf(ui), ["c0", "c1"])

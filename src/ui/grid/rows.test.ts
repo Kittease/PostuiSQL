@@ -1,12 +1,17 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { FakeClock } from "../../core/fakes/index.ts"
 import { isCancelled } from "../../core/index.ts"
-import { LoadedRows } from "./rows.ts"
+import { type BackgroundCount, countDelayMs, LoadedRows } from "./rows.ts"
 import { SyntheticSource, valueAt } from "./testing.ts"
 
 /** Rows over a source, with the errors that were reported and a way to wait for the answers. */
-function open(rowCount: number, windowSize = 100) {
-  const source = new SyntheticSource(rowCount, 1)
+function open(
+  rowCount: number,
+  windowSize = 100,
+  background?: BackgroundCount,
+  source = new SyntheticSource(rowCount, 1),
+) {
   const errors: string[] = []
   const running = new Set<Promise<void>>()
   const rows = new LoadedRows(
@@ -21,6 +26,8 @@ function open(rowCount: number, windowSize = 100) {
       void work.then(() => running.delete(work))
     },
     windowSize,
+    () => {},
+    background,
   )
   const settle = async () => {
     while (running.size > 0) {
@@ -241,4 +248,157 @@ test("rows are read wherever they are, once for each window, without being kept"
     rows.loaded().map(({ offset }) => offset),
     [0],
   )
+})
+
+/** A source that says about how many rows it has. */
+class EstimatedSource extends SyntheticSource {
+  readonly estimate: number
+
+  constructor(rowCount: number, estimate: number) {
+    super(rowCount, 1)
+    this.estimate = estimate
+  }
+
+  override async estimateCount(): Promise<number | null> {
+    return this.estimate
+  }
+}
+
+describe("the estimate", () => {
+  test("is there before the count, which replaces it", async () => {
+    const { rows, show, settle } = open(1000, 100, undefined, new EstimatedSource(1000, 1200))
+    await show(0, 10)
+    assert.deepEqual([rows.estimate, rows.count], [1200, null])
+    rows.startCount()
+    await settle()
+    assert.deepEqual([rows.estimate, rows.count], [null, 1000])
+  })
+
+  test("is not given once more rows than that were read", async () => {
+    const { rows, show } = open(1000, 100, undefined, new EstimatedSource(1000, 150))
+    await show(0, 10)
+    assert.equal(rows.estimate, 150)
+    await show(100, 110)
+    assert.equal(rows.estimate, null)
+  })
+})
+
+describe("the count that nobody asked for", () => {
+  /** Rows counted in the background, and a clock to let time pass. */
+  function openCounting(rowCount = 10_000) {
+    const clock = new FakeClock()
+    const state = { mayCount: true }
+    const opened = open(rowCount, 100, {
+      mayCount: () => state.mayCount,
+      after: (delayMs, callback) => clock.after(delayMs, callback),
+    })
+    return { ...opened, clock, state }
+  }
+
+  test("starts once nothing was read for a moment", async () => {
+    const { source, rows, show, settle, clock } = openCounting()
+    await show(0, 10)
+    clock.advance(countDelayMs - 1)
+    assert.equal(source.counts, 0)
+    clock.advance(1)
+    assert.equal(source.counts, 1)
+    // The cursor waits for nothing.
+    assert.equal(rows.isCounting, false)
+    await settle()
+    assert.equal(rows.count, 10_000)
+    rows.show(0, 10)
+    clock.advance(countDelayMs)
+    assert.equal(source.counts, 1)
+  })
+
+  test("is given up as soon as rows are needed, and starts again after them", async () => {
+    const { source, rows, errors, show, settle, clock } = openCounting()
+    await show(0, 10)
+    source.pause()
+    clock.advance(countDelayMs)
+    assert.equal(source.counts, 1)
+    // Moving among the rows in memory lets it go on.
+    rows.stopCount()
+    rows.show(5, 15)
+    source.resume()
+    source.pause()
+    rows.show(5000, 5010)
+    await Promise.resolve()
+    clock.advance(countDelayMs)
+    assert.equal(source.counts, 1)
+    source.resume()
+    await show(5000, 5010)
+    assert.equal(rows.count, null)
+    clock.advance(countDelayMs)
+    await settle()
+    assert.deepEqual([source.counts, rows.count], [2, 10_000])
+    assert.deepEqual(errors, [])
+  })
+
+  test("does not run while the source is needed for something else", async () => {
+    const { source, rows, show, settle, clock, state } = openCounting()
+    state.mayCount = false
+    await show(0, 10)
+    clock.advance(countDelayMs)
+    assert.equal(source.counts, 0)
+    state.mayCount = true
+    source.pause()
+    rows.show(0, 10)
+    clock.advance(countDelayMs)
+    assert.equal(source.counts, 1)
+    state.mayCount = false
+    rows.show(0, 10)
+    source.resume()
+    await settle()
+    assert.equal(rows.count, null)
+  })
+
+  test("gives way to the count that the user asks for", async () => {
+    const { source, rows, show, settle, clock } = openCounting()
+    await show(0, 10)
+    source.pause()
+    clock.advance(countDelayMs)
+    rows.startCount()
+    assert.deepEqual([source.counts, rows.isCounting], [2, true])
+    source.resume()
+    await settle()
+    assert.deepEqual([rows.count, rows.isCounting], [10_000, false])
+  })
+
+  test("is not reported when it fails, nor tried again", async () => {
+    const { source, rows, errors, show, settle, clock } = openCounting()
+    await show(0, 10)
+    source.failNext(new Error("canceling statement due to statement timeout"))
+    clock.advance(countDelayMs)
+    await settle()
+    rows.show(0, 10)
+    clock.advance(countDelayMs)
+    assert.deepEqual([source.counts, rows.count, errors.length], [1, null, 0])
+  })
+
+  test("stops with the rows", async () => {
+    const { source, rows, show, settle, clock } = openCounting()
+    await show(0, 10)
+    rows.close()
+    clock.advance(countDelayMs)
+    await settle()
+    assert.deepEqual([source.counts, rows.isClosed], [0, true])
+  })
+  test("gives way to rows that are read for something else", async () => {
+    const { source, rows, show, clock } = openCounting()
+    await show(0, 10)
+    source.pause()
+    clock.advance(countDelayMs)
+    const read = rows.read([5000])
+    rows.show(0, 10)
+    clock.advance(countDelayMs)
+    // The one that was given up, and none while the row is read.
+    assert.equal(source.counts, 1)
+    source.resume()
+    assert.equal((await read).size, 1)
+    assert.equal(rows.count, null)
+    rows.show(0, 10)
+    clock.advance(countDelayMs)
+    assert.equal(source.counts, 2)
+  })
 })

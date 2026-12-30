@@ -76,3 +76,17 @@ describe("Selection", () => {
     assert.equal(selection.size, 2)
   })
 })
+
+test("a key that is known later keeps the rows that are selected", () => {
+  const selection = new Selection([])
+  selection.add(2, ["c", "x"])
+  selection.add(7, undefined)
+  selection.useKey([0])
+  assert.equal(selection.size, 2)
+  // Known by its key: it is found at another place, and what is there now is not selected.
+  assert.equal(selection.has(3, ["c", "y"]), true)
+  assert.equal(selection.has(2, ["b", "x"]), false)
+  assert.equal(selection.has(7, undefined), true)
+  selection.learn(7, [["h", "x"]])
+  assert.equal(selection.has(8, ["h", "x"]), true)
+})

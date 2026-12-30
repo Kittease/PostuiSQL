@@ -170,7 +170,7 @@ for (const [columns, rows] of sizes) {
       assertCursor(opened, 999_999, 0)
       assert.deepEqual(opened.source.offsets, [0, 999_800])
       assert.equal(opened.source.counts, 1)
-      assert.match(opened.ui.screen(), /row 1000000 of 1000000 · c0 ─╯/)
+      assert.match(opened.ui.screen(), /row 1000000 of 1000000 · c0 text · 0 ms ─╯/)
       // The last row is on the last line of the panel.
       const at = opened.ui.terminal.find(valueAt(999_999, 0))
       assert.equal(at?.y, rows - 4)

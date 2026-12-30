@@ -73,16 +73,16 @@ for (const [columns, rows] of [
       const at = ui.terminal.find("/ann")
       assert.ok(at)
       assert.deepEqual(ui.terminal.frame.cursor, { x: at.x + 4, y: at.y })
-      assert.match(ui.screen(), / match 1 of 4 · row 1 of 4 · c0 ─╯/)
+      assert.match(ui.screen(), / match 1 of 4 · row 1 of 4 · c0 text · 0 ms ─╯/)
       await go("enter")
       assert.doesNotMatch(ui.screen(), /\/ann/)
       assert.match(ui.screen(), /\n +NORMAL /)
       assert.equal(ui.terminal.frame.cursor, null)
       await go("n")
       assert.deepEqual(cursor(), [0, 1])
-      assert.match(ui.screen(), / match 2 of 4 · row 1 of 4 · c1 ─╯/)
+      assert.match(ui.screen(), / match 2 of 4 · row 1 of 4 · c1 text · 0 ms ─╯/)
       await go("j")
-      assert.match(ui.screen(), / 4 matches · row 2 of 4 · c1 ─╯/)
+      assert.match(ui.screen(), / 4 matches · row 2 of 4 · c1 text · 0 ms ─╯/)
     })
 
     test("the cell found is in view, on a far row and column", async () => {
@@ -352,7 +352,7 @@ describe("rows that are not loaded", () => {
     const { ui, go, cursor, message } = await open(source, { columns: 100 })
     const { length } = source.offsets
     await go("/ c 1 enter")
-    assert.match(ui.screen(), / match 1 of 200 in 200 loaded rows · row 1 · c1 ─╯/)
+    assert.match(ui.screen(), / match 1 of 200 in 200 loaded rows · row 1 · c1 text · 0 ms ─╯/)
     await go("N")
     assert.deepEqual(cursor(), [199, 1])
     assert.deepEqual(source.offsets.slice(length), [200])

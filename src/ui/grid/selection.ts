@@ -25,7 +25,7 @@ function placeName(index: number): string {
  * the result has no key.
  */
 export class Selection {
-  private readonly key: readonly number[]
+  private key: readonly number[]
   /** The selected rows, by their name. */
   private readonly rows = new Map<string, SelectedPlace>()
   /** The names of the selected rows, by their place, for the rows that are not loaded. */
@@ -36,6 +36,16 @@ export class Selection {
   /** @param key where the columns of the primary key are in a row, or nothing without one. */
   constructor(key: readonly number[]) {
     this.key = key
+  }
+
+  /** Knows the rows by a key that was not known before. Those that are selected stay so. */
+  useKey(key: readonly number[]): void {
+    this.key = key
+    const places = this.places()
+    this.clear()
+    for (const { index, row } of places) {
+      this.add(index, row ?? undefined)
+    }
   }
 
   /** How many rows are selected. */

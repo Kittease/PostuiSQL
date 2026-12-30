@@ -13,7 +13,7 @@ import {
   maxColumnWidth,
   type PlacedColumn,
 } from "./columns.ts"
-import { LoadedRows, type RunEffect } from "./rows.ts"
+import { type BackgroundCount, LoadedRows, type RunEffect } from "./rows.ts"
 import { RowSearch } from "./search.ts"
 import { type SelectedRow, Selection } from "./selection.ts"
 
@@ -48,6 +48,11 @@ export interface GridOptions {
    * statement runs again. Without them, every column is shown and follows its content.
    */
   readonly choices?: ColumnChoices
+  /**
+   * Lets the rows be counted while nothing else is read. Without it, they are only counted to go to
+   * the last one.
+   */
+  readonly count?: BackgroundCount
 }
 
 /** The most rows that can be selected at once, of which those not loaded have to be read. */
@@ -103,16 +108,17 @@ interface RowRange {
 
 /** A table of rows with a cell under the cursor. `drawGrid` draws it. */
 export class Grid {
-  readonly columns: readonly GridColumn[]
   /** What the server says of each column, in the same order. */
   readonly fields: DataSource["fields"]
   /** What `/` looks for in the rows in memory. The functions below change it. */
   readonly search: RowSearch
   /** What the user chose for the columns, to give to the next grid of the same buffer. */
   readonly choices: ColumnChoices
+  private described: readonly GridColumn[]
   private readonly keys: readonly string[]
   /** The columns that are not hidden, by their index in `columns`. */
   private shown: readonly number[] = []
+  private readonly source: DataSource
   private readonly rows: LoadedRows
   private readonly cell: CellRenderer
   private readonly gutter: ((index: number, row: Row) => RowMark | null) | null
@@ -141,14 +147,16 @@ export class Grid {
   private room = maxChosenWidth
 
   constructor(options: GridOptions) {
-    this.columns = options.columns
-    const { columns, source, run, windowSize } = options
+    this.described = options.columns
+    const { columns, source, run, windowSize, count = null } = options
+    this.source = source
     this.fields = source.fields
     this.chosen = new Selection(options.key ?? [])
-    this.rows = new LoadedRows(source, run, windowSize, (offset, rows) => {
+    const receive = (offset: number, rows: readonly Row[]) => {
       this.chosen.learn(offset, rows)
       this.search.resume()
-    })
+    }
+    this.rows = new LoadedRows(source, run, windowSize, receive, count)
     this.search = new RowSearch(
       this.rows,
       columns,
@@ -163,6 +171,11 @@ export class Grid {
     this.keys = columnKeys(columns.map((column) => column.name))
     this.listShown()
     this.goToColumn(0)
+  }
+
+  /** The columns, in the order of the values of a row. */
+  get columns(): readonly GridColumn[] {
+    return this.described
   }
 
   /** The row of the cursor, from 0. */
@@ -192,6 +205,31 @@ export class Grid {
   /** How many rows there are, or null until the end was reached. */
   get rowCount(): number | null {
     return this.rows.count
+  }
+
+  /** About how many rows there are, or null when the count is known or nothing tells. */
+  get estimate(): number | null {
+    return this.rows.estimate
+  }
+
+  /** How long the server took to give the last rows that were read, in milliseconds. */
+  get durationMs(): number {
+    return this.source.lastDurationMs
+  }
+
+  /** The command tag of a statement that ran once, such as `UPDATE 3`, or null for a query. */
+  get command(): string | null {
+    return this.source.command
+  }
+
+  /** Whether there were more rows than those that can be shown. */
+  get isTruncated(): boolean {
+    return this.source.truncated
+  }
+
+  /** Whether `close` was called. */
+  get isClosed(): boolean {
+    return this.rows.isClosed
   }
 
   /** Whether the cursor waits for the rows to be counted. */
@@ -538,6 +576,33 @@ export class Grid {
     const indexes = Array.from({ length: end - first }, (_, position) => first + position)
     const found = await this.rows.read(indexes, signal)
     return [...found].map(([index, row]): SelectedRow => ({ index, row }))
+  }
+
+  /**
+   * Replaces what is known of the columns, such as their keys, which can be read after the rows.
+   * They must be the same ones, with values of the same kinds. `key` is as in the options: the rows
+   * that are selected stay selected.
+   */
+  describe(columns: readonly GridColumn[], key: readonly number[] = []): void {
+    this.described = columns
+    this.chosen.useKey(key)
+    for (const [index, width] of this.headerWidths().entries()) {
+      this.widths[index] = Math.max(this.widths[index] ?? 0, width)
+    }
+  }
+
+  /** Puts the cursor and the view where they are in another grid, whose statement ran again. */
+  takePlaceOf(other: Grid): void {
+    this.goToRow(other.row)
+    this.goToColumn(other.column)
+    this.top = other.top
+    this.left = other.left
+  }
+
+  /** Stops counting the rows, to leave the connection to something else. */
+  stopCounting(): void {
+    this.toEnd = false
+    this.rows.stopCounting()
   }
 
   /** Cancels the requests and closes the source. The rows in memory can still be drawn. */
