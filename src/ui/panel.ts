@@ -82,6 +82,11 @@ export interface Feature {
    * keys are text. Returns whether the key was of use.
    */
   type?: (app: App, key: Key) => boolean
+  /**
+   * Set when it has a component that reads its keys itself, as a panel can. That component gets each
+   * key before the keymap, while the feature has the keys.
+   */
+  input?: PanelInput
 }
 
 /** What a panel or a tab receives to draw its content. The shell has drawn what is around. */

@@ -83,3 +83,41 @@ test("a feature takes what is typed in its own mode, except the keys that are bo
   ui.press("x")
   assert.equal(typed, "q1?<a b>!")
 })
+
+test("a component of a feature reads each key first, and gives back those it does not use", () => {
+  let read = ""
+  let open = true
+  const pad: Feature = {
+    focus: () => (open ? { component: "pad", modal: true } : null),
+    input: {
+      handle: (_app, key) => {
+        read += key.text
+        return key.text === "x" || key.text === "q" ? [key] : []
+      },
+      pending: () => read.slice(-1),
+      prompt: () => (read.endsWith("/") ? "/abc" : null),
+    },
+  }
+  const close: Action = {
+    id: "pad.close",
+    description: "close the pad",
+    bindings: [{ context: "component:pad", keys: "x" }],
+    run: () => {
+      open = false
+    },
+  }
+  const ui = openUiTest({ features: [pad], actions: () => [close] })
+  ui.press("j", "?", "q")
+  assert.equal(read, "j?q")
+  assert.equal(ui.stops(), 0)
+  assert.equal(ui.app.state.help, null)
+  assert.match(ui.terminal.screen().at(-2) ?? "", / q$/)
+  ui.press("/")
+  assert.match(ui.terminal.screen().at(-1) ?? "", /^ \/abc$/)
+  ui.press("x")
+  assert.equal(open, false)
+  // The panel has its keys again.
+  ui.press("tab")
+  assert.equal(read, "j?q/x")
+  assert.equal(ui.app.state.focus, "schema")
+})

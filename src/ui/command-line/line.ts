@@ -5,10 +5,15 @@ import { clustersOf } from "../editor/graphemes.ts"
 import type { CommandLineState, TypedLine } from "./command-line.state.ts"
 import type { Commands } from "./registry.ts"
 
-/** Opens an empty line. */
-export function openLine(state: CommandLineState): void {
+/**
+ * Opens an empty line.
+ *
+ * @param commands the only ones that can be typed, for what is over the panels. Null for those of the
+ * app.
+ */
+export function openLine(state: CommandLineState, commands: Commands | null = null): void {
   const recalled = state.history.length
-  state.typed = { text: "", cursor: 0, completion: null, recalled, draft: "" }
+  state.typed = { text: "", cursor: 0, completion: null, recalled, draft: "", commands }
 }
 
 /** Closes the line and forgets what was typed. */

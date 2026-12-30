@@ -1,3 +1,5 @@
+import type { Commands } from "./registry.ts"
+
 /** The names that Tab goes through, and the one shown. */
 interface Completion {
   readonly names: readonly string[]
@@ -16,6 +18,8 @@ export interface TypedLine {
   recalled: number
   /** What was typed before recalling a command. */
   draft: string
+  /** The only commands that can be typed, or null for those of the app. */
+  readonly commands: Commands | null
 }
 
 /** The command line, in the state of the app. */

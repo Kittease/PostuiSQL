@@ -67,6 +67,10 @@ const roomForHints = 24
 
 /** The component that reads its own keys, when the next key is for it. */
 function inputOf(state: AppState, features: readonly Feature[]): PanelInput | undefined {
+  const input = featureInFront(state, features)?.input
+  if (input !== undefined) {
+    return input
+  }
   const { modal = false } = focusOf(state, panels, features)
   return modal ? undefined : panels.find((panel) => panel.id === state.focus)?.input
 }
@@ -94,7 +98,8 @@ function promptOf({ state, commands }: App, features: readonly Feature[]): Promp
   }
   const { text, cursor } = typed
   const { name, argument } = parseCommand(text)
-  const expected = argument === "" ? commands.find(name)?.argument : undefined
+  const known = state.commandLine.typed?.commands ?? commands
+  const expected = argument === "" ? known.find(name)?.argument : undefined
   const space = text.endsWith(" ") ? "" : " "
   return {
     before: `:${text.slice(0, cursor)}`,
