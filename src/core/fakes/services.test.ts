@@ -8,6 +8,7 @@ import {
   PgError,
   type Profile,
   RefusedError,
+  type Row,
   type Services,
 } from "../index.ts"
 import {
@@ -356,6 +357,65 @@ describe("applying changes", () => {
     const { services, connection } = await start(production)
     await assert.rejects(services.data.apply(connection, [insert]), RefusedError)
     assert.deepEqual(services.connections.current?.statements, [])
+  })
+})
+
+describe("importing rows", () => {
+  const relationOf = ({ shop }: FakeServices) => {
+    const relation = shop.find("customers")?.relation
+    assert.ok(relation !== undefined)
+    return relation
+  }
+  const rowsOf = (services: FakeServices, names: readonly string[], rows: readonly Row[]) => {
+    const relation = relationOf(services)
+    const columns = relation.columns.filter(({ name }) => names.includes(name))
+    return { relation, columns, rows }
+  }
+  const required = ["id", "email", "name", "country"]
+  const row = (id: number): Row => [`${id}`, `${id}@example.com`, "Ada", "FR"]
+
+  test("writes every row, or none and names the one at fault", async () => {
+    const { services, connection } = await start()
+    const count = services.shop.records("customers").length
+    const good = rowsOf(services, required, [row(900), row(901)])
+    assert.deepEqual(await services.data.importRows(connection, good), { ok: true, count: 2 })
+    assert.equal(services.shop.records("customers").length, count + 2)
+    const bad = rowsOf(services, required, [row(902), row(900)])
+    const failure = await services.data.importRows(connection, bad)
+    assert.ok(!failure.ok)
+    assert.deepEqual([failure.firstRow, failure.lastRow], [2, 2])
+    assert.equal(services.shop.records("customers").length, count + 2)
+  })
+
+  test("tells its progress, and can be cancelled while it waits", async () => {
+    const { services, connection } = await start()
+    const count = services.shop.records("customers").length
+    const rows = rowsOf(
+      services,
+      required,
+      Array.from({ length: 1200 }, (_, index) => row(1000 + index)),
+    )
+    const controller = new AbortController()
+    const progress: number[] = []
+    const work = services.data.importRows(connection, rows, {
+      signal: controller.signal,
+      onProgress: (one) => {
+        progress.push(one.rows)
+        if (one.rows === 1000) {
+          services.data.pause()
+          controller.abort()
+        }
+      },
+    })
+    await assert.rejects(work, isCancelled)
+    assert.deepEqual(progress, [0, 500, 1000])
+    assert.equal(services.shop.records("customers").length, count)
+  })
+
+  test("refuses on a read-only profile", async () => {
+    const { services, connection } = await start(production)
+    const rows = rowsOf(services, required, [row(900)])
+    await assert.rejects(services.data.importRows(connection, rows), RefusedError)
   })
 })
 

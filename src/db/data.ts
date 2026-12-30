@@ -3,10 +3,12 @@ import type { ApplyResult, Change } from "../core/change.ts"
 import type { Connection, RequestOptions } from "../core/connection.ts"
 import type { DataSource, OpenOptions } from "../core/datasource.ts"
 import { RefusedError } from "../core/errors.ts"
+import type { ImportOptions, ImportResult, RowImport } from "../core/import.ts"
 import type { Value } from "../core/result.ts"
 import type { CatalogService, DataService } from "../core/services.ts"
 import { applyChanges } from "./apply.ts"
 import { openDataSource } from "./datasource.ts"
+import { importRows } from "./import.ts"
 
 /**
  * Creates the service that reads and writes rows.
@@ -44,5 +46,13 @@ class ServerData implements DataService {
     }
     const { relations, foreignKeys } = await this.#catalog.snapshot(connection)
     return applyChanges(connection, changes, { relations, foreignKeys }, options)
+  }
+
+  async importRows(
+    connection: Connection,
+    rows: RowImport,
+    options: ImportOptions = {},
+  ): Promise<ImportResult> {
+    return importRows(connection, rows, options)
   }
 }

@@ -3,6 +3,7 @@ import {
   type AppliedChange,
   type ApplyFailure,
   type ApplyResult,
+  type Assignment,
   applyProblemOf,
   type Change,
   type NewValue,
@@ -10,6 +11,7 @@ import {
 import type { Connection, RequestOptions } from "../connection.ts"
 import type { DataSource, RowWindow } from "../datasource.ts"
 import { ConnectionError, PgError, RefusedError } from "../errors.ts"
+import type { ImportOptions, ImportResult, RowImport } from "../import.ts"
 import type { Field, Notice, ResultSet, Row, Value } from "../result.ts"
 import type { Clock, DataService } from "../services.ts"
 import { fakeOf } from "./catalog.ts"
@@ -20,6 +22,9 @@ import { tokenize } from "./tokens.ts"
 
 /** How many rows are kept of a statement that cannot be read in windows. */
 const keptRows = 1000
+
+/** How many rows of an import are written between two reports of its progress. */
+const importedTogether = 500
 
 /** Reads and changes the rows of a `FakeDatabase`. */
 export class FakeData extends Gate implements DataService {
@@ -73,6 +78,45 @@ export class FakeData extends Gate implements DataService {
       }
       throw error
     }
+  }
+
+  /**
+   * Checks what `apply` checks. The progress is reported every 500 rows, where `pause` stops the
+   * import and `failNext` makes it fail.
+   */
+  async importRows(
+    connection: Connection,
+    { relation, columns, rows }: RowImport,
+    { signal, onProgress }: ImportOptions = {},
+  ): Promise<ImportResult> {
+    const fake = fakeOf(connection)
+    if (fake.target.readOnly) {
+      throw new RefusedError("This profile is read-only. Nothing was imported.")
+    }
+    const { schema, name } = relation
+    const table = fake.database.find(name, schema)
+    if (table === null) {
+      const message = `relation "${name}" does not exist`
+      throw new PgError({ severity: "ERROR", code: "42P01", message })
+    }
+    const written = [...table.rows]
+    for (const [index, row] of rows.entries()) {
+      if (index % importedTogether === 0) {
+        onProgress?.({ phase: "writing", rows: index })
+        await this.pass(signal)
+      }
+      const values = columns.map(({ name: column }, position): Assignment => {
+        return { column, to: { kind: "value", value: row[position] ?? null } }
+      })
+      const change: Change = { kind: "insert", id: "", relation: { schema, name }, values }
+      const outcome = this.writeOne(table.relation, written, change)
+      if ("ok" in outcome) {
+        const { column, message } = outcome
+        return { ok: false, firstRow: index + 1, lastRow: index + 1, column, message }
+      }
+    }
+    table.rows = written
+    return { ok: true, count: rows.length }
   }
 
   private write(database: FakeDatabase, changes: readonly Change[]): ApplyResult {
