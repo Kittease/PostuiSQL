@@ -1,0 +1,112 @@
+# Contributing
+
+Bug reports, ideas and pull requests are welcome on [GitHub](https://github.com/Kittease/PostuiSQL/issues). For anything larger than a fix, open an issue first, so that we agree on what to build.
+
+In a bug report, give the output of `postuisql --version`, your system and terminal, the version of the server, and the keys or the command that lead to the problem. Remove passwords and private data from what you paste.
+
+## Run it from the source
+
+You need Node 24 or later.
+
+```sh
+git clone https://github.com/Kittease/PostuiSQL.git
+cd PostuiSQL
+npm ci
+npm run dev -- --demo   # the interface on sample data, without a server
+```
+
+Whatever follows `--` goes to PostuiSQL: `npm run dev -- profiles list`.
+
+To make the native executable, run `npm run build`, which writes `dist/postuisql`. It needs a C compiler: `clang` on macOS and Linux, `zig` on Windows.
+
+## Before you start
+
+- [spec.md](spec.md) holds the product decisions, the architecture and the rules of the native build.
+- [CLAUDE.md](../CLAUDE.md) holds the rules of the code and the form of commits. It is written for AI agents, but everything outside of the parts about the board and the tickets applies to everyone.
+- `prototype/` is the layout the interface follows: `node prototype/app.ts`.
+
+## Checks
+
+```sh
+npm run verify      # everything that needs no server, as CI does
+npm run test:int    # the tests that need the development database
+npm run format      # fix the format
+```
+
+`npm run verify` runs the linter, the type checker, the tests, the native check, the build, and a short run of the executable. While you work, one step is often enough: `npm test`, or `node --test src/sql/format.test.ts` for one file.
+
+## Documentation
+
+| File | Where it comes from |
+| --- | --- |
+| [keys.md](keys.md), [cli.md](cli.md) and the picture in the [README](../README.md) | `npm run docs`, before a release |
+| [config.md](config.md) | `npm run docs -- docs/config.md`, when a setting changes |
+| The rest of the README, [files.md](files.md), [faq.md](faq.md) and this file | Written by hand |
+
+`test/user-docs.test.ts` checks the files written by hand: their keys and commands exist, their example files have no mistake, and the links between documents lead somewhere. Write keys as `<kbd>gg</kbd>`, with the names that the help shows, so that it finds them.
+
+## Development database
+
+You need Docker, with Compose. The server runs PostgreSQL 18 and holds an example shop.
+
+```sh
+npm run db:up       # start the server and load the seed
+npm run db:psql     # open psql on the shop database
+npm run db:reset    # put the shop database back to the seed
+npm run db:down     # stop the server and keep its data
+```
+
+To open it in PostuiSQL:
+
+```sh
+npm run dev -- postgres://postuisql:postuisql@127.0.0.1:54329/shop
+```
+
+`db:reset` discards everything you changed in `shop` and closes the sessions that use it. To delete the data of the server as well, run `npm run db:down -- --volumes`.
+
+| | |
+| --- | --- |
+| Host and port | `127.0.0.1`, port `54329` |
+| Database | `shop` |
+| Superuser | `postuisql`, password `postuisql` |
+| Read-only role | `readonly`, password `readonly` |
+| URL | `postgres://postuisql:postuisql@127.0.0.1:54329/shop` |
+
+The server accepts connections from your machine only. All checkouts and worktrees of the repository share it.
+
+### Seed
+
+The files in `seed/` run in alphabetical order. They always produce the same rows: compute values from the row number, never with `random()` or `now()`.
+
+| Relation | Rows | What it is for |
+| --- | --- | --- |
+| `customers` | 2,000 | uuid, domain, array, nullable jsonb |
+| `products` | 40 | enum, numeric, interval, bytea, generated column |
+| `orders` | 20,000 | foreign key, triggers that set `updated_at` and write to `audit.events` |
+| `order_items` | 50,000 | two foreign keys, generated column |
+| `order_lines` | 5,000 | composite primary key |
+| `order_line_returns` | 200 | composite foreign key |
+| `newsletter_signups` | 100 | no primary key, identical rows |
+| `"Odd Names"` | 2 | identifiers that need quoting |
+| `type_samples` | 5 | null, empty and extreme values of each type |
+| `v_monthly_revenue` | 12 | view |
+| `mv_product_sales` | 40 | materialized view |
+| `audit.events` | 1,000,000 | large table |
+
+The seed is loaded once into a template database, `seed_<hash>`, named after the content of `seed/`. After you change a file, `npm run db:reset` or `npm run test:int` loads the new version beside the old one, so other checkouts are not disturbed.
+
+### Integration tests
+
+`npm run test:int` runs the `*.int.test.ts` files against the server. Each file gets its own copy of the seed, dropped at the end:
+
+```ts
+import { createTestDatabase } from "../helpers/db.ts"
+
+const db = createTestDatabase()
+
+test("counts the events", () => {
+  assert.equal(db.psql("SELECT count(*) FROM audit.events"), "1000000")
+})
+```
+
+`db.url()` returns the connection URL of the copy, and `db.url("readonly")` the same for the read-only role. Never write to `shop` from a test.
