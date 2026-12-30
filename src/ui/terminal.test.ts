@@ -1,50 +1,12 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { type Frame, text } from "tui"
+import { fakeTerminal } from "../../test/helpers/fake-terminal.ts"
 import { openTerminal } from "./terminal.ts"
 
 /** The sequences that take the whole screen and give it back. */
 const enter = "\x1b[?1049h"
 const leave = "\x1b[?1049l"
-
-/** A terminal in memory that counts the listeners it has. */
-function fakeTerminal() {
-  let written = ""
-  let raw = false
-  const listeners = new Set<unknown>()
-  const input = {
-    isTTY: true,
-    setRawMode: (on: boolean) => {
-      raw = on
-    },
-    on: (_event: "data", listener: (chunk: Uint8Array) => void) => listeners.add(listener),
-    off: (_event: "data", listener: (chunk: Uint8Array) => void) => listeners.delete(listener),
-    resume: () => {},
-    pause: () => {},
-  }
-  const output = {
-    isTTY: true,
-    columns: 20,
-    rows: 3,
-    write: (bytes: Uint8Array | string) => {
-      written += typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes)
-    },
-    on: (_event: "resize", listener: () => void) => listeners.add(listener),
-    off: (_event: "resize", listener: () => void) => listeners.delete(listener),
-  }
-  return {
-    input,
-    output,
-    listeners,
-    raw: () => raw,
-    /** What was written since the last call. */
-    take: () => {
-      const taken = written
-      written = ""
-      return taken
-    },
-  }
-}
 
 function open() {
   const terminal = fakeTerminal()
