@@ -1,11 +1,14 @@
-import { type Frame, type Key, matchesShortcut, paint, runApp } from "tui"
+import { type Frame, type Key, paint, type Rect, runApp } from "tui"
 import { isCancelled, type Services, type ThemeName } from "../core/index.ts"
+import { actionSets } from "./action-sets.ts"
 import { notify } from "./actions.ts"
 import type { Area } from "./draw.ts"
+import { focusOf } from "./focus.ts"
+import { createKeymap } from "./keymap/keymap.ts"
 import { drawPanelFrame, drawTooSmall, layoutOf } from "./layout.ts"
 import type { App, PanelArea } from "./panel.ts"
 import { panels } from "./panels/index.ts"
-import { type AppState, createState } from "./state.ts"
+import { createState } from "./state.ts"
 import { drawHints, drawStatus } from "./status.ts"
 import { componentTheme } from "./theme.ts"
 
@@ -29,7 +32,8 @@ export interface AppShell extends App {
 }
 
 /** Draws the whole screen from the state. */
-function drawApp(frame: Frame, state: AppState): void {
+function drawApp(frame: Frame, app: App): void {
+  const { state, keymap } = app
   const { theme } = state
   frame.cursor = null
   frame.theme = componentTheme(theme)
@@ -55,7 +59,7 @@ function drawApp(frame: Frame, state: AppState): void {
       { frame, theme, rect: placed.rect },
       {
         number: index + 1,
-        title: panel.title(state),
+        title: panel.title?.(state) ?? panel.name,
         tabs: panel.tabs?.(state) ?? null,
         footer: panel.footer?.(state) ?? "",
         focused,
@@ -64,13 +68,16 @@ function drawApp(frame: Frame, state: AppState): void {
     const area: PanelArea = { frame, theme, rect, state, focused }
     panel.draw(area)
   }
-  drawStatus({ frame, theme, rect: layout.status }, state)
+  drawStatus({ frame, theme, rect: layout.status }, state, keymap.pending())
   drawHints({ frame, theme, rect: layout.hints })
 }
 
 /** Creates the app on the given services. Nothing runs until `start`. */
 export function createApp(services: Services, theme: ThemeName): AppShell {
   const state = createState(theme)
+  const keymap = createKeymap()
+  const guards: (() => boolean)[] = []
+  let screen: Rect = { x: 0, y: 0, columns: 0, rows: 0 }
   const running = new Set<Promise<void>>()
   let host: Host | null = null
 
@@ -88,24 +95,41 @@ export function createApp(services: Services, theme: ThemeName): AppShell {
   const app: AppShell = {
     state,
     services,
+    keymap,
+    screen: () => screen,
     redraw: () => host?.redraw(),
     run: (effect) => {
       const work = perform(effect)
       running.add(work)
       void work.then(() => running.delete(work))
     },
-    quit: () => host?.stop(),
-    view: (frame) => drawApp(frame, state),
-    // Replaced by the keymap in TSQL-35.
-    keys: (key) => {
-      if (!matchesShortcut(key, "q")) {
-        return false
+    quit: () => {
+      // `every` stops at the first guard that refuses.
+      if (guards.every((mayQuit) => mayQuit())) {
+        app.close()
+      } else {
+        host?.redraw()
       }
-      app.quit()
-      return true
     },
-    start: (screen) => {
-      host = screen
+    close: () => host?.stop(),
+    guardQuit: (mayQuit) => {
+      guards.push(mayQuit)
+    },
+    view: (frame) => {
+      screen = frame.rect
+      drawApp(frame, app)
+    },
+    keys: (key) => {
+      const pending = keymap.pending()
+      const { type } = keymap.handle(key, state.mode, focusOf(state, panels))
+      if (keymap.pending() !== pending) {
+        // Also when nothing took the key: the status line must not show dropped keys.
+        host?.redraw()
+      }
+      return type === "handled" || type === "pending" || type === "cancelled"
+    },
+    start: (connected) => {
+      host = connected
       for (const panel of panels) {
         panel.start?.(app)
       }
@@ -118,6 +142,11 @@ export function createApp(services: Services, theme: ThemeName): AppShell {
         await Promise.all(running)
       }
     },
+  }
+  for (const actions of actionSets) {
+    for (const action of actions(app)) {
+      keymap.register(action)
+    }
   }
   return app
 }

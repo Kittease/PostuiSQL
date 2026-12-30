@@ -3,6 +3,7 @@
 import type { ThemeName } from "../core/index.ts"
 import {
   type AppState,
+  mainPanels,
   type Notification,
   type OpenObject,
   type PanelId,
@@ -11,6 +12,11 @@ import {
 } from "./state.ts"
 import { themes } from "./theme.ts"
 
+// Copies, because the native build refuses to pass the tuples themselves as lists of any panel.
+const sidebarColumn = sidebarPanels.map((id): PanelId => id)
+const mainColumn = mainPanels.map((id): PanelId => id)
+const panelOrder = [...sidebarColumn, ...mainColumn]
+
 /** Gives the focus to a panel. While zoomed, that panel takes the work area. */
 export function focusPanel(state: AppState, id: PanelId): void {
   state.focus = id
@@ -18,6 +24,41 @@ export function focusPanel(state: AppState, id: PanelId): void {
   if (sidebar !== undefined) {
     state.lastSidebar = sidebar
   }
+  const main = mainPanels.find((panel) => panel === id)
+  if (main !== undefined) {
+    state.lastMain = main
+  }
+}
+
+/** Moves the focus along the numbers of the panels, around both ends. */
+export function cyclePanel(state: AppState, step: number): void {
+  const next = wrapIndex(panelOrder.indexOf(state.focus) + step, panelOrder.length)
+  focusPanel(state, panelOrder[next] ?? state.focus)
+}
+
+/** Keeps an index inside a list by going around its ends. */
+export function wrapIndex(index: number, length: number): number {
+  return ((index % length) + length) % length
+}
+
+/** A direction on the screen, as the vim key that means it. */
+export type Direction = "h" | "j" | "k" | "l"
+
+/**
+ * Moves the focus to the panel on that side, and nowhere past the last one. Between the sidebar
+ * and the main pane, it goes back to the panel that had the focus there last.
+ */
+export function movePanel(state: AppState, direction: Direction, count = 1): void {
+  const inSidebar = sidebarColumn.includes(state.focus)
+  if (direction === "h" || direction === "l") {
+    if (inSidebar === (direction === "l")) {
+      focusPanel(state, inSidebar ? state.lastMain : state.lastSidebar)
+    }
+    return
+  }
+  const column = inSidebar ? sidebarColumn : mainColumn
+  const wanted = column.indexOf(state.focus) + (direction === "j" ? count : -count)
+  focusPanel(state, column[Math.max(0, Math.min(wanted, column.length - 1))] ?? state.focus)
 }
 
 /** Makes the focused panel fill the work area, or puts every panel back. */

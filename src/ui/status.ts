@@ -1,6 +1,7 @@
 // The two lines at the bottom of the screen.
 import { type Color, truncate, widthOf } from "tui"
 import { type Area, put } from "./draw.ts"
+import type { Mode } from "./keymap/keymap.ts"
 import type { AppState, Notification, OpenObject } from "./state.ts"
 import type { Theme } from "./theme.ts"
 
@@ -10,6 +11,10 @@ function nameOf(open: OpenObject): string {
 
 function colorOf(level: Notification["level"], theme: Theme): Color {
   return level === "info" ? theme.muted : theme[level]
+}
+
+function colorOfMode(mode: Mode, theme: Theme): Color {
+  return mode === "insert" ? theme.success : mode === "command" ? theme.warning : theme.focus
 }
 
 /** Writes the notification on the right and returns the columns left for the rest. */
@@ -23,20 +28,31 @@ function drawNotification(area: Area, notification: Notification, from: number, 
   return column - 2
 }
 
-/** Draws the status line: the mode, the profile, what is open, and the last notification. */
-export function drawStatus(area: Area, state: AppState): void {
+/**
+ * Draws the status line: the mode, the profile, what is open, the keys typed so far, and the last
+ * notification.
+ */
+export function drawStatus(area: Area, state: AppState, pending: string): void {
   const { theme, rect } = area
   const mode = ` ${state.mode.toUpperCase()} `
-  const from = put(area, 0, 0, mode, { fg: theme.onAccent, bg: theme.focus, bold: true }) + 1
+  const from =
+    put(area, 0, 0, mode, { fg: theme.onAccent, bg: colorOfMode(state.mode, theme), bold: true }) +
+    1
 
   const profile = state.profile?.name ?? "not connected"
   const open = state.open === null ? "" : ` › ${nameOf(state.open)}`
   const badge = state.profile?.readOnly === true ? " READ-ONLY " : ""
-  const wanted = widthOf(profile + open) + (badge === "" ? 0 : 2 + widthOf(badge))
-  const end =
+  const pendingWidth = pending === "" ? 0 : 2 + widthOf(pending)
+  const wanted = widthOf(profile + open) + (badge === "" ? 0 : 2 + widthOf(badge)) + pendingWidth
+  const right =
     state.notification === null
       ? rect.columns
       : drawNotification(area, state.notification, from, wanted)
+
+  const end = right - pendingWidth
+  if (pending !== "") {
+    put(area, right - widthOf(pending), 0, pending, { bold: true })
+  }
 
   // The badge is what must not be missed, so the names are the ones to be cut.
   const names = end - from - (badge === "" ? 0 : 2 + widthOf(badge))

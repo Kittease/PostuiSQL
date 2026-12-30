@@ -40,7 +40,7 @@ function draw(area: PanelArea): void {
 /** Panel 1: the saved connections. */
 export const profilesPanel: Panel = {
   id: "profiles",
-  title: () => "Profiles",
+  name: "Profiles",
   contentRows: ({ profiles }) => Math.max(1, profiles.items.length),
   start: (app) => app.run(() => load(app)),
   draw,

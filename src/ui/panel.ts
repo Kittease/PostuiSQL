@@ -1,11 +1,17 @@
+import type { Rect } from "tui"
 import type { Services } from "../core/index.ts"
 import type { Area } from "./draw.ts"
+import type { Action, Keymap } from "./keymap/keymap.ts"
 import type { AppState, OpenObject, PanelId, TabId } from "./state.ts"
 
 /** The running app, as panels and effects see it. */
 export interface App {
   readonly state: AppState
   readonly services: Services
+  /** The registered actions and the keys bound to them. */
+  readonly keymap: Keymap
+  /** The size of the screen when it was last drawn, for the actions that move by a page. */
+  screen: () => Rect
   /** Draws again. Call it after a change that no key caused, such as one made by a timer. */
   redraw: () => void
   /**
@@ -13,9 +19,22 @@ export interface App {
    * notification, unless the work was cancelled.
    */
   run: (effect: () => Promise<void>) => void
-  /** Closes the interface. */
+  /** Closes the interface, unless a guard refuses. */
   quit: () => void
+  /** Closes the interface without asking the guards. */
+  close: () => void
+  /**
+   * Adds a check that `quit` makes first. A guard that returns false keeps the interface open, and
+   * says why or asks the user what to do. The guards after it are not asked until the next `quit`.
+   */
+  guardQuit: (mayQuit: () => boolean) => void
 }
+
+/**
+ * The actions of one feature. Each set has its line in `action-sets.ts`. It is called once, when
+ * the app is created: the actions keep the app to work on it.
+ */
+export type ActionSet = (app: App) => readonly Action[]
 
 /** What a panel or a tab receives to draw its content. The shell has drawn what is around. */
 export interface PanelArea extends Area {
@@ -37,12 +56,19 @@ export interface TabStrip {
  */
 export interface Panel {
   readonly id: PanelId
-  /** Written in the top border, after the number. */
-  title: (state: AppState) => string
+  /** What the panel is called, in its border and in the help. */
+  readonly name: string
+  /** Written in the top border in place of the name. */
+  title?: (state: AppState) => string
   /** Written in place of the title. */
   tabs?: (state: AppState) => TabStrip
   /** Written in the bottom border. */
   footer?: (state: AppState) => string
+  /**
+   * The component of the panel that has the focus with it, or null: its bindings, in the context
+   * `component:<name>`, win over those of the panel.
+   */
+  component?: (state: AppState) => string | null
   /** How many rows the content would fill, for the panels whose height follows it. */
   contentRows?: (state: AppState) => number
   /** Called once when the interface opens, to load what the panel shows. */

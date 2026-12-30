@@ -14,7 +14,7 @@ function tabs(state: AppState): TabStrip {
 /** Panel 6: the tabs about the result of the statement. Each one is a file of `src/ui/tabs`. */
 export const resultsPanel: Panel = {
   id: "results",
-  title: () => "Results",
+  name: "Results",
   tabs,
   draw: (area) => activeTab(area.state).draw(area),
 }

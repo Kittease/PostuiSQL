@@ -21,7 +21,7 @@ export interface UiTest {
   services: FakeServices
   /** The screen itself, for what the other members do not cover: cells, clicks, `find`. */
   terminal: ReturnType<typeof createTestApp>
-  /** Presses keys one after the other, by their tui shortcut: `j`, `enter`, `ctrl+w`. */
+  /** Presses keys one after the other, by their tui shortcut: `j`, `enter`, `ctrl+w`, `+`. */
   press: (...shortcuts: string[]) => void
   /** Changes the state as an action would, and draws. */
   update: (change: (state: AppState) => void) => void
@@ -61,7 +61,12 @@ export function openUiTest(options: UiTestOptions = {}): UiTest {
     terminal,
     press: (...shortcuts) => {
       for (const shortcut of shortcuts) {
-        terminal.press(shortcut)
+        if (shortcut === "+") {
+          // In a shortcut, a plus sign separates the modifiers from the key.
+          terminal.type("+")
+        } else {
+          terminal.press(shortcut)
+        }
       }
     },
     update: (change) => {

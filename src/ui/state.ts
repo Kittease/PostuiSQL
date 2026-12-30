@@ -9,7 +9,8 @@ export const sidebarPanels = ["profiles", "schema", "changes", "queries"] as con
 export const mainPanels = ["sql", "results"] as const
 
 export type SidebarPanelId = (typeof sidebarPanels)[number]
-export type PanelId = SidebarPanelId | (typeof mainPanels)[number]
+export type MainPanelId = (typeof mainPanels)[number]
+export type PanelId = SidebarPanelId | MainPanelId
 
 /** The tabs of the results panel. */
 export type TabId = "results" | "structure" | "chart" | "explain" | "relations"
@@ -42,6 +43,8 @@ export interface AppState {
   focus: PanelId
   /** The sidebar panel that had the focus last: it is the one expanded on a short terminal. */
   lastSidebar: SidebarPanelId
+  /** The main panel that had the focus last: moving right from the sidebar goes back to it. */
+  lastMain: MainPanelId
   /** Whether the focused panel fills the work area. */
   zoomed: boolean
   /** The tab the user chose. `activeTab` tells which one is shown. */
@@ -60,6 +63,7 @@ export function createState(theme: ThemeName): AppState {
     mode: "normal",
     focus: "profiles",
     lastSidebar: "profiles",
+    lastMain: "results",
     zoomed: false,
     tab: "results",
     profile: null,

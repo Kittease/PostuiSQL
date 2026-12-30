@@ -12,6 +12,7 @@ function title({ open }: AppState): string {
 /** Panel 5: the statement that produced the rows of the results panel. */
 export const sqlPanel: Panel = {
   id: "sql",
+  name: "SQL",
   title,
   draw: (area) => putMessage(area, "The SQL statement will appear here."),
 }

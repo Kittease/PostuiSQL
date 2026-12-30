@@ -47,5 +47,15 @@ for (const name of themeNames) {
   console.log(name, JSON.stringify(cells))
 }
 
+// Every kind of key: a sequence, a count, a modifier, a refusal.
+for (const keys of ["+", "g 2", "2 ctrl+w", "w", "ctrl+l", "["]) {
+  ui.press(...keys.split(" "))
+  console.log(keys, ui.screen())
+}
+let mayQuit = false
+ui.app.guardQuit(() => mayQuit)
+ui.press("q")
+console.log(ui.stops())
+mayQuit = true
 ui.press("q")
 console.log(ui.stops())
