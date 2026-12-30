@@ -26,7 +26,8 @@ jobs:
   verify:
     name: Verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # The Windows job has taken 15 minutes. A release stops when one job runs out of time.
+    timeout-minutes: 30
     strategy:
       # One system failing must not hide the result of the others.
       fail-fast: false
