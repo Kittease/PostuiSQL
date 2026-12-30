@@ -33,6 +33,8 @@ const scenarios: [status: number, ...args: string[]][] = [
   [0, "commands"],
   [0, "commands", "--format", "json"],
   [0, "commands", "--format=csv", "--no-color"],
+  [0, "agent-guide"],
+  [0, "agent-guide", "--format", "json"],
   [2],
   [2, "profiles", "show", "closd"],
   [2, "commands", "--project-dir", "/missing/project"],
