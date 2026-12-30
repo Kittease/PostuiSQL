@@ -71,6 +71,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Lists | `j k` with counts · `gg` `G` · `Ctrl+d/u` · `/` `n` `N` · `Enter` or `l` open or unfold · `h` fold |
 | Search in a list or in the loaded rows | text · `Enter` stay on the match · `Esc` or `Ctrl+c` go back and forget the search · `Ctrl+w` / `Ctrl+u` erase a word / everything |
 | Grid | `h j k l` with counts · `gg` `G` `0` `$` · `Ctrl+d/u/f/b` · `Space` select · `V` visual rows · `Ctrl+a` select every loaded row, or none · `i` or `Enter` edit · `o` new row · `dd` delete · `y` copy the value, the selected rows, or that many rows with a count, `yy` the row · `p` paste rows as inserts · `u` / `Ctrl+r` undo / redo the queue · `s` sort · `f` filter by value · `F` filter builder · `X` clear filters · `/` find in loaded rows, `n` `N` next and previous match, `Esc` clear the highlights, then an error, the selection, or another message · `gd` follow foreign key · `gr` referencing rows · `Ctrl+o` / `Ctrl+i` jump back / forward · `K` cell detail · `<` `>` column width, `z=` reset them · `zc` `zo` hide / show columns · `R` re-run |
+| Cell being edited | text, edited as in a shell · `Enter` queue · `Tab` queue, then edit the next cell · `Ctrl+n` NULL · `Ctrl+d` default of the column · `Esc` or `Ctrl+c` cancel |
 | Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
 | Editor, insert | text · `Ctrl+Space` suggest names at the cursor · `Esc` normal mode |
 | Suggestions in the editor | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` or `Enter` accept · `Esc` close, and stay in insert mode |
@@ -371,7 +372,7 @@ Contracts that every module relies on (`src/core/index.ts`):
 Rules that keep parallel work from colliding:
 
 - A feature adds its own files and edits no shared one. `scripts/generate.ts` finds panels, tabs, actions, states, features and commands by the names of their files, listed in `CLAUDE.md`, and writes the registries in `src/generated/`. That directory is not tracked: `npm ci` and the npm scripts write it.
-- What a feature keeps is in a `<name>.state.ts` file and appears as `state.<name>`. What it adds to the shell (work at start and stop, something drawn over the panels, taking the keys) is in a `<name>.feature.ts` file.
+- What a feature keeps is in a `<name>.state.ts` file and appears as `state.<name>`. What it adds to the shell (work at start and stop, something drawn over the panels, taking the keys and what is typed) is in a `<name>.feature.ts` file.
 - A panel is a file of `src/ui/panels/` and a results tab a file of `src/ui/tabs/`. The number of a panel is its place on the screen, down the sidebar, then down the main pane. The shell draws the frame around them. They never import each other: they share the state (`src/ui/state.ts`), and a test enforces it.
 - The UI is one state object, actions that mutate it, and async effects that go through `Services` and then redraw.
 - Every key binding is a registered action with an id and a description. Help, hints, documentation and remapping are generated from that registry.
@@ -410,6 +411,15 @@ Rules that keep parallel work from colliding:
   - A search is done by turns of a few milliseconds, so that a key is answered within a frame. What was found is kept with each window of rows and dropped with it. Rows that arrive later are searched too.
 - The queue of changes is `state.queue`. A feature modifies it with the methods of `ChangeQueue`, and the Changes panel, the counts and the marks of the grid follow by themselves.
   - `state.sources` says which tables the rows of `state.grid` come from. It is empty until the catalog was read, so read it when it is used. Whoever sets the grid sets both.
+  - `state.sources` says which tables the rows of `state.grid` come from. Whoever sets the grid sets both, and gives the grid `queuedChanges(queue, sources)`: the marks of the rows, and the new values, which are drawn in place of those that were read, bold and in their own colour.
+- `src/ui/cell-editor/` edits a cell of the grid in its place (`state.cellEditor`). `Enter` and `Tab` put the value in the queue; nothing is sent to the server.
+  - `targetsOf` and `cellTarget` tell what a cell is written to, or why it is locked. They use the catalog that the Schema panel read last, so `R` there is enough after a table changed.
+  - The codec of the type checks the text. NULL is refused where the column does not take it, and the default where there is none. The reason is shown under the cell, or above it when there is no room, and the editor stays. Lengths, foreign keys and other constraints are for the server, when the queue is applied.
+  - A text that was not modified is queued as it was read, without the codec, and one that is the original again removes the change.
+  - A queued value is what is edited next. A row queued for deletion is locked.
+  - `Tab` goes past the cells of the row that are locked or hidden. After the last one the editor closes.
+  - A pasted text keeps its line breaks, unlike in the other fields: it is data. They are drawn as escapes.
+  - Rows that are replaced close the editor, with a message: `closeResults` does it.
   - Quitting while changes are queued asks to review and apply them, to discard them, or to stay.
   - Columns are as wide as the widest content seen, up to 28, and do not shrink while scrolling. `<` and `>` choose another width, from 2 to 160 and never more than the panel; `z=` goes back to the width of what is in view.
   - `zc` hides a column, but not the last one shown. `zo` lists every column with its type: picking one goes to it, and shows it if it was hidden. `/` does not look in hidden columns. The border of the panel counts the hidden columns.
