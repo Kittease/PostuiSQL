@@ -1,5 +1,6 @@
 import type { Rect } from "tui"
 import type { Services } from "../core/index.ts"
+import type { ListItem, ListState } from "./components/list.ts"
 import type { Area } from "./draw.ts"
 import type { Action, Keymap } from "./keymap/keymap.ts"
 import type { AppState, OpenObject, PanelId, TabId } from "./state.ts"
@@ -69,6 +70,13 @@ export interface Panel {
    * `component:<name>`, win over those of the panel.
    */
   component?: (state: AppState) => string | null
+  /**
+   * The list that has the focus with the panel, or null: the keys of lists work on it. `component`
+   * wins when both are given.
+   */
+  list?: (state: AppState) => ListState | null
+  /** Opens an item of the list, when its keys are pressed. */
+  openItem?: (app: App, item: ListItem) => void
   /** How many rows the content would fill, for the panels whose height follows it. */
   contentRows?: (state: AppState) => number
   /** Called once when the interface opens, to load what the panel shows. */

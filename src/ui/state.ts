@@ -1,4 +1,5 @@
 import type { Profile, RelationRef, ThemeName } from "../core/index.ts"
+import type { ListState } from "./components/list.ts"
 import type { Mode } from "./keymap/keymap.ts"
 import { type Theme, themes } from "./theme.ts"
 
@@ -40,7 +41,8 @@ export interface ProfilesState {
 }
 
 /**
- * Everything the screen shows. `view` only reads it; the functions of `actions.ts` and the
+ * Everything the screen shows. `view` only reads it, except for the part of a list that is in view,
+ * which `drawList` keeps; the functions of `actions.ts` and the
  * effects of the panels change it. A feature adds one field with its own state.
  */
 export interface AppState {
@@ -60,6 +62,8 @@ export interface AppState {
   open: OpenObject | null
   notification: Notification | null
   help: HelpState | null
+  /** The list whose search is being typed. It takes every key. */
+  searching: ListState | null
   profiles: ProfilesState
 }
 
@@ -77,6 +81,7 @@ export function createState(theme: ThemeName): AppState {
     open: null,
     notification: null,
     help: null,
+    searching: null,
     profiles: { status: "loading", items: [] },
   }
 }
