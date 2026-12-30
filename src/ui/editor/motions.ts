@@ -1,0 +1,300 @@
+// The vim motions of the SQL editor: where each one leads, without moving anything. Operators
+// use the same functions to know what text a motion covers.
+import type { Position, TextBuffer } from "./buffer.ts"
+import { clusterCount, clustersOf, columnAtCell } from "./graphemes.ts"
+
+/** What a motion starts from, besides the text and its cursor. */
+export interface MotionInput {
+  /** The count typed before the motion, or undefined: `G` and `1G` differ. */
+  count: number | undefined
+  /** The terminal cell that vertical motions aim for; `Infinity` for the end of every line. */
+  goal: number
+}
+
+/**
+ * What an operator covers between the cursor and the target: up to the later of the two
+ * (`exclusive`), the character there too (`inclusive`), or the whole lines of both (`line`).
+ */
+export type MotionSpan = "exclusive" | "inclusive" | "line"
+
+/** Where a motion leads. */
+export interface MotionTarget {
+  /**
+   * May be the column after the last character of a line, where normal mode cannot stay but
+   * where a selection or an operator can reach.
+   */
+  to: Position
+  span: MotionSpan
+  /** The goal of the vertical motions that follow. Without it, they aim for where this one ends. */
+  goal?: number
+}
+
+/** Finds where to go from the buffer's cursor. Undefined when the motion is not possible. */
+export type Motion = (buffer: TextBuffer, input: MotionInput) => MotionTarget | undefined
+
+function lineAt(buffer: TextBuffer, line: number): string {
+  return buffer.lines[line] ?? ""
+}
+
+function lastLine(buffer: TextBuffer): number {
+  return buffer.lines.length - 1
+}
+
+/** How many blanks `line` starts with. */
+export function indentOf(line: string): number {
+  return clusterCount(/^\s*/.exec(line)?.[0] ?? "")
+}
+
+/** The first character of `line` that is not a blank, or its last blank. */
+function firstNonBlank(line: string): number {
+  return Math.min(indentOf(line), Math.max(0, clusterCount(line) - 1))
+}
+
+/** `h`: characters to the left, inside the line. */
+export const left: Motion = ({ cursor }, { count = 1 }) => ({
+  to: { line: cursor.line, column: Math.max(0, cursor.column - count) },
+  span: "exclusive",
+})
+
+/** `l`: characters to the right, inside the line. */
+export const right: Motion = (buffer, { count = 1 }) => {
+  const { line, column } = buffer.cursor
+  return {
+    to: { line, column: Math.min(buffer.lineLength(line), column + count) },
+    span: "exclusive",
+  }
+}
+
+function vertical(buffer: TextBuffer, line: number, goal: number): MotionTarget | undefined {
+  const reached = Math.max(0, Math.min(line, lastLine(buffer)))
+  if (reached === buffer.cursor.line) {
+    return undefined
+  }
+  const column = columnAtCell(lineAt(buffer, reached), goal)
+  return { to: { line: reached, column }, span: "line", goal }
+}
+
+/** `j`: lines down, as far as there are lines. */
+export const down: Motion = (buffer, { count = 1, goal }) =>
+  vertical(buffer, buffer.cursor.line + count, goal)
+
+/** `k`: lines up, as far as there are lines. */
+export const up: Motion = (buffer, { count = 1, goal }) =>
+  vertical(buffer, buffer.cursor.line - count, goal)
+
+/** `0`: the first column. */
+export const lineStart: Motion = ({ cursor }) => ({
+  to: { line: cursor.line, column: 0 },
+  span: "exclusive",
+})
+
+/** `^`: the first character that is not a blank. */
+export const lineText: Motion = (buffer) => {
+  const { line } = buffer.cursor
+  return { to: { line, column: firstNonBlank(lineAt(buffer, line)) }, span: "exclusive" }
+}
+
+/** `$`: the end of the line; with a count, of the line that many lines down, less one. */
+export const lineEnd: Motion = (buffer, { count = 1 }) => {
+  const line = Math.min(buffer.cursor.line + count - 1, lastLine(buffer))
+  return {
+    to: { line, column: buffer.lineLength(line) },
+    span: "inclusive",
+    goal: Number.POSITIVE_INFINITY,
+  }
+}
+
+function toLine(buffer: TextBuffer, wanted: number): MotionTarget {
+  const line = Math.max(0, Math.min(wanted, lastLine(buffer)))
+  return { to: { line, column: firstNonBlank(lineAt(buffer, line)) }, span: "line" }
+}
+
+/** `gg`: the first line, or the line whose number is the count. */
+export const top: Motion = (buffer, { count = 1 }) => toLine(buffer, count - 1)
+
+/** `G`: the last line, or the line whose number is the count. */
+export const bottom: Motion = (buffer, { count }) =>
+  toLine(buffer, count === undefined ? lastLine(buffer) : count - 1)
+
+/** What a character is to the word motions. A word is a run of characters of one kind. */
+type CharacterKind = "blank" | "word" | "symbol"
+
+function kindOf(character: string): CharacterKind {
+  if (/^\s/.test(character)) {
+    return "blank"
+  }
+  // Like PostgreSQL, every character outside ASCII may be part of a name.
+  return /^[\w\u0080-\uffff]/.test(character) ? "word" : "symbol"
+}
+
+/** Gives the kinds of the characters of a line. It keeps the last line read: words share lines. */
+function kindReader(buffer: TextBuffer): (line: number) => readonly CharacterKind[] {
+  let read = -1
+  let kinds: readonly CharacterKind[] = []
+  return (line) => {
+    if (line !== read) {
+      read = line
+      kinds = clustersOf(lineAt(buffer, line)).map(kindOf)
+    }
+    return kinds
+  }
+}
+
+/** One step of a word motion. */
+type WordStep = (
+  from: Position,
+  kindsAt: (line: number) => readonly CharacterKind[],
+  last: number,
+) => Position
+
+/** Repeats a step `count` times, or until it leads nowhere. */
+function repeat(buffer: TextBuffer, count: number, step: WordStep): Position {
+  const kindsAt = kindReader(buffer)
+  let position = buffer.cursor
+  for (let done = 0; done < count; done++) {
+    const next = step(position, kindsAt, lastLine(buffer))
+    if (next.line === position.line && next.column === position.column) {
+      break
+    }
+    position = next
+  }
+  return position
+}
+
+const nextWord: WordStep = (from, kindsAt, last) => {
+  let { line, column } = from
+  let kinds = kindsAt(line)
+  const kind = kinds[column]
+  while (column < kinds.length && kinds[column] === kind) {
+    column++
+  }
+  for (;;) {
+    while (kinds[column] === "blank") {
+      column++
+    }
+    if (column < kinds.length || line === last) {
+      return { line, column }
+    }
+    line++
+    column = 0
+    kinds = kindsAt(line)
+    if (kinds.length === 0) {
+      return { line, column }
+    }
+  }
+}
+
+const previousWord: WordStep = (from, kindsAt) => {
+  let line = from.line
+  let column = from.column - 1
+  let kinds = kindsAt(line)
+  for (;;) {
+    while (kinds[column] === "blank") {
+      column--
+    }
+    if (column >= 0) {
+      break
+    }
+    if (line === 0) {
+      return { line, column: 0 }
+    }
+    line--
+    kinds = kindsAt(line)
+    if (kinds.length === 0) {
+      return { line, column: 0 }
+    }
+    column = kinds.length - 1
+  }
+  while (column > 0 && kinds[column - 1] === kinds[column]) {
+    column--
+  }
+  return { line, column }
+}
+
+const endOfWord: WordStep = (from, kindsAt, last) => {
+  let line = from.line
+  let column = from.column + 1
+  let kinds = kindsAt(line)
+  for (;;) {
+    while (kinds[column] === "blank") {
+      column++
+    }
+    if (column < kinds.length) {
+      break
+    }
+    if (line === last) {
+      return { line, column: kinds.length }
+    }
+    line++
+    column = 0
+    kinds = kindsAt(line)
+  }
+  while (column + 1 < kinds.length && kinds[column + 1] === kinds[column]) {
+    column++
+  }
+  return { line, column }
+}
+
+/** `w`: the start of the next word. An empty line is a word. */
+export const wordForward: Motion = (buffer, { count = 1 }) => ({
+  to: repeat(buffer, count, nextWord),
+  span: "exclusive",
+})
+
+/** `b`: the start of the word, or of the one before. An empty line is a word. */
+export const wordBackward: Motion = (buffer, { count = 1 }) => ({
+  to: repeat(buffer, count, previousWord),
+  span: "exclusive",
+})
+
+/** `e`: the end of the word, or of the next one. */
+export const wordEnd: Motion = (buffer, { count = 1 }) => ({
+  to: repeat(buffer, count, endOfWord),
+  span: "inclusive",
+})
+
+/**
+ * The empty line that ends the block around `line`, going by `step`, or the first or last line of
+ * the text. Undefined when a count asks for more blocks than there are, as in vim.
+ */
+function blockEdge(
+  buffer: TextBuffer,
+  line: number,
+  count: number,
+  step: 1 | -1,
+): number | undefined {
+  const edge = step === 1 ? lastLine(buffer) : 0
+  let reached = line
+  for (let blocks = count; blocks > 0; blocks--) {
+    let inBlock = false
+    while (!inBlock || lineAt(buffer, reached) !== "") {
+      inBlock ||= lineAt(buffer, reached) !== ""
+      if (reached === edge) {
+        return blocks === 1 ? edge : undefined
+      }
+      reached += step
+    }
+  }
+  return reached
+}
+
+/** `}`: the empty line after the block of lines, or the end of the text. */
+export const blockForward: Motion = (buffer, { count = 1 }) => {
+  const line = blockEdge(buffer, buffer.cursor.line, count, 1)
+  if (line === undefined) {
+    return undefined
+  }
+  if (line < lastLine(buffer)) {
+    return { to: { line, column: 0 }, span: "exclusive" }
+  }
+  return { to: { line, column: Math.max(0, buffer.lineLength(line) - 1) }, span: "inclusive" }
+}
+
+/** `{`: the empty line before the block of lines, or the start of the text. */
+export const blockBackward: Motion = (buffer, { count = 1 }) => {
+  const line = blockEdge(buffer, buffer.cursor.line, count, -1)
+  if (line === undefined) {
+    return undefined
+  }
+  return { to: { line, column: 0 }, span: "exclusive" }
+}
