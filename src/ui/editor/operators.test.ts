@@ -4,6 +4,8 @@ import { createFakeServices } from "../../core/fakes/index.ts"
 import type { Position, Range, TextBuffer } from "./buffer.ts"
 import { at, editorAt, esc, press, unhandledText } from "./testing.ts"
 
+const enter = "\r"
+
 /** Where the cursor starts in the text and ends in the result is marked with `|`. */
 type Case = [keys: string, text: string, result: string, register: string, why: string]
 
@@ -125,6 +127,64 @@ describe("y with a motion", () => {
     ["y$", "a|bc", "a|bc", "bc", "to the end of the line"],
     ["ywy0", "|one two", "|one two", "one ", "covering nothing keeps the register"],
   ])
+})
+
+describe("operators with f, F, t, T, ; and ,", () => {
+  operatorTests([
+    ["dfx", "a|bcxdx", "a|dx", "bcx", "f takes the character"],
+    ["dtx", "a|bcxdx", "a|xdx", "bc", "t stops before it"],
+    ["dFb", "abc|xd", "a|xd", "bc", "F takes it too, but not the one under the cursor"],
+    ["dTb", "abcd|x", "ab|x", "cd", "T leaves it"],
+    ["d2fx", "|axbxc", "|c", "axbx", "a count after the operator"],
+    ["2d2fx", "|axbxcxdxe", "|e", "axbxcxdx", "the counts multiply"],
+    [`ct)now${esc}`, "f(|a, b);", "f(no|w);", "a, b", "ct) replaces what is in the brackets"],
+    ["yf)", "f|(a);", "f|(a);", "(a)", "y does not move"],
+    ["fxd;", "|axbxc", "a|c", "xbx", "; takes the character it goes to"],
+    ["fx;d,", "|axbxc", "a|xc", "xb", ", goes back up to the character"],
+    ["dfz", "a|bc", "a|bc", "", "nothing when the character is missing"],
+    ["cfzx", "a|bc", "a|c", "b", "c does not insert when it is missing: the x is a command"],
+    ["dfd", "a|bdd", "a|d", "bd", "the character may be the key of the operator"],
+    ["df2", "a|b2c", "a|c", "b2", "or a digit"],
+  ])
+})
+
+describe("operators with /, n and N", () => {
+  operatorTests([
+    [`d/three${enter}`, "one |two three", "one |three", "two ", "up to the match"],
+    [`d/x${enter}`, "a |b\nc x", "a |x", "b\nc ", "on another line"],
+    [`d/c${enter}`, "a |b\nc", "a| \nc", "b", "a match that starts a line leaves the line break"],
+    [`d/c${enter}`, "|a\nb\nc", "|c", "a\nb\n", "whole lines from the start of a line"],
+    [`d2/x${enter}`, "|a x b x c", "|x c", "a x b ", "with a count"],
+    [`c/ from${enter}*${esc}`, "select |a, b from t", "select |* from t", "a, b", "c inserts"],
+    [`y/x${enter}`, "a |b x", "a |b x", "b ", "y stays at the start"],
+    [`d/a${enter}`, "a b |c", "|c", "a b ", "a match before the cursor, around the end"],
+    [`/x${enter}dn`, "|a x b x c", "a |x c", "x b ", "dn goes to the next match"],
+    [`/x${enter}d2n`, "|a x b x c x d", "a |x d", "x b x c ", "with a count"],
+    [`/x${enter}ndN`, "|a x b x c", "a |x c", "x b ", "dN goes back to the match before"],
+    [`/x${enter}0d/${enter}`, "|a x", "|x", "a ", "an empty pattern is the last one"],
+    [`d/dn${"\x7f"}${"\x7f"}b${enter}`, "|a b", "|b", "a ", "Backspace edits the pattern"],
+  ])
+
+  test("the operator is shown while the pattern is typed", () => {
+    const vim = editorAt("a b")
+    press(vim, "2d/b")
+    assert.equal(vim.mode, "command")
+    assert.equal(vim.pending, "2d/")
+    assert.equal(vim.prompt, "b")
+  })
+
+  test("a search that finds nothing cancels the operator and says so", () => {
+    for (const keys of [`d/z${enter}`, `c/z${enter}`, "dn", "cN"]) {
+      const vim = editorAt("a b")
+      const isNew = keys.includes("/")
+      press(vim, keys)
+      assert.equal(vim.buffer.text, "a b", keys)
+      assert.equal(vim.mode, "normal")
+      assert.match(vim.message ?? "", isNew ? /"z" was not found/ : /no search to repeat/)
+      press(vim, "w")
+      assert.deepEqual(vim.buffer.cursor, at(0, 2))
+    }
+  })
 })
 
 describe("dd, cc and yy", () => {
@@ -380,6 +440,27 @@ describe("an operator that waits for its motion", () => {
     )
     assert.equal(vim.buffer.text, "one two")
     assert.deepEqual(vim.buffer.cursor, at(0, 4))
+  })
+
+  test("is dropped when its find or its search is cancelled", () => {
+    const backspace = "\x7f"
+    const cancelled = [`df${esc}`, `dt${enter}`, `d/${esc}`, `d/a${esc}`, `d/${backspace}`]
+    for (const keys of cancelled) {
+      const vim = editorAt("one two a")
+      assert.deepEqual(unhandledText(press(vim, keys)), [], JSON.stringify(keys))
+      assert.equal(vim.mode, "normal")
+      assert.equal(vim.pending, "")
+      press(vim, "w")
+      assert.equal(vim.buffer.text, "one two a")
+      assert.deepEqual(vim.buffer.cursor, at(0, 4))
+    }
+  })
+
+  test("waits on while a key that types nothing leaves the pattern open", () => {
+    const vim = editorAt("one two")
+    assert.deepEqual(unhandledText(press(vim, "d/\ttwo")), ["tab"])
+    press(vim, enter)
+    assert.equal(vim.buffer.text, "two")
   })
 
   test("is cancelled by any other key, which does nothing else", () => {
