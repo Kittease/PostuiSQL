@@ -41,7 +41,8 @@ function writeEntry(suite: string, names: readonly string[], file: string): void
     (name, index) => `import { run as run${index} } from "../../test/programs/${suite}/${name}.ts"`,
   )
   const runs = names.map((name, index) => `if (name === "${name}") await run${index}()`)
-  writeFileSync(file, `${[...imports, "const [, , name] = process.argv", ...runs].join("\n")}\n`)
+  const first = ['import "../../test/helpers/whole-runtime.ts"', ...imports]
+  writeFileSync(file, `${[...first, "const [, , name] = process.argv", ...runs].join("\n")}\n`)
 }
 
 /**

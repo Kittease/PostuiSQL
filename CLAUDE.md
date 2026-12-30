@@ -82,7 +82,15 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - Never declare a type as an array of itself, such as `type Json = string | Json[]`: scriptc 0.6.0 follows it without end ([scriptc#5611](https://github.com/vercel-labs/scriptc/issues/5611)). macOS and Linux recover, but on Windows scriptc crashes with status 3221225725 and no message. The check refuses such an alias on every system. Put the array in a class, as `TomlList` does.
 - `unknown[]` is no way around it: it compiles without a warning, but a table that is changed and stored back is then merged with the old one.
 - The Windows build has no check of the stack depth: recursion that is too deep ends the program instead of throwing a `RangeError`.
-- Never hold `posix` or `win32` of `node:path` in a variable: call their functions directly, as `src/config/paths.ts` does. scriptc 0.6.0 forgets a part of its runtime then, and on Windows the program does not link (undefined symbol `scr_sym_new`). Only the Windows job shows it, and only for a program where nothing else brings that part in.
+- Never hold `posix` or `win32` of `node:path` in a variable: call their functions directly, as `src/config/paths.ts` does. scriptc 0.6.0 forgets a part of its runtime then, and on Windows the program does not link (undefined symbol `scr_sym_new`). Only a build for Windows shows it, and only for a program where nothing else brings that part in.
+- Import `test/helpers/whole-runtime.ts` in a program compiled by a test that runs another program (`node:child_process`) or listens to the process (`process.on`). scriptc 0.6.0 leaves out parts of its runtime that others name, and on Windows the program does not link (undefined symbol `scr_rl_open`, `scr_stream_from_dyn_iter` or `scr_warning_new`). The programs of `test/programs/ui/` and `test/programs/config/` have it already, and the app brings those parts in itself.
+- To see such an error without Windows, install `zig` and build for it. The program is linked, not run:
+
+  ```sh
+  npm install --no-save @scriptc/runtime-win32-x64-msvc@0.6.0   # the version of scriptc
+  SCRIPTC_TARGET=x86_64-windows-gnu node scripts/build.ts test/programs/clipboard.ts dist/clipboard.exe
+  ```
+
 - The check loads each module except `src/main.ts` in Node to list its exports, so a module must not start work when it is imported.
 - `eval` compiles and then throws when it runs. The linter refuses it, not this check.
 
@@ -107,7 +115,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
   A name such as `row-detail` is `rowDetail` in code. Files are sorted by path. Only when the place on the screen or in the help matters, add `export const order = <number>`: without it, it is 100.
 - Do not add a field to `AppState` or a call to `createApp` for one feature: use a state and a feature file.
 - A native comparison is a file of its own in `test/programs/ui/` or `test/programs/config/`, which exports `run` and `expected`. Every integration test of `src/pg` and `src/db` also runs natively, unless a line `// Not run natively: <reason>` excludes it.
-- The machine is shared: a test that compares a time uses `timeLimit` of `test/helpers/speed.ts`, never a bare number. Wait for the event itself rather than for a number of milliseconds, and give a limit that only catches a hang at least a minute.
+- The machine is shared: a test that compares a time uses `timeLimit` of `test/helpers/speed.ts`, never a bare number. Windows does not tell its load, so its limits are always the long ones. Wait for the event itself rather than for a number of milliseconds, and give a limit that only catches a hang at least a minute.
 - A command needs an example with its answer in its definition: `npm run test:int` runs those of the guide on the seed. The guide has at most 400 lines.
 - Do not write a test or a snapshot that lists every action, panel or command: give the app fixed ones, as `src/ui/help.test.ts` does.
 - Key bindings are registered actions with an id and a description. Never read raw keys in a panel.

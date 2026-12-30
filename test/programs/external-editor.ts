@@ -4,6 +4,7 @@
 import { mkdirSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { createExternalEditor } from "../../src/config/external-editor.ts"
+import "../helpers/whole-runtime.ts"
 
 const program = process.env.TEST_EDITOR ?? ""
 const directory = join(process.cwd(), "temporary")
