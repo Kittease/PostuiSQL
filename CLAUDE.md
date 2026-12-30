@@ -1,0 +1,76 @@
+# PostuiSQL
+
+A PostgreSQL client for the terminal with vim-style keys, written in TypeScript with the `tui` library and compiled to a native binary with scriptc.
+
+Read `docs/spec.md` before any work: it holds the product decisions, layout, default keys, file formats, CLI surface, architecture and native-build rules. `prototype/` is the approved layout (`node prototype/app.ts`), a visual reference only: do not import from it.
+
+When you write or change UI code, load the `tui` skill first.
+
+## Board
+
+Work is tracked in OpenBoard, project `TSQL`, with the `openboard` CLI (`openboard --help` prints its guide).
+
+```sh
+openboard show TSQL-12                      # the ticket: context, scope, acceptance criteria
+openboard claim TSQL-12 --agent claude      # before you start; keep the claim key it prints
+openboard edit TSQL-12 --append-notes "…"   # record decisions and the outcome
+openboard move TSQL-12 Review               # when everything below holds
+```
+
+## Working on a ticket
+
+You work on exactly one ticket, in the git worktree and branch you were started in. An orchestrator reviews and merges your branch; you never merge, push, or touch another worktree or `main`.
+
+1. Read the ticket and every ticket it depends on that explains an interface you will use.
+2. Claim it.
+3. Implement the scope. Stay inside it: if something outside is broken or missing, note it on the ticket rather than fixing it, unless your ticket cannot pass without the fix.
+4. Prove every acceptance criterion with a test where a test can prove it; otherwise run it and say how you checked.
+5. Run `npm run verify` and, when the ticket touches the database, `npm run test:int`. Both must pass.
+6. Append to the ticket a section `## Outcome` with: what was built, decisions you took and why, anything you could not do, and how to see it working.
+7. Move the ticket to `Review` and stop.
+
+Nobody is available to answer questions. When something is ambiguous, pick the option that best fits `docs/spec.md`, write the decision in the ticket's Outcome, and continue. Stop early only when the ticket cannot be done at all; then set the session to blocked with the reason:
+
+```sh
+openboard edit TSQL-12 --agent-session blocked --agent claude --claim <key> --append-notes "Blocked: …"
+```
+
+If the orchestrator sends you review feedback, address it with new commits on the same branch and move the ticket back to `Review`. If asked to rebase, rebase onto `main`, resolve conflicts, and re-run the checks.
+
+## Commits
+
+- Atomic: one logical change per commit, each leaving the checks green.
+- Format: `<gitmoji> <type>(TSQL-<n>): <subject>`, for example `✨ feat(TSQL-22): add the SQL tokenizer`.
+- Conventional types: `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `build`, `ci`, `chore`. Matching gitmoji: ✨ 🐛 ✅ 📝 ♻️ ⚡ 🏗️ 👷 🔧.
+- Subject in the imperative, lower case, no trailing period, 72 characters at most.
+- A single subject line. No body, no trailers, no co-author, no AI attribution.
+
+## Definition of done
+
+- Every acceptance criterion of the ticket is met and demonstrated.
+- `npm run verify` passes: lint and format (Biome), typecheck, unit and UI tests, native build with Node islands forbidden, smoke run of the binary.
+- Each behaviour has a test: unit tests for pure code, headless UI tests for anything interactive, integration tests against the seed database for anything that sends SQL.
+- UI changes are checked at 80x24 and at 160x50.
+- Public functions and types have a short doc comment. Documentation generated from registries is regenerated.
+- No new runtime dependency unless the native build passes with it, and the reason is written on the ticket.
+
+## Code rules
+
+- TypeScript must be erasable (no enums, parameter properties, namespaces); Node 24 runs the files directly.
+- Follow the dependency direction in `docs/spec.md`. UI and CLI code reach the outside world only through `Services` from `src/core`, so they can be tested on fakes.
+- A feature registers itself (panel, action, command) from its own file. Avoid editing shared files beyond one registration line: it is what lets several agents work in parallel.
+- Key bindings are registered actions with an id and a description. Never read raw keys in a panel.
+- Draw with theme tokens. Measure text with `widthOf`, `truncate` and `wrap`, never `string.length`.
+- Values typed by a user reach the server as bound parameters. Identifiers are quoted with the shared helper.
+- Never log, print or persist a password.
+- Messages shown to the user are plain sentences that say what happened and what to do.
+
+## Development database
+
+```sh
+npm run db:up        # Postgres 18 on localhost:54329, database shop
+npm run db:reset     # restore the seed
+npm run test:int     # each test file gets its own database cloned from the seed template
+```
+
+Several agents share this server. Never write to the `shop` database from a test: use the helper in `test/helpers/db.ts`. Do not stop, remove or reset the container unless your ticket is about it.
