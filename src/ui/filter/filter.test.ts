@@ -470,3 +470,28 @@ test("the widths and the hidden columns stay, and the chips leave room for the r
   ui.terminal.settle()
   assert.match(ui.screen(), /◻ +10\d\d /)
 })
+
+for (const [columns, rows] of [
+  [80, 24],
+  [160, 50],
+] as const) {
+  test(`the mouse points at the rows below the filters at ${columns}x${rows}`, async () => {
+    const ui = await openOrders(columns, rows)
+    goTo(ui, status, "refunded")
+    await press(ui, "f")
+    assert.equal(chips(ui).length, 1)
+    const { grid } = ui.app.state
+    const second = grid?.rowAt(1)?.[0] ?? ""
+    const place = ui.terminal.find(` ${second} `)
+    assert.ok(place, ui.screen())
+    ui.terminal.click(place.x + 1, place.y)
+    assert.deepEqual([grid?.row, grid?.column], [1, 0])
+    // The filters are above the header, which is above the first row.
+    ui.terminal.click(place.x + 1, place.y - 3)
+    assert.deepEqual([grid?.row, grid?.column], [1, 0])
+    const box = ui.terminal.find("◻")
+    assert.equal(box?.y, place.y - 2)
+    ui.terminal.click(box.x, place.y)
+    assert.equal(grid?.selectedCount, 1)
+  })
+}
