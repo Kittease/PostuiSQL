@@ -131,6 +131,14 @@ GROUP BY 1;
 
 Named parameters use `:name`, as in `psql`. They are always sent as bound parameters, never spliced into the text.
 
+The `-- @` lines are read above the first statement. All are optional:
+
+- `-- @title <text>` and `-- @description <text>`.
+- `-- @param <name> [type] [= default]`, one line for each parameter. The default is plain text, without quotes.
+- `-- @chart <type> x=<column> y=<column>[,<column>] [series=<column>]`, with the types of reports. `value` and `hbar-stacked` can do without `x`, and `table` needs no column. A column name with spaces, commas, quotes or equals signs goes between double quotes, doubled inside: `y="Total, net"`.
+
+A wrong line is reported with its number and ignored; the snippet can still be used. Changing the metadata rewrites only the lines concerned. A snippet is named by its path below `queries/` without `.sql` (`sales/revenue`). Hidden files, and folders without snippets, are not shown.
+
 ```toml
 # reports/sales-dashboard.toml
 title = "Sales dashboard"
@@ -193,7 +201,7 @@ seed/            SQL for the development database
 test/            helpers and end-to-end scenarios
 ```
 
-Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `db` imports `core`, `pg`, `sql`. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
+Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `config` also uses the tokenizer of `sql`, to find the header of a snippet. `db` imports `core`, `pg`, `sql`. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
 
 Contracts that every module relies on (`src/core/index.ts`):
 
