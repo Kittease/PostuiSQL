@@ -1,6 +1,7 @@
 // The changes of the shell's own state. They take the state and do nothing else, so that keys,
 // commands and tests share them.
-import { quoteIdentifier, type Settings, type ThemeName, withThemeName } from "../core/index.ts"
+import { type Settings, type ThemeName, withThemeName } from "../core/index.ts"
+import { wholeTableSql } from "../db/linked-rows.ts"
 import { openBuffer } from "./buffers/buffers.ts"
 import {
   type AppState,
@@ -94,11 +95,7 @@ export function showTab(state: AppState, id: TabId): void {
 
 /** The statement that shows the rows of what is open. */
 function statementOf(open: OpenObject): string {
-  if (open.kind !== "table") {
-    return ""
-  }
-  const { schema, name } = open.relation
-  return `SELECT * FROM ${quoteIdentifier(schema)}.${quoteIdentifier(name)};`
+  return open.kind === "table" ? `${wholeTableSql(open.relation)};` : ""
 }
 
 /**
