@@ -1,24 +1,16 @@
 // Copies a value or rows of the grid to the clipboard of the system.
-import { type Field, visible } from "../../core/index.ts"
-import { csvWriter } from "../../io/csv.ts"
-import { jsonWriter } from "../../io/json.ts"
-import { resultColumns } from "../../io/result-columns.ts"
-import { type RowWriter, writeAll } from "../../io/rows.ts"
-import { insertWriter } from "../../io/sql.ts"
+import { visible } from "../../core/index.ts"
+import { writeAll } from "../../io/rows.ts"
 import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
-import { formatNumber } from "../charts/numbers.ts"
 import { inform } from "../components/dialog.ts"
 import type { Grid } from "../grid/grid.ts"
 import type { App } from "../panel.ts"
 import type { AppState, Notification } from "../state.ts"
-import { insertTarget } from "./insert-target.ts"
+import { fieldsAt, plural, type RowFormat, writerOf } from "./writer.ts"
 
 /** How rows can be written, by the name that `:copy` takes. */
-export const copyFormats = ["csv", "json", "sql", "tsv"] as const
-
-/** How rows are written: `tsv` unless the user picks another. */
-export type CopyFormat = (typeof copyFormats)[number]
+export const copyFormats: readonly RowFormat[] = ["csv", "json", "sql", "tsv"]
 
 /** How long after a press of the key a second one still belongs to it, in milliseconds. */
 export const pressTime = 1000
@@ -111,7 +103,7 @@ function copyValue(app: App, grid: Grid): void {
  * hidden columns. The rows are also kept whole in `state.copy`, even when the clipboard fails. The
  * selection is cleared once they are copied.
  */
-export function copyRows(app: App, format: CopyFormat, count = 1): void {
+export function copyRows(app: App, format: RowFormat, count = 1): void {
   const { state } = app
   const { grid, sources } = state
   if (grid === null) {
@@ -187,43 +179,4 @@ async function write({ services }: App, text: string): Promise<string | null> {
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
   }
-}
-
-function fieldsAt(fields: readonly Field[], indexes: readonly number[]): Field[] {
-  const found: Field[] = []
-  for (const index of indexes) {
-    const field = fields.at(index)
-    if (field !== undefined) {
-      found.push(field)
-    }
-  }
-  return found
-}
-
-/** What writes rows with these fields, or why they cannot be written that way. */
-async function writerOf(
-  { state, services }: App,
-  format: CopyFormat,
-  fields: readonly Field[],
-): Promise<RowWriter | string> {
-  const { connection } = state.session
-  const columns = resultColumns(fields, connection?.types ?? [])
-  if (format === "json") {
-    return jsonWriter(columns)
-  }
-  if (format !== "sql") {
-    return csvWriter(columns, format === "tsv" ? { delimiter: "\t" } : {})
-  }
-  if (connection === null) {
-    return "SQL needs the table of the rows. Connect to a server first."
-  }
-  const { relations } = await services.catalog.snapshot(connection)
-  const target = insertTarget(fields, relations)
-  return target.kind === "none"
-    ? target.reason
-    : insertWriter(target.columns, { schema: target.schema, table: target.table })
-}
-
-function plural(count: number, noun: string): string {
-  return `${formatNumber(count, 0)} ${noun}${count === 1 ? "" : "s"}`
 }

@@ -225,7 +225,7 @@ describe(":copy sql", () => {
       assert.match(ui.screen(), /─ Not copied ─/)
       const message = ui.app.state.dialogs[0]?.message ?? ""
       assert.match(message, reason)
-      assert.match(message, /Hide it with zc, or copy as csv or json\.$/)
+      assert.match(message, /Hide it with zc, or use csv or json\.$/)
       assert.equal(copied(), "before")
       assert.equal(kept(ui), null)
       await go("enter")

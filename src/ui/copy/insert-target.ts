@@ -60,6 +60,6 @@ export function insertTarget(
 function none(problem: string): NoTarget {
   return {
     kind: "none",
-    reason: `SQL needs the columns of one table: ${problem}. Hide it with zc, or copy as csv or json.`,
+    reason: `SQL needs the columns of one table: ${problem}. Hide it with zc, or use csv or json.`,
   }
 }
