@@ -98,6 +98,10 @@ interface Clause {
   readonly hasOr: boolean
 }
 
+/** Why the rows of a statement cannot be filtered, when `readFilters` returns null. */
+export const notFilterable =
+  "Only the rows of a single query can be filtered or sorted. Select one SELECT statement."
+
 const conditionSeparator = "\n  AND "
 
 /** Reserved words that end an expression, or that cannot be in one outside parentheses. */
@@ -490,9 +494,7 @@ function writeSort(sort: Sort): string[] {
 function requireFilterable(sql: string): Statement {
   const statement = filterable(sql)
   if (statement) return statement
-  throw new RefusedError(
-    "Only the rows of a single query can be filtered or sorted. Select one SELECT statement.",
-  )
+  throw new RefusedError(notFilterable)
 }
 
 /** Appends to a clause. Wraps the query first when it cannot be edited in place. */
@@ -683,6 +685,15 @@ export function conditionTexts(sql: string): readonly string[] {
   const conditions = (statement && parse(sql, statement)?.conditions) ?? []
   const isAlone = conditions.length === 1
   return conditions.map(({ tokens }) => (isAlone ? textOf(sql, tokens) : ungrouped(sql, tokens)))
+}
+
+/**
+ * The text of a condition, as the functions below write it on its own. Throws a `RefusedError` for
+ * one that they refuse.
+ */
+export function conditionText(condition: Condition): string {
+  const texts = writeCondition(condition)
+  return (texts.length > 1 ? texts.map(grouped) : texts).join(" AND ")
 }
 
 /**

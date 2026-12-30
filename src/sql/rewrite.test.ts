@@ -8,6 +8,7 @@ import {
   type ColumnSort,
   type Condition,
   clearFilters,
+  conditionText,
   conditionTexts,
   type FilterOperator,
   readFilters,
@@ -493,6 +494,14 @@ describe("readFilters", () => {
     for (const none of ["SELECT * FROM t", "SELECT a FROM t WHERE b GROUP BY a", "DELETE FROM t"]) {
       assert.deepEqual(conditionTexts(none), [])
     }
+  })
+
+  test("a condition alone has the text that a query gets", () => {
+    assert.equal(conditionText(where("id", "=", ["42"], int4)), "id = 42")
+    assert.equal(conditionText(where("My id", "IN", ["a", "b"])), `"My id" IN ('a', 'b')`)
+    assert.equal(conditionText(raw("(a or b)")), "a or b")
+    assert.equal(conditionText(raw("a and (b or c)")), "a AND (b or c)")
+    assert.throws(() => conditionText(raw("a and")), RefusedError)
   })
 
   test("the clauses of a query that has to be wrapped are not filters", () => {
