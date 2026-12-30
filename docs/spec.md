@@ -63,9 +63,10 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 
 | Context | Keys |
 | --- | --- |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `[` `]` results tabs · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `[` `]` results tabs · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice · select: the keys of lists |
 | Lists | `j k` with counts · `gg` `G` · `Ctrl+d/u` · `/` `n` `N` · `Enter` or `l` open or unfold · `h` fold |
-| Search in a list | text · `Enter` stay on the match · `Esc` go back and forget the search · `Ctrl+w` / `Ctrl+u` erase a word / everything |
+| Search in a list | text · `Enter` stay on the match · `Esc` or `Ctrl+c` go back and forget the search · `Ctrl+w` / `Ctrl+u` erase a word / everything |
 | Grid | `h j k l` with counts · `gg` `G` `0` `$` · `Ctrl+d/u/f/b` · `Space` select · `V` visual rows · `i` or `Enter` edit · `o` new row · `dd` delete · `y` `yy` copy · `p` paste rows as inserts · `u` / `Ctrl+r` undo / redo the queue · `s` sort · `f` filter by value · `F` filter builder · `X` clear filters · `/` find in loaded rows · `gd` follow foreign key · `gr` referencing rows · `Ctrl+o` / `Ctrl+i` jump back / forward · `K` cell detail · `<` `>` column width · `zc` `zo` hide / show columns · `R` re-run |
 | Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
 | Editor, insert | text · `Ctrl+n/p` and `Tab` for autocomplete · `Ctrl+Space` force it · `Esc` |
@@ -286,7 +287,7 @@ Rules that keep parallel work from colliding:
   - A tree is a flat list in reading order, where each item has a depth. A search also looks in folded branches, and unfolds the one of the match.
   - `drawList` keeps the size of the view and its first row in the list. Only `drawList`, `drawEditor`, which keeps `editor.scroll`, and `drawGrid` write to the state while drawing.
   - A row is drawn with the theme it receives, whose colours suit its background, the cursor included.
-- While a search is typed, `state.searching` is its list and takes every key.
+- While a search is typed, `state.searching` is its list and takes every key. `modeOf` gives the mode of the next key; `state.mode` is only that of the panels.
 - A component that edits text with modes of its own, such as the SQL editor, is the `input` of its panel and takes each key before the keymap. It gives back the keys it does not use, count included, and the keymap takes them in order. Its commands are registered as actions like any other, and it reads the keys in force from the keymap.
 - The SQL panel shows `state.editor`. `openObject` replaces it: with `SELECT * FROM schema.table;` for a table, or with the text it is given. The title ends with `[+]` while the text differs from what was opened or saved. All editors share one register. The editor goes back to normal mode when its panel loses the focus.
 - A results tab can have a `footer`, written in the border of the panel, and a `component`, as a panel does.
@@ -298,6 +299,9 @@ Rules that keep parallel work from colliding:
   - NULL is `ui.null_text`, muted and in italics, and empty text is a muted `''`. Control characters, and those that change the direction of the text, are escapes such as `\n`. JSON is written without the spaces between its parts.
   - What must stay in view when a cell is cut is its `tail`: the size of a `bytea`, the time zone of a timestamp, and the ` →` of a value that points to another table.
 - Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.
+- An effect asks the user with `confirm`, `prompt`, `select` and `form` (`src/ui/components/dialog.ts`), which give a promise of the answer: null, or false for `confirm`, when the user cancels. One dialog is shown at a time, the next ones wait. It takes every key, and leaves the focus and the mode of the panels as they were, except that it ends a search being typed. `select` shows a list like any other. In a `danger` confirmation, `Enter` says no unless the user moves to the other button.
+- `notify` queues the messages of the status line. Each one is shown for a few seconds. An error goes first and stays until `Esc` dismisses it.
+- Work that can take long runs inside `busy` (`src/ui/busy.ts`): the hint line shows it with the time it takes, and `Ctrl+c` aborts its `AbortSignal`. `Ctrl+c` never leaves the interface.
 - Components draw with theme tokens, never literal colours. `src/ui/theme.ts` is the only module that names colours, and a test enforces it.
 - There are three built-in themes: `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
 - Text that would have the colour of its background, such as `muted` on `selection` in `terminal`, is drawn as plain text by `put`.
