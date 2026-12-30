@@ -39,3 +39,8 @@ export function isModified({ vim, saved }: EditorState): boolean {
   const { lines } = vim.buffer
   return lines.length !== saved.length || lines.some((line, index) => line !== saved[index])
 }
+
+/** Remembers the text that was just saved. The editor may already hold another one. */
+export function setSaved(editor: EditorState, text: string): void {
+  editor.saved = new TextBuffer(text).lines
+}

@@ -1,0 +1,239 @@
+exports[`at 160x50 > opening a snippet with a chart draws it 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · revenue-by-month ─────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   -- @title Revenue by month                                                                                             │
+│ ○ shop-staging            repo ││   1 -- @description Paid and shipped orders                                                                                │
+│ ○ shop-prod            RO user ││   2 -- @chart bar x=month y=revenue                                                                                        │
+╰────────────────────────────────╯│   3 SELECT to_char(created_at, 'Mon') AS month,                                                                            │
+╭─ 2 Schema ─────────────────────╮│   4        count(*)                   AS orders,                                                                           │
+│ ▾ public                       ││   5        sum(total)                 AS revenue                                                                           │
+│   t customers            12.4k ││   6 FROM public.orders                                                                                                     │
+│   t order_items           3.2M ││   7 WHERE status IN ('paid', 'shipped')                                                                                    │
+│   t orders                1.0M ││   8 GROUP BY 1                                                                                                             │
+│   t products                 8 ││   9 ORDER BY min(created_at);                                                                                              │
+│   v v_monthly_revenue          ││  10                                                                                                                        │
+│ ▾ audit                        │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t events               48.0M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                ││     │                                                                                                        ▆▆▆▆▆▆        │
+│                                ││     │                                                                                                        ██████        │
+│                                ││     │                                                                                                        ██████        │
+│                                ││ 80k ┤                                                                                                        ██████        │
+│                                ││     │                                                                                                        ██████        │
+│                                ││     │                                                                                               ▁▁▁▁▁▁   ██████        │
+│                                ││     │                                                                                               ██████   ██████        │
+│                                ││     │                                                                                               ██████   ██████        │
+│                                ││     │                                                                                      ▃▃▃▃▃▃   ██████   ██████        │
+│                                ││     │                                                                                      ██████   ██████   ██████        │
+│                                ││ 60k ┤                                                                             ▃▃▃▃▃▃   ██████   ██████   ██████        │
+╰────────────────────────────────╯│     │                                                                             ██████   ██████   ██████   ██████        │
+╭─ 3 Changes ────────────────────╮│     │                                                           ▃▃▃▃▃▃            ██████   ██████   ██████   ██████        │
+│ Nothing queued                 ││     │                                                           ██████   ▁▁▁▁▁▁   ██████   ██████   ██████   ██████        │
+│                                ││     │                                                  ▄▄▄▄▄▄   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││     │                                                  ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││     │                                ▄▄▄▄▄▄            ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││ 40k ┤                                ██████   ▇▇▇▇▇▇   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││     │                       ▆▆▆▆▆▆   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││     │                       ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││     │     ▇▇▇▇▇▇            ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+╰────────────────────────────────╯│     │     ██████   ▇▇▇▇▇▇   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+╭─ 4 Queries & reports ──────────╮│     │     ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│ No queries yet                 ││     │     ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││ 20k ┤     ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││     │     ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││     │     ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││     │     ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││     │     ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││     │     ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││     │     ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████   ██████        │
+│                                ││   0 └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│                                ││             Jan      Feb      Mar      Apr      May      Jun      Jul      Aug      Sep      Oct      Nov      Dec         │
+╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────── bar · 12 rows ─╯
+  NORMAL  shop-local › revenue-by-month  postgres@localhost:5432/shop · PostgreSQL 18.1
+ c chart settings · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`at 160x50 > the form, and the query without a chart 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · sales/monthly ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   select month, city, revenue, cost from sales;                                                                          │
+│ ○ shop-staging            repo ││   1                                                                                                                        │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││ This query has no chart.                                                                                                   │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││ A chart is a line above the statement:                                                                                     │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││ -- @chart bar x=month y=revenue                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││ Run the statement, then press c here to choose its type and columns.                                                       │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local › sales/monthly  postgres@localhost:5432/shop · PostgreSQL 18.1
+ c chart settings · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`at 160x50 > the form, and the query without a chart 2`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · sales/monthly ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   select month, city, revenue, cost from sales;                                                                          │
+│ ○ shop-staging            repo ││   1                                                                                                                        │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││ This query has no chart.                                                                                                   │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││ A chart is a line above the statement:                                                                                     │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││ -- @chart bar x=month y=revenue                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││ Run the statement, then press c here to choose its type and columns.                                                       │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││             ╭─ Chart ──────────────────────────────────────────────────────╮                                               │
+│                                ││             │ Columns with numbers: revenue, cost                          │                                               │
+│                                ││             │                                                              │                                               │
+│                                ││             │ › Type           ‹ bar ›                                     │                                               │
+│                                ││             │   x column       ‹ month ›                                   │                                               │
+╰────────────────────────────────╯│             │   y columns      revenue                                     │                                               │
+╭─ 3 Changes ────────────────────╮│             │   Series column  ‹ none ›                                    │                                               │
+│ Nothing queued                 ││             ╰──────────────────────────────────────────────────────────────╯                                               │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local › sales/monthly  postgres@localhost:5432/shop · PostgreSQL 18.1
+ h l change · Tab next field · Enter accept · Esc cancel
+`;
+
+exports[`at 80x24 > opening a snippet with a chart draws it 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · revenue-by-month ─────────────────────────╮
+│ ● shop-local      repo ││ 1   -- @title Revenue by month                     │
+│ ○ shop-staging    repo ││   1 -- @description Paid and shipped orders        │
+│ ○ shop-prod    RO user ││   2 -- @chart bar x=month y=revenue                │
+│                        ││   3 SELECT to_char(created_at, 'Mon') AS month,    │
+│                        ││   4        count(*)                   AS orders,   │
+│                        ││   5        sum(total)                 AS revenue   │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Chart  Explain ───────────────────────╮
+│                        ││ 100k ┤                                             │
+│                        ││      │                                     ▆▆      │
+│                        ││  80k ┤                                  ▁▁ ██      │
+╰────────────────────────╯│      │                               ▃▃ ██ ██      │
+╭─ 2 Schema ─────────────╮│  60k ┤                      ▂▂    ▇▇ ██ ██ ██      │
+│ ▾ public               ││      │             ▁▁    ▆▆ ██ ▇▇ ██ ██ ██ ██      │
+╰────────────────────────╯│  40k ┤    ▁▁    ▅▅ ██ ██ ██ ██ ██ ██ ██ ██ ██      │
+╭─ 3 Changes ────────────╮│      │    ██ ▇▇ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██      │
+│ Nothing queued         ││  20k ┤    ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██      │
+╰────────────────────────╯│      │    ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██      │
+╭─ 4 Queries & reports ──╮│    0 └──────────────────────────────────────────── │
+│ No queries yet         ││           Jan   Mar   May   Jul   Sep   Nov        │
+╰────────────────────────╯╰──────────────────────────────────── bar · 12 rows ─╯
+  NORMAL  shop-local › revenue-by-month  postgres@localhost:5432/shop
+ c chart settings · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`at 80x24 > the form, and the query without a chart 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · sales/monthly ────────────────────────────╮
+│ ● shop-local      repo ││ 1   select month, city, revenue, cost from sales;  │
+│ ○ shop-staging    repo ││   1                                                │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Chart  Explain ───────────────────────╮
+│                        ││ This query has no chart.                           │
+│                        ││                                                    │
+│                        ││ A chart is a line above the statement:             │
+╰────────────────────────╯│                                                    │
+╭─ 2 Schema ─────────────╮│ -- @chart bar x=month y=revenue                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│ Run the statement, then press c here to choose its │
+╭─ 3 Changes ────────────╮│ type and columns.                                  │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  NORMAL  shop-local › sales/monthly  postgres@localhost:5432/shop
+ c chart settings · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`at 80x24 > the form, and the query without a chart 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · sales/monthly ────────────────────────────╮
+│ ● shop-local      repo ││ 1   select month, city, revenue, cost from sales;  │
+│ ○ shop-staging    repo ││   1                                                │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│       ╭─ Chart ──────────────────────────────────────────────────────╮───────╯
+│       │ Columns with numbers: revenue, cost                          │───────╮
+│       │                                                              │       │
+│       │ › Type           ‹ bar ›                                     │       │
+│       │   x column       ‹ month ›                                   │       │
+╰───────│   y columns      revenue                                     │       │
+╭─ 2 Sch│   Series column  ‹ none ›                                    │       │
+│ ▾ publ╰──────────────────────────────────────────────────────────────╯       │
+╰────────────────────────╯│ Run the statement, then press c here to choose its │
+╭─ 3 Changes ────────────╮│ type and columns.                                  │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  NORMAL  shop-local › sales/monthly  postgres@localhost:5432/shop
+ h l change · Tab next field · Enter accept · Esc cancel
+`;
