@@ -2,50 +2,50 @@ exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes
 ╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ○ shop-local              repo ││ 1       ╭─ Keys ───────────────────────────────────────────────────────────────╮                                           │
 │ ○ shop-staging            repo ││         │ List                                                                 │                                           │
-│ ○ shop-prod            RO user ││         │   Enter                 open the item, or fold and unfold a branch   │                                           │
-╰────────────────────────────────╯│         │   l or Right            unfold the branch, or open the item          │                                           │
-╭─ 2 Schema ─────────────────────╮│         │   h or Left             fold the branch                              │                                           │
-│ No tables yet                  ││         │   j or Down             go down in the list                          │                                           │
-│                                │╰─────────│   k or Up               go up in the list                            │───────────────────────────────────────────╯
-│                                │╭─ 6  Resu│   Ctrl+d or PgDn        go half a page down in the list              │───────────────────────────────────────────╮
-│                                ││ The rows│   Ctrl+u or PgUp        go half a page up in the list                │                                           │
-│                                ││         │   gg                    go to the first item, or to a numbered one   │                                           │
-│                                ││         │   G                     go to the last item, or to a numbered one    │                                           │
-│                                ││         │   /                     search the list                              │                                           │
-│                                ││         │   n                     go to the next match                         │                                           │
-│                                ││         │   N                     go to the previous match                     │                                           │
-│                                ││         │                                                                      │                                           │
+│ ○ shop-prod            RO user ││         │   a                do list.a                                         │                                           │
+╰────────────────────────────────╯│         │   b                do list.b                                         │                                           │
+╭─ 2 Schema ─────────────────────╮│         │   c                do list.c                                         │                                           │
+│ No tables yet                  ││         │   d                do list.d                                         │                                           │
+│                                │╰─────────│   e                do list.e                                         │───────────────────────────────────────────╯
+│                                │╭─ 6  Resu│   f                do list.f                                         │───────────────────────────────────────────╮
+│                                ││ The rows│                                                                      │                                           │
 │                                ││         │ Everywhere                                                           │                                           │
-│                                ││         │   [                     show the previous tab of the results         │                                           │
-│                                ││         │   ]                     show the next tab of the results             │                                           │
-│                                ││         │   Tab or Ctrl+w w       go to the next panel                         │                                           │
-│                                ││         │   Shift+Tab             go to the previous panel                     │                                           │
-│                                ││         │   Ctrl+h or Ctrl+w h    go to the panel on the left                  │                                           │
-│                                ││         │   Ctrl+j or Ctrl+w j    go to the panel below                        │                                           │
-│                                ││         │   Ctrl+k or Ctrl+w k    go to the panel above                        │                                           │
-│                                ││         │   Ctrl+l or Ctrl+w l    go to the panel on the right                 │                                           │
-╰────────────────────────────────╯│         │   g1                    go to Profiles                               │                                           │
-╭─ 3 Changes ────────────────────╮│         │   g2                    go to Schema                                 │                                           │
-│ Nothing queued                 ││         │   g3                    go to Changes                                │                                           │
-│                                ││         │   g4                    go to Queries & reports                      │                                           │
-│                                ││         │   g5                    go to SQL                                    │                                           │
-│                                ││         │   g6                    go to Results                                │                                           │
-│                                ││         │   +                     zoom the panel, or put the others back       │                                           │
-│                                ││         │   q                     quit                                         │                                           │
-│                                ││         │   Esc                   dismiss the message of the status line       │                                           │
-│                                ││         │   Ctrl+c                cancel what is running                       │                                           │
-╰────────────────────────────────╯│         │   ?                     show the keys                                │                                           │
-╭─ 4 Queries & reports ──────────╮│         │                                                                      │                                           │
-│ No queries yet                 ││         │ Search                                                               │                                           │
-│                                ││         │   Enter                 stay on the match                            │                                           │
-│                                ││         │   Esc or Ctrl+c         go back to where the search started          │                                           │
-│                                ││         │   Backspace             erase a character, or leave when empty       │                                           │
-│                                ││         │   Ctrl+w                erase a word                                 │                                           │
-│                                ││         │   Ctrl+u                erase the whole search                       │                                           │
+│                                ││         │   Tab or Ctrl+w w  go to the next panel                              │                                           │
+│                                ││         │   g6               go to Results                                     │                                           │
+│                                ││         │   +                zoom the panel, or put the others back            │                                           │
+│                                ││         │   ?                show the keys                                     │                                           │
 │                                ││         │                                                                      │                                           │
-│                                ││         │ Confirm                                                              │                                           │
-│                                ││         │   y                     say yes                                      │                                           │
-│                                ││         ╰──────────────────────────────────────────────────────── 1-44 of 126 ─╯                                           │
+│                                ││         │ Editor                                                               │                                           │
+│                                ││         │   a                do editor.a                                       │                                           │
+│                                ││         │   b                do editor.b                                       │                                           │
+│                                ││         │   c                do editor.c                                       │                                           │
+│                                ││         │   d                do editor.d                                       │                                           │
+│                                ││         │   e                do editor.e                                       │                                           │
+│                                ││         │   f                do editor.f                                       │                                           │
+│                                ││         │   g                do editor.g                                       │                                           │
+│                                ││         │   h                do editor.h                                       │                                           │
+╰────────────────────────────────╯│         │   i                do editor.i                                       │                                           │
+╭─ 3 Changes ────────────────────╮│         │   j                do editor.j                                       │                                           │
+│ Nothing queued                 ││         │   k                do editor.k                                       │                                           │
+│                                ││         │   l                do editor.l                                       │                                           │
+│                                ││         │   m                do editor.m                                       │                                           │
+│                                ││         │   n                do editor.n                                       │                                           │
+│                                ││         │   o                do editor.o                                       │                                           │
+│                                ││         │   p                do editor.p                                       │                                           │
+│                                ││         │   q                do editor.q                                       │                                           │
+│                                ││         │   r                do editor.r                                       │                                           │
+╰────────────────────────────────╯│         │   s                do editor.s                                       │                                           │
+╭─ 4 Queries & reports ──────────╮│         │   t                do editor.t                                       │                                           │
+│ No queries yet                 ││         │   u                do editor.u                                       │                                           │
+│                                ││         │   v                do editor.v                                       │                                           │
+│                                ││         │   w                do editor.w                                       │                                           │
+│                                ││         │   x                do editor.x                                       │                                           │
+│                                ││         │   y                do editor.y                                       │                                           │
+│                                ││         │   z                do editor.z                                       │                                           │
+│                                ││         │                                                                      │                                           │
+│                                ││         │ Grid                                                                 │                                           │
+│                                ││         │   a                do grid.a                                         │                                           │
+│                                ││         ╰───────────────────────────────────────────────────────── 1-44 of 68 ─╯                                           │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close
@@ -55,24 +55,24 @@ exports[`at 80x24 > ? opens the help over the panels, and Escape, ? or q closes 
 ╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
 │ ○ ╭─ Keys ───────────────────────────────────────────────────────────────╮   │
 │ ○ │ List                                                                 │   │
-│ ○ │   Enter                 open the item, or fold and unfold a branch   │   │
-│   │   l or Right            unfold the branch, or open the item          │   │
-│   │   h or Left             fold the branch                              │   │
-│   │   j or Down             go down in the list                          │   │
-│   │   k or Up               go up in the list                            │───╯
-│   │   Ctrl+d or PgDn        go half a page down in the list              │───╮
-│   │   Ctrl+u or PgUp        go half a page up in the list                │   │
-│   │   gg                    go to the first item, or to a numbered one   │   │
-│   │   G                     go to the last item, or to a numbered one    │   │
-╰───│   /                     search the list                              │   │
-╭─ 2│   n                     go to the next match                         │   │
-│ No│   N                     go to the previous match                     │   │
+│ ○ │   a                do list.a                                         │   │
+│   │   b                do list.b                                         │   │
+│   │   c                do list.c                                         │   │
+│   │   d                do list.d                                         │   │
+│   │   e                do list.e                                         │───╯
+│   │   f                do list.f                                         │───╮
+│   │                                                                      │   │
+│   │ Everywhere                                                           │   │
+│   │   Tab or Ctrl+w w  go to the next panel                              │   │
+╰───│   g6               go to Results                                     │   │
+╭─ 2│   +                zoom the panel, or put the others back            │   │
+│ No│   ?                show the keys                                     │   │
 ╰───│                                                                      │   │
-╭─ 3│ Everywhere                                                           │   │
-│ No│   [                     show the previous tab of the results         │   │
-╰───│   ]                     show the next tab of the results             │   │
-╭─ 4│   Tab or Ctrl+w w       go to the next panel                         │   │
-│ No╰──────────────────────────────────────────────────────── 1-18 of 126 ─╯   │
+╭─ 3│ Editor                                                               │   │
+│ No│   a                do editor.a                                       │   │
+╰───│   b                do editor.b                                       │   │
+╭─ 4│   c                do editor.c                                       │   │
+│ No╰───────────────────────────────────────────────────────── 1-18 of 68 ─╯   │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close

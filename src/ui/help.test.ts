@@ -2,12 +2,59 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
 import { themeNames } from "../core/index.ts"
+import { focusPanel, toggleZoom } from "./actions.ts"
+import { helpActions } from "./help.actions.ts"
 import { helpGroups } from "./help.ts"
-import { type Binding, createKeymap } from "./keymap/keymap.ts"
+import { type Action, type Binding, type Context, createKeymap } from "./keymap/keymap.ts"
+import type { ActionSet } from "./panel.ts"
 import { themes } from "./theme.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/help.test.ts
 const asText = { serializers: [(value: string) => value] }
+
+/** That many actions of one context, with the keys `a`, `b`, `c` and so on. */
+function someActions(context: Context, count: number): Action[] {
+  return Array.from({ length: count }, (_, index): Action => {
+    const keys = String.fromCharCode(97 + index)
+    const id = `${context.slice(context.indexOf(":") + 1)}.${keys}`
+    return { id, description: `do ${id}`, bindings: [{ context, keys }], run: () => {} }
+  })
+}
+
+/**
+ * Stands in for the actions of the app, so that a new one changes no test of this file: enough to
+ * scroll on both screens, with those of the help itself.
+ */
+const fixedActions: readonly ActionSet[] = [
+  ({ state }) => [
+    {
+      id: "panel.next",
+      description: "go to the next panel",
+      bindings: [
+        { context: "global", keys: "tab" },
+        { context: "global", keys: "ctrl+w w" },
+      ],
+      run: () => {},
+    },
+    {
+      id: "panel.results",
+      description: "go to Results",
+      bindings: [{ context: "global", keys: "g6" }],
+      run: () => focusPanel(state, "results"),
+    },
+    {
+      id: "panel.zoom",
+      description: "zoom the panel, or put the others back",
+      bindings: [{ context: "global", keys: "+" }],
+      run: () => toggleZoom(state),
+    },
+  ],
+  // Without g, which starts a sequence.
+  () => someActions("component:list", 6),
+  () => someActions("component:editor", 26),
+  () => someActions("component:grid", 16),
+  helpActions,
+]
 
 /** The lines inside the box of the help. */
 function helpLines(ui: UiTest): string[] {
@@ -29,7 +76,7 @@ for (const [columns, rows] of [
 ] as const) {
   describe(`at ${columns}x${rows}`, () => {
     test("? opens the help over the panels, and Escape, ? or q closes it", async (t) => {
-      const ui = openUiTest({ columns, rows })
+      const ui = openUiTest({ columns, rows, onlyActions: fixedActions })
       await ui.settle()
       const before = ui.screen()
       for (const close of ["escape", "?", "q"]) {
@@ -70,7 +117,7 @@ for (const [columns, rows] of [
 }
 
 test("the help scrolls when it does not fit, and stops at both ends", () => {
-  const ui = openUiTest()
+  const ui = openUiTest({ onlyActions: fixedActions })
   const total = () => Number(/ of (\d+) /.exec(ui.screen())?.[1])
   const first = () => Number(/ (\d+)-\d+ of /.exec(ui.screen())?.[1])
   ui.press("?")
@@ -101,7 +148,7 @@ test("the help scrolls when it does not fit, and stops at both ends", () => {
 })
 
 test("a resize keeps the help full, and scrolling goes on from what is shown", () => {
-  const ui = openUiTest({ columns: 60, rows: 16 })
+  const ui = openUiTest({ columns: 60, rows: 16, onlyActions: fixedActions })
   ui.press("?", "G")
   const last = helpLines(ui).at(-1)
   assert.match(last ?? "", /close the help$/)
@@ -127,7 +174,7 @@ test("nothing behind the help takes keys", () => {
 for (const name of themeNames) {
   test(`in the ${name} theme, the help is drawn on its own surface, inside a border`, () => {
     const theme = themes[name]
-    const ui = openUiTest({ theme: name })
+    const ui = openUiTest({ theme: name, onlyActions: fixedActions })
     // The Results panel has no keys of its own, so the keys of everywhere come first.
     ui.press("g", "6", "?")
     const at = ui.terminal.find("╭─ Keys ")
@@ -147,10 +194,10 @@ for (const name of themeNames) {
         }
       }
     }
-    const keys = ui.terminal.find("Shift+Tab")
+    const keys = ui.terminal.find("Tab or Ctrl+w w")
     assert.ok(keys)
     assert.equal(ui.terminal.cell(keys.x, keys.y).fg, theme.focus)
-    const description = ui.terminal.find("go to the previous panel")
+    const description = ui.terminal.find("go to the next panel")
     assert.ok(description)
     assert.equal(ui.terminal.cell(description.x, description.y).fg, theme.text)
   })
@@ -169,7 +216,7 @@ test("the keys of an action are listed as in a sentence", () => {
 })
 
 test("the actions of the focused panel come first, with the keys in force", () => {
-  const ui = openUiTest()
+  const ui = openUiTest({ onlyActions: fixedActions })
   const { keymap } = ui.app
   keymap.register({
     id: "results.refresh",
