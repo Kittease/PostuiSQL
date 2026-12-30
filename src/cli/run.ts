@@ -11,6 +11,8 @@ import { printRows } from "./rows.ts"
 export type UiRequest = {
   /** A profile name or a URL. */
   target: string | undefined
+  /** Whether to open sample data in memory instead of a server. */
+  demo: boolean
   /** The value of `--project-dir`. */
   projectDir: string | undefined
   /** `false` when `--no-color` was given. */
@@ -72,14 +74,14 @@ async function dispatch(argv: readonly string[], cli: CliOptions): Promise<void>
   } else if (invocation.kind === "help") {
     await io.stdout.write(helpFor(invocation.topic, commands))
   } else if (invocation.kind === "ui") {
-    const { target, options } = invocation
+    const { target, demo, options } = invocation
     if (!isInteractive(io)) {
       const start = target === undefined ? "The" : `"${target}" is not a command, and the`
       throw usageError(
         `${start} interface needs a terminal. Run postuisql --help to list the commands that work without one.`,
       )
     }
-    await openUi({ target, projectDir: options.projectDir, color: options.color })
+    await openUi({ target, demo, projectDir: options.projectDir, color: options.color })
   } else {
     const command = commands.find((candidate) => candidate.name === invocation.name)
     await command?.run(createContext(invocation.input, invocation.options, cli))

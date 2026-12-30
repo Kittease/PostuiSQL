@@ -36,8 +36,8 @@ export type Invocation =
   | { kind: "version" }
   /** `topic` is a command, the first words of several commands, or empty for the whole program. */
   | { kind: "help"; topic: string; options: GlobalOptions }
-  /** Open the interface, on a profile name or a URL when `target` is given. */
-  | { kind: "ui"; target: string | undefined; options: GlobalOptions }
+  /** Open the interface, on a profile name or a URL when `target` is given, or on sample data. */
+  | { kind: "ui"; target: string | undefined; demo: boolean; options: GlobalOptions }
   | { kind: "command"; name: string; input: Input; options: GlobalOptions }
 
 function alternatives(values: readonly string[]): string {
@@ -273,5 +273,12 @@ export function parse(argv: readonly string[], commands: readonly CommandDefinit
   if (given.has("help")) {
     return { kind: "help", topic, options }
   }
-  return given.has("version") ? { kind: "version" } : { kind: "ui", target, options }
+  if (given.has("version")) {
+    return { kind: "version" }
+  }
+  const demo = given.has("demo")
+  if (demo && target !== undefined) {
+    throw usageError(`--demo opens sample data, not "${target}". Remove one of them.`)
+  }
+  return { kind: "ui", target, demo, options }
 }

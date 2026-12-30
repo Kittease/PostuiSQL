@@ -180,7 +180,7 @@ describe("terminal", () => {
       terminal: 80,
       stdinTerminal: true,
     })
-    assert.deepEqual(opened, [{ target: "shop", projectDir: "/work", color: false }])
+    assert.deepEqual(opened, [{ target: "shop", demo: false, projectDir: "/work", color: false }])
   })
 })
 

@@ -75,5 +75,6 @@ export const globalFlags: readonly FlagDefinition[] = [
 
 /** The flags accepted only without a command. */
 export const rootFlags: readonly FlagDefinition[] = [
+  { name: "demo", description: "Open the interface on sample data, without a server" },
   { name: "version", description: "Print the version" },
 ]

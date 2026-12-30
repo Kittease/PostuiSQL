@@ -136,10 +136,24 @@ describe("mistakes", () => {
 describe("without a command", () => {
   test("opens the interface, on a profile or a URL when given", () => {
     const options = { format: "table", color: true, projectDir: undefined }
-    assert.deepEqual(parse([], commands), { kind: "ui", target: undefined, options })
-    assert.deepEqual(parse(["shop"], commands), { kind: "ui", target: "shop", options })
+    assert.deepEqual(parse([], commands), { kind: "ui", target: undefined, demo: false, options })
+    assert.deepEqual(parse(["shop"], commands), {
+      kind: "ui",
+      target: "shop",
+      demo: false,
+      options,
+    })
     const url = "postgres://localhost/shop"
-    assert.deepEqual(parse([url], commands), { kind: "ui", target: url, options })
+    assert.deepEqual(parse([url], commands), { kind: "ui", target: url, demo: false, options })
+  })
+
+  test("--demo opens the interface on sample data, which leaves no place for a profile", () => {
+    const invocation = parse(["--demo", "--no-color"], commands)
+    assert.ok(invocation.kind === "ui")
+    assert.equal(invocation.demo, true)
+    assert.equal(invocation.options.color, false)
+    refuses(["--demo", "shop"], /--demo opens sample data, not "shop"/)
+    refuses(["query", "--demo"], /Unknown flag --demo/)
   })
 
   test("-- opens a profile named like a command", () => {
