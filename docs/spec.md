@@ -186,6 +186,9 @@ How rows become a chart:
 - NULL, `NaN` and infinite values are not drawn.
 - The parts of `hbar-stacked` are the rows when `x` is given with a single `y`; otherwise they are the totals of the series. A negative part is refused with a message.
 - A theme has six colours for series. The stacked types keep the six largest series and add the others up as `Other`; the other types start again from the first colour.
+- `value` shows the total of the first `y` column over all the rows. A second `y` column is what it is compared with: the difference, its share of the other number, and an arrow. A decrease has a minus sign and the colour of errors, an increase a plus sign and the colour of success. The number is never cut.
+- `table` shows the first rows, and a last line counts the others: `+12 more`. It has the columns of `x`, `series` and `y`, or all of them when none is given. Numbers are on the right, and recognised by the type of their column. A `y` column that only holds numbers counts as one too.
+- Both write numbers with thousands separators and `decimals` decimals. Without it, they have the decimals the server wrote, two at most. In a table, columns of whole numbers have none. The other types do not use `decimals`.
 - When there are more categories than columns, the first ones are drawn and a line says how many: `60 of 1,500 shown`. As the area gets smaller, a chart writes fewer labels, then leaves out its axis, then says `too small`.
 
 ## CLI
