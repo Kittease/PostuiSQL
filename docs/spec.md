@@ -101,7 +101,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 - Opening a table runs its statement and puts the focus on the rows. It asks before it replaces a statement that was typed. Filters and sorts added from the grid or with `:where` do not count as typed.
 - `s`, `f`, `X` and `:where` change the statement of the rows in the SQL panel, as one undo step, and run it. The cursor stays on its column, and parameters keep their values. Undo only changes the text: `Enter` runs it.
   - `s` sorts by the column under the cursor: ascending, descending, then no longer. The columns that already sort the rows stay more important. A type without an order, such as `json`, is refused.
-  - `f` adds `column = value`, or `IS NULL`. A type without a usable `=`, such as `json` or `point`, is compared as text.
+  - `f` adds `column = value`, or `IS NULL`. A type without a usable `=`, such as `json` or `point`, is compared as text. On a cell with a queued value, it takes the one that the server sent.
   - `X` gives back the statement there was before these keys and `:where` changed it. Pressed again, or when they did not change it, it removes the conditions and the sort that the user typed, where they can be edited in place.
   - They are refused when the SQL panel no longer has the statement of the rows. `:where` then filters the statement under the cursor.
 - The first line of the Results tab shows the conditions and the sort of the statement that gave the rows, whoever wrote them: `status = 'paid'`, `total ▼`. It is left out when the panel is too short. The header marks the sorted columns too.
