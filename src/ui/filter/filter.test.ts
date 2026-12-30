@@ -216,6 +216,21 @@ describe("f", () => {
     assert.deepEqual(messages(ui), ["The rows are already filtered by this value."])
   })
 
+  test("takes the value of the server on a cell with a queued one", async () => {
+    const ui = await openOrders()
+    goTo(ui, total)
+    const [value] = valuesOf(ui, total)
+    await press(ui, "i", "ctrl+u")
+    ui.terminal.type("1.00")
+    await press(ui, "enter")
+    assert.match(ui.screen(), /~ ◻ +1064 .* 1\.00 /)
+    goTo(ui, total)
+    await press(ui, "f")
+    assert.equal(sqlOf(ui), `SELECT * FROM public.orders\nWHERE total = ${value};`)
+    // The row is still there, with its queued value.
+    assert.match(ui.screen(), /~ ◻ +1064 .* 1\.00 /)
+  })
+
   test("compares the text of a type that has no equality", async () => {
     const ui = await connect()
     ui.services.shop.respond("select j", {
