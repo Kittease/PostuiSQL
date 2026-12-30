@@ -66,8 +66,11 @@ export interface SelectDialog {
   readonly answer: (value: string | null) => void
 }
 
-/** What a field takes. The value of `toggle` is `true` or `false`. */
-export type FieldKind = "text" | "password" | "integer" | "choice" | "toggle"
+/**
+ * What a field takes. The value of `toggle` is `true` or `false`. In `lines`, a text of several
+ * lines, `Enter` starts a line and the arrows go from one to the other: `Tab` leaves the field.
+ */
+export type FieldKind = "text" | "lines" | "password" | "integer" | "choice" | "toggle"
 
 /** Says what is wrong with a value, or null. `values` has the other fields too. */
 export type Validate = (value: string, values: Readonly<Record<string, string>>) => string | null
@@ -370,6 +373,11 @@ export function focusedField(dialog: Dialog | null): FieldState | null {
 /** Whether a field is typed in, rather than changed by keys. */
 export function isTyped(field: FieldState): boolean {
   return field.kind !== "choice" && field.kind !== "toggle"
+}
+
+/** Whether the field with the cursor is a text of several lines. */
+export function isInLines(state: AppState): boolean {
+  return focusedField(openedDialog(state))?.kind === "lines"
 }
 
 /** Stops the check that a form is running. Returns false when there is none. */

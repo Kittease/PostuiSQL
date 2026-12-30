@@ -5,7 +5,7 @@ import { openUiTest } from "../../helpers/ui.ts"
 /** What it must print, whatever else it does. */
 export const expected: readonly string[] = [
   "This must be a whole number.",
-  "sho2 user db 543 true true null",
+  "sho2 user db 0one\ntwo\n3 543 true true null",
 ]
 
 export async function run(): Promise<void> {
@@ -25,6 +25,7 @@ export async function run(): Promise<void> {
       message: "How to reach the server.",
       fields: [
         { name: "host", label: "Host", required: true },
+        { name: "note", label: "Note", kind: "lines", value: "one\ntwo" },
         { name: "port", label: "Port", kind: "integer", value: "543x" },
         { name: "password", label: "Password", kind: "password", value: "漢字" },
         { name: "readOnly", label: "Read-only", kind: "toggle" },
@@ -32,14 +33,23 @@ export async function run(): Promise<void> {
     })
     const sure = await confirm(ui.app, { title: "Drop", message: "Drop it all?", danger: true })
     const cancelled = await prompt(ui.app, { title: "Never answered" })
-    console.log(name, scope, values?.host, values?.port, values?.readOnly, sure, cancelled)
+    console.log(
+      name,
+      scope,
+      values?.host,
+      values?.note,
+      values?.port,
+      values?.readOnly,
+      sure,
+      cancelled,
+    )
   })
   for (const keys of [
     "backspace 2 enter",
     "j /",
     "h o m enter enter",
     "enter",
-    "d b tab enter",
+    "d b tab enter 3 up up home 0 down down tab enter",
     "backspace tab left x tab l enter",
     "l",
     "enter",

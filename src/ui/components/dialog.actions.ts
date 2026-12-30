@@ -8,6 +8,7 @@ import {
   cancelDialog,
   changeField,
   focusedField,
+  isInLines,
   openedDialog,
   rowsBelow,
   scrollBody,
@@ -154,7 +155,7 @@ export function dialogActions({ state }: App): readonly Action[] {
     {
       id: "dialog.accept",
       description: "accept what the dialog shows",
-      hint: { label: "accept", pinned: true },
+      hint: { label: "accept", pinned: true, when: () => !isInLines(state) },
       bindings: [...inConfirm("enter"), ...inForm(always, "enter")],
       run: () => acceptDialog(state),
     },

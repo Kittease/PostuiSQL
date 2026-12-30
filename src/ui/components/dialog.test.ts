@@ -9,6 +9,7 @@ import { put } from "../draw.ts"
 import { mainPanels, type PanelId, sidebarPanels } from "../state.ts"
 import { darkTheme, themes } from "../theme.ts"
 import {
+  acceptDialog,
   checkForm,
   confirm,
   type DialogBody,
@@ -656,6 +657,74 @@ describe("form", () => {
     ui.press("tab", "enter")
     assert.equal(cursorFrom(ui, "param 1 "), 0)
     assert.match(ui.screen(), /param 1 .*\n.*This cannot be empty\./)
+  })
+})
+
+describe("a text of several lines", () => {
+  const fields: readonly FormField[] = [
+    { name: "sql", label: "SQL", kind: "lines", required: true },
+    { name: "title", label: "Title" },
+  ]
+  const open = (ui: UiTest, options: readonly FormField[] = fields) =>
+    ask(ui, () => form(ui.app, { title: "Block", fields: options }))
+
+  for (const [columns, rows] of sizes) {
+    test(`Enter starts a line, and Tab leaves the field at ${columns}x${rows}`, async (t) => {
+      const ui = openUiTest({ columns, rows })
+      const answer = open(ui)
+      ui.terminal.type("select 1")
+      ui.press("enter")
+      ui.terminal.type("from b")
+      ui.press("up", "home")
+      ui.terminal.type("-- a")
+      ui.press("enter", "down", "end")
+      ui.terminal.type("c")
+      assert.doesNotMatch(hints(ui), /accept/)
+      t.assert.snapshot(ui.screen(), asText)
+      ui.press("tab")
+      assert.match(hints(ui), /Enter accept/)
+      ui.terminal.type("T")
+      ui.press("enter")
+      await ui.settle()
+      assert.deepEqual(answer(), { sql: "-- a\nselect 1\nfrom bc", title: "T" })
+    })
+  }
+
+  test("a paste keeps its lines, and Escape cancels", async () => {
+    const ui = openUiTest()
+    const answer = open(ui)
+    ui.terminal.input("\x1b[200~select 1\n  from a\x1b[201~")
+    ui.press("tab", "enter")
+    await ui.settle()
+    assert.deepEqual(answer(), { sql: "select 1\n  from a", title: "" })
+    const other = open(ui)
+    ui.press("escape")
+    await ui.settle()
+    assert.equal(other(), null)
+  })
+
+  test("it scrolls with its cursor, and says what is wrong under it", () => {
+    const ui = openUiTest()
+    const value = Array.from({ length: 9 }, (_, index) => `line ${index + 1}`).join("\n")
+    open(ui, [{ name: "sql", label: "SQL", kind: "lines", value, validate: () => "Not this." }])
+    assert.match(ui.screen(), /line 9/)
+    assert.doesNotMatch(ui.screen(), /line 3/)
+    ui.press(...Array.from({ length: 8 }, () => "up"))
+    assert.match(ui.screen(), /line 1 /)
+    ui.update((state) => acceptDialog(state))
+    assert.match(ui.screen(), /line 6[^\n]*\n[^\n]*Not this\./)
+  })
+
+  test("on the smallest screen, the field with the cursor is in view", () => {
+    const ui = openUiTest({ columns: 60, rows: 16 })
+    const others = ["A", "B", "C", "D", "E", "F"].map((label) => ({ name: label, label }))
+    open(ui, [...fields, ...others])
+    ui.terminal.type("select 1")
+    assert.match(ui.screen(), /› SQL +select 1/)
+    ui.press("shift+tab")
+    assert.match(ui.screen(), /› F/)
+    ui.press("tab")
+    assert.match(ui.screen(), /› SQL +select 1/)
   })
 })
 

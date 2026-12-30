@@ -11,6 +11,7 @@ import {
   type FieldState,
   type FormDialog,
   type FormNote,
+  isInLines,
   isTyped,
   openedDialog,
   pasteInForm,
@@ -18,7 +19,7 @@ import {
   type SelectDialog,
 } from "./dialog.ts"
 import { drawList, putLabel, type RowArea } from "./list-view.ts"
-import { drawTextField } from "./text-field.ts"
+import { drawTextField, drawTextLines } from "./text-field.ts"
 
 /** The rows and the columns of the box around its content. */
 const frameRows = 2
@@ -113,7 +114,10 @@ function selectContent({ list }: SelectDialog): Content {
   }
 }
 
-/** A row of a form: a field, or a line of what is wrong with it. */
+/** The rows of a field for a text of several lines. */
+const textRows = 6
+
+/** A row of a form: a row of a field, or a line of what is wrong with it. */
 interface FormRow {
   readonly field: number
   /** Null for the field itself. */
@@ -154,7 +158,9 @@ function formContent(dialog: FormDialog): Content {
   const linesOf = (columns: number) => {
     const lines: FormRow[] = []
     for (const [index, field] of fields.entries()) {
-      lines.push({ field: index, error: null })
+      for (let row = 0; row < (field.kind === "lines" ? textRows : 1); row++) {
+        lines.push({ field: index, error: null })
+      }
       if (field.error !== "") {
         for (const error of wrap(field.error, Math.max(1, columns - startOf(columns)))) {
           lines.push({ field: index, error })
@@ -178,9 +184,13 @@ function formContent(dialog: FormDialog): Content {
       const own = lines.findIndex((line) => line.field === focused)
       const first = Math.min(Math.max(0, own), Math.max(0, last - rows + 1))
       const start = startOf(rect.columns)
-      for (const [row, line] of lines.slice(first, first + rows).entries()) {
+      const shown = lines.slice(first, first + rows)
+      for (const [row, line] of shown.entries()) {
         const field = fields[line.field]
-        if (field === undefined) {
+        const above = row === 0 ? undefined : shown[row - 1]
+        // The first row in view of a field draws all of it.
+        const isDrawn = line.error === null && above?.field === line.field
+        if (field === undefined || isDrawn) {
           continue
         }
         const place: Rect = {
@@ -201,12 +211,26 @@ function formContent(dialog: FormDialog): Content {
           const fg = on ? theme.focus : theme.text
           put(area, 0, row, label, { fg, bg: theme.overlay, bold: on })
         }
-        if (isTyped(field)) {
+        // Two forms in a row do not share the cursors of their fields, nor does a form with what it
+        // was before a paste filled it.
+        const id = `dialog-${dialog.serial % 2}-${dialog.filled % 2}.${line.field}`
+        const label = field.label === "" ? dialog.title : field.label
+        if (field.kind === "lines") {
+          const own = shown.filter((one) => one.field === line.field && one.error === null)
+          const { x, y, columns } = place
+          const box: Area = { frame, theme, rect: { x, y, columns, rows: own.length } }
+          drawTextLines(box, {
+            id,
+            label,
+            value: field.value,
+            placeholder: field.placeholder,
+            focused: on,
+            onChange: (value) => changeField(dialog, field, value),
+          })
+        } else if (isTyped(field)) {
           drawTextField(inside, {
-            // Two forms in a row do not share the cursors of their fields, nor does a form with
-            // what it was before a paste filled it.
-            id: `dialog-${dialog.serial % 2}-${dialog.filled % 2}.${line.field}`,
-            label: field.label === "" ? dialog.title : field.label,
+            id,
+            label,
             value: field.value,
             placeholder: field.placeholder,
             focused: on,
@@ -239,9 +263,13 @@ function messageLines(message: string, columns: number, rows: number): string[] 
   return [...lines.slice(0, Math.max(0, rows - 1)), `${truncate(last, columns - 1)}…`]
 }
 
+/** The keys that a text of several lines has its own use for. */
+const lineKeys = ["enter", "up", "down"]
+
 /**
  * Draws the dialog that is open, if there is one, over the panels. While it is there, every key
- * goes to `onKey` first, then to the text field with the cursor, and to nothing behind.
+ * goes to `onKey` first, then to the text field with the cursor, and to nothing behind. Only a text
+ * of several lines takes `Enter` and the arrows before.
  */
 export function drawDialog(area: Area, state: AppState, onKey: (key: Key) => boolean): void {
   const dialog = openedDialog(state)
@@ -277,7 +305,9 @@ export function drawDialog(area: Area, state: AppState, onKey: (key: Key) => boo
       open: true,
       // The box is drawn here, like the one of the help.
       glyphs: { border: "none" },
-      keys: (key) => onKey(key) || (key.name === "paste" && pasteInForm(state, key.text)),
+      keys: (key) =>
+        !(isInLines(state) && lineKeys.includes(key.name)) &&
+        (onKey(key) || (key.name === "paste" && pasteInForm(state, key.text))),
       // Escape is an action of the dialog. This is for agents, and for when it has no key.
       onOpenChange: (open) => {
         if (!open) {

@@ -1,5 +1,5 @@
-// A line of text to type in.
-import { Input, paint, text } from "tui"
+// The fields to type in: a line of text, or several.
+import { Input, paint, Textarea, text } from "tui"
 import type { Area } from "../draw.ts"
 import { clusterCount, columnAt } from "../editor/graphemes.ts"
 
@@ -54,5 +54,28 @@ export function drawTextField(area: Area, options: TextFieldOptions): void {
         frame.cursor = { x: rect.x + cursor - offset, y: rect.y }
       }
     }),
+  )
+}
+
+/** Draws a field for a text of several lines, as high as the area. It scrolls with its cursor. */
+export function drawTextLines(area: Area, options: Omit<TextFieldOptions, "secret">): void {
+  const { frame, theme, rect } = area
+  const { id, label, value, placeholder, focused, onChange } = options
+  const underline = theme.background === theme.overlay
+  const style = { fg: theme.text, bg: theme.background, underline }
+  paint(frame, rect, style)
+  Textarea.Root(
+    frame,
+    {
+      id,
+      label,
+      value,
+      placeholder,
+      style,
+      // Not `disabled`, which would dim the text.
+      readOnly: !focused,
+      onValueChange: onChange,
+    },
+    (root) => Textarea.Field(root, rect),
   )
 }
