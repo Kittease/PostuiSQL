@@ -1,5 +1,6 @@
 import type { Command } from "../definition.ts"
 import { usage } from "../help.ts"
+import { textColumns } from "../rows.ts"
 
 /** `postuisql commands`: lets a script or an agent discover the others. */
 export const commandsCommand: Command = {
@@ -12,7 +13,7 @@ export const commandsCommand: Command = {
   ],
   examples: ["postuisql commands --format json"],
   run: async (context) => {
-    const rows = context.rows(["command", "usage", "summary"])
+    const rows = context.rows(textColumns("command", "usage", "summary"))
     for (const command of context.commands) {
       await rows.row([command.name, usage(command), command.summary])
     }

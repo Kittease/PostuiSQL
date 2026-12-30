@@ -5,7 +5,7 @@ import { CliError, exitCodes, usageError } from "./errors.ts"
 import { helpFor } from "./help.ts"
 import { type CliIo, OutputClosed, type TextOutput } from "./io.ts"
 import { type GlobalOptions, type Input, parse } from "./parse.ts"
-import { createRowWriter } from "./rows.ts"
+import { printRows } from "./rows.ts"
 
 /** What the interface is opened with. */
 export type UiRequest = {
@@ -52,7 +52,7 @@ function createContext(
     projectDir: options.projectDir,
     interactive: isInteractive(io),
     rows: (columns) =>
-      createRowWriter(columns, {
+      printRows(columns, {
         format: options.format,
         write: io.stdout.write,
         width: io.stdout.terminal ? io.stdout.columns : undefined,

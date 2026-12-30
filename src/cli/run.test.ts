@@ -4,6 +4,7 @@ import { commands } from "./commands/index.ts"
 import { type Command, globalFlags, rootFlags } from "./definition.ts"
 import { CliError, exitCodes } from "./errors.ts"
 import { OutputClosed } from "./io.ts"
+import { textColumns } from "./rows.ts"
 import { runInMemory } from "./testing.ts"
 
 function failing(error: unknown): Command {
@@ -27,7 +28,7 @@ const wide: Command = {
   output: [{ name: "text", description: "The text" }],
   examples: ["postuisql wide show --times 2"],
   run: async (context) => {
-    const rows = context.rows(["text"])
+    const rows = context.rows(textColumns("text"))
     await rows.row([context.input.text("text") ?? "x".repeat(200)])
     await rows.end()
     await context.note(`interactive: ${context.interactive}`)

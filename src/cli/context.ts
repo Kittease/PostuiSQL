@@ -1,6 +1,7 @@
+import type { Column } from "../io/rows.ts"
 import type { CommandDefinition } from "./definition.ts"
 import type { Input } from "./parse.ts"
-import type { RowWriter } from "./rows.ts"
+import type { RowPrinter } from "./rows.ts"
 
 /** What a command receives to do its work. */
 export type CommandContext = {
@@ -13,7 +14,7 @@ export type CommandContext = {
    */
   interactive: boolean
   /** Starts the rows of the result on stdout, in the format the user asked for. */
-  rows: (columns: readonly string[]) => RowWriter
+  rows: (columns: readonly Column[]) => RowPrinter
   /** Writes text that is the result itself, such as a document, on stdout. */
   print: (text: string) => Promise<void>
   /** Writes a line that is not data, such as a notice or a duration, on stderr. */

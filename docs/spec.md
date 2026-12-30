@@ -141,7 +141,7 @@ postuisql --version
 - Every command takes `--format table|json|csv`, `--no-color`, `--project-dir <path>`, `--help`.
 - Help is generated from the command definitions in `src/cli/commands/`. It documents the keys of the JSON output: keys may be added, never renamed or removed.
 - A first word that is not a command is a profile or a URL. When it is nearly a command name it is refused with a suggestion; `postuisql -- <profile>` opens it anyway. After `--` nothing is read as a flag or a command.
-- JSON is an array with one object per row. A repeated column name gets a suffix (`id`, `id_2`). In CSV, NULL is an empty field and empty text is `""`. In a table, NULL is `NULL` and control characters are shown as escapes.
+- JSON and CSV come from the writers of `src/io/`, so the CLI and exports share their conventions. JSON is an array with one object per row. A repeated column name gets a suffix (`id`, `id_2`). In CSV, NULL is an empty field and empty text is `""`. In a table, NULL is `NULL` and control characters are shown as escapes.
 - Tables are cut to the terminal width only when stdout is a terminal. Column widths come from the first 500 rows, so any result streams in bounded memory.
 - `query` runs in a read-only transaction unless `--write` is given; `--write` is refused on a read-only profile.
 - Never prompts, and does not open the UI, unless stdin and stdout are both terminals.
