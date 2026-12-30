@@ -33,7 +33,10 @@ export class FakeStore<T extends ScopedRef> extends Gate implements ScopedStore<
   async save(item: T): Promise<void> {
     await this.pass()
     const at = this.find(item.scope, item.name)
-    this.items = at < 0 ? [...this.items, item] : this.items.with(at, item)
+    this.items =
+      at < 0
+        ? [...this.items, item]
+        : this.items.map((saved, index) => (index === at ? item : saved))
   }
 
   async rename(item: ScopedRef, name: string): Promise<void> {
@@ -46,7 +49,7 @@ export class FakeStore<T extends ScopedRef> extends Gate implements ScopedStore<
     if (name !== item.name && this.find(item.scope, name) >= 0) {
       throw new Error(`The name ${name} is already used. Choose another one.`)
     }
-    this.items = this.items.with(at, { ...current, name })
+    this.items = this.items.map((saved, index) => (index === at ? { ...current, name } : saved))
   }
 
   async remove(item: ScopedRef): Promise<void> {
