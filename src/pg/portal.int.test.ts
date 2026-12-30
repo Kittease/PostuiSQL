@@ -15,7 +15,7 @@ import { createTestDatabase } from "../../test/helpers/db.ts"
 import { listen } from "../../test/helpers/servers.ts"
 import type { Connection, Portal, PortalPage, TransactionState } from "../core/connection.ts"
 import { isCancelled, RefusedError } from "../core/errors.ts"
-import type { Value } from "../core/result.ts"
+import type { Notice, Value } from "../core/result.ts"
 import { BackendParser } from "./protocol/parser.ts"
 
 const db = createTestDatabase()
@@ -368,5 +368,44 @@ test("a connection that goes away ends the portal", async () => {
     db.psql(`SELECT pg_terminate_backend(${pid}, 5000)`)
     assert.equal((await connectionErrorOf(portal.fetch(1))).problem, "lost")
     await portal.close()
+  })
+})
+
+test("the notices of a portal come as the server sends them, even before an error", async () => {
+  await connected(async (connection) => {
+    const heard: string[] = []
+    const onNotice = ({ severity, message }: Notice) => {
+      heard.push(`${severity} ${message}`)
+    }
+    const script = `DO $$ BEGIN RAISE NOTICE 'first'; RAISE WARNING 'second'; END $$`
+    const done = await connection.openPortal(script, [], { onNotice })
+    same(heard, ["NOTICE first", "WARNING second"])
+    assert.equal(done.command, "DO")
+
+    heard.length = 0
+    const failing = `DO $$ BEGIN RAISE NOTICE 'before'; RAISE EXCEPTION 'broken'; END $$`
+    assert.equal((await pgErrorOf(connection.openPortal(failing, [], { onNotice }))).code, "P0001")
+    same(heard, ["NOTICE before"])
+    await assertUsable(connection)
+  })
+})
+
+test("the command of a portal is known once the statement is over", async () => {
+  await connected(async (connection) => {
+    const portal = await connection.openPortal("SELECT generate_series(1, 3)", [])
+    await portal.fetch(2)
+    assert.equal(portal.command, null)
+    await portal.fetch(2)
+    assert.match(portal.command ?? "", /^SELECT \d$/)
+
+    const closed = await connection.openPortal("SELECT generate_series(1, 3)", [])
+    await closed.fetch(2)
+    await closed.close()
+    assert.equal(closed.command, null)
+
+    await connection.query("CREATE TEMP TABLE made (id int)")
+    const inserted = await connection.openPortal("INSERT INTO made VALUES (1), (2)", [])
+    assert.equal(inserted.command, "INSERT 0 2")
+    assert.equal((await connection.openPortal("", [])).command, "")
   })
 })

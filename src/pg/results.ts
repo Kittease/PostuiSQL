@@ -144,7 +144,8 @@ export function movedBy(error: PgError, characters: number): PgError {
   })
 }
 
-function toNotice(fields: ReportFields): Notice {
+/** What the server said beside the results. */
+export function toNotice(fields: ReportFields): Notice {
   const { severity, code, message, detail, hint } = fields
   return { severity, code, message, detail, hint }
 }

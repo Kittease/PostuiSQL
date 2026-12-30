@@ -1,4 +1,4 @@
-import type { Portal, RequestOptions } from "../core/connection.ts"
+import type { Portal, PortalOptions, RequestOptions } from "../core/connection.ts"
 import { isCancelled, PgError, RefusedError } from "../core/errors.ts"
 import type { ResultSet, Value } from "../core/result.ts"
 import { type Statement, splitStatements } from "../sql/statements.ts"
@@ -103,12 +103,20 @@ export class Runner {
   async openPortal(
     sql: string,
     params: readonly Value[],
-    options: RequestOptions = {},
+    { signal, timeoutMs, onNotice }: PortalOptions = {},
   ): Promise<Portal> {
     this.#checkUsable()
     const single = this.#single(sql)
-    const portal = new ServerPortal(this.#channel, this.#requests, single.sql, params, this.#types)
-    const endTurn = await this.takeTurn(options.signal)
+    const portal = new ServerPortal(
+      this.#channel,
+      this.#requests,
+      single.sql,
+      params,
+      this.#types,
+      onNotice,
+    )
+    const options: RequestOptions = { signal, timeoutMs }
+    const endTurn = await this.takeTurn(signal)
     if (single.guarded) {
       try {
         await this.request(options, () => this.#enter())

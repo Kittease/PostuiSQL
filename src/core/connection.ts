@@ -1,4 +1,4 @@
-import type { Field, ResultSet, Row, Value } from "./result.ts"
+import type { Field, Notice, ResultSet, Row, Value } from "./result.ts"
 import type { TypeDefinition } from "./type-definition.ts"
 
 /** The supported values of `SslMode`, from the least to the most strict. */
@@ -55,6 +55,15 @@ export interface RequestOptions {
   readonly timeoutMs?: number
 }
 
+/** Options of `openPortal`. */
+export interface PortalOptions extends RequestOptions {
+  /**
+   * Receives what the server says while the statement runs, as it says it: a portal keeps none of
+   * it. It must not throw.
+   */
+  readonly onNotice?: (notice: Notice) => void
+}
+
 /** The next rows of a portal. */
 export interface PortalPage {
   readonly rows: readonly Row[]
@@ -73,6 +82,8 @@ export interface PortalPage {
  */
 export interface Portal {
   readonly fields: readonly Field[]
+  /** The command tag, such as `INSERT 0 1`. Null until the statement is over, or if it never is. */
+  readonly command: string | null
   /** Reads at most `limit` rows. Once the portal is done, returns no rows. */
   fetch(limit: number, options?: RequestOptions): Promise<PortalPage>
   /**
@@ -98,7 +109,7 @@ export interface Transaction {
   query(sql: string, options?: RequestOptions): Promise<readonly ResultSet[]>
   execute(sql: string, params: readonly Value[], options?: RequestOptions): Promise<ResultSet>
   /** A portal still open at the end of the transaction is closed. */
-  openPortal(sql: string, params: readonly Value[], options?: RequestOptions): Promise<Portal>
+  openPortal(sql: string, params: readonly Value[], options?: PortalOptions): Promise<Portal>
 }
 
 /**
@@ -149,7 +160,7 @@ export interface Connection {
    * returns no rows runs at once, and its portal is done. Another one may only run with the first
    * page.
    */
-  openPortal(sql: string, params: readonly Value[], options?: RequestOptions): Promise<Portal>
+  openPortal(sql: string, params: readonly Value[], options?: PortalOptions): Promise<Portal>
   /**
    * Runs `run` in a transaction, which is committed when it returns and rolled back when it throws;
    * the error is then the one it threw. When a statement fails and `run` returns all the same,

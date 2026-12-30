@@ -1,6 +1,6 @@
 import type { Portal, PortalPage, RequestOptions } from "../core/connection.ts"
 import { ConnectionError, RefusedError } from "../core/errors.ts"
-import type { Field, Value } from "../core/result.ts"
+import type { Field, Notice, Value } from "../core/result.ts"
 import type { Channel } from "./channel.ts"
 import {
   encodeBind,
@@ -14,7 +14,7 @@ import {
 } from "./protocol/encode.ts"
 import type { BackendMessage } from "./protocol/messages.ts"
 import type { Requests } from "./requests.ts"
-import { copyRefusal, ResultCollector } from "./results.ts"
+import { copyRefusal, ResultCollector, toNotice } from "./results.ts"
 import { Turns } from "./turns.ts"
 import type { TypeRegistry } from "./types/index.ts"
 import { PendingValues } from "./values.ts"
@@ -47,10 +47,12 @@ export class ServerPortal implements Portal {
   readonly #requests: Requests
   readonly #values: PendingValues | null
   readonly #first: Buffer
+  readonly #onNotice: ((notice: Notice) => void) | undefined
   readonly #results = new ResultCollector()
   readonly #turns = new Turns()
   #release = () => {}
   #fields: readonly Field[] = []
+  #command: string | null = null
   #bound = false
   /** Whether the server is working for us, rather than waiting for the next page. */
   #working = false
@@ -71,8 +73,10 @@ export class ServerPortal implements Portal {
     sql: string,
     params: readonly Value[],
     types: TypeRegistry,
+    onNotice?: (notice: Notice) => void,
   ) {
     this.#channel = channel
+    this.#onNotice = onNotice
     this.#requests = requests
     this.#values = PendingValues.needed(sql, params) ? new PendingValues(params, types) : null
     this.#first = Buffer.concat([
@@ -87,6 +91,10 @@ export class ServerPortal implements Portal {
 
   get fields(): readonly Field[] {
     return this.#fields
+  }
+
+  get command(): string | null {
+    return this.#command
   }
 
   /**
@@ -180,6 +188,10 @@ export class ServerPortal implements Portal {
 
   /** Takes the next message of the server. Returns true for the last one. */
   #handle(message: BackendMessage): boolean {
+    if (message.type === "noticeResponse") {
+      this.#onNotice?.(toNotice(message.fields))
+      return false
+    }
     this.#results.add(message)
     this.#bind(message)
     switch (message.type) {
@@ -205,7 +217,13 @@ export class ServerPortal implements Portal {
         this.#pause()
         break
       case "commandComplete":
+        this.#command = message.command
+        this.#sendEnding()
+        break
       case "emptyQueryResponse":
+        this.#command = ""
+        this.#sendEnding()
+        break
       case "errorResponse":
         this.#sendEnding()
         break

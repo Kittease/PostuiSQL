@@ -9,6 +9,7 @@ import type {
   Connection,
   ConnectionTarget,
   Portal,
+  PortalOptions,
   RequestOptions,
   ServerInfo,
   Transaction,
@@ -118,7 +119,7 @@ class WatchedConnection implements Connection {
   async openPortal(
     sql: string,
     params: readonly Value[],
-    options?: RequestOptions,
+    options?: PortalOptions,
   ): Promise<Portal> {
     this.#count()
     return this.#inner.openPortal(sql, params, options)

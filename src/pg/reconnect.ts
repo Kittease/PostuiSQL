@@ -3,6 +3,7 @@ import type {
   Connection,
   ConnectionTarget,
   Portal,
+  PortalOptions,
   RequestOptions,
   ServerInfo,
   Transaction,
@@ -99,7 +100,7 @@ class LastingConnection implements Connection {
   async openPortal(
     sql: string,
     params: readonly Value[],
-    options: RequestOptions = {},
+    options: PortalOptions = {},
   ): Promise<Portal> {
     const session = await this.#live(options.signal)
     return session.openPortal(sql, params, options)

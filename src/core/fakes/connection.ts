@@ -2,6 +2,7 @@ import type {
   Connection,
   ConnectionTarget,
   Portal,
+  PortalOptions,
   PortalPage,
   RequestOptions,
   ServerInfo,
@@ -104,14 +105,13 @@ export class FakeConnection extends Gate implements Connection {
   async openPortal(
     sql: string,
     params: readonly Value[],
-    options: RequestOptions = {},
+    options: PortalOptions = {},
   ): Promise<Portal> {
     const endTurn = await this.takeTurn(options.signal)
     try {
-      const { fields, rows } = await this.perform(sql, options.signal, () =>
-        this.runOne(sql, params),
-      )
-      const portal = new FakePortal(this, fields, rows, () => {
+      const answer = await this.perform(sql, options.signal, () => this.runOne(sql, params))
+      tell(answer, options.onNotice)
+      const portal = new FakePortal(this, answer, () => {
         this.portal = null
         endTurn()
       })
@@ -402,13 +402,14 @@ class FakeTransaction implements Transaction {
   async openPortal(
     sql: string,
     params: readonly Value[],
-    options: RequestOptions = {},
+    options: PortalOptions = {},
   ): Promise<Portal> {
     this.check(sql)
     const endTurn = await this.line.take(options.signal)
     try {
-      const { fields, rows } = await this.perform(sql, options, () => this.runOne(sql, params))
-      const portal = new FakePortal(this.connection, fields, rows, () => {
+      const answer = await this.perform(sql, options.signal, () => this.runOne(sql, params))
+      tell(answer, options.onNotice)
+      const portal = new FakePortal(this.connection, answer, () => {
         this.portal = null
         endTurn()
       })
@@ -434,15 +435,19 @@ class FakeTransaction implements Transaction {
     this.check(sql)
     const endTurn = await this.line.take(options.signal)
     try {
-      return await this.perform(sql, options, work)
+      return await this.perform(sql, options.signal, work)
     } finally {
       endTurn()
     }
   }
 
-  private async perform<T>(sql: string, options: RequestOptions, work: () => T): Promise<T> {
+  private async perform<T>(
+    sql: string,
+    signal: AbortSignal | undefined,
+    work: () => T,
+  ): Promise<T> {
     try {
-      return await this.connection.perform(sql, options.signal, work)
+      return await this.connection.perform(sql, signal, work)
     } catch (error) {
       this.failure ??= error instanceof Error ? error : new Error(String(error))
       throw error
@@ -469,9 +474,17 @@ function textOf(sql: string, tokens: readonly Token[]): string {
   return sql.slice(tokens[0]?.start ?? 0, tokens[tokens.length - 1]?.end ?? 0)
 }
 
+function tell({ notices }: ResultSet, onNotice: PortalOptions["onNotice"]): void {
+  for (const notice of notices) {
+    onNotice?.(notice)
+  }
+}
+
 /** The rows of a statement, given out in pages. */
 class FakePortal implements Portal {
   readonly fields: readonly Field[]
+  command: string | null = null
+  private readonly tag: string
   private readonly connection: FakeConnection
   private rows: readonly Row[]
   private release: (() => void) | null
@@ -479,14 +492,18 @@ class FakePortal implements Portal {
 
   constructor(
     connection: FakeConnection,
-    fields: readonly Field[],
-    rows: readonly Row[],
+    { fields, rows, command }: ResultSet,
     release: () => void,
   ) {
     this.connection = connection
     this.fields = fields
     this.rows = rows
+    this.tag = command
     this.release = release
+    if (fields.length === 0) {
+      // Like the server, it has already run.
+      this.command = command
+    }
   }
 
   async fetch(limit: number, options: RequestOptions = {}): Promise<PortalPage> {
@@ -502,6 +519,7 @@ class FakePortal implements Portal {
         this.rows = this.rows.slice(limit)
         const done = this.rows.length === 0
         if (done) {
+          this.command = this.tag
           this.finish()
         }
         return { rows, done }

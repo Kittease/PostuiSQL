@@ -278,6 +278,24 @@ describe("portals", () => {
     assert.deepEqual(await portal.fetch(3), { rows: [], done: true })
   })
 
+  test("give the notices when they open, and the command once they are done", async () => {
+    const connection = connect()
+    const notice = { severity: "NOTICE", code: "00000", message: "Hi.", detail: null, hint: null }
+    connection.database.respond("DO 'x'", { command: "DO", notices: [notice] })
+    const heard: string[] = []
+    const script = await connection.openPortal("DO 'x'", [], {
+      onNotice: ({ message }) => heard.push(message),
+    })
+    assert.deepEqual([heard, script.command], [["Hi."], "DO"])
+    await script.close()
+
+    const portal = await connection.openPortal("select id from products", [])
+    await portal.fetch(7)
+    assert.equal(portal.command, null)
+    await portal.fetch(7)
+    assert.match(portal.command ?? "", /^SELECT /)
+  })
+
   test("keep the other statements waiting until they are closed", async () => {
     const connection = connect()
     const portal = await connection.openPortal("select * from orders", [])

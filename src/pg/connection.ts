@@ -2,6 +2,7 @@ import type {
   Connection,
   ConnectionTarget,
   Portal,
+  PortalOptions,
   RequestOptions,
   ServerInfo,
   SslMode,
@@ -329,7 +330,7 @@ class ServerSession implements Session {
   async openPortal(
     sql: string,
     params: readonly Value[],
-    options?: RequestOptions,
+    options?: PortalOptions,
   ): Promise<Portal> {
     return this.#runner.openPortal(sql, params, options)
   }
