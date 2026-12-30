@@ -1,0 +1,162 @@
+# Profiles, snippets and reports
+
+PostuiSQL keeps what you save in plain files, in two directories with the same layout:
+
+```
+.postuisql/
+  profiles.toml        connections, without passwords
+  config.toml          settings, colours and keys
+  queries/**/*.sql     snippets: saved queries
+  reports/*.toml       reports: saved dashboards
+```
+
+- `~/.postuisql/` (`%USERPROFILE%\.postuisql` on Windows) is yours: the `user` scope.
+- The nearest `.postuisql/` from the working directory up belongs to the repository: the `repo` scope. Commit it to share it with your team.
+
+When both have a profile, a snippet or a report of the same name, the one of the repository is used. Settings are described in [config.md](config.md), and keys in [keys.md](keys.md).
+
+A mistake in a file never stops PostuiSQL. The line, the block or the profile concerned is left out, and a message says why.
+
+## Profiles
+
+```toml
+# .postuisql/profiles.toml
+[profiles.shop]
+host = "localhost"
+port = 5432
+database = "shop"
+user = "ada"
+
+[profiles.shop-prod]
+host = "db.example.com"
+database = "shop"
+user = "ada"
+sslmode = "verify-full"
+sslrootcert = "system"
+read_only = true
+```
+
+| Key | Default | What it is |
+| --- | --- | --- |
+| `host` | required | A host name, an IP address, or the directory of a Unix socket |
+| `port` | `5432` | The port |
+| `database` | required | The database |
+| `user` | required | The role that logs in |
+| `sslmode` | `"prefer"` | `disable`, `prefer`, `require`, `verify-ca` or `verify-full`, with the meaning they have in `psql` |
+| `sslrootcert` | not set | The certificate authorities to trust: `"system"`, or a path that starts from the `.postuisql/` directory. `"system"` needs `verify-full`, which is then the default |
+| `read_only` | `false` | Whether every write is refused |
+
+A name cannot contain a slash. A profile with an unknown key is refused as a whole, so that a typo in `read_only` does not open a connection that can write.
+
+### Passwords
+
+A password is never in these files, and a profile that has one is refused. PostuiSQL looks for it in this order:
+
+1. The keychain of the system: Keychain on macOS, Credential Manager on Windows, and the Secret Service on Linux, which needs the `secret-tool` command.
+2. The `PGPASSWORD` variable.
+3. The pgpass file: `~/.pgpass`, `%APPDATA%\postgresql\pgpass.conf` on Windows, or the one that `PGPASSFILE` names.
+
+If there is none, or if the server refuses it, the interface asks for the password, then offers to save it in the keychain. Commands never ask: they end with exit code 3.
+
+### Read-only profiles
+
+With `read_only = true`, every statement runs in a read-only transaction, so the server itself refuses to write. Statements that would lift this protection are refused before they are sent.
+
+It does not replace the privileges of the role. PostgreSQL does not count everything as a write: functions such as `pg_terminate_backend` still work for a role that may call them.
+
+## Snippets
+
+A snippet is a `.sql` file in `queries/`. Its name is its path without `.sql`, here `sales/revenue`:
+
+```sql
+-- .postuisql/queries/sales/revenue.sql
+-- @title Revenue by month
+-- @description Orders and revenue of each month
+-- @param since date = 2026-01-01
+-- @chart bar x=month y=revenue
+SELECT month, orders, revenue
+FROM v_monthly_revenue
+WHERE month >= to_char(:since::date, 'YYYY-MM')
+ORDER BY month;
+```
+
+The lines that start with `-- @` come before the statement, and are all optional:
+
+- `-- @title <text>` and `-- @description <text>` say what it is.
+- `-- @param <name> [type] [= default]` describes a parameter, one line for each. The default is written without quotes.
+- `-- @chart <type> x=<column> y=<column>[,<column>] [series=<column>] [decimals=<0 to 9>]` says how to draw the rows. The types are those of [reports](#charts). A column name with spaces goes between double quotes.
+
+In the SQL, `:name` stands for the value of a parameter. The value is sent apart from the statement and never becomes a part of its text. Add a cast, as in `:since::date`, when the server cannot tell the type.
+
+```sh
+postuisql snippets run sales/revenue --profile shop --param since=2026-06-01
+```
+
+## Reports
+
+A report is a `.toml` file directly in `reports/`, and its name is that of the file without `.toml`. It is made of blocks, which each run a query:
+
+```toml
+# .postuisql/reports/sales-dashboard.toml
+title = "Sales dashboard"
+refresh = "60s"
+
+[params]
+since = "2026-01-01"
+
+[[blocks]]
+title = "Pending orders"
+sql = "SELECT count(*) AS orders FROM orders WHERE status = 'pending'"
+type = "value"
+y = "orders"
+row = 1
+
+[[blocks]]
+title = "Revenue by month"
+query = "queries/sales/revenue.sql"
+type = "bar"
+x = "month"
+y = ["revenue"]
+row = 1
+width = 2
+```
+
+| Key | What it is |
+| --- | --- |
+| `title` | The title of the report. Without it, its name is used |
+| `refresh` | The time between two refreshes in the interface, from `"1s"` to `"24h"` |
+| `[params]` | Values for the `:name` parameters of the blocks: text, numbers or booleans |
+
+Each `[[blocks]]` has:
+
+| Key | What it is |
+| --- | --- |
+| `query` or `sql` | The path of a snippet from `.postuisql/`, or a statement. One of them is required |
+| `type` | How to draw the rows: see below. Required |
+| `title` | The title of the block |
+| `x`, `y`, `series` | The columns to draw. `y` is a name or a list of names |
+| `decimals` | The number of decimals, from 0 to 9, for `value` and `table` |
+| `row` | Blocks with the same number stand side by side. 1 when missing |
+| `width` | The share of the row that the block takes. 1 when missing |
+
+A parameter has the value of `[params]`, or else the default of the snippet.
+
+```sh
+postuisql reports run sales-dashboard --profile shop
+```
+
+The command prints the rows of each block. It draws no chart.
+
+### Charts
+
+| Type | What it draws | Columns |
+| --- | --- | --- |
+| `bar` | One bar per `y` column for each row | `x`, `y` |
+| `stacked-bar` | The same, one on top of the other | `x`, `y` |
+| `hbar-stacked` | One horizontal bar with the share of each part, instead of a pie | `y` |
+| `line` | A line per series | `x`, `y` |
+| `area` | The same, filled down to zero | `x`, `y` |
+| `value` | One large number. A second `y` column is what it is compared with | `y` |
+| `table` | The first rows | none |
+
+With `series`, the values of that column are the series.
