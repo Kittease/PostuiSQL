@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { buildLimit } from "../../scripts/limits.ts"
 import { type SystemClipboard, systemClipboard } from "../../test/helpers/system-clipboard.ts"
 import { sample } from "../../test/programs/clipboard.ts"
 import { runTool } from "./run-tool.ts"
@@ -46,7 +47,7 @@ describe("the real clipboard", { skip: typeof clipboard === "string" && clipboar
     const executable = join(directory, "clipboard.exe")
     // A build can take a minute on a busy computer.
     const args = [build, program, executable]
-    const { status, stderr } = await runTool(process.execPath, args, "", 300_000)
+    const { status, stderr } = await runTool(process.execPath, args, "", buildLimit(300_000))
     assert.equal(status, 0, stderr)
     check(await copyWith(executable, []))
   })

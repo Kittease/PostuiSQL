@@ -3,12 +3,14 @@
 // scriptc skips code that the entry does not use, so a module nobody imports yet, or a function
 // nobody calls yet, passes a normal build. This writes an entry that uses every export, then runs
 // `scriptc coverage`, which also analyses what stays unused, and builds the same entry.
-import { spawn } from "node:child_process"
 import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, relative, resolve, sep } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { readJobs } from "./limits.ts"
 import { describeCrash, type Finding, findSelfArrays, isRefused } from "./native-findings.ts"
 import { nativeCheckBinaryPath } from "./paths.ts"
+import { run } from "./run.ts"
+import { runScriptc } from "./scriptc.ts"
 
 const entry = join("dist", "native-check.ts")
 
@@ -39,22 +41,6 @@ async function writeEntry(modules: string[]): Promise<void> {
   writeFileSync(entry, `${[...imports, ...uses].join("\n")}\n`)
 }
 
-function node(args: string[]): Promise<{ status: number | null; stdout: string; stderr: string }> {
-  return new Promise((done, fail) => {
-    const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"] })
-    let stdout = ""
-    let stderr = ""
-    child.stdout.setEncoding("utf8").on("data", (text: string) => {
-      stdout += text
-    })
-    child.stderr.setEncoding("utf8").on("data", (text: string) => {
-      stderr += text
-    })
-    child.on("error", fail)
-    child.on("close", (status) => done({ status, stdout, stderr }))
-  })
-}
-
 function parseFindings(report: string): Finding[] | undefined {
   try {
     const { diagnostics } = JSON.parse(report)
@@ -83,11 +69,17 @@ if (selfArrays.length > 0) {
   process.exit(1)
 }
 await writeEntry(modules)
-const scriptc = fileURLToPath(import.meta.resolve("scriptc/launcher.mjs"))
 const build = fileURLToPath(new URL("build.ts", import.meta.url))
+const covering = runScriptc(
+  ["coverage", entry, "--node-islands=off", "--print=diagnostics"],
+  "pipe",
+)
+if (readJobs() === 1) {
+  await covering
+}
 const [coverage, built] = await Promise.all([
-  node([scriptc, "coverage", entry, "--node-islands=off", "--print=diagnostics"]),
-  node([build, entry, nativeCheckBinaryPath]),
+  covering,
+  run(process.execPath, [build, entry, nativeCheckBinaryPath], { stdio: "pipe" }),
 ])
 
 const findings = parseFindings(coverage.stdout)
