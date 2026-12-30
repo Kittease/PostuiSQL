@@ -241,12 +241,14 @@ interface Login {
 
 /** Tries to connect until it works. Gives null when the user gives up. */
 async function logIn(app: App, destination: Destination): Promise<Login | null> {
-  const { profile } = destination
+  const { profile, target, password: given, options } = destination
   const label = `Connecting to ${profile.name}`
   let typed: string | null = null
   for (;;) {
     const password = typed
-    const attempt = await busy(app, { label }, (signal) => open(app, destination, password, signal))
+    const attempt = await busy(app, { label }, (signal) =>
+      open(app, { key: savedRef(profile), target, password: given, options }, password, signal),
+    )
     if (attempt.connection !== null) {
       return { connection: attempt.connection, typed }
     }
@@ -285,10 +287,20 @@ interface Attempt {
   readonly source: PasswordSource | null
 }
 
+/** Where to open a connection. */
+interface Server {
+  /** Where its password is looked for in the keychain, or null when it is not a saved profile. */
+  readonly key: ScopedRef | null
+  readonly target: ConnectionTarget
+  /** The password to try first, or null to look for one. */
+  readonly password: string | null
+  readonly options: SessionOptions
+}
+
 /** Tries once, with the password that was typed, the one that was given, or else one that is found. */
 async function open(
   { services }: App,
-  { profile, target, password: given, options }: Destination,
+  { key, target, password: given, options }: Server,
   typed: string | null,
   signal: AbortSignal,
 ): Promise<Attempt> {
@@ -300,7 +312,7 @@ async function open(
     }
     if (password === null) {
       // The keychain can wait for an answer of the user, and has no signal.
-      const found = await untilAborted(services.secrets.find(target, savedRef(profile)), signal)
+      const found = await untilAborted(services.secrets.find(target, key), signal)
       password = found?.password ?? null
       source = found?.source ?? null
     }
@@ -350,10 +362,13 @@ function passwordMessage(
   error: unknown,
   source: Attempt["source"],
 ): string {
-  if (error instanceof PgError) {
-    return `The server refused ${source === null ? "this password" : sources[source]}: ${sentence(error)}`
-  }
-  return `${visible(describeTarget(profile))} asks for a password.`
+  return error instanceof PgError
+    ? refusedMessage(error, source)
+    : `${visible(describeTarget(profile))} asks for a password.`
+}
+
+function refusedMessage(error: PgError, source: Attempt["source"]): string {
+  return `The server refused ${source === null ? "this password" : sources[source]}: ${sentence(error)}`
 }
 
 function failureMessage(error: unknown): string {
@@ -369,8 +384,49 @@ export function sentence(error: unknown): string {
   return /[.!?]$/.test(line) ? line : `${line}.`
 }
 
-/** Offers to keep a password that worked, once for each profile when the user says no. */
-async function offerToSave(app: App, key: ScopedRef, password: string): Promise<void> {
+/** What came of `testConnection`. */
+export interface ConnectionTest {
+  readonly level: "success" | "warning" | "error"
+  /** One sentence or more for the user. */
+  readonly text: string
+}
+
+/**
+ * Opens a connection and closes it at once. The one of the interface stays as it is. Rejects as
+ * cancelled when the signal is aborted.
+ *
+ * @param key where the password is looked for in the keychain, or null for a profile not saved yet.
+ * @param typed the password to use, or null to look for one.
+ */
+export async function testConnection(
+  app: App,
+  target: ConnectionTarget,
+  key: ScopedRef | null,
+  typed: string | null,
+  signal: AbortSignal,
+): Promise<ConnectionTest> {
+  const server: Server = { key, target, password: null, options: {} }
+  const { connection, error, source } = await open(app, server, typed, signal)
+  if (connection !== null) {
+    const { version, encrypted } = connection.server
+    const { warnings } = connection
+    await connection.close()
+    const worked = `The connection works: PostgreSQL ${visible(version)}, ${encrypted ? "encrypted" : "not encrypted"}.`
+    return {
+      level: warnings.length === 0 ? "success" : "warning",
+      text: [worked, ...warnings.map(visible)].join(" "),
+    }
+  }
+  if (!needsPassword(error)) {
+    return { level: "error", text: failureMessage(error) }
+  }
+  return error instanceof PgError
+    ? { level: "error", text: refusedMessage(error, source) }
+    : { level: "warning", text: "The server asks for a password. Type it above to test it." }
+}
+
+/** Offers to keep a password in the keychain, once for each profile when the user says no. */
+export async function offerToSave(app: App, key: ScopedRef, password: string): Promise<void> {
   const { state, services } = app
   const { session } = state
   const { scope, name } = key

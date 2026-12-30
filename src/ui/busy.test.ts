@@ -32,6 +32,7 @@ for (const [columns, rows] of [
 ] as const) {
   test(`what is running is on the screen until it ends, at ${columns}x${rows}`, async () => {
     const ui = openUiTest({ columns, rows })
+    await ui.settle()
     const before = hints(ui)
     const work = start(ui, { label: "Connecting to shop" })
     assert.match(hints(ui), /\? help {2,}⠋ Connecting to shop · Ctrl\+c cancel$/)
@@ -82,6 +83,7 @@ test("the work can say how far it is, and is still cancelled by the same key", a
 describe("Ctrl+c", () => {
   test("cancels what is running, which is not an error", async () => {
     const ui = openUiTest()
+    await ui.settle()
     const before = hints(ui)
     const work = start(ui, { label: "Running" })
     ui.press("ctrl+c")

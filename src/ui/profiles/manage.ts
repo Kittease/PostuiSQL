@@ -1,0 +1,287 @@
+// Creating, editing, duplicating and deleting profiles: the questions, the file, then the keychain.
+import { activeProfile, type Profile, type ScopedRef } from "../../core/index.ts"
+import { notify } from "../actions.ts"
+import { busy } from "../busy.ts"
+import { confirm, type FormNote } from "../components/dialog.ts"
+import type { App } from "../panel.ts"
+import { isConnectedTo, offerToSave, sentence } from "../session.ts"
+import {
+  askProfile,
+  describeScope,
+  draftOf,
+  type ProfileDraft,
+  profileOfDraft,
+} from "./profile-form.ts"
+import { currentProfile, loadProfiles } from "./saved.ts"
+
+/** Asks for a new profile and saves it. */
+export async function createProfile(app: App): Promise<void> {
+  // A repository that has no profile yet is not a reason to create a directory in it.
+  const isShared = app.state.profiles.items.some((profile) => profile.scope === "repo")
+  const draft = draftOf({
+    scope: isShared ? "repo" : "user",
+    name: "",
+    host: "localhost",
+    port: 5432,
+    database: "",
+    user: "",
+    sslMode: "prefer",
+    sslRootCert: null,
+    readOnly: false,
+  })
+  await askAndSave(app, "New profile", draft, null)
+}
+
+/** Asks what to change in the profile under the cursor, and saves it. */
+export async function editProfile(app: App): Promise<void> {
+  const profile = currentProfile(app.state)
+  if (profile !== null && !isConnecting(app, profile)) {
+    await askAndSave(app, `Edit ${profile.name}`, draftOf(profile), profile)
+  }
+}
+
+/** Asks for a new profile that starts as a copy of the one under the cursor. */
+export async function duplicateProfile(app: App): Promise<void> {
+  const { state } = app
+  const profile = currentProfile(state)
+  if (profile === null) {
+    return
+  }
+  const isFree = (name: string) => state.profiles.items.every((other) => other.name !== name)
+  let name = `${profile.name}-copy`
+  for (let number = 2; !isFree(name); number++) {
+    name = `${profile.name}-copy-${number}`
+  }
+  await askAndSave(app, `Duplicate ${profile.name}`, draftOf(profile, name), null)
+}
+
+/** Deletes the profile under the cursor and, if the user agrees, its password. Asks first. */
+export async function deleteProfile(app: App): Promise<void> {
+  const { state, services } = app
+  const profile = currentProfile(state)
+  if (profile === null || isConnecting(app, profile)) {
+    return
+  }
+  const { scope, name } = profile
+  if (isConnectedTo(state, profile)) {
+    notify(state, `${name} is connected. Disconnect before you delete it.`, "warning")
+    return
+  }
+  const place = describeScope(services.config.directories, scope)
+  const accepted = await confirm(app, {
+    title: `Delete ${name}`,
+    message: `The profile ${name} will be removed from ${place}. Its database is not touched.`,
+    yes: "Delete",
+    danger: true,
+  })
+  if (!accepted) {
+    return
+  }
+  const ref: ScopedRef = { scope, name }
+  await services.config.profiles.remove(ref)
+  await loadProfiles(app)
+  notify(state, `The profile ${name} is deleted.`, "success")
+  await offerToForget(app, ref)
+}
+
+/** Whether the app is connecting to that profile, which must not change meanwhile. Says so. */
+function isConnecting({ state }: App, { name }: Profile): boolean {
+  if (state.session.connecting !== name) {
+    return false
+  }
+  notify(state, `PostuiSQL is connecting to ${name}. Wait for it to end, or cancel it.`, "warning")
+  return true
+}
+
+/** Offers to delete the password of a profile that is gone, when the keychain has one. */
+async function offerToForget(app: App, ref: ScopedRef): Promise<void> {
+  const { state, services } = app
+  const { secrets } = services
+  try {
+    // Without a keychain, no password was ever saved.
+    if (!(await secrets.status()).available || (await secrets.get(ref)) === null) {
+      return
+    }
+    const accepted = await confirm(app, {
+      title: "Delete the password?",
+      message: `The system keychain still has the password of ${ref.name}. A new profile with this name in the same place would use it.`,
+      yes: "Delete",
+      no: "Keep",
+      danger: true,
+    })
+    if (accepted) {
+      const label = "Deleting the password"
+      await busy(app, { label, cancellable: false }, () => secrets.remove(ref))
+      notify(state, `The password of ${ref.name} is deleted from the system keychain.`, "success")
+    }
+  } catch (error) {
+    notify(
+      state,
+      `The keychain may still have the password of ${ref.name}. ${sentence(error)}`,
+      "error",
+    )
+  }
+}
+
+/**
+ * Shows the form until the profile is saved or the user gives up. The form comes back with what was
+ * typed when the user declines a warning or when the profile cannot be saved.
+ *
+ * @param saved the profile being edited, or null for a new one.
+ */
+async function askAndSave(
+  app: App,
+  title: string,
+  start: ProfileDraft,
+  saved: Profile | null,
+): Promise<void> {
+  const from: ScopedRef | null = saved === null ? null : { scope: saved.scope, name: saved.name }
+  let draft = start
+  let note: FormNote | null = null
+  for (;;) {
+    const answer = await askProfile(app, { title, draft, saved: from, note })
+    if (answer === null) {
+      return
+    }
+    draft = answer
+    note = null
+    const profile = profileOfDraft(answer)
+    try {
+      if (!(await acceptsShadowing(app, profile, from))) {
+        continue
+      }
+      await write(app, profile, from)
+    } catch (error) {
+      note = { level: "error", text: `The profile was not saved. ${sentence(error)}` }
+      continue
+    }
+    await finish(app, profile, saved, answer.values.password ?? "")
+    return
+  }
+}
+
+/** Warns when the other scope has a profile of the same name. Returns whether to go on. */
+async function acceptsShadowing(
+  app: App,
+  { scope, name }: Profile,
+  from: ScopedRef | null,
+): Promise<boolean> {
+  if (from !== null && from.scope === scope && from.name === name) {
+    return true
+  }
+  const { value } = await app.services.config.profiles.list()
+  const hasTwin = value.some(
+    (other) =>
+      other.name === name &&
+      other.scope !== scope &&
+      // The profile being moved to this scope is not a second one.
+      !(from !== null && other.scope === from.scope && other.name === from.name),
+  )
+  if (!hasTwin) {
+    return true
+  }
+  const [other, hidden] =
+    scope === "repo" ? ["Your home directory", "that one"] : ["The repository", "this one"]
+  return confirm(app, {
+    title: "Two profiles with the same name",
+    message: `${other} already has a profile named ${name}. The one of the repository wins: a command such as postuisql query ${name} will not use ${hidden}. This list shows both.`,
+    yes: "Save anyway",
+    no: "Back to the form",
+  })
+}
+
+/** Writes the profile in the file of its scope, in place of the one it was edited from. */
+async function write(app: App, profile: Profile, from: ScopedRef | null): Promise<void> {
+  const { profiles } = app.services.config
+  if (from === null) {
+    await profiles.create(profile)
+    return
+  }
+  if (from.scope !== profile.scope) {
+    await profiles.create(profile)
+    try {
+      await profiles.remove(from)
+    } catch (error) {
+      notify(
+        app.state,
+        `${from.name} is saved in its new place, and still in the previous one too. ${sentence(error)}`,
+        "error",
+      )
+    }
+    return
+  }
+  // The name last: until it changes, the password is still the one of the profile in the file.
+  await profiles.save(withName(profile, from.name))
+  if (from.name !== profile.name) {
+    await profiles.rename(from, profile.name)
+  }
+}
+
+function withName(profile: Profile, name: string): Profile {
+  const { scope, host, port, database, user, sslMode, sslRootCert, readOnly } = profile
+  return { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+}
+
+/** Shows the profile that was saved, then takes care of its password. */
+async function finish(
+  app: App,
+  profile: Profile,
+  saved: Profile | null,
+  password: string,
+): Promise<void> {
+  const { state, services } = app
+  const { scope, name } = profile
+  const ref: ScopedRef = { scope, name }
+  await loadProfiles(app, ref)
+  const place = describeScope(services.config.directories, scope)
+  if (saved !== null && isConnectedTo(state, saved)) {
+    // The connection is still the one that was opened: only what it is called changes.
+    const { host, port, database, user, sslMode, sslRootCert, readOnly } =
+      state.profile ?? activeProfile(saved)
+    state.profile = {
+      scope,
+      name,
+      host,
+      port,
+      database,
+      user,
+      sslMode,
+      sslRootCert,
+      readOnly,
+    }
+    notify(state, `${name} is saved. Connect again to use its new settings.`, "success")
+  } else {
+    notify(state, `${name} is saved in ${place}.`, "success")
+  }
+  if (saved !== null && (saved.scope !== scope || saved.name !== name)) {
+    await movePassword(app, { scope: saved.scope, name: saved.name }, ref)
+  }
+  if (password !== "") {
+    // The user has just typed it: an offer declined for another one does not count.
+    state.session.declined.delete(`${scope}/${name}`)
+    await offerToSave(app, ref, password)
+  }
+}
+
+/** Files the password of a profile under its new name or scope. */
+async function movePassword(app: App, from: ScopedRef, to: ScopedRef): Promise<void> {
+  const { secrets } = app.services
+  try {
+    if (!(await secrets.status()).available) {
+      return
+    }
+    await busy(app, { label: "Moving the password", cancellable: false }, async () => {
+      const password = await secrets.get(from)
+      if (password !== null) {
+        await secrets.set(to, password)
+        await secrets.remove(from)
+      }
+    })
+  } catch (error) {
+    notify(
+      app.state,
+      `The password of ${to.name} is still under its previous name in the keychain. ${sentence(error)}`,
+      "error",
+    )
+  }
+}

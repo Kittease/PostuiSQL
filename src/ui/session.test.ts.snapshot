@@ -48,7 +48,7 @@ exports[`at 160x50 > Enter connects: the panel and the status line show it 1`] =
 │                                ││                                                                                                                            │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-prod   READ-ONLY   postgres@db.example.com:5432/shop · PostgreSQL 18.1
- Enter open · / search · x disconnect · Tab next panel · + zoom · q quit · ? help
+ Enter open · / search · x disconnect · n new · e edit · y duplicate · dd delete · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`at 160x50 > each step of a login with a password is explained 1`] = `
@@ -287,7 +287,7 @@ exports[`at 80x24 > Enter connects: the panel and the status line show it 1`] = 
 │ No queries yet         ││                                                    │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  shop-prod   READ-ONLY   postgres@db.example.com:5432/shop
- Enter open · / search · x disconnect · Tab next panel · + zoom · ? help
+ Enter open · / search · x disconnect · n new · e edit · y duplicate · ? help
 `;
 
 exports[`at 80x24 > each step of a login with a password is explained 1`] = `

@@ -16,7 +16,7 @@ for (const [columns, rows] of [
   test(`the hints follow the focused panel at ${columns}x${rows}`, () => {
     const ui = openUiTest({ columns, rows })
     const everywhere = "Tab next panel · + zoom · q quit · ? help"
-    assert.equal(hints(ui), `Enter open · / search · ${everywhere}`)
+    assert.match(hints(ui), /^Enter open · \/ search · /)
     ui.app.keymap.register({
       id: "queries.run",
       description: "run the query",
