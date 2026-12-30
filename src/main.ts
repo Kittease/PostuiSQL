@@ -7,11 +7,13 @@ import { createFileService } from "./config/file-service.ts"
 import { configLocations, systemEnvironment } from "./config/paths.ts"
 import { loadSettings } from "./config/settings.ts"
 import { createFakeServices } from "./core/fakes/index.ts"
-import { type Services, systemClock } from "./core/index.ts"
+import { type Services, systemClock, visibleLines } from "./core/index.ts"
+import { startOf } from "./launch.ts"
 import { createServices, createSystemClipboard } from "./services.ts"
 import { notify } from "./ui/actions.ts"
 import { runUi } from "./ui/app.ts"
 import { openSample } from "./ui/demo.ts"
+import { openStart } from "./ui/start.ts"
 
 const io = processIo()
 
@@ -75,22 +77,27 @@ process.exitCode = await runCli(process.argv.slice(2), {
       })
       return
     }
-    if (target !== undefined) {
-      throw usageError(
-        `"${target}" is not a command, and PostuiSQL cannot open profiles yet. Run postuisql --help to list the commands.`,
-      )
-    }
     // A line on stderr would be written over the interface: a warning becomes a message in it.
     let warn = (_message: string) => {}
     const services = realServices(projectDir, (message) => warn(message))
+    // Before the interface opens: a name that does not exist is a mistake in the command line.
+    const start =
+      target === undefined
+        ? null
+        : await startOf(target, services.config, (line) =>
+            io.stderr.write(`${visibleLines(line)}\n`),
+          )
     await runUi(services, {
       color,
       theme,
       note: (line) => io.stderr.write(`${line}\n`),
-      open: async ({ state, redraw }) => {
+      open: async (app) => {
         warn = (message) => {
-          notify(state, message, "warning")
-          redraw()
+          notify(app.state, message, "warning")
+          app.redraw()
+        }
+        if (start !== null) {
+          await openStart(app, start)
         }
       },
     })

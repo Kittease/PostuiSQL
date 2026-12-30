@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { runInTerminal, withoutTerminal } from "../test/helpers/terminal.ts"
 
 const main = fileURLToPath(new URL("./main.ts", import.meta.url))
 const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"))
@@ -30,4 +31,17 @@ test("the interface does not start without a terminal", () => {
   assert.equal(status, 2)
   assert.equal(stdout, "")
   assert.match(stderr, /needs a terminal/)
+})
+
+test("an unknown profile ends with 2 and the names there are", {
+  skip: withoutTerminal,
+}, async () => {
+  const home = fileURLToPath(new URL("../test/fixtures/home", import.meta.url))
+  const env = { ...process.env, HOME: home }
+  const program = runInTerminal([process.execPath, main, "closd"], { cwd: home, env })
+  assert.equal(await program.ended, 2)
+  assert.match(
+    program.output(),
+    /There is no usable profile "closd"\. Did you mean "closed"\? Available profiles: closed\./,
+  )
 })

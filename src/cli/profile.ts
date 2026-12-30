@@ -1,5 +1,6 @@
 // What the commands that take a `<profile>` share: finding it, and connecting to its server.
 import {
+  type ConfigService,
   type Connection,
   ConnectionError,
   type FoundPassword,
@@ -17,10 +18,18 @@ import { closest } from "./suggest.ts"
  * Lists the profiles that a name can stand for: without the user profiles that a repository
  * profile hides. What is wrong in the files goes to stderr.
  */
-export async function usableProfiles(context: CommandContext): Promise<readonly Profile[]> {
-  const { value, problems } = await context.services.config.profiles.list()
+export function usableProfiles(context: CommandContext): Promise<readonly Profile[]> {
+  return readProfiles(context.services.config, context.note)
+}
+
+/** The same, for what is not a command. `note` receives what is wrong in the files. */
+export async function readProfiles(
+  config: ConfigService,
+  note: (line: string) => Promise<void>,
+): Promise<readonly Profile[]> {
+  const { value, problems } = await config.profiles.list()
   for (const problem of problems) {
-    await context.note(`warning: ${problem.message}`)
+    await note(`warning: ${problem.message}`)
   }
   return value.filter((profile) => findByName(value, profile.name)?.scope === profile.scope)
 }
@@ -32,7 +41,11 @@ export async function findProfile(context: CommandContext, name: string): Promis
       "This command takes the name of a saved profile, not a URL. Run postuisql profiles list to see the names.",
     )
   }
-  const profiles = await usableProfiles(context)
+  return chooseProfile(await usableProfiles(context), name)
+}
+
+/** Picks a profile by name. An unknown name is a usage error that lists the others. */
+export function chooseProfile(profiles: readonly Profile[], name: string): Profile {
   const found = findByName(profiles, name)
   if (found !== null) {
     return found
