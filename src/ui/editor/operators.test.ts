@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { createFakeServices } from "../../core/fakes/index.ts"
 import type { Position } from "./buffer.ts"
 import { at, editorAt, esc, press, unhandledText } from "./testing.ts"
 
@@ -285,6 +286,42 @@ describe("u and Ctrl+R", () => {
     const vim = editorAt("abc")
     press(vim, `xu$x${redo}`)
     assert.equal(vim.buffer.text, "ab")
+  })
+})
+
+describe("the clipboard of the system", () => {
+  test("a yank writes to the clipboard service, whole lines with their line break", async () => {
+    const { clipboard } = createFakeServices()
+    const vim = editorAt("one two\nthree", at(0, 0), { clipboard })
+    const copied: string[] = []
+    for (const keys of ["yw", "yy", "yj", "vey", "Vy"]) {
+      press(vim, keys)
+      await Promise.resolve()
+      copied.push(clipboard.text)
+    }
+    assert.deepEqual(copied, ["one ", "one two\n", "one two\nthree\n", "one", "one two\n"])
+  })
+
+  test("deletions, changes and empty yanks leave it alone", async () => {
+    const { clipboard } = createFakeServices()
+    clipboard.text = "from elsewhere"
+    const vim = editorAt("one two three\nfour", at(0, 0), { clipboard })
+    press(vim, `xdwcwX${esc}0y0Vd`)
+    await Promise.resolve()
+    assert.equal(clipboard.text, "from elsewhere")
+  })
+
+  test("a failed copy is reported, and the register has the text", async () => {
+    const errors: unknown[] = []
+    const failure = new Error("no clipboard")
+    const vim = editorAt("one", at(0, 0), {
+      clipboard: { write: () => Promise.reject(failure) },
+      onClipboardError: (error) => errors.push(error),
+    })
+    press(vim, "yyp")
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.deepEqual(errors, [failure])
+    assert.equal(vim.buffer.text, "one\none")
   })
 })
 

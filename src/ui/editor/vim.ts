@@ -1,6 +1,7 @@
 // Modal editing: turns key presses into motions and edits of a text buffer. Its keys are data, in
 // `vimCommands`, so that the help can list them and the configuration can change them.
 import type { Key } from "tui"
+import type { Clipboard } from "../../core/index.ts"
 import type { Mode } from "../keymap/keymap.ts"
 import { chordOf, formatKeys, parseKeys } from "../keymap/keys.ts"
 import type { Position, Range, SelectionMode, TextBuffer } from "./buffer.ts"
@@ -84,6 +85,10 @@ export type VimCommand =
 
 /** What an editor uses besides its text. */
 export interface VimOptions {
+  /** Where yanked text is copied for other programs. */
+  clipboard?: Clipboard
+  /** Told when that copy fails. The register has the text all the same. */
+  onClipboardError?: (error: unknown) => void
   /** Give the same one to several editors to yank in one and put in another. */
   register?: Register
 }
@@ -283,6 +288,7 @@ export class Vim {
   readonly buffer: TextBuffer
   /** What `p` and `P` put: the last text yanked or deleted. */
   readonly register: Register
+  #options: VimOptions
   #entries: readonly Entry[]
   #mode: VimMode = "normal"
   #operator: PendingOperator | undefined
@@ -306,6 +312,7 @@ export class Vim {
   ) {
     this.buffer = buffer
     this.register = options.register ?? new Register()
+    this.#options = options
     this.#entries = commands.flatMap((command) =>
       command.bindings.map(({ keys, modes }) => ({ chords: parseKeys(keys), modes, command })),
     )
@@ -668,11 +675,15 @@ export class Vim {
 
   #operate(name: OperatorName, covered: Covered): void {
     this.moveTo(covered.from)
-    this.#keep(name, covered)
-    if (name === "change") {
+    const kept = this.#keep(name, covered)
+    if (name === "yank") {
+      if (kept) {
+        this.#copy()
+      }
+    } else if (name === "change") {
       this.startInsert()
       this.buffer.delete(covered)
-    } else if (name === "delete") {
+    } else {
       this.#asOneStep(() => {
         deleteCovered(this.buffer, covered)
         return covered.mode === "line" ? this.#textStart(covered.start.line) : covered.start
@@ -682,14 +693,23 @@ export class Vim {
 
   /**
    * Puts what is covered in the register. When that is nothing, as for `dh` at the start of a
-   * line or for `dd` on an empty text, the register stays as it is.
+   * line or for `dd` on an empty text, the register stays as it is and this returns false.
    */
-  #keep(name: OperatorName, covered: Covered): void {
+  #keep(name: OperatorName, covered: Covered): boolean {
     const text = this.buffer.textIn(covered)
     const isLine = covered.mode === "line" && (name === "yank" || this.buffer.text !== "")
-    if (text !== "" || isLine) {
-      this.register.text = text
-      this.register.mode = covered.mode
+    if (text === "" && !isLine) {
+      return false
+    }
+    this.register.text = text
+    this.register.mode = covered.mode
+    return true
+  }
+
+  #copy(): void {
+    const { clipboard, onClipboardError } = this.#options
+    if (clipboard !== undefined) {
+      clipboard.write(this.register.plainText).catch((error: unknown) => onClipboardError?.(error))
     }
   }
 
