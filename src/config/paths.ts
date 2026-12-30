@@ -1,0 +1,131 @@
+// Where the configuration lives: the user scope and the repository scope of `docs/spec.md`.
+import { realpathSync, statSync } from "node:fs"
+import { homedir } from "node:os"
+import { posix, win32 } from "node:path"
+
+/** The name of the configuration directory, in the home directory and in repositories. */
+export const configDirectoryName = ".postuisql"
+
+/** Where a configuration file is saved: for the user only, or shared through the repository. */
+export type ConfigScope = "user" | "repository"
+
+/** The configuration directory of each scope. */
+export interface ConfigLocations {
+  /** `~/.postuisql`. It may not exist yet. */
+  user: string
+  /**
+   * The nearest `.postuisql` above the working directory, or the one of `--project-dir`, which may
+   * not exist yet. Undefined when there is none.
+   */
+  repository: string | undefined
+}
+
+/** What the locations depend on. Tests inject it to act as another system. */
+export interface PathEnvironment {
+  platform: NodeJS.Platform
+  env: Record<string, string | undefined>
+  cwd: string
+  /** The home directory to use when the environment does not name one. */
+  home: string
+  isDirectory: (path: string) => boolean
+  /** Resolves symbolic links. Returns the path unchanged when it cannot be resolved. */
+  realPath: (path: string) => string
+}
+
+/** The environment of the running process. */
+export function systemEnvironment(): PathEnvironment {
+  return {
+    platform: process.platform,
+    env: process.env,
+    cwd: process.cwd(),
+    home: homedir(),
+    isDirectory: (path) => {
+      try {
+        return statSync(path).isDirectory()
+      } catch {
+        return false
+      }
+    },
+    realPath: (path) => {
+      try {
+        return realpathSync(path)
+      } catch {
+        return path
+      }
+    },
+  }
+}
+
+/** Returns the home directory: `%USERPROFILE%` on Windows, `$HOME` elsewhere. */
+function homeDirectory(environment: PathEnvironment): string {
+  const { platform, env, home } = environment
+  const named = platform === "win32" ? env.USERPROFILE : env.HOME
+  // A relative or empty value would put the configuration in whatever directory is current.
+  return named !== undefined && pathOf(environment).isAbsolute(named) ? named : home
+}
+
+function pathOf(environment: PathEnvironment) {
+  return environment.platform === "win32" ? win32 : posix
+}
+
+/** Returns the configuration directory of the user, whether or not it exists. */
+export function userDirectory(environment: PathEnvironment): string {
+  return pathOf(environment).join(homeDirectory(environment), configDirectoryName)
+}
+
+/**
+ * Finds the nearest `.postuisql` directory at or above the working directory. The search ends at
+ * the filesystem root or at the home directory, whose `.postuisql` is the user scope.
+ */
+export function findRepositoryDirectory(environment: PathEnvironment): string | undefined {
+  const path = pathOf(environment)
+  let directory = path.resolve(environment.cwd)
+  while (!isHome(environment, directory)) {
+    const candidate = path.join(directory, configDirectoryName)
+    if (environment.isDirectory(candidate)) {
+      return candidate
+    }
+    const parent = path.dirname(directory)
+    if (parent === directory) {
+      return undefined
+    }
+    directory = parent
+  }
+  return undefined
+}
+
+/** Tells whether a directory is the home directory, even when a symbolic link leads to either. */
+function isHome(environment: PathEnvironment, directory: string): boolean {
+  const normalize = (path: string) => {
+    const real = environment.realPath(pathOf(environment).resolve(path))
+    return environment.platform === "win32" ? real.toLowerCase() : real
+  }
+  return normalize(directory) === normalize(homeDirectory(environment))
+}
+
+/**
+ * Returns the directory of each scope. `projectDir` is the value of `--project-dir`: the directory
+ * that holds `.postuisql`, used as it is instead of searching. It throws when that directory does
+ * not exist.
+ */
+export function configLocations(
+  environment: PathEnvironment,
+  projectDir?: string,
+): ConfigLocations {
+  const user = userDirectory(environment)
+  if (projectDir === undefined) {
+    return { user, repository: findRepositoryDirectory(environment) }
+  }
+  const path = pathOf(environment)
+  const project = path.resolve(environment.cwd, projectDir)
+  if (!environment.isDirectory(project)) {
+    throw new Error(
+      `The project directory ${project} does not exist. Check the path given to --project-dir.`,
+    )
+  }
+  // The home directory only has a user scope: the same files must not be read as both.
+  const repository = isHome(environment, project)
+    ? undefined
+    : path.join(project, configDirectoryName)
+  return { user, repository }
+}
