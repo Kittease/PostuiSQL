@@ -88,3 +88,6 @@ export const welcome: Buffer = Buffer.concat([
   serverMessage("S", "server_version\x0018.1\0"),
   serverMessage("Z", "I"),
 ])
+
+/** The end of a request without a result. It also answers what we send once the login is done. */
+export const ready: Buffer = serverMessage("Z", "I")

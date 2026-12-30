@@ -1,4 +1,5 @@
 import type { Field, ResultSet, Row, Value } from "./result.ts"
+import type { TypeDefinition } from "./type-definition.ts"
 
 /** The supported values of `SslMode`, from the least to the most strict. */
 export const sslModes = ["disable", "prefer", "require", "verify-ca", "verify-full"] as const
@@ -86,6 +87,11 @@ export interface Connection {
    * sent without encryption, for example. Usually empty.
    */
   readonly warnings: readonly string[]
+  /**
+   * The types of the database that are not built in, as they were when the connection opened. Give
+   * them to `createTypeRegistry` to read and check the values of a result by `Field.typeOid`.
+   */
+  readonly types: readonly TypeDefinition[]
   readonly transactionState: TransactionState
   /** True after `close`, or once the connection is known to have dropped. */
   readonly closed: boolean

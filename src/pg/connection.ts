@@ -10,12 +10,14 @@ import type {
 } from "../core/connection.ts"
 import { ConnectionError, cancelledError, PgError, RefusedError } from "../core/errors.ts"
 import type { ResultSet, Value } from "../core/result.ts"
+import type { TypeDefinition } from "../core/type-definition.ts"
 import { Authenticator } from "./auth/authenticator.ts"
 import { AuthenticationError } from "./auth/errors.ts"
 import { Channel } from "./channel.ts"
 import { encodeCopyFail, encodeQuery, encodeStartup } from "./protocol/encode.ts"
 import { copyRefusal, ResultCollector, toPgError } from "./results.ts"
 import { Secret } from "./secret.ts"
+import { type SessionSetup, setUpSession } from "./session.ts"
 import { isLocalSocket, openSocket, timeoutError } from "./socket.ts"
 import { Turns } from "./turns.ts"
 
@@ -151,7 +153,9 @@ async function openWith(
   const channel = new Channel(socket)
   try {
     const warnings = await logIn(channel, target, password, options, encrypted)
-    return new ServerConnection(channel, target, describeServer(channel, encrypted), warnings)
+    const setup = await setUpSession((sql) => runQuery(channel, sql))
+    const server = describeServer(channel, encrypted)
+    return new ServerConnection(channel, target, server, setup, warnings)
   } catch (error) {
     throw error instanceof AuthenticationError ? toConnectionError(error) : error
   }
@@ -258,6 +262,19 @@ function toConnectionError(error: AuthenticationError): ConnectionError {
   }
 }
 
+/** Runs statements with the simple protocol, as `Connection.query` describes. */
+async function runQuery(channel: Channel, sql: string): Promise<readonly ResultSet[]> {
+  const results = new ResultCollector()
+  await channel.exchange(encodeQuery(sql), (message) => {
+    results.add(message)
+    if (message.type === "copyInResponse") {
+      channel.write(encodeCopyFail(copyRefusal))
+    }
+    return message.type === "readyForQuery"
+  })
+  return results.finish()
+}
+
 /**
  * A session on a real server.
  *
@@ -268,6 +285,7 @@ class ServerConnection implements Connection {
   readonly target: ConnectionTarget
   readonly server: ServerInfo
   readonly warnings: readonly string[]
+  readonly types: readonly TypeDefinition[]
   readonly #channel: Channel
   readonly #turns = new Turns()
 
@@ -275,12 +293,14 @@ class ServerConnection implements Connection {
     channel: Channel,
     target: ConnectionTarget,
     server: ServerInfo,
+    setup: SessionSetup,
     warnings: readonly string[],
   ) {
     this.#channel = channel
     this.target = target
     this.server = server
-    this.warnings = warnings
+    this.warnings = [...warnings, ...setup.warnings]
+    this.types = setup.types
   }
 
   get transactionState(): TransactionState {
@@ -292,22 +312,7 @@ class ServerConnection implements Connection {
   }
 
   async query(sql: string, options: RequestOptions = {}): Promise<readonly ResultSet[]> {
-    const request = encodeQuery(sql)
-    this.#channel.checkOpen()
-    const endTurn = await this.#turns.take(options.signal)
-    try {
-      const results = new ResultCollector()
-      await this.#channel.exchange(request, (message) => {
-        results.add(message)
-        if (message.type === "copyInResponse") {
-          this.#channel.write(encodeCopyFail(copyRefusal))
-        }
-        return message.type === "readyForQuery"
-      })
-      return results.finish()
-    } finally {
-      endTurn()
-    }
+    return this.#inTurn(options.signal, () => runQuery(this.#channel, sql))
   }
 
   async execute(
@@ -335,5 +340,16 @@ class ServerConnection implements Connection {
 
   async close(): Promise<void> {
     await this.#channel.close()
+  }
+
+  /** Does `work` once the calls made before are over. */
+  async #inTurn<T>(signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
+    this.#channel.checkOpen()
+    const endTurn = await this.#turns.take(signal)
+    try {
+      return await work()
+    } finally {
+      endTurn()
+    }
   }
 }

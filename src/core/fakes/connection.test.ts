@@ -26,6 +26,16 @@ function failsWith(code: string, position?: number) {
   }
 }
 
+test("describes the types of the shop", () => {
+  assert.deepEqual(
+    connect().types.map(({ kind, name }) => [kind, name]),
+    [
+      ["enum", "order_status"],
+      ["enum", "product_category"],
+    ],
+  )
+})
+
 describe("SELECT", () => {
   test("reads every seed table, with or without its schema", async () => {
     const connection = connect()

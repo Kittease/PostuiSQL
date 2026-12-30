@@ -7,6 +7,7 @@ import {
   closedPort,
   listen,
   listenWithTls,
+  ready,
   serverError,
   serverMessage,
   welcome,
@@ -160,6 +161,7 @@ describe("logging in", () => {
         socket.once("data", (chunk: Buffer) => {
           sent = chunk.toString("utf8", 5)
           socket.write(welcome)
+          socket.once("data", () => socket.write(ready))
         })
       })
     })
@@ -172,7 +174,7 @@ describe("logging in", () => {
   })
 
   test("a password sent with encryption gives none", async () => {
-    const port = await listenWithTls(await script(cleartext, welcome))
+    const port = await listenWithTls(await script(cleartext, welcome, ready))
     const connection = await connect(target(port, { sslMode: "require" }), password)
     assert.equal(connection.server.encrypted, true)
     assert.deepEqual(connection.warnings, [])
@@ -184,6 +186,7 @@ describe("logging in", () => {
       serverMessage("N", `S${severity}\0C00000\0M${text}\0\0`)
     const port = await script(
       Buffer.concat([say("NOTICE", "hello"), say("WARNING", "collation mismatch"), welcome]),
+      ready,
     )
     const connection = await connect(target(port), null)
     assert.deepEqual(connection.warnings, ["collation mismatch"])
@@ -234,6 +237,7 @@ describe("sslmode prefer", () => {
           socket.once("data", () => handshake(socket))
         } else {
           socket.write(plain)
+          socket.once("data", () => socket.write(ready))
         }
       })
     })
@@ -276,6 +280,7 @@ describe("sslmode prefer", () => {
           if (!asksForTls(chunk)) {
             plainAttempts++
             socket.write(welcome)
+            socket.once("data", () => socket.write(ready))
             return
           }
           const upstream = dial(encryptedServer, "127.0.0.1")
@@ -328,9 +333,30 @@ describe("encryption", () => {
   })
 })
 
+describe("setting up the session", () => {
+  test("a server that refuses only gives a warning", async () => {
+    const refusal = Buffer.concat([serverError("ERROR", "42501", "permission denied"), ready])
+    const connection = await connect(target(await script(welcome, refusal)), null)
+    assert.deepEqual(connection.types, [])
+    assert.equal(connection.warnings.length, 1)
+    assert.match(connection.warnings[0] ?? "", /could not be read: permission denied\./)
+    await connection.close()
+  })
+
+  test("a server that leaves meanwhile fails the connection", async () => {
+    const port = await listen((socket) => {
+      socket.once("data", () => {
+        socket.write(welcome)
+        socket.once("data", () => socket.destroy())
+      })
+    })
+    await assert.rejects(connect(target(port), null), failsWith("lost", /was lost/))
+  })
+})
+
 describe("an open connection", () => {
   test("ends when the server sends something unreadable", async () => {
-    const port = await script(welcome, serverMessage("D", "\0\x01"))
+    const port = await script(welcome, ready, serverMessage("D", "\0\x01"))
     const connection = await connect(target(port), null)
     const lost = failsWith("protocol", /cannot read/)
     await assert.rejects(connection.query("select 1"), lost)
@@ -342,7 +368,10 @@ describe("an open connection", () => {
     const port = await listen((socket) => {
       socket.once("data", () => {
         socket.write(welcome)
-        socket.once("data", () => socket.destroy())
+        socket.once("data", () => {
+          socket.write(ready)
+          socket.once("data", () => socket.destroy())
+        })
       })
     })
     const connection = await connect(target(port), null)
@@ -354,7 +383,7 @@ describe("an open connection", () => {
   })
 
   test("closes even when the server does not react", async () => {
-    const port = await script(welcome)
+    const port = await script(welcome, ready)
     const connection = await connect(target(port), null)
     const running = assert.rejects(connection.query("select 1"), failsWith("closed", /is closed/))
     const started = Date.now()

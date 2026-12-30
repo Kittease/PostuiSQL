@@ -9,6 +9,7 @@ import type {
 } from "../connection.ts"
 import { ConnectionError, type ConnectionProblem, PgError } from "../errors.ts"
 import type { Field, ResultSet, Row, Value } from "../result.ts"
+import type { TypeDefinition } from "../type-definition.ts"
 import type { FakeDatabase } from "./database.ts"
 import { follow, Gate, orAborted } from "./gate.ts"
 import { runSelect, unsupported } from "./select.ts"
@@ -53,6 +54,13 @@ export class FakeConnection extends Gate implements Connection {
     super()
     this.database = database
     this.target = target
+  }
+
+  /** The enums of the database. They have no array type. */
+  get types(): readonly TypeDefinition[] {
+    return this.database.enums.map(
+      ({ oid, name, labels }): TypeDefinition => ({ kind: "enum", oid, name, arrayOid: 0, labels }),
+    )
   }
 
   get closed(): boolean {
