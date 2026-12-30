@@ -1,4 +1,6 @@
-import { putMessage } from "../draw.ts"
+import { drawExplain } from "../explain/draw.ts"
+import { currentRow, openNode } from "../explain/explain.ts"
+import { summaryOf } from "../explain/plan-rows.ts"
 import type { ResultsTab } from "../panel.ts"
 
 export const order = 40
@@ -7,5 +9,11 @@ export const order = 40
 export const explainTab: ResultsTab = {
   id: "explain",
   title: "Explain",
-  draw: (area) => putMessage(area, "The query plan will appear here."),
+  footer: (state) => {
+    const row = currentRow(state)
+    return row === null ? "" : summaryOf(row)
+  },
+  list: ({ explain }) => (explain.shown === null ? null : explain.list),
+  openItem: openNode,
+  draw: drawExplain,
 }
