@@ -437,10 +437,9 @@ FROM t`,
 const seed = new URL("../../seed/", import.meta.url)
 const texts: [string, string][] = [
   ...fixtures.map(({ name, before }): [string, string] => [name, before]),
-  ...readdirSync(seed).map((file): [string, string] => [
-    file,
-    readFileSync(new URL(file, seed), "utf8"),
-  ]),
+  ...readdirSync(seed)
+    .filter((file) => file.endsWith(".sql"))
+    .map((file): [string, string] => [file, readFileSync(new URL(file, seed), "utf8")]),
 ]
 
 /** What formatting must not change: every token but whitespace, whatever the case of keywords. */
