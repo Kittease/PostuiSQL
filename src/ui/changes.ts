@@ -1,15 +1,19 @@
 // The queued changes as the Changes panel lists them: grouped by table, each one on a line.
 import type { Color } from "tui"
-import type { Change, NewValue, Value } from "../core/index.ts"
+import { type Change, type NewValue, type Relation, type Value, visible } from "../core/index.ts"
 import { type ListItem, type ListState, setItems } from "./components/list.ts"
 import { clustersOf } from "./editor/graphemes.ts"
 import type { ChangesState } from "./panels/changes.state.ts"
 import { summarizeByTable } from "./queue/projection.ts"
+import { missingColumns } from "./queue/required.ts"
 import type { AppState } from "./state.ts"
 import type { Theme } from "./theme.ts"
 
 /** The characters shown of a value, so that a long one does not hide those after it. */
 const shownCharacters = 40
+
+/** Starts the line of a new row that the server would refuse. */
+export const missingSign = "!"
 
 /** Enough to have that many characters, without reading a long value to its end. */
 const readUnits = 400
@@ -50,9 +54,15 @@ export function rowName(change: Change): string {
     : `#${change.key.map(({ value }) => writeValue(value)).join(",")}`
 }
 
-/** Says what a change does to its row, on one line: `#42 status: paid → refunded`. */
-export function describeChange(change: Change): string {
-  const row = rowName(change)
+/**
+ * Says what a change does to its row, on one line: `#42 status: paid → refunded`. `missing` are the
+ * columns that a new row still needs: `! new row needs total · status: paid`.
+ */
+export function describeChange(change: Change, missing: readonly string[] = []): string {
+  const row =
+    missing.length === 0
+      ? rowName(change)
+      : `${missingSign} ${rowName(change)} needs ${missing.map(visible).join(", ")}`
   if (change.kind === "delete") {
     return row
   }
@@ -62,11 +72,15 @@ export function describeChange(change: Change): string {
       : change.edits.map(
           ({ column, from, to }) => `${column}: ${writeValue(from)} → ${writeNewValue(to)}`,
         )
-  return cells.length === 0 ? row : `${row} ${cells.join(", ")}`
+  return cells.length === 0 ? row : `${row}${missing.length === 0 ? "" : " ·"} ${cells.join(", ")}`
 }
 
 /** Shows the changes in the list: each table that has some, followed by them. */
-function fillList(state: ChangesState, changes: readonly Change[]): void {
+function fillList(
+  state: ChangesState,
+  changes: readonly Change[],
+  relations: readonly Relation[],
+): void {
   const items: ListItem[] = []
   const shown: (Change | null)[] = []
   for (const { relation, changes: queued } of summarizeByTable(changes)) {
@@ -75,7 +89,9 @@ function fillList(state: ChangesState, changes: readonly Change[]): void {
     items.push({ id, label: `${schema}.${name}`, kind: "header", depth: 0 })
     shown.push(null)
     for (const change of queued) {
-      items.push({ id: change.id, label: describeChange(change), kind: "item", depth: 0 })
+      const missing = change.kind === "insert" ? missingColumns(change, relations) : []
+      const label = describeChange(change, missing)
+      items.push({ id: change.id, label, kind: "item", depth: 0 })
       shown.push(change)
     }
   }
@@ -87,10 +103,13 @@ function fillList(state: ChangesState, changes: readonly Change[]): void {
  * The list of the queued changes. It follows the queue by itself: whatever modifies the queue has
  * nothing to tell the panel.
  */
-export function changesList({ queue, changes }: AppState): ListState {
-  if (changes.revision !== queue.revision) {
+export function changesList({ queue, changes, schema }: AppState): ListState {
+  // The tables tell what a new row still needs, and can be read after it was queued.
+  const catalog = schema.reads * 2 + (schema.reading ? 1 : 0)
+  if (changes.revision !== queue.revision || changes.catalog !== catalog) {
     changes.revision = queue.revision
-    fillList(changes, queue.changes)
+    changes.catalog = catalog
+    fillList(changes, queue.changes, schema.snapshot?.relations ?? [])
   }
   return changes.list
 }

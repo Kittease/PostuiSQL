@@ -9,9 +9,11 @@ export interface ChangesState {
   items: readonly (Change | null)[]
   /** The revision of the queue that the list shows. */
   revision: number
+  /** Which reading of the tables it was made with. */
+  catalog: number
 }
 
 /** The list before anything is queued. */
 export function createChangesState(): ChangesState {
-  return { list: createList(), items: [], revision: 0 }
+  return { list: createList(), items: [], revision: 0, catalog: 0 }
 }

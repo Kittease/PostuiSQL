@@ -1,5 +1,5 @@
 import { guardQueue } from "../change.actions.ts"
-import { changesFromCursor, changesList, markOf } from "../changes.ts"
+import { changesFromCursor, changesList, markOf, missingSign } from "../changes.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put } from "../draw.ts"
 import type { Panel, PanelArea } from "../panel.ts"
@@ -15,6 +15,9 @@ function drawChange(row: RowArea, { changes }: AppState): void {
     const { sign, color } = markOf(change.kind, row.theme)
     put(row, 0, 0, sign, { fg: color, bold: true })
     putLabel(row, 2, row.rect.columns - 2)
+    if (change.kind === "insert" && row.item.label.startsWith(missingSign)) {
+      put(row, 2, 0, missingSign, { fg: row.theme.warning, bold: true })
+    }
   }
 }
 

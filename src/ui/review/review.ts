@@ -18,6 +18,7 @@ import { goToId } from "../components/list.ts"
 import { WrappedRows } from "../detail/rows.ts"
 import { RowScroll } from "../detail/scroll.ts"
 import type { App } from "../panel.ts"
+import { missingColumns } from "../queue/required.ts"
 import { goToChangedRow, showApplied } from "../queued-rows.ts"
 import { firstLines, ScriptLines } from "./script.ts"
 
@@ -64,7 +65,7 @@ export class Review {
     this.changes = changes
     this.catalog = catalog
     this.statements = statements
-    this.warnings = warnings
+    this.warnings = [...warnings, ...missingWarnings(changes, catalog)]
     this.script = script
     const length = script.reduce((sum, sql) => sum + sql.length, 0)
     this.scroll = new RowScroll(length, (width) => new WrappedRows(new ScriptLines(script), width))
@@ -92,6 +93,20 @@ export class Review {
       this.scroll.goToLine(this.#firstLines[index + 1] ?? 0)
     }
   }
+}
+
+/** Names the columns that new rows still need, once for each table and list of columns. */
+function missingWarnings(changes: readonly Change[], { relations }: Catalog): string[] {
+  const found = new Set<string>()
+  for (const change of changes) {
+    const missing = change.kind === "insert" ? missingColumns(change, relations) : []
+    if (missing.length > 0) {
+      const { schema, name } = change.relation
+      const needs = `A new row of ${schema}.${name} has no value for ${missing.join(", ")}.`
+      found.add(visible(`${needs} The server will probably refuse it.`))
+    }
+  }
+  return [...found]
 }
 
 /** Opens the review of the queued changes, or tells why it cannot. */

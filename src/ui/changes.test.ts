@@ -104,7 +104,8 @@ test("the list groups the changes by table and follows the queue", () => {
 
 test("changes are taken from the cursor down, across tables", () => {
   const state = createState()
-  const taken = (count: number) => changesFromCursor(state, count).map(describeChange)
+  const taken = (count: number) =>
+    changesFromCursor(state, count).map((change) => describeChange(change))
   assert.deepEqual(taken(2), [])
   state.queue.delete(row(orders, "1"))
   state.queue.delete(row(orders, "2"))
