@@ -1,7 +1,7 @@
 // Runs the command line on a copy of the seed, with Node and as a native executable.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { chmodSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -32,8 +32,27 @@ function run(
 
 /** A query takes more or less time. */
 function withoutTime({ status, stdout, stderr }: CliResult): CliResult {
-  return { status, stdout, stderr: stderr.replace(/ in \d+ ms$/m, "") }
+  return { status, stdout, stderr: stderr.replace(/ in \d+ ms$/gm, "") }
 }
+
+/** Its second block fails after its first rows. */
+const nativeReport = `title = "Shop"
+[params]
+n = 4
+[[blocks]]
+title = "Last"
+query = "queries/last.sql"
+type = "bar"
+x = "id"
+y = "total"
+[[blocks]]
+sql = "SELECT n, 100 / (50 - n) AS q FROM generate_series(1, 60) AS n"
+type = "table"
+[[blocks]]
+title = "Statuses"
+sql = "SELECT ARRAY['paid', NULL]::order_status[] AS list, NULL AS none"
+type = "table"
+`
 
 describe("against the seed", () => {
   test("schema show lists every column with its type, and the foreign keys", () => {
@@ -167,6 +186,14 @@ test("the native executable prints the same as Node", () => {
   })
   assert.equal(build.status, 0, build.stdout + build.stderr)
   writeFileSync(join(cli.cwd, "q.sql"), "\uFEFFSELECT 1 AS n;\n")
+  for (const folder of ["queries", "reports"]) {
+    mkdirSync(join(cli.cwd, folder))
+  }
+  writeFileSync(
+    join(cli.cwd, "queries", "last.sql"),
+    "\uFEFF-- @title Last orders\n-- @param n int = 3\n-- @chart bar x=id y=total\nSELECT id, total FROM orders ORDER BY id DESC LIMIT :n::int;\n",
+  )
+  writeFileSync(join(cli.cwd, "reports", "shop.toml"), nativeReport)
   for (const [status, args, env, input] of [
     [0, ["profiles", "list"]],
     [0, ["schema", "list", "seed", "--format=csv"]],
@@ -186,6 +213,19 @@ test("the native executable prints the same as Node", () => {
     [2, ["query", "seed", "-"]],
     [4, ["query", "seed", "DELETE FROM orders"]],
     [4, ["query", "writable", "DO $$ BEGIN CREATE TEMP TABLE t (); END $$"]],
+    [0, ["snippets", "list"]],
+    [0, ["snippets", "list", "--format=json"]],
+    [0, ["snippets", "show", "last"]],
+    [0, ["snippets", "run", "last", "--profile=seed", "--param=n=2", "--format=json"]],
+    [2, ["snippets", "run", "last"]],
+    [2, ["snippets", "show", "lats"]],
+    [0, ["reports", "list", "--format=json"]],
+    [0, ["reports", "show", "shop"]],
+    [0, ["reports", "show", "shop", "--format=json"]],
+    [1, ["reports", "run", "shop", "--profile=seed"]],
+    [1, ["reports", "run", "shop", "--profile=seed", "--format=json"]],
+    [1, ["reports", "run", "shop", "--profile=seed", "--format=csv"]],
+    [3, ["reports", "run", "shop", "--profile=down"]],
     [3, ["schema", "list", "down"]],
     [3, ["schema", "list", "seed"], {}],
     [3, ["schema", "list", "seed"], { PGPASSWORD: "wrong" }],
