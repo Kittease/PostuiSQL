@@ -42,7 +42,13 @@ async function serverOf(...steps: ((socket: Socket) => void)[]) {
     sockets.at(-1)?.destroy()
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
-  return { port, sockets, drop }
+  /** Waits until the client has connected `count` times. */
+  const connected = async (count: number) => {
+    while (sockets.length < count) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+  }
+  return { port, sockets, drop, connected }
 }
 
 test("each call tries once, and the next one tries again", async () => {
@@ -58,6 +64,17 @@ test("each call tries once, and the next one tries again", async () => {
   await connection.close()
 })
 
+test("a call that is already cancelled does not connect again", async () => {
+  // An attempt that nobody waits for would end the program when it fails.
+  const server = await serverOf(serve, (socket) => socket.destroy())
+  const connection = await openConnection(target(server.port), null)
+  await server.drop()
+  await assert.rejects(connection.query("a", { signal: AbortSignal.abort() }), isCancelled)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  assert.equal(server.sockets.length, 1)
+  await connection.close()
+})
+
 test("a signal, cancel and close give up connecting again", async () => {
   const silent = () => {}
   const server = await serverOf(serve, silent, silent, serve)
@@ -67,7 +84,7 @@ test("a signal, cancel and close give up connecting again", async () => {
   const abort = new AbortController()
   const first = assert.rejects(connection.query("a", { signal: abort.signal }), isCancelled)
   const second = assert.rejects(connection.query("b"), isCancelled)
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  await server.connected(2)
   abort.abort()
   await first
   await connection.cancel()
@@ -75,7 +92,7 @@ test("a signal, cancel and close give up connecting again", async () => {
   assert.equal(server.sockets.length, 2)
 
   const third = assert.rejects(connection.query("c"))
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  await server.connected(3)
   await connection.close()
   await third
   assert.equal(connection.closed, true)

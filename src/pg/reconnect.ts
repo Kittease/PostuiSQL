@@ -140,6 +140,10 @@ class LastingConnection implements Connection {
         // Rejects with the reason. Going on would run the rest of the transaction outside of it.
         await this.#session.query("")
       }
+      if (signal?.aborted) {
+        // Nobody would wait for the attempt, nor handle its failure.
+        throw cancelledError()
+      }
       this.#opening ??= this.#reopen()
       await orAborted(this.#opening, signal)
       this.#checkOpen()
