@@ -163,7 +163,7 @@ test("a reset restores the seed exactly, even while the database is in use", asy
 
 test("only databases left behind for more than an hour are cleaned up", () => {
   const recent = createTestDatabase()
-  const stale = `test_${Math.floor(Date.now() / 1000) - 3700}_stale`
+  const stale = `test_${Math.floor(Date.now() / 1000) - 3700}_${crypto.randomUUID().slice(0, 8)}`
   after(() => dropDatabase(stale))
   psql("postgres", `CREATE DATABASE ${stale}`)
   dropStaleDatabases()
