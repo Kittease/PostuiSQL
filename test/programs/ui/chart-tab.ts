@@ -25,7 +25,7 @@ export async function run(): Promise<void> {
   if (sample === undefined) {
     throw new Error("There is no sample snippet.")
   }
-  ui.app.run(() => openSnippet(ui.app, sample))
+  ui.update(() => openSnippet(ui.app, sample))
   await ui.settle()
   console.log(ui.screen())
   ui.press("c", "l", "l", "l", "tab", "tab")

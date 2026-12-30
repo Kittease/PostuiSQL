@@ -35,7 +35,7 @@ async function wait(ui: UiTest): Promise<void> {
 }
 
 async function open(ui: UiTest, relation = events): Promise<void> {
-  ui.app.run(() => openTable(ui.app, relation))
+  ui.update(() => openTable(ui.app, relation))
   await ui.settle()
 }
 
@@ -92,7 +92,7 @@ describe("opening a table", () => {
     ui.services.catalog.pause()
     ui.press("enter")
     await wait(ui)
-    ui.app.run(() => openTable(ui.app, orders))
+    ui.update(() => openTable(ui.app, orders))
     for (let turns = 0; turns < 5; turns++) {
       await wait(ui)
     }
@@ -111,7 +111,7 @@ describe("opening a table", () => {
   test("says that it runs, until its rows are there", async () => {
     const ui = await connect()
     ui.services.connections.current?.pause()
-    ui.app.run(() => openTable(ui.app, orders))
+    ui.update(() => openTable(ui.app, orders))
     await wait(ui)
     assert.match(ui.screen(), /The statement is running\./)
     ui.services.connections.current?.resume()
@@ -136,9 +136,9 @@ describe("opening a table", () => {
     assert.equal(hasGrid(ui), false)
     assert.match(ui.screen(), /relation "public\.nope" does not exist|relation "nope" does not/)
     ui.services.connections.current?.pause()
-    ui.app.run(() => openTable(ui.app, orders))
+    ui.update(() => openTable(ui.app, orders))
     await wait(ui)
-    ui.app.run(() => openTable(ui.app, events))
+    ui.update(() => openTable(ui.app, events))
     await wait(ui)
     assert.match(messages(ui).join(), /A statement is still running\./)
     ui.services.connections.current?.resume()

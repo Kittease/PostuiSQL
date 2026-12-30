@@ -13,9 +13,9 @@ export interface ShownPlan {
   readonly rows: readonly (PlanRow | null)[]
 }
 
-/** What the Explain tab shows. */
+/** What the Explain tab shows of a buffer. */
 export interface ExplainState {
-  /** The last plan that was read on this connection, or null. */
+  /** The last plan that was read for it on this connection, or null. */
   shown: ShownPlan | null
   /** The nodes of the plan. */
   list: ListState

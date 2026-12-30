@@ -18,12 +18,13 @@ import {
 } from "../core/index.ts"
 import { Secret } from "../pg/secret.ts"
 import { notify } from "./actions.ts"
+import { leaveTables } from "./buffers/buffers.ts"
 import { busy } from "./busy.ts"
 import { countChanges } from "./changes.ts"
 import { confirm, prompt } from "./components/dialog.ts"
 import { rememberProfile, rememberTable } from "./last-session.ts"
 import type { App } from "./panel.ts"
-import { closeResults } from "./run/run.ts"
+import { closeAllResults } from "./run/run.ts"
 import type { AppState } from "./state.ts"
 
 /** Whether the app is connected to that profile. */
@@ -337,16 +338,14 @@ export async function endSession({ session }: AppState): Promise<void> {
   await connection?.close()
 }
 
-/** Closes the connection and forgets what was read with it. The text of the editor stays. */
+/** Closes the connection and forgets what was read with it. What the user typed stays. */
 function leaveConnection(app: App): void {
   const { state } = app
   const { connection } = state.session
-  closeResults(app)
+  closeAllResults(app)
   // Its history too: undo must not bring back a change for another database.
   state.queue.reset()
-  if (state.open?.kind === "table") {
-    state.open = null
-  }
+  leaveTables(state)
   state.profile = null
   state.session.connection = null
   state.lastSession.reopening = null

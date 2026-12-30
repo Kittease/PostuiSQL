@@ -1,11 +1,9 @@
 import { widthOf } from "tui"
 import type { Relation, RelationKind, RelationRef } from "../../core/index.ts"
-import { focusPanel } from "../actions.ts"
 import { formatCompact } from "../charts/numbers.ts"
 import type { ListItem } from "../components/list.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put, putMessage } from "../draw.ts"
-import { isModified } from "../editor/editor.ts"
 import { openTable } from "../open-table.ts"
 import type { App, Panel, PanelArea } from "../panel.ts"
 import { followConnection } from "../session.ts"
@@ -74,13 +72,7 @@ function open(app: App, { id }: ListItem): void {
     return
   }
   const { schema, name } = relation
-  if (isOpen(state, { schema, name }) && state.grid !== null && !isModified(state.editor)) {
-    // Its rows are on the screen already.
-    state.tab = "results"
-    focusPanel(state, "results")
-    return
-  }
-  app.run(() => openTable(app, { schema, name }))
+  openTable(app, { schema, name })
 }
 
 /** Panel 2: the schemas of the database and their tables. */

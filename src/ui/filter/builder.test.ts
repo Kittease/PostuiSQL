@@ -44,7 +44,7 @@ async function connect(columns = 80, rows = 24): Promise<UiTest> {
 /** The rows of `public.orders`, with the focus on them. */
 async function openOrders(columns?: number, rows?: number): Promise<UiTest> {
   const ui = await connect(columns, rows)
-  ui.app.run(() => openTable(ui.app, { schema: "public", name: "orders" }))
+  ui.update(() => openTable(ui.app, { schema: "public", name: "orders" }))
   await ui.settle()
   return ui
 }
@@ -350,4 +350,12 @@ describe("the list", () => {
     await press(ui, "F", "a")
     assert.match(messages(ui).at(-1) ?? "", /^No column of the rows has a name of its own/)
   })
+})
+
+test("another buffer closes the builder, whose conditions are not for its rows", async () => {
+  const ui = await openOrders()
+  await press(ui, "F")
+  assert.notEqual(ui.app.state.filterBuilder, null)
+  ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, "select 1"))
+  assert.equal(ui.app.state.filterBuilder, null)
 })

@@ -516,3 +516,43 @@ describe("what cannot be changed says why", () => {
     assert.deepEqual(queued(ui), [])
   })
 })
+
+describe("with several buffers", () => {
+  test("Enter on a new row goes to it in the buffer of its table", async () => {
+    const ui = await openOrders()
+    await go(ui, "j j o")
+    const [insert] = queue(ui)
+    const { state } = ui.app
+    await run(ui, "SELECT * FROM products")
+    assert.equal(state.grid?.newRow ?? null, null)
+    await go(ui, "g 3 G enter")
+    assert.deepEqual(state.open, {
+      kind: "table",
+      relation: { schema: "public", name: "orders" },
+    })
+    assert.equal(state.focus, "results")
+    assert.equal(state.grid?.newRow?.row.id, insert?.id)
+    assert.deepEqual(lines(ui, 4), ["1064", "1063", "+new", "1062"])
+  })
+
+  test("a new row keeps its place when another buffer was shown", async () => {
+    const ui = await openOrders()
+    await go(ui, "j j o")
+    const before = lines(ui, 4)
+    ui.update((state) => openObject(state, { kind: "query", title: "scratch" }))
+    ui.press("ctrl+o")
+    assert.deepEqual(lines(ui, 4), before)
+    assert.notEqual(ui.app.state.grid?.newRow ?? null, null)
+  })
+
+  test("rows copied in one buffer are pasted in another one of the same table", async () => {
+    const ui = await openOrders()
+    await run(ui, "SELECT * FROM orders")
+    await go(ui, "y y")
+    ui.press("ctrl+o")
+    ui.update((state) => focusPanel(state, "results"))
+    await go(ui, "p")
+    assert.deepEqual(queued(ui), ["insert new"])
+    assert.deepEqual(lines(ui, 3), ["1064", "+new", "1063"])
+  })
+})

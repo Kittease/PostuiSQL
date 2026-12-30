@@ -202,9 +202,7 @@ describe("what cannot be explained", () => {
     const message = 'column "nope"\ndoes not exist'
     const failure = new PgError({ severity: "ERROR", code: "42703", message, position })
     ui.services.shop.failOn("nope", failure)
-    ui.update((state) =>
-      openObject(state, { kind: "query", title: "scratch" }, "select 1;\nselect nope"),
-    )
+    ui.update((state) => state.editor.vim.replaceText("select 1;\nselect nope"))
     ui.press("j")
     await command(ui, "explain")
     assert.deepEqual(messages(ui), ['column "nope" does not exist'])
@@ -248,9 +246,9 @@ test("a statement that the server stopped for its time is an error, not a cancel
 
 test("a count of the rows asked for with G is given up, to leave the connection to the plan", async () => {
   const ui = await open(joinPlan)
-  ui.app.run(() => openTable(ui.app, { schema: "audit", name: "events" }))
+  ui.update(() => openTable(ui.app, { schema: "audit", name: "events" }))
   await ui.settle()
-  ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, join))
+  ui.update((state) => state.editor.vim.replaceText(join))
   const { grid } = ui.app.state
   const connection = ui.services.connections.current
   connection?.pause()
@@ -380,3 +378,42 @@ for (const [columns, rows] of [
     assert.equal(ui.app.state.focus, "profiles")
   })
 }
+
+test("each buffer has its own plan, which goes to the one it was asked in", async () => {
+  const ui = await open(joinPlan)
+  const plan = () => ui.app.state.explain.shown
+  await command(ui, "explain")
+  ui.press("j")
+  await command(ui, "new")
+  assert.equal(plan(), null)
+  assert.equal(ui.app.state.tab, "results")
+  ui.press("ctrl+o")
+  assert.equal(plan()?.sql, join)
+  assert.equal(ui.app.state.explain.list.cursor, 1)
+  assert.equal(ui.app.state.tab, "explain")
+
+  // The other one is shown before the plan is there.
+  assert.equal(plan()?.analyzed, false)
+  const connection = ui.services.connections.current
+  connection?.pause()
+  ui.press(":")
+  ui.terminal.type("explain analyze")
+  ui.press("enter")
+  ui.press("ctrl+i")
+  assert.equal(ui.app.state.open?.kind, "query")
+  const other = ui.app.state.buffers.active
+  connection?.resume()
+  await ui.settle()
+  assert.equal(ui.app.state.buffers.active, other)
+  assert.equal(plan(), null)
+  assert.equal(ui.app.state.tab, "results")
+  ui.press("ctrl+o")
+  assert.equal(plan()?.analyzed, true)
+
+  // The plans of the buffers behind go with the connection too.
+  ui.press("ctrl+i")
+  ui.press("g", "1", "x")
+  await ui.settle()
+  ui.press("ctrl+o")
+  assert.equal(plan(), null)
+})

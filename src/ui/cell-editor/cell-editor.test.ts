@@ -19,7 +19,10 @@ async function openOrders(columns = 80, rows = 24): Promise<UiTest> {
 /** Starts a statement from the SQL panel, then goes to the results without waiting for them. */
 function start(ui: UiTest, sql: string): void {
   ui.update((state) => {
-    openObject(state, { kind: "query", title: "scratch" }, sql)
+    if (state.open === null) {
+      openObject(state, { kind: "query", title: "scratch" })
+    }
+    state.editor.vim.replaceText(sql)
     focusPanel(state, "sql")
   })
   ui.press("enter")
@@ -407,3 +410,26 @@ test("rows that are replaced while a value is typed close the editor, and say so
   assert.ok(messages(ui).includes("The rows were replaced: the value being typed was not queued."))
   assert.match(ui.screen(), / NORMAL /)
 })
+
+for (const [key, place] of [
+  ["i", "in the cell"],
+  ["E", "over the panels"],
+] as const) {
+  test(`another buffer closes the editor ${place}, and a run that ends behind does not`, async () => {
+    const ui = await openOrders()
+    const isOpen = () => isEditing(ui) || ui.app.state.valueEditor !== null
+    ui.update((state) => openObject(state, { kind: "query", title: "scratch" }))
+    start(ui, "SELECT * FROM products")
+    ui.press("ctrl+o")
+    goTo(ui, "status")
+    ui.press(key)
+    await ui.settle()
+    assert.equal(ui.app.state.run.running, false)
+    assert.equal(isOpen(), true)
+    assert.equal(ui.app.state.valueEditor !== null, key === "E")
+    ui.update((state) => openObject(state, { kind: "query", title: "other" }))
+    assert.equal(isOpen(), false)
+    const lost = "The rows were replaced: the value being typed was not queued."
+    assert.ok(messages(ui).includes(lost))
+  })
+}

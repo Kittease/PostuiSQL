@@ -16,15 +16,18 @@ import {
 } from "../../sql/parameters.ts"
 import { type Statement, splitStatements, statementAt } from "../../sql/statements.ts"
 import { notify } from "../actions.ts"
+import type { BufferContent } from "../buffers/buffers.state.ts"
+import { contentOf } from "../buffers/buffers.ts"
 import { busy } from "../busy.ts"
 import { explainError } from "../capability.ts"
 import { dropCellEditor } from "../cell-editor/cell-editor.ts"
 import { confirm, type FormValues } from "../components/dialog.ts"
+import type { EditorState } from "../editor/editor.ts"
 import type { HistoryOutcome } from "../history/entries.ts"
 import { recordStatement } from "../history/record.ts"
 import type { App } from "../panel.ts"
 import { describeProfile } from "../profile-name.ts"
-import type { AppState, Notification, OpenObject } from "../state.ts"
+import type { AppState, Notification } from "../state.ts"
 import { askParameters } from "./parameters.ts"
 import { describeRepeat, describeRisks, summaryOf } from "./report.ts"
 import { showRows } from "./rows.ts"
@@ -161,6 +164,83 @@ export function closeResults(app: App): void {
   }
 }
 
+/** Stops reading the rows of a buffer that is not on the screen, and forgets them. */
+export function closeContent(app: App, content: BufferContent): void {
+  content.grid?.close()
+  content.grid = null
+  content.sources = []
+  const source = content.results.at(-1)?.source ?? null
+  content.results = []
+  content.failure = null
+  if (source !== null) {
+    app.run(() => source.close())
+  }
+}
+
+/** Forgets the rows of every buffer: the connection they are read with is left. */
+export function closeAllResults(app: App): void {
+  closeResults(app)
+  for (const { content } of app.state.buffers.list) {
+    if (content !== null) {
+      closeContent(app, content)
+    }
+  }
+}
+
+/**
+ * Gives the buffer that ran what its statements gave: the user may have gone to another one
+ * meanwhile. A run that fails at once leaves the results of the run before.
+ */
+function setOutcome(
+  app: App,
+  connection: Connection,
+  values: FormValues,
+  results: readonly StatementResult[],
+  failure: RunFailure | null,
+  keepColumn: boolean,
+): void {
+  const { state } = app
+  const { run, parameters } = state
+  // It is there: a buffer whose statements run cannot be closed.
+  const buffer = state.buffers.list.find(({ id }) => id === run.buffer)
+  if (buffer === undefined) {
+    return
+  }
+  const { content } = buffer
+  const last = results.at(-1)
+  if (last !== undefined) {
+    const { grid: previous, results: before, shownValues } = contentOf(state, buffer)
+    const again = before.at(-1)?.sql === last.sql && hasSameValues(last.sql, shownValues, values)
+    if (content === null) {
+      closeResults(app)
+      run.results = results
+      parameters.shown = values
+    } else {
+      closeContent(app, content)
+      content.results = results
+      content.shownValues = values
+    }
+    if (last.source !== null) {
+      const { windowSize } = state.settings.grid
+      const keep = again ? "cell" : keepColumn ? "column" : null
+      showRows(app, connection, last.source, {
+        buffer: buffer.id,
+        windowSize,
+        previous,
+        keep,
+        statement: last.sql,
+      })
+    }
+  }
+  if (content === null) {
+    run.failure = failure
+    parameters.failed = values
+  } else {
+    content.failure = failure
+    content.failedValues = values
+  }
+}
+
 /** What is particular to a run. */
 interface RunOptions {
   /** Where the text of the statements starts in the SQL panel, or null when it is not there. */
@@ -222,15 +302,17 @@ function startRun(app: App, statements: readonly Statement[], options: RunOption
     return
   }
   run.running = true
+  run.buffer = state.buffers.active
+  const { editor } = state
   app.run(async () => {
     try {
-      const { text } = state.editor.vim.buffer
+      const { text } = editor.vim.buffer
       const values =
         options.values ??
         (await askParameters(app, connection, text, statements, options.from ?? 0))
       const repeated = options.repeated ?? false
       if (values !== null && (await mayRun(app, connection, statements, repeated))) {
-        await runAll(app, connection, statements, values, options)
+        await runAll(app, connection, statements, values, { editor, options })
       }
     } finally {
       run.running = false
@@ -259,16 +341,23 @@ async function mayRun(
   })
 }
 
+/** The editor that statements come from, and what is particular to their run. */
+interface Origin {
+  readonly editor: EditorState
+  readonly options: RunOptions
+}
+
 /** Runs statements one after the other, up to the first that fails or is cancelled. */
 async function runAll(
   app: App,
   connection: Connection,
   statements: readonly Statement[],
   values: FormValues,
-  { from, quiet = false, keepColumn = false }: RunOptions,
+  { editor, options }: Origin,
 ): Promise<void> {
   const { state, services } = app
-  const text = state.editor.vim.buffer.text
+  const { from, quiet = false, keepColumn = false } = options
+  const text = editor.vim.buffer.text
   // A copy: it can be the same list, with more in it.
   const warnings = [...connection.warnings]
   forgetOutcome(state)
@@ -316,7 +405,7 @@ async function runAll(
         if (from !== null && error instanceof PgError && error.position !== null) {
           const position = positionBeforeBinding(statement.text, error.position)
           const offset = from + statement.start + offsetOf(statement.text, position)
-          goToError(state, text, offset)
+          goToError(editor, text, offset)
         }
         break
       }
@@ -327,23 +416,7 @@ async function runAll(
       break
     }
   }
-  const last = results.at(-1)
-  if (last !== undefined) {
-    const previous = state.run.buffer === bufferOf(state.open) ? state.grid : null
-    const again =
-      state.run.results.at(-1)?.sql === last.sql &&
-      hasSameValues(last.sql, state.parameters.shown, values)
-    closeResults(app)
-    state.run.results = results
-    state.run.buffer = bufferOf(state.open)
-    state.parameters.shown = values
-    if (last.source !== null) {
-      const keep = again ? "cell" : keepColumn ? "column" : null
-      showRows(app, connection, last.source, { windowSize, previous, keep, statement: last.sql })
-    }
-  }
-  state.run.failure = failure
-  state.parameters.failed = values
+  setOutcome(app, connection, values, results, failure, keepColumn)
   for (const warning of connection.warnings) {
     if (!warnings.includes(warning)) {
       notify(state, warning, "warning")
@@ -361,20 +434,6 @@ async function runAll(
 /** Whether the parameters of a statement have the same values in both. */
 function hasSameValues(sql: string, one: FormValues, other: FormValues): boolean {
   return namedParameters(sql).every((name) => (one[name] ?? "") === (other[name] ?? ""))
-}
-
-/** Tells what is open from anything else that can be. */
-function bufferOf(open: OpenObject | null): string {
-  if (open === null) {
-    return ""
-  }
-  if (open.kind === "query") {
-    return open.title
-  }
-  // With the kind: a schema can have the name of a scope.
-  return open.kind === "table"
-    ? JSON.stringify([open.kind, open.relation.schema, open.relation.name])
-    : JSON.stringify([open.kind, open.scope, open.name])
 }
 
 /** Whether the user asked to cancel a statement. */
@@ -489,8 +548,7 @@ function offsetOf(text: string, position: number): number {
 }
 
 /** Moves the cursor to an error, unless the user went on with the text since `text` was run. */
-function goToError(state: AppState, text: string, offset: number): void {
-  const { vim } = state.editor
+function goToError({ vim }: EditorState, text: string, offset: number): void {
   if (vim.mode === "normal" && vim.buffer.text === text) {
     vim.moveTo(vim.buffer.positionAt(offset))
   }

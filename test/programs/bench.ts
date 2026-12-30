@@ -132,7 +132,7 @@ async function open(url: string): Promise<Session> {
 /** Opens `audit.events` and waits for its first rows. */
 async function openEvents(session: Session): Promise<void> {
   const { app } = session
-  app.run(() => openTable(app, { schema: "audit", name: "events" }))
+  app.run(async () => openTable(app, { schema: "audit", name: "events" }))
   await session.until("the rows", () => app.state.grid?.rowAt(0) !== undefined)
 }
 

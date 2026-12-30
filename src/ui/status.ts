@@ -1,21 +1,13 @@
 // The two lines at the bottom of the screen.
 import { type Color, clusterAt, clusterEnd, truncate, widthOf } from "tui"
-import { visible } from "../core/index.ts"
+import { nameOf } from "./buffers/buffers.ts"
 import { isReadOnly } from "./capability.ts"
 import { type Area, put } from "./draw.ts"
 import type { Mode } from "./keymap/keymap.ts"
 import { describeProfile } from "./profile-name.ts"
 import { describeConnection } from "./session.ts"
-import type { AppState, Notification, OpenObject } from "./state.ts"
+import type { AppState, Notification } from "./state.ts"
 import type { Theme } from "./theme.ts"
-
-function nameOf(open: OpenObject): string {
-  return open.kind === "table"
-    ? `${open.relation.schema}.${open.relation.name}`
-    : open.kind === "query"
-      ? open.title
-      : visible(open.name)
-}
 
 /** What is open in the main pane, or null. */
 function openName({ report, open }: AppState): string | null {

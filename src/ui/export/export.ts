@@ -26,6 +26,8 @@ interface Export {
   /** The columns that are not hidden, by their place in a row. */
   readonly shown: readonly number[]
   readonly isSelection: boolean
+  /** The name for the file when the user gives none. */
+  readonly suggested: string
 }
 
 /** Where the rows go. */
@@ -62,6 +64,8 @@ export function startExport(app: App, format: RowFormat, typed: string): void {
   }
   const shown = [...grid.shownColumns]
   const isSelection = grid.selectedCount > 0
+  // The user can go to another buffer while this one is prepared.
+  const suggested = fileNameOf(state, format)
   app.run(async () => {
     try {
       const writer = await writerOf(app, format, fieldsAt(grid.fields, shown))
@@ -69,7 +73,7 @@ export function startExport(app: App, format: RowFormat, typed: string): void {
         await inform(app, { title: "Not exported", message: writer, danger: true })
         return
       }
-      const request: Export = { grid, format, writer, shown, isSelection }
+      const request: Export = { grid, format, writer, shown, isSelection, suggested }
       const destination = await askPath(app, request, typed.trim())
       if (destination !== null) {
         await exportTo(app, request, destination)
@@ -91,8 +95,7 @@ export function startExport(app: App, format: RowFormat, typed: string): void {
  */
 async function askPath(app: App, request: Export, typed: string): Promise<Destination | null> {
   const { files } = app.services
-  const { grid, format, isSelection } = request
-  const suggested = fileNameOf(app.state, format)
+  const { grid, format, isSelection, suggested } = request
   let value = typed
   let note: FormNote | null = null
   for (;;) {

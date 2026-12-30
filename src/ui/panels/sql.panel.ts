@@ -1,27 +1,32 @@
 import type { Key } from "tui"
-import { visible } from "../../core/index.ts"
 import { notify } from "../actions.ts"
+import { shortNameOf, showBuffer } from "../buffers/buffers.ts"
+import { bufferTitles, modifiedMark } from "../buffers/titles.ts"
 import { followEditorKey, takeCompletionKey } from "../editor/completion.ts"
 import { isModified } from "../editor/editor.ts"
 import { editorMouse } from "../editor/mouse.ts"
 import { drawEditor } from "../editor/view.ts"
-import type { App, Panel, PanelArea, PanelInput } from "../panel.ts"
-import type { AppState, OpenObject } from "../state.ts"
+import type { App, Panel, PanelArea, PanelInput, TabStrip } from "../panel.ts"
+import type { AppState } from "../state.ts"
 
 export const place = "main"
 export const order = 10
 
-function nameOf(open: OpenObject): string {
-  return open.kind === "table"
-    ? open.relation.name
-    : open.kind === "query"
-      ? open.title
-      : visible(open.name)
+function title({ open, editor }: AppState): string {
+  const name = open === null ? "" : ` · ${shortNameOf(open)}`
+  return `SQL${name}${isModified(editor) ? modifiedMark : ""}`
 }
 
-function title({ open, editor }: AppState): string {
-  const name = open === null ? "" : ` · ${nameOf(open)}`
-  return `SQL${name}${isModified(editor) ? " [+]" : ""}`
+/** The open buffers, once there are several. */
+function tabs(state: AppState): TabStrip | null {
+  const { list, active } = state.buffers
+  return list.length === 1
+    ? null
+    : {
+        label: "SQL",
+        titles: bufferTitles(state),
+        active: list.findIndex(({ id }) => id === active),
+      }
 }
 
 function handle(app: App, key: Key): readonly Key[] {
@@ -61,6 +66,13 @@ export const sqlPanel: Panel = {
   id: "sql",
   name: "SQL",
   title,
+  tabs,
+  openTab: (state, index) => {
+    const buffer = state.buffers.list.at(index)
+    if (buffer !== undefined) {
+      showBuffer(state, buffer.id)
+    }
+  },
   component: () => "editor",
   mouse: () => editorMouse,
   input,

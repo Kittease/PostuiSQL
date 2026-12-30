@@ -3,8 +3,7 @@ import type { CatalogSnapshot, RelationRef } from "../../core/index.ts"
 import { relationGraph, relationKey } from "../../db/relations.ts"
 import { layoutRelations, type RelationBox } from "../../db/relations-layout.ts"
 import type { Direction } from "../actions.ts"
-import { focusPanel, notify, showTab } from "../actions.ts"
-import { isModified } from "../editor/editor.ts"
+import { notify } from "../actions.ts"
 import { openTable } from "../open-table.ts"
 import type { App } from "../panel.ts"
 import type { AppState } from "../state.ts"
@@ -158,18 +157,10 @@ export function changeDepth(state: AppState, step: number): void {
 
 /** Opens the table with the focus, or shows its rows when they are there already. */
 export function openFocused(app: App): void {
-  const { state } = app
-  const box = focusedBox(state)
+  const box = focusedBox(app.state)
   if (box === null) {
     return
   }
   const { schema, name } = box.relation
-  const relation: RelationRef = { schema, name }
-  const isOpen = relationKey(relation) === state.relations.open
-  if (isOpen && state.grid !== null && !isModified(state.editor)) {
-    showTab(state, "results")
-    focusPanel(state, "results")
-  } else {
-    app.run(() => openTable(app, relation))
-  }
+  openTable(app, { schema, name })
 }

@@ -2,6 +2,7 @@
 // change back to its row.
 import type { AppliedChange, Change, Row } from "../core/index.ts"
 import { focusPanel, notify } from "./actions.ts"
+import { contentOf } from "./buffers/buffers.ts"
 import { dropCellEditor } from "./cell-editor/cell-editor.ts"
 import { rowName } from "./changes.ts"
 import { forgetChartRows } from "./charts/current.ts"
@@ -64,18 +65,20 @@ function findRow(state: AppState, source: RowSource, change: Change): number | n
 }
 
 /**
- * Puts the cursor of the grid on the row of a queued change. Opens the table first when the rows
- * on the screen are not its own: they have to be read before the cursor can go there.
+ * Puts the cursor of the grid on the row of a queued change. Shows the buffer of its table first
+ * when the rows on the screen are not its own: they have to be read before the cursor can go there.
  */
 export function goToChangedRow(app: App, change: Change): void {
   const { state } = app
+  // The rows of a statement can come from the table without any place for its new rows.
+  const isHidden = change.kind === "insert" && state.grid?.goToNewRow(change.id) !== true
+  if (state.grid === null || sourceOf(state, change) === undefined || isHidden) {
+    const { schema, name } = change.relation
+    openTable(app, { schema, name })
+  }
   const source = sourceOf(state, change)
   const { grid } = state
-  // Going there comes first: the other panels are only left when there is a row to go to.
-  const isShown = change.kind !== "insert" || grid?.goToNewRow(change.id) === true
-  if (grid === null || source === undefined || !isShown) {
-    const { schema, name } = change.relation
-    app.run(() => openTable(app, { schema, name }))
+  if (grid === null || source === undefined) {
     return
   }
   // It hides the rows.
@@ -83,6 +86,7 @@ export function goToChangedRow(app: App, change: Change): void {
   state.tab = "results"
   focusPanel(state, "results")
   if (change.kind === "insert") {
+    grid.goToNewRow(change.id)
     return
   }
   const index = findRow(state, source, change)
@@ -95,7 +99,8 @@ export function goToChangedRow(app: App, change: Change): void {
 
 /** A row of the grid once the changes are applied, or null when it was deleted. */
 function appliedRow(
-  { queue, sources }: AppState,
+  queue: ChangeQueue,
+  sources: readonly RowSource[],
   written: ReadonlyMap<string, AppliedChange["row"]>,
   row: Row,
 ): Row | null {
@@ -118,7 +123,7 @@ function appliedRow(
 }
 
 /**
- * Shows what the server holds after the queue was applied. Call it before the queue is emptied, which
+ * Shows what the server holds after the queue was applied, in every buffer. Call it before the queue is emptied, which
  * tells the rows of the changes.
  */
 export function showApplied(state: AppState, applied: readonly AppliedChange[]): void {
@@ -126,5 +131,9 @@ export function showApplied(state: AppState, applied: readonly AppliedChange[]):
   // A value being typed would be compared with the row as it was.
   dropCellEditor(state)
   forgetChartRows(state)
-  state.grid?.refresh((row) => appliedRow(state, written, row))
+  const { queue, buffers } = state
+  for (const buffer of buffers.list) {
+    const { grid, sources } = contentOf(state, buffer)
+    grid?.refresh((row) => appliedRow(queue, sources, written, row))
+  }
 }

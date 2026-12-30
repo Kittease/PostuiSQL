@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { writeFileSync } from "node:fs"
 import { test } from "node:test"
 import { focusPanel, openObject } from "../src/ui/actions.ts"
+import { removeBuffer } from "../src/ui/buffers/buffers.ts"
 import { openTable } from "../src/ui/open-table.ts"
 import { createTestDatabase } from "./helpers/db.ts"
 import { createTestProject, type TestInterface } from "./helpers/interface.ts"
@@ -44,10 +45,13 @@ async function until(ui: TestInterface, shown: RegExp): Promise<void> {
   }
 }
 
-/** Runs a statement from the SQL panel, then goes to the results. */
+/** Runs a statement from the SQL panel, always in the same buffer, then goes to the results. */
 async function run(ui: TestInterface, sql: string): Promise<void> {
   const { state } = ui.app
-  openObject(state, { kind: "query", title: "scratch" }, sql)
+  if (state.open === null) {
+    openObject(state, { kind: "query", title: "scratch" })
+  }
+  state.editor.vim.replaceText(sql)
   focusPanel(state, "sql")
   await ui.press("enter")
   focusPanel(state, "results")
@@ -61,8 +65,12 @@ test("a million rows are on the screen within 300 ms, then they are counted", as
   const times: number[] = []
   while (times.length < 5 && !times.some((time) => time < timeLimit(300))) {
     await ui.settle()
+    // Opening it again would only show the rows that are there.
+    const { state } = ui.app
+    removeBuffer(state, state.buffers.active)?.grid?.close()
+    await ui.settle()
     const start = performance.now()
-    ui.app.run(() => openTable(ui.app, events))
+    ui.app.run(async () => openTable(ui.app, events))
     await until(ui, /◻ +1 {2}\d{4}-/)
     times.push(performance.now() - start)
   }
@@ -77,7 +85,7 @@ test("a million rows are on the screen within 300 ms, then they are counted", as
 test("holding Ctrl+d never waits for the rows, and they follow", async (t) => {
   const ui = await connect()
   t.after(ui.finish)
-  ui.app.run(() => openTable(ui.app, events))
+  ui.app.run(async () => openTable(ui.app, events))
   await until(ui, /◻ +1 {2}\d{4}-/)
   const { grid } = ui.app.state
   assert.ok(grid)
@@ -109,7 +117,7 @@ test("holding Ctrl+d never waits for the rows, and they follow", async (t) => {
 test("G goes to the true last row, with the exact count", async (t) => {
   const ui = await connect()
   t.after(ui.finish)
-  ui.app.run(() => openTable(ui.app, events))
+  ui.app.run(async () => openTable(ui.app, events))
   await until(ui, /◻ +1 {2}\d{4}-/)
   await ui.press("G")
   await until(ui, /◻ +1000000 .*\n.* row 1000000 of 1000000 · id bigint /)
@@ -158,4 +166,34 @@ test("a statement does not wait for the count of the rows on the screen", async 
   const time = performance.now() - start
   assert.match(ui.screen(), /◻ seven/)
   assert.ok(time < timeLimit(5000), `It took ${time} ms.`)
+})
+
+test("the rows of two buffers are read by turns, each with its own count", async (t) => {
+  const ui = await connect()
+  t.after(ui.finish)
+  const { state } = ui.app
+  await run(ui, "select id from public.orders order by id")
+  const orders = Number(db.psql("select count(*) from public.orders"))
+  ui.app.run(async () => openTable(ui.app, events))
+  await until(ui, /◻ +1 {2}\d{4}-/)
+  await ui.press("5", "0", "0", "0", "j")
+  assert.equal(state.grid?.rowAt(5000)?.[0], idAt(5000))
+  await ui.press("ctrl+o")
+  await ui.press("G")
+  const last = db.psql("select max(id) from public.orders")
+  await until(ui, new RegExp(`◻ +${last} .*\\n.* row ${orders} of ${orders} · id bigint `))
+  assert.deepEqual(
+    state.sources.map(({ relation }) => relation.name),
+    ["orders"],
+  )
+  await ui.press("g", "i")
+  assert.match(ui.screen(), / row 5001 of (~\d+|1000000) · id bigint /)
+  await until(ui, / row 5001 of 1000000 · id bigint /)
+  // Rows that were not read before the buffer was left.
+  await ui.press("5", "0", "0", "0", "j")
+  assert.equal(state.grid?.rowAt(10_000)?.[0], idAt(10_000))
+  assert.deepEqual(
+    state.sources.map(({ relation }) => relation.name),
+    ["events"],
+  )
 })

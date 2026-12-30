@@ -12,7 +12,7 @@ export const expected: readonly string[] = [
   'failed in 0 ms: relation "ordrs" does not exist',
   "No statement matches.",
   "files 1001 1",
-  "5 SQL · scratch",
+  "5 SQL  test  test 2  scratch",
 ]
 
 export async function run(): Promise<void> {

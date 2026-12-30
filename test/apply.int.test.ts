@@ -257,7 +257,7 @@ test("a change of an opened table is marked, applied, and shown with its new val
   const ui = await connect()
   t.after(ui.finish)
   const { state } = ui.app
-  ui.app.run(() => openTable(ui.app, products))
+  ui.app.run(async () => openTable(ui.app, products))
   await ui.settle()
   await edit(ui, "6", "price", "20")
   assert.match(ui.screen(), /~ ◻ +6 /)

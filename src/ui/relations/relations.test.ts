@@ -174,6 +174,10 @@ test("gd opens the table with the focus, and shows the rows of the one that is o
   assert.ok(ui.app.state.grid?.columns.some((column) => column.name === "email"))
   await go(ui, "[")
   assert.equal(title(ui), "public.customers · depth 1")
+  // Each table has its buffer: the way back leads to the diagram it was opened from.
+  await go(ui, "ctrl+o")
+  assert.equal(ui.app.state.tab, "relations")
+  assert.equal(title(ui), "public.orders · depth 1")
 })
 
 test("another table starts in the centre, and so does the first one when it is open again", async () => {

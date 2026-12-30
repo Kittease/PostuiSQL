@@ -141,12 +141,12 @@ describe("what runs", () => {
     assert.match(ui.screen(), /◻ +1 /)
   })
 
-  test("opening a table replaces what the last run gave", async () => {
+  test("a table that is opened has its own rows, not what the last run gave", async () => {
     const ui = await openEditor("select 1")
     await press(ui, "enter")
     assert.equal(ui.app.state.run.results.length, 1)
-    ui.app.run(() => openTable(ui.app, { schema: "public", name: "orders" }))
-    await press(ui, "tab", "enter")
+    ui.update(() => openTable(ui.app, { schema: "public", name: "orders" }))
+    await ui.settle()
     assert.match(ui.app.state.editor.vim.buffer.text, /orders/)
     assert.deepEqual(
       ui.app.state.run.results.map(({ sql }) => sql),
@@ -192,7 +192,7 @@ describe("what runs", () => {
     ui.app.run(() => openSample(ui.app))
     await ui.settle()
     ui.update((state) => {
-      openObject(state, { kind: "query", title: "scratch" }, "select nope from orders;\nselect 1;")
+      state.editor.vim.replaceText("select nope from orders;\nselect 1;")
       focusPanel(state, "sql")
     })
     await press(ui, "enter")

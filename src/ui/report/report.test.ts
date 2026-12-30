@@ -542,7 +542,7 @@ describe("the query of a block", () => {
     assert.match(ui.screen(), /5 SQL · Revenue by month/)
   })
 
-  test("asks before it replaces a statement that was typed", async () => {
+  test("leaves the statement that was typed in its own buffer", async () => {
     const ui = await openApp()
     ui.update((state) => focusPanel(state, "sql"))
     ui.press("i")
@@ -550,13 +550,27 @@ describe("the query of a block", () => {
     await press(ui, "escape", "escape")
     await command(ui, "report sales-dashboard")
     await press(ui, "enter")
-    assert.match(ui.screen(), /Replace the statement in the SQL panel\?/)
-    await press(ui, "n")
-    assert.notEqual(ui.app.state.report.opened, null)
-    assert.equal(ui.app.state.editor.vim.buffer.text, "mine ")
-    await press(ui, "enter", "y")
     assert.equal(ui.app.state.report.opened, null)
     assert.match(ui.app.state.editor.vim.buffer.text, /AS revenue/)
+    ui.press("ctrl+o")
+    assert.equal(ui.app.state.editor.vim.buffer.text, "mine ")
+  })
+
+  test("going to a buffer closes the report that hides it", async () => {
+    const ui = await openApp()
+    ui.update((state) => {
+      openObject(state, { kind: "query", title: "x" }, "select 1")
+      openObject(state, { kind: "query", title: "y" }, "select 2")
+    })
+    for (const keys of [["ctrl+o"], ["g", "t"], ["g", "i"]]) {
+      await command(ui, "report sales-dashboard")
+      assert.notEqual(ui.app.state.report.opened, null)
+      ui.press("g", "6", ...keys)
+      assert.equal(ui.app.state.report.opened, null, keys.join())
+      await ui.settle()
+      ui.update((state) => openObject(state, { kind: "query", title: "z" }, "select 3"))
+      ui.press("ctrl+o")
+    }
   })
 
   test("a statement that the report hides does not run", async () => {
@@ -702,7 +716,7 @@ describe("the rows that a report hides", () => {
   test("are not counted while its queries run", async () => {
     const report = reportOf([tile("select 1")])
     const ui = await openApp({ services: numberServices(report) })
-    ui.app.run(() => openTable(ui.app, events))
+    ui.update(() => openTable(ui.app, events))
     await ui.settle()
     const { grid } = ui.app.state
     const connection = ui.services.connections.current
@@ -729,7 +743,7 @@ describe("the rows that a report hides", () => {
     connection?.pause()
     ui.press("r")
     await reach(ui)
-    ui.app.run(() => openTable(ui.app, events))
+    ui.update(() => openTable(ui.app, events))
     await reach(ui)
     assert.equal(ui.app.state.report.opened, null)
     // The transaction of the report is not one that the user has to end.

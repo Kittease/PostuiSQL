@@ -38,7 +38,7 @@ async function previewOf(text: string) {
   // The password of each role of the development server is its name.
   const target = targetWith()
   app.state.session.connection = await real.connections.connect(target, target.user)
-  await openTable(app, { schema: "public", name: "orders" })
+  openTable(app, { schema: "public", name: "orders" })
   terminal.press(":")
   terminal.type(`import ${file}`)
   terminal.press("enter")

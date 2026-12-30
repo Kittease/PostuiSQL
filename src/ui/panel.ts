@@ -120,6 +120,8 @@ export interface PanelMouse {
 
 /** Tabs written in the top border of a panel. */
 export interface TabStrip {
+  /** Written before the tabs, when their titles do not say what the panel is. */
+  readonly label?: string
   readonly titles: readonly string[]
   /** The index of the tab shown. */
   readonly active: number

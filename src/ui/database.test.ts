@@ -558,7 +558,7 @@ test("a report that is open runs again on the new database", async () => {
 
 test("the count of the rows that nobody asked for makes way for the list", async () => {
   const ui = await openConnected({ columns: 160, rows: 50 })
-  ui.app.run(() => openTable(ui.app, { schema: "audit", name: "events" }))
+  ui.update(() => openTable(ui.app, { schema: "audit", name: "events" }))
   await ui.settle()
   assert.match(ui.screen(), /row 1 of ~48000000/)
   const { current } = ui.services.connections

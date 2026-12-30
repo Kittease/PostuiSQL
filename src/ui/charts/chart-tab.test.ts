@@ -63,7 +63,7 @@ async function connect(options: Options = {}): Promise<UiTest> {
 }
 
 async function open(ui: UiTest, snippet: Snippet): Promise<void> {
-  ui.app.run(() => openSnippet(ui.app, snippet))
+  ui.update(() => openSnippet(ui.app, snippet))
   await ui.settle()
 }
 
@@ -380,16 +380,46 @@ describe("opening a snippet", () => {
     assert.deepEqual(drawn(ui)?.categories, ["Jan", "Feb"])
   })
 
-  test("asks before it replaces what was typed", async () => {
+  test("leaves what was typed in its own buffer", async () => {
     const ui = await connect()
     ui.update((state) => state.editor.vim.replaceText("select 1"))
     await open(ui, monthly)
-    assert.match(ui.screen(), /Replace the statement in the SQL panel\?/)
-    await press(ui, "n")
-    assert.equal(textOf(ui), "select 1")
-    await open(ui, monthly)
-    await press(ui, "y")
     assert.equal(textOf(ui), monthly.text)
+    ui.press("ctrl+o")
+    assert.equal(textOf(ui), "select 1")
+  })
+
+  test("draws the chart of the buffer that is shown, without running it again", async () => {
+    const ui = await connect()
+    await open(ui, monthly)
+    const before = drawn(ui)
+    assert.ok(before)
+    ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, "select 1"))
+    await ui.settle()
+    assert.equal(drawn(ui), undefined)
+    const { results } = ui.app.state.run
+    assert.equal(results.length, 0)
+    await press(ui, "ctrl+o")
+    assert.deepEqual(drawn(ui), before)
+    const { id } = ui.app.state.run.results[0] ?? { id: 0 }
+    // Opened again from a panel, it is as it was left.
+    ui.update((state) => showTab(state, "results"))
+    await open(ui, monthly)
+    assert.equal(ui.app.state.run.results[0]?.id, id)
+    assert.deepEqual(drawn(ui), before)
+    assert.equal(ui.app.state.buffers.list.length, 2)
+  })
+
+  test("does not run a text that was changed when it is opened again", async () => {
+    const ui = await connect()
+    ui.services.connections.current?.failNext(new Error("Too slow."))
+    await open(ui, monthly)
+    assert.equal(ui.app.state.run.results.length, 0)
+    ui.update((state) => state.editor.vim.replaceText("-- @chart bar x=a y=b\nselect 2"))
+    await open(ui, monthly)
+    assert.equal(ui.app.state.run.results.length, 0)
+    assert.equal(ui.app.state.focus, "sql")
+    assert.equal(textOf(ui), "-- @chart bar x=a y=b\nselect 2")
   })
 
   test("leaves out the mark that some editors write first, and keeps it in the file", async () => {

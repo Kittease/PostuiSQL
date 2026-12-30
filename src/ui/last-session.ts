@@ -159,8 +159,9 @@ async function reopen(app: App, table: RelationRef): Promise<void> {
     const { schema, name } = table
     const exists = relations.some((one) => one.schema === schema && one.name === name)
     if (exists && !connection.closed && isUntouched(state)) {
-      openObject(state, { kind: "table", relation: table })
-      runOpened(app)
+      if (openObject(state, { kind: "table", relation: table })) {
+        runOpened(app)
+      }
     }
   } catch (error) {
     // Leaving the connection meanwhile is not a failure.

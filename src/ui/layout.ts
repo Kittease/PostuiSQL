@@ -169,12 +169,13 @@ interface PlacedTab {
 }
 
 /** Places the tabs that fit in the border of a panel of that many columns. */
-function placeTabs({ titles, active }: TabStrip, columns: number): PlacedTab[] {
+function placeTabs({ label: name = "", titles, active }: TabStrip, columns: number): PlacedTab[] {
   const labels = titles.map((title) => ` ${title} `)
-  const room = columns - titleColumn - borderEnd
+  const first = name === "" ? titleColumn : titleColumn + widthOf(name) + 1
+  const room = columns - first - borderEnd
   const { start, end } = visibleTabs(labels.map(widthOf), active, room)
   const placed: PlacedTab[] = []
-  let x = titleColumn
+  let x = first
   const place = (index: number, label: string) => {
     placed.push({ index, label, x })
     x += widthOf(label)
@@ -195,6 +196,13 @@ function placeTabs({ titles, active }: TabStrip, columns: number): PlacedTab[] {
 
 function drawTabs(area: Area, tabs: TabStrip, focused: boolean): void {
   const { theme, rect } = area
+  const { label: name = "" } = tabs
+  if (name !== "") {
+    put(area, titleColumn, 0, `${name} `, {
+      fg: focused ? theme.text : theme.muted,
+      bold: focused,
+    })
+  }
   for (const { index, label, x } of placeTabs(tabs, rect.columns)) {
     put(
       area,

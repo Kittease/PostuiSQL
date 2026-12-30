@@ -16,5 +16,5 @@ export async function openSample(app: App): Promise<void> {
   }
   const connection = await connections.connect(targetOf(profile), null)
   showConnection(app, activeProfile(profile), connection)
-  await openTable(app, sample)
+  openTable(app, sample)
 }

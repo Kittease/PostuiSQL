@@ -15,6 +15,7 @@ import {
 } from "../../sql/parameters.ts"
 import { type Statement, splitStatements, statementAt } from "../../sql/statements.ts"
 import { notify, showTab } from "../actions.ts"
+import { contentOf, parkedContent } from "../buffers/buffers.ts"
 import { busy } from "../busy.ts"
 import { explainError } from "../capability.ts"
 import type { FormValues } from "../components/dialog.ts"
@@ -102,13 +103,16 @@ export function explainStatement(app: App, analyze: boolean): void {
   }
   // The connection is then neither closed nor given another statement of the user.
   run.running = true
+  // Nor is the buffer closed. It gets the plan, even when another one is on the screen by then.
+  const id = state.buffers.active
+  run.buffer = id
   app.run(async () => {
     try {
       const { statement, from } = target
       const whole = state.editor.vim.buffer.text
       const values = await askParameters(app, connection, whole, [statement], from)
       if (values !== null) {
-        await explain(app, connection, target, values, analyze)
+        await explain(app, connection, target, values, analyze, id)
       }
     } finally {
       run.running = false
@@ -122,6 +126,7 @@ async function explain(
   { statement, from }: Target,
   values: FormValues,
   analyze: boolean,
+  id: number,
 ): Promise<void> {
   const { state } = app
   const { vim } = state.editor
@@ -165,34 +170,48 @@ async function explain(
     notify(state, "Cancelled.")
     return
   }
-  showPlan(state, text, analyze, read)
+  const rows = showPlan(state, id, text, analyze, read)
   if (analyze) {
-    const total = totalMs(state.explain.shown?.rows ?? [])
+    const total = totalMs(rows)
     const time = total === null ? "Measured." : `Measured in ${writeMs(total)}.`
     notify(state, statement.writes ? `${time} What it changed was undone.` : time, "success")
   }
 }
 
-/** Puts a plan in the Explain tab. The cursor stays on its node when the statement is the same. */
-export function showPlan(
+/**
+ * Puts a plan in the Explain tab of a buffer, and gives its rows. The cursor stays on its node when
+ * the statement is the same.
+ */
+function showPlan(
   state: AppState,
+  id: number,
   sql: string,
   analyzed: boolean,
   { text, plans }: ReadPlan,
-): void {
+): readonly (PlanRow | null)[] {
   const { items, rows } = rowsOf(plans)
-  if (state.explain.shown?.sql !== sql) {
-    state.explain.list = createList()
+  const content = parkedContent(state, id)
+  const explain = content === null ? state.explain : content.explain
+  if (explain.shown?.sql !== sql) {
+    explain.list = createList()
   }
-  state.explain.shown = { sql, analyzed, text, rows }
-  setItems(state.explain.list, items)
-  showTab(state, "explain")
+  explain.shown = { sql, analyzed, text, rows }
+  setItems(explain.list, items)
+  if (content === null) {
+    showTab(state, "explain")
+  } else {
+    content.tab = "explain"
+  }
+  return rows
 }
 
-/** Forgets the plan: it is about the database of a connection that is gone. */
-export function dropPlan({ explain }: AppState): void {
-  explain.shown = null
-  explain.list = createList()
+/** Forgets the plan of every buffer: they are about the database of a connection that is gone. */
+export function dropPlans(state: AppState): void {
+  for (const buffer of state.buffers.list) {
+    const { explain } = contentOf(state, buffer)
+    explain.shown = null
+    explain.list = createList()
+  }
 }
 
 /** The row of the plan under the cursor, or null. */

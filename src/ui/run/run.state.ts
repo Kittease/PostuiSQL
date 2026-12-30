@@ -29,17 +29,20 @@ export interface RunFailure {
   readonly hint: string | null
 }
 
-/** The statements that run from the SQL panel, and what the last ones gave. */
+/**
+ * The statements that run from the SQL panel, and what the last ones gave. `results` and `failure`
+ * are those of the active buffer.
+ */
 export interface RunState {
   /** Whether statements run, or wait for the user to confirm them. No other can start meanwhile. */
   running: boolean
+  /** The id of the buffer whose statements run, or ran last. It gets the results. */
+  buffer: number
   /**
    * What the statements of the last run gave, in their order, up to the one that failed. Only the
    * last one still has its rows. A run that fails at once leaves those of the run before.
    */
   results: readonly StatementResult[]
-  /** What was open when `results` came, to know whether the next ones are about the same buffer. */
-  buffer: string
   /** What stopped the last run, or null when it went to its end or was cancelled. */
   failure: RunFailure | null
   /** How the last run ended, as the status line said it, or null. */
@@ -48,5 +51,5 @@ export interface RunState {
 
 /** Before anything runs. */
 export function createRunState(): RunState {
-  return { running: false, results: [], buffer: "", failure: null, outcome: null }
+  return { running: false, buffer: 0, results: [], failure: null, outcome: null }
 }

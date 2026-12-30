@@ -1,0 +1,159 @@
+exports[`at 160x50 > the strip and the list of the buffers 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL  orders  customers  scratch [+] ────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   elect 1;                                                                                                               │
+│ ○ shop-staging            repo ││   1 select 2;                                                                                                              │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││ The rows will appear here.                                                                                                 │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││                                                                                                                            │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local › scratch  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter run · i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · q quit · gt gT buffers · ? help
+`;
+
+exports[`at 160x50 > the strip and the list of the buffers 2`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL  orders  customers  scratch [+] ────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   elect 1;                                                                                                               │
+│ ○ shop-staging            repo ││   1 select 2;                                                                                                              │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││ The rows will appear here.                                                                                                 │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││                                                                                                                            │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                 ╭─ Buffers ────────────────────────────────────────────╮                                                   │
+│                                ││                 │   public.orders · SELECT * FROM public.orders;       │                                                   │
+│                                ││                 │   public.customers · SELECT * FROM public.customers; │                                                   │
+│                                ││                 │ › scratch [+] · elect 1; select 2;                   │                                                   │
+╰────────────────────────────────╯│                 ╰──────────────────────────────────────────────────────╯                                                   │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local › scratch  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter open · / search · Esc cancel
+`;
+
+exports[`at 80x24 > the strip and the list of the buffers 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL  orders  customers  scratch [+] ────────────╮
+│ ● shop-local      repo ││ 1   elect 1;                                       │
+│ ○ shop-staging    repo ││   1 select 2;                                      │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Chart  Explain ───────────────────────╮
+│                        ││ The rows will appear here.                         │
+│                        ││                                                    │
+│                        ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  NORMAL  shop-local › scratch  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter run · i insert · v select · Ctrl+e $EDITOR · Tab next panel · ? help
+`;
+
+exports[`at 80x24 > the strip and the list of the buffers 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL  orders  customers  scratch [+] ────────────╮
+│ ● shop-local      repo ││ 1   elect 1;                                       │
+│ ○ shop-staging    repo ││   1 select 2;                                      │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│           ╭─ Buffers ────────────────────────────────────────────╮───────────╮
+│           │   public.orders · SELECT * FROM public.orders;       │           │
+│           │   public.customers · SELECT * FROM public.customers; │           │
+│           │ › scratch [+] · elect 1; select 2;                   │           │
+╰───────────╰──────────────────────────────────────────────────────╯           │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+  NORMAL  shop-local › scratch  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter open · / search · Esc cancel
+`;

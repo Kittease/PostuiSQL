@@ -28,7 +28,7 @@ writeFileSync(project.pgpass, `${hostname}:${port}:*:postuisql:postuisql\n`, { m
 async function openOrders(): Promise<TestInterface> {
   const ui = await project.open({ columns: 160, rows: 50 })
   await ui.press("enter")
-  ui.app.run(() => openTable(ui.app, { schema: "public", name: "orders" }))
+  ui.app.run(async () => openTable(ui.app, { schema: "public", name: "orders" }))
   await ui.settle()
   return ui
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
+import { openObject } from "./actions.ts"
 import { openSample } from "./demo.ts"
 import { Grid } from "./grid/grid.ts"
 import { plainColumns, SyntheticSource } from "./grid/testing.ts"
@@ -136,25 +137,25 @@ test("a row that is not loaded is explained", async () => {
   assert.equal(ui.app.state.grid?.row, 0)
 })
 
-test("a statement that was typed is not replaced without asking", async () => {
+test("a statement that was typed stays in its buffer, and so do the rows", async () => {
   const ui = await openOrders(80, 24)
+  editStatus(ui)
   ui.update(({ queue }) => {
     const relation = { schema: "audit", name: "events" }
     queue.delete({ kind: "stored", relation, key: [{ column: "id", value: "7" }] })
   })
   const { state } = ui.app
-  ui.press("g", "5", "d", "d", "g", "3", "enter")
-  await ui.settle()
-  assert.match(ui.screen(), /Replace the statement in the SQL panel\?/)
-  ui.press("enter")
-  await ui.settle()
-  assert.deepEqual(state.open, { kind: "table", relation: { schema: "public", name: "orders" } })
-  assert.notEqual(state.grid, null)
-  ui.press("enter")
-  await ui.settle()
-  ui.press("y")
-  await ui.settle()
+  const { grid } = state
+  ui.press("j", "j", "g", "5", "d", "d", "g", "3", "G", "enter")
   assert.deepEqual(state.open, { kind: "table", relation: { schema: "audit", name: "events" } })
+  assert.equal(state.grid, null)
+  // The first change is about a table that is still open: its rows are there.
+  ui.press("g", "3", "g", "g", "enter")
+  assert.deepEqual(state.open, { kind: "table", relation: { schema: "public", name: "orders" } })
+  assert.equal(state.editor.vim.buffer.text, "")
+  assert.equal(state.grid, grid)
+  assert.equal(grid?.row, 0)
+  assert.equal(state.focus, "results")
 })
 
 test("a result that is not read again gets the rows the server returned", () => {
@@ -188,4 +189,29 @@ test("a result that is not read again gets the rows the server returned", () => 
   assert.equal(after(["2", "gone", null]), null)
   assert.deepEqual(after(["3", "other", null]), ["3", "other", null])
   assert.deepEqual(after([null, "outer join", null]), [null, "outer join", null])
+})
+
+test("applied changes are read again in the buffers that are not on the screen too", async () => {
+  const { app } = openUiTest()
+  const { state } = app
+  const relation = { schema: "public", name: "products" }
+  const id = { column: "id", index: 0 }
+  const makeSource = () => new SyntheticSource(3, 3)
+  const behind = makeSource()
+  const shown = makeSource()
+  const makeGrid = (source: SyntheticSource) =>
+    new Grid({ source, columns: plainColumns(source), windowSize: 200, run: app.run })
+  openObject(state, { kind: "table", relation })
+  state.grid = makeGrid(behind)
+  state.sources = [{ relation, key: [id], columns: [id] }]
+  openObject(state, { kind: "query", title: "scratch" })
+  // The rows of this one come from no table.
+  state.grid = makeGrid(shown)
+  state.queue.delete({ kind: "stored", relation, key: [{ column: "id", value: "2" }] })
+  const [removal] = state.queue.changes
+  assert.ok(removal !== undefined)
+  showApplied(state, [{ changeId: removal.id, row: null }])
+  assert.equal(behind.update?.(["2", "gone", null]), null)
+  assert.deepEqual(behind.update?.(["3", "other", null]), ["3", "other", null])
+  assert.deepEqual(shown.update?.(["2", "mine", null]), ["2", "mine", null])
 })

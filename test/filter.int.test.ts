@@ -32,7 +32,7 @@ async function press(ui: TestInterface, ...keys: string[]): Promise<void> {
 }
 
 async function open(ui: TestInterface, name: string): Promise<void> {
-  ui.app.run(() => openTable(ui.app, { schema: "public", name }))
+  ui.app.run(async () => openTable(ui.app, { schema: "public", name }))
   await ui.settle()
 }
 

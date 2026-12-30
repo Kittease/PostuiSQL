@@ -179,6 +179,16 @@ describe("the formats", () => {
     assert.equal(ui.services.files.contents.get(resolve("one-row.csv")), "n\n1\n")
   })
 
+  test("suggests the name of the buffer it was asked in", async () => {
+    const { ui } = await open()
+    ui.press(":")
+    ui.terminal.type("export csv")
+    ui.press("enter")
+    ui.update((state) => openObject(state, { kind: "query", title: "other" }, "select 1"))
+    await ui.settle()
+    assert.match(ui.screen(), /│ .*orders\.csv +.*│/)
+  })
+
   test("another one is refused with the list", async () => {
     const { ui, run, message } = await open({ columns: 160, rows: 50 })
     await run("export xml out.xml")

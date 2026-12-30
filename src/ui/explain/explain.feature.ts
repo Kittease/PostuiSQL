@@ -1,8 +1,8 @@
 import type { Feature } from "../panel.ts"
 import { followConnection } from "../session.ts"
-import { dropPlan } from "./explain.ts"
+import { dropPlans } from "./explain.ts"
 
-/** The plan goes with the connection it was read on. */
+/** The plans go with the connection they were read on. */
 export const explainFeature: Feature = {
-  start: ({ state }) => followConnection(state, () => dropPlan(state)),
+  start: ({ state }) => followConnection(state, () => dropPlans(state)),
 }

@@ -1,38 +1,31 @@
-// Opening something from another panel: its statement goes into the SQL panel. That of a table runs
-// at once, to show its rows.
-import { type RelationRef, visible } from "../core/index.ts"
+// Opening a table from another panel: its buffer is shown, and its statement runs to show its rows.
+import type { RelationRef } from "../core/index.ts"
 import { focusPanel, notify, openObject } from "./actions.ts"
-import { confirm } from "./components/dialog.ts"
-import { wasTyped } from "./filter/filter.ts"
+import { isBufferOpen } from "./buffers/buffers.ts"
+import { wasTyped } from "./filter/typed.ts"
 import type { App } from "./panel.ts"
-import { closeResults, runOpened } from "./run/run.ts"
+import { runOpened } from "./run/run.ts"
 
-/** Asks before the statement that was typed in the SQL panel is replaced by `name`. */
-export async function mayReplaceStatement(app: App, name: string): Promise<boolean> {
-  return (
-    !wasTyped(app.state) ||
-    confirm(app, {
-      title: `Open ${visible(name)}`,
-      message: "Replace the statement in the SQL panel? What you typed there will be lost.",
-      yes: "Replace",
-      danger: true,
-    })
-  )
-}
-
-/** Opens a table in place of what is open, unless the user keeps the statement they typed. */
-export async function openTable(app: App, { schema, name }: RelationRef): Promise<void> {
+/**
+ * Shows the rows of a table, in its own buffer. They are only read when the buffer has none, and
+ * never with a statement that was typed there: it could write.
+ */
+export function openTable(app: App, { schema, name }: RelationRef): void {
   const { state } = app
-  if (!(await mayReplaceStatement(app, name))) {
-    return
-  }
-  if (state.run.running) {
+  if (state.run.running && !isBufferOpen(state, { kind: "table", relation: { schema, name } })) {
     const message = "A statement is still running. Cancel it first, or wait for it to end."
     notify(state, message, "warning")
     return
   }
-  closeResults(app)
   openObject(state, { kind: "table", relation: { schema, name } })
+  // A new buffer has no rows either.
+  if (state.grid === null && wasTyped(state.editor, state.filter)) {
+    focusPanel(state, "sql")
+    return
+  }
+  state.tab = "results"
   focusPanel(state, "results")
-  runOpened(app)
+  if (state.grid === null) {
+    runOpened(app)
+  }
 }

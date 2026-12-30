@@ -7,7 +7,7 @@ export interface WrittenStatement {
   readonly rows: string
 }
 
-/** The filters and the sort that the keys of the grid and `:where` write in the SQL panel. */
+/** The filters and the sort that the keys of the grid and `:where` write in the SQL panel. Each buffer has its own. */
 export interface FilterState {
   /** Those of the statement whose rows are on the screen, whoever wrote them. */
   chips: readonly Chip[]

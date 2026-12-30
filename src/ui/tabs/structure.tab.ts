@@ -80,7 +80,7 @@ function openItem(app: App, { id }: ListItem): void {
     return
   }
   const { schema, name } = target
-  app.run(() => openTable(app, { schema, name }))
+  openTable(app, { schema, name })
 }
 
 /** The mouse on the SQL of the table, which has no cursor. The list needs none. */

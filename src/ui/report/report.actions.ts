@@ -55,7 +55,7 @@ export function reportActions(app: App): readonly Action[] {
       "open the query of the block in the SQL panel",
       ["enter"],
       { label: "open the query", when: hasBlocks },
-      (opened) => app.run(() => openBlock(app, opened)),
+      (opened) => openBlock(state, opened),
     ),
     inReport(
       "refresh",

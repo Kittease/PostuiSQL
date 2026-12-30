@@ -65,7 +65,7 @@ describe("the statements to confirm", () => {
 describe("the report", () => {
   test("is empty before the first run", () => {
     assert.deepEqual(
-      reportOf({ running: false, results: [], buffer: "", failure: null, outcome: null }, "idle"),
+      reportOf({ running: false, buffer: 0, results: [], failure: null, outcome: null }, "idle"),
       [],
     )
   })
@@ -73,16 +73,16 @@ describe("the report", () => {
   test("quotes the statements only when there are several", () => {
     const one = {
       running: false,
+      buffer: 0,
       results: [result("INSERT 0 1")],
-      buffer: "",
       failure: null,
       outcome: null,
     }
     assert.deepEqual(texts(reportOf(one, "idle")), ["INSERT 0 1 · 12 ms"])
     const two = {
       running: false,
+      buffer: 0,
       results: [result("BEGIN"), result("SELECT")],
-      buffer: "",
       failure: null,
       outcome: null,
     }
@@ -94,7 +94,7 @@ describe("the report", () => {
   })
 
   test("a failure at once does not list what the run before did", () => {
-    const run = { running: false, results: [result("SELECT")], buffer: "", failure, outcome: null }
+    const run = { running: false, buffer: 0, results: [result("SELECT")], failure, outcome: null }
     assert.deepEqual(texts(reportOf(run, "failed")), [
       "It failed",
       "Hint: Try this",
@@ -112,8 +112,8 @@ describe("the report", () => {
     }
     const run = {
       running: false,
+      buffer: 0,
       results: [result("DO", 1, [notice])],
-      buffer: "",
       failure: null,
       outcome: null,
     }

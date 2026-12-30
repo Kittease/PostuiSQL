@@ -36,7 +36,7 @@ export async function run(): Promise<void> {
     await press("g g enter")
     ui.update((state) => focusPanel(state, "results"))
   }
-  ui.app.run(() => openTable(ui.app, { schema: "audit", name: "events" }))
+  ui.update(() => openTable(ui.app, { schema: "audit", name: "events" }))
   await ui.settle()
   console.log(ui.screen())
   ui.advance(countDelayMs)

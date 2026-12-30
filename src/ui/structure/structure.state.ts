@@ -20,7 +20,7 @@ export interface StructureState {
   rows: readonly (StructureRow | null)[]
   /** Which read of the catalog the rows come from, as `state.schema.reads` counts them, or -1. */
   version: number
-  /** Whether the user chose to see the SQL of tables. It stays from one table to the next. */
+  /** Whether the user chose to see the SQL of tables. A new buffer takes the choice of the one it is opened from. */
   showsDdl: boolean
   /** The SQL that creates the table, or null until it is read. */
   ddl: Ddl | null

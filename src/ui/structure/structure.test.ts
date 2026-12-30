@@ -290,7 +290,7 @@ describe("a query that is not a table", () => {
       params: [],
       chart: null,
     }
-    ui.app.run(() => openSnippet(ui.app, snippet))
+    ui.update(() => openSnippet(ui.app, snippet))
     await ui.settle()
     assert.doesNotMatch(ui.screen(), /Structure/)
     await press(ui, "enter")
@@ -310,7 +310,7 @@ describe("a query that is not a table", () => {
     const table = lines(ui)
     const run = async (sql: string) => {
       ui.update((state) => {
-        openObject(state, { kind: "table", relation: orders }, sql)
+        state.editor.vim.replaceText(sql)
         focusPanel(state, "sql")
       })
       await press(ui, "enter")
@@ -357,7 +357,7 @@ describe("reading", () => {
     const ui = openUiTest({ services })
     await ui.settle()
     await press(ui, "enter")
-    ui.app.run(() => openTable(ui.app, { schema: "audit", name: "events" }))
+    ui.update(() => openTable(ui.app, { schema: "audit", name: "events" }))
     await ui.settle()
     const { grid } = ui.app.state
     const { current: connection } = services.connections
@@ -505,3 +505,38 @@ for (const [columns, rows] of [
     assert.deepEqual(lines(ui), top)
   })
 }
+
+test("each buffer keeps its place in its structure, and what is read late goes to the right one", async () => {
+  const ui = await openStructure(orders)
+  ui.press("j", "j")
+  const place = current(ui)
+  const { state } = ui.app
+  const connection = ui.services.connections.current
+  connection?.pause()
+  ui.update(() => {
+    openTable(ui.app, { schema: "public", name: "customers" })
+    showTab(state, "structure")
+  })
+  // Its structure is asked for, then its buffer is left.
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  ui.terminal.settle()
+  ui.press("ctrl+o")
+  connection?.resume()
+  await ui.settle()
+  assert.equal(current(ui), place)
+  assert.equal(state.structure.relation?.name, "orders")
+  // The choice of the DDL is that of the buffers opened from this one.
+  await press(ui, "D")
+  ui.update(() => {
+    openTable(ui.app, { schema: "public", name: "products" })
+    showTab(state, "structure")
+  })
+  await ui.settle()
+  assert.match(lines(ui)[0] ?? "", /^CREATE TABLE public\.products/)
+  // The structure of this one came while it was behind.
+  ui.press("g", "5", "g", "T")
+  await ui.settle()
+  assert.equal(state.structure.relation?.name, "customers")
+  assert.equal(state.structure.status, "ready")
+  assert.equal(state.structure.showsDdl, false)
+})

@@ -102,6 +102,10 @@ export interface AppState extends FeatureStates {
   tab: TabId
   /** The profile the app is connected to, which has no scope when it comes from a URL. */
   profile: ActiveProfile | null
+  /**
+   * This field and `editor`, `tab`, `grid`, `sources`, `run.results` and `run.failure` are those of
+   * the active buffer. The other buffers are in `buffers`.
+   */
   open: OpenObject | null
   /** The text of the SQL panel. */
   editor: EditorState

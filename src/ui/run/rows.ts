@@ -12,6 +12,7 @@ import { analyzeEditability, type KeyField } from "../../db/editability.ts"
 import { createTypeRegistry, type TypeRegistry } from "../../pg/types/index.ts"
 import { relationsRead } from "../../sql/relations-read.ts"
 import { type Filters, readFilters, type Sort } from "../../sql/rewrite.ts"
+import { parkedContent, setRows } from "../buffers/buffers.ts"
 import { chipsOf } from "../filter/chips.ts"
 import { liveCellRenderer } from "../grid/cells.ts"
 import { type ColumnKeys, columnOf, type GridColumn } from "../grid/columns.ts"
@@ -22,8 +23,10 @@ import { queuedChanges, queuedNewRows } from "../queued-rows.ts"
 
 /** How the rows are read and drawn. */
 export interface RowsOptions {
+  /** The id of the buffer they are for, which can be behind another one. */
+  readonly buffer: number
   readonly windowSize: number
-  /** The grid that was there, when it was about the same buffer. */
+  /** The grid that this buffer had, or null. */
   readonly previous: Grid | null
   /**
    * What the cursor keeps of its place in that grid: all of it when it had the rows of the same
@@ -34,19 +37,20 @@ export interface RowsOptions {
   readonly statement: string
 }
 
-/** Puts the rows of a source in the Results tab. What was there must be closed. */
+/** Puts the rows of a source in the Results tab of a buffer. What was there must be closed. */
 export function showRows(
   app: App,
   connection: Connection,
   source: DataSource,
-  { windowSize, previous, keep, statement }: RowsOptions,
+  { buffer, windowSize, previous, keep, statement }: RowsOptions,
 ): void {
   const { state, services } = app
   const { fields, sql } = source
   const types = createTypeRegistry(connection.types)
   const filters: Filters = readFilters(statement) ?? { conditions: [], sorts: [] }
   const { sorts } = filters
-  state.filter.chips = chipsOf(statement, sorts)
+  const filter = parkedContent(state, buffer)?.filter ?? state.filter
+  filter.chips = chipsOf(statement, sorts)
   // Set once the catalog tells that rows can be added to the table they come from.
   let insertable: RowSource | null = null
   const grid = new Grid({
@@ -62,7 +66,10 @@ export function showRows(
     count: {
       // In a transaction, the server would end the count even once it is given up.
       mayCount: () =>
-        !state.run.running && state.busy.length === 0 && connection.transactionState === "idle",
+        state.buffers.active === buffer &&
+        !state.run.running &&
+        state.busy.length === 0 &&
+        connection.transactionState === "idle",
       after: (delayMs, callback) => services.clock.after(delayMs, callback),
     },
   })
@@ -71,13 +78,14 @@ export function showRows(
   } else if (previous !== null && keep === "column") {
     grid.takeColumnOf(previous)
   }
-  state.grid = grid
+  setRows(state, buffer, grid, [])
   if (fields.some(({ tableOid }) => tableOid !== 0)) {
     app.run(async () => {
       const catalog = await services.catalog.snapshot(connection)
       if (!grid.isClosed) {
         grid.describe(columnsOf(fields, types, catalog, sorts), rowKeyOf(fields, sql, catalog))
-        state.sources = sourcesOf(fields, sql, catalog)
+        // The user may have gone to another buffer meanwhile.
+        setRows(state, buffer, grid, sourcesOf(fields, sql, catalog))
         insertable = rowTargetOf(fields, sql, catalog).source
       }
     })

@@ -19,7 +19,6 @@ import {
 } from "../../sql/rewrite.ts"
 import { type Statement, splitStatements, statementAt } from "../../sql/statements.ts"
 import { notify } from "../actions.ts"
-import { isModified } from "../editor/editor.ts"
 import type { Grid } from "../grid/grid.ts"
 import type { App } from "../panel.ts"
 import { readyConnection, runFiltered } from "../run/run.ts"
@@ -120,25 +119,6 @@ export function rewrite(
   vim.settle()
   vim.replaceText(whole.slice(0, start) + next + whole.slice(end))
   runFiltered(app, start, ofRows)
-}
-
-/**
- * Whether the user typed in the SQL panel. The filters and the sort that were added to its
- * statements by the functions of this file do not count.
- */
-export function wasTyped({ editor, filter }: AppState): boolean {
-  if (!isModified(editor)) {
-    return false
-  }
-  const { text } = editor.vim.buffer
-  let before = ""
-  let from = 0
-  for (const statement of splitStatements(text)) {
-    before += text.slice(from, statement.start)
-    before += filter.originals.get(statement.text) ?? statement.text
-    from = statement.end
-  }
-  return before + text.slice(from) !== editor.saved.join("\n")
 }
 
 /** The column under the cursor, unless its name could mean another one: the user is told then. */

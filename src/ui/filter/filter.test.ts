@@ -48,7 +48,7 @@ async function connect(columns = 80, rows = 24): Promise<UiTest> {
 /** The rows of `public.orders`, with the focus on them. */
 async function openOrders(columns?: number, rows?: number): Promise<UiTest> {
   const ui = await connect(columns, rows)
-  ui.app.run(() => openTable(ui.app, { schema: "public", name: "orders" }))
+  ui.update(() => openTable(ui.app, { schema: "public", name: "orders" }))
   await ui.settle()
   return ui
 }
@@ -393,19 +393,57 @@ describe("the SQL panel", () => {
     assert.equal(sqlOf(ui), "select * from orders\nORDER BY total; -- mine\nselect 2;")
   })
 
-  test("is replaced without a question when only its filters changed", async () => {
+  test("keeps the filters of each buffer, and what X gives back there", async () => {
     const ui = await openOrders()
-    const customers = { schema: "public", name: "customers" }
     await press(ui, "s")
-    await command(ui, "where id > 1010")
-    ui.app.run(() => openTable(ui.app, customers))
+    const sorted = sqlOf(ui)
+    assert.deepEqual(chips(ui), ["id ▲"])
+    // The same statement, which the user wrote sorted here.
+    await run(ui, sorted)
+    ui.update((state) => state.editor.vim.replaceText("select * from customers"))
+    ui.update((state) => focusPanel(state, "sql"))
+    await press(ui, "enter")
+    assert.deepEqual(chips(ui), [])
+    ui.press("ctrl+o")
+    assert.deepEqual([sqlOf(ui), chips(ui)], [sorted, ["id ▲"]])
+    ui.update((state) => focusPanel(state, "results"))
+    await press(ui, "X")
+    assert.deepEqual([sqlOf(ui), chips(ui)], [orders, []])
+  })
+
+  test("gets the filters of a run that ends behind another buffer", async () => {
+    const ui = await openOrders()
+    goTo(ui, total)
+    const connection = ui.services.connections.current
+    connection?.pause()
+    ui.press("s")
+    await wait(ui)
+    ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, "select 1"))
+    connection?.resume()
     await ui.settle()
-    assert.equal(sqlOf(ui), "SELECT * FROM public.customers;")
+    assert.deepEqual(chips(ui), [])
+    const column = () => ui.app.state.grid?.column ?? null
+    assert.equal(column(), null)
+    ui.press("ctrl+o")
+    assert.deepEqual(chips(ui), ["total ▲"])
+    // The cursor stays on its column, as it does without another buffer.
+    assert.equal(column(), total)
+  })
+
+  test("goes with the connection when only the filters of its table changed", async () => {
+    const ui = await openOrders()
     await press(ui, "s")
+    ui.update(() => openTable(ui.app, { schema: "public", name: "customers" }))
+    await ui.settle()
     ui.update((state) => state.editor.vim.replaceText(`-- mine\n${sqlOf(ui)}`))
-    ui.app.run(() => openTable(ui.app, customers))
+    ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, "select 1"))
+    ui.press("g", "1", "x")
     await ui.settle()
-    assert.match(ui.screen(), /Replace the statement in the SQL panel\?/)
+    // The one that was typed in stays, as a scratch query.
+    assert.equal(ui.app.state.buffers.list.length, 2)
+    ui.press("ctrl+o")
+    assert.match(sqlOf(ui), /^-- mine/)
+    assert.equal(ui.app.state.open, null)
   })
 
   test("must still have the statement of the rows", async () => {

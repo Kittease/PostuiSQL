@@ -146,14 +146,13 @@ describe("a query", () => {
   test("on the open table keeps the structure of the table", async (t) => {
     const ui = await openStructure(orders)
     t.after(ui.finish)
-    openObject(
-      ui.app.state,
-      { kind: "table", relation: orders },
+    ui.app.state.editor.vim.replaceText(
       "select id, total * 2 as twice from orders where total > 5 order by id limit 3",
     )
     focusPanel(ui.app.state, "sql")
     await ui.press("enter")
     assert.equal(ui.app.state.run.failure, null)
+    assert.equal(ui.app.state.run.results[0]?.fields.length, 2)
     await showStructure(ui)
     assert.deepEqual(cells(ui), ordersParts)
   })

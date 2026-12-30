@@ -58,7 +58,8 @@ function aboveGrid(state: AppState, columns: number, rows: number): AboveGrid {
 /** Writes what the last run did, when there are no rows to show. */
 function drawReport(area: PanelArea): void {
   const { rect, state } = area
-  if (state.run.running && state.busy.length > 0) {
+  const isRunning = state.run.running && state.run.buffer === state.buffers.active
+  if (isRunning && state.busy.length > 0) {
     putMessage(area, "The statement is running. Its result will appear here.")
     return
   }

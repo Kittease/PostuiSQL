@@ -31,7 +31,7 @@ export async function run(): Promise<void> {
     await press("enter")
   }
   await press("enter")
-  ui.app.run(() => openTable(ui.app, { schema: "public", name: "orders" }))
+  ui.update(() => openTable(ui.app, { schema: "public", name: "orders" }))
   await ui.settle()
   await press("l l f")
   await press("l s")

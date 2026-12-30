@@ -1,8 +1,7 @@
 // The changes of the shell's own state. They take the state and do nothing else, so that keys,
 // commands and tests share them.
 import { quoteIdentifier, type Settings, type ThemeName, withThemeName } from "../core/index.ts"
-import { createEditor } from "./editor/editor.ts"
-import { closeReport } from "./report/report.state.ts"
+import { openBuffer } from "./buffers/buffers.ts"
 import {
   type AppState,
   mainPanels,
@@ -103,18 +102,15 @@ function statementOf(open: OpenObject): string {
 }
 
 /**
- * Changes what the SQL and Results panels are about, starting with its rows. The SQL panel gets
- * `sql`: for a table, the statement that reads all of it unless given. A report that hides these
- * panels is closed.
+ * Shows something in the SQL and Results panels, in a buffer of its own. A table or a snippet that
+ * is already open is shown as it was left: `sql` is then ignored. A new buffer holds `sql`: for a
+ * table, the statement that reads all of it unless given. A report that hides these panels is
+ * closed.
+ *
+ * Returns whether the buffer is new, which means that nothing ran in it yet.
  */
-export function openObject(state: AppState, open: OpenObject, sql = statementOf(open)): void {
-  if (state.focus === "sql") {
-    state.mode = "normal"
-  }
-  closeReport(state)
-  state.open = open
-  state.editor = createEditor(sql, state.editor.options)
-  state.tab = "results"
+export function openObject(state: AppState, open: OpenObject, sql = statementOf(open)): boolean {
+  return openBuffer(state, open, sql)
 }
 
 /** Puts other settings in force until the app closes: no file changes. */

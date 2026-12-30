@@ -30,7 +30,7 @@ async function openSample(size?: { columns: number; rows: number }): Promise<Tes
   assert.deepEqual(problems, [])
   const sample = value.find(({ name }) => name === "revenue-by-month")
   assert.ok(sample)
-  ui.app.run(() => openSnippet(ui.app, sample))
+  ui.app.run(async () => openSnippet(ui.app, sample))
   await ui.settle()
   await ui.settle()
   return ui

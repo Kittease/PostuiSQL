@@ -20,9 +20,8 @@ import { focusPanel, notify, openObject } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { chartData } from "../charts/index.ts"
 import { type FormField, form, inform, select } from "../components/dialog.ts"
-import { mayReplaceStatement } from "../open-table.ts"
 import type { App } from "../panel.ts"
-import { closeResults } from "../run/run.ts"
+import type { AppState } from "../state.ts"
 import { readBlock } from "./query.ts"
 import { type BlockState, closeReport, OpenedReport } from "./report.state.ts"
 
@@ -424,9 +423,8 @@ export function followReport(app: App): void {
   }
 }
 
-/** Opens the query of the block under the cursor in the SQL panel, which closes the report. */
-export async function openBlock(app: App, opened: OpenedReport): Promise<void> {
-  const { state } = app
+/** Opens the query of the block under the cursor in a new buffer, which closes the report. */
+export function openBlock(state: AppState, opened: OpenedReport): void {
   const block = opened.blocks.at(opened.focused)
   if (block === undefined) {
     return
@@ -436,9 +434,6 @@ export async function openBlock(app: App, opened: OpenedReport): Promise<void> {
     notify(state, "This block has no query to open: its snippet cannot be used.", "warning")
     return
   }
-  if (await mayReplaceStatement(app, title)) {
-    closeResults(app)
-    openObject(state, { kind: "query", title }, sql)
-    focusPanel(state, "sql")
-  }
+  openObject(state, { kind: "query", title }, sql)
+  focusPanel(state, "sql")
 }

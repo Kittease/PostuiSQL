@@ -256,19 +256,15 @@ describe("opening", () => {
     assert.equal(ui.app.state.run.results[0]?.sql, 'SELECT * FROM "Odd.Schema"."two\n""lines"""')
   })
 
-  test("asks before it replaces a statement that was typed", async () => {
+  test("keeps a statement that was typed in a buffer of its own", async () => {
     const ui = await openSchema()
     ui.press("g", "5", "i")
     ui.terminal.type("SELECT 1")
     ui.press("escape", "g", "2", "j")
     await press(ui, "enter")
-    assert.match(ui.screen(), /Replace the statement in the SQL panel\?/)
-    await press(ui, "escape")
-    assert.equal(textOf(ui), "SELECT 1")
-    assert.equal(ui.app.state.open, null)
-    await press(ui, "enter")
-    await press(ui, "y")
     assert.equal(textOf(ui), "SELECT * FROM public.customers;")
+    ui.press("ctrl+o")
+    assert.equal(textOf(ui), "SELECT 1")
   })
 
   test("the table whose rows are on the screen goes to them", async () => {
@@ -282,6 +278,10 @@ describe("opening", () => {
     await press(ui, "g", "2", "j", "enter")
     assert.equal(textOf(ui), "SELECT * FROM public.products;")
     assert.equal(state.run.results[0]?.sql, "SELECT * FROM public.products")
+    await press(ui, "g", "2", "k", "enter")
+    assert.equal(textOf(ui), "SELECT * FROM public.orders;")
+    assert.equal(state.focus, "results")
+    assert.equal(state.run.results[0]?.sql, "SELECT * FROM public.orders")
   })
 })
 

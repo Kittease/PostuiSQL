@@ -239,7 +239,7 @@ describe("what is recorded", () => {
   test("a table that is opened and a statement run again, but not the rows read after", async () => {
     const services = createFakeServices()
     const ui = await open({ services })
-    await openTable(ui.app, { schema: "public", name: "orders" })
+    openTable(ui.app, { schema: "public", name: "orders" })
     await ui.settle()
     const sql = "SELECT * FROM public.orders"
     assert.deepEqual(statements(saved(services)), [sql])
@@ -553,7 +553,7 @@ describe("Enter", () => {
     assert.deepEqual(sent(ui), ["select id\nfrom orders"])
   })
 
-  test("asks before it replaces what was typed", async () => {
+  test("leaves what was typed in its own buffer", async () => {
     const ui = await open({ services: withHistory(["select 1"]) })
     ui.update((state) => focusPanel(state, "sql"))
     ui.press("i")
@@ -561,13 +561,9 @@ describe("Enter", () => {
     ui.press("escape")
     await command(ui, "history")
     await press(ui, "enter")
-    assert.match(ui.screen(), /Replace the statement in the SQL panel\?/)
-    await press(ui, "enter")
-    assert.equal(text(ui), "mine")
-    await command(ui, "history")
-    await press(ui, "enter")
-    await press(ui, "y")
     assert.equal(text(ui), "select 1")
+    ui.press("ctrl+o")
+    assert.equal(text(ui), "mine")
   })
 })
 

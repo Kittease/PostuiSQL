@@ -4,9 +4,7 @@ import { visible } from "../../core/index.ts"
 import { focusPanel, notify, openObject } from "../actions.ts"
 import { createList, currentItem, goToItem, setItems } from "../components/list.ts"
 import { openSearch } from "../list.actions.ts"
-import { mayReplaceStatement } from "../open-table.ts"
 import type { App } from "../panel.ts"
-import { closeResults } from "../run/run.ts"
 import type { AppState } from "../state.ts"
 import { type HistoryEntry, historyLimits, newestEntries, readEntries } from "./entries.ts"
 import type { HistoryPicker, HistoryRow } from "./history.state.ts"
@@ -112,7 +110,7 @@ export function pickedRow({ list, rows }: HistoryPicker): HistoryRow | null {
   return id === undefined ? null : (rows.at(Number(id)) ?? null)
 }
 
-/** Closes the history, and puts the statement under the cursor in the SQL panel. */
+/** Closes the history, and opens the statement under the cursor in a buffer of its own. */
 export function loadPicked(app: App): void {
   const { state } = app
   const { picker } = state.history
@@ -121,16 +119,6 @@ export function loadPicked(app: App): void {
     return
   }
   closeHistory(state)
-  app.run(() => openScratch(app, row.entry.sql))
-}
-
-/** Opens a text in place of what is open, unless the user keeps the statement they typed. */
-async function openScratch(app: App, sql: string): Promise<void> {
-  const { state } = app
-  if (!(await mayReplaceStatement(app, "a past statement"))) {
-    return
-  }
-  closeResults(app)
-  openObject(state, { kind: "query", title: "scratch" }, sql)
+  openObject(state, { kind: "query", title: "scratch" }, row.entry.sql)
   focusPanel(state, "sql")
 }
