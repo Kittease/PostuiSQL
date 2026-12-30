@@ -105,13 +105,10 @@ test("a statement typed on a read-only profile cannot write, even as a role that
 
   await ui.press("g", "5", "i")
   ui.terminal.type("DELETE FROM orders")
-  await ui.press("escape")
-  // What the key that runs a statement will do (TSQL-52).
-  const run = async (sql: string) => {
-    ui.app.run(async () => {
-      await ui.app.state.session.connection?.query(sql)
-    })
-    await ui.press()
+  // The first one can only close the suggestions.
+  await ui.press("escape", "escape")
+  const run = async () => {
+    await ui.press("enter")
     const message = ui.app.state.notifications.at(0)?.message ?? ""
     await ui.press("escape")
     return message
@@ -119,10 +116,13 @@ test("a statement typed on a read-only profile cannot write, even as a role that
   const { text } = ui.app.state.editor.vim.buffer
   assert.equal(text, "DELETE FROM orders")
   assert.equal(
-    await run(text),
+    await run(),
     "This profile is read-only: cannot execute DELETE in a read-only transaction.",
   )
-  assert.match(await run("SET transaction_read_only = off"), /is refused here.*can only read/)
+  await ui.press("c", "c")
+  ui.terminal.type("SET transaction_read_only = off")
+  await ui.press("escape", "escape")
+  assert.match(await run(), /is refused here.*can only read/)
   assert.equal(db.psql("SELECT count(*) FROM orders"), orders)
 })
 

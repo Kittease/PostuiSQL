@@ -158,7 +158,7 @@ editor.delete = "X"
 
   ui.press("g", "5", "i")
   assert.equal(ui.app.state.mode, "normal")
-  assert.match(hints(ui), /^K insert · /)
+  assert.match(hints(ui), / K insert · /)
   ui.press("K", "a", "b", "escape")
   assert.equal(ui.app.state.mode, "insert")
   assert.match(hints(ui), /Ctrl\+g normal mode/)

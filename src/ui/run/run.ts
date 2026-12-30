@@ -1,0 +1,314 @@
+// Runs the statements of the SQL panel on the open connection, and keeps what they gave for the
+// Results panel. Each one commits by itself, unless the user opened a transaction.
+import {
+  type Connection,
+  type DataSource,
+  isCancelled,
+  PgError,
+  visible,
+} from "../../core/index.ts"
+import { bindNamedParameters } from "../../sql/parameters.ts"
+import { type Statement, splitStatements, statementAt } from "../../sql/statements.ts"
+import { notify } from "../actions.ts"
+import { busy } from "../busy.ts"
+import { explainError } from "../capability.ts"
+import { confirm } from "../components/dialog.ts"
+import type { App } from "../panel.ts"
+import type { AppState, Notification } from "../state.ts"
+import { describeRisks, summaryOf } from "./report.ts"
+import type { RunFailure, StatementResult } from "./run.state.ts"
+
+/** Runs the statements that are selected, or else the one under the cursor. */
+export function runAtCursor(app: App): void {
+  const { vim } = app.state.editor
+  const { buffer } = vim
+  const { selection } = buffer
+  if (selection === undefined) {
+    const statement = statementAt(buffer.text, buffer.offsetAt(buffer.cursor))
+    startRun(app, statement === undefined ? [] : [statement], 0)
+    return
+  }
+  const statements = splitStatements(buffer.textIn(selection))
+  const from = buffer.offsetAt(selection.start)
+  leaveSelection(app.state)
+  startRun(app, statements, from)
+}
+
+/** Runs every statement of the SQL panel, in order. */
+export function runBuffer(app: App): void {
+  leaveSelection(app.state)
+  startRun(app, splitStatements(app.state.editor.vim.buffer.text), 0)
+}
+
+function leaveSelection(state: AppState): void {
+  const { vim } = state.editor
+  vim.leaveVisual()
+  if (state.focus === "sql") {
+    state.mode = vim.mode
+  }
+}
+
+/** Forgets the rows on the screen and what the last run gave, and stops reading them. */
+export function closeResults(app: App): void {
+  const { state } = app
+  if (state.grid !== null && state.focus === "results" && state.dialogs.length === 0) {
+    // A search being typed in these rows would keep the keys.
+    state.searching = null
+  }
+  state.grid?.close()
+  state.grid = null
+  state.sources = []
+  const source = state.run.results.at(-1)?.source ?? null
+  state.run.results = []
+  state.run.failure = null
+  if (source !== null) {
+    app.run(() => source.close())
+  }
+}
+
+/**
+ * Starts statements, or tells why it cannot.
+ *
+ * @param from where the text they were split from starts in the SQL panel.
+ */
+function startRun(app: App, statements: readonly Statement[], from: number): void {
+  const { state } = app
+  const { run, session } = state
+  const { connection } = session
+  if (run.running) {
+    notify(
+      state,
+      "A statement is still running. Cancel it first, or wait for it to end.",
+      "warning",
+    )
+    return
+  }
+  if (statements.length === 0) {
+    notify(state, "There is no statement to run.", "warning")
+    return
+  }
+  if (connection === null) {
+    notify(state, "Not connected. Press Enter on a profile, then run it again.", "warning")
+    return
+  }
+  const parameter = firstParameter(statements)
+  if (parameter !== null) {
+    notify(
+      state,
+      `PostuiSQL cannot ask for the value of ${parameter} yet. Write the value in its place.`,
+      "warning",
+    )
+    return
+  }
+  run.running = true
+  app.run(async () => {
+    try {
+      if (await mayRun(app, connection, statements)) {
+        await runAll(app, connection, statements, from)
+      }
+    } finally {
+      run.running = false
+    }
+  })
+}
+
+/** The first parameter that has no value, as it is written, or null. */
+function firstParameter(statements: readonly Statement[]): string | null {
+  for (const { text } of statements) {
+    const { names, positional } = bindNamedParameters(text)
+    const name = names.at(0)
+    if (name !== undefined) {
+      return `:${name}`
+    }
+    if (positional > 0) {
+      return `$${positional}`
+    }
+  }
+  return null
+}
+
+/** Asks before running what can lose data. Nothing is asked when the server refuses writes. */
+async function mayRun(
+  app: App,
+  connection: Connection,
+  statements: readonly Statement[],
+): Promise<boolean> {
+  const risky = statements.filter(({ risks }) => risks.length > 0)
+  if (risky.length === 0 || connection.target.readOnly) {
+    return true
+  }
+  const name = app.state.profile?.name ?? connection.target.database
+  return confirm(app, {
+    title: `Run on ${name}?`,
+    message: describeRisks(risky),
+    yes: "Run",
+    danger: true,
+  })
+}
+
+/** Runs statements one after the other, up to the first that fails or is cancelled. */
+async function runAll(
+  app: App,
+  connection: Connection,
+  statements: readonly Statement[],
+  from: number,
+): Promise<void> {
+  const { state, services } = app
+  const text = state.editor.vim.buffer.text
+  // A copy: it can be the same list, with more in it.
+  const warnings = [...connection.warnings]
+  forgetOutcome(state)
+  const { windowSize } = state.settings.grid
+  const count = statements.length
+  const results: StatementResult[] = []
+  let failure: RunFailure | null = null
+  let cancelledAt = 0
+  for (const [index, statement] of statements.entries()) {
+    const number = index + 1
+    const label = count === 1 ? "Running the statement" : `Running statement ${number} of ${count}`
+    const asked = new Cancellation()
+    try {
+      const source = await busy(app, { label }, (signal) => {
+        asked.signal = signal
+        return services.data.open(connection, statement.text, [], { signal, windowSize })
+      })
+      const previous = results.pop()
+      if (previous !== undefined) {
+        results.push(await withoutRows(previous))
+      }
+      results.push(await resultOf(statement.text, source))
+    } catch (error) {
+      if (!asked.wasMade || !isCancelled(error)) {
+        failure = failureOf(state, error, statement.text, number, count)
+        if (error instanceof PgError && error.position !== null) {
+          const offset = from + statement.start + offsetOf(statement.text, error.position)
+          goToError(state, text, offset)
+        }
+        break
+      }
+    }
+    // Also when the statement ended just before: the user does not want the next ones.
+    if (asked.wasMade && (results.length < number || number < count)) {
+      cancelledAt = number
+      break
+    }
+  }
+  if (results.length > 0) {
+    closeResults(app)
+    state.run.results = results
+  }
+  state.run.failure = failure
+  for (const warning of connection.warnings) {
+    if (!warnings.includes(warning)) {
+      notify(state, warning, "warning")
+    }
+  }
+  if (failure !== null) {
+    sayOutcome(state, failure.message, "error")
+  } else if (cancelledAt > 0) {
+    sayOutcome(state, cancelMessage(connection, cancelledAt, count, results.length), "info")
+  } else {
+    sayOutcome(state, summaryOf(results), "success")
+  }
+}
+
+/** Whether the user asked to cancel a statement. */
+class Cancellation {
+  signal: AbortSignal | null = null
+
+  get wasMade(): boolean {
+    return this.signal?.aborted ?? false
+  }
+}
+
+/** Says how a run ended. The next run removes the message: it would hide what comes next. */
+function sayOutcome(state: AppState, message: string, level: Notification["level"]): void {
+  state.run.outcome = message
+  notify(state, message, level)
+}
+
+/** Forgets how the last run ended, in the status line too. */
+function forgetOutcome(state: AppState): void {
+  const { outcome } = state.run
+  if (outcome !== null) {
+    state.notifications = state.notifications.filter(({ message }) => message !== outcome)
+    state.run.outcome = null
+  }
+  state.run.failure = null
+}
+
+async function resultOf(sql: string, source: DataSource): Promise<StatementResult> {
+  const { fields, command, lastDurationMs, notices } = source
+  const hasRows = fields.length > 0
+  if (!hasRows) {
+    await source.close()
+  }
+  return {
+    sql,
+    fields,
+    source: hasRows ? source : null,
+    command: command ?? "SELECT",
+    durationMs: lastDurationMs,
+    notices,
+  }
+}
+
+async function withoutRows(result: StatementResult): Promise<StatementResult> {
+  const { sql, fields, source, command, durationMs, notices } = result
+  await source?.close()
+  return { sql, fields, source: null, command, durationMs, notices }
+}
+
+function failureOf(
+  state: AppState,
+  error: unknown,
+  sql: string,
+  number: number,
+  count: number,
+): RunFailure {
+  const place = count === 1 ? "" : `Statement ${number} of ${count}: `
+  const known = error instanceof PgError ? error : null
+  const detail = known?.detail ?? null
+  const hint = known?.hint ?? null
+  return {
+    sql,
+    number,
+    message: `${place}${oneLine(explainError(state, error))}`,
+    detail: detail === null ? null : oneLine(detail),
+    hint: hint === null ? null : oneLine(hint),
+  }
+}
+
+/** A text of the server on one line, without what would disturb the terminal. */
+function oneLine(text: string): string {
+  return visible(text.replace(/\s*\n\s*/g, " ").trim())
+}
+
+function cancelMessage(
+  { transactionState }: Connection,
+  number: number,
+  count: number,
+  done: number,
+): string {
+  if (done === number) {
+    return `Cancelled after statement ${number} of ${count}.`
+  }
+  const what = count === 1 ? "Cancelled." : `Cancelled at statement ${number} of ${count}.`
+  // A query is then only given up, as `DataSource` says.
+  return transactionState === "in-transaction"
+    ? `${what} The server still ends it, to keep the transaction open.`
+    : what
+}
+
+/** The offset in `text` of a position of the server, which counts characters from 1. */
+function offsetOf(text: string, position: number): number {
+  return [...text].slice(0, position - 1).join("").length
+}
+
+/** Moves the cursor to an error, unless the user went on with the text since `text` was run. */
+function goToError(state: AppState, text: string, offset: number): void {
+  const { vim } = state.editor
+  if (vim.mode === "normal" && vim.buffer.text === text) {
+    vim.moveTo(vim.buffer.positionAt(offset))
+  }
+}

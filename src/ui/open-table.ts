@@ -4,6 +4,7 @@ import { focusPanel, notify, openObject } from "./actions.ts"
 import { confirm } from "./components/dialog.ts"
 import { isModified } from "./editor/editor.ts"
 import type { App } from "./panel.ts"
+import { closeResults } from "./run/run.ts"
 
 /** Opens a table in place of what is open, unless the user keeps the statement they typed. */
 export async function openTable(app: App, { schema, name }: RelationRef): Promise<void> {
@@ -19,9 +20,7 @@ export async function openTable(app: App, { schema, name }: RelationRef): Promis
       return
     }
   }
-  state.grid?.close()
-  state.grid = null
-  state.sources = []
+  closeResults(app)
   openObject(state, { kind: "table", relation: { schema, name } })
   focusPanel(state, "sql")
   notify(state, `Run the statement to see the rows of ${visible(`${schema}.${name}`)}.`)

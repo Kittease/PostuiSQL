@@ -369,7 +369,7 @@ describe("keys", () => {
       const last = () => ui.terminal.screen().at(-1)?.trim() ?? ""
       assert.deepEqual(place(), [0, 0])
       ui.press("j")
-      assert.match(last(), /^i insert/)
+      assert.match(last(), /^Enter run · i insert/)
       assert.deepEqual(place(), [0, 1])
       ui.press("g", "1", "/", "s", "t")
       assert.equal(modeOf(state, panels), "command")

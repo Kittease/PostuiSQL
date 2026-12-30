@@ -22,6 +22,7 @@ import { countChanges } from "./change.actions.ts"
 import { confirm, prompt } from "./components/dialog.ts"
 import { rememberProfile, rememberTable } from "./last-session.ts"
 import type { App } from "./panel.ts"
+import { closeResults } from "./run/run.ts"
 import type { AppState } from "./state.ts"
 
 /** Whether the app is connected to that profile. */
@@ -211,13 +212,7 @@ export async function endSession({ session }: AppState): Promise<void> {
 function leaveConnection(app: App): void {
   const { state } = app
   const { connection } = state.session
-  if (state.grid !== null && state.focus === "results" && state.dialogs.length === 0) {
-    // A search being typed in these rows would keep the keys.
-    state.searching = null
-  }
-  state.grid?.close()
-  state.grid = null
-  state.sources = []
+  closeResults(app)
   // Its history too: undo must not bring back a change for another database.
   state.queue.reset()
   if (state.open?.kind === "table") {
