@@ -3,6 +3,8 @@ import { describe, test } from "node:test"
 import type { ChartSpec, SnippetParam } from "../core/index.ts"
 import {
   chartTypes,
+  formatColumn,
+  parseColumns,
   parseSnippetHeader,
   patchSnippetHeader,
   type SnippetMetadata,
@@ -355,5 +357,19 @@ test("any file is kept by an unchanged header, and any header is read back", () 
       value.split(/\r\n|\n|\r/).filter((line) => !/^\s*--\s*@(title|desc|param|chart)/.test(line))
     assert.deepEqual(others(patched).join("\n").trim(), others(source).join("\n").trim())
     assert.ok(patched.endsWith(source.slice(source.search(/SELECT|'open|é😀|$(?![\s\S])/))))
+  }
+})
+
+test("a list of columns is read and written as on a chart line", () => {
+  for (const [text, names] of [
+    ["", []],
+    [" revenue ", ["revenue"]],
+    ['revenue ,"Total, net", "a ""b"""', ["revenue", "Total, net", 'a "b"']],
+  ] as const) {
+    assert.deepEqual(parseColumns(text), names)
+    assert.deepEqual(parseColumns(names.map((name) => formatColumn(name)).join(", ")), names)
+  }
+  for (const text of ["a b", "a,", ",a", 'a "b"', "a=b", '"a']) {
+    assert.equal(parseColumns(text), null, text)
   }
 })

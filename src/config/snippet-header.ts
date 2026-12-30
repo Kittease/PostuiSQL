@@ -341,6 +341,39 @@ function unclear(rest: string): string {
   return `The @chart line is not clear at ${rest}. Write settings as name=column, ${chartExample}`
 }
 
+/**
+ * Reads the names at the start of a text, with commas between them, and gives what follows them.
+ * Null when a name is missing, or has characters that need quotes.
+ */
+function readColumns(text: string): { columns: string[]; rest: string } | null {
+  const columns: string[] = []
+  let rest = text
+  while (true) {
+    const quoted = quotedColumn.exec(rest)
+    const found = quoted ?? bareColumn.exec(rest)
+    if (found === null) {
+      return null
+    }
+    columns.push(quoted === null ? found[0] : (quoted[1] ?? "").replaceAll('""', '"'))
+    rest = rest.slice(found[0].length)
+    const comma = /^\s*,\s*/.exec(rest)
+    if (comma === null) {
+      return { columns, rest }
+    }
+    rest = rest.slice(comma[0].length)
+  }
+}
+
+/** Reads the names of columns as a `-- @chart` line has them, or gives null when they are not clear. */
+export function parseColumns(text: string): readonly string[] | null {
+  const written = text.trim()
+  if (written === "") {
+    return []
+  }
+  const names = readColumns(written)
+  return names === null || names.rest !== "" ? null : names.columns
+}
+
 /** Reads `bar x=month y=revenue,"Total cost" series=region`. */
 function parseChart(content: string, report: (message: string) => void): ChartSpec | null {
   const name = /^\S*/.exec(content)?.[0] ?? ""
@@ -379,24 +412,15 @@ function parseChart(content: string, report: (message: string) => void): ChartSp
       rest = rest.slice(written.length).trimStart()
       continue
     }
-    const columns: string[] = []
-    while (true) {
-      const quoted = quotedColumn.exec(rest)
-      const found = quoted ?? bareColumn.exec(rest)
-      if (found === null) {
-        report(
-          `The @chart line needs a column name after ${setting}=. Put a name with spaces, commas or equals signs between double quotes.`,
-        )
-        return null
-      }
-      columns.push(quoted === null ? found[0] : (quoted[1] ?? "").replaceAll('""', '"'))
-      rest = rest.slice(found[0].length)
-      const comma = /^\s*,\s*/.exec(rest)
-      if (comma === null) {
-        break
-      }
-      rest = rest.slice(comma[0].length)
+    const names = readColumns(rest)
+    if (names === null) {
+      report(
+        `The @chart line needs a column name after ${setting}=. Put a name with spaces, commas or equals signs between double quotes.`,
+      )
+      return null
     }
+    const { columns } = names
+    rest = names.rest
     if (rest !== "" && rest.trimStart() === rest) {
       report(unclear(rest))
       return null
@@ -462,7 +486,8 @@ export function formatChart(chart: ChartSpec): string {
   return parts.join(" ")
 }
 
-function formatColumn(name: string): string {
+/** Writes a column name as `parseColumns` reads it. Throws when it could not be read back. */
+export function formatColumn(name: string): string {
   if (name === "" || lineBreak.test(name)) {
     throw new Error(
       "The chart cannot be saved. A column needs a name on one line: add AS <name> to it in the query.",
