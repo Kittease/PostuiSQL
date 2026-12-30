@@ -1,5 +1,5 @@
 // What the demo shows at start, until tables can be opened from the panels.
-import { quoteIdentifier, type RelationRef, targetOf } from "../core/index.ts"
+import { activeProfile, quoteIdentifier, type RelationRef, targetOf } from "../core/index.ts"
 import { createTypeRegistry } from "../pg/types/index.ts"
 import { focusPanel, openObject } from "./actions.ts"
 import { liveCellRenderer } from "./grid/cells.ts"
@@ -36,7 +36,7 @@ export async function openSample(app: App): Promise<void> {
     const keys = { primary: primary.includes(field), foreign: foreign.includes(field) }
     return columnOf(field, kind, keys, typeName)
   })
-  showConnection(app, profile, connection)
+  showConnection(app, activeProfile(profile), connection)
   openObject(state, { kind: "table", relation: sample }, sql)
   const places = source.fields.map((field, index): SourceColumn => ({ column: field.name, index }))
   const keyPlaces = places.filter(({ column }) => primary.includes(column))

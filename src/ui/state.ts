@@ -1,4 +1,9 @@
-import { defaultSettings, type Profile, type RelationRef, type Settings } from "../core/index.ts"
+import {
+  type ActiveProfile,
+  defaultSettings,
+  type RelationRef,
+  type Settings,
+} from "../core/index.ts"
 import { mainPanels, sidebarPanels, type tabIds } from "../generated/ids.ts"
 import { createFeatureStates, type FeatureStates } from "../generated/states.ts"
 import type { Dialog } from "./components/dialog.ts"
@@ -90,8 +95,8 @@ export interface AppState extends FeatureStates {
   zoomed: boolean
   /** The tab the user chose. `activeTab` tells which one is shown. */
   tab: TabId
-  /** The profile the app is connected to. */
-  profile: Profile | null
+  /** The profile the app is connected to, which has no scope when it comes from a URL. */
+  profile: ActiveProfile | null
   open: OpenObject | null
   /** The text of the SQL panel. */
   editor: EditorState

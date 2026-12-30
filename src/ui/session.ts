@@ -1,14 +1,18 @@
 // The connection of the interface: opening it with the password of a profile, replacing it, and
 // closing it.
 import {
+  type ActiveProfile,
+  activeProfile,
   type Connection,
   ConnectionError,
+  type ConnectionTarget,
   cancelledError,
   type FoundPassword,
   isCancelled,
   PgError,
   type Profile,
   type ScopedRef,
+  type SessionOptions,
   targetOf,
   visible,
 } from "../core/index.ts"
@@ -24,6 +28,30 @@ export function isConnectedTo(state: AppState, profile: Profile): boolean {
   return state.profile?.scope === profile.scope && state.profile.name === profile.name
 }
 
+/** A server to connect to that is not a saved profile, as a URL describes it. */
+export interface UnsavedServer {
+  readonly target: ConnectionTarget
+  /** The password that came with it, or null. Never log, print or save it. */
+  readonly password: string | null
+  readonly options: SessionOptions
+  /** What the user should know about the way it was given, as sentences. */
+  readonly warnings: readonly string[]
+}
+
+/** What to connect to, saved or not. */
+interface Destination {
+  readonly profile: ActiveProfile
+  readonly target: ConnectionTarget
+  /** The password to try first, or null to look for one. */
+  readonly password: string | null
+  readonly options: SessionOptions
+}
+
+/** Names a profile among the saved ones, or gives null when it is not saved. */
+function savedRef({ scope, name }: ActiveProfile): ScopedRef | null {
+  return scope === null ? null : { scope, name }
+}
+
 /**
  * Connects to a profile, and closes the connection there was. The password is looked for, then
  * asked; one that was typed can be saved in the keychain. A failure is explained in a dialog and
@@ -32,7 +60,51 @@ export function isConnectedTo(state: AppState, profile: Profile): boolean {
  */
 export async function connectTo(app: App, profile: Profile): Promise<void> {
   const { state } = app
+  if (state.session.connecting === null && isConnectedTo(state, profile)) {
+    notify(state, `Already connected to ${profile.name}.`)
+    return
+  }
+  await connectWith(app, {
+    profile: activeProfile(profile),
+    target: targetOf(profile),
+    password: null,
+    options: {},
+  })
+}
+
+/**
+ * Connects to a server that is not a saved profile, as `connectTo` does. Its password is never
+ * offered to the keychain, nor looked for there.
+ */
+export async function connectToServer(app: App, server: UnsavedServer): Promise<void> {
+  const { target, password, options, warnings } = server
+  for (const warning of warnings) {
+    notify(app.state, warning, "warning")
+  }
+  const { host, port, database, user, sslMode, sslRootCert, readOnly } = target
+  const name = visible(`${host}/${database}`)
+  await connectWith(app, {
+    profile: {
+      scope: null,
+      name,
+      host,
+      port,
+      database,
+      user,
+      sslMode,
+      sslRootCert,
+      readOnly,
+    },
+    target,
+    password,
+    options,
+  })
+}
+
+async function connectWith(app: App, destination: Destination): Promise<void> {
+  const { state } = app
   const { session } = state
+  const { profile } = destination
   if (session.connecting !== null) {
     notify(
       state,
@@ -41,14 +113,10 @@ export async function connectTo(app: App, profile: Profile): Promise<void> {
     )
     return
   }
-  if (isConnectedTo(state, profile)) {
-    notify(state, `Already connected to ${profile.name}.`)
-    return
-  }
   session.connecting = profile.name
   let login: Login | null
   try {
-    login = await logIn(app, profile)
+    login = await logIn(app, destination)
   } finally {
     session.connecting = null
   }
@@ -67,13 +135,14 @@ export async function connectTo(app: App, profile: Profile): Promise<void> {
     notify(state, warning, "warning")
   }
   app.redraw()
-  if (typed !== null) {
-    await offerToSave(app, profile, typed)
+  const key = savedRef(profile)
+  if (typed !== null && key !== null) {
+    await offerToSave(app, key, typed)
   }
 }
 
 /** Makes an open connection the one of the app, and closes the one there was. */
-export function showConnection(app: App, profile: Profile, connection: Connection): void {
+export function showConnection(app: App, profile: ActiveProfile, connection: Connection): void {
   leaveConnection(app)
   app.state.profile = profile
   app.state.session.connection = connection
@@ -167,12 +236,13 @@ interface Login {
 }
 
 /** Tries to connect until it works. Gives null when the user gives up. */
-async function logIn(app: App, profile: Profile): Promise<Login | null> {
+async function logIn(app: App, destination: Destination): Promise<Login | null> {
+  const { profile } = destination
   const label = `Connecting to ${profile.name}`
   let typed: string | null = null
   for (;;) {
     const password = typed
-    const attempt = await busy(app, { label }, (signal) => open(app, profile, password, signal))
+    const attempt = await busy(app, { label }, (signal) => open(app, destination, password, signal))
     if (attempt.connection !== null) {
       return { connection: attempt.connection, typed }
     }
@@ -200,33 +270,42 @@ async function logIn(app: App, profile: Profile): Promise<Login | null> {
   }
 }
 
+/** Where a password that nobody typed came from. */
+type PasswordSource = FoundPassword["source"] | "url"
+
 /** What came of one try. */
 interface Attempt {
   readonly connection: Connection | null
   readonly error: unknown
   /** Where the password came from, or null when it was typed or there was none. */
-  readonly source: FoundPassword["source"] | null
+  readonly source: PasswordSource | null
 }
 
-/** Tries once, with the password that was typed or else one that is found. */
+/** Tries once, with the password that was typed, the one that was given, or else one that is found. */
 async function open(
   { services }: App,
-  profile: Profile,
+  { profile, target, password: given, options }: Destination,
   typed: string | null,
   signal: AbortSignal,
 ): Promise<Attempt> {
-  const target = targetOf(profile)
   let source: Attempt["source"] = null
   try {
-    let password = typed
+    let password = typed ?? given
+    if (typed === null && given !== null) {
+      source = "url"
+    }
     if (password === null) {
-      const key: ScopedRef = { scope: profile.scope, name: profile.name }
       // The keychain can wait for an answer of the user, and has no signal.
-      const found = await untilAborted(services.secrets.find(target, key), signal)
+      const found = await untilAborted(services.secrets.find(target, savedRef(profile)), signal)
       password = found?.password ?? null
       source = found?.source ?? null
     }
-    const connection = await services.connections.connect(target, password, { signal })
+    const connection = await services.connections.connect(target, password, {
+      signal,
+      timeoutMs: options.timeoutMs,
+      applicationName: options.applicationName,
+      serverOptions: options.serverOptions,
+    })
     return { connection, error: null, source }
   } catch (error) {
     if (isCancelled(error)) {
@@ -255,13 +334,18 @@ function needsPassword(error: unknown): boolean {
     : error instanceof PgError && error.code === "28P01"
 }
 
-const sources: Readonly<Record<FoundPassword["source"], string>> = {
+const sources: Readonly<Record<PasswordSource, string>> = {
   keychain: "the password of the system keychain",
   environment: "the password of PGPASSWORD",
   pgpass: "the password of the pgpass file",
+  url: "the password of the URL",
 }
 
-function passwordMessage(profile: Profile, error: unknown, source: Attempt["source"]): string {
+function passwordMessage(
+  profile: ActiveProfile,
+  error: unknown,
+  source: Attempt["source"],
+): string {
   if (error instanceof PgError) {
     return `The server refused ${source === null ? "this password" : sources[source]}: ${sentence(error)}`
   }
@@ -282,11 +366,10 @@ export function sentence(error: unknown): string {
 }
 
 /** Offers to keep a password that worked, once for each profile when the user says no. */
-async function offerToSave(app: App, profile: Profile, password: string): Promise<void> {
+async function offerToSave(app: App, key: ScopedRef, password: string): Promise<void> {
   const { state, services } = app
   const { session } = state
-  const { scope, name } = profile
-  const key: ScopedRef = { scope, name }
+  const { scope, name } = key
   const id = `${scope}/${name}`
   if (session.declined.has(id)) {
     return
@@ -319,7 +402,7 @@ async function offerToSave(app: App, profile: Profile, password: string): Promis
 }
 
 /** Where a profile connects, as in `ada@localhost:5432/shop`. */
-function describeTarget({ user, host, port, database }: Profile): string {
+function describeTarget({ user, host, port, database }: ActiveProfile): string {
   return `${user}@${host.includes(":") ? `[${host}]` : host}:${port}/${database}`
 }
 

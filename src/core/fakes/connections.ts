@@ -1,4 +1,4 @@
-import type { Connection, ConnectionTarget, RequestOptions } from "../connection.ts"
+import type { Connection, ConnectionTarget, SessionOptions } from "../connection.ts"
 import { ConnectionError, PgError } from "../errors.ts"
 import type { ConnectionService } from "../services.ts"
 import { FakeConnection } from "./connection.ts"
@@ -32,7 +32,7 @@ export class FakeConnections extends Gate implements ConnectionService {
   async connect(
     target: ConnectionTarget,
     password: string | null,
-    options: RequestOptions = {},
+    options: SessionOptions = {},
   ): Promise<Connection> {
     await this.pass(options.signal)
     if (this.password !== null && password === null) {
