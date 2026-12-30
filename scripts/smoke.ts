@@ -1,11 +1,12 @@
 // Runs native executables and compares them with the same programs run by Node: the app, built
-// by npm run build, and two small programs built here, for tui and for the cryptography of logins.
+// by npm run build, and small programs built here, for tui and for the cryptography of logins. When
+// TEST_DATABASE_URL is set, another one connects to that server and runs a query.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { resolve } from "node:path"
 import manifest from "../package.json" with { type: "json" }
 import { rfcExchange } from "../src/pg/auth/testing.ts"
-import { authBinaryPath, binaryPath, tuiBinaryPath } from "./paths.ts"
+import { authBinaryPath, binaryPath, connectionBinaryPath, tuiBinaryPath } from "./paths.ts"
 
 function run(command: string, args: string[], input = "") {
   const { status, stdout, stderr, error } = spawnSync(command, args, {
@@ -74,6 +75,13 @@ for (const expected of [
   assert.ok(authOutput.includes(expected), `The login program did not print "${expected}".`)
 }
 
-console.log(
-  `Smoke test passed: ${binaryPath} ${manifest.version}, ${tuiBinaryPath}, ${authBinaryPath}`,
-)
+const passed = [`${binaryPath} ${manifest.version}`, tuiBinaryPath, authBinaryPath]
+if (process.env.TEST_DATABASE_URL) {
+  const output = buildAndRun("test/programs/connection.ts", connectionBinaryPath)
+  assert.match(output, /^Connected to PostgreSQL \d.*\nSELECT 1: 42\n$/)
+  passed.push(connectionBinaryPath)
+} else {
+  console.log("TEST_DATABASE_URL is not set: the smoke test does not connect to a server.")
+}
+
+console.log(`Smoke test passed: ${passed.join(", ")}`)
