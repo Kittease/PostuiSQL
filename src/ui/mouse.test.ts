@@ -279,7 +279,49 @@ describe("a double click", () => {
     return { ui: many.ui, grid: many.grid, edited }
   }
 
-  test("on a cell does what Enter does there", async () => {
+  for (const [columns, rows] of sizes) {
+    test(`on a cell opens its editor at ${columns}x${rows}`, async () => {
+      const ui = await openRows({ columns, rows })
+      const { y } = placeOf(ui, "1062 ")
+      const x = placeOf(ui, "status").x
+      const editorOf = () => ui.app.state.cellEditor
+      ui.terminal.click(x, y)
+      assert.equal(editorOf(), null)
+      ui.terminal.click(x, y)
+      const editor = editorOf()
+      assert.ok(editor !== null, ui.screen())
+      const from = editor.text
+      assert.equal(editor.target.column.name, "status")
+      assert.deepEqual(
+        editor.target.row.key.map(({ value }) => value),
+        ["1062"],
+      )
+      assert.match(ui.screen(), / INSERT /)
+      // The mouse leaves what is being typed alone, on the cell itself and elsewhere.
+      ui.press("end", "ctrl+u")
+      ui.terminal.type("shipped")
+      const before = ui.screen()
+      for (const [left, top] of [
+        [x, y],
+        [x, y],
+        [2, 1],
+        [x, y + 2],
+      ] as const) {
+        ui.terminal.click(left, top)
+        ui.terminal.wheel(left, top, "down")
+      }
+      assert.equal(ui.screen(), before)
+      assert.equal(editorOf()?.text, "shipped")
+      ui.press("enter")
+      assert.equal(editorOf(), null)
+      assert.deepEqual(
+        ui.app.state.queue.changes.map((change) => (change.kind === "update" ? change.edits : [])),
+        [[{ column: "status", from, to: { kind: "value", value: "shipped" } }]],
+      )
+    })
+  }
+
+  test("does what Enter does on the cell, each time", async () => {
     const { ui, edited } = await openEditable()
     clickOn(ui, "r3c1")
     assert.deepEqual(edited, [])
