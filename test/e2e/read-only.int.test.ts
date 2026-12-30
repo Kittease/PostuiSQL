@@ -1,6 +1,6 @@
 // A profile that is read-only: everything can be read, and every way to write is refused.
 import assert from "node:assert/strict"
-import { writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
 import type { TestInterface } from "../helpers/interface.ts"
@@ -86,11 +86,20 @@ for (const { columns, rows } of screenSizes) {
       const total = db.psql("SELECT min(total) FROM orders WHERE status = 'paid'")
       assert.match(ui.screen(), new RegExp(` → +paid +${total.replace(".", "\\.")} `))
 
-      // The keys and the commands that change rows. TSQL-73 adds o, p and dd.
+      // The keys, the clicks and the commands that change rows. TSQL-73 adds o, p and dd.
       for (const key of ["i", "enter"]) {
         await ui.press(key)
         await expectRefused(ui, key)
       }
+      // The mouse too: a double click on a status, in a row of the grid.
+      const lines = ui.terminal.screen()
+      const y = lines.findIndex((line) => / → +paid /.test(line))
+      const x = lines[y]?.indexOf("paid") ?? -1
+      assert.ok(x > 0, ui.screen())
+      ui.terminal.click(x, y)
+      ui.terminal.click(x, y)
+      await ui.settle()
+      await expectRefused(ui, "a double click")
       const file = join(project.directory, "orders.csv")
       writeFileSync(file, "customer_id,total\n1,2\n")
       for (const command of [`import ${file}`, "w"]) {
@@ -127,6 +136,9 @@ for (const { columns, rows } of screenSizes) {
       await writeSql(ui, "select count(*) as orders_left from public.orders")
       await ui.press("enter")
       assert.match(ui.screen(), / ◻ +20000 /)
+      const saved = join(project.directory, "count.csv")
+      await runCommand(ui, `export csv ${saved}`)
+      assert.equal(readFileSync(saved, "utf8").trimEnd(), "orders_left\n20000")
       assert.deepEqual(contentOf(db), seed)
     })
   })

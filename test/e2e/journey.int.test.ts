@@ -1,5 +1,7 @@
 // A day at the shop: browse the orders, change some, check them with a query.
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, test } from "node:test"
 import type { TestInterface } from "../helpers/interface.ts"
 import {
@@ -7,6 +9,7 @@ import {
   createShop,
   mainText,
   openFromSchema,
+  runCommand,
   scenarioLimit,
   screenSizes,
   statusLine,
@@ -133,16 +136,14 @@ for (const { columns, rows } of screenSizes) {
       assert.ok(!applied.some(({ id }) => id === edited.id || id === deleted.id), ui.screen())
 
       // Check the three with a query of our own.
-      await writeSql(
-        ui,
-        [
-          "select o.id, o.status, o.total, c.country",
-          "from public.orders o",
-          "join public.customers c on c.id = o.customer_id",
-          `where o.id in (${edited.id}, ${deleted.id}, 20001)`,
-          "order by o.id;",
-        ].join("\n"),
-      )
+      const query = [
+        "select o.id, o.status, o.total, c.country",
+        "from public.orders o",
+        "join public.customers c on c.id = o.customer_id",
+        `where o.id in (${edited.id}, ${deleted.id}, 20001)`,
+        "order by o.id",
+      ].join("\n")
+      await writeSql(ui, query)
       await ui.press("enter")
       const answer = [...ui.screen().matchAll(/ ◻ +(\d+) +(\w+) +([\d.]+) +([A-Z]{2}) /g)]
       const country = (id: string) =>
@@ -156,6 +157,13 @@ for (const { columns, rows } of screenSizes) {
           ["20001", "paid", "9999.99", country("20001")],
         ],
       )
+
+      // Export its rows, as the server itself would write them.
+      const file = join(project.directory, "orders.csv")
+      await runCommand(ui, `export csv ${file}`)
+      assert.match(ui.app.state.notifications.at(-1)?.message ?? "", /^Exported 2 rows to /)
+      const exported = db.psql(`COPY (${query}) TO STDOUT WITH (FORMAT csv, HEADER)`)
+      assert.equal(readFileSync(file, "utf8").trimEnd().replaceAll("\r\n", "\n"), exported)
 
       // What is left in the database: the three changes, what the triggers and the foreign keys do
       // with them, and nothing else.
