@@ -19,6 +19,7 @@
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit --project tsconfig.check.json",
     "build": "node scripts/build.ts",
+    "package": "node scripts/package.ts",
     "check:native": "node scripts/check-native.ts",
     "smoke": "node scripts/smoke.ts",
     "verify": "npm run lint && npm run typecheck && npm test && npm run check:native && npm run build && npm run smoke",

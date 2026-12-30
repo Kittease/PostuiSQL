@@ -271,6 +271,15 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - scriptc skips code that the entry does not use, so a passing build says nothing about a module that is not wired in yet. `npm run check:native` compiles every module under `src/`, used or not. `CLAUDE.md` lists what makes it fail.
 - The smoke test runs the built binary, not the TypeScript. It also builds and runs a minimal `tui` program (`test/fixtures/tui.ts`), so a change that stops `tui` from compiling is noticed, and a program that computes the answers of each login method (`test/programs/auth.ts`), so the cryptography is proven natively. When `TEST_DATABASE_URL` is set, it also builds and runs a program that connects to that server and runs a query.
 
+### Distributed archives
+
+`npm run package [target]` writes `dist/release/postuisql-<version>-<os>-<arch>` with the extension `.tar.gz`, or `.zip` for Windows, and its checksum in `<archive>.sha256`. The targets are `macos-arm64`, `macos-x64`, `linux-x64`, `linux-arm64` and `windows-x64`; the list is in `scripts/archive.ts`.
+
+- An archive holds one directory, named like it, with the executable, `LICENSE` and `THIRD_PARTY_LICENSES.txt` (the licences of `tui` and of the scriptc runtime, which are part of the executable).
+- Linux binaries start on glibc 2.31 (Debian 11, Ubuntu 20.04) and later, not on Alpine. They are linked with `zig`, because the C compiler of the build machine would require its own glibc. macOS binaries need macOS 14.
+- Binaries are neither signed by a known developer nor notarized.
+- Another target than the machine's needs `zig` and the scriptc runtime package of the target. Its binary is not run, and the script says so.
+
 ## Testing
 
 - Unit tests (`*.test.ts`, node:test) next to the code.
