@@ -230,6 +230,13 @@ postuisql --version
   - The last line of stderr gives the count and the time: `3 rows in 12 ms`, `UPDATE: 5 rows in 4 ms`. An error of the server gives its message, then lines such as `code: 42P01`, `position: 15 (line 1, column 15)` and `hint: ...`. The position is that in the SQL as it was written.
   - A statement that returns no rows prints `[]` in JSON, and nothing in the other formats.
   - A file and stdin must be UTF-8. The value of a parameter is always text: it cannot be NULL.
+- `snippets` and `reports` take the names of the files, the repository first: a copy of the user with the same name is not listed. An unknown name is a usage error (`2`). `list` tells every mistake of the files on stderr, the others only those of the files they use.
+  - `snippets show` prints the text of the file. JSON and CSV have its fields, and the text in `sql`.
+  - `snippets run` works as `query`, but can only read. `--param` comes before the default of the `-- @param` line.
+  - `reports run` runs the blocks one by one, each in its own read-only transaction. A parameter has the value of `[params]`, or else the default of the snippet.
+  - It prints a title and a table per block. JSON has one object per block, with its `rows` and its `error`, null when it worked. CSV has one line per value: `block`, `title`, `row`, `column`, `value`.
+  - A block that fails is marked and the others still run; the exit code is then `1`, whatever the cause. The rows read before the error stay in the output. Stderr has a line per block with its count and time, and the whole error.
+  - A block left out because of a mistake in the file is only a warning.
 - `schema show` gives one row, whose `columns`, keys, `foreign_keys`, `referenced_by` and `indexes` are JSON lists. As a table, it is laid out in sections instead. Without a schema, a table is found through the search path, as in a query.
 - `schema list` leaves out the schemas of PostgreSQL, unless `--schema` names one.
 - A command that takes a `<profile>` takes the name of a saved one, not a URL. It looks for the password in the keychain, in `PGPASSWORD`, then in the pgpass file, and never asks for it. Mistakes in `profiles.toml` are warnings on stderr.
@@ -282,7 +289,7 @@ Contracts that every module relies on (`src/core/index.ts`):
 - `Connection.openPortal` reads rows in pages and keeps the connection until the portal is done or closed. Outside of a transaction block the statement is committed at that moment. The `statement_timeout` of the server counts from the opening to the last page, the time between the pages included. Notices go to the `onNotice` option as they come: a portal keeps none.
 - A connection that cannot be opened or is gone is a `ConnectionError`, whose `problem` tells why: `password-missing` means that the user has to be asked. What the server refuses is a `PgError`, a wrong password included (`28P01`). COPY to or from the client is a `RefusedError`, and the connection stays usable.
 - `src/db/catalog.ts` reads a snapshot of the whole catalog in one request and keeps it for the connection until `refresh`; indexes, checks and triggers are read for one relation when it is looked at. The snapshot includes the system schemas, for completion: what lists relations hides them with `withoutSystemSchemas` unless the user asks. A generated column has no `defaultValue`.
-- `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. Commands receive theirs in `CommandContext.services`, find a profile and connect with `src/cli/profile.ts`, and run SQL with `src/cli/query.ts`.
+- `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. Commands receive theirs in `CommandContext.services`, find a profile and connect with `src/cli/profile.ts`, find a snippet or a report with `src/cli/saved.ts`, and run SQL with `src/cli/query.ts`.
 - The real `ConnectionService` connects where the target says. `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` add to it, and `PGSSLROOTCERT` when it names no authorities.
 - `analyzeEditability(fields, sql, catalog)` in `src/db/editability.ts` tells for each column of a result where its values are written, or why it is locked, and whether rows can be added and deleted. It does not know about read-only profiles.
   - The server does not say through which alias a column was read. A table that the statement joins to itself is therefore locked: the key in the result could be the one of another row.
