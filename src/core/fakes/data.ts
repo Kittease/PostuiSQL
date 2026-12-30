@@ -2,6 +2,7 @@ import type { Column, Relation } from "../catalog.ts"
 import {
   type AppliedChange,
   type ApplyFailure,
+  type ApplyOptions,
   type ApplyResult,
   type Assignment,
   applyProblemOf,
@@ -57,7 +58,7 @@ export class FakeData extends Gate implements DataService {
   async apply(
     connection: Connection,
     changes: readonly Change[],
-    { signal }: RequestOptions = {},
+    { signal }: ApplyOptions = {},
   ): Promise<ApplyResult> {
     const fake = fakeOf(connection)
     if (fake.target.readOnly) {

@@ -1,4 +1,5 @@
-import type { RelationRef } from "./catalog.ts"
+import type { CatalogSnapshot, RelationRef } from "./catalog.ts"
+import type { RequestOptions } from "./connection.ts"
 import type { PgError } from "./errors.ts"
 import type { Value } from "./result.ts"
 
@@ -58,6 +59,15 @@ export interface DeleteChange {
 
 /** A modification that waits in the queue until the user applies it. */
 export type Change = InsertChange | UpdateChange | DeleteChange
+
+/** Options of `DataService.apply`. */
+export interface ApplyOptions extends RequestOptions {
+  /**
+   * The tables and foreign keys the statements are made from. Give those of the review, so that what
+   * the user read is what runs. Without them, they are those of the catalog service.
+   */
+  readonly catalog?: Pick<CatalogSnapshot, "relations" | "foreignKeys">
+}
 
 /** A row as the server holds it after its change. */
 export interface AppliedChange {

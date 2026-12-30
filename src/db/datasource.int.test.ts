@@ -386,3 +386,26 @@ test("the data service applies changes, which show when the statement is opened 
     same(await firstValues(await data.open(connection, sql), 0), ["12.34"])
   })
 })
+
+test("changes are applied with the catalog they were reviewed with, without reading another", async () => {
+  await connected(async (connection) => {
+    const catalog = createCatalogService()
+    const { relations, foreignKeys } = await catalog.snapshot(connection)
+    catalog.snapshot = () => assert.fail("The catalog was read.")
+    const result = await createDataService(catalog).apply(
+      connection,
+      [
+        {
+          kind: "update",
+          id: "1",
+          relation: { schema: "public", name: "orders" },
+          key: [{ column: "id", value: "1043" }],
+          edits: [{ column: "total", from: null, to: { kind: "value", value: "1" } }],
+        },
+      ],
+      { catalog: { relations, foreignKeys } },
+    )
+    // The total was not NULL: the statement was sent, and refused.
+    assert.equal(result.ok, false)
+  })
+})

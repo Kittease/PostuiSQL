@@ -1,6 +1,6 @@
 import type { CatalogSnapshot, RelationDetail, RelationRef } from "./catalog.ts"
-import type { ApplyResult, Change } from "./change.ts"
-import type { Connection, ConnectionTarget, RequestOptions, SessionOptions } from "./connection.ts"
+import type { ApplyOptions, ApplyResult, Change } from "./change.ts"
+import type { Connection, ConnectionTarget, SessionOptions } from "./connection.ts"
 import type { DataSource, OpenOptions } from "./datasource.ts"
 import type { ImportOptions, ImportResult, RowImport } from "./import.ts"
 import type { Profile } from "./profile.ts"
@@ -64,7 +64,7 @@ export interface DataService {
   apply(
     connection: Connection,
     changes: readonly Change[],
-    options?: RequestOptions,
+    options?: ApplyOptions,
   ): Promise<ApplyResult>
   /**
    * Adds rows to a table in one transaction, without the change queue. A row that is refused is
