@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { timeLimit } from "../../test/helpers/speed.ts"
 import { createShopDatabase } from "../core/fakes/index.ts"
 import type { CatalogSnapshot } from "../core/index.ts"
 import { type RelationGraph, relationGraph, relationKey } from "./relations.ts"
@@ -326,6 +327,23 @@ describe("layoutRelations", () => {
     const tall = layOut(graph, 160, 200)
     assert.deepEqual(tall.hiddenRelations, [])
     assert.deepEqual(tall.hiddenForeignKeys, [])
+  })
+
+  test("hides hundreds of tables without starting again for each one", () => {
+    const names = Array.from({ length: 400 }, (_, index) => `t${index}`)
+    const crowd = catalogOf(
+      Object.fromEntries([["users", "id name"], ...names.map((name) => [name, "id user_id note"])]),
+      names.map((name) => `${name}.user_id > users.id`),
+    )
+    const graph = graphOf(crowd, "users", 1)
+    const start = performance.now()
+    const layout = layoutRelations(graph, { columns: 124, rows: 38 })
+    const time = performance.now() - start
+    // It took more than two seconds when the tables were removed one at a time.
+    assert.ok(time < timeLimit(500), `it took ${time.toFixed(0)} ms`)
+    assertValid(graph, layout, { columns: 124, rows: 38 })
+    assert.equal(layout.boxes.length, 1 + 9)
+    assert.equal(layout.hiddenRelations.length, 391)
   })
 
   test("keeps the centre alone in a very small area, and nothing in a smaller one", () => {

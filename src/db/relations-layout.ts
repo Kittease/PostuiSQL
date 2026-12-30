@@ -123,7 +123,7 @@ export function layoutRelations(
     }
   }
   const foreignColumns = foreignColumnsOf(graph)
-  let shown = graph
+  let shown = withoutExcess(graph, area.rows)
   for (;;) {
     const levels = levelsOf(shown, foreignColumns, area.rows)
     const widths = fitWidths(shown, levels, area.columns)
@@ -141,6 +141,26 @@ export function layoutRelations(
       hiddenRelations: hidden.map((node) => relationRef(node.relation)),
     }
   }
+}
+
+/**
+ * Takes out the last tables of each level that has more than the rows can hold, whatever their
+ * boxes list. The loop of `layoutRelations` would remove them too, but one at a time: a table that
+ * hundreds of others reference would take seconds.
+ */
+function withoutExcess(graph: RelationGraph, rows: number): RelationGraph {
+  // A box has a border and one row at least, and a free row before the next one.
+  const most = Math.max(1, Math.floor((rows + 1) / 4))
+  const counts = new Map<number, number>()
+  const removed = new Set<string>()
+  for (const { relation, level } of graph.nodes) {
+    const count = (counts.get(level) ?? 0) + 1
+    counts.set(level, count)
+    if (count > most) {
+      removed.add(relationKey(relationRef(relation)))
+    }
+  }
+  return removed.size === 0 ? graph : withoutRelations(graph, removed)
 }
 
 /** The names of the foreign key columns of each table, by its key. */
