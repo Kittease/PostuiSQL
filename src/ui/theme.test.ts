@@ -107,8 +107,8 @@ test("the terminal theme only uses the 16 colours, and leaves the background alo
   const { background, overlay, currentRow, selection, cursor, focus, match } = themes.terminal
   assert.deepEqual([background, overlay, currentRow], ["default", "default", "default"])
   assert.equal(new Set([background, selection, cursor, focus, match]).size, 5)
-  const { syntax, ...colors } = themes.terminal
-  for (const color of [...Object.values(colors), ...Object.values(syntax)]) {
+  const { syntax, series, ...colors } = themes.terminal
+  for (const color of [...Object.values(colors), ...series, ...Object.values(syntax)]) {
     assert.ok(color === "default" || (typeof color === "number" && color < 16), String(color))
   }
   const ui = await openShell("terminal")
@@ -151,6 +151,18 @@ test("text is readable on every surface of the dark and light themes", () => {
       const least = color === muted ? 3 : 4.5
       const ratio = contrast(onAccent, color)
       assert.ok(ratio >= least, `${name}: onAccent on ${token} is ${ratio.toFixed(1)}`)
+    }
+  }
+})
+
+test("the series of a chart have as many distinct colours in every theme", () => {
+  for (const name of themeNames) {
+    const { series, background } = themes[name]
+    assert.equal(series.length, 6, name)
+    assert.equal(new Set([...series, background]).size, 7, name)
+    for (const color of name === "terminal" ? [] : series) {
+      const ratio = contrast(color, background)
+      assert.ok(ratio >= 3, `${name}: ${color} on the background is ${ratio.toFixed(1)}`)
     }
   }
 })

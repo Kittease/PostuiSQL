@@ -53,6 +53,12 @@ export interface Theme {
   /** A row waiting to be deleted. */
   readonly removed: Color
 
+  /**
+   * The series of a chart, the first one first. Neighbours can be told apart by colour-blind
+   * readers. `seriesColor` starts again from the first when a chart has more series.
+   */
+  readonly series: readonly Color[]
+
   readonly syntax: SyntaxColors
 }
 
@@ -77,6 +83,7 @@ export const darkTheme: Theme = {
   added: "#86c97f",
   changed: "#e3b65c",
   removed: "#e56b78",
+  series: ["#5b9cf5", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"],
   syntax: {
     keyword: "#b592f2",
     string: "#86c97f",
@@ -108,6 +115,7 @@ export const lightTheme: Theme = {
   added: "#2b7530",
   changed: "#8a5c00",
   removed: "#bd2c3e",
+  series: ["#1f63c4", "#d9591a", "#00917a", "#b07a00", "#d1558c", "#1f7a2b"],
   syntax: {
     keyword: "#7a3fc4",
     string: "#2b7530",
@@ -143,6 +151,7 @@ export const terminalTheme: Theme = {
   added: 2,
   changed: 3,
   removed: 1,
+  series: [6, 3, 5, 2, 4, 1],
   syntax: { keyword: 5, string: 2, number: 3, comment: 8, function: 6, parameter: 13 },
 }
 
