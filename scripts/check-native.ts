@@ -70,6 +70,10 @@ function parseFindings(report: string): Finding[] | undefined {
 }
 
 const count = await writeEntry()
+if (count === 0) {
+  console.error("Native check failed: no module found under src/. Run it from the repository root.")
+  process.exit(1)
+}
 const scriptc = fileURLToPath(import.meta.resolve("scriptc/launcher.mjs"))
 const build = fileURLToPath(new URL("build.ts", import.meta.url))
 const [coverage, built] = await Promise.all([

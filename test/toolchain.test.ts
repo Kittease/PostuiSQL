@@ -189,6 +189,12 @@ describe("native check", { concurrency: true }, () => {
     assert.match(output, /a\.ts:\d+:\d+ - refused SC\d+: .*throws when this line runs/)
   })
 
+  test("refuses to pass when it finds no module", async () => {
+    const { status, output } = await node(project({}), [join(root, "scripts/check-native.ts")])
+    assert.notEqual(status, 0)
+    assert.match(output, /no module found under src/)
+  })
+
   test("reports a performance hint without failing", async () => {
     const { status, output } = await check({
       "src/a.ts":
