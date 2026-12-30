@@ -145,6 +145,19 @@ A parameter has the value of `[params]`, or else the default of the snippet.
 
 In the interface, `:report sales-dashboard` opens it in place of the SQL and Results panels, and `:report` alone lets you choose one. It asks for the values of the parameters, then runs the queries one after another. They can only read. `r` runs them again, `Enter` opens the query of a block in the SQL panel, and `Esc` closes the report.
 
+You do not have to write the file yourself. `R` in the Queries & reports panel creates a report, without blocks. In the report:
+
+| Keys | What they do |
+| --- | --- |
+| `a` | Add a block, from a snippet or with SQL of its own |
+| `e` | Edit the block |
+| `dd` | Remove the block, after a question |
+| `H` `L` | Move the block to the left or to the right |
+| `J` `K` | Move the block down or up: first to a row of its own, then into the next row |
+| `<` `>` | Make the block narrower or wider than the others of its row |
+
+Each change is saved in the file at once, and keeps your comments. If someone else changed the blocks in the meantime, PostuiSQL does not overwrite them: it asks you to open the report again.
+
 On the command line:
 
 ```sh

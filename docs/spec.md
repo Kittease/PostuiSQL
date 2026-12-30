@@ -67,7 +67,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `[` `]` results tabs · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice · select: the keys of lists |
 | Command line | text, edited as in a shell · `Enter` run · `Tab` / `Shift+Tab` complete the name, then the next / previous one · `Up` / `Down` or `Ctrl+p` / `Ctrl+n` earlier / later commands · `Esc`, `Ctrl+c` or `Backspace` on an empty line leave |
-| Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button, `j k` scroll · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice · select: the keys of lists |
+| Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button, `j k` scroll · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice, `Enter` starts a line in a text of several lines · select: the keys of lists |
 | Lists | `j k` with counts · `gg` `G` · `Ctrl+d/u` · `/` `n` `N` · `Enter` or `l` open or unfold · `h` fold |
 | Search in a list or in the loaded rows | text · `Enter` stay on the match · `Esc` or `Ctrl+c` go back and forget the search · `Ctrl+w` / `Ctrl+u` erase a word / everything |
 | Grid | `h j k l` with counts · `gg` `G` `0` `$` · `Ctrl+d/u/f/b` · `Space` select · `V` visual rows · `Ctrl+a` select every loaded row, or none · `i` or `Enter` edit · `o` new row · `dd` delete · `y` copy the value, the selected rows, or that many rows with a count, `yy` the row · `p` paste rows as inserts · `u` / `Ctrl+r` undo / redo the queue · `s` sort · `f` filter by value · `F` filter builder · `X` clear filters · `/` find in loaded rows, `n` `N` next and previous match, `Esc` clear the highlights, then an error, the selection, or another message · `gd` follow foreign key · `gr` referencing rows · `Ctrl+o` / `Ctrl+i` jump back / forward · `K` cell detail · `<` `>` column width, `z=` reset them · `zc` `zo` hide / show columns · `R` re-run |
@@ -77,6 +77,8 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Suggestions in the editor | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` or `Enter` accept · `Esc` close, and stay in insert mode |
 | Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in the SQL panel, in place of the report · `r` refresh · `Esc` dismiss an error, then close |
 | History | text to filter · `Enter` put the statement in the SQL panel · `Down` / `Up` or `Ctrl+n` / `Ctrl+p` · `Ctrl+d`, `PageDown` / `PageUp` · `Ctrl+w` / `Ctrl+u` erase a word / everything · `Esc` or `Ctrl+c` close |
+| Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in the SQL panel, in place of the report · `r` refresh · `a` add a block, `e` edit it, `dd` remove it (asks first) · `H` `L` move the block in its row, `J` `K` between rows, `<` `>` change its width, all with counts · `Esc` dismiss an error, then close |
+| Queries & reports | `R` new report |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Review of the changes | `Enter` apply · the scrolling keys of the cell detail · `Esc` or `q` close · while it applies, `Esc` or `Ctrl+c` cancel · after a failure, `Enter` go to the change that failed, `a` apply again |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
@@ -246,6 +248,16 @@ In the interface, a report runs when it is opened, then on `r` and every `refres
 - `Ctrl+c` cancels the query that runs and those that wait. What the blocks showed stays, and so does the time of the last refresh in the border.
 - A refresh does not run inside a transaction of the user: `r` says so, and an automatic one waits for the next time.
 - Another connection runs the report again. Without a connection, the report waits for one.
+
+A report is also made and changed in the interface. `R` asks for its name and its scope, and opens it without blocks. Each change is written in the file before it is shown:
+
+- `a` picks a snippet, or SQL of its own, then asks for the title and the chart: a snippet brings those of its header. The block gets a row of its own below the others, and only its query runs.
+- `e` changes a block in its place. A block with a snippet can take another one. A new title alone does not run the query again.
+- `J` takes a block out of its row, to a row of its own below. Pressed again, it adds it at the end of the next row. `K` does the same upwards. The rows are then numbered again from 1, and the blocks are in the order of the rows in the file.
+- `<` and `>` change the `width` by one, from 1 to 100. A block alone in its row keeps all of it.
+- A parameter that is new to the report is asked for. Its value goes in `[params]`, unless it is the default of the snippet.
+- A block that moves takes its comments and its unknown keys with it.
+- When the blocks or the parameters of the file are no longer those that were opened, nothing is written and a message says to open the report again. A change of the title or of `refresh` meanwhile is kept.
 
 There is no pie chart: `hbar-stacked` (one horizontal stacked bar with percentages) replaces it.
 
@@ -467,6 +479,7 @@ Rules that keep parallel work from colliding:
   - A success empties the queue with its undo history, since undo must not bring back what is written. `Grid.refresh` then reads the rows in view again, so they have the values of the server, computed columns included, and so does the Chart tab. The cursor, the widths and the hidden columns stay, and the selection is cleared.
   - A failure keeps the queue and marks the statement at fault with `!`. `Enter` then goes to its change and never writes, so that pressing it twice is safe; `a` applies again.
   - The rows are not read again after a conflict. A change keeps the value it was made from, so it has to be dropped, then made again on the new rows.
+  - `edit.ts` changes its blocks. Changes wait for one another in `OpenedReport.saving`, and only `setBlocks` replaces the blocks. The runner looks for the next block that waits each time, so blocks can come, go and move while a refresh runs.
 - `K` in the grid opens the whole value of the cell over the panels (`src/ui/detail/`, `state.detail`). JSON is indented, text is wrapped, and `bytea` is a hex dump.
   - The value stays as the server sent it, and `y` copies exactly that. JSON is laid out without being parsed, so numbers keep their digits and repeated keys stay.
   - Rows are laid out from the start and only as far as they are shown. The number of rows is therefore unknown until the end was reached, except for a short value or a `bytea`. `G` lays out all of it.
