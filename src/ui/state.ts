@@ -1,5 +1,7 @@
 import type { Profile, RelationRef, ThemeName } from "../core/index.ts"
 import { createList, type ListState } from "./components/list.ts"
+import { createEditor, type EditorState } from "./editor/editor.ts"
+import type { VimOptions } from "./editor/vim.ts"
 import type { Mode } from "./keymap/keymap.ts"
 import { type Theme, themes } from "./theme.ts"
 
@@ -62,6 +64,8 @@ export interface AppState {
   /** The profile the app is connected to. */
   profile: Profile | null
   open: OpenObject | null
+  /** The text of the SQL panel. */
+  editor: EditorState
   notification: Notification | null
   help: HelpState | null
   /** The list whose search is being typed. It takes every key. */
@@ -69,8 +73,12 @@ export interface AppState {
   profiles: ProfilesState
 }
 
-/** The state of the app when it starts. */
-export function createState(theme: ThemeName): AppState {
+/**
+ * The state of the app when it starts.
+ *
+ * @param editorOptions what the SQL editors use besides their text.
+ */
+export function createState(theme: ThemeName, editorOptions: VimOptions = {}): AppState {
   return {
     theme: themes[theme],
     mode: "normal",
@@ -81,6 +89,7 @@ export function createState(theme: ThemeName): AppState {
     tab: "results",
     profile: null,
     open: null,
+    editor: createEditor("", editorOptions),
     notification: null,
     help: null,
     searching: null,

@@ -1,6 +1,6 @@
 exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes it 1`] = `
 ╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ○ shop-local              repo ││ The SQL ╭─ Keys ───────────────────────────────────────────────────────────────╮                                           │
+│ ○ shop-local              repo ││ 1       ╭─ Keys ───────────────────────────────────────────────────────────────╮                                           │
 │ ○ shop-staging            repo ││         │ List                                                                 │                                           │
 │ ○ shop-prod            RO user ││         │   Enter               open the item, or fold and unfold a branch     │                                           │
 ╰────────────────────────────────╯│         │   l or Right          unfold the branch, or open the item            │                                           │
@@ -41,11 +41,11 @@ exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes
 │                                ││         │   Ctrl+w              erase a word                                   │                                           │
 │                                ││         │   Ctrl+u              erase the whole search                         │                                           │
 │                                ││         │                                                                      │                                           │
-│                                ││         │ Help                                                                 │                                           │
-│                                ││         │   j or Down           scroll down                                    │                                           │
-│                                ││         │   k or Up             scroll up                                      │                                           │
-│                                ││         │   Ctrl+d or PgDn      scroll half a page down                        │                                           │
-│                                ││         ╰───────────────────────────────────────────────────────── 1-44 of 48 ─╯                                           │
+│                                ││         │ Editor                                                               │                                           │
+│                                ││         │   h or Left           move left                                      │                                           │
+│                                ││         │   j or Down           move down                                      │                                           │
+│                                ││         │   k or Up             move up                                        │                                           │
+│                                ││         ╰───────────────────────────────────────────────────────── 1-44 of 95 ─╯                                           │
 ╰────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close
@@ -72,7 +72,7 @@ exports[`at 80x24 > ? opens the help over the panels, and Escape, ? or q closes 
 │ No│   [                   show the previous tab of the results           │   │
 ╰───│   ]                   show the next tab of the results               │   │
 ╭─ 4│   Tab or Ctrl+w w     go to the next panel                           │   │
-│ No╰───────────────────────────────────────────────────────── 1-18 of 48 ─╯   │
+│ No╰───────────────────────────────────────────────────────── 1-18 of 95 ─╯   │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected
  j k scroll · Esc close

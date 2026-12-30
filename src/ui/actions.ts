@@ -1,6 +1,7 @@
 // The changes of the shell's own state. They take the state and do nothing else, so that keys,
 // commands and tests share them.
-import type { ThemeName } from "../core/index.ts"
+import { quoteIdentifier, type ThemeName } from "../core/index.ts"
+import { createEditor } from "./editor/editor.ts"
 import {
   type AppState,
   mainPanels,
@@ -17,8 +18,15 @@ const sidebarColumn = sidebarPanels.map((id): PanelId => id)
 const mainColumn = mainPanels.map((id): PanelId => id)
 const panelOrder = [...sidebarColumn, ...mainColumn]
 
-/** Gives the focus to a panel. While zoomed, that panel takes the work area. */
+/**
+ * Gives the focus to a panel. While zoomed, that panel takes the work area. The SQL editor goes
+ * back to normal mode when it loses the focus.
+ */
 export function focusPanel(state: AppState, id: PanelId): void {
+  if (state.focus === "sql" && id !== "sql") {
+    state.editor.vim.settle()
+    state.mode = "normal"
+  }
   state.focus = id
   const sidebar = sidebarPanels.find((panel) => panel === id)
   if (sidebar !== undefined) {
@@ -71,9 +79,25 @@ export function showTab(state: AppState, id: TabId): void {
   state.tab = id
 }
 
-/** Changes what the SQL and Results panels are about, starting with its rows. */
-export function openObject(state: AppState, open: OpenObject): void {
+/** The statement that shows the rows of what is open. */
+function statementOf(open: OpenObject): string {
+  if (open.kind === "query") {
+    return ""
+  }
+  const { schema, name } = open.relation
+  return `SELECT * FROM ${quoteIdentifier(schema)}.${quoteIdentifier(name)};`
+}
+
+/**
+ * Changes what the SQL and Results panels are about, starting with its rows. The SQL panel gets
+ * `sql`: for a table, the statement that reads all of it unless given.
+ */
+export function openObject(state: AppState, open: OpenObject, sql = statementOf(open)): void {
+  if (state.focus === "sql") {
+    state.mode = "normal"
+  }
   state.open = open
+  state.editor = createEditor(sql, state.editor.options)
   state.tab = "results"
 }
 

@@ -1,12 +1,39 @@
-import { putMessage } from "../draw.ts"
-import type { Panel } from "../panel.ts"
+import type { Key } from "tui"
+import { notify } from "../actions.ts"
+import { isModified } from "../editor/editor.ts"
+import { drawEditor } from "../editor/view.ts"
+import type { App, Panel, PanelArea, PanelInput } from "../panel.ts"
 import type { AppState } from "../state.ts"
 
-function title({ open }: AppState): string {
-  if (open === null) {
-    return "SQL"
+function title({ open, editor }: AppState): string {
+  const name = open === null ? "" : ` · ${open.kind === "table" ? open.relation.name : open.title}`
+  return `SQL${name}${isModified(editor) ? " [+]" : ""}`
+}
+
+function handle({ state }: App, key: Key): readonly Key[] {
+  const { vim } = state.editor
+  const result = vim.handle(key)
+  state.mode = vim.mode
+  if (result.type === "unhandled") {
+    return result.keys
   }
-  return `SQL · ${open.kind === "table" ? open.relation.name : open.title}`
+  if (vim.message !== undefined) {
+    notify(state, vim.message, "warning")
+  }
+  return []
+}
+
+const input: PanelInput = {
+  handle,
+  pending: ({ editor }) => editor.vim.pending,
+  prompt: ({ editor }) => {
+    const { prompt } = editor.vim
+    return prompt === undefined ? null : `/${prompt}`
+  },
+}
+
+function draw({ frame, theme, rect, state, focused }: PanelArea): void {
+  drawEditor({ frame, theme, rect }, state.editor, focused)
 }
 
 /** Panel 5: the statement that produced the rows of the results panel. */
@@ -14,5 +41,8 @@ export const sqlPanel: Panel = {
   id: "sql",
   name: "SQL",
   title,
-  draw: (area) => putMessage(area, "The SQL statement will appear here."),
+  component: () => "editor",
+  input,
+  contentRows: ({ editor }) => editor.vim.buffer.lines.length,
+  draw,
 }

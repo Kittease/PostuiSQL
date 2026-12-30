@@ -97,7 +97,7 @@ test("while a search is typed, no other key works", async () => {
 
 test("a panel without a list ignores the keys of lists", () => {
   const ui = openUiTest()
-  ui.press("g", "5", "/", "j", "n")
+  ui.press("g", "6", "/", "j", "n")
   assert.equal(ui.app.state.mode, "normal")
   assert.equal(ui.app.state.searching, null)
   assert.equal(ui.app.state.notification, null)

@@ -58,7 +58,9 @@ for (const [columns, rows] of [
       const actions = ui.app.keymap.actions()
       assert.ok(actions.length > 20)
       for (const { id, description } of actions) {
-        const found = seen.filter((line) => line.endsWith(`  ${description}`))
+        const found = seen.filter((line) =>
+          line.replace(/ \([a-z ]+ mode\)$/, "").endsWith(`  ${description}`),
+        )
         assert.equal(found.length, 1, id)
       }
       assert.equal(seen.filter((line) => line === "Everywhere").length, 1)
@@ -108,7 +110,7 @@ test("a resize keeps the help full, and scrolling goes on from what is shown", (
   const before = helpLines(ui)
   ui.press("k")
   assert.deepEqual(helpLines(ui).slice(1), before.slice(0, -1))
-  ui.terminal.resize(160, 60)
+  ui.terminal.resize(160, 120)
   assert.doesNotMatch(ui.screen(), /\d+-\d+ of/)
   assert.equal(helpLines(ui)[0], "List")
 })
@@ -126,8 +128,8 @@ for (const name of themeNames) {
   test(`in the ${name} theme, the help is drawn on its own surface, inside a border`, () => {
     const theme = themes[name]
     const ui = openUiTest({ theme: name })
-    // The SQL panel has no list, so the keys of everywhere come first.
-    ui.press("g", "5", "?")
+    // The Results panel has no keys of its own, so the keys of everywhere come first.
+    ui.press("g", "6", "?")
     const at = ui.terminal.find("╭─ Keys ")
     assert.ok(at)
     const { x: left, y: top }: { x: number; y: number } = at
@@ -158,19 +160,19 @@ test("the actions of the focused panel come first, with the keys in force", () =
   const ui = openUiTest()
   const { keymap } = ui.app
   keymap.register({
-    id: "sql.run",
-    description: "run the statement",
-    bindings: [{ context: "panel:sql", keys: "enter" }],
+    id: "results.refresh",
+    description: "run the statement again",
+    bindings: [{ context: "panel:results", keys: "R" }],
     run: () => {},
   })
   keymap.unbind("panel.zoom")
   keymap.bind("panel.zoom", { context: "global", keys: "Z" })
   ui.press("?", "G")
-  assert.match(helpLines(ui).at(-1) ?? "", /^Enter +run the statement$/)
-  ui.press("escape", "g", "5", "?")
+  assert.match(helpLines(ui).at(-1) ?? "", /^R +run the statement again$/)
+  ui.press("escape", "g", "6", "?")
   const lines = helpLines(ui)
-  assert.equal(lines[0], "SQL")
-  assert.match(lines[1] ?? "", /^Enter +run the statement$/)
+  assert.equal(lines[0], "Results")
+  assert.match(lines[1] ?? "", /^R +run the statement again$/)
   assert.deepEqual(lines.slice(2, 4), ["", "Everywhere"])
   ui.terminal.resize(160, 50)
   assert.ok(helpLines(ui).some((line) => /^Z +zoom/.test(line)))

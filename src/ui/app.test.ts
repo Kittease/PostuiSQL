@@ -143,11 +143,13 @@ test("on a short terminal, the last focused sidebar panel is the one expanded", 
   await ui.settle()
   assert.match(ui.screen(), /shop-prod/)
   ui.update((state) => focusPanel(state, "changes"))
-  const expanded = ui.screen()
+  // Without the last line: the hints follow the focus.
+  const panelLines = () => ui.terminal.screen().slice(0, -1).join("\n")
+  const expanded = panelLines()
   assert.match(expanded, /shop-local/)
   assert.doesNotMatch(expanded, /shop-staging/)
   ui.update((state) => focusPanel(state, "sql"))
-  assert.equal(ui.screen(), expanded)
+  assert.equal(panelLines(), expanded)
 })
 
 test("Structure and Relations are only there for a table", async () => {

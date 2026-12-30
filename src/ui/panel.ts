@@ -1,4 +1,4 @@
-import type { Rect } from "tui"
+import type { Key, Rect } from "tui"
 import type { Services } from "../core/index.ts"
 import type { ListItem, ListState } from "./components/list.ts"
 import type { Area } from "./draw.ts"
@@ -52,6 +52,20 @@ export interface TabStrip {
 }
 
 /**
+ * The keys of a component that edits text with modes and sequences of its own, such as the SQL
+ * editor. It takes each key before the keymap. Its commands are still registered as actions, so
+ * that the help lists them and the settings can change their keys.
+ */
+export interface PanelInput {
+  /** Takes a key. Returns the keys it has no use for, which the keymap then takes in order. */
+  handle: (app: App, key: Key) => readonly Key[]
+  /** The keys typed so far of a sequence that is not complete, or an empty string. */
+  pending: (state: AppState) => string
+  /** What is typed on the last line of the screen, such as `/orders`, or null. */
+  prompt: (state: AppState) => string | null
+}
+
+/**
  * One of the six numbered panels. Each has its own file in `panels/` and its line in
  * `panels/index.ts`. A panel never imports another one: they share the state.
  */
@@ -77,6 +91,8 @@ export interface Panel {
   list?: (state: AppState) => ListState | null
   /** Opens an item of the list, when its keys are pressed. */
   openItem?: (app: App, item: ListItem) => void
+  /** Set when the panel has a component that reads its keys itself. */
+  input?: PanelInput
   /** How many rows the content would fill, for the panels whose height follows it. */
   contentRows?: (state: AppState) => number
   /** Called once when the interface opens, to load what the panel shows. */

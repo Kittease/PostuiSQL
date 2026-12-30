@@ -1,0 +1,41 @@
+// An SQL editor as the state of the app holds it: the text with its modes, what was last saved,
+// and what drawing remembers.
+import { TextBuffer } from "./buffer.ts"
+import { Highlighter } from "./highlight.ts"
+import { Vim, type VimOptions } from "./vim.ts"
+
+/** The first line and the first terminal cell in view. */
+export interface EditorScroll {
+  top: number
+  left: number
+}
+
+/** An editor. Its text is in `vim.buffer`. */
+export interface EditorState {
+  readonly vim: Vim
+  /** What `vim` was made with, to make the next editor alike. */
+  readonly options: VimOptions
+  /** The lines as they were opened or last saved. */
+  saved: readonly string[]
+  /** Moved by drawing, which is what knows the size of the view, to keep the cursor in it. */
+  readonly scroll: EditorScroll
+  readonly highlighter: Highlighter
+}
+
+/** Creates an editor in normal mode at the start of `text`. */
+export function createEditor(text: string, options: VimOptions): EditorState {
+  const buffer = new TextBuffer(text)
+  return {
+    vim: new Vim(buffer, undefined, options),
+    options,
+    saved: buffer.lines,
+    scroll: { top: 0, left: 0 },
+    highlighter: new Highlighter(),
+  }
+}
+
+/** Whether the text differs from what was opened or last saved. Undoing every edit makes it equal. */
+export function isModified({ vim, saved }: EditorState): boolean {
+  const { lines } = vim.buffer
+  return lines.length !== saved.length || lines.some((line, index) => line !== saved[index])
+}

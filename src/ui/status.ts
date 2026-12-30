@@ -1,5 +1,5 @@
 // The two lines at the bottom of the screen.
-import { type Color, truncate, widthOf } from "tui"
+import { type Color, clusterAt, clusterEnd, truncate, widthOf } from "tui"
 import { type Area, put } from "./draw.ts"
 import type { Mode } from "./keymap/keymap.ts"
 import type { AppState, Notification, OpenObject } from "./state.ts"
@@ -67,6 +67,18 @@ export function drawStatus(area: Area, state: AppState, pending: string): void {
   if (badge !== "") {
     put(area, column + 2, 0, badge, { fg: theme.onAccent, bg: theme.warning, bold: true })
   }
+}
+
+/** Draws what is being typed in place of the hint line, with the cursor after it. */
+export function drawPrompt(area: Area, prompt: string): void {
+  const { frame, rect } = area
+  // The end is what is being typed, so the start is what is cut.
+  let shown = prompt
+  while (widthOf(shown) >= rect.columns) {
+    shown = shown.slice(clusterEnd(clusterAt(shown, 0)))
+  }
+  const end = put(area, 0, 0, shown)
+  frame.cursor = { x: rect.x + end, y: rect.y, shape: "bar" }
 }
 
 /** Draws the hint line. */

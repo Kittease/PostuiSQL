@@ -3,6 +3,7 @@ import { isCancelled, type Services, type ThemeName } from "../core/index.ts"
 import { actionSets } from "./action-sets.ts"
 import { notify } from "./actions.ts"
 import type { Area } from "./draw.ts"
+import { editorOptions } from "./editor/actions.ts"
 import { focusOf } from "./focus.ts"
 import { drawHelp } from "./help.ts"
 import { hintLine } from "./hints.ts"
@@ -10,10 +11,10 @@ import { createKeymap } from "./keymap/keymap.ts"
 import { typedText } from "./keymap/keys.ts"
 import { drawPanelFrame, drawTooSmall, layoutOf } from "./layout.ts"
 import { typeSearch } from "./list-actions.ts"
-import type { App, PanelArea } from "./panel.ts"
+import type { App, PanelArea, PanelInput } from "./panel.ts"
 import { panels } from "./panels/index.ts"
-import { createState } from "./state.ts"
-import { drawHints, drawStatus } from "./status.ts"
+import { type AppState, createState } from "./state.ts"
+import { drawHints, drawPrompt, drawStatus } from "./status.ts"
 import { componentTheme } from "./theme.ts"
 
 /** What the app needs from the terminal, or from the screen of a test. */
@@ -33,6 +34,17 @@ export interface AppShell extends App {
   detach: () => void
   /** Resolves when no effect is running. */
   idle: () => Promise<void>
+}
+
+/** The component that reads its own keys, when the next key is for it. */
+function inputOf(state: AppState): PanelInput | undefined {
+  const { modal = false } = focusOf(state, panels)
+  return modal ? undefined : panels.find((panel) => panel.id === state.focus)?.input
+}
+
+/** The keys typed so far of a sequence that is not complete, wherever they are kept. */
+function pendingKeys({ state, keymap }: App): string {
+  return keymap.pending() || (inputOf(state)?.pending(state) ?? "")
 }
 
 /** Draws the whole screen from the state. */
@@ -72,9 +84,14 @@ function drawApp(frame: Frame, app: App): void {
     const area: PanelArea = { frame, theme, rect, state, focused }
     panel.draw(area)
   }
-  drawStatus({ frame, theme, rect: layout.status }, state, keymap.pending())
-  const hints = hintLine(keymap, state.mode, focusOf(state, panels), layout.hints.columns)
-  drawHints({ frame, theme, rect: layout.hints }, hints)
+  drawStatus({ frame, theme, rect: layout.status }, state, pendingKeys(app))
+  const prompt = inputOf(state)?.prompt(state) ?? null
+  if (prompt === null) {
+    const hints = hintLine(keymap, state.mode, focusOf(state, panels), layout.hints.columns)
+    drawHints({ frame, theme, rect: layout.hints }, hints)
+  } else {
+    drawPrompt({ frame, theme, rect: layout.hints }, prompt)
+  }
   if (state.help !== null) {
     drawHelp(screen, app)
   }
@@ -82,8 +99,15 @@ function drawApp(frame: Frame, app: App): void {
 
 /** Creates the app on the given services. Nothing runs until `start`. */
 export function createApp(services: Services, theme: ThemeName): AppShell {
-  const state = createState(theme)
   const keymap = createKeymap()
+  const state: AppState = createState(
+    theme,
+    editorOptions(services, keymap, (error) => {
+      const reason = error instanceof Error ? error.message : String(error)
+      notify(state, `Copied inside PostuiSQL only. The system clipboard failed: ${reason}`, "error")
+      host?.redraw()
+    }),
+  )
   const guards: (() => boolean)[] = []
   let screen: Rect = { x: 0, y: 0, columns: 0, rows: 0 }
   const running = new Set<Promise<void>>()
@@ -98,6 +122,17 @@ export function createApp(services: Services, theme: ThemeName): AppShell {
       }
     }
     host?.redraw()
+  }
+
+  /** Gives a key to the keymap. Returns whether the key did something. */
+  function press(key: Key): boolean {
+    const { type } = keymap.handle(key, state.mode, focusOf(state, panels))
+    if (type === "passthrough" && state.searching !== null) {
+      const text = typedText(key)
+      typeSearch(state, text)
+      return text !== ""
+    }
+    return type === "handled" || type === "pending" || type === "cancelled"
   }
 
   const app: AppShell = {
@@ -128,18 +163,19 @@ export function createApp(services: Services, theme: ThemeName): AppShell {
       drawApp(frame, app)
     },
     keys: (key) => {
-      const pending = keymap.pending()
-      const { type } = keymap.handle(key, state.mode, focusOf(state, panels))
-      if (keymap.pending() !== pending) {
+      const pending = pendingKeys(app)
+      // The keymap finishes the sequences it has started, such as Ctrl+w then a direction.
+      const input = keymap.pending() === "" ? inputOf(state) : undefined
+      const left = input === undefined ? [key] : input.handle(app, key)
+      let used = left.length === 0
+      for (const unused of left) {
+        used = press(unused) || used
+      }
+      if (pendingKeys(app) !== pending) {
         // Also when nothing took the key: the status line must not show dropped keys.
         host?.redraw()
       }
-      if (type === "passthrough" && state.searching !== null) {
-        const text = typedText(key)
-        typeSearch(state, text)
-        return text !== ""
-      }
-      return type === "handled" || type === "pending" || type === "cancelled"
+      return used
     },
     start: (connected) => {
       host = connected
