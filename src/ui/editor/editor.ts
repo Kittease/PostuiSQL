@@ -1,7 +1,7 @@
-// An SQL editor as the state of the app holds it: the text with its modes, what was last saved,
+// An editor as the state of the app holds it: the text with its modes, what was last saved,
 // and what drawing remembers.
 import { TextBuffer } from "./buffer.ts"
-import { Highlighter } from "./highlight.ts"
+import { Highlighter, type SyntaxHighlighter } from "./highlight.ts"
 import { Vim, type VimOptions } from "./vim.ts"
 
 /** The first line and the first terminal cell in view. */
@@ -19,18 +19,22 @@ export interface EditorState {
   saved: readonly string[]
   /** Moved by drawing, which is what knows the size of the view, to keep the cursor in it. */
   readonly scroll: EditorScroll
-  readonly highlighter: Highlighter
+  readonly highlighter: SyntaxHighlighter
 }
 
-/** Creates an editor in normal mode at the start of `text`. */
-export function createEditor(text: string, options: VimOptions): EditorState {
+/** Creates an editor in normal mode at the start of `text`, which is SQL unless it is told otherwise. */
+export function createEditor(
+  text: string,
+  options: VimOptions,
+  highlighter: SyntaxHighlighter = new Highlighter(),
+): EditorState {
   const buffer = new TextBuffer(text)
   return {
     vim: new Vim(buffer, undefined, options),
     options,
     saved: buffer.lines,
     scroll: { top: 0, left: 0 },
-    highlighter: new Highlighter(),
+    highlighter,
   }
 }
 

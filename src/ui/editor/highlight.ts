@@ -33,8 +33,14 @@ function syntaxOf({ kind }: Token, next: Token | undefined): SyntaxToken | null 
   }
 }
 
-/** The colours of the lines of one text at a time. */
-export class Highlighter {
+/** Finds the coloured parts of the lines of a text, whatever the text is written in. */
+export interface SyntaxHighlighter {
+  /** The coloured parts of `lines[line]`, from left to right. */
+  spans: (lines: readonly string[], line: number) => readonly SyntaxSpan[]
+}
+
+/** The colours of the lines of one SQL text at a time. */
+export class Highlighter implements SyntaxHighlighter {
   #lines: readonly string[] = []
   #tokens: readonly Token[] = []
   /** The offset of each line in the text. */
