@@ -1,7 +1,9 @@
 import { createTestApp } from "tui"
 import { createFakeServices, type FakeServices } from "../../src/core/fakes/index.ts"
 import type { ThemeName } from "../../src/core/index.ts"
+import { actionSets } from "../../src/ui/action-sets.ts"
 import { type AppShell, createApp } from "../../src/ui/app.ts"
+import type { ActionSet } from "../../src/ui/panel.ts"
 import type { AppState } from "../../src/ui/state.ts"
 
 /** What a test can choose about the app it opens. */
@@ -9,10 +11,15 @@ export interface UiTestOptions {
   /** The size of the screen: 80x24 unless given. */
   columns?: number
   rows?: number
-  /** Fakes prepared by the test, for instance to delay or fail a call. */
+  /**
+   * Fakes prepared by the test, for instance to delay or fail a call. The app starts with the
+   * settings in `config.loadedSettings`.
+   */
   services?: FakeServices
   /** The theme to start with: the dark one unless given. */
   theme?: ThemeName
+  /** Actions added to those of the app, to test what every action can do. */
+  actions?: ActionSet
 }
 
 /** The whole app on fakes, on a screen in memory. */
@@ -48,8 +55,15 @@ export interface UiTest {
  * ```
  */
 export function openUiTest(options: UiTestOptions = {}): UiTest {
-  const { columns = 80, rows = 24, services = createFakeServices(), theme = "dark" } = options
-  const app = createApp(services, theme)
+  const {
+    columns = 80,
+    rows = 24,
+    services = createFakeServices(),
+    theme = "dark",
+    actions,
+  } = options
+  const sets = actions === undefined ? actionSets : [...actionSets, actions]
+  const app = createApp(services, theme, services.config.loadedSettings, sets)
   const terminal = createTestApp({ columns, rows, view: app.view, keys: app.keys })
   let stops = 0
   app.start({

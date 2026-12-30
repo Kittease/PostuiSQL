@@ -2,6 +2,8 @@ import { commands } from "./cli/commands/index.ts"
 import { usageError } from "./cli/errors.ts"
 import { processIo } from "./cli/io.ts"
 import { runCli } from "./cli/run.ts"
+import { configLocations, systemEnvironment } from "./config/paths.ts"
+import { loadSettings } from "./config/settings.ts"
 import { createFakeServices } from "./core/fakes/index.ts"
 import { createServices } from "./services.ts"
 import { runUi } from "./ui/app.ts"
@@ -19,9 +21,19 @@ process.exitCode = await runCli(process.argv.slice(2), {
         void io.stderr.write(`warning: ${message}\n`)
       },
     }),
-  openUi: async ({ target, demo, theme, color }) => {
+  openUi: async ({ target, demo, theme, projectDir, color }) => {
     if (demo) {
-      await runUi(createFakeServices(), { color, theme: theme ?? "dark", open: openSample })
+      const services = createFakeServices()
+      // Only the data is made up: the keys are those of the user.
+      services.config.loadedSettings = loadSettings(
+        configLocations(systemEnvironment(), projectDir),
+      )
+      await runUi(services, {
+        color,
+        theme: theme ?? "dark",
+        note: (line) => io.stderr.write(`${line}\n`),
+        open: openSample,
+      })
       return
     }
     if (target !== undefined) {

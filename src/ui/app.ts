@@ -1,5 +1,12 @@
 import { type Frame, type Key, paint, type Rect, runApp } from "tui"
-import { isCancelled, type Services, type ThemeName } from "../core/index.ts"
+import {
+  type ConfigProblem,
+  isCancelled,
+  type Loaded,
+  type Services,
+  type Settings,
+  type ThemeName,
+} from "../core/index.ts"
 import { actionSets } from "./action-sets.ts"
 import { notify } from "./actions.ts"
 import type { Area } from "./draw.ts"
@@ -7,11 +14,12 @@ import { editorOptions } from "./editor/actions.ts"
 import { focusOf } from "./focus.ts"
 import { drawHelp } from "./help.ts"
 import { hintLine } from "./hints.ts"
-import { createKeymap } from "./keymap/keymap.ts"
+import { type Context, createKeymap } from "./keymap/keymap.ts"
 import { typedText } from "./keymap/keys.ts"
+import { applyKeyOverrides } from "./keymap/remap.ts"
 import { drawPanelFrame, drawTooSmall, layoutOf } from "./layout.ts"
 import { typeSearch } from "./list-actions.ts"
-import type { App, PanelArea, PanelInput } from "./panel.ts"
+import type { ActionSet, App, PanelArea, PanelInput } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 import { type AppState, createState } from "./state.ts"
 import { drawHints, drawPrompt, drawStatus } from "./status.ts"
@@ -25,6 +33,8 @@ export interface Host {
 
 /** The app before it has a screen. Pass `view` and `keys` to tui, then call `start`. */
 export interface AppShell extends App {
+  /** What was wrong in the settings and has been ignored. */
+  readonly problems: readonly ConfigProblem[]
   view: (frame: Frame) => void
   /** Takes the keys no component took. Returns whether the key did something. */
   keys: (key: Key) => boolean
@@ -99,8 +109,24 @@ function drawApp(frame: Frame, app: App): void {
   }
 }
 
-/** Creates the app on the given services. Nothing runs until `start`. */
-export function createApp(services: Services, theme: ThemeName): AppShell {
+/** The warning about the settings. It is short: the whole messages do not fit in the status line. */
+function noticeOf(problems: readonly ConfigProblem[]): string {
+  return problems.length === 1
+    ? "1 problem in config.toml. Quit to read it."
+    : `${problems.length} problems in config.toml. Quit to read them.`
+}
+
+/**
+ * Creates the app on the given services and settings. Nothing runs until `start`.
+ *
+ * @param sets the actions of the app. Tests add their own to the registered ones.
+ */
+export function createApp(
+  services: Services,
+  theme: ThemeName,
+  settings: Loaded<Settings>,
+  sets: readonly ActionSet[] = actionSets,
+): AppShell {
   const keymap = createKeymap()
   const state: AppState = createState(
     theme,
@@ -137,7 +163,9 @@ export function createApp(services: Services, theme: ThemeName): AppShell {
     return type === "handled" || type === "pending" || type === "cancelled"
   }
 
+  const problems = [...settings.problems]
   const app: AppShell = {
+    problems,
     state,
     services,
     keymap,
@@ -195,10 +223,15 @@ export function createApp(services: Services, theme: ThemeName): AppShell {
       }
     },
   }
-  for (const actions of actionSets) {
+  for (const actions of sets) {
     for (const action of actions(app)) {
       keymap.register(action)
     }
+  }
+  const places = panels.map((panel): Context => `panel:${panel.id}`)
+  problems.push(...applyKeyOverrides(keymap, settings.value.keys, places))
+  if (problems.length > 0) {
+    notify(state, noticeOf(problems), "warning")
   }
   return app
 }
@@ -209,15 +242,21 @@ export interface UiOptions {
   color: boolean
   /** The theme to start with. */
   theme: ThemeName
+  /** Writes a line that stays in the terminal once the interface is closed. */
+  note: (line: string) => Promise<void>
   /** What to load first, once the interface is there. */
   open?: (app: App) => Promise<void>
 }
 
 /** Runs the interface in the terminal, and resolves when the user leaves it. */
 export async function runUi(services: Services, options: UiOptions): Promise<void> {
-  const { color, theme, open } = options
-  const app = createApp(services, theme)
+  const { color, theme, note, open } = options
+  // Before the first frame, so that no key does anything else than what the user chose.
+  const app = createApp(services, theme, await services.config.settings())
   const { view, keys } = app
+  for (const problem of app.problems) {
+    await note(problem.message)
+  }
   const terminal = color ? runApp({ view, keys }) : runApp({ view, keys, colors: "none" })
   app.start({ redraw: () => terminal.redraw(), stop: () => terminal.stop() })
   if (open !== undefined) {

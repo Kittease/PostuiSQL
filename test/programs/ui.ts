@@ -1,7 +1,8 @@
 // Draws the app on fakes in every situation the shell handles, and prints the screens.
 // `test/ui-native.test.ts` runs it with Node and as a native executable.
 import { createTestApp } from "tui"
-import { themeNames } from "../../src/core/index.ts"
+import { createFakeServices } from "../../src/core/fakes/index.ts"
+import { defaultSettings, themeNames } from "../../src/core/index.ts"
 import {
   focusPanel,
   notify,
@@ -257,3 +258,26 @@ for (const dates of [
     console.log(openChart("line", data, columns, rows).screen)
   }
 }
+
+// Keys from the configuration: one that applies, one that conflicts, one for no action.
+const services = createFakeServices()
+const file = "/work/shop/.postuisql/config.toml"
+const keys = [
+  { context: null, action: "panel.zoom", keys: ["Z"], file },
+  { context: null, action: "app.quit", keys: ["g"], file },
+  { context: "panel:sql", action: "panel.zom", keys: [], file },
+]
+services.config.loadedSettings = {
+  value: {
+    ui: defaultSettings.ui,
+    theme: defaultSettings.theme,
+    keys,
+    editor: defaultSettings.editor,
+    grid: defaultSettings.grid,
+  },
+  problems: [],
+}
+const remapped = openUiTest({ services })
+console.log(remapped.screen(), JSON.stringify(remapped.app.problems))
+remapped.press("Z", "?")
+console.log(remapped.screen())
