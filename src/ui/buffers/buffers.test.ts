@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { parseSnippet } from "../../config/snippets.ts"
 import { createFakeServices } from "../../core/fakes/index.ts"
 import type { DataSource } from "../../core/index.ts"
 import { focusPanel, openObject, showTab } from "../actions.ts"
@@ -367,10 +368,13 @@ describe(":bd", () => {
 
   /** A snippet with a line deleted from its text. */
   async function openModified(): Promise<UiTest> {
-    const ui = openUiTest()
+    const services = createFakeServices()
+    const text = "-- @title Pending\nselect 1;\nselect 2;"
+    services.config.snippets.items = [parseSnippet(pending, text)]
+    const ui = openUiTest({ services })
     await ui.settle()
     ui.update((state) => {
-      openObject(state, pending, "-- @title Pending\nselect 1;\nselect 2;")
+      openObject(state, pending, text)
       focusPanel(state, "sql")
     })
     ui.press("G", "d", "d")

@@ -4,8 +4,9 @@ import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { parseSnippet } from "../../config/snippets.ts"
 import { createFakeServices } from "../../core/fakes/index.ts"
 import type { Report, Scope, Snippet } from "../../core/index.ts"
-import { focusPanel } from "../actions.ts"
+import { focusPanel, openObject } from "../actions.ts"
 import { bufferTitles } from "../buffers/titles.ts"
+import { openSample } from "../demo.ts"
 import { followDelayMs } from "./files.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/queries/queries.test.ts
@@ -208,6 +209,151 @@ describe("opening", () => {
   })
 })
 
+describe(":w", () => {
+  /** `sales/revenue` with its last line deleted. */
+  async function openModified(): Promise<UiTest> {
+    const ui = await openPanel()
+    await goTo(ui, "revenue")
+    await press(ui, "enter")
+    ui.press("G", "k", "d", "d")
+    return ui
+  }
+
+  test("saves the snippet, and keeps its header", async () => {
+    const ui = await openModified()
+    assert.deepEqual(titles(ui), ["sales/revenue [+]"])
+    assert.match(ui.screen(), /◇ revenue +\[\+\]/)
+    await command(ui, "w")
+    assert.deepEqual(titles(ui), ["sales/revenue"])
+    assert.ok(saved(ui).includes(`repo/sales/revenue: ${header}select 1;\n`))
+    assert.deepEqual(messages(ui), ["sales/revenue.sql is saved."])
+  })
+
+  test("keeps the line breaks and the first mark of the file", async () => {
+    const ui = await openPanel(80, 40, [snippet("repo", "a", "\ufeffselect 1;\r\nselect 2;\r\n")])
+    await press(ui, "g", "g", "enter")
+    ui.press("x")
+    await command(ui, "w")
+    assert.deepEqual(saved(ui), ["repo/a: \ufeffelect 1;\r\nselect 2;\r\n"])
+  })
+
+  test("asks when another program changed the file", async () => {
+    const changed = snippet("repo", "sales/revenue", "select 3;\n")
+    for (const [keys, text, inFile] of [
+      [["enter"], `${header}select 1;\n`, "select 3;\n"],
+      [["g", "g", "enter"], `${header}select 1;\n`, `${header}select 1;\n`],
+      [["k", "enter"], "select 3;\n", "select 3;\n"],
+    ] as const) {
+      const ui = await openModified()
+      writeFile(ui, changed)
+      await command(ui, "w")
+      assert.match(prose(ui), /Another program changed this file/)
+      await press(ui, ...keys)
+      assert.equal(textOf(ui), text)
+      assert.ok(saved(ui).includes(`repo/sales/revenue: ${inFile}`))
+    }
+  })
+
+  test("a failure keeps the changes, and gives the reason", async () => {
+    const ui = await openModified()
+    ui.services.config.snippets.failNext(new Error("The disk is full."))
+    await command(ui, "w")
+    assert.deepEqual(messages(ui), ["The disk is full."])
+    assert.deepEqual(titles(ui), ["sales/revenue [+]"])
+  })
+
+  test("does not write over a file that cannot be read", async () => {
+    const ui = await openModified()
+    const { repo } = ui.services.config.directories
+    const file = `${repo}/queries/sales/revenue.sql`
+    ui.services.config.snippets.items = []
+    ui.services.config.snippets.problems = [{ file, line: null, key: null, message: "Not UTF-8." }]
+    await command(ui, "w")
+    assert.deepEqual(saved(ui), [])
+    assert.ok(messages(ui).includes("Not UTF-8."))
+  })
+
+  test("saves the snippet first, then reviews the queued changes", async () => {
+    const ui = await openPanel()
+    ui.app.run(() => openSample(ui.app))
+    await ui.settle()
+    ui.update((state) => focusPanel(state, "results"))
+    await press(ui, "d", "d")
+    assert.equal(ui.app.state.queue.changes.length, 1)
+    await goTo(ui, "may")
+    await press(ui, "enter")
+    ui.press("x")
+    await command(ui, "w")
+    assert.equal(ui.app.state.review, null)
+    assert.match(messages(ui).at(-1) ?? "", /may\.sql is saved\. .*type :w again to review/)
+    await command(ui, "w")
+    assert.notEqual(ui.app.state.review, null)
+  })
+
+  test("says how to save a query that has no file", async () => {
+    const ui = await openPanel()
+    ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, "select 1"))
+    await command(ui, "w")
+    assert.match(messages(ui)[0] ?? "", /Type :saveas <name>/)
+  })
+})
+
+describe(":saveas", () => {
+  async function openScratch(): Promise<UiTest> {
+    const ui = await openPanel()
+    ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, "select 1;"))
+    return ui
+  }
+
+  test("asks for the scope, and the buffer becomes the snippet", async () => {
+    const ui = await openScratch()
+    await command(ui, "saveas sales/new")
+    assert.match(prose(ui), /Save sales\/new in › the repository .*your home directory/)
+    await press(ui, "j", "enter")
+    assert.ok(saved(ui).includes("user/sales/new: select 1;"))
+    assert.deepEqual(titles(ui), ["sales/new"])
+    assert.ok(rowsOf(ui).includes("  new"))
+    await command(ui, "saveas other")
+    await press(ui, "escape")
+    assert.deepEqual(titles(ui), ["sales/new"])
+  })
+
+  test("without a repository, there is nothing to ask", async () => {
+    const services = createFakeServices()
+    services.config.directories = { user: "/home/ada/.postuisql", repo: null, state: "/state" }
+    services.config.snippets.items = []
+    const ui = openUiTest({ services })
+    await ui.settle()
+    await command(ui, "saveas mine")
+    assert.deepEqual(saved(ui), ["user/mine: "])
+  })
+
+  test("asks before it replaces a snippet, or hides one", async () => {
+    const ui = await openScratch()
+    await command(ui, "saveas sales/revenue")
+    await press(ui, "enter")
+    assert.match(prose(ui), /There is already a snippet named sales\/revenue/)
+    await press(ui, "enter")
+    assert.deepEqual(titles(ui), ["scratch"])
+    await command(ui, "saveas tries/one")
+    await press(ui, "enter")
+    assert.match(prose(ui), /Two snippets with the same name/)
+    await press(ui, "y")
+    assert.ok(saved(ui).includes("repo/tries/one: select 1;"))
+  })
+
+  test("refuses the name of a snippet that is open", async () => {
+    const ui = await openPanel()
+    await goTo(ui, "revenue")
+    await press(ui, "enter")
+    await command(ui, "new")
+    await command(ui, "saveas sales/revenue")
+    await press(ui, "enter")
+    assert.match(messages(ui)[0] ?? "", /is open in another buffer/)
+    assert.ok(saved(ui).includes(`repo/sales/revenue: ${header}select 1;\nselect 2;\n`))
+  })
+})
+
 describe("creating, renaming and deleting", () => {
   test("n creates a snippet in the folder of the cursor, and opens it", async () => {
     const ui = await openPanel()
@@ -233,6 +379,26 @@ describe("creating, renaming and deleting", () => {
     assert.match(prose(ui), /The snippet was not created\. The disk is full\./)
     await press(ui, "enter")
     assert.ok(saved(ui).includes("repo/pendings: "))
+  })
+
+  test("r renames the file, the row and the buffer, even behind another one", async () => {
+    const ui = await openPanel()
+    await goTo(ui, "revenue")
+    await press(ui, "enter")
+    ui.press("x")
+    await command(ui, "new")
+    await goTo(ui, "revenue")
+    await press(ui, "r")
+    assert.match(prose(ui), /Rename sales\/revenue/)
+    ui.terminal.type("s")
+    await press(ui, "enter")
+    assert.ok(rowsOf(ui).includes("  revenues"))
+    assert.deepEqual(titles(ui), ["sales/revenues [+]", "scratch"])
+    assert.match(messages(ui)[0] ?? "", /now sales\/revenues\. dashboard still uses sales\/revenue/)
+    await press(ui, "g", "t")
+    await command(ui, "w")
+    assert.ok(saved(ui).some((text) => text.startsWith("repo/sales/revenues: - @title")))
+    assert.ok(!saved(ui).some((text) => text.startsWith("repo/sales/revenue: ")))
   })
 
   test("r comes back with the reason when the file cannot be renamed", async () => {

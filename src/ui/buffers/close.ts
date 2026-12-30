@@ -1,30 +1,13 @@
 // Closing a buffer, after asking what to do with what was typed in it.
-import { parseSnippet } from "../../config/snippets.ts"
 import { notify } from "../actions.ts"
 import { confirm, select } from "../components/dialog.ts"
 import { isModified } from "../editor/editor.ts"
 import { wasTyped } from "../filter/typed.ts"
 import type { App } from "../panel.ts"
+import { saveSnippet } from "../queries/save.ts"
 import { closeContent } from "../run/run.ts"
 import type { BufferContent } from "./buffers.state.ts"
 import { contentOf, nameOf, removeBuffer } from "./buffers.ts"
-
-/**
- * Writes the text of a snippet buffer to its file. Rejects when it cannot be written. Does nothing
- * for a table or a query, which have no file.
- */
-export async function saveSnippet({ services }: App, content: BufferContent): Promise<void> {
-  const { open, editor } = content
-  if (open?.kind !== "snippet") {
-    return
-  }
-  const { buffer } = editor.vim
-  const { lines } = buffer
-  const { scope, name } = open
-  await services.config.snippets.save(parseSnippet({ scope, name }, buffer.text))
-  // Not the lines of now: more can have been typed meanwhile.
-  editor.saved = lines
-}
 
 /** Asks before what was typed is lost. Gives false when the buffer must stay. */
 async function mayClose(app: App, content: BufferContent): Promise<boolean> {
@@ -44,8 +27,7 @@ async function mayClose(app: App, content: BufferContent): Promise<boolean> {
       ],
     })
     if (answer === "save") {
-      await saveSnippet(app, content)
-      return !isModified(editor)
+      return (await saveSnippet(app, content)) && !isModified(editor)
     }
     return answer === "discard"
   }

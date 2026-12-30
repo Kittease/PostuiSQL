@@ -1,5 +1,6 @@
 // Several buffers: the strip, the keys and the list that go from one to another, a run that ends
 // behind another buffer, closing one with a question, and leaving the connection.
+import { parseSnippet } from "../../../src/config/snippets.ts"
 import { createFakeServices } from "../../../src/core/fakes/index.ts"
 import { focusPanel, openObject } from "../../../src/ui/actions.ts"
 import { openSample } from "../../../src/ui/demo.ts"
@@ -18,6 +19,12 @@ export const expected: readonly string[] = [
 
 export async function run(): Promise<void> {
   const services = createFakeServices()
+  const text = "select 1;\nselect 2;"
+  const { snippets } = services.config
+  snippets.items = [
+    ...snippets.items.filter(({ name }) => name !== "pending-orders"),
+    parseSnippet({ scope: "repo", name: "pending-orders" }, text),
+  ]
   const ui = openUiTest({ services })
   await ui.settle()
   ui.app.run(() => openSample(ui.app))
@@ -42,7 +49,7 @@ export async function run(): Promise<void> {
     const relation = { schema: "public", name: "customers" }
     console.log(openObject(app, { kind: "table", relation }))
     const snippet = { kind: "snippet", scope: "repo", name: "pending-orders" } as const
-    console.log(openObject(app, snippet, "select 1;\nselect 2;"))
+    console.log(openObject(app, snippet, text))
     console.log(openObject(app, { kind: "table", relation: { schema: "public", name: "orders" } }))
     focusPanel(app, "sql")
   })

@@ -1,5 +1,6 @@
 import type { Command } from "../command-line/registry.ts"
 import type { App } from "../panel.ts"
+import { saveShown } from "../queries/save.ts"
 import { openReview } from "./review.ts"
 
 /** After the commands of the shell, before `:run`. */
@@ -11,8 +12,12 @@ export function reviewCommands(app: App): readonly Command[] {
     {
       name: "w",
       aliases: ["write"],
-      description: "review the queued changes, then apply them",
-      run: () => openReview(app),
+      description: "save the snippet, or review the queued changes and apply them",
+      run: () => {
+        if (!saveShown(app)) {
+          openReview(app)
+        }
+      },
     },
   ]
 }
