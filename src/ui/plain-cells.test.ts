@@ -24,6 +24,15 @@ function command(ui: UiTest, line: string): void {
 /** The screen without its last line, the key hints: any feature that adds a key changes it. */
 const withoutHints = (ui: UiTest) => ui.screen().split("\n").slice(0, -1).join("\n")
 
+/** Queues a new row above 1063 and the deletion of 1062, which keeps the cursor. */
+async function queueRows(ui: UiTest): Promise<void> {
+  await openDemo(ui)
+  for (const keys of [["j", "o"], ["escape"], ["j", "j", "d", "d"]]) {
+    ui.press(...keys)
+    await ui.settle()
+  }
+}
+
 const isAscii = (text: string) => /^[\n -~]*$/.test(text)
 
 describe("ui.glyphs = ascii", () => {
@@ -50,6 +59,16 @@ describe("ui.glyphs = ascii", () => {
       command(ui, "set ui.glyphs unicode")
       ui.advance(60_000)
       assert.equal(ui.screen(), before)
+    })
+
+    test(`tells new and deleted rows from the others at ${columns}x${rows}`, async () => {
+      const ui = openUiTest({ columns, rows })
+      await queueRows(ui)
+      command(ui, "set ui.glyphs ascii")
+      assert.ok(isAscii(ui.screen()), ui.screen())
+      assert.match(ui.screen(), /\| {3}\. +1064 .*\n.*\| \+ +DEFAULT .*\n.*\| {3}\. +1063 /)
+      assert.match(ui.screen(), /\| - \. +1062 /)
+      assert.match(ui.screen(), /\| \+ ! new row needs /)
     })
   }
 
@@ -91,8 +110,11 @@ describe("ui.glyphs = ascii", () => {
 })
 
 describe("without colours", () => {
-  /** The texts drawn in reverse and those underlined, row by row. */
-  function marked({ terminal }: UiTest, attribute: "inverse" | "underline"): string[] {
+  /** The texts drawn with an attribute, row by row. */
+  function marked(
+    { terminal }: UiTest,
+    attribute: "inverse" | "underline" | "italic" | "strikethrough",
+  ): string[] {
     const { columns, rows } = terminal.frame.rect
     const found: string[] = []
     for (let y = 0; y < rows; y++) {
@@ -118,6 +140,24 @@ describe("without colours", () => {
       assert.ok(marked(ui, "inverse").some((text) => /shop-local/.test(text)))
       // The current cell of the grid, which no longer has the focus.
       assert.ok(marked(ui, "underline").includes("1064"))
+    })
+  }
+
+  for (const [columns, rows] of [
+    [80, 24],
+    [160, 50],
+  ] as const) {
+    test(`new and deleted rows are still visible at ${columns}x${rows}`, async () => {
+      const ui = openUiTest({ columns, rows, colors: "none" })
+      await queueRows(ui)
+      assert.match(ui.screen(), /│ \+ +DEFAULT /)
+      assert.match(ui.screen(), /│ - ◻ +1062 /)
+      const italic = marked(ui, "italic")
+      assert.ok(italic.filter((text) => text === "DEFAULT").length >= 4, italic.join("|"))
+      // The cell under the cursor is crossed out as the others, and in reverse too.
+      const crossed = marked(ui, "strikethrough")
+      assert.deepEqual(crossed.slice(0, 4), ["1062", "17", "refunded", "310.49"])
+      assert.ok(marked(ui, "inverse").includes("1062"))
     })
   }
 
