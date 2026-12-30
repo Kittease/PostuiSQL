@@ -22,6 +22,8 @@ export interface MotionInput {
   goal: number
   /** The last character looked for, by this motion or by one before. */
   find?: CharacterFind | undefined
+  /** The last text searched for, by this motion or by one before. */
+  pattern?: string | undefined
 }
 
 /**

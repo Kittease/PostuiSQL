@@ -3,8 +3,8 @@
 import type { Key } from "tui"
 import type { Mode } from "../keymap/keymap.ts"
 import { chordOf, formatKeys, parseKeys } from "../keymap/keys.ts"
-import type { Position, SelectionMode, TextBuffer } from "./buffer.ts"
-import { cellAt } from "./graphemes.ts"
+import type { Position, Range, SelectionMode, TextBuffer } from "./buffer.ts"
+import { cellAt, clustersOf } from "./graphemes.ts"
 import {
   blockBackward,
   blockForward,
@@ -26,7 +26,14 @@ import {
   wordEnd,
   wordForward,
 } from "./motions.ts"
-import { findCharacter, repeatFind, reverseFind } from "./search.ts"
+import {
+  findCharacter,
+  matchesInLine,
+  repeatFind,
+  reverseFind,
+  searchBackward,
+  searchForward,
+} from "./search.ts"
 
 /** The modes of the editor. In visual mode, `buffer.selection` says if whole lines are selected. */
 export type VimMode = Exclude<Mode, "command">
@@ -51,6 +58,8 @@ export interface VimMotionCommand extends VimCommandBase {
   motion: Motion
   /** Set when the next key is the character to look for, which the motion gets as `find`. */
   find?: FindStyle
+  /** `new` when a pattern is typed first, up to Enter; `repeat` when the last one is used. */
+  search?: "new" | "repeat"
 }
 
 /** Something the editor does when its keys are pressed: moves the cursor, or anything else. */
@@ -60,7 +69,8 @@ export type VimCommand =
 /**
  * What became of a key.
  * - `handled`: the editor used it.
- * - `pending`: it is part of a count or a sequence; `Vim.pending` says what was typed.
+ * - `pending`: it is part of a count, a sequence or a search pattern; `Vim.pending` and
+ *   `Vim.prompt` say what was typed.
  * - `unhandled`: the editor has no use for `keys`, which are all those typed since the last
  *   command, count included. The panel can give them to the keymap, in order.
  */
@@ -88,6 +98,17 @@ function find(id: string, description: string, keys: string, style: FindStyle): 
   const bindings = [{ keys, modes: moving }]
   const motion = findCharacter
   return { kind: "motion", id: `editor.${id}`, description, bindings, motion, find: style }
+}
+
+function search(
+  id: string,
+  description: string,
+  keys: string,
+  motion: Motion,
+  pattern: "new" | "repeat",
+): VimCommand {
+  const bindings = [{ keys, modes: moving }]
+  return { kind: "motion", id: `editor.${id}`, description, bindings, motion, search: pattern }
 }
 
 function action(
@@ -122,6 +143,9 @@ export const vimCommands: readonly VimCommand[] = [
   find("till-back", "Go back to just after a character", "T", { backward: true, till: true }),
   motion("find-repeat", "Find the same character again", ";", repeatFind),
   motion("find-reverse", "Find the same character the other way", ",", reverseFind),
+  search("search", "Search for text", "/", searchForward, "new"),
+  search("search-next", "Go to the next match", "n", searchForward, "repeat"),
+  search("search-previous", "Go to the previous match", "N", searchBackward, "repeat"),
   action("insert", "Insert before the cursor", "i", ["normal"], (vim) => vim.startInsert()),
   action("append", "Insert after the cursor", "a", ["normal"], (vim) => {
     const { line, column } = vim.buffer.cursor
@@ -208,9 +232,13 @@ export class Vim {
   #count: number | undefined
   #chords: readonly string[] = []
   #keys: readonly Key[] = []
-  /** The command whose keys are typed but that still needs a character. */
+  /** The command whose keys are typed but that still needs a character or a pattern. */
   #reading: VimMotionCommand | undefined
+  #prompt: string | undefined
   #find: CharacterFind | undefined
+  #pattern: string | undefined
+  #matchesShown = false
+  #message: string | undefined
   /** The goal of vertical motions, and where the cursor must still be for it to hold. */
   #goal: { readonly cell: number; readonly line: number; readonly column: number } | undefined
 
@@ -221,14 +249,33 @@ export class Vim {
     )
   }
 
-  /** The current mode, as the keymap names it. */
-  get mode(): VimMode {
-    return this.#mode
+  /** The current mode, as the keymap names it: `command` while a search pattern is typed. */
+  get mode(): Mode {
+    return this.#prompt === undefined ? this.#mode : "command"
+  }
+
+  /** The search pattern being typed after `/`, or undefined when none is. */
+  get prompt(): string | undefined {
+    return this.#prompt
+  }
+
+  /** What to tell the user about the last key, such as a search that found nothing. */
+  get message(): string | undefined {
+    return this.#message
   }
 
   /** The count and keys typed so far, such as `5g`, or an empty string. */
   get pending(): string {
     return `${this.#count ?? ""}${formatKeys(this.#chords)}`
+  }
+
+  /**
+   * The matches to highlight in a line: those of the pattern being typed, or else of the last
+   * search. Escape in normal mode hides them until the next search.
+   */
+  matchesIn(line: number): readonly Range[] {
+    const pattern = this.#prompt || (this.#matchesShown ? this.#pattern : undefined)
+    return pattern === undefined ? [] : matchesInLine(this.buffer, line, pattern)
   }
 
   /** Takes a key. */
@@ -237,16 +284,28 @@ export class Vim {
       this.insertText(key.text)
       return { type: "handled" }
     }
+    if (this.#prompt !== undefined && key.name === "paste") {
+      // A pattern is one line, and a copied line often comes with its break.
+      this.#prompt += key.text.split(/[\r\n]/)[0] ?? ""
+      return { type: "pending" }
+    }
     const chord = chordOf(key)
     if (chord === null) {
       return { type: "unhandled", keys: [key] }
     }
+    this.#message = undefined
     if (chord === "escape" && this.#keys.length > 0) {
       this.reset()
       return { type: "handled" }
     }
+    if (chord === "escape" && this.#mode === "normal" && this.#matchesShown) {
+      this.#matchesShown = false
+      return { type: "handled" }
+    }
     if (this.#reading !== undefined) {
-      return this.#readCharacter(this.#reading, chord, key)
+      return this.#prompt === undefined
+        ? this.#readCharacter(this.#reading, chord, key)
+        : this.#readPattern(this.#reading, this.#prompt, chord, key)
     }
     if (this.#mode !== "insert" && this.#countDigit(chord)) {
       this.#keys = [...this.#keys, key]
@@ -255,9 +314,10 @@ export class Vim {
     return this.#handleChord(chord, key)
   }
 
-  /** Drops the pending count and keys. */
+  /** Drops the pending count and keys, and the search pattern being typed. */
   reset(): void {
     this.#reading = undefined
+    this.#prompt = undefined
     this.#count = undefined
     this.#chords = []
     this.#keys = []
@@ -342,10 +402,11 @@ export class Vim {
     const match = candidates.find((entry) => entry.chords.length === chords.length)
     if (match !== undefined) {
       const { command } = match
-      if (command.kind === "motion" && command.find) {
+      if (command.kind === "motion" && (command.find || command.search === "new")) {
         this.#chords = chords
         this.#keys = keys
         this.#reading = command
+        this.#prompt = command.find ? undefined : ""
         return { type: "pending" }
       }
       return this.#complete(command)
@@ -377,6 +438,29 @@ export class Vim {
     return this.#complete(command)
   }
 
+  /** Takes a key while a search pattern is typed. */
+  #readPattern(command: VimMotionCommand, typed: string, chord: string, key: Key): VimResult {
+    if (chord === "enter") {
+      // As in vim, an empty pattern stands for the last one.
+      this.#pattern = typed || this.#pattern
+      return this.#complete(command)
+    }
+    if (chord === "backspace") {
+      if (typed === "") {
+        this.reset()
+        return { type: "handled" }
+      }
+      this.#prompt = clustersOf(typed).slice(0, -1).join("")
+      return { type: "pending" }
+    }
+    const text = typedText(key)
+    if (text === undefined) {
+      return { type: "unhandled", keys: [key] }
+    }
+    this.#prompt = typed + text
+    return { type: "pending" }
+  }
+
   /** Runs a command that has all it needs, with the count typed before it. */
   #complete(command: VimCommand): VimResult {
     const count = this.#count
@@ -394,7 +478,12 @@ export class Vim {
       count,
       goal: this.#currentGoal(),
       find: this.#find,
+      pattern: this.#pattern,
     })
+    if (command.search !== undefined) {
+      this.#matchesShown = target !== undefined
+      this.#message = target === undefined ? this.#notFound() : undefined
+    }
     if (target === undefined) {
       return
     }
@@ -406,6 +495,12 @@ export class Vim {
     this.buffer.endGroup()
     this.#follow(target)
     this.buffer.beginGroup()
+  }
+
+  #notFound(): string {
+    return this.#pattern === undefined
+      ? "There is no search to repeat. Type / and the text to look for."
+      : `"${this.#pattern}" was not found.`
   }
 
   #follow({ to, goal }: MotionTarget): void {
