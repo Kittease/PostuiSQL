@@ -244,6 +244,64 @@ describe("contexts", () => {
   })
 })
 
+describe("a modal component", () => {
+  beforeEach(() => {
+    add("quit", on("global", "q"))
+    add("zoom", on("panel:results", "z"))
+    add("close", on("component:help", "escape"))
+    focus = { panel: "results", component: "help", modal: true }
+  })
+
+  test("keeps every key from the panel and the global bindings", () => {
+    assert.deepEqual(types("qz\x1b"), ["unhandled", "unhandled", "handled"])
+    assert.deepEqual(ran, ["close"])
+  })
+
+  test("drops the keys that were pending before it opened", () => {
+    add("top", on("global", "gg"))
+    focus = { panel: "results", component: "help" }
+    press("g")
+    focus = { panel: "results", component: "help", modal: true }
+    assert.deepEqual(press("g"), [{ type: "unhandled", keys: "g" }])
+  })
+})
+
+describe("reachable", () => {
+  const reachable = () => keymap.reachable(mode, focus).map((binding) => binding.action)
+
+  test("lists the bindings of the focus and the mode, from the innermost context out", () => {
+    add("quit", on("global", "q"))
+    add("open", on("panel:schema", "enter"))
+    add("edit", on("component:grid", "i"))
+    add("leave", on("global", "escape", "insert"))
+    focus = { panel: "schema", component: "grid" }
+    assert.deepEqual(reachable(), ["edit", "open", "quit"])
+    focus = { panel: "results" }
+    assert.deepEqual(reachable(), ["quit"])
+    mode = "insert"
+    assert.deepEqual(reachable(), ["leave"])
+  })
+
+  test("leaves out the keys that an inner context takes", () => {
+    add("quit", on("global", "q"))
+    add("word", on("global", "gg"))
+    add("panel-1", on("global", "g1"))
+    add("delete", on("global", "d"))
+    add("record", on("component:grid", "q"))
+    add("top", on("component:grid", "gg"))
+    add("delete-row", on("component:grid", "dd"))
+    focus = { component: "grid" }
+    assert.deepEqual(reachable(), ["record", "top", "delete-row", "panel-1"])
+  })
+
+  test("stops at a modal component", () => {
+    add("quit", on("global", "q"))
+    add("close", on("component:help", "escape"))
+    focus = { component: "help", modal: true }
+    assert.deepEqual(reachable(), ["close"])
+  })
+})
+
 describe("insert and command modes", () => {
   beforeEach(() => {
     add("down", on("global", "j"))

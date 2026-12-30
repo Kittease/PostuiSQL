@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { createKeyReader } from "tui"
-import { chordOf, formatKeys, isPrintable, parseKeys } from "./keys.ts"
+import { chordOf, displayKeys, formatKeys, isPrintable, parseKeys } from "./keys.ts"
 
 /** The chords of the bytes a terminal sends. */
 function chords(bytes: string): (string | null)[] {
@@ -96,6 +96,26 @@ describe("formatKeys", () => {
     test(`writes "${text}" so that it reads back the same`, () => {
       const parsed = parseKeys(text)
       assert.equal(formatKeys(parsed), text)
+    })
+  }
+})
+
+describe("displayKeys", () => {
+  for (const [keys, shown] of [
+    ["gg", "gg"],
+    ["G", "G"],
+    ["+", "+"],
+    ["ctrl+w h", "Ctrl+w h"],
+    ["shift+tab", "Shift+Tab"],
+    ["ctrl+alt+x", "Ctrl+Alt+x"],
+    ["ctrl++", "Ctrl++"],
+    ["escape", "Esc"],
+    ["pagedown", "PgDn"],
+    ["ctrl+space", "Ctrl+Space"],
+    ["f5", "F5"],
+  ] as const) {
+    test(`shows "${keys}" as "${shown}"`, () => {
+      assert.equal(displayKeys(parseKeys(keys)), shown)
     })
   }
 })

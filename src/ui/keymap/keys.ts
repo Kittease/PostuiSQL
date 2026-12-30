@@ -127,3 +127,27 @@ export function formatKeys(chords: readonly string[]): string {
     !/^[a-z]{2,}\+/i.test(together)
   return compact ? together : chords.join(" ")
 }
+
+/** The keys whose usual name is not their own with a capital. */
+const shortNames: Readonly<Record<string, string>> = {
+  escape: "Esc",
+  delete: "Del",
+  insert: "Ins",
+  pageup: "PgUp",
+  pagedown: "PgDn",
+}
+
+function displayChord(chord: string): string {
+  const match = /^((?:(?:ctrl|alt|shift)\+)*)(.+)$/.exec(chord)
+  const key = match?.[2] ?? chord
+  const modifiers = (match?.[1] ?? "").split("+").filter((modifier) => modifier !== "")
+  const capital = (word: string) => word.slice(0, 1).toUpperCase() + word.slice(1)
+  const name = namedKeys.includes(key) ? (shortNames[key] ?? capital(key)) : key
+  return [...modifiers.map(capital), name].join("+")
+}
+
+/** Writes chords for the user to read: `gg`, `Ctrl+w h`, `Shift+Tab`, `Esc`. */
+export function displayKeys(chords: readonly string[]): string {
+  const separator = chords.every((chord) => [...chord].length === 1) ? "" : " "
+  return chords.map(displayChord).join(separator)
+}

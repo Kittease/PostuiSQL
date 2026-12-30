@@ -15,6 +15,8 @@ export type Context = "global" | `panel:${string}` | `component:${string}`
 export interface Focus {
   panel?: string
   component?: string
+  /** Whether the component is over everything else: only its own bindings apply. */
+  modal?: boolean
 }
 
 /** A key sequence that runs an action in one context. */
@@ -37,12 +39,24 @@ export interface Invocation {
   context: Context
 }
 
+/** How the hint line shows an action. */
+export interface Hint {
+  /** What the action does, in a word or two. Actions with the same label share one hint. */
+  label: string
+  /** The only panel whose hints show it. Unset, it is shown wherever its keys work. */
+  panel?: string
+  /** Whether it stays when there is no room for every hint. It is then the last one. */
+  pinned?: boolean
+}
+
 /** Something the user can do with keys. */
 export interface Action {
   /** A stable name that configuration refers to, such as `grid.delete-row`. */
   id: string
   /** What it does, in a few words, for the help and the hints. */
   description: string
+  /** For the most useful actions of a context. The others are only in the help. */
+  hint?: Hint
   /** The default bindings. `Keymap.bindings` gives the ones in force. */
   bindings: readonly Binding[]
   run: (invocation: Invocation) => void
@@ -89,6 +103,8 @@ export interface Keymap {
   actions: () => readonly Action[]
   /** Every binding in force, in registration order. */
   bindings: () => readonly ActiveBinding[]
+  /** The bindings whose keys work in a mode and a place, from the innermost context out. */
+  reachable: (mode: Mode, focus: Focus) => readonly ActiveBinding[]
   /**
    * Takes a key. The focused component's bindings win over its panel's, which win over the
    * global ones. Pending keys are dropped when the mode or the focus is no longer the same.
@@ -113,6 +129,9 @@ export function contextsOf(focus: Focus): Context[] {
   const contexts: Context[] = []
   if (focus.component !== undefined) {
     contexts.push(`component:${focus.component}`)
+    if (focus.modal === true) {
+      return contexts
+    }
   }
   if (focus.panel !== undefined) {
     contexts.push(`panel:${focus.panel}`)
@@ -216,6 +235,23 @@ export function createKeymap(): Keymap {
     )
   }
 
+  function reachable(mode: Mode, focus: Focus): ActiveBinding[] {
+    const found: ActiveBinding[] = []
+    for (const context of contextsOf(focus)) {
+      const own = bindings.filter(
+        (binding) =>
+          binding.context === context &&
+          binding.modes.includes(mode) &&
+          !found.some(
+            (inner) =>
+              startsWith(inner.chords, binding.chords) || startsWith(binding.chords, inner.chords),
+          ),
+      )
+      found.push(...own)
+    }
+    return found
+  }
+
   function pending(): string {
     const keys = formatKeys(chords)
     const apart = count !== "" && chords.length > 0 && !isPrintable(chords[0] ?? "")
@@ -289,6 +325,7 @@ export function createKeymap(): Keymap {
     unbind,
     actions: () => actions,
     bindings: () => bindings,
+    reachable,
     handle,
     pending,
     reset,
