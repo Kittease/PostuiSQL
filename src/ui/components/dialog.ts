@@ -83,7 +83,7 @@ export interface FieldState {
   /** What a `choice` or a `toggle` goes through. */
   readonly options: readonly Option[]
   readonly placeholder: string
-  readonly required: boolean
+  readonly required: (values: FormValues) => boolean
   readonly validate: Validate
   value: string
   /** What was wrong when the form was submitted, or an empty string. */
@@ -253,6 +253,8 @@ export interface FormField {
   readonly placeholder?: string
   /** Whether it is refused when empty. */
   readonly required?: boolean
+  /** The same, when that depends on the other fields. It then wins over `required`. */
+  readonly requiredWhen?: (values: FormValues) => boolean
   /** Checks a value that is not empty, when the form is submitted. */
   readonly validate?: Validate
 }
@@ -292,7 +294,7 @@ function openField(field: FormField): FieldState {
     kind,
     options,
     placeholder,
-    required,
+    required: field.requiredWhen ?? (() => required),
     validate: field.validate ?? (() => null),
     value: known ? value : (options[0]?.value ?? ""),
     error: "",
@@ -483,7 +485,7 @@ function errorOf(field: FieldState, values: FormValues): string {
   const value = values[field.name] ?? ""
   // Spaces can be a password, but not a name.
   const blank = field.kind === "password" ? value === "" : value.trim() === ""
-  if (blank && field.required) {
+  if (blank && field.required(values)) {
     return "This cannot be empty."
   }
   if (value === "") {

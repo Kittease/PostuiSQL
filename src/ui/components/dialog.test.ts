@@ -517,6 +517,26 @@ describe("prompt", () => {
 })
 
 describe("form", () => {
+  test("can require a field only for some values of another one", async () => {
+    const ui = openUiTest()
+    const answer = ask(ui, () =>
+      form(ui.app, {
+        title: "Filter",
+        fields: [
+          { name: "check", label: "Check", kind: "toggle", value: "true" },
+          { name: "value", label: "Value", requiredWhen: ({ check }) => check === "true" },
+        ],
+      }),
+    )
+    ui.press("enter")
+    await ui.settle()
+    assert.equal(answer(), "pending")
+    assert.match(ui.screen(), /› Value .*\n.*This cannot be empty\./)
+    ui.press("shift+tab", "l", "enter")
+    await ui.settle()
+    assert.deepEqual(answer(), { check: "false", value: "" })
+  })
+
   /** The row and the column of the cursor, from where a label is. */
   function cursorFrom(ui: UiTest, label: string) {
     const { cursor } = ui.terminal.frame
