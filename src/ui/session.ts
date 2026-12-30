@@ -98,6 +98,10 @@ export async function endSession({ session }: AppState): Promise<void> {
 function leaveConnection(app: App): void {
   const { state } = app
   const { connection } = state.session
+  if (state.grid !== null && state.focus === "results" && state.dialogs.length === 0) {
+    // A search being typed in these rows would keep the keys.
+    state.searching = null
+  }
   state.grid?.close()
   state.grid = null
   state.sources = []

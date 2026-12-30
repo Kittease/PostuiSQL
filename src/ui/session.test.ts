@@ -416,6 +416,27 @@ describe("one connection at a time", () => {
     assert.match(ui.screen(), /FROM public\.orders;|FROM "public"\."orders";/)
     assert.deepEqual(messages(ui), [])
   })
+
+  test("a search typed in rows that go gives the keys back, one typed in a list goes on", async () => {
+    for (const [panel, kept] of [
+      ["6", false],
+      ["1", true],
+    ] as const) {
+      const ui = openUiTest()
+      await ui.settle()
+      ui.app.run(() => openSample(ui.app))
+      await ui.settle()
+      ui.services.connections.pause()
+      await wait(ui, "g", "1", "j", "enter", "g", panel, "/")
+      ui.terminal.type("shop")
+      assert.match(status(ui), /^COMMAND/, panel)
+      ui.services.connections.resume()
+      await ui.settle()
+      assert.equal(ui.app.state.profile?.name, "shop-staging", panel)
+      assert.equal(ui.app.state.searching !== null, kept, panel)
+      assert.match(status(ui), kept ? /^COMMAND/ : /^NORMAL/, panel)
+    }
+  })
 })
 
 describe("x in the Profiles panel", () => {
