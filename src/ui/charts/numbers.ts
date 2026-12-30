@@ -109,6 +109,17 @@ const units: readonly { readonly size: number; readonly suffix: string }[] = [
   { size: 1e3, suffix: "k" },
 ]
 
+/** Writes a count in five characters at most, below a thousand trillions: `8`, `12.4k`, `1.0M`. */
+export function formatCompact(count: number): string {
+  // From 999,500 on, thousands would be rounded to `1000k`.
+  const unit = units.find(({ size }) => count >= size * 0.9995)
+  if (unit === undefined) {
+    return formatNumber(count, 0)
+  }
+  const inUnit = count / unit.size
+  return `${formatNumber(inUnit, inUnit < 99.95 ? 1 : 0)}${unit.suffix}`
+}
+
 /**
  * Returns what writes the ticks of an axis that go by `step` up to `end`. They all share a unit
  * and a number of decimals: `0.5k`, `1.0k`, `1.5k`. Thousands stay whole up to 10,000.

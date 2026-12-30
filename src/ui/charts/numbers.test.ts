@@ -3,6 +3,7 @@ import { describe, test } from "node:test"
 import {
   apportion,
   decimalsOf,
+  formatCompact,
   formatDigits,
   formatNumber,
   formatShort,
@@ -27,6 +28,24 @@ test("numbers have thousands separators and fixed decimals", () => {
 test("short numbers have only the decimals they need", () => {
   const texts = [1204, 12.5, 2.71899, 0.1 + 0.2].map((value) => formatShort(value))
   assert.deepEqual(texts, ["1,204", "12.5", "2.72", "0.3"])
+})
+
+test("compact counts keep about three digits, and change unit when rounding does", () => {
+  const cases: readonly [number, string][] = [
+    [0, "0"],
+    [999, "999"],
+    [1000, "1.0k"],
+    [12_400, "12.4k"],
+    [99_949, "99.9k"],
+    [99_950, "100k"],
+    [999_499, "999k"],
+    [999_500, "1.0M"],
+    [48_000_000, "48.0M"],
+    [7.25e12, "7.3T"],
+  ]
+  for (const [count, text] of cases) {
+    assert.equal(formatCompact(count), text)
+  }
 })
 
 test("the ticks of an axis share their unit and decimals", () => {
