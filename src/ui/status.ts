@@ -11,6 +11,11 @@ function nameOf(open: OpenObject): string {
   return open.kind === "table" ? `${open.relation.schema}.${open.relation.name}` : open.title
 }
 
+/** What is open in the main pane, or null. */
+function openName({ report, open }: AppState): string | null {
+  return report.opened?.title ?? (open === null ? null : nameOf(open))
+}
+
 function colorOf(level: Notification["level"], theme: Theme): Color {
   return level === "info" ? theme.muted : theme[level]
 }
@@ -69,7 +74,8 @@ export function drawStatus(area: Area, state: AppState, mode: Mode, pending: str
     }) + 1
 
   const profile = state.profile?.name ?? "not connected"
-  const open = state.open === null ? "" : ` › ${nameOf(state.open)}`
+  const name = openName(state)
+  const open = name === null ? "" : ` › ${name}`
   const badge = isReadOnly(state) ? " READ-ONLY " : ""
   const { length } = state.queue.changes
   const queued = length === 0 ? "" : `${length} queued`

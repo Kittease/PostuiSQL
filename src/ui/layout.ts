@@ -14,6 +14,8 @@ export interface LayoutInput {
   readonly expanded: SidebarPanelId
   /** Whether the focused panel takes the place of all the others. */
   readonly zoomed: boolean
+  /** The panels that are not on the screen, whose place the others of the main pane take. */
+  readonly hidden?: readonly PanelId[]
   /** How many rows the content of a panel would fill, or 0 when it does not say. */
   readonly contentRows: (id: PanelId) => number
 }
@@ -78,10 +80,11 @@ function placePanels(work: Rect, input: LayoutInput): PlacedPanel[] {
   const [side, main] = cutColumns(work, sidebarColumns(work.columns))
   const sidebar = split(side, "rows", sidebarSizes(work.rows, input))
   const sql = sqlRows(main.rows, input)
+  const shown = mainPanels.filter((id) => input.hidden?.includes(id) !== true)
   const pane = split(
     main,
     "rows",
-    mainPanels.map((id) => (id === "sql" ? sql : -1)),
+    shown.map((id) => (id === "sql" ? sql : -1)),
   )
   const placed: PlacedPanel[] = []
   for (const [index, id] of sidebarPanels.entries()) {
@@ -90,7 +93,7 @@ function placePanels(work: Rect, input: LayoutInput): PlacedPanel[] {
       placed.push({ id, rect })
     }
   }
-  for (const [index, id] of mainPanels.entries()) {
+  for (const [index, id] of shown.entries()) {
     const rect = pane[index]
     if (rect !== undefined) {
       placed.push({ id, rect })

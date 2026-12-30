@@ -132,9 +132,10 @@ export function rememberTable(app: App): void {
 }
 
 /** Whether opening a table would replace nothing, nor take the editor from under the user. */
-function isUntouched({ open, editor, focus }: AppState): boolean {
+function isUntouched({ open, report, editor, focus }: AppState): boolean {
   const { lines } = editor.vim.buffer
-  return open === null && focus !== "sql" && lines.length <= 1 && (lines[0] ?? "") === ""
+  const isEmpty = lines.length <= 1 && (lines[0] ?? "") === ""
+  return open === null && report.opened === null && focus !== "sql" && isEmpty
 }
 
 /** Opens a table of an earlier session, if it still exists and nothing else was opened meanwhile. */

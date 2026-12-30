@@ -115,6 +115,15 @@ function startRun(app: App, statements: readonly Statement[], from: number): voi
   const { state } = app
   const { run, session } = state
   const { connection } = session
+  if (state.report.opened !== null) {
+    // A statement that nobody sees must not run: it could write.
+    notify(
+      state,
+      "A report hides the SQL panel. Close it to see the statement, then run it.",
+      "warning",
+    )
+    return
+  }
   if (run.running) {
     notify(
       state,

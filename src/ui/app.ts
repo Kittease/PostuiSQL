@@ -10,7 +10,7 @@ import {
 } from "../core/index.ts"
 import { features as registeredFeatures } from "../generated/features.ts"
 import { actionSets } from "./action-sets.ts"
-import { notify } from "./actions.ts"
+import { hiddenPanels, notify } from "./actions.ts"
 import { busyLine, spinnerInterval } from "./busy.ts"
 import { explainError, guardEdits } from "./capability.ts"
 import { editLine } from "./command-line/line.ts"
@@ -121,6 +121,7 @@ function drawApp(
     focus: state.focus,
     expanded: state.lastSidebar,
     zoomed: state.zoomed,
+    hidden: hiddenPanels(state),
     contentRows: (id) => panels.find((panel) => panel.id === id)?.contentRows?.(state) ?? 0,
   })
   if (layout === null) {

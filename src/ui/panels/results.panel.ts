@@ -1,11 +1,15 @@
 import type { Panel, TabStrip } from "../panel.ts"
+import { dashboardFooter, drawDashboard, reportComponent } from "../report/view.ts"
 import type { AppState } from "../state.ts"
 import { activeTab, availableTabs } from "../tabs/index.ts"
 
 export const place = "main"
 export const order = 20
 
-function tabs(state: AppState): TabStrip {
+function tabs(state: AppState): TabStrip | null {
+  if (state.report.opened !== null) {
+    return null
+  }
   const available = availableTabs(state)
   const active = activeTab(state).id
   return {
@@ -14,13 +18,28 @@ function tabs(state: AppState): TabStrip {
   }
 }
 
-/** Panel 6: the tabs about the result of the statement. Each one is a file of `src/ui/tabs`. */
+/**
+ * Panel 6: the tabs about the result of the statement, each one a file of `src/ui/tabs`, or the
+ * report that is open.
+ */
 export const resultsPanel: Panel = {
   id: "results",
   name: "Results",
+  title: ({ report }) => (report.opened === null ? "Results" : `Report · ${report.opened.title}`),
   tabs,
-  footer: (state) => activeTab(state).footer?.(state) ?? "",
-  component: (state) => activeTab(state).component?.(state) ?? null,
-  mode: (state) => activeTab(state).mode?.(state) ?? null,
-  draw: (area) => activeTab(area.state).draw(area),
+  footer: (state) => {
+    const { opened } = state.report
+    return opened === null ? (activeTab(state).footer?.(state) ?? "") : dashboardFooter(opened)
+  },
+  component: (state) =>
+    state.report.opened === null ? (activeTab(state).component?.(state) ?? null) : reportComponent,
+  mode: (state) => (state.report.opened === null ? (activeTab(state).mode?.(state) ?? null) : null),
+  draw: (area) => {
+    const { opened } = area.state.report
+    if (opened === null) {
+      activeTab(area.state).draw(area)
+    } else {
+      drawDashboard(area, opened, area.focused, area.state.session.connection !== null)
+    }
+  },
 }

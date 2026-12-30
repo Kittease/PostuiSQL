@@ -111,8 +111,8 @@ export interface Panel {
   readonly name: string
   /** Written in the top border in place of the name. */
   title?: (state: AppState) => string
-  /** Written in place of the title. */
-  tabs?: (state: AppState) => TabStrip
+  /** Written in place of the title, unless null. */
+  tabs?: (state: AppState) => TabStrip | null
   /** Written in the bottom border. */
   footer?: (state: AppState) => string
   /**

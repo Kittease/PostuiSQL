@@ -205,11 +205,16 @@ async function mayDropTransaction(app: App): Promise<boolean> {
   })
 }
 
-/** Whether the user opened a transaction that can have changes to lose. */
-export function hasOpenTransaction({ session }: AppState): boolean {
+/**
+ * Whether the user opened a transaction that can have changes to lose. Those that a report runs its
+ * queries in only read.
+ */
+export function hasOpenTransaction({ session, report }: AppState): boolean {
   const { connection } = session
+  const isRefreshing = (report.opened?.stop ?? null) !== null
   return (
     connection !== null &&
+    !isRefreshing &&
     !connection.target.readOnly &&
     connection.transactionState === "in-transaction"
   )

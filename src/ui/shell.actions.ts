@@ -8,7 +8,7 @@ import {
   toggleZoom,
   wrapIndex,
 } from "./actions.ts"
-import type { Action } from "./keymap/keymap.ts"
+import type { Action, Hint } from "./keymap/keymap.ts"
 import type { App } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 import type { AppState } from "./state.ts"
@@ -16,8 +16,14 @@ import { activeTab, availableTabs } from "./tabs/index.ts"
 
 export const order = 10
 
-/** Shows the tab that many places further among those that exist, around both ends. */
+/**
+ * Shows the tab that many places further among those that exist, around both ends. Does nothing
+ * while a report hides them.
+ */
 export function cycleTab(state: AppState, step: number): void {
+  if (state.report.opened !== null) {
+    return
+  }
   const tabs = availableTabs(state)
   const active = activeTab(state).id
   const at = tabs.findIndex((tab) => tab.id === active)
@@ -42,6 +48,11 @@ function moveAction(state: AppState, direction: Direction, name: string, where: 
 /** The actions of the shell. */
 export function shellActions(app: App): readonly Action[] {
   const { state } = app
+  const tabHint: Hint = {
+    label: "tabs",
+    panel: "results",
+    when: () => state.report.opened === null,
+  }
   const jumps = panels.map(
     (panel, index): Action => ({
       id: `panel.${panel.id}`,
@@ -54,14 +65,14 @@ export function shellActions(app: App): readonly Action[] {
     {
       id: "tab.previous",
       description: "show the previous tab of the results",
-      hint: { label: "tabs", panel: "results" },
+      hint: tabHint,
       bindings: [{ context: "global", keys: "[" }],
       run: ({ count }) => cycleTab(state, -count),
     },
     {
       id: "tab.next",
       description: "show the next tab of the results",
-      hint: { label: "tabs", panel: "results" },
+      hint: tabHint,
       bindings: [{ context: "global", keys: "]" }],
       run: ({ count }) => cycleTab(state, count),
     },

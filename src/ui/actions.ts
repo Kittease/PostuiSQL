@@ -2,6 +2,7 @@
 // commands and tests share them.
 import { quoteIdentifier, type Settings, type ThemeName, withThemeName } from "../core/index.ts"
 import { createEditor } from "./editor/editor.ts"
+import { closeReport } from "./report/report.state.ts"
 import {
   type AppState,
   mainPanels,
@@ -16,23 +17,35 @@ import { themeOf } from "./theme-settings.ts"
 // Copies, because the native build refuses to pass the tuples themselves as lists of any panel.
 const sidebarColumn = sidebarPanels.map((id): PanelId => id)
 const mainColumn = mainPanels.map((id): PanelId => id)
-const panelOrder = [...sidebarColumn, ...mainColumn]
+
+/** The panels that are not on the screen: a report takes the place of the SQL panel too. */
+export function hiddenPanels({ report }: AppState): readonly PanelId[] {
+  return report.opened === null ? [] : ["sql"]
+}
+
+/** The panels of a column that are on the screen. */
+function shownIn(state: AppState, column: readonly PanelId[]): readonly PanelId[] {
+  const hidden = hiddenPanels(state)
+  return column.filter((id) => !hidden.includes(id))
+}
 
 /**
  * Gives the focus to a panel. While zoomed, that panel takes the work area. The SQL editor goes
- * back to normal mode when it loses the focus.
+ * back to normal mode when it loses the focus. While a report is open, it has the focus in place of
+ * the SQL panel.
  */
-export function focusPanel(state: AppState, id: PanelId): void {
+export function focusPanel(state: AppState, panel: PanelId): void {
+  const id = hiddenPanels(state).includes(panel) ? "results" : panel
   if (state.focus === "sql" && id !== "sql") {
     state.editor.vim.settle()
     state.mode = "normal"
   }
   state.focus = id
-  const sidebar = sidebarPanels.find((panel) => panel === id)
+  const sidebar = sidebarPanels.find((one) => one === id)
   if (sidebar !== undefined) {
     state.lastSidebar = sidebar
   }
-  const main = mainPanels.find((panel) => panel === id)
+  const main = mainPanels.find((one) => one === id)
   if (main !== undefined) {
     state.lastMain = main
   }
@@ -40,8 +53,9 @@ export function focusPanel(state: AppState, id: PanelId): void {
 
 /** Moves the focus along the numbers of the panels, around both ends. */
 export function cyclePanel(state: AppState, step: number): void {
-  const next = wrapIndex(panelOrder.indexOf(state.focus) + step, panelOrder.length)
-  focusPanel(state, panelOrder[next] ?? state.focus)
+  const order = [...sidebarColumn, ...shownIn(state, mainColumn)]
+  const next = wrapIndex(order.indexOf(state.focus) + step, order.length)
+  focusPanel(state, order[next] ?? state.focus)
 }
 
 /** Keeps an index inside a list by going around its ends. */
@@ -64,7 +78,7 @@ export function movePanel(state: AppState, direction: Direction, count = 1): voi
     }
     return
   }
-  const column = inSidebar ? sidebarColumn : mainColumn
+  const column = inSidebar ? sidebarColumn : shownIn(state, mainColumn)
   const wanted = column.indexOf(state.focus) + (direction === "j" ? count : -count)
   focusPanel(state, column[Math.max(0, Math.min(wanted, column.length - 1))] ?? state.focus)
 }
@@ -90,12 +104,14 @@ function statementOf(open: OpenObject): string {
 
 /**
  * Changes what the SQL and Results panels are about, starting with its rows. The SQL panel gets
- * `sql`: for a table, the statement that reads all of it unless given.
+ * `sql`: for a table, the statement that reads all of it unless given. A report that hides these
+ * panels is closed.
  */
 export function openObject(state: AppState, open: OpenObject, sql = statementOf(open)): void {
   if (state.focus === "sql") {
     state.mode = "normal"
   }
+  closeReport(state)
   state.open = open
   state.editor = createEditor(sql, state.editor.options)
   state.tab = "results"
