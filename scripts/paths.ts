@@ -10,3 +10,6 @@ export const tuiBinaryPath = join("dist", `smoke-tui${suffix}`)
 
 /** Where the native check builds its generated program, relative to the root of the repository. */
 export const nativeCheckBinaryPath = join("dist", `native-check${suffix}`)
+
+/** Where the smoke test builds its authentication program, relative to the root of the repository. */
+export const authBinaryPath = join("dist", `smoke-auth${suffix}`)

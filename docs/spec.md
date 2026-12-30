@@ -242,7 +242,7 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - Avoid `Intl` features that need ICU data beside the executable.
 - Two TypeScript configs. `tsconfig.json` is the one scriptc reads, and scriptc applies it to the sources of our dependencies too, so it holds only options that `tui` satisfies. `tsconfig.check.json` extends it with stricter options for our own code (`noUncheckedIndexedAccess`) and is the one `npm run typecheck` uses.
 - scriptc skips code that the entry does not use, so a passing build says nothing about a module that is not wired in yet. `npm run check:native` compiles every module under `src/`, used or not. `CLAUDE.md` lists what makes it fail.
-- The smoke test runs the built binary, not the TypeScript. It also builds and runs a minimal `tui` program (`test/fixtures/tui.ts`), so a change that stops `tui` from compiling is noticed.
+- The smoke test runs the built binary, not the TypeScript. It also builds and runs a minimal `tui` program (`test/fixtures/tui.ts`), so a change that stops `tui` from compiling is noticed, and a program that computes the answers of each login method (`test/programs/auth.ts`), so the cryptography is proven natively.
 
 ## Testing
 
