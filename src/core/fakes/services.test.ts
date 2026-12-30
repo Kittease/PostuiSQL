@@ -60,10 +60,11 @@ describe("connections", () => {
     assert.equal(services.connections.current, null)
   })
 
-  test("refuse a wrong password and an unknown database", async () => {
+  test("refuse a wrong or missing password and an unknown database", async () => {
     const { connections } = createFakeServices()
     connections.password = "right"
     await assert.rejects(connections.connect(local, "wrong"), { code: "28P01" })
+    await assert.rejects(connections.connect(local, null), { problem: "password-missing" })
     await connections.connect(local, "right")
     await assert.rejects(connections.connect({ ...local, database: "nope" }, "right"), {
       code: "3D000",

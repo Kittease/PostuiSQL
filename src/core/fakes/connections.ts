@@ -1,5 +1,5 @@
 import type { Connection, ConnectionTarget, RequestOptions } from "../connection.ts"
-import { PgError } from "../errors.ts"
+import { ConnectionError, PgError } from "../errors.ts"
 import type { ConnectionService } from "../services.ts"
 import { FakeConnection } from "./connection.ts"
 import { FakeDatabase } from "./database.ts"
@@ -12,7 +12,7 @@ import { Gate } from "./gate.ts"
 export class FakeConnections extends Gate implements ConnectionService {
   /** The databases of the server. Its host, port and user do not matter. */
   readonly databases: FakeDatabase[]
-  /** The only password accepted, or null to accept anything. */
+  /** The only password accepted, or null when the server asks for none. */
   password: string | null = null
   /** Every connection that was opened, in order. */
   readonly opened: FakeConnection[] = []
@@ -35,6 +35,9 @@ export class FakeConnections extends Gate implements ConnectionService {
     options: RequestOptions = {},
   ): Promise<Connection> {
     await this.pass(options.signal)
+    if (this.password !== null && password === null) {
+      throw new ConnectionError("password-missing", "The server asks for a password.")
+    }
     if (this.password !== null && password !== this.password) {
       const message = `password authentication failed for user "${target.user}"`
       throw new PgError({ severity: "FATAL", code: "28P01", message })
