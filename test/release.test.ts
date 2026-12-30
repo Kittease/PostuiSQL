@@ -1,0 +1,200 @@
+import assert from "node:assert/strict"
+import { execFileSync, spawnSync } from "node:child_process"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { after, describe, test } from "node:test"
+import { fileURLToPath } from "node:url"
+import { type Commit, parseTag, releaseNotes } from "../scripts/release-notes.ts"
+
+const root = fileURLToPath(new URL("..", import.meta.url))
+const directory = mkdtempSync(join(tmpdir(), "postuisql-release-"))
+after(() => rmSync(directory, { recursive: true, force: true }))
+
+describe("a release tag", () => {
+  test("gives the version, and tells a pre-release from its suffix", () => {
+    assert.deepEqual(parseTag("v1.20.3"), { tag: "v1.20.3", version: "1.20.3", prerelease: false })
+    assert.deepEqual(parseTag("v0.0.1-rc.1"), {
+      tag: "v0.0.1-rc.1",
+      version: "0.0.1-rc.1",
+      prerelease: true,
+    })
+  })
+
+  for (const tag of ["vnext", "v1", "v1.2", "1.2.3", "v01.2.3", "v1.2.3-", "v1.2.3-rc.01"]) {
+    test(`${tag} is refused`, () => {
+      assert.throws(() => parseTag(tag), /is not a release tag\. Name it like v1\.2\.3/)
+    })
+  }
+})
+
+describe("release notes", () => {
+  function notes(...subjects: string[]): string {
+    const commits = subjects.map((subject, index): Commit => ({ hash: `abc${index}`, subject }))
+    return releaseNotes(commits, "https://example.test/log")
+  }
+
+  test("group the commits by type, the most useful types first", () => {
+    assert.equal(
+      notes(
+        "👷 ci(TSQL-1): build every target",
+        "🐛 fix(TSQL-2): keep comments",
+        "✨ feat(TSQL-3): add themes",
+        "♻️ refactor(TSQL-3): share the colours",
+        "✨ feat(TSQL-4): add reports",
+        "feat!: rename the settings",
+        "Revert a change",
+      ),
+      `## Breaking changes
+
+- rename the settings (abc5)
+
+## Features
+
+- add themes (abc2)
+- add reports (abc4)
+
+## Bug fixes
+
+- keep comments (abc1)
+
+## Refactoring
+
+- share the colours (abc3)
+
+## Continuous integration
+
+- build every target (abc0)
+
+## Other changes
+
+- Revert a change (abc6)
+
+Full list of commits: https://example.test/log
+`,
+    )
+  })
+
+  test("have a section for every type that CLAUDE.md allows", () => {
+    const guide = readFileSync(join(root, "CLAUDE.md"), "utf8")
+    const [, list = ""] = /Conventional types: (.*?)\./.exec(guide) ?? []
+    const types = [...list.matchAll(/`(\w+)`/g)].map(([, type]) => type)
+    assert.ok(types.length > 0)
+    for (const type of types) {
+      assert.doesNotMatch(notes(`✨ ${type}(TSQL-1): do it`), /Other changes/, type)
+    }
+  })
+
+  test("show the characters of Markdown as they are written", () => {
+    assert.match(notes("fix: read <a> and *b_c*"), /- read \\<a> and \\\*b\\_c\\\* \(abc0\)/)
+  })
+
+  test("are cut at the end of a line when GitHub would refuse them", () => {
+    const text = notes(...Array.from({ length: 2000 }, () => `feat: ${"a".repeat(90)}`))
+    assert.ok(text.length <= 125_000)
+    assert.match(
+      text,
+      /\(abc\d+\)\n\nThe list is too long to be shown in full\.\n\nFull list of commits: \S+\n$/,
+    )
+  })
+})
+
+describe("the release script", () => {
+  const config = join(directory, "gitconfig")
+  writeFileSync(config, "[user]\n\tname = Test\n\temail = test@example.test\n")
+  // Keeps the settings of the machine out, such as signed commits and hooks.
+  const env = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: config,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GITHUB_SERVER_URL: "https://github.com",
+    GITHUB_REPOSITORY: "a/b",
+  }
+
+  function git(cwd: string, ...args: string[]): void {
+    execFileSync("git", args, { cwd, env, stdio: "pipe" })
+  }
+
+  /** Creates a repository. Each item is a commit, or a tag when it starts with `v`. */
+  function repository(...history: string[]): string {
+    const work = mkdtempSync(join(directory, "repository-"))
+    git(work, "init", "--quiet")
+    for (const item of history) {
+      if (/^v\d/.test(item)) {
+        git(work, "tag", item)
+      } else {
+        git(work, "commit", "--quiet", "--allow-empty", "-m", item)
+      }
+    }
+    return work
+  }
+
+  function release(cwd: string, ...args: string[]) {
+    const output = join(cwd, "output")
+    writeFileSync(output, "")
+    const { status, stderr } = spawnSync(
+      process.execPath,
+      [join(root, "scripts/release.ts"), ...args],
+      { cwd, env: { ...env, GITHUB_OUTPUT: output }, encoding: "utf8" },
+    )
+    const notes = () => readFileSync(join(cwd, "dist", "release-notes.md"), "utf8")
+    return { status, stderr, output: readFileSync(output, "utf8"), notes }
+  }
+
+  const history = [
+    "feat: one",
+    "v0.1.0",
+    "feat: two",
+    "v0.2.0-rc.1",
+    "fix: three",
+    "v0.2.0-rc.2",
+    "docs: four",
+    "v0.2.0",
+    "feat: five",
+  ]
+
+  test("starts the notes of a pre-release from the tag before it", () => {
+    const { status, stderr, output, notes } = release(repository(...history), "v0.2.0-rc.2")
+    assert.equal(status, 0, stderr)
+    assert.equal(output, "version=0.2.0-rc.2\nprerelease=true\n")
+    assert.match(
+      notes(),
+      /^## Bug fixes\n\n- three \([0-9a-f]+\)\n\n.*\/a\/b\/compare\/v0\.2\.0-rc\.1\.\.\.v0\.2\.0-rc\.2\n$/,
+    )
+  })
+
+  test("starts the notes of a final release from the last final one", () => {
+    const { status, stderr, output, notes } = release(repository(...history), "v0.2.0")
+    assert.equal(status, 0, stderr)
+    assert.equal(output, "version=0.2.0\nprerelease=false\n")
+    assert.match(notes(), /- two .*- three .*- four .*\/compare\/v0\.1\.0\.\.\.v0\.2\.0\n$/s)
+    assert.doesNotMatch(notes(), /- (one|five) /)
+  })
+
+  test("puts every commit in the notes of the first release", () => {
+    const first = release(repository("feat: one", "fix: two", "v0.0.1-rc.1"), "v0.0.1-rc.1")
+    assert.equal(first.status, 0, first.stderr)
+    assert.match(first.notes(), /- one .*- two .*\/a\/b\/commits\/v0\.0\.1-rc\.1\n$/s)
+    const only = release(repository("feat: one", "v0.0.1"), "v0.0.1")
+    assert.equal(only.status, 0, only.stderr)
+    assert.match(only.notes(), /- one /)
+  })
+
+  test("refuses a wrong tag, a missing one and an incomplete history", () => {
+    const work = repository("feat: one", "feat: two", "v0.1.0")
+    const refused = (cwd: string, args: string[], message: RegExp) => {
+      const { status, stderr, output } = release(cwd, ...args)
+      assert.equal(status, 1)
+      assert.match(stderr, message)
+      assert.equal(output, "")
+    }
+    refused(work, [], /Give the tag of the release/)
+    refused(work, ["vnext"], /vnext is not a release tag/)
+    refused(work, ["v0.2.0"], /git log .* failed/)
+
+    const shallow = join(work, "shallow")
+    const url = new URL(`file://${work.replaceAll("\\", "/").replace(/^(?!\/)/, "/")}`).href
+    git(work, "clone", "--quiet", "--depth", "1", "--branch", "v0.1.0", url, shallow)
+    refused(shallow, ["v0.1.0"], /The history is incomplete/)
+  })
+})

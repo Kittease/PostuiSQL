@@ -1,0 +1,146 @@
+// What a release tag means, and the notes of its release, written from the commits since the last one.
+import { spawnSync } from "node:child_process"
+
+/** What the tag of a release says about it. */
+export interface Release {
+  readonly tag: string
+  /** The tag without its `v`. */
+  readonly version: string
+  /** True for a version with a suffix, such as `0.1.0-rc.1`. */
+  readonly prerelease: boolean
+}
+
+/** A commit, with its short hash and the first line of its message. */
+export interface Commit {
+  readonly hash: string
+  readonly subject: string
+}
+
+const number = "(?:0|[1-9]\\d*)"
+const identifier = `(?:${number}|\\d*[A-Za-z-][0-9A-Za-z-]*)`
+const tagPattern = new RegExp(
+  `^v(${number}\\.${number}\\.${number}(-${identifier}(?:\\.${identifier})*)?)$`,
+)
+
+/** Reads a release tag. Throws when it is not `v` and a semantic version without build metadata. */
+export function parseTag(tag: string): Release {
+  const [, version, suffix] = tagPattern.exec(tag) ?? []
+  if (version === undefined) {
+    throw new Error(`${tag} is not a release tag. Name it like v1.2.3 or v1.2.3-rc.1.`)
+  }
+  return { tag, version, prerelease: suffix !== undefined }
+}
+
+/** Runs git and returns what it prints, or null when it fails and that is an answer. */
+function git(directory: string, args: string[], canFail: boolean): string | null {
+  const { status, stdout, stderr, error } = spawnSync("git", args, {
+    cwd: directory,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  if (error) {
+    throw new Error(`Could not start git: ${error.message}.`)
+  }
+  if (status === 0) {
+    return stdout.trimEnd()
+  }
+  if (canFail) {
+    return null
+  }
+  throw new Error(`git ${args.join(" ")} failed: ${stderr.trim()}`)
+}
+
+/**
+ * The tag that the notes of a release start from, or null for the first release. A final version
+ * starts from the last final one, so that its notes include what its pre-releases announced.
+ */
+export function previousTag(release: Release, directory: string): string | null {
+  const args = ["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"]
+  if (!release.prerelease) {
+    args.push("--exclude", "*-*")
+  }
+  // Fails when no tag is found, and when the release is the very first commit.
+  return git(directory, [...args, `refs/tags/${release.tag}^`], true)
+}
+
+/** The commits of a release that its previous tag does not have, oldest first, without merges. */
+export function commitsOf(release: Release, previous: string | null, directory: string): Commit[] {
+  if (git(directory, ["rev-parse", "--is-shallow-repository"], false) === "true") {
+    throw new Error("The history is incomplete. Run git fetch --unshallow --tags and try again.")
+  }
+  const end = `refs/tags/${release.tag}`
+  const range = previous === null ? end : `refs/tags/${previous}..${end}`
+  const log = git(
+    directory,
+    ["log", "--reverse", "--no-merges", "--format=%h %s", range, "--"],
+    false,
+  )
+  return (log ?? "")
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => {
+      const space = line.indexOf(" ")
+      return { hash: line.slice(0, space), subject: line.slice(space + 1) }
+    })
+}
+
+const breaking = "Breaking changes"
+const other = "Other changes"
+
+/** The section of each type of commit, in the order of the notes. */
+const sections = new Map([
+  ["feat", "Features"],
+  ["fix", "Bug fixes"],
+  ["perf", "Performance"],
+  ["docs", "Documentation"],
+  ["refactor", "Refactoring"],
+  ["test", "Tests"],
+  ["build", "Build"],
+  ["ci", "Continuous integration"],
+  ["chore", "Maintenance"],
+])
+
+/** Finds the section of a commit, and what to write there. An unknown form is kept whole. */
+function classify(subject: string): { section: string; text: string } {
+  // An optional gitmoji, the type, an optional scope, and ! for a breaking change.
+  const match = /^(?:[^\w\s]+ )?(\w+)(?:\([^)]*\))?(!?): (.+)$/u.exec(subject)
+  const [, type = "", mark = "", text = ""] = match ?? []
+  const section = sections.get(type)
+  if (section === undefined) {
+    return { section: other, text: subject }
+  }
+  return { section: mark === "!" ? breaking : section, text }
+}
+
+/** Makes Markdown show a text as it is written. */
+function escapeMarkdown(text: string): string {
+  return text.replace(/[\\`*_[\]<~]/g, "\\$&")
+}
+
+/** The longest text that GitHub takes for a release. */
+const maximumLength = 125_000
+
+/**
+ * Writes the notes of a release in Markdown, with the commits grouped by type. `changelog` is the
+ * address of the full list of commits. Notes too long for GitHub are cut at the end of a line.
+ */
+export function releaseNotes(commits: readonly Commit[], changelog: string): string {
+  const groups = new Map<string, string[]>()
+  for (const { hash, subject } of commits) {
+    const { section, text } = classify(subject)
+    const lines = groups.get(section) ?? []
+    lines.push(`- ${escapeMarkdown(text)} (${hash})`)
+    groups.set(section, lines)
+  }
+  const list = [breaking, ...sections.values(), other]
+    .filter((section) => groups.has(section))
+    .map((section) => `## ${section}\n\n${(groups.get(section) ?? []).join("\n")}\n\n`)
+    .join("")
+  const link = `Full list of commits: ${changelog}\n`
+  if (list.length + link.length <= maximumLength) {
+    return list + link
+  }
+  const notice = "\n\nThe list is too long to be shown in full.\n\n"
+  const end = list.lastIndexOf("\n", maximumLength - notice.length - link.length)
+  return list.slice(0, end) + notice + link
+}
