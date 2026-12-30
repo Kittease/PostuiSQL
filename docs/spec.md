@@ -170,6 +170,14 @@ test/            helpers and end-to-end scenarios
 
 Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `db` imports `core`, `pg`, `sql`. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
 
+Contracts that every module relies on (`src/core/index.ts`):
+
+- A value is the text the server sends, or null: `t` for true, all the digits of a bigint, `{a,b}` for an array. Codecs turn it into something to draw; the change queue compares and writes the text.
+- A connection runs one statement at a time and later calls wait for their turn. Anything that waits for the server takes an `AbortSignal`, and `isCancelled` recognises the error of a cancelled request.
+- `Services` takes the connection as an argument (`catalog.snapshot(connection)`, `data.open(connection, sql)`), and no service holds a "current" one.
+- Do not compare these objects by identity (`===`): the native build may copy an object when it is passed as another type. Compare ids, or scope and name.
+- `src/core/fakes/` has every service in memory (`createFakeServices`), with controls to delay, fail and inspect calls. It is what UI tests and the demo run on.
+
 Rules that keep parallel work from colliding:
 
 - A feature adds its own files and one registration line (panel registry, action registry, command registry). Do not edit another feature's module to wire yours in.
