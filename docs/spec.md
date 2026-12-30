@@ -13,6 +13,9 @@ This document records the decisions taken before the backlog was written. A tick
 - **Read-only profiles** disable editing entirely and are enforced on the server session too. There is no "production" tag: a profile is read-only or it is not.
 - **One active connection** at a time. Several saved profiles.
 - **Passwords** live only in the OS keychain (macOS Keychain, Linux Secret Service, Windows Credential Manager). Fallbacks: `PGPASSWORD`, pgpass, a prompt. PostuiSQL never writes a password to a file.
+  - The keychain is reached through the tool of each system (`security`, `secret-tool`, Windows PowerShell), with passwords on standard input and output only, never in process arguments.
+  - An entry is filed under `PostuiSQL` and `user/<profile>`, or `repo:<directory>/<profile>` so that a cloned repository cannot receive the password of another one.
+  - Resolution order: keychain, `PGPASSWORD`, pgpass, prompt. An unavailable keychain is reported and skipped.
 - **SSL** modes `disable`, `prefer` (default), `require`, `verify-ca`, `verify-full`.
 - **Paging.** Continuous virtual scrolling with windowed fetches; `G` reaches the real last row. Explicit pages are the accepted fallback if performance targets cannot be met.
 - **Snippets and reports** are files that can be committed and shared with a team.
