@@ -356,6 +356,18 @@ describe("opening a snippet", () => {
     assert.equal(ui.services.connections.current?.statements.length, count)
   })
 
+  test("asks for its parameters, then draws the chart", async () => {
+    const ui = await connect()
+    const bound = `${sales} where city = $1`
+    ui.services.shop.respond(bound, { fields: salesFields, rows: salesRows.slice(0, 2) })
+    const text = `-- @param city text = Lyon\n${line}\n${sales} where city = :city;`
+    await open(ui, snippetOf(text))
+    assert.match(ui.screen(), /city \(text\)/)
+    await press(ui, "enter")
+    assert.match(ui.screen(), /bar · 2 rows/)
+    assert.deepEqual(drawn(ui)?.categories, ["Jan", "Feb"])
+  })
+
   test("asks before it replaces what was typed", async () => {
     const ui = await connect()
     ui.update((state) => state.editor.vim.replaceText("select 1"))
