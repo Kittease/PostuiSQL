@@ -1,5 +1,33 @@
-// What the tests of the charts share: results to draw.
-import type { Field, Row } from "../../core/index.ts"
+// What the tests of the charts share: a chart drawn alone on a screen in memory.
+import { createTestApp } from "tui"
+import type { ChartType, Field, Row } from "../../core/index.ts"
+import { type Theme, themes } from "../theme.ts"
+import type { ChartData } from "./data.ts"
+import { drawChart } from "./index.ts"
+
+/** A chart on a screen of its own size. */
+export interface ChartTest {
+  readonly theme: Theme
+  readonly terminal: ReturnType<typeof createTestApp>
+  /** The screen as text, one line per row. */
+  readonly screen: string
+}
+
+/** Draws a chart that fills a screen of that size. */
+export function openChart(
+  type: ChartType,
+  data: ChartData,
+  columns: number,
+  rows: number,
+  theme: Theme = themes.dark,
+): ChartTest {
+  const terminal = createTestApp({
+    columns,
+    rows,
+    view: (frame) => drawChart({ frame, theme, rect: frame.rect }, type, data),
+  })
+  return { theme, terminal, screen: terminal.screen().join("\n") }
+}
 
 /** Describes the columns of a result by their names only. */
 export function fieldsOf(...names: readonly string[]): Field[] {
