@@ -75,7 +75,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Suggestions in the editor | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` or `Enter` accept · `Esc` close, and stay in insert mode |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
-| Profiles | `Enter` connect · `x` disconnect |
+| Profiles | `Enter` connect · `x` disconnect · `n` new · `e` edit · `y` duplicate · `dd` delete · in the form, `Ctrl+t` test the connection. While the list has a search, `n` goes to the next match: `/` then `Esc` forgets the search |
 | Schema | `Enter` open the table · `R` read the schemas and tables again · `.` show or hide the system schemas · the other keys of lists |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
 | Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:ls` `:bd` `:new` `:theme <name>` `:set <key> <value>` `:copy <fmt>` `:help` |
@@ -84,7 +84,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 
 ## Files
 
-Two scopes with the same layout. The repository scope is the nearest `.postuisql/` directory above the working directory; it is meant to be committed. The user scope is `~/.postuisql/` (`%USERPROFILE%\.postuisql` on Windows). On a name clash the repository copy wins. Creating a profile, snippet or report asks which scope to save in.
+Two scopes with the same layout. The repository scope is the nearest `.postuisql/` directory above the working directory; it is meant to be committed. When there is none, it is `.postuisql/` in the working directory, created by the first save. The home directory only has a user scope. The user scope is `~/.postuisql/` (`%USERPROFILE%\.postuisql` on Windows). On a name clash the repository copy wins. Creating a profile, snippet or report asks which scope to save in.
 
 ```
 .postuisql/
@@ -112,6 +112,8 @@ read_only = false
 - A profile with an unknown key, a wrong value or a `password` is refused with the file, line and key; the other profiles still load. A typo in `read_only` must not open a writable connection.
 - A user profile is not used in place of a refused repository profile of the same name.
 - A profile name cannot contain a slash, which would make the names of keychain entries ambiguous.
+- A name that is taken in the same scope is refused, also when the profile that has it is refused for a mistake. A name of the other scope can be used after a warning.
+- A pasted `postgres://` URL fills the form of a profile. What it leaves out gets the default of libpq, except the user. Its password only goes to the offer to save it in the keychain. What a profile cannot keep, such as `connect_timeout`, is named and left out.
 
 ```toml
 # config.toml, with the defaults
@@ -342,6 +344,8 @@ Rules that keep parallel work from colliding:
 - The UI is one state object, actions that mutate it, and async effects that go through `Services` and then redraw.
 - Every key binding is a registered action with an id and a description. Help, hints, documentation and remapping are generated from that registry.
 - `npm run docs` writes the generated documentation: `docs/keys.md` for the actions, `docs/config.md` for the settings, `docs/cli.md` for the command line, and the picture in `README.md`, which is what `--demo` shows at 100x28. Run it before the tag of a release, not in each ticket: the release stops when it is out of date. Only a ticket that changes a setting or a theme token runs `npm run docs -- docs/config.md`.
+  - The innermost context wins. An action with `yields` leaves its keys to the contexts around while it has no use for them, as `n` does in a list without a search.
+- `npm run docs` writes the generated documentation: `docs/keys.md` for the actions, `docs/config.md` for the settings and `docs/cli.md` for the command line. Run it before the tag of a release, not in each ticket: the release stops when it is out of date. Only a ticket that changes a setting or a theme token runs `npm run docs -- docs/config.md`.
 - A feature exports its actions as a function of the app. An action with a `hint` is in the hint line wherever its keys work. The help lists every action, starting with the contexts of the focus.
 - A panel says which of its components has the focus (`component`), so that `component:<name>` bindings apply.
 - Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list.actions.ts` then work on it, and `openItem` receives the item to open.
@@ -395,6 +399,10 @@ Rules that keep parallel work from colliding:
   - A letter before the name tells the kind: `t` table, `p` partitioned table, `f` foreign table, `v` view, `m` materialized view. The border of the panel gives it in full for the row under the cursor. The number is the estimate of the planner.
   - `R` keeps the cursor, the folds and, when it fails, the tree. What a previous connection was still reading is dropped.
   - `openTable` (`src/ui/open-table.ts`) opens a table from any panel. It asks before it replaces a statement that was typed.
+- `src/ui/profiles/` creates, edits, duplicates and deletes profiles. The form comes back with what was typed when the file cannot be written or when the user declines a warning.
+  - `sslrootcert` has no field. It is kept from the profile or from the URL, and the form says so.
+  - A new name or scope takes the password along in the keychain. A duplicate has none.
+  - Editing the connected profile leaves its connection as it is. The connected profile cannot be deleted.
 - The status line shows where the connection goes and the version of the server when there is room left for them.
   - `Space` selects a row, or no longer, and goes down. `V` starts a range that follows the cursor. `Space` ends it: its rows are selected, or no longer when they all were. `Esc` forgets the range, then clears the highlights of a search, then an error, then the selection. A search extends the range.
   - A selected row is known by its primary key (the `key` option of `Grid`), so it stays selected when rows before it are added or removed. Without a key, or while it is not loaded, it is known by its place. The selection belongs to the grid: a statement that runs again has a new grid, and nothing selected.
@@ -402,6 +410,7 @@ Rules that keep parallel work from colliding:
 - `AppState.mode` is the mode of the app, unless the component with the focus has its own (`mode` of a panel or a tab), such as the visual mode of the grid. `modeOf` tells which one counts.
 - Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.
 - An effect asks the user with `confirm`, `prompt`, `select` and `form` (`src/ui/components/dialog.ts`), which give a promise of the answer: null, or false for `confirm`, when the user cancels. One dialog is shown at a time, the next ones wait. It takes every key, and leaves the focus and the mode of the panels as they were, except that it ends a search being typed. `select` shows a list like any other. In a `danger` confirmation, `Enter` says no unless the user moves to the other button.
+  - A form can take a pasted text (`onPaste`), say something below its fields (`note`), run a check without closing (`check`, started by an action that calls `checkForm`), and have keys of its own (`component`). While a check runs, `Esc` and `Ctrl+c` only cancel the check.
 - `inform` shows a message that is too long for the status line, until the user closes it. `confirm` and `inform` can show rows between their message and their buttons, as a `DialogBody`: `j` and `k` scroll them when they do not fit.
 - `notify` queues the messages of the status line. Each one is shown for a few seconds. An error goes first and stays until `Esc` dismisses it.
 - Work that can take long runs inside `busy` (`src/ui/busy.ts`): the hint line shows it with the time it takes, and `Ctrl+c` aborts its `AbortSignal`. The work can change what is shown, to tell how far it is. `Ctrl+c` never leaves the interface.
