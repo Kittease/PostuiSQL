@@ -183,6 +183,111 @@ describe("operators in visual mode", () => {
   })
 })
 
+describe("p and P", () => {
+  operatorTests([
+    ["yyp", "a|b\nc", "ab\n|ab\nc", "ab\n", "lines go below"],
+    ["yyP", "a\n  b|b", "a\n  |bb\n  bb", "  bb\n", "or above, after their indent"],
+    ["yyp", "a\n|b", "a\nb\n|b", "b\n", "below the last line"],
+    ["yy2p", "|a\nb", "a\n|a\na\nb", "a\n", "as many times as the count"],
+    ["2yyjp", "|a\nb\nc", "a\nb\n|a\nb\nc", "a\nb\n", "several lines"],
+    ["yyp", "|", "\n|", "\n", "an empty line"],
+    ["ddp", "|a\nb", "b\n|a", "a\n", "what was deleted: swaps two lines"],
+    ["ywP", "|one two", "one| one two", "one ", "characters go before the cursor"],
+    ["yw$p", "|one two", "one twoone| ", "one ", "or after it, inside the line"],
+    ["xp", "|abc", "b|ac", "a", "swaps two characters"],
+    ["x3p", "|abc", "baa|ac", "a", "as many times as the count"],
+    ["yljp", "|a\n\nb", "a\n|a\nb", "a", "into an empty line"],
+    ["vjyP", "a|b\ncd\ne", "a|b\ncdb\ncd\ne", "b\ncd", "several lines of characters stay inline"],
+    ["vjy2p", "ab|cd\nef", "abc|cd\nefcd\nefd\nef", "cd\nef", "the cursor goes to their start"],
+    ["p", "a|b", "a|b", "", "nothing when the register is empty"],
+    [`cwX${esc}p`, "|one two", "Xon|e two", "one", "what was replaced"],
+  ])
+
+  test("a put is one undo step", () => {
+    const vim = editorAt("ab\nc", at(0, 1))
+    press(vim, "yy3p")
+    vim.buffer.undo()
+    assert.equal(vim.buffer.text, "ab\nc")
+    assert.deepEqual(vim.buffer.cursor, at(0, 1))
+    assert.equal(vim.buffer.undo(), false)
+  })
+
+  test("a huge count does not exhaust the memory", () => {
+    const vim = editorAt("abc")
+    press(vim, "yl999999999p")
+    assert.ok(vim.buffer.text.length > 1_000_000)
+    assert.ok(vim.buffer.text.length < 20_000_000)
+  })
+
+  test("two editors with one register share what was yanked", () => {
+    const first = editorAt("one\ntwo")
+    const second = editorAt("three", at(0, 0), { register: first.register })
+    press(first, "yy")
+    press(second, "p")
+    assert.equal(second.buffer.text, "three\none")
+  })
+})
+
+describe("u and Ctrl+R", () => {
+  const redo = "\x12"
+
+  test("they walk the history across operators, puts and insertions", () => {
+    const vim = editorAt("one two\nthree\nfour")
+    const texts = [vim.buffer.text]
+    for (const keys of ["dw", "jdd", "p", `cwfive${esc}`, "x", "Vkd"]) {
+      press(vim, keys)
+      assert.notEqual(vim.buffer.text, texts.at(-1), keys)
+      texts.push(vim.buffer.text)
+    }
+    for (const text of texts.slice(0, -1).toReversed()) {
+      press(vim, "u")
+      assert.equal(vim.buffer.text, text)
+    }
+    press(vim, "u")
+    assert.equal(vim.buffer.text, texts[0])
+    for (const text of texts.slice(1)) {
+      press(vim, redo)
+      assert.equal(vim.buffer.text, text)
+    }
+    press(vim, redo)
+    assert.equal(vim.buffer.text, texts.at(-1))
+  })
+
+  test("they take a count, and stop where the history does", () => {
+    const vim = editorAt("abcdef")
+    press(vim, "xxxx")
+    press(vim, "3u")
+    assert.equal(vim.buffer.text, "bcdef")
+    press(vim, `2${redo}`)
+    assert.equal(vim.buffer.text, "def")
+    press(vim, "99u")
+    assert.equal(vim.buffer.text, "abcdef")
+    press(vim, `99${redo}`)
+    assert.equal(vim.buffer.text, "ef")
+  })
+
+  test("the cursor goes back to where the operator started, and stays on a character", () => {
+    const vim = editorAt("one two", at(0, 6))
+    press(vim, "db")
+    assert.deepEqual(vim.buffer.cursor, at(0, 4))
+    press(vim, "$xu")
+    assert.equal(vim.buffer.text, "one o")
+    assert.deepEqual(vim.buffer.cursor, at(0, 4))
+  })
+
+  test("an operator that changes nothing adds no step", () => {
+    const vim = editorAt("one")
+    press(vim, "xyydhu")
+    assert.equal(vim.buffer.text, "one")
+  })
+
+  test("an edit after an undo drops what was undone", () => {
+    const vim = editorAt("abc")
+    press(vim, `xu$x${redo}`)
+    assert.equal(vim.buffer.text, "ab")
+  })
+})
+
 describe("an operator that waits for its motion", () => {
   test("is shown with its counts", () => {
     const vim = editorAt("one\ntwo\nthree")

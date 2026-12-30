@@ -33,6 +33,7 @@ import {
   coveredBySelection,
   coveredLines,
   deleteCovered,
+  put,
   Register,
 } from "./operators.ts"
 import {
@@ -178,6 +179,14 @@ export const vimCommands: readonly VimCommand[] = [
   action("delete-character", "Delete the character under the cursor", "x", moving, (vim, count) =>
     vim.deleteCharacters(count),
   ),
+  action("put-after", "Paste after the cursor", "p", ["normal"], (vim, count) =>
+    vim.put("after", count),
+  ),
+  action("put-before", "Paste before the cursor", "P", ["normal"], (vim, count) =>
+    vim.put("before", count),
+  ),
+  action("undo", "Undo", "u", ["normal"], (vim, count) => vim.undo(count)),
+  action("redo", "Redo", "ctrl+r", ["normal"], (vim, count) => vim.redo(count)),
   action("insert", "Insert before the cursor", "i", ["normal"], (vim) => vim.startInsert()),
   action("append", "Insert after the cursor", "a", ["normal"], (vim) => {
     const { line, column } = vim.buffer.cursor
@@ -445,6 +454,23 @@ export class Vim {
     } else {
       this.#operateOnMotion("delete", right(this.buffer, { count, goal: this.#currentGoal() }))
     }
+  }
+
+  /** Puts the register `count` times, after or before the cursor. */
+  put(side: "after" | "before", count = 1): void {
+    this.#asOneStep(() => put(this.buffer, this.register, side, count))
+  }
+
+  /** Reverses the last `count` steps, as far as there are. */
+  undo(count = 1): void {
+    for (let done = 0; done < count && this.buffer.undo(); done++) {}
+    this.moveTo(this.buffer.cursor)
+  }
+
+  /** Applies the last `count` undone steps again, as far as there are. */
+  redo(count = 1): void {
+    for (let done = 0; done < count && this.buffer.redo(); done++) {}
+    this.moveTo(this.buffer.cursor)
   }
 
   /** Adds a digit to the count. Returns false for any other key, and for a `0` that is a motion. */

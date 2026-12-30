@@ -100,3 +100,41 @@ export function deleteCovered(buffer: TextBuffer, { mode, start, end }: Covered)
     buffer.delete({ start, end })
   }
 }
+
+/** The most text one put may add, so that a mistyped count cannot exhaust the memory. */
+const maxPutLength = 10_000_000
+
+function repeated(text: string, count: number): string {
+  const most = Math.max(1, Math.floor(maxPutLength / Math.max(1, text.length)))
+  return text.repeat(Math.min(count, most))
+}
+
+/**
+ * Puts the text of the register `count` times after or before the cursor: lines below or above
+ * its line, characters inside it. Returns where the cursor goes, or undefined when the register
+ * is empty.
+ */
+export function put(
+  buffer: TextBuffer,
+  { text, mode }: Register,
+  side: "after" | "before",
+  count: number,
+): Position | undefined {
+  if (mode === undefined) {
+    return undefined
+  }
+  const { line, column } = buffer.cursor
+  if (mode === "line") {
+    const first = side === "after" ? line + 1 : line
+    if (side === "after") {
+      buffer.insert({ line, column: buffer.lineLength(line) }, repeated(`\n${text}`, count))
+    } else {
+      buffer.insert({ line, column: 0 }, repeated(`${text}\n`, count))
+    }
+    return { line: first, column: indentOf(buffer.lines[first] ?? "") }
+  }
+  const at = buffer.clamp({ line, column: side === "after" ? column + 1 : column })
+  buffer.insert(at, repeated(text, count))
+  // As in vim, the cursor goes to the last character put, or to the first of several lines.
+  return text.includes("\n") ? at : { line, column: buffer.cursor.column - 1 }
+}
