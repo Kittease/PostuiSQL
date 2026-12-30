@@ -2,7 +2,7 @@
 // `test/ui-native.test.ts` runs it with Node and as a native executable.
 import { createTestApp } from "tui"
 import { createFakeServices } from "../../src/core/fakes/index.ts"
-import { defaultSettings, themeNames } from "../../src/core/index.ts"
+import { cancelledError, defaultSettings, themeNames } from "../../src/core/index.ts"
 import {
   focusPanel,
   notify,
@@ -11,6 +11,7 @@ import {
   showTab,
   toggleZoom,
 } from "../../src/ui/actions.ts"
+import { busy } from "../../src/ui/busy.ts"
 import { chartData } from "../../src/ui/charts/index.ts"
 import {
   fieldsOf,
@@ -20,6 +21,7 @@ import {
   salesFields,
   salesRows,
 } from "../../src/ui/charts/testing.ts"
+import { confirm, form, prompt, select } from "../../src/ui/components/dialog.ts"
 import {
   createList,
   fold,
@@ -118,7 +120,9 @@ for (const keys of [
   ui.press(...keys.split(" "))
   console.log(keys, ui.screen())
 }
-// A list in a panel, and its search.
+
+// A list in a panel, and its search. The messages before are dismissed, to see its own.
+ui.press("escape", "escape", "escape")
 for (const keys of ["g 1", "2 j", "/", "r o d backspace", "enter", "n", "/ z", "enter", "g g"]) {
   ui.press(...keys.split(" "))
   console.log(keys, ui.screen(), JSON.stringify(ui.terminal.cell(4, 3)))
@@ -150,6 +154,73 @@ for (const change of [
   treeScreen.frame.redraw()
   console.log(treeScreen.screen().join("\n"), tree.cursor, tree.offset)
 }
+
+// The messages queue and expire, and what is running is shown until it is cancelled.
+ui.press("escape", "escape", "escape")
+ui.update((state) => {
+  notify(state, "Copied.", "success")
+  notify(state, "The server is slow.", "warning")
+})
+console.log(ui.screen())
+ui.advance(4000)
+console.log(ui.screen())
+ui.app.run(() =>
+  busy(ui.app, { label: "Connecting to shop" }, (signal) => {
+    return new Promise<void>((_, reject) => {
+      signal.addEventListener("abort", () => reject(cancelledError()))
+    })
+  }),
+)
+ui.advance(1200)
+ui.advance(0)
+console.log(ui.screen())
+ui.press("ctrl+c")
+await ui.settle()
+console.log(ui.screen())
+ui.press("escape", "ctrl+c")
+console.log(ui.screen())
+
+// Every dialog, one after the other, as an effect asks them.
+ui.app.run(async () => {
+  const name = await prompt(ui.app, { title: "Name", value: "shop" })
+  const scope = await select(ui.app, {
+    title: "Save in",
+    options: [
+      { value: "repo", label: "this repository" },
+      { value: "user", label: "your home folder" },
+    ],
+  })
+  const values = await form(ui.app, {
+    title: "Profile",
+    message: "How to reach the server.",
+    fields: [
+      { name: "host", label: "Host", required: true },
+      { name: "port", label: "Port", kind: "integer", value: "543x" },
+      { name: "password", label: "Password", kind: "password", value: "漢字" },
+      { name: "readOnly", label: "Read-only", kind: "toggle" },
+    ],
+  })
+  const sure = await confirm(ui.app, { title: "Drop", message: "Drop it all?", danger: true })
+  const cancelled = await prompt(ui.app, { title: "Never answered" })
+  console.log(name, scope, values?.host, values?.port, values?.readOnly, sure, cancelled)
+})
+for (const keys of [
+  "backspace 2 enter",
+  "j /",
+  "h o m enter enter",
+  "enter",
+  "d b tab enter",
+  "backspace tab left x tab l enter",
+  "l",
+  "enter",
+  "escape",
+]) {
+  await ui.settle()
+  console.log(keys, ui.screen(), JSON.stringify(ui.terminal.frame.cursor))
+  ui.press(...keys.split(" "))
+}
+await ui.settle()
+console.log(ui.screen())
 
 // The grid: real rows, then a million of them, read and counted while the cursor moves.
 ui.press("escape")
