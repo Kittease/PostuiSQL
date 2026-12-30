@@ -4,6 +4,8 @@ import { type Area, drawOverlay, put, putMessage } from "../draw.ts"
 import type { Theme } from "../theme.ts"
 import type { Detail } from "./detail.ts"
 import type { Tone } from "./lines.ts"
+import type { ValueRow } from "./rows.ts"
+import type { ScrollView } from "./scroll.ts"
 
 /** The rows and the columns of the box around the value. */
 const frameRows = 2
@@ -44,16 +46,28 @@ export function drawDetail(area: Area, detail: Detail): void {
     putMessage(inside, detail.message, { fg: theme.muted, bg: theme.overlay })
     return
   }
+  drawRows(inside, rows)
+  drawPosition(outside, { first, rows, count })
+}
+
+/** Draws rows that are laid out, from the top of an area inside an overlay. */
+export function drawRows(area: Area, rows: readonly ValueRow[]): void {
+  const { theme } = area
   for (const [line, { indent, spans }] of rows.entries()) {
     let column = indent
     for (const { text, tone } of spans) {
-      column = put(inside, column, line, text, { fg: colorOf(theme, tone), bg: theme.overlay })
+      column = put(area, column, line, text, { fg: colorOf(theme, tone), bg: theme.overlay })
     }
   }
+}
+
+/** Writes which rows are in view in the bottom border of `box`, unless they all are. */
+export function drawPosition(box: Area, { first, rows, count }: ScrollView): void {
+  const { theme, rect } = box
   if (count === null || count > rows.length) {
     const end = count === null ? ", more below" : ` of ${count}`
     const position = ` ${first + 1}-${first + rows.length}${end} `
-    const start = box.columns - 2 - widthOf(position)
-    put(outside, start, box.rows - 1, position, { bg: theme.overlay, fg: theme.muted })
+    const start = rect.columns - 2 - widthOf(position)
+    put(box, start, rect.rows - 1, position, { bg: theme.overlay, fg: theme.muted })
   }
 }
