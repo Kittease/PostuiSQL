@@ -30,6 +30,7 @@ To make the native executable, run `npm run build`, which writes `dist/postuisql
 ```sh
 npm run verify      # everything that needs no server, as CI does
 npm run test:int    # the tests that need the development database
+npm run test:e2e    # only the scenarios of test/e2e/, in a few seconds
 npm run format      # fix the format
 ```
 
@@ -116,3 +117,5 @@ test("counts the events", () => {
 `db.url()` returns the connection URL of the copy, and `db.url("readonly")` the same for the read-only role. Never write to `shop` from a test.
 
 Roles belong to the whole server, which other runs use at the same time. A test that needs one calls `db.createRole()`, which gives it a name of its own and drops it after the database.
+
+`test/e2e/` holds the scenarios: someone at the keyboard, from the connection to what is left in the database, at 80x24 and at 160x50. `npm run test:int` runs them with the others, and `npm run test:e2e` runs them alone. `test/helpers/scenario.ts` has what they share.

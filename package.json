@@ -25,6 +25,8 @@
     "test": "node scripts/test.ts \"src/**/!(*.int).test.ts\" \"test/**/!(*.int).test.ts\"",
     "pretest:int": "node scripts/generate.ts",
     "test:int": "node scripts/db.ts template && node scripts/test.ts \"src/**/*.int.test.ts\" \"test/**/*.int.test.ts\"",
+    "pretest:e2e": "node scripts/generate.ts",
+    "test:e2e": "node scripts/db.ts template && node scripts/test.ts \"test/e2e/*.int.test.ts\"",
     "prelint": "node scripts/generate.ts",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",

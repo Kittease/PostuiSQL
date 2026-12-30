@@ -4,6 +4,7 @@ import { execFile } from "node:child_process"
 import {
   copyFileSync,
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -199,7 +200,7 @@ test("every script that reads the registries writes them first", () => {
   assert.equal(scripts.postinstall, generate)
   for (const name of [
     ...["dev", "lint", "typecheck", "test", "test:int", "check:native", "build", "smoke"],
-    ...["package", "docs"],
+    ...["test:e2e", "package", "docs"],
   ]) {
     assert.ok(scripts[name], name)
     assert.equal(scripts[`pre${name}`], generate, name)
@@ -215,6 +216,19 @@ describe("CI workflow", () => {
     for (const step of [...steps, "npm run test:int"]) {
       assert.ok(workflow.split("\n").includes(`      - run: ${step}`), `${step} is missing`)
     }
+  })
+
+  test("runs the scenarios with the integration tests", () => {
+    const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
+    const patternsOf = (name: string): string[] =>
+      [...scripts[name].matchAll(/"([^"]+)"/g)].map(([, pattern]) => pattern ?? "")
+    const files = globSync(patternsOf("test:e2e"), { cwd: root })
+    assert.ok(files.length > 0)
+    const all = globSync(patternsOf("test:int"), { cwd: root })
+    assert.deepEqual(
+      files.filter((file) => !all.includes(file)),
+      [],
+    )
   })
 
   test("runs each check even when an earlier one failed", () => {

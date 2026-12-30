@@ -63,10 +63,10 @@ describe("the npm scripts that run tests", () => {
     /node --test|scripts\/test\.ts/.test(command),
   )
 
-  test("are the unit and the integration tests", () => {
+  test("are the unit tests, the integration tests and the scenarios", () => {
     assert.deepEqual(
       concerned.map(([name]) => name),
-      ["test", "test:int"],
+      ["test", "test:int", "test:e2e"],
     )
   })
 
@@ -80,7 +80,7 @@ process.on("exit", () => console.error(JSON.stringify(started.map((child) => chi
   function startedWith(command: string, jobs: string | undefined): unknown {
     const [, quoted = ""] = /(?:^|&& )node scripts\/test\.ts ((?:"[^"]+" ?)+)$/.exec(command) ?? []
     const patterns = quoted.split('"').filter((text) => text.trim() !== "")
-    assert.equal(patterns.length, 2, command)
+    assert.ok(patterns.length > 0, command)
     const { stderr } = spawnSync(
       process.execPath,
       [
@@ -93,8 +93,8 @@ process.on("exit", () => console.error(JSON.stringify(started.map((child) => chi
     assert.equal(calls.length, 1, stderr)
     const [node, ...args] = calls[0]
     assert.equal(node, process.execPath)
-    assert.deepEqual(args.slice(-2), patterns)
-    return args.slice(0, -2)
+    assert.deepEqual(args.slice(-patterns.length), patterns)
+    return args.slice(0, -patterns.length)
   }
 
   for (const [name, command] of concerned) {
