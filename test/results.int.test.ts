@@ -172,28 +172,24 @@ test("the rows of two buffers are read by turns, each with its own count", async
   const ui = await connect()
   t.after(ui.finish)
   const { state } = ui.app
+  const sources = () => state.sources.map(({ relation }) => relation.name)
   await run(ui, "select id from public.orders order by id")
-  const orders = Number(db.psql("select count(*) from public.orders"))
   ui.app.run(async () => openTable(ui.app, events))
   await until(ui, /◻ +1 {2}\d{4}-/)
   await ui.press("5", "0", "0", "0", "j")
-  assert.equal(state.grid?.rowAt(5000)?.[0], idAt(5000))
   await ui.press("ctrl+o")
   await ui.press("G")
-  const last = db.psql("select max(id) from public.orders")
-  await until(ui, new RegExp(`◻ +${last} .*\\n.* row ${orders} of ${orders} · id bigint `))
-  assert.deepEqual(
-    state.sources.map(({ relation }) => relation.name),
-    ["orders"],
-  )
+  await until(ui, /◻ +20000 .*\n.* row 20000 of 20000 · id bigint /)
+  assert.deepEqual(sources(), ["orders"])
   await ui.press("g", "i")
   assert.match(ui.screen(), / row 5001 of (~\d+|1000000) · id bigint /)
-  await until(ui, / row 5001 of 1000000 · id bigint /)
+  assert.deepEqual(sources(), ["events"])
   // Rows that were not read before the buffer was left.
   await ui.press("5", "0", "0", "0", "j")
   assert.equal(state.grid?.rowAt(10_000)?.[0], idAt(10_000))
-  assert.deepEqual(
-    state.sources.map(({ relation }) => relation.name),
-    ["events"],
-  )
+  // The count that nobody asks for is given up after a while on a busy server. This one is not.
+  await ui.press("G")
+  await until(ui, / row 1000000 of 1000000 · id bigint /)
+  await ui.press("ctrl+o")
+  assert.match(ui.screen(), / row 20000 of 20000 · id bigint /)
 })

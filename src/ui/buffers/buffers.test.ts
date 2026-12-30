@@ -292,6 +292,122 @@ describe("going from one to another", () => {
   })
 })
 
+describe(":bd", () => {
+  test("shows the buffer before it, and closes the rows", async () => {
+    const ui = await openOrders()
+    ui.update((state) => {
+      openTable(state, "customers")
+      openTable(state, "products")
+    })
+    ui.press("1", "g", "t")
+    const { grid } = ui.app.state
+    assert.ok(grid)
+    let closed = 0
+    grid.close = () => {
+      closed++
+    }
+    await command(ui, "bd")
+    assert.equal(closed, 1)
+    assert.equal(shown(ui), "products")
+    assert.deepEqual(titles(ui), ["customers", "products"])
+    // The one that was closed is not on the way back.
+    ui.press("ctrl+o")
+    assert.equal(shown(ui), "customers")
+    ui.press("ctrl+o")
+    assert.equal(shown(ui), "customers")
+  })
+
+  test("leaves an empty buffer after the last one", async () => {
+    const ui = await openOrders()
+    await command(ui, "bd")
+    const { state } = ui.app
+    assert.deepEqual([state.open, state.grid, textOf(ui)], [null, null, ""])
+    assert.deepEqual(state.buffers.back, [])
+    assert.match(strip(ui), /─ 5 SQL ─/)
+    ui.update((other) => openTable(other, "customers"))
+    assert.deepEqual(titles(ui), ["customers"])
+  })
+
+  test("asks before what was typed in a query is lost", async () => {
+    const ui = openUiTest()
+    await ui.settle()
+    await command(ui, "new")
+    ui.press("i", "1", "escape")
+    await command(ui, "bd")
+    assert.match(prose(ui), /Close scratch .*What you typed in the SQL panel will be lost/)
+    await press(ui, "enter")
+    assert.equal(textOf(ui), "1")
+    await command(ui, "bd")
+    await press(ui, "y")
+    assert.equal(textOf(ui), "")
+    assert.equal(ui.app.state.open, null)
+  })
+
+  test("does not ask when only the filters of a table changed", async () => {
+    const ui = await openOrders()
+    ui.update((state) => focusPanel(state, "results"))
+    ui.press("s")
+    await ui.settle()
+    assert.match(textOf(ui), /ORDER BY/)
+    await command(ui, "bd")
+    assert.deepEqual(ui.app.state.dialogs, [])
+    assert.equal(textOf(ui), "")
+  })
+
+  /** A snippet with a line deleted from its text. */
+  async function openModified(): Promise<UiTest> {
+    const ui = openUiTest()
+    await ui.settle()
+    ui.update((state) => {
+      openObject(state, pending, "-- @title Pending\nselect 1;\nselect 2;")
+      focusPanel(state, "sql")
+    })
+    ui.press("G", "d", "d")
+    await command(ui, "bd")
+    return ui
+  }
+
+  const saved = (ui: UiTest) =>
+    ui.services.config.snippets.items.find(({ name }) => name === "pending-orders")
+
+  test("a modified snippet is saved, then closed", async () => {
+    const ui = await openModified()
+    assert.match(prose(ui), /Close pending-orders .*Save them and close/)
+    await press(ui, "enter")
+    assert.equal(saved(ui)?.text, "-- @title Pending\nselect 1;")
+    assert.equal(saved(ui)?.title, "Pending")
+    assert.equal(ui.app.state.open, null)
+  })
+
+  test("a modified snippet is closed without being saved, or stays", async () => {
+    const ui = await openModified()
+    const before = saved(ui)
+    for (const keys of [["escape"], ["G", "enter"]]) {
+      await press(ui, ...keys)
+      assert.equal(ui.app.state.open?.kind, "snippet")
+      await command(ui, "bd")
+    }
+    await press(ui, "j", "enter")
+    assert.equal(ui.app.state.open, null)
+    assert.equal(saved(ui), before)
+  })
+
+  test("a snippet that cannot be saved stays, with the reason", async () => {
+    const ui = await openModified()
+    ui.services.config.snippets.failNext(new Error("The disk is full."))
+    await press(ui, "enter")
+    assert.deepEqual(messages(ui), ["The disk is full."])
+    assert.deepEqual(titles(ui), ["pending-orders [+]"])
+  })
+
+  test("a snippet that was not modified is closed at once", async () => {
+    const ui = openUiTest()
+    ui.update((state) => openObject(state, pending, "select 1"))
+    await command(ui, "bd")
+    assert.equal(ui.app.state.open, null)
+  })
+})
+
 describe("running", () => {
   async function connect(sql: string): Promise<UiTest> {
     const services = createFakeServices()
@@ -546,6 +662,38 @@ describe("running", () => {
     await ui.app.idle()
     assert.equal(first?.isClosed, true)
     assert.equal(ui.app.state.grid?.isClosed, true)
+  })
+
+  test("a buffer that a report hides cannot be closed", async () => {
+    const ui = await connect("select 1")
+    const { reports } = ui.services.config
+    const name = reports.items.at(0)?.name ?? ""
+    await command(ui, `report ${name}`)
+    assert.notEqual(ui.app.state.report.opened, null)
+    await command(ui, "bd")
+    assert.match(messages(ui).at(-1) ?? "", /^A report hides this buffer/)
+    await press(ui, "g", "6", "escape")
+    assert.equal(textOf(ui), "select 1")
+  })
+
+  test("a buffer whose statement runs cannot be closed, another one can", async () => {
+    const ui = await connect("select id from orders")
+    ui.services.connections.current?.pause()
+    ui.press("enter")
+    await wait(ui)
+    ui.press(":")
+    ui.terminal.type("bd")
+    ui.press("enter")
+    assert.match(messages(ui).at(-1) ?? "", /^A statement of this buffer is still running/)
+    ui.update((state) => openTable(state, "customers"))
+    ui.press(":")
+    ui.terminal.type("bd")
+    ui.press("enter")
+    await wait(ui)
+    assert.deepEqual(titles(ui), ["scratch"])
+    ui.services.connections.current?.resume()
+    await ui.settle()
+    assert.equal(runOf(ui).results.length, 1)
   })
 
   test("leaving the connection closes the rows of every buffer, and the tables", async () => {
