@@ -9,6 +9,8 @@ import {
   showTab,
   toggleZoom,
 } from "../../src/ui/actions.ts"
+import { chartData } from "../../src/ui/charts/index.ts"
+import { openChart, salesFields, salesRows } from "../../src/ui/charts/testing.ts"
 import { openUiTest } from "../helpers/ui.ts"
 
 const ui = openUiTest()
@@ -71,3 +73,18 @@ console.log(ui.stops())
 mayQuit = true
 ui.press("q")
 console.log(ui.stops())
+
+for (const [type, y] of [
+  ["bar", ["revenue", "balance"]],
+  ["stacked-bar", ["revenue", "cost", "balance"]],
+  ["hbar-stacked", ["cost"]],
+] as const) {
+  const data = chartData(salesFields, salesRows, { type, x: "month", y, series: null })
+  for (const [columns, rows] of [
+    [80, 24],
+    [20, 5],
+    [5, 2],
+  ] as const) {
+    console.log(openChart(type, data, columns, rows).screen)
+  }
+}
