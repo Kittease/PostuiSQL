@@ -68,6 +68,9 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - Any other kind of warning in `src/` fails too. Fix the code: a `// scriptc-allow` comment does not silence the check.
 - Fix a performance hint when the code runs often, for example by replacing `any` with a type.
 - An exported generic is checked with `unknown` as its type argument. A method that compiles for real types can be refused there, such as `with` on a `readonly T[]`: use one that also compiles for `unknown`, such as `map`.
+- Create the objects of a type as full literals, every property in the same order everywhere: a changed copy is `{ kind: "update", id, relation, key, edits }`, not `{ ...earlier, edits }`. Types with the same property names share one order, even in different modules (SC6014).
+- Passing or storing an object as a type with fewer properties copies it (SC6001), such as a `CellEdit` given to a function that takes an `Assignment`. Pass the properties the function needs, or build the narrower object as a literal.
+- These two findings can appear in a module that did not change, once the app uses it or another module: the whole program decides whether key order and identity matter. Follow the rules even when the check passes without them.
 - The check loads each module except `src/main.ts` in Node to list its exports, so a module must not start work when it is imported.
 - `eval` compiles and then throws when it runs. The linter refuses it, not this check.
 
