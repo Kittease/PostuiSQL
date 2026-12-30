@@ -148,7 +148,9 @@ export function drawRoutes(
     const beside =
       (arms === vertical &&
         ((x > 0 && blocked[cell - 1] === 1) || (x < columns - 1 && blocked[cell + 1] === 1))) ||
-      (arms === horizontal && (blocked[cell - columns] === 1 || blocked[cell + columns] === 1))
+      (arms === horizontal &&
+        ((cell >= columns && blocked[cell - columns] === 1) ||
+          (cell + columns < cellCount && blocked[cell + columns] === 1)))
     return (
       (shared ? sharedStepCost : stepCost) +
       crossings * crossingCost +
