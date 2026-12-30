@@ -1,0 +1,12 @@
+title = "Shop"
+refresh = "5m"
+
+[params]
+n = 5
+
+[[blocks]]
+title = "Last orders"
+query = "queries/sales/last.sql"
+type = "bar"
+x = "id"
+y = "total"
