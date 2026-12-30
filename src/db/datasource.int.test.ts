@@ -15,6 +15,8 @@ import type { DataSource } from "../core/datasource.ts"
 import { isCancelled } from "../core/errors.ts"
 import type { Value } from "../core/result.ts"
 import { openConnection } from "../pg/reconnect.ts"
+import { createCatalogService } from "./catalog.ts"
+import { createDataService } from "./data.ts"
 import { openDataSource } from "./datasource.ts"
 import { defaultCacheLimits, WindowCache } from "./window-cache.ts"
 
@@ -354,4 +356,23 @@ test("goes on in the same order after a reconnection", async () => {
   } finally {
     await connection.close()
   }
+})
+
+test("the data service applies changes, which show when the statement is opened again", async () => {
+  await connected(async (connection) => {
+    const data = createDataService(createCatalogService())
+    const sql = "SELECT total FROM orders WHERE id = 1042"
+    const [from = null] = await firstValues(await data.open(connection, sql), 0)
+    const result = await data.apply(connection, [
+      {
+        kind: "update",
+        id: "1",
+        relation: { schema: "public", name: "orders" },
+        key: [{ column: "id", value: "1042" }],
+        edits: [{ column: "total", from, to: { kind: "value", value: "12.34" } }],
+      },
+    ])
+    assert.equal(result.ok, true)
+    same(await firstValues(await data.open(connection, sql), 0), ["12.34"])
+  })
 })

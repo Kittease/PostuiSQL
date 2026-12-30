@@ -7,13 +7,14 @@ import { createConfigService } from "./config/service.ts"
 import { createTextFiles } from "./config/text-files.ts"
 import { type ConnectionTarget, type Services, systemClock, type TextFiles } from "./core/index.ts"
 import { createCatalogService } from "./db/catalog.ts"
+import { createDataService } from "./db/data.ts"
 import { readPgpass } from "./pg/pgpass.ts"
 import { createConnectionService } from "./pg/service.ts"
 
 /** The services that work on a real server and on the files of the user, so far. */
 export type RealServices = Pick<
   Services,
-  "config" | "secrets" | "connections" | "catalog" | "externalEditor" | "clock"
+  "config" | "secrets" | "connections" | "catalog" | "data" | "externalEditor" | "clock"
 > & { readonly files: TextFiles }
 
 /** Settings of `createServices`. */
@@ -38,6 +39,7 @@ export function createServices({ projectDir, warn }: ServicesOptions): RealServi
     }
     return password === undefined ? null : password.reveal()
   }
+  const catalog = createCatalogService()
   return {
     config: createConfigService(locations),
     secrets: createSecretStore({
@@ -45,7 +47,8 @@ export function createServices({ projectDir, warn }: ServicesOptions): RealServi
       pgpass,
     }),
     connections: createConnectionService(),
-    catalog: createCatalogService(),
+    catalog,
+    data: createDataService(catalog),
     externalEditor: createExternalEditor({ platform: process.platform, env: process.env }),
     clock: systemClock,
     files: createTextFiles(),
