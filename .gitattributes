@@ -1,2 +1,6 @@
 # Every checkout uses LF, Windows included: Biome refuses CRLF.
 * text=auto eol=lf
+
+# Tickets that are built in parallel add lines to them: a merge keeps the lines of both sides.
+CLAUDE.md merge=union
+docs/spec.md merge=union
