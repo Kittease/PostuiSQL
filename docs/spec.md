@@ -77,6 +77,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Filter builder | `a` add a condition · `e` edit its operator and its value · `c` change its column · `dd` remove it, or as many as the count · `j k` with counts · `gg` `G` · `Enter` filter the rows · `Esc`, `q` or `Ctrl+c` close and change nothing |
 | Cell being edited | text, edited as in a shell · `Enter` queue · `Tab` queue, then edit the next cell · `Ctrl+n` NULL · `Ctrl+d` default of the column · `Esc` or `Ctrl+c` cancel |
 | Value over the panels | the keys of the editor · `:w` or `Ctrl+s` queue · `:q` cancel · `Ctrl+c` normal mode, then cancel · `Ctrl+e` open in `$EDITOR` |
+| Suggestions in a cell | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` put the highlighted one in the cell · `Enter` queue it · `Esc` close the list · without a highlighted one, `Tab`, `Enter` and `Esc` are those of the cell |
 | Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
 | Editor, insert | text · `Ctrl+Space` suggest names at the cursor · `Esc` normal mode |
 | Suggestions in the editor | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` or `Enter` accept · `Esc` close, and stay in insert mode |
@@ -494,6 +495,13 @@ Rules that keep parallel work from colliding:
   - A text that was not modified is queued as it was read, without the codec, and one that is the original again removes the change.
   - A queued value is what is edited next. A row queued for deletion is locked.
   - `Tab` goes past the cells of the row that are locked or hidden. After the last one the editor closes.
+  - What can be put in the cell is listed below it (`src/ui/cell-editor/suggestions.ts`): the labels of an enum, `true` and `false`, `now()` for a timestamp, the rows a foreign key can point to, then `NULL` where the column takes it and `DEFAULT` where it has one. The list of an enum or a boolean is there at once, any other once something is typed.
+    - The first suggestion is highlighted only while what is typed is not a value of the type. An id, or any text in a text column, is therefore queued as it was typed, whatever the list shows.
+    - `now()` puts `now` in the cell, which the server reads as the time when the changes are applied.
+    - While the list is there, `Ctrl+n` moves in it instead of putting NULL: `NULL` is then one of its lines.
+  - The rows of a foreign key are found by the start of their key or a part of their label (`src/db/referenced-rows.ts`). The label is the first column of type `text` or `varchar`, or else the first that holds text in another type, such as a domain or `char(n)`.
+    - They are read 150 ms after the last key, 50 at most, and the search before is cancelled. It has 10 seconds.
+    - Each search has a read-only transaction of its own, so that cancelling it never breaks one of the user. While the user has one open, nothing is searched and the cell says so.
   - A pasted text keeps its line breaks, unlike in the other fields: it is data. They are drawn as escapes.
   - Rows that are replaced close the editor, with a message: `closeResults` does it, and so does applying the queue.
 - `src/ui/value-editor/` edits a value over the panels (`state.valueEditor`), with an editor like the one of the SQL panel. `E` opens it on any cell, and `Enter` when the value is JSON, a text or an array that the grid cuts or that has several lines.
