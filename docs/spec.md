@@ -73,6 +73,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Editor, insert | text · `Ctrl+n/p` and `Tab` for autocomplete · `Ctrl+Space` force it · `Esc` |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
+| Profiles | `Enter` connect · `x` disconnect |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
 | Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:ls` `:bd` `:new` `:theme <name>` `:set <key> <value>` `:copy <fmt>` `:help` |
 
@@ -295,6 +296,8 @@ Contracts that every module relies on (`src/core/index.ts`):
 - A connection that cannot be opened or is gone is a `ConnectionError`, whose `problem` tells why: `password-missing` means that the user has to be asked. What the server refuses is a `PgError`, a wrong password included (`28P01`). COPY to or from the client is a `RefusedError`, and the connection stays usable.
 - `src/db/catalog.ts` reads a snapshot of the whole catalog in one request and keeps it for the connection until `refresh`; indexes, checks and triggers are read for one relation when it is looked at. The snapshot includes the system schemas, for completion: what lists relations hides them with `withoutSystemSchemas` unless the user asks. A generated column has no `defaultValue`.
 - `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. Commands receive theirs in `CommandContext.services`, find a profile and connect with `src/cli/profile.ts`, find a snippet or a report with `src/cli/saved.ts`, and run SQL with `src/cli/query.ts`.
+- `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. Commands receive theirs in `CommandContext.services`, find a profile and connect with `src/cli/profile.ts`, and run SQL with `src/cli/query.ts`.
+- `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. `interfaceServices` completes them for the interface: a service without an implementation yet rejects with a sentence. Commands receive theirs in `CommandContext.services`, and find a profile and connect with `src/cli/profile.ts`.
 - The real `ConnectionService` connects where the target says. `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` add to it, and `PGSSLROOTCERT` when it names no authorities.
 - `analyzeEditability(fields, sql, catalog)` in `src/db/editability.ts` tells for each column of a result where its values are written, or why it is locked, and whether rows can be added and deleted. It does not know about read-only profiles.
   - The server does not say through which alias a column was read. A table that the statement joins to itself is therefore locked: the key in the result could be the one of another row.
@@ -351,6 +354,12 @@ Rules that keep parallel work from colliding:
   - The value stays as the server sent it, and `y` copies exactly that. JSON is laid out without being parsed, so numbers keep their digits and repeated keys stay.
   - Rows are laid out from the start and only as far as they are shown. The number of rows is therefore unknown until the end was reached, except for a short value or a `bytea`. `G` lays out all of it.
   - After a resize, the same part of the value is in view.
+- `src/ui/session.ts` holds the connection of the interface: `state.session.connection`, to `state.profile`. `connectTo` opens it, `disconnect` closes it, and nothing else sets either of them.
+  - The new connection is opened before the previous one is closed, so an attempt that fails or is cancelled changes nothing. The grid and the open table go with the connection; the text of the editor stays.
+  - A password is asked when none is found or when the server refuses it, whatever its source. Any other failure is a dialog with the whole message, which offers to try again.
+  - The offer to save a typed password is made once for each profile when the user declines it, until the interface closes. Without a keychain there is no offer, and the reason is given once.
+  - Closing the interface cancels what is running and closes the connection.
+- The status line shows where the connection goes and the version of the server when there is room left for them.
 - Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.
 - An effect asks the user with `confirm`, `prompt`, `select` and `form` (`src/ui/components/dialog.ts`), which give a promise of the answer: null, or false for `confirm`, when the user cancels. One dialog is shown at a time, the next ones wait. It takes every key, and leaves the focus and the mode of the panels as they were, except that it ends a search being typed. `select` shows a list like any other. In a `danger` confirmation, `Enter` says no unless the user moves to the other button.
 - `notify` queues the messages of the status line. Each one is shown for a few seconds. An error goes first and stays until `Esc` dismisses it.
