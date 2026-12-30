@@ -73,6 +73,13 @@ jobs:
       - name: Test the keychain of the system
         if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os != 'Linux' }}
         run: node --test src/config/secrets.int.test.ts
+      # Linux runners have neither a screen nor a clipboard tool.
+      - name: Install a clipboard for Linux
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os == 'Linux' }}
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth xclip
+      - name: Test the clipboard of the system
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node --test src/config/clipboard.int.test.ts
 
   # Their tests are in npm test. Both linters come with the runner.
   install-scripts:
