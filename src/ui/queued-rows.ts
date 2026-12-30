@@ -6,15 +6,15 @@ import { rowName } from "./changes.ts"
 import { openTable } from "./open-table.ts"
 import type { App } from "./panel.ts"
 import type { ChangeQueue } from "./queue/model.ts"
-import { projectRow, type RowMark, type RowSource, storedRow } from "./queue/projection.ts"
+import { type ProjectedRow, projectRow, type RowSource, storedRow } from "./queue/projection.ts"
 import type { AppState } from "./state.ts"
 
-/** The marks of a grid whose rows come from `sources`: one for each row with a queued change. */
-export function queueGutter(
+/** What the queue does to the rows of a grid that come from `sources`: their marks and new values. */
+export function queuedChanges(
   queue: ChangeQueue,
   sources: readonly RowSource[],
-): (index: number, row: Row) => RowMark | null {
-  return (_index, row) => projectRow(queue, sources, row).mark
+): (row: Row) => ProjectedRow {
+  return (row) => projectRow(queue, sources, row)
 }
 
 /** The source of the grid that has the table of a change. */

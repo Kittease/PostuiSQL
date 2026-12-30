@@ -16,7 +16,7 @@ import { type ColumnKeys, columnOf, type GridColumn } from "../grid/columns.ts"
 import { Grid } from "../grid/grid.ts"
 import type { App } from "../panel.ts"
 import type { RowSource, SourceColumn } from "../queue/projection.ts"
-import { queueGutter } from "../queued-rows.ts"
+import { queuedChanges } from "../queued-rows.ts"
 
 /** How the rows are read and drawn. */
 export interface RowsOptions {
@@ -44,7 +44,7 @@ export function showRows(
     run: app.run,
     cell: liveCellRenderer(() => state.settings.ui.nullText),
     // The sources are only known later.
-    gutter: (index, row) => queueGutter(state.queue, state.sources)(index, row),
+    changes: (row) => queuedChanges(state.queue, state.sources)(row),
     choices: previous?.choices,
     count: {
       // In a transaction, the server would end the count even once it is given up.

@@ -91,6 +91,7 @@ export function drawGrid(area: Area, grid: Grid, focused: boolean): void {
   const { pattern } = search
   const rows = rect.rows - 1 - (isTypingSearch ? 1 : 0)
   const view = grid.show(theme, rect.columns - gutterColumns, rows)
+  grid.cursorPlace = null
 
   const all = grid.isAllSelected
   put(area, boxColumn, 0, boxOf(all), { fg: all ? theme.focus : theme.muted })
@@ -109,7 +110,7 @@ export function drawGrid(area: Area, grid: Grid, focused: boolean): void {
     if (gutter !== null) {
       drawGutter(area, line, gutter, bg)
     }
-    for (const { place, column, cells } of view.columns) {
+    for (const { place, column, cells, changed } of view.columns) {
       const x = gutterColumns + place.x
       const { width } = place
       const { color, italic, text, tail } = fitCell(cells[position] ?? placeholder(theme), width)
@@ -117,11 +118,23 @@ export function drawGrid(area: Area, grid: Grid, focused: boolean): void {
       const onCell = current && place.index === grid.column
       const under = !onCell ? bg : focused ? theme.cursor : theme.selection
       if (onCell) {
-        paint(frame, { x: rect.x + x, y: rect.y + line, columns: width, rows: 1 }, { bg: under })
+        const cell = { x: rect.x + x, y: rect.y + line, columns: width, rows: 1 }
+        paint(frame, cell, { bg: under })
+        grid.cursorPlace = {
+          cell,
+          around: {
+            x: rect.x + gutterColumns,
+            y: rect.y,
+            columns: rect.columns - gutterColumns,
+            rows: rows + 1,
+          },
+        }
       }
       const bright = onCell && focused
-      const fg = bright ? theme.onCursor : color
-      const style = { fg, bg: under, italic }
+      const isChanged = changed[position] === true
+      const fg = bright ? theme.onCursor : isChanged ? theme.changed : color
+      // Bold too: the colour of the cursor hides that of the value.
+      const style = { fg, bg: under, italic, bold: isChanged }
       const tailStyle = { fg: bright ? theme.onCursor : theme.muted, bg: under }
       if (pattern === "" || !search.includes(index, place.index)) {
         const end = put(area, start, line, text, style)

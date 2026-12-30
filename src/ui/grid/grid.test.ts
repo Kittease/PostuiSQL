@@ -4,6 +4,7 @@ import { dirname, relative, resolve, sep } from "node:path"
 import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import type { Value } from "../../core/index.ts"
 import { focusPanel, toggleZoom } from "../actions.ts"
 import { darkTheme, themes } from "../theme.ts"
 import { type CellRenderer, cellRenderer } from "./cells.ts"
@@ -48,6 +49,9 @@ function openGrid(
   }
   return { ui, source, grid, go }
 }
+
+/** The row that the first value of a row of `SyntheticSource` tells. */
+const rowOf = (first: Value | undefined) => Number(/^r(\d+)/.exec(first ?? "")?.[1])
 
 /** The text painted as the cell under the cursor, or null when it is not on the screen. */
 function cursorText({ terminal }: UiTest): string | null {
@@ -342,7 +346,7 @@ test("the gutter shows marks that differ without colour, and selected rows", asy
   const { ui } = openGrid(
     new SyntheticSource(5, 2),
     {},
-    { gutter: (index) => marks[index] ?? null },
+    { changes: ([first]) => ({ mark: marks[rowOf(first)] ?? null, overlay: new Map() }) },
   )
   await ui.settle()
   ui.press("j", "space", "g", "g")
@@ -361,6 +365,40 @@ test("the gutter shows marks that differ without colour, and selected rows", asy
     const expected = [darkTheme.currentRow, darkTheme.selection][row] ?? darkTheme.background
     assert.equal(bg, expected, line)
   }
+})
+
+test("a queued value is drawn in place of the one that was read, bold and in its colour", async () => {
+  const wide = "w".repeat(20)
+  const overlays = [
+    new Map([[1, { kind: "value", value: wide }]]),
+    new Map([[1, { kind: "value", value: null }]]),
+    new Map([[1, { kind: "default" }]]),
+  ] as const
+  const { ui } = openGrid(
+    new SyntheticSource(5, 3),
+    {},
+    {
+      changes: ([first]) => {
+        const overlay = overlays[rowOf(first)]
+        return { mark: overlay === undefined ? null : "changed", overlay: overlay ?? new Map() }
+      },
+    },
+  )
+  await ui.settle()
+  for (const line of [
+    `~ ◻ r0c0  ${wide}  r0c2`,
+    "~ ◻ r1c0  NULL                  r1c2",
+    "~ ◻ r2c0  DEFAULT               r2c2",
+    "  ◻ r3c0  r3c1                  r3c2",
+  ]) {
+    const at = ui.terminal.find(line)
+    assert.ok(at, line)
+    const { terminal } = ui
+    const color = line.startsWith("~") ? darkTheme.changed : darkTheme.text
+    assert.equal(terminal.cell(at.x + 10, at.y).fg, color, line)
+    assert.equal(terminal.cell(at.x + 32, at.y).fg, darkTheme.text, line)
+  }
+  assert.doesNotMatch(ui.screen(), /r[012]c1/)
 })
 
 test("a result without rows, or without columns, says so and takes every key", async () => {
@@ -395,7 +433,7 @@ test("no text of the grid has the colour of its background, in any theme", async
   const { ui } = openGrid(
     new SyntheticSource(50, 9),
     {},
-    { gutter: (index) => (index % 2 === 0 ? "new" : null) },
+    { changes: ([first]) => ({ mark: rowOf(first) % 2 === 0 ? "new" : null, overlay: new Map() }) },
   )
   await ui.settle()
   ui.press("space", "2", "j", "space", "2", "j", "space", "k")

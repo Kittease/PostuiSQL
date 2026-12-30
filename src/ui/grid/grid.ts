@@ -1,10 +1,11 @@
 // The state of a grid: its columns, the rows in memory, the cell under the cursor, the selected
 // rows, and what is in view. It knows nothing of where the rows come from, besides the
 // `DataSource` it reads.
+import type { Rect } from "tui"
 import { type DataSource, defaultSettings, type Row } from "../../core/index.ts"
-import type { RowMark } from "../queue/projection.ts"
+import type { ProjectedRow, RowMark } from "../queue/projection.ts"
 import type { Theme } from "../theme.ts"
-import { type CellLook, type CellRenderer, cellRenderer, cellWidth } from "./cells.ts"
+import { type CellLook, type CellRenderer, cellRenderer, cellWidth, defaultLook } from "./cells.ts"
 import { ColumnChoices, columnKeys, maxChosenWidth, minChosenWidth } from "./choices.ts"
 import {
   fitColumns,
@@ -36,8 +37,8 @@ export interface GridOptions {
   readonly run: RunEffect
   /** Draws the values. Without it, by the kind of their column, with the default text for NULL. */
   readonly cell?: CellRenderer
-  /** Tells what the queue does to a row. Without it, no row is marked. */
-  readonly gutter?: (index: number, row: Row) => RowMark | null
+  /** Tells what the queue does to a row that was read. Without it, no row is changed. */
+  readonly changes?: (row: Row) => ProjectedRow
   /**
    * Where every column of the primary key is in a row. Rows with the same key are one row for the
    * selection. Without it, a selected row is known by its place in the result.
@@ -75,6 +76,15 @@ export interface VisibleColumn {
   readonly place: PlacedColumn
   readonly column: GridColumn
   readonly cells: readonly (CellLook | null)[]
+  /** For each of these cells, whether it shows a value of the queue and not the one that was read. */
+  readonly changed: readonly boolean[]
+}
+
+/** Where the cell under the cursor was drawn, for what is drawn over it. */
+export interface CursorPlace {
+  readonly cell: Rect
+  /** The header and the rows of the grid, without its gutter. */
+  readonly around: Rect
 }
 
 /** What a grid shows in the place it was given. */
@@ -110,6 +120,8 @@ interface RowRange {
 export class Grid {
   /** What the server says of each column, in the same order. */
   readonly fields: DataSource["fields"]
+  /** What gives the rows. The grid reads and closes it: others only ask what it is. */
+  readonly source: DataSource
   /** What `/` looks for in the rows in memory. The functions below change it. */
   readonly search: RowSearch
   /** What the user chose for the columns, to give to the next grid of the same buffer. */
@@ -118,10 +130,9 @@ export class Grid {
   private readonly keys: readonly string[]
   /** The columns that are not hidden, by their index in `columns`. */
   private shown: readonly number[] = []
-  private readonly source: DataSource
   private readonly rows: LoadedRows
   private readonly cell: CellRenderer
-  private readonly gutter: ((index: number, row: Row) => RowMark | null) | null
+  private readonly changes: ((row: Row) => ProjectedRow) | null
   /** Read it with `selection`, which leaves out the rows that no longer exist. */
   private readonly chosen: Selection
   /** Where the range of rows being selected starts. It ends at the cursor. */
@@ -145,6 +156,8 @@ export class Grid {
   private page = 1
   /** The width of the columns when they were last drawn: none is wider. */
   private room = maxChosenWidth
+  /** Set by `drawGrid`: null until it was drawn, or when there was no room for the cell. */
+  cursorPlace: CursorPlace | null = null
 
   constructor(options: GridOptions) {
     this.described = options.columns
@@ -165,7 +178,7 @@ export class Grid {
       (index) => this.isHidden(index),
     )
     this.cell = options.cell ?? cellRenderer(defaultSettings.ui.nullText)
-    this.gutter = options.gutter ?? null
+    this.changes = options.changes ?? null
     this.widths = this.headerWidths()
     this.choices = options.choices ?? new ColumnChoices()
     this.keys = columnKeys(columns.map((column) => column.name))
@@ -626,12 +639,15 @@ export class Grid {
     this.rows.show(this.top, end)
 
     const loaded: (Row | undefined)[] = []
+    const projected: (ProjectedRow | null)[] = []
     const visibleRows: VisibleRow[] = []
     for (let index = this.top; index < Math.min(end, count ?? end); index++) {
       const row = this.rows.at(index)
       loaded.push(row)
       const selected = this.isSelected(index)
-      const mark = row === undefined ? null : (this.gutter?.(index, row) ?? null)
+      const change = row === undefined ? null : (this.changes?.(row) ?? null)
+      projected.push(change)
+      const mark: RowMark | null = change?.mark ?? null
       visibleRows.push({
         index,
         gutter: row === undefined && !selected ? null : { mark, selected },
@@ -642,7 +658,7 @@ export class Grid {
     const widthAt = (position: number) => {
       const index = this.shown[position] ?? 0
       if (!looks.has(index)) {
-        looks.set(index, this.look(theme, index, loaded))
+        looks.set(index, this.look(theme, index, loaded, projected))
       }
       return this.widthAt(index)
     }
@@ -658,7 +674,9 @@ export class Grid {
       const column = this.columns[index]
       if (column !== undefined) {
         const place: PlacedColumn = { index, x, width }
-        visibleColumns.push({ place, column, cells: looks.get(index) ?? [] })
+        const cells = looks.get(index) ?? []
+        const changed = projected.map((change) => change?.overlay.has(index) === true)
+        visibleColumns.push({ place, column, cells, changed })
       }
     }
     this.left = visibleColumns[0]?.place.index ?? 0
@@ -754,11 +772,15 @@ export class Grid {
     return this.rows.isCounting ? stillCounting : rows > maxRange ? rangeTooLong : null
   }
 
-  /** Renders the visible cells of a column, and widens it to what they need. */
+  /**
+   * Renders the visible cells of a column, as they will be once the queue is applied, and widens it
+   * to what they need.
+   */
   private look(
     theme: Theme,
     index: number,
     rows: readonly (Row | undefined)[],
+    projected: readonly (ProjectedRow | null)[],
   ): (CellLook | null)[] {
     const column = this.columns[index]
     if (column === undefined) {
@@ -766,8 +788,14 @@ export class Grid {
     }
     let width = this.widths[index] ?? 0
     const cells: (CellLook | null)[] = []
-    for (const row of rows) {
-      const look = row === undefined ? null : this.cell(row[index] ?? null, column, theme)
+    for (const [position, row] of rows.entries()) {
+      const queued = projected[position]?.overlay.get(index)
+      const look =
+        row === undefined
+          ? null
+          : queued?.kind === "default"
+            ? defaultLook(theme)
+            : this.cell(queued === undefined ? (row[index] ?? null) : queued.value, column, theme)
       cells.push(look)
       if (look !== null && width < maxColumnWidth) {
         width = Math.max(width, Math.min(cellWidth(look), maxColumnWidth))

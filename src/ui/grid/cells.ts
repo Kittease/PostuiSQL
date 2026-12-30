@@ -144,6 +144,11 @@ export function liveCellRenderer(nullText: () => string): CellRenderer {
   }
 }
 
+/** What stands for the default of a column, which only the server knows. */
+export function defaultLook(theme: Theme): CellLook {
+  return { text: "DEFAULT", tail: "", color: theme.muted, italic: true }
+}
+
 /** The width that shows a whole cell. */
 export function cellWidth({ text, tail }: CellLook): number {
   return widthOf(text + tail)
