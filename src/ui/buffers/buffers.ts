@@ -1,5 +1,6 @@
 // The open buffers. The active one is in the fields of the state that panels 5 and 6 show, so that
 // nothing else has to know that there are others: showing another one swaps those fields.
+import { visible } from "../../core/index.ts"
 import { dropCellEditor } from "../cell-editor/cell-editor.ts"
 import { createEditor, isModified } from "../editor/editor.ts"
 import { createExplainState } from "../explain/explain.state.ts"
@@ -44,18 +45,20 @@ function shownContent(state: AppState): BufferContent {
   }
 }
 
-/** The short name of what is open: that of the table, of the snippet or of the query. */
+/** The short name of what is open, to draw: that of the table, of the snippet or of the query. */
 export function shortNameOf(open: OpenObject | null): string {
   if (open === null) {
     return scratch
   }
-  return open.kind === "table" ? open.relation.name : open.kind === "query" ? open.title : open.name
+  const name =
+    open.kind === "table" ? open.relation.name : open.kind === "query" ? open.title : open.name
+  return visible(name)
 }
 
-/** The name of what is open, with the schema of a table. */
+/** The name of what is open, to draw, with the schema of a table. */
 export function nameOf(open: OpenObject | null): string {
   return open?.kind === "table"
-    ? `${open.relation.schema}.${open.relation.name}`
+    ? visible(`${open.relation.schema}.${open.relation.name}`)
     : shortNameOf(open)
 }
 

@@ -169,6 +169,17 @@ describe("opening", () => {
     ])
   })
 
+  test("a name with a line break stays on one line", async () => {
+    const ui = openUiTest()
+    ui.update((state) => {
+      openTable(state, "two\nlines")
+      openTable(state, "customers")
+    })
+    assert.match(strip(ui), /─ 5 SQL {2}two\\nlines {2}customers ─/)
+    await command(ui, "ls")
+    assert.match(ui.screen(), /public\.two\\nlines · SELECT/)
+  })
+
   test("what is open already is not left, nor added to the jumps", () => {
     const ui = openUiTest()
     ui.update((state) => {
