@@ -132,7 +132,13 @@ export class FakeClock implements Clock {
   }
 }
 
-/** Files in memory, with `/` between folders. */
+/** The path of a file from a folder, or null when it is not inside. */
+function pathFrom(folder: string, file: string): string | null {
+  const isInside = file.startsWith(folder) && /^[\\/]/.test(file.slice(folder.length))
+  return isInside ? file.slice(folder.length + 1) : null
+}
+
+/** Files in memory, with `/` between folders, or `\` as on Windows. */
 export class FakeFiles extends Gate implements FileService {
   /** The content of each file by path. */
   readonly contents = new Map<string, string>()
@@ -183,17 +189,18 @@ export class FakeFiles extends Gate implements FileService {
     if (this.contents.has(path)) {
       return "file"
     }
-    const isFolder = [...this.contents.keys()].some((file) => file.startsWith(`${path}/`))
+    const isFolder = [...this.contents.keys()].some((file) => pathFrom(path, file) !== null)
     return isFolder ? "directory" : null
   }
 
   async list(path: string): Promise<readonly FileEntry[]> {
     await this.pass()
-    const folder = path.endsWith("/") ? path : `${path}/`
+    const folder = path.replace(/[\\/]$/, "")
     const entries = new Map<string, FileEntry>()
     for (const file of this.contents.keys()) {
-      if (file.startsWith(folder)) {
-        const [name = "", ...rest] = file.slice(folder.length).split("/")
+      const inside = pathFrom(folder, file)
+      if (inside !== null) {
+        const [name = "", ...rest] = inside.split(/[\\/]/)
         entries.set(name, { name, kind: rest.length === 0 ? "file" : "directory" })
       }
     }

@@ -563,4 +563,16 @@ describe("system", () => {
     assert.equal(await files.readText("/tmp/a.sql"), null)
     assert.deepEqual(await files.list("/nowhere"), [])
   })
+
+  test("files are found in their folder with the separator of each system", async () => {
+    const { files } = createFakeServices()
+    for (const slash of ["/", "\\"]) {
+      const folder = ["", "home", slash === "/" ? "ada" : "bob"].join(slash)
+      await files.writeText([folder, "out", "a.csv"].join(slash), "")
+      assert.equal(await files.kindOf(folder), "directory")
+      assert.equal(await files.kindOf(folder.slice(0, -1)), null)
+      assert.deepEqual(await files.list(folder), [{ name: "out", kind: "directory" }])
+      assert.deepEqual(await files.list(folder + slash), await files.list(folder))
+    }
+  })
 })
