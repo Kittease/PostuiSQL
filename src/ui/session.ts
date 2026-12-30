@@ -115,6 +115,9 @@ async function connectWith(app: App, destination: Destination): Promise<void> {
     )
     return
   }
+  if (!isFree(state)) {
+    return
+  }
   session.connecting = profile.name
   let login: Login | null
   try {
@@ -126,8 +129,8 @@ async function connectWith(app: App, destination: Destination): Promise<void> {
     return
   }
   const { connection, typed } = login
-  // Asked now, and not before connecting: more changes can be queued meanwhile.
-  const agreed = await mayDropQueue(app)
+  // Asked now, and not before connecting: more changes can be made meanwhile.
+  const agreed = await mayLeave(app)
   if (!agreed || session.ended) {
     await connection.close()
     return
@@ -167,6 +170,52 @@ function tellFollowers({ session }: AppState): void {
 }
 
 /**
+ * Whether no statement runs, and says so when one does: closing the connection would not tell
+ * whether it was committed.
+ */
+function isFree(state: AppState): boolean {
+  if (!state.run.running) {
+    return true
+  }
+  notify(
+    state,
+    `A statement is running on ${state.profile?.name ?? "the server"}. Cancel it first, or wait for it to end.`,
+    "warning",
+  )
+  return false
+}
+
+/** Asks before what is not saved is lost with the connection. Gives false when the user stays. */
+async function mayLeave(app: App): Promise<boolean> {
+  return isFree(app.state) && (await mayDropTransaction(app)) && (await mayDropQueue(app))
+}
+
+/** Asks before the connection is left with an open transaction, which the server then undoes. */
+async function mayDropTransaction(app: App): Promise<boolean> {
+  const { profile } = app.state
+  if (profile === null || !hasOpenTransaction(app.state)) {
+    return true
+  }
+  return confirm(app, {
+    title: `Leave ${profile.name}`,
+    message: `A transaction is open. Closing the connection to ${profile.name} rolls it back: run COMMIT first to keep what it changed.`,
+    yes: "Roll back and leave",
+    no: "Stay",
+    danger: true,
+  })
+}
+
+/** Whether the user opened a transaction that can have changes to lose. */
+export function hasOpenTransaction({ session }: AppState): boolean {
+  const { connection } = session
+  return (
+    connection !== null &&
+    !connection.target.readOnly &&
+    connection.transactionState === "in-transaction"
+  )
+}
+
+/**
  * Asks before the connection is left with queued changes: they are about its database, and must not
  * be applied to another one. Gives false when the user keeps them.
  */
@@ -192,7 +241,7 @@ export async function disconnect(app: App): Promise<void> {
     notify(app.state, "Not connected.")
     return
   }
-  if (!(await mayDropQueue(app))) {
+  if (!(await mayLeave(app))) {
     return
   }
   rememberTable(app)

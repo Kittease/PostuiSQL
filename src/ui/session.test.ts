@@ -572,3 +572,99 @@ describe("leaving the interface", () => {
     assert.deepEqual(ui.services.connections.opened, [])
   })
 })
+
+describe("an open transaction", () => {
+  /** Connects, opens a transaction from the editor and goes back to the profiles. */
+  async function openTransaction(sql = "begin;") {
+    const ui = openUiTest()
+    await ui.settle()
+    await press(ui, "enter")
+    ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, sql))
+    await press(ui, "g", "5", "enter")
+    await press(ui, "g", "1")
+    ui.advance(5000)
+    return ui
+  }
+
+  for (const [name, keys, profile] of [
+    ["switching", ["j", "enter"], "shop-staging"],
+    ["disconnecting", ["x"], undefined],
+  ] as const) {
+    test(`${name} asks first, and Enter stays`, async () => {
+      const ui = await openTransaction()
+      await press(ui, ...keys)
+      assert.match(prose(ui), /A transaction is open\. Closing the connection to shop-local/)
+      await press(ui, "enter")
+      assert.equal(ui.app.state.profile?.name, "shop-local")
+      assert.equal(ui.app.state.session.connection?.transactionState, "in-transaction")
+      await press(ui, "k", ...keys)
+      await press(ui, "y")
+      assert.equal(ui.app.state.profile?.name, profile)
+      assert.equal(ui.services.connections.opened[0]?.closed, true)
+    })
+  }
+
+  test("quitting asks first, and rolls back before the interface closes", async () => {
+    const ui = await openTransaction()
+    await press(ui, "q")
+    assert.match(prose(ui), /A transaction is open\. Quitting rolls it back/)
+    await press(ui, "enter")
+    assert.equal(ui.stops(), 0)
+    await press(ui, "q")
+    await press(ui, "y")
+    assert.equal(ui.stops(), 1)
+    assert.equal(ui.services.connections.current?.statements.at(-1), "ROLLBACK")
+  })
+
+  test("is not asked about once it is broken: nothing can be kept", async () => {
+    const ui = await openTransaction()
+    ui.services.connections.current?.failNext(new Error("broken"))
+    ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, "select 1"))
+    await press(ui, "g", "5", "enter")
+    assert.equal(ui.app.state.session.connection?.transactionState, "failed")
+    await press(ui, "g", "1", "x")
+    assert.equal(ui.app.state.profile, null)
+  })
+})
+
+describe("a statement that is running", () => {
+  test("keeps the connection: neither x nor another profile closes it", async () => {
+    const ui = openUiTest()
+    await ui.settle()
+    await press(ui, "enter")
+    ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, "select 1"))
+    const { current } = ui.services.connections
+    current?.pause()
+    await wait(ui, "g", "5", "enter")
+    await wait(ui, "g", "1", "x")
+    await wait(ui, "j", "enter")
+    assert.deepEqual(messages(ui), [
+      "A statement is running on shop-local. Cancel it first, or wait for it to end.",
+    ])
+    assert.equal(ui.services.connections.opened.length, 1)
+    current?.resume()
+    await ui.settle()
+    assert.equal(ui.app.state.session.connection?.closed, false)
+    assert.equal(ui.app.state.run.results.length, 1)
+  })
+
+  test("that starts while another profile connects keeps the connection too", async () => {
+    const ui = openUiTest()
+    await ui.settle()
+    await press(ui, "enter")
+    ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, "select 1"))
+    const { connections } = ui.services
+    const { current } = connections
+    connections.pause()
+    await wait(ui, "j", "enter")
+    current?.pause()
+    await wait(ui, "g", "5", "enter")
+    connections.resume()
+    await wait(ui)
+    current?.resume()
+    await ui.settle()
+    assert.equal(ui.app.state.profile?.name, "shop-local")
+    assert.equal(current?.closed, false)
+    assert.equal(connections.opened[1]?.closed, true)
+  })
+})
