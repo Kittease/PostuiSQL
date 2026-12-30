@@ -179,6 +179,14 @@ A block whose source, type or columns are wrong is reported and left out. Any ot
 
 There is no pie chart: `hbar-stacked` (one horizontal stacked bar with percentages) replaces it.
 
+How rows become a chart:
+
+- Each row is a category, and each `y` column a series. With `series`, the values of that column are the series, and rows with the same `x` make one category. Numbers that fall in the same place are added.
+- NULL, `NaN` and infinite values are not drawn.
+- The parts of `hbar-stacked` are the rows when `x` is given with a single `y`; otherwise they are the totals of the series. A negative part is refused with a message.
+- A theme has six colours for series. The stacked types keep the six largest series and add the others up as `Other`; the other types start again from the first colour.
+- When there are more categories than columns, the first ones are drawn and a line says how many: `60 of 1,500 shown`. As the area gets smaller, a chart writes fewer labels, then leaves out its axis, then says `too small`.
+
 ## CLI
 
 ```
