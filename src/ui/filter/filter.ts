@@ -33,7 +33,7 @@ export const longestValue = 10_000
  * such as the area of a box: json, xml, jsonpath, refcursor, point, path, box, polygon and circle,
  * and the arrays of each.
  */
-const unorderedTypes: ReadonlySet<number> = new Set([
+export const unorderedTypes: ReadonlySet<number> = new Set([
   114, 199, 142, 143, 4072, 4073, 1790, 2201, 600, 1017, 602, 1019, 603, 1020, 604, 1027, 718, 719,
 ])
 
@@ -67,7 +67,7 @@ function statementOfRows(state: AppState): Statement | null {
 }
 
 /** The same, for a key of the grid: tells the user when there is none. */
-function requireStatement(state: AppState): Statement | null {
+export function requireStatement(state: AppState): Statement | null {
   const statement = statementOfRows(state)
   if (statement === null) {
     notify(
@@ -84,7 +84,7 @@ function requireStatement(state: AppState): Statement | null {
  *
  * @param unchanged what to say when `change` gives the same text back: nothing runs then.
  */
-function rewrite(
+export function rewrite(
   app: App,
   statement: Statement,
   change: (sql: string) => string,
@@ -236,7 +236,7 @@ export function filterByValue(app: App): void {
 
 /**
  * Takes the filters and the sort out of the statement of the rows: gives back the one there was
- * before `cycleSort`, `filterByValue` and `filterWhere` changed it. When they did not, removes the
+ * before the functions of this file changed it. When they did not, removes the
  * conditions and the sort that the user typed.
  */
 export function clearAll(app: App): void {
