@@ -1,17 +1,29 @@
 // A program for secrets.test.ts: uses the secret store on every platform and prints the result.
 // With `--real <service>` it uses the keychain of this system instead of the fakes.
+
 import { runTool, type ToolRunner } from "../../src/config/run-tool.ts"
 import { createSecretStore, SecretStoreError } from "../../src/config/secrets.ts"
+import type { ConnectionTarget } from "../../src/core/index.ts"
+import { resolveParams, type System } from "../../src/pg/params.ts"
+import { readPgpass } from "../../src/pg/pgpass.ts"
+import { Secret } from "../../src/pg/secret.ts"
 import { fakePowerShell, fakeSecretTool, fakeSecurity } from "../helpers/fake-keychains.ts"
 
 const secret = 'p"q\\r é✓'
+const system: System = {
+  platform: "linux",
+  env: { PGSSLMODE: "require" },
+  homeDirectory: "/no/such/home",
+  userName: "ada",
+}
 
 async function roundTrip(platform: string, run: ToolRunner, service: string): Promise<void> {
   const env = { ...process.env, PGPASSWORD: "from environment" }
-  const pgpass = async () => null
+  const pgpass = async (wanted: ConnectionTarget) =>
+    readPgpass(wanted, system).password?.reveal() ?? null
   const store = createSecretStore({ repository: "/work/a", platform, run, service, env, pgpass })
   const key = { scope: "repo" as const, name: 'shop "é"' }
-  const target = { host: "localhost", port: 5432, database: "shop", user: "ada" }
+  const target: ConnectionTarget = resolveParams({ explicit: { database: "shop" } }, system)
   console.log(platform, JSON.stringify(await store.status()))
   await store.set(key, secret)
   const saved = await store.find(target, key)
@@ -20,6 +32,8 @@ async function roundTrip(platform: string, run: ToolRunner, service: string): Pr
   const removed = await store.find(target, key)
   console.log(platform, removed?.source)
 }
+
+console.log(JSON.stringify(resolveParams({ explicit: { password: new Secret(secret) } }, system)))
 
 const [mode, value = ""] = process.argv.slice(2)
 if (mode === "--real") {

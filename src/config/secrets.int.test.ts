@@ -2,8 +2,9 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { after, describe, test } from "node:test"
+import type { ScopedRef } from "../core/index.ts"
 import { runTool } from "./run-tool.ts"
-import { createSecretStore, type SecretKey } from "./secrets.ts"
+import { createSecretStore } from "./secrets.ts"
 
 const service = `PostuiSQL test ${randomUUID()}`
 const store = createSecretStore({
@@ -11,8 +12,8 @@ const store = createSecretStore({
   service,
   pgpass: async () => null,
 })
-const key: SecretKey = { scope: "user", name: "shop" }
-const others: SecretKey[] = [
+const key: ScopedRef = { scope: "user", name: "shop" }
+const others: ScopedRef[] = [
   { scope: "repo", name: "shop" },
   { scope: "user", name: "-é \"q\" 'x' \\ $(y)" },
 ]

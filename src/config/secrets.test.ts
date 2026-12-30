@@ -6,20 +6,24 @@ import {
   fakeSecretTool,
   fakeSecurity,
 } from "../../test/helpers/fake-keychains.ts"
+import type { ConnectionTarget, ScopedRef, SecretService } from "../core/index.ts"
 import { ToolError, type ToolFailure, type ToolRunner } from "./run-tool.ts"
-import {
-  createSecretStore,
-  type PasswordTarget,
-  type SecretKey,
-  SecretStoreError,
-} from "./secrets.ts"
+import { createSecretStore, SecretStoreError } from "./secrets.ts"
 
 const secret = "s3cret-value"
-const user: SecretKey = { scope: "user", name: "shop" }
-const repo: SecretKey = { scope: "repo", name: "shop" }
+const user: ScopedRef = { scope: "user", name: "shop" }
+const repo: ScopedRef = { scope: "repo", name: "shop" }
 
 const pgpass = async () => null
-const target: PasswordTarget = { host: "localhost", port: 5432, database: "shop", user: "ada" }
+const target: ConnectionTarget = {
+  host: "localhost",
+  port: 5432,
+  database: "shop",
+  user: "ada",
+  sslMode: "prefer",
+  sslRootCert: null,
+  readOnly: false,
+}
 
 const systems: { platform: string; tool: () => FakeTool; command: string }[] = [
   { platform: "darwin", tool: fakeSecurity, command: "/usr/bin/security" },
@@ -31,7 +35,12 @@ const systems: { platform: string; tool: () => FakeTool; command: string }[] = [
   },
 ]
 
-function open(platform: string, run: ToolRunner, repository: string | null = "/work/a") {
+// The return type proves that the store can be used as `Services.secrets`.
+function open(
+  platform: string,
+  run: ToolRunner,
+  repository: string | null = "/work/a",
+): SecretService {
   return createSecretStore({ repository, platform, run, env: { SystemRoot: "D:\\Win" }, pgpass })
 }
 
@@ -87,7 +96,7 @@ for (const { platform, tool, command } of systems) {
         "$(x) `y` 'z' %P%",
       ]
       for (const value of values) {
-        const key: SecretKey = { scope: "user", name: `--n "${value.trim().length}" \\ 'é'` }
+        const key: ScopedRef = { scope: "user", name: `--n "${value.trim().length}" \\ 'é'` }
         await store.set(key, value)
         assert.equal(await store.get(key), value)
       }
@@ -214,7 +223,7 @@ describe("find", () => {
     run: ToolRunner,
     { saved, PGPASSWORD, file }: { saved?: string; PGPASSWORD?: string; file?: string },
   ) {
-    const asked: PasswordTarget[] = []
+    const asked: ConnectionTarget[] = []
     const store = createSecretStore({
       repository: null,
       platform: "linux",
