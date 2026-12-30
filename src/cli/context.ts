@@ -1,13 +1,32 @@
+import type {
+  CatalogService,
+  ConfigService,
+  ConnectionService,
+  SecretService,
+} from "../core/index.ts"
 import type { Column } from "../io/rows.ts"
 import type { CommandDefinition } from "./definition.ts"
 import type { Input } from "./parse.ts"
-import type { RowPrinter } from "./rows.ts"
+import type { Format, RowPrinter } from "./rows.ts"
+
+/** The part of `Services` that commands use. A command that needs another one adds it here. */
+export interface CliServices {
+  readonly config: ConfigService
+  readonly secrets: SecretService
+  readonly connections: ConnectionService
+  readonly catalog: CatalogService
+}
 
 /** What a command receives to do its work. */
 export type CommandContext = {
   input: Input
-  /** The value of `--project-dir`. */
-  projectDir: string | undefined
+  /** Reaches the files, the keychain and the server, with the repository of `--project-dir`. */
+  services: CliServices
+  /**
+   * The value of `--format`. Only for a command that lays out its table by itself: `rows` already
+   * follows it.
+   */
+  format: Format
   /**
    * Whether a question can be asked: stdin and stdout are both terminals. When it is `false`, never
    * wait for an answer: throw a `CliError` that says how to give it on the command line.

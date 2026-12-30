@@ -1,12 +1,13 @@
 import type { ThemeName } from "../core/index.ts"
 import { version } from "../version.ts"
-import type { CommandContext } from "./context.ts"
+import type { CliServices, CommandContext } from "./context.ts"
 import type { Command } from "./definition.ts"
 import { exitCodeOf, exitCodes, usageError } from "./errors.ts"
 import { helpFor } from "./help.ts"
 import { type CliIo, OutputClosed, type TextOutput } from "./io.ts"
 import { type GlobalOptions, type Input, parse } from "./parse.ts"
 import { printRows } from "./rows.ts"
+import { visible } from "./table.ts"
 
 /** What the interface is opened with. */
 export type UiRequest = {
@@ -26,6 +27,11 @@ export type UiRequest = {
 export type CliOptions = {
   io: CliIo
   commands: readonly Command[]
+  /**
+   * Creates the services of a command, before it runs. Throws when `projectDir`, the value of
+   * `--project-dir`, cannot be used.
+   */
+  services: (projectDir: string | undefined) => CliServices
   /** Opens the interface and resolves when it closes. Only called on a terminal. */
   openUi: (request: UiRequest) => Promise<void>
 }
@@ -40,6 +46,10 @@ function isInteractive(io: CliIo): boolean {
   return io.stdinTerminal && io.stdout.terminal
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
 /** Hides the password of a connection URL or string that an error message repeats. */
 function withoutPasswords(message: string): string {
   return message
@@ -47,14 +57,25 @@ function withoutPasswords(message: string): string {
     .replace(/(password\s*=\s*)('(?:[^'\\]|\\.)*'|[^\s&"]+)/gi, "$1***")
 }
 
-function createContext(
-  input: Input,
-  options: GlobalOptions,
-  { io, commands }: CliOptions,
-): CommandContext {
+/** Text for stderr. It may repeat names chosen by others, which must not drive the terminal. */
+function plain(text: string): string {
+  return text.split("\n").map(visible).join("\n")
+}
+
+function openServices(projectDir: string | undefined, { services }: CliOptions): CliServices {
+  try {
+    return services(projectDir)
+  } catch (error) {
+    throw usageError(messageOf(error))
+  }
+}
+
+function createContext(input: Input, options: GlobalOptions, cli: CliOptions): CommandContext {
+  const { io, commands } = cli
   return {
     input,
-    projectDir: options.projectDir,
+    services: openServices(options.projectDir, cli),
+    format: options.format,
     interactive: isInteractive(io),
     rows: (columns) =>
       printRows(columns, {
@@ -64,7 +85,7 @@ function createContext(
         color: usesColor(io.stdout, io, options.color),
       }),
     print: io.stdout.write,
-    note: (line) => io.stderr.write(`${line}\n`),
+    note: (line) => io.stderr.write(`${plain(line)}\n`),
     commands,
   }
 }
@@ -104,8 +125,7 @@ export async function runCli(argv: readonly string[], cli: CliOptions): Promise<
     const label = usesColor(io.stderr, io, !argv.includes("--no-color"))
       ? "\x1b[31merror:\x1b[0m"
       : "error:"
-    const message = error instanceof Error ? error.message : String(error)
-    await io.stderr.write(`${label} ${withoutPasswords(message)}\n`)
+    await io.stderr.write(`${label} ${plain(withoutPasswords(messageOf(error)))}\n`)
     return exitCodeOf(error)
   }
 }

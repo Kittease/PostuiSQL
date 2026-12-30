@@ -1,3 +1,4 @@
+import { createFakeServices, type FakeServices } from "../core/fakes/index.ts"
 import type { Command } from "./definition.ts"
 import { runCli, type UiRequest } from "./run.ts"
 
@@ -9,6 +10,10 @@ export type TestProcess = {
   /** Whether stdin is a terminal (default: `false`). */
   stdinTerminal?: boolean
   env?: Record<string, string | undefined>
+  /** The services of the command. By default, new fakes with the sample data. */
+  services?: FakeServices
+  /** Makes creating the services fail, as a wrong `--project-dir` does. */
+  servicesError?: Error
   /** Replaces the writes to stdout. */
   write?: (text: string) => Promise<void>
 }
@@ -19,7 +24,19 @@ export async function runInMemory(argv: readonly string[], options: TestProcess)
   let stderr = ""
   const opened: UiRequest[] = []
   const terminal = options.terminal !== undefined
+  const services = options.services ?? createFakeServices()
   const status = await runCli(argv, {
+    services: () => {
+      if (options.servicesError !== undefined) {
+        throw options.servicesError
+      }
+      return {
+        config: services.config,
+        secrets: services.secrets,
+        connections: services.connections,
+        catalog: services.catalog,
+      }
+    },
     commands: options.commands,
     io: {
       stdout: {

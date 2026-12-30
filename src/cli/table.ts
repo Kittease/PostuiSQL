@@ -19,7 +19,7 @@ const minimumWidth = 4
 const gap = "  "
 
 /** Shows control characters instead of sending them: they could move the cursor or break a line. */
-function visible(text: string): string {
+export function visible(text: string): string {
   return text.replace(/\p{Cc}/gu, (character) => {
     if (character === "\n") {
       return "\\n"

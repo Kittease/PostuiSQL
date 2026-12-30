@@ -107,6 +107,21 @@ describe("errors", () => {
     assert.equal(stderr, "error: Oops\n")
   })
 
+  test("about --project-dir end with 2", async () => {
+    const { status, stderr } = await runInMemory(["commands"], {
+      commands,
+      servicesError: new Error("The project directory /work does not exist."),
+    })
+    assert.deepEqual([status, stderr], [2, "error: The project directory /work does not exist.\n"])
+  })
+
+  test("keep their lines and cannot drive the terminal", async () => {
+    const { stderr } = await runInMemory(["fail"], {
+      commands: [failing(new Error("one\ntwo \x1b]0;title\x07"))],
+    })
+    assert.equal(stderr, "error: one\ntwo \\x1b]0;title\\x07\n")
+  })
+
   test("in the command line end with 2 and a suggestion", async () => {
     const command = await runInMemory(["comands"], { commands })
     assert.equal(command.status, 2)
