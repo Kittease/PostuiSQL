@@ -263,4 +263,4 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - UI tests drive the real app headlessly on fakes (`createTestApp`): press keys, read the screen, assert.
 - Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere.
 - End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
-- CI runs lint, typecheck, unit tests, the native check and a native build with a smoke run on Linux, macOS and Windows, plus integration tests on Linux.
+- CI (`.github/workflows/ci.yml`) runs the steps of `npm run verify` on Linux, macOS and Windows, the keychain test on macOS and Windows, and the integration tests on Linux. Windows builds need `zig`, which scriptc links with there.

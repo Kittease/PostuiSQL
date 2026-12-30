@@ -151,6 +151,27 @@ describe("build", () => {
   })
 })
 
+describe("CI workflow", () => {
+  const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")
+
+  test("runs every step of npm run verify, and the integration tests", () => {
+    const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
+    const steps: string[] = scripts.verify.split(" && ")
+    for (const step of [...steps, "npm run test:int"]) {
+      assert.ok(workflow.split("\n").includes(`      - run: ${step}`), `${step} is missing`)
+    }
+  })
+
+  test("uses no secret, and pins every action to a commit", () => {
+    assert.doesNotMatch(workflow, /\$\{\{[^}]*\bsecrets\b/)
+    const actions = [...workflow.matchAll(/uses: (.*)/g)].map(([, action]) => action ?? "")
+    assert.ok(actions.length > 0)
+    for (const action of actions) {
+      assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d/)
+    }
+  })
+})
+
 describe("native check", { concurrency: true }, () => {
   const main = 'console.log("started")\n'
 
