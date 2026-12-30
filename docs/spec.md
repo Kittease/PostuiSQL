@@ -553,7 +553,7 @@ Rules that keep parallel work from colliding:
   - A click on the box of a row toggles it, and the one of the header all the loaded rows. While a range is being selected, it follows the clicks, and a click on a box ends it there.
   - A double click on a cell does what `Enter` does there, so it follows the keys of the user.
   - In the editor, a click drops the pending keys and the selection, as in vim, and stays in insert mode. While suggestions are shown, it only closes them.
-  - The wheel moves what is in view by three rows in the panel under the pointer, which does not get the focus. The cursor only moves to stay in view. In a report, it goes to the next line of blocks.
+  - The wheel moves what is in view by three rows in the panel under the pointer, which does not get the focus. The cursor only moves to stay in view. In a report, it goes to the next line of blocks, and it scrolls the DDL of the Structure tab.
   - Behind a dialog, the command line, or what takes the keys over the panels (the help, the value of a cell, the editor of a cell, the history, the review), a click does nothing. There, the wheel acts as three arrow keys, which a terminal sends by itself when the mouse is not taken. A click ends a search being typed in a panel, on its match.
   - A panel or a tab says what the mouse does on its content in `mouse` (`PanelMouse`). A list that fills its place needs nothing.
 - Before an editing action runs, it asks the single capability check (read-only profile, editability reason).

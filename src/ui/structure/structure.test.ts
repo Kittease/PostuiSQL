@@ -473,3 +473,35 @@ test("leaving the connection empties the tab", async () => {
   assert.equal(ui.app.state.tab, "structure")
   assert.match(ui.screen(), /The rows will appear here/)
 })
+
+for (const [columns, rows] of [
+  [80, 24],
+  [160, 50],
+] as const) {
+  test(`the mouse in the list and on the DDL at ${columns}x${rows}`, async () => {
+    const ui = await openStructure(orders, { columns, rows })
+    const { structure } = ui.app.state
+    const place = ui.terminal.find("customer_id ")
+    assert.ok(place, ui.screen())
+    ui.press("g", "1")
+    ui.terminal.click(place.x, place.y)
+    assert.match(current(ui) ?? "", /^customer_id /)
+    assert.equal(ui.app.state.focus, "results")
+
+    await press(ui, "D", "g", "1")
+    const top = lines(ui)
+    ui.terminal.wheel(place.x, place.y, "down")
+    const { ddl } = structure
+    assert.ok(ddl)
+    // A tall panel shows all of it.
+    const isLong = /^1-(\d+) of (?!\1$)/.test(ddl.position) || !ddl.position.startsWith("1-")
+    assert.equal(isLong, rows === 24, ddl.position)
+    assert.equal(lines(ui)[0] === top[0], !isLong)
+    assert.equal(ui.app.state.focus, "profiles")
+    ui.terminal.wheel(place.x, place.y, "up")
+    assert.deepEqual(lines(ui), top)
+    ui.terminal.click(place.x, place.y)
+    assert.equal(ui.app.state.focus, "results")
+    assert.deepEqual(lines(ui), top)
+  })
+}

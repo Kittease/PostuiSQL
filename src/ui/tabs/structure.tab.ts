@@ -4,7 +4,7 @@ import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { drawRows } from "../detail/draw.ts"
 import { putMessage } from "../draw.ts"
 import { openTable } from "../open-table.ts"
-import type { App, PanelArea, ResultsTab } from "../panel.ts"
+import type { App, PanelArea, PanelMouse, ResultsTab } from "../panel.ts"
 import type { AppState } from "../state.ts"
 import { cellGap } from "../structure/sections.ts"
 import { ddlComponent, resultFields, showsDdl, structureComponent } from "../structure/structure.ts"
@@ -83,6 +83,12 @@ function openItem(app: App, { id }: ListItem): void {
   app.run(() => openTable(app, { schema, name }))
 }
 
+/** The mouse on the SQL of the table, which has no cursor. The list needs none. */
+const ddlMouse: PanelMouse = {
+  click: () => null,
+  scroll: ({ state }, distance) => state.structure.ddl?.scroll.scroll(distance),
+}
+
 /** How the open table is made, or the columns of a query. */
 export const structureTab: ResultsTab = {
   id: "structure",
@@ -94,5 +100,6 @@ export const structureTab: ResultsTab = {
   list: (state) =>
     state.structure.status === "empty" || showsDdl(state) ? null : state.structure.list,
   openItem,
+  mouse: (state) => (showsDdl(state) ? ddlMouse : null),
   draw,
 }
