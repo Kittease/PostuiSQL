@@ -1,0 +1,189 @@
+# PostuiSQL specification
+
+PostuiSQL is a PostgreSQL client for the terminal with vim-style keys. It should feel like LazyGit and do what PHPMyAdmin, Supabase Dashboard and Prisma Studio do. It is built for its author's daily use first and published as open source (MIT).
+
+This document records the decisions taken before the backlog was written. A ticket may refine a detail; it may not contradict a decision here without updating this file in the same branch.
+
+## Product decisions
+
+- **Table = query.** Opening a table writes `SELECT * FROM schema.table;` into the SQL panel and shows the rows in the Results panel. Filtering and sorting rewrite that SQL, so the statement on screen is always what produced the rows.
+- **Change queue.** Inserts, edits and deletes are queued and marked in the grid. Nothing is written until the user reviews the exact SQL and applies it in one transaction. The queue is global across tables, with undo (`u`) and redo (`Ctrl+r`).
+- **Conflicts.** Each queued statement matches the row's key and the original values of the touched columns. If a row changed elsewhere, the whole apply is rolled back and the report names the row.
+- **Results are editable** unless the profile is read-only. A cell is editable when Postgres reports its source table and column and that table's primary key is in the result. Other cells are locked and say why.
+- **Read-only profiles** disable editing entirely and are enforced on the server session too. There is no "production" tag: a profile is read-only or it is not.
+- **One active connection** at a time. Several saved profiles.
+- **Passwords** live only in the OS keychain (macOS Keychain, Linux Secret Service, Windows Credential Manager). Fallbacks: `PGPASSWORD`, pgpass, a prompt. PostuiSQL never writes a password to a file.
+- **SSL** modes `disable`, `prefer` (default), `require`, `verify-ca`, `verify-full`.
+- **Paging.** Continuous virtual scrolling with windowed fetches; `G` reaches the real last row. Explicit pages are the accepted fallback if performance targets cannot be met.
+- **Snippets and reports** are files that can be committed and shared with a team.
+- **Agents are first-class users** through a documented CLI.
+- **Everything is configurable**: keys, theme, mouse.
+- **Platforms:** macOS (arm64, x64), Linux (x64, arm64), Windows (x64). Distributed as native binaries on GitHub Releases, an install script, and npm (`npx postuisql`).
+- **Server versions:** PostgreSQL 14 and later, tested on 18.
+
+Out of v1 (tickets exist in the Backlog lane): UI-driven DDL, admin screens, SSH tunnels, advanced vim (repeat, text objects, registers, macros), MCP server, package managers, several connections at once, COPY protocol.
+
+## Layout
+
+The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the visual reference.
+
+```
+╭─ 1 Profiles ──────╮╭─ 5 SQL · orders ─────────────────────────╮
+│ ● shop-local repo ││ 1   SELECT *                             │
+╰───────────────────╯│   1 FROM public.orders;                  │
+╭─ 2 Schema ────────╮╰──────────────────────────────────────────╯
+│ ▾ public          │╭─ 6  Results  Structure  Chart  Explain  … ╮
+│   orders     1.0M ││   ◻   id pk  customer_id fk  status  …   │
+╰───────────────────╯│ ~ ◻   1042            17 →  refunded …   │
+╭─ 3 Changes (1) ───╮│                                          │
+╰───────────────────╯│                                          │
+╭─ 4 Queries & rep… ╮│                                          │
+╰───────────────────╯╰────────── row 1 of ~1.0M · status … 42 ms ╯
+ NORMAL  shop-local › public.orders  1 queued
+ i edit · o new · dd delete · Space select · f filter · ? help
+```
+
+- Sidebar, top to bottom: **1 Profiles**, **2 Schema**, **3 Changes**, **4 Queries & reports**. On a short terminal the focused sidebar panel expands and the others collapse to one line.
+- Main pane: **5 SQL** above **6 Results**. Results tabs: Results, Structure, Chart, Explain, Relations (Structure and Relations only for a table).
+- Opening a report replaces panels 5 and 6 with a dashboard.
+- Bottom: a status line (mode, profile, open object, read-only badge, queued count, pending keys, notifications) and a hint line (or the `:` command line).
+- Grid row marks: `+` new, `~` changed, `-` deleted. Meaning never relies on colour alone.
+
+## Default keys
+
+Digits are vim counts everywhere, so panels are not selected with bare digits. Every binding is an action with an id and can be remapped in config.
+
+| Context | Keys |
+| --- | --- |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `[` `]` results tabs · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query |
+| Lists | `j k` with counts · `gg` `G` · `Ctrl+d/u` · `/` `n` `N` · `Enter` or `l` open · `h` fold |
+| Grid | `h j k l` with counts · `gg` `G` `0` `$` · `Ctrl+d/u/f/b` · `Space` select · `V` visual rows · `i` or `Enter` edit · `o` new row · `dd` delete · `y` `yy` copy · `p` paste rows as inserts · `u` / `Ctrl+r` undo / redo the queue · `s` sort · `f` filter by value · `F` filter builder · `X` clear filters · `/` find in loaded rows · `gd` follow foreign key · `gr` referencing rows · `Ctrl+o` / `Ctrl+i` jump back / forward · `K` cell detail · `<` `>` column width · `zc` `zo` hide / show columns · `R` re-run |
+| Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
+| Editor, insert | text · `Ctrl+n/p` and `Tab` for autocomplete · `Ctrl+Space` force it · `Esc` |
+| Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
+| Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:ls` `:bd` `:new` `:theme <name>` `:set <key> <value>` `:copy <fmt>` `:help` |
+
+`gg=G` formats the whole query. The editor gutter shows the absolute number on the cursor line and relative numbers elsewhere.
+
+## Files
+
+Two scopes with the same layout. The repository scope is the nearest `.postuisql/` directory above the working directory; it is meant to be committed. The user scope is `~/.postuisql/` (`%USERPROFILE%\.postuisql` on Windows). On a name clash the repository copy wins. Creating a profile, snippet or report asks which scope to save in.
+
+```
+.postuisql/
+  profiles.toml        # no passwords, ever
+  config.toml          # [ui] [theme] [keys] [editor] [grid]
+  queries/**/*.sql     # snippets
+  reports/*.toml       # dashboards
+~/.postuisql/state/    # history, last session (user scope only)
+```
+
+```toml
+# profiles.toml
+[profiles.shop-local]
+host = "localhost"
+port = 5432
+database = "shop"
+user = "postgres"
+sslmode = "prefer"
+read_only = false
+```
+
+```sql
+-- queries/revenue-by-month.sql
+-- @title Revenue by month
+-- @description Paid and shipped orders
+-- @param since date = 2026-01-01
+-- @chart bar x=month y=revenue
+SELECT to_char(created_at, 'Mon') AS month, sum(total) AS revenue
+FROM public.orders
+WHERE created_at >= :since
+GROUP BY 1;
+```
+
+Named parameters use `:name`, as in `psql`. They are always sent as bound parameters, never spliced into the text.
+
+```toml
+# reports/sales-dashboard.toml
+title = "Sales dashboard"
+refresh = "60s"            # optional
+
+[[blocks]]
+title = "Revenue by month"
+query = "queries/revenue-by-month.sql"   # or: sql = "SELECT ..."
+type = "bar"               # bar | stacked-bar | hbar-stacked | line | area | value | table
+x = "month"
+y = ["revenue"]
+row = 1
+width = 2
+```
+
+There is no pie chart: `hbar-stacked` (one horizontal stacked bar with percentages) replaces it.
+
+## CLI
+
+```
+postuisql [profile | url]                 open the UI
+postuisql profiles list | show <name>
+postuisql schema list <profile> [--schema <s>]
+postuisql schema show <profile> <[schema.]table>
+postuisql query <profile> [sql] [--file <path> | -] [--param k=v]... [--limit n] [--write]
+postuisql snippets list | show <name> | run <name> --profile <p> [--param k=v]...
+postuisql reports  list | show <name> | run <name> --profile <p>
+postuisql agent-guide
+```
+
+- Every command takes `--format table|json|csv`, `--no-color`, `--project-dir <path>`, `--help`.
+- `query` runs in a read-only transaction unless `--write` is given; `--write` is refused on a read-only profile.
+- Never prompts when not attached to a terminal.
+- Exit codes: `0` ok, `1` query or runtime error, `2` usage, `3` connection or authentication, `4` refused.
+- Data goes to stdout; notices, timing and errors go to stderr.
+
+## Architecture
+
+TypeScript, run directly by Node 24 during development and compiled to one native executable with scriptc (`npx tui build`). The UI uses the `tui` library: plain state plus a `view` function that draws the whole screen.
+
+```
+src/
+  main.ts        argv dispatch: CLI command or UI
+  core/          contracts shared by every module, and in-memory fakes
+  pg/            our own PostgreSQL wire-protocol client
+  db/            catalog, editability, change sets, windowed data source, DDL, plans, relations
+  sql/           tokenizer, statements, formatter, rewriter, completion
+  config/        paths, TOML, profiles, secrets, settings, snippets, reports
+  io/            CSV, JSON and SQL serializers
+  ui/            app shell, keymap, theme, components, editor, grid, queue, charts, panels
+  cli/           argument parsing and commands
+seed/            SQL for the development database
+test/            helpers and end-to-end scenarios
+```
+
+Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `db` imports `core`, `pg`, `sql`. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
+
+Rules that keep parallel work from colliding:
+
+- A feature adds its own files and one registration line (panel registry, action registry, command registry). Do not edit another feature's module to wire yours in.
+- The UI is one state object, actions that mutate it, and async effects that go through `Services` and then redraw.
+- Every key binding is a registered action with an id and a description. Help, hints, documentation and remapping are generated from that registry.
+- Components draw with theme tokens, never literal colours.
+- Before an editing action runs, it asks the single capability check (read-only profile, editability reason).
+
+### Why our own Postgres client
+
+`pg` and `postgres` do not compile to native code with scriptc: they only run inside an embedded Node.js that needs a 98 MB library beside the binary. A hand-written client in plain TypeScript compiles fully static, and a prototype (`docs/reference/pgwire-prototype.ts`) already completed SCRAM authentication, simple and extended queries, errors, cancel and TLS as a native binary.
+
+### Native build rules
+
+- A runtime dependency is allowed only if `npm run build` passes with Node islands forbidden. `npx tui check` is not proof: it reported both Postgres drivers as fine before the real build failed.
+- TypeScript must be erasable: no enums, parameter properties or namespaces.
+- No dynamic `import()` or `require` with computed names, no `eval`, no `new Function`.
+- Avoid `Intl` features that need ICU data beside the executable.
+- The smoke test runs the built binary, not the TypeScript.
+
+## Testing
+
+- Unit tests (`*.test.ts`, node:test) next to the code.
+- UI tests drive the real app headlessly on fakes (`createTestApp`): press keys, read the screen, assert.
+- Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere.
+- End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
+- CI runs lint, typecheck, unit tests and a native build with a smoke run on Linux, macOS and Windows, plus integration tests on Linux.
