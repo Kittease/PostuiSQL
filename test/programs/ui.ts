@@ -1,5 +1,6 @@
 // Draws the app on fakes in every situation the shell handles, and prints the screens.
 // `test/ui-native.test.ts` runs it with Node and as a native executable.
+import { createTestApp } from "tui"
 import { themeNames } from "../../src/core/index.ts"
 import {
   focusPanel,
@@ -11,6 +12,17 @@ import {
 } from "../../src/ui/actions.ts"
 import { chartData } from "../../src/ui/charts/index.ts"
 import { openChart, salesFields, salesRows } from "../../src/ui/charts/testing.ts"
+import {
+  createList,
+  fold,
+  type ListItem,
+  moveCursor,
+  setItems,
+  startSearch,
+  toggleFold,
+  typePattern,
+} from "../../src/ui/components/list.ts"
+import { drawLabel, drawList } from "../../src/ui/components/list-view.ts"
 import { openUiTest } from "../helpers/ui.ts"
 
 const ui = openUiTest()
@@ -66,6 +78,39 @@ for (const keys of [
   ui.press(...keys.split(" "))
   console.log(keys, ui.screen())
 }
+// A list in a panel, and its search.
+for (const keys of ["g 1", "2 j", "/", "r o d backspace", "enter", "n", "/ z", "enter", "g g"]) {
+  ui.press(...keys.split(" "))
+  console.log(keys, ui.screen(), JSON.stringify(ui.terminal.cell(4, 3)))
+}
+
+const tree = createList(["audit"])
+const items = ["audit", "public"].flatMap((schema): ListItem[] => [
+  { id: schema, label: schema, kind: "branch", depth: 0 },
+  { id: `${schema}.événements`, label: "événements 漢字", kind: "item", depth: 1 },
+])
+setItems(tree, [{ id: "title", label: "Schemas", kind: "header", depth: 0 }, ...items])
+const treeScreen = createTestApp({
+  columns: 16,
+  rows: 5,
+  view: (frame) => {
+    const look = { focused: true, empty: "Nothing", drawRow: drawLabel }
+    drawList({ frame, theme: ui.app.state.theme, rect: frame.rect }, tree, look)
+  },
+})
+for (const change of [
+  () => toggleFold(tree),
+  () => moveCursor(tree, 3),
+  () => fold(tree),
+  () => startSearch(tree),
+  () => typePattern(tree, "漢"),
+  () => typePattern(tree, "x"),
+]) {
+  change()
+  treeScreen.frame.redraw()
+  console.log(treeScreen.screen().join("\n"), tree.cursor, tree.offset)
+}
+
 let mayQuit = false
 ui.app.guardQuit(() => mayQuit)
 ui.press("q")

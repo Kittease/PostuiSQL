@@ -31,6 +31,8 @@ test("the interface draws the same screens natively and with Node", (t) => {
     "The server closed",
     "close the help",
     "■ revenue  ■ cost  ■ balance",
+    "Nothing in this list matches",
+    "▸ public",
   ]) {
     assert.ok(expected.stdout.includes(text), `The program did not print "${text}".`)
   }
