@@ -64,6 +64,18 @@ describe("help", () => {
     assert.match(stdout, /postuisql wide show --times 2/)
   })
 
+  test("of a command tells which flags are required", async () => {
+    const strict: Command = {
+      name: "strict",
+      summary: "Need a flag",
+      flags: [{ name: "on", value: "profile", required: true, description: "The profile" }],
+      run: async () => {},
+    }
+    const { stdout } = await runInMemory(["strict", "--help"], { commands: [strict] })
+    assert.match(stdout, /postuisql strict --on <profile>\n/)
+    assert.match(stdout, /--on <profile> {2}The profile\. Required\n/)
+  })
+
   test("of a group lists its commands", async () => {
     const { status, stdout } = await runInMemory(["wide", "--help"], { commands: [wide] })
     assert.equal(status, 0)

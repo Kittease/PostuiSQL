@@ -13,7 +13,7 @@ import { closest } from "./suggest.ts"
 export type Input = {
   /** The value of an argument or flag, or `undefined` when it was not given. */
   text: (name: string) => string | undefined
-  /** The value of a required argument. */
+  /** The value of a required argument or flag. */
   required: (name: string) => string
   /** The value of an `integer` flag. */
   integer: (name: string) => number | undefined
@@ -160,6 +160,16 @@ function assignArguments(
   }
 }
 
+function checkRequiredFlags(definition: CommandDefinition, given: Map<string, string[]>): void {
+  for (const flag of definition.flags ?? []) {
+    if (flag.required === true && !given.has(flag.name)) {
+      throw usageError(
+        `"${definition.name}" needs --${flag.name} <${flag.value ?? "value"}>. Run ${helpLine(definition.name)} to see how to call it.`,
+      )
+    }
+  }
+}
+
 /** The interface takes one target, so anything else without a command is a mistake to explain. */
 function uiTarget(
   positionals: readonly string[],
@@ -261,6 +271,7 @@ export function parse(argv: readonly string[], commands: readonly CommandDefinit
       return { kind: "help", topic, options }
     }
     assignArguments(definition, positionals, given)
+    checkRequiredFlags(definition, given)
     return { kind: "command", name: topic, input: createInput(definition, given), options }
   }
   if (topic !== "") {

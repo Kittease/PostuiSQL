@@ -13,6 +13,8 @@ export type FlagDefinition = {
   choices?: readonly string[]
   /** The value must be a whole number, zero or more. */
   integer?: boolean
+  /** The command cannot run without it. */
+  required?: boolean
   /** The flag can be given several times and keeps every value. */
   repeatable?: boolean
   /** One line for the help. */

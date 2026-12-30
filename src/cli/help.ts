@@ -30,7 +30,8 @@ function flagEntry(flag: FlagDefinition): Entry {
   const short = flag.short === undefined ? "" : `-${flag.short}, `
   const choices = flag.choices === undefined ? "" : `. One of: ${flag.choices.join(", ")}`
   const repeatable = flag.repeatable === true ? ". Can be repeated" : ""
-  return [short + flagTerm(flag), flag.description + choices + repeatable]
+  const required = flag.required === true ? ". Required" : ""
+  return [short + flagTerm(flag), flag.description + choices + repeatable + required]
 }
 
 function commandEntry(command: CommandDefinition): Entry {
@@ -41,7 +42,8 @@ function commandEntry(command: CommandDefinition): Entry {
 export function usage(command: CommandDefinition): string {
   const parts = ["postuisql", command.name, ...(command.arguments ?? []).map(argumentTerm)]
   for (const flag of command.flags ?? []) {
-    parts.push(`[${flagTerm(flag)}]${flag.repeatable === true ? "..." : ""}`)
+    const term = flag.required === true ? flagTerm(flag) : `[${flagTerm(flag)}]`
+    parts.push(flag.repeatable === true ? `${term}...` : term)
   }
   return parts.join(" ")
 }

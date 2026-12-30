@@ -26,6 +26,12 @@ const commands: CommandDefinition[] = [
       { name: "write", description: "Allow writes" },
     ],
   },
+  {
+    name: "run",
+    summary: "Run a saved query",
+    arguments: [{ name: "name", description: "The query" }],
+    flags: [{ name: "on", value: "profile", required: true, description: "The profile" }],
+  },
 ]
 
 function command(...argv: string[]) {
@@ -125,6 +131,13 @@ describe("mistakes", () => {
     refuses(["query", "--write=yes"], /--write does not take a value/)
     refuses(["query", "--file"], /--file needs a value: --file <path>/)
     refuses(["query", "--file", "--write"], /--file needs a value/)
+  })
+
+  test("a flag that is required must be given, except to read the help", () => {
+    refuses(["run", "sales"], /^"run" needs --on <profile>\. Run postuisql run --help/)
+    refuses(["run"], /needs <name>/)
+    assert.equal(command("run", "sales", "--on=shop").input.required("on"), "shop")
+    assert.equal(parse(["run", "--help"], commands).kind, "help")
   })
 
   test("missing and extra arguments are explained", () => {
