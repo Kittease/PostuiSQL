@@ -4,6 +4,7 @@ import { actionSets } from "./action-sets.ts"
 import { notify } from "./actions.ts"
 import type { Area } from "./draw.ts"
 import { focusOf } from "./focus.ts"
+import { drawHelp } from "./help.ts"
 import { createKeymap } from "./keymap/keymap.ts"
 import { drawPanelFrame, drawTooSmall, layoutOf } from "./layout.ts"
 import type { App, PanelArea } from "./panel.ts"
@@ -70,6 +71,9 @@ function drawApp(frame: Frame, app: App): void {
   }
   drawStatus({ frame, theme, rect: layout.status }, state, keymap.pending())
   drawHints({ frame, theme, rect: layout.hints })
+  if (state.help !== null) {
+    drawHelp(screen, app)
+  }
 }
 
 /** Creates the app on the given services. Nothing runs until `start`. */

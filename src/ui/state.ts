@@ -27,6 +27,12 @@ export interface Notification {
   readonly level: "info" | "success" | "warning" | "error"
 }
 
+/** The list of keys, while it is open over the panels. */
+export interface HelpState {
+  /** The first line in view. A resize can leave it past the end: drawing and scrolling allow it. */
+  offset: number
+}
+
 /** The saved profiles, as the first panel shows them. */
 export interface ProfilesState {
   status: "loading" | "ready" | "failed"
@@ -53,6 +59,7 @@ export interface AppState {
   profile: Profile | null
   open: OpenObject | null
   notification: Notification | null
+  help: HelpState | null
   profiles: ProfilesState
 }
 
@@ -69,6 +76,7 @@ export function createState(theme: ThemeName): AppState {
     profile: null,
     open: null,
     notification: null,
+    help: null,
     profiles: { status: "loading", items: [] },
   }
 }

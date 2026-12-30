@@ -29,6 +29,7 @@ test("the interface draws the same screens natively and with Node", (t) => {
     "Relations",
     "PostuiSQL needs a terminal",
     "The server closed",
+    "close the help",
   ]) {
     assert.ok(expected.stdout.includes(text), `The program did not print "${text}".`)
   }

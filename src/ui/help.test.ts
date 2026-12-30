@@ -1,0 +1,236 @@
+import assert from "node:assert/strict"
+import { describe, test } from "node:test"
+import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
+import { themeNames } from "../core/index.ts"
+import { helpGroups } from "./help.ts"
+import { type Binding, createKeymap } from "./keymap/keymap.ts"
+import { themes } from "./theme.ts"
+
+// Update the snapshots with: node --test --test-update-snapshots src/ui/help.test.ts
+const asText = { serializers: [(value: string) => value] }
+
+/** The lines inside the box of the help. */
+function helpLines(ui: UiTest): string[] {
+  const at = ui.terminal.find("╭─ Keys ")
+  assert.ok(at, "The help is not open")
+  const lines: string[] = []
+  for (const line of ui.terminal.screen().slice(at.y + 1)) {
+    if (line.charAt(at.x) !== "│") {
+      break
+    }
+    lines.push(line.slice(at.x + 1, line.indexOf("│", at.x + 1)).trim())
+  }
+  return lines
+}
+
+for (const [columns, rows] of [
+  [80, 24],
+  [160, 50],
+] as const) {
+  describe(`at ${columns}x${rows}`, () => {
+    test("? opens the help over the panels, and Escape, ? or q closes it", async (t) => {
+      const ui = openUiTest({ columns, rows })
+      await ui.settle()
+      const before = ui.screen()
+      for (const close of ["escape", "?", "q"]) {
+        ui.press("?")
+        assert.notEqual(ui.screen(), before)
+        ui.press(close)
+        assert.equal(ui.screen(), before, close)
+      }
+      assert.equal(ui.stops(), 0)
+      ui.press("?")
+      t.assert.snapshot(ui.screen(), asText)
+    })
+
+    test("each registered action is in the help once", () => {
+      const ui = openUiTest({ columns, rows })
+      ui.press("?")
+      const seen = helpLines(ui)
+      // Line by line, so that nothing is missed between two pages.
+      for (let last = ""; last !== ui.screen(); ) {
+        last = ui.screen()
+        ui.press("j")
+        if (last !== ui.screen()) {
+          seen.push(helpLines(ui).at(-1) ?? "")
+        }
+      }
+      const actions = ui.app.keymap.actions()
+      assert.ok(actions.length > 20)
+      for (const { id, description } of actions) {
+        const found = seen.filter((line) => line.endsWith(`  ${description}`))
+        assert.equal(found.length, 1, id)
+      }
+      assert.equal(seen.filter((line) => line === "Everywhere").length, 1)
+      assert.equal(seen.filter((line) => line === "Help").length, 1)
+    })
+  })
+}
+
+test("the help scrolls when it does not fit, and stops at both ends", () => {
+  const ui = openUiTest()
+  const total = () => Number(/ of (\d+) /.exec(ui.screen())?.[1])
+  const first = () => Number(/ (\d+)-\d+ of /.exec(ui.screen())?.[1])
+  ui.press("?")
+  const visible = helpLines(ui).length
+  const end = total() - visible + 1
+  assert.ok(end > 5)
+  for (const [keys, expected] of [
+    ["k", 1],
+    ["j", 2],
+    ["3 j", 5],
+    ["2 k", 3],
+    ["up", 2],
+    ["down", 3],
+    ["G", end],
+    ["j", end],
+    ["k", end - 1],
+    ["g g", 1],
+    ["ctrl+d", Math.min(end, 1 + (visible >> 1))],
+    ["ctrl+u", 1],
+    ["pagedown", Math.min(end, 1 + (visible >> 1))],
+    ["pageup", 1],
+  ] as const) {
+    ui.press(...keys.split(" "))
+    assert.equal(first(), expected, keys)
+  }
+  ui.press("G", "escape", "?")
+  assert.equal(first(), 1)
+})
+
+test("a resize keeps the help full, and scrolling goes on from what is shown", () => {
+  const ui = openUiTest({ columns: 60, rows: 16 })
+  ui.press("?", "G")
+  const last = helpLines(ui).at(-1)
+  assert.match(last ?? "", /close the help$/)
+  ui.terminal.resize(80, 24)
+  assert.equal(helpLines(ui).at(-1), last)
+  const before = helpLines(ui)
+  ui.press("k")
+  assert.deepEqual(helpLines(ui).slice(1), before.slice(0, -1))
+  ui.terminal.resize(160, 50)
+  assert.doesNotMatch(ui.screen(), /\d+-\d+ of/)
+  assert.equal(helpLines(ui)[0], "Everywhere")
+})
+
+test("nothing behind the help takes keys", () => {
+  const ui = openUiTest()
+  ui.press("?", "tab", "g", "6", "+", "]", "ctrl+l")
+  assert.equal(ui.app.state.focus, "profiles")
+  assert.equal(ui.app.state.tab, "results")
+  assert.equal(ui.app.state.zoomed, false)
+  assert.notEqual(ui.app.state.help, null)
+})
+
+for (const name of themeNames) {
+  test(`in the ${name} theme, the help is drawn on its own surface, inside a border`, () => {
+    const theme = themes[name]
+    const ui = openUiTest({ theme: name })
+    ui.press("?")
+    const at = ui.terminal.find("╭─ Keys ")
+    assert.ok(at)
+    const { x: left, y: top }: { x: number; y: number } = at
+    const right = (ui.terminal.screen()[top] ?? "").indexOf("╮", left)
+    const bottom = top + helpLines(ui).length + 1
+    assert.ok(right > left + 60 && bottom > top + 10)
+    for (let y = top; y <= bottom; y++) {
+      for (let x = left; x <= right; x++) {
+        const cell = ui.terminal.cell(x, y)
+        const where = `${x},${y}: ${JSON.stringify(cell)}`
+        assert.equal(cell.bg, theme.overlay, where)
+        assert.ok(cell.fg !== cell.bg || cell.fg === "default", where)
+        if (/[╭╮╰╯│─]/.test(cell.text)) {
+          assert.equal(cell.fg, theme.focus, where)
+        }
+      }
+    }
+    const keys = ui.terminal.find("Shift+Tab")
+    assert.ok(keys)
+    assert.equal(ui.terminal.cell(keys.x, keys.y).fg, theme.focus)
+    const description = ui.terminal.find("go to the previous panel")
+    assert.ok(description)
+    assert.equal(ui.terminal.cell(description.x, description.y).fg, theme.text)
+  })
+}
+
+test("the actions of the focused panel come first, with the keys in force", () => {
+  const ui = openUiTest()
+  const { keymap } = ui.app
+  keymap.register({
+    id: "sql.run",
+    description: "run the statement",
+    bindings: [{ context: "panel:sql", keys: "enter" }],
+    run: () => {},
+  })
+  keymap.unbind("panel.zoom")
+  keymap.bind("panel.zoom", { context: "global", keys: "Z" })
+  ui.press("?", "G")
+  assert.match(helpLines(ui).at(-1) ?? "", /^Enter +run the statement$/)
+  ui.press("escape", "g", "5", "?")
+  const lines = helpLines(ui)
+  assert.equal(lines[0], "SQL")
+  assert.match(lines[1] ?? "", /^Enter +run the statement$/)
+  assert.deepEqual(lines.slice(2, 4), ["", "Everywhere"])
+  ui.terminal.resize(160, 50)
+  assert.ok(helpLines(ui).some((line) => /^Z +zoom/.test(line)))
+})
+
+describe("helpGroups", () => {
+  function keymapOf(...actions: readonly (readonly [id: string, ...bindings: Binding[]])[]) {
+    const keymap = createKeymap()
+    for (const [id, ...bindings] of actions) {
+      keymap.register({ id, description: `do ${id}`, bindings, run: () => {} })
+    }
+    return keymap
+  }
+
+  test("the contexts of the focus come first, from the innermost out", () => {
+    const keymap = keymapOf(
+      ["quit", { context: "global", keys: "q" }],
+      ["apply", { context: "panel:changes", keys: "a" }],
+      ["edit", { context: "component:grid", keys: "i" }],
+      ["refresh", { context: "panel:results", keys: "R" }],
+    )
+    const titles = (panel: string, component?: string) =>
+      helpGroups(keymap, component === undefined ? { panel } : { panel, component }).map(
+        (group) => group.title,
+      )
+    assert.deepEqual(titles("results", "grid"), ["Grid", "Results", "Everywhere", "Changes"])
+    assert.deepEqual(titles("queries"), ["Everywhere", "Changes", "Grid", "Results"])
+  })
+
+  test("an action bound in several contexts is only in the first one, with its keys there", () => {
+    const keymap = keymapOf([
+      "undo",
+      { context: "panel:changes", keys: "u" },
+      { context: "component:grid", keys: "U" },
+      { context: "component:grid", keys: "ctrl+z" },
+    ])
+    assert.deepEqual(helpGroups(keymap, { panel: "results", component: "grid" }), [
+      {
+        title: "Grid",
+        entries: [{ action: "undo", keys: "U or Ctrl+z", description: "do undo" }],
+      },
+    ])
+  })
+
+  test("an action without keys is still listed", () => {
+    const keymap = keymapOf(["quit", { context: "global", keys: "q" }])
+    keymap.unbind("quit")
+    assert.deepEqual(helpGroups(keymap, {}), [
+      { title: "Without keys", entries: [{ action: "quit", keys: "", description: "do quit" }] },
+    ])
+  })
+
+  test("keys that do not work in normal mode say in which mode they do", () => {
+    const keymap = keymapOf(
+      ["complete", { context: "component:editor", keys: "tab", modes: ["insert"] }],
+      ["indent", { context: "component:editor", keys: ">", modes: ["normal", "visual"] }],
+    )
+    const [group] = helpGroups(keymap, { panel: "sql", component: "editor" })
+    assert.deepEqual(
+      group?.entries.map((entry) => entry.description),
+      ["do complete (insert mode)", "do indent"],
+    )
+  })
+})

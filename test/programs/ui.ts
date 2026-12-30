@@ -47,8 +47,20 @@ for (const name of themeNames) {
   console.log(name, JSON.stringify(cells))
 }
 
-// Every kind of key: a sequence, a count, a modifier, a refusal.
-for (const keys of ["+", "g 2", "2 ctrl+w", "w", "ctrl+l", "["]) {
+// Every kind of key: a sequence, a count, a modifier, the help and its scrolling, a refusal.
+for (const keys of [
+  "+",
+  "g 2",
+  "2 ctrl+w",
+  "w",
+  "ctrl+l",
+  "[",
+  "?",
+  "ctrl+d",
+  "k",
+  "G",
+  "escape",
+]) {
   ui.press(...keys.split(" "))
   console.log(keys, ui.screen())
 }

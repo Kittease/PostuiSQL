@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { focusOf } from "./focus.ts"
+import { focusOf, panelFocus } from "./focus.ts"
 import type { Panel } from "./panel.ts"
 import { createState } from "./state.ts"
 
@@ -22,4 +22,11 @@ test("the focus is the panel, with its component when it has one", () => {
   assert.deepEqual(focusOf(state, panels), { panel: "results", component: "grid" })
   state.tab = "chart"
   assert.deepEqual(focusOf(state, panels), { panel: "results" })
+})
+
+test("the help takes the keys, and the panel behind it is still known", () => {
+  const state = createState("dark")
+  state.help = { offset: 0 }
+  assert.deepEqual(focusOf(state, panels), { component: "help", modal: true })
+  assert.deepEqual(panelFocus(state, panels), { panel: "profiles" })
 })
