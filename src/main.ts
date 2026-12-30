@@ -5,6 +5,7 @@ import { runCli } from "./cli/run.ts"
 import { createFakeServices } from "./core/fakes/index.ts"
 import { createServices } from "./services.ts"
 import { runUi } from "./ui/app.ts"
+import { openSample } from "./ui/demo.ts"
 
 const io = processIo()
 
@@ -20,7 +21,7 @@ process.exitCode = await runCli(process.argv.slice(2), {
     }),
   openUi: async ({ target, demo, theme, color }) => {
     if (demo) {
-      await runUi(createFakeServices(), { color, theme: theme ?? "dark" })
+      await runUi(createFakeServices(), { color, theme: theme ?? "dark", open: openSample })
       return
     }
     if (target !== undefined) {

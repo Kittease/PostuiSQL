@@ -209,14 +209,20 @@ export interface UiOptions {
   color: boolean
   /** The theme to start with. */
   theme: ThemeName
+  /** What to load first, once the interface is there. */
+  open?: (app: App) => Promise<void>
 }
 
 /** Runs the interface in the terminal, and resolves when the user leaves it. */
-export async function runUi(services: Services, { color, theme }: UiOptions): Promise<void> {
+export async function runUi(services: Services, options: UiOptions): Promise<void> {
+  const { color, theme, open } = options
   const app = createApp(services, theme)
   const { view, keys } = app
   const terminal = color ? runApp({ view, keys }) : runApp({ view, keys, colors: "none" })
   app.start({ redraw: () => terminal.redraw(), stop: () => terminal.stop() })
+  if (open !== undefined) {
+    app.run(() => open(app))
+  }
   await terminal.done()
   app.detach()
 }
