@@ -1,0 +1,159 @@
+exports[`goes to a customer and back, then to the orders of one, at 160x50 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL  orders  customers [+] ─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.customers                                                                                         │
+│ ○ shop-staging            repo ││   1 WHERE id = 11;                                                                                                         │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t boxes                      │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t categories                 │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t customers            12.4k ││  id = 11                                                                                                                   │
+│   t order_items           3.2M ││   ◻ id pk  email                      name           country  vip     tags  created_at                                     │
+│   t orders                1.0M ││   ◻    11  hedy.thompson@example.com  Hedy Thompson  IT       ✓ true  {}    2025-10-20 20:24:00+00                         │
+│   t places                     ││                                                                                                                            │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││                                                                                                                            │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────── row 1 of 1 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.customers  postgres@localhost:5432/shop · PostgreSQL 18.1
+ i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`goes to a customer and back, then to the orders of one, at 160x50 2`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL  orders  customers [+] ─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.customers                                                                                         │
+│ ○ shop-staging            repo ││   1 WHERE id = 11;                                                                                                         │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t boxes                      │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t categories                 │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t customers            12.4k ││  id = 11                                                                                                                   │
+│   t order_items           3.2M ││   ◻ id pk  email                      name           country  vip     tags  created_at                                     │
+│   t orders                1.0M ││   ◻    11  hedy.thompson@example.com  Hedy Thompson  IT       ✓ true  {}    2025-10-20 20:24:00+00                         │
+│   t places                     ││                                                                                                                            │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││                                                                                                                            │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                         ╭─ Rows that reference customers ──────╮                                                           │
+│                                ││                         │ › orders · customer_id · 2 rows      │                                                           │
+│                                ││                         ╰──────────────────────────────────────╯                                                           │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────── row 1 of 1 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.customers  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter open · / search · Esc cancel
+`;
+
+exports[`goes to a customer and back, then to the orders of one, at 80x24 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL  orders  customers [+] ─────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.customers                 │
+│ ○ shop-staging    repo ││   1 WHERE id = 11;                                 │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│                        ││  id = 11                                           │
+│                        ││   ◻ id pk  email                      name         │
+│                        ││   ◻    11  hedy.thompson@example.com  Hedy Thomps… │
+╰────────────────────────╯│                                                    │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰──────────────────── row 1 of 1 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.customers  postgres@localhost:5432/shop
+ i edit · o new · dd delete · Space select · / find · f filter · ? help
+`;
+
+exports[`goes to a customer and back, then to the orders of one, at 80x24 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL  orders  customers [+] ─────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.customers                 │
+│ ○ shop-staging    repo ││   1 WHERE id = 11;                                 │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│                   ╭─ Rows that reference customers ──────╮                   │
+│                   │ › orders · customer_id · 2 rows      │      name         │
+│                   ╰──────────────────────────────────────╯.com  Hedy Thomps… │
+╰────────────────────────╯│                                                    │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ No queries yet         ││                                                    │
+╰────────────────────────╯╰──────────────────── row 1 of 1 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.customers  postgres@localhost:5432/shop
+ Enter open · / search · Esc cancel
+`;
