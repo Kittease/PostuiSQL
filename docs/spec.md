@@ -126,7 +126,9 @@ null_text = "NULL"
 window_size = 200          # rows read at a time
 ```
 
-Repository settings replace the user's key by key. The one exception is `editor.command`, which a repository cannot set, so that a cloned repository cannot choose a program to run. A mistake in `config.toml` is reported as a warning naming the file and the key, and never prevents start-up.
+Keys given to an action replace its default ones, in the same modes. Within one context, keys that are those of another action, or the start of them, are a conflict: the line is ignored as a whole and the action keeps its other keys. To take the keys of an action, unbind it or give it others. `docs/keys.md` lists the actions and their default keys.
+
+Repository settings replace the user's key by key. The one exception is `editor.command`, which a repository cannot set, so that a cloned repository cannot choose a program to run. A mistake in `config.toml` is reported as a warning naming the file and the key, and never prevents start-up. The status line gives the number of mistakes; the messages are written to stderr before the interface opens, so they are in the terminal once it closes.
 
 ```sql
 -- queries/revenue-by-month.sql
@@ -197,7 +199,7 @@ How rows become a chart:
 
 ```
 postuisql [profile | url]                 open the UI
-postuisql --demo                          open the UI on sample data in memory
+postuisql --demo                          open the UI on sample data in memory, with your settings
 postuisql ... --theme <name>              open the UI in this theme: dark, light or terminal
 postuisql profiles list | show <name>
 postuisql schema list <profile> [--schema <s>]
@@ -277,6 +279,7 @@ Rules that keep parallel work from colliding:
 - A panel is a file of `src/ui/panels/` and a results tab a file of `src/ui/tabs/`, each with one line in the `index.ts` beside it. The shell draws the frame around them. They never import each other: they share the state (`src/ui/state.ts`), and a test enforces it.
 - The UI is one state object, actions that mutate it, and async effects that go through `Services` and then redraw.
 - Every key binding is a registered action with an id and a description. Help, hints, documentation and remapping are generated from that registry.
+- `npm run docs` writes the generated documentation, `docs/keys.md` for the actions. A test fails when it is out of date: run it after adding or changing an action.
 - A feature exports its actions as a function of the app, with one line in `src/ui/action-sets.ts`. An action with a `hint` is in the hint line wherever its keys work. The help lists every action, starting with the contexts of the focus.
 - A panel says which of its components has the focus (`component`), so that `component:<name>` bindings apply.
 - Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list-actions.ts` then work on it, and `openItem` receives the item to open.

@@ -5,11 +5,11 @@ import { type Area, put } from "./draw.ts"
 import { panelFocus } from "./focus.ts"
 import {
   type Action,
-  type ActiveBinding,
   type Context,
   contextsOf,
   type Focus,
   type Keymap,
+  type Mode,
 } from "./keymap/keymap.ts"
 import { displayKeys } from "./keymap/keys.ts"
 import type { App } from "./panel.ts"
@@ -29,7 +29,8 @@ export interface HelpGroup {
   readonly entries: readonly HelpEntry[]
 }
 
-function titleOf(context: Context): string {
+/** What a context is called, for the user. */
+export function titleOf(context: Context): string {
   if (context === "global") {
     return "Everywhere"
   }
@@ -38,17 +39,16 @@ function titleOf(context: Context): string {
   return panel?.name ?? name.slice(0, 1).toUpperCase() + name.slice(1)
 }
 
-function inNormalMode(bindings: readonly ActiveBinding[]): boolean {
-  return bindings.some((binding) => binding.modes.includes("normal"))
-}
-
-/** Says in which mode the keys work, when it is not normal mode. */
-function modeNote(bindings: readonly ActiveBinding[]): string {
-  if (inNormalMode(bindings)) {
-    return ""
-  }
-  const modes = new Set(bindings.flatMap((binding) => binding.modes))
-  return ` (${[...modes].join(" or ")} mode)`
+/**
+ * Says in which modes keys work, when normal mode is not one of them. A place without keys in
+ * normal mode, such as a search being typed, has only one mode and needs no note.
+ *
+ * @param inPlace the modes of all the keys of the same context.
+ */
+export function modeNote(modes: readonly Mode[], inPlace: readonly Mode[]): string {
+  return modes.includes("normal") || !inPlace.includes("normal")
+    ? ""
+    : ` (${[...new Set(modes)].join(" or ")} mode)`
 }
 
 /**
@@ -65,17 +65,18 @@ export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
   const groups: HelpGroup[] = []
   for (const context of contexts) {
     const entries: HelpEntry[] = []
-    // A place without keys in normal mode, such as a search being typed, has only one mode.
-    const noted = inNormalMode(bindings.filter((binding) => binding.context === context))
+    const inPlace = bindings
+      .filter((binding) => binding.context === context)
+      .flatMap((binding) => binding.modes)
     for (const { id, description } of keymap.actions()) {
       const own = bindings.filter((binding) => binding.action === id && binding.context === context)
       if (own.length > 0 && left.delete(id)) {
         const keys = own.map((binding) => displayKeys(binding.chords)).join(" or ")
-        entries.push({
-          action: id,
-          keys,
-          description: noted ? description + modeNote(own) : description,
-        })
+        const note = modeNote(
+          own.flatMap((binding) => binding.modes),
+          inPlace,
+        )
+        entries.push({ action: id, keys, description: description + note })
       }
     }
     if (entries.length > 0) {

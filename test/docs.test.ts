@@ -1,0 +1,80 @@
+import assert from "node:assert/strict"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { test } from "node:test"
+import { documents } from "../scripts/docs.ts"
+import { keysDocument, registeredActions } from "../scripts/keys-doc.ts"
+import { loadSettings, settingsFileName } from "../src/config/settings.ts"
+import { createFakeServices } from "../src/core/fakes/index.ts"
+import type { Action } from "../src/ui/keymap/keymap.ts"
+import { formatKeys, parseKeys } from "../src/ui/keymap/keys.ts"
+import { openUiTest } from "./helpers/ui.ts"
+
+for (const { path, content } of documents) {
+  test(`${path} is up to date`, () => {
+    const saved = readFileSync(new URL(`../${path}`, import.meta.url), "utf8")
+    assert.equal(saved, content(), `${path} is out of date. Run npm run docs and commit it.`)
+  })
+}
+
+/** The keys column of the row of an action, in the section of a context. */
+function keysIn(document: string, heading: string, id: string): string | undefined {
+  const section = document.split("\n## ").find((part) => part.includes(heading)) ?? ""
+  const row = section.split("\n").find((line) => line.includes(` | \`${id}\` | `))
+  return row?.slice(2, row.indexOf(` | \`${id}\``))
+}
+
+test("the keys document lists every action with all its default keys", () => {
+  const actions = registeredActions()
+  const document = keysDocument(actions)
+  assert.ok(actions.length > 20)
+  for (const { id, bindings } of actions) {
+    assert.ok(document.includes(`| \`${id}\` |`), id)
+    for (const { context, keys } of bindings) {
+      const listed = keysIn(document, `Context: \`${context}\``, id)?.split(" or ") ?? []
+      assert.ok(listed.includes(`\`${formatKeys(parseKeys(keys))}\``), `${id}: ${keys}`)
+    }
+  }
+})
+
+test("the keys document covers modes, several contexts, odd characters and no keys", () => {
+  const action = (id: string, bindings: Action["bindings"]): Action => ({
+    id,
+    description: `do ${id}`,
+    bindings,
+    run: () => {},
+  })
+  const document = keysDocument([
+    action("undo", [
+      { context: "component:grid", keys: "u" },
+      { context: "panel:changes", keys: "U" },
+    ]),
+    action("complete", [{ context: "component:editor", keys: "tab", modes: ["insert"] }]),
+    action("break", [{ context: "component:editor", keys: "b" }]),
+    action("accept", [{ context: "component:search", keys: "enter", modes: ["command"] }]),
+    action("odd", [
+      { context: "global", keys: "|" },
+      { context: "global", keys: "`" },
+    ]),
+    action("export", []),
+  ])
+  assert.equal(keysIn(document, "`component:grid`", "undo"), "`u`")
+  assert.equal(keysIn(document, "`panel:changes`", "undo"), "`U`")
+  assert.match(document, /\| `tab` \| `complete` \| do complete \(insert mode\) \|/)
+  assert.match(document, /\| `enter` \| `accept` \| do accept \|/)
+  assert.ok(document.includes("| `\\|` or `` ` `` | `odd` |"))
+  assert.match(document, /## Without default keys.*`export`/s)
+})
+
+test("the example of the keys document has no mistake", (t) => {
+  const example = /```toml\n(.*?)```/s.exec(keysDocument(registeredActions()))?.[1]
+  assert.ok(example)
+  const user = mkdtempSync(join(tmpdir(), "postuisql-"))
+  t.after(() => rmSync(user, { recursive: true, force: true }))
+  writeFileSync(join(user, settingsFileName), example)
+  const services = createFakeServices()
+  services.config.loadedSettings = loadSettings({ user, repo: undefined })
+  assert.equal(services.config.loadedSettings.value.keys.length, 4)
+  assert.deepEqual(openUiTest({ services }).app.problems, [])
+})
