@@ -51,7 +51,8 @@ export async function run(): Promise<void> {
   await command("w")
   write("\ufeffselect 1;\r\nselect 2;\r\n")
   ui.advance(followDelayMs)
-  await new Promise<void>((resolve) => setTimeout(resolve, 10))
+  // Nothing here reads a disk: the files are read before the next turn of the event loop.
+  await new Promise<void>((resolve) => setImmediate(resolve))
   await show("x")
   write("select 3;")
   await command("w")

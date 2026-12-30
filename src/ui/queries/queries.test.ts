@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { join } from "node:path"
 import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { parseSnippet } from "../../config/snippets.ts"
@@ -162,11 +163,11 @@ describe("the tree", () => {
 
   test("a file that cannot be read is told once, a wrong line when it is opened", async () => {
     const services = createFakeServices()
-    const { repo } = services.config.directories
+    const queries = join(services.config.directories.repo ?? "", "queries")
     services.config.snippets.items = files
     services.config.snippets.problems = [
-      { file: `${repo}/queries/pending.sql`, line: 1, key: "@x", message: "A wrong line." },
-      { file: `${repo}/queries/odd.sql`, line: null, key: null, message: "Not UTF-8." },
+      { file: join(queries, "pending.sql"), line: 1, key: "@x", message: "A wrong line." },
+      { file: join(queries, "odd.sql"), line: null, key: null, message: "Not UTF-8." },
     ]
     const ui = openUiTest({ services })
     await ui.settle()
@@ -265,7 +266,7 @@ describe(":w", () => {
   test("does not write over a file that cannot be read", async () => {
     const ui = await openModified()
     const { repo } = ui.services.config.directories
-    const file = `${repo}/queries/sales/revenue.sql`
+    const file = join(repo ?? "", "queries", "sales", "revenue.sql")
     ui.services.config.snippets.items = []
     ui.services.config.snippets.problems = [{ file, line: null, key: null, message: "Not UTF-8." }]
     await command(ui, "w")
