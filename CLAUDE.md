@@ -62,6 +62,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
 - A feature registers itself (panel, action, command) from its own file. Avoid editing shared files beyond one registration line: it is what lets several agents work in parallel.
 - Key bindings are registered actions with an id and a description. Never read raw keys in a panel.
 - Draw with theme tokens. Measure text with `widthOf`, `truncate` and `wrap`, never `string.length`.
+- scriptc copies an object when it is passed as another type (warning SC6001), so never rely on `===` between objects: compare scope and name, or ids.
 - Values typed by a user reach the server as bound parameters. Identifiers are quoted with the shared helper.
 - Never log, print or persist a password.
 - Messages shown to the user are plain sentences that say what happened and what to do.
