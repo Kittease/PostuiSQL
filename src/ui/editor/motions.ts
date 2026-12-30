@@ -3,12 +3,25 @@
 import type { Position, TextBuffer } from "./buffer.ts"
 import { clusterCount, clustersOf, columnAtCell } from "./graphemes.ts"
 
+/** Which way `f`, `F`, `t` and `T` look, and whether they stop just before the character. */
+export interface FindStyle {
+  backward: boolean
+  till: boolean
+}
+
+/** A character to look for in the line. */
+export interface CharacterFind extends FindStyle {
+  character: string
+}
+
 /** What a motion starts from, besides the text and its cursor. */
 export interface MotionInput {
   /** The count typed before the motion, or undefined: `G` and `1G` differ. */
   count: number | undefined
   /** The terminal cell that vertical motions aim for; `Infinity` for the end of every line. */
   goal: number
+  /** The last character looked for, by this motion or by one before. */
+  find?: CharacterFind | undefined
 }
 
 /**

@@ -9,7 +9,9 @@ import {
   blockBackward,
   blockForward,
   bottom,
+  type CharacterFind,
   down,
+  type FindStyle,
   indentOf,
   left,
   lineEnd,
@@ -24,6 +26,7 @@ import {
   wordEnd,
   wordForward,
 } from "./motions.ts"
+import { findCharacter, repeatFind, reverseFind } from "./search.ts"
 
 /** The modes of the editor. In visual mode, `buffer.selection` says if whole lines are selected. */
 export type VimMode = Exclude<Mode, "command">
@@ -42,10 +45,17 @@ interface VimCommandBase {
   bindings: readonly VimBinding[]
 }
 
+/** A command that moves the cursor. */
+export interface VimMotionCommand extends VimCommandBase {
+  kind: "motion"
+  motion: Motion
+  /** Set when the next key is the character to look for, which the motion gets as `find`. */
+  find?: FindStyle
+}
+
 /** Something the editor does when its keys are pressed: moves the cursor, or anything else. */
 export type VimCommand =
-  | (VimCommandBase & { kind: "motion"; motion: Motion })
-  | (VimCommandBase & { kind: "action"; run: (vim: Vim) => void })
+  VimMotionCommand | (VimCommandBase & { kind: "action"; run: (vim: Vim) => void })
 
 /**
  * What became of a key.
@@ -74,6 +84,12 @@ function motion(
   return { kind: "motion", id: `editor.${id}`, description, bindings, motion: move }
 }
 
+function find(id: string, description: string, keys: string, style: FindStyle): VimCommand {
+  const bindings = [{ keys, modes: moving }]
+  const motion = findCharacter
+  return { kind: "motion", id: `editor.${id}`, description, bindings, motion, find: style }
+}
+
 function action(
   id: string,
   description: string,
@@ -100,6 +116,12 @@ export const vimCommands: readonly VimCommand[] = [
   motion("bottom", "Go to the last line, or to a line number", "G", bottom),
   motion("block-backward", "Go to the previous blank line", "{", blockBackward),
   motion("block-forward", "Go to the next blank line", "}", blockForward),
+  find("find", "Go to a character in the line", "f", { backward: false, till: false }),
+  find("find-back", "Go back to a character in the line", "F", { backward: true, till: false }),
+  find("till", "Go just before a character in the line", "t", { backward: false, till: true }),
+  find("till-back", "Go back to just after a character", "T", { backward: true, till: true }),
+  motion("find-repeat", "Find the same character again", ";", repeatFind),
+  motion("find-reverse", "Find the same character the other way", ",", reverseFind),
   action("insert", "Insert before the cursor", "i", ["normal"], (vim) => vim.startInsert()),
   action("append", "Insert after the cursor", "a", ["normal"], (vim) => {
     const { line, column } = vim.buffer.cursor
@@ -186,6 +208,9 @@ export class Vim {
   #count: number | undefined
   #chords: readonly string[] = []
   #keys: readonly Key[] = []
+  /** The command whose keys are typed but that still needs a character. */
+  #reading: VimMotionCommand | undefined
+  #find: CharacterFind | undefined
   /** The goal of vertical motions, and where the cursor must still be for it to hold. */
   #goal: { readonly cell: number; readonly line: number; readonly column: number } | undefined
 
@@ -220,6 +245,9 @@ export class Vim {
       this.reset()
       return { type: "handled" }
     }
+    if (this.#reading !== undefined) {
+      return this.#readCharacter(this.#reading, chord, key)
+    }
     if (this.#mode !== "insert" && this.#countDigit(chord)) {
       this.#keys = [...this.#keys, key]
       return { type: "pending" }
@@ -229,6 +257,7 @@ export class Vim {
 
   /** Drops the pending count and keys. */
   reset(): void {
+    this.#reading = undefined
     this.#count = undefined
     this.#chords = []
     this.#keys = []
@@ -312,10 +341,14 @@ export class Vim {
     )
     const match = candidates.find((entry) => entry.chords.length === chords.length)
     if (match !== undefined) {
-      const count = this.#count
-      this.reset()
-      this.#run(match.command, count)
-      return { type: "handled" }
+      const { command } = match
+      if (command.kind === "motion" && command.find) {
+        this.#chords = chords
+        this.#keys = keys
+        this.#reading = command
+        return { type: "pending" }
+      }
+      return this.#complete(command)
     }
     if (candidates.length > 0) {
       this.#chords = chords
@@ -331,12 +364,37 @@ export class Vim {
     return { type: "unhandled", keys }
   }
 
+  /** Takes the key after `f`, `F`, `t` or `T`. */
+  #readCharacter(command: VimMotionCommand, chord: string, key: Key): VimResult {
+    const character = chord === "tab" ? "\t" : typedText(key)
+    if (character === undefined || command.find === undefined) {
+      const keys = [...this.#keys, key]
+      this.reset()
+      return { type: "unhandled", keys }
+    }
+    const { backward, till } = command.find
+    this.#find = { character, backward, till }
+    return this.#complete(command)
+  }
+
+  /** Runs a command that has all it needs, with the count typed before it. */
+  #complete(command: VimCommand): VimResult {
+    const count = this.#count
+    this.reset()
+    this.#run(command, count)
+    return { type: "handled" }
+  }
+
   #run(command: VimCommand, count: number | undefined): void {
     if (command.kind === "action") {
       command.run(this)
       return
     }
-    const target = command.motion(this.buffer, { count, goal: this.#currentGoal() })
+    const target = command.motion(this.buffer, {
+      count,
+      goal: this.#currentGoal(),
+      find: this.#find,
+    })
     if (target === undefined) {
       return
     }
