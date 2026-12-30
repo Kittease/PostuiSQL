@@ -1,0 +1,159 @@
+exports[`at 160x50 > the tab shows how the open table is made 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││ Column         Key  Type           Null  Default                                                                           │
+│   t products                 8 ││   id           pk   bigint         no    by default as identity                                                            │
+│   v v_monthly_revenue          ││   customer_id  fk   bigint         no                                                                                      │
+│ ▾ audit                        ││   status            order_status   no    'pending'::order_status                                                           │
+│   t events               48.0M ││   total             numeric(10,2)  no                                                                                      │
+│                                ││   currency          char(3)        no    'EUR'::bpchar                                                                     │
+│                                ││   items             jsonb          no                                                                                      │
+│                                ││   shipped_at        timestamptz    yes                                                                                     │
+│                                ││   created_at        timestamptz    no    now()                                                                             │
+│                                ││ Index                     Kind     Definition                                                                              │
+│                                ││   orders_pkey             primary  btree (id)                                                                              │
+│                                ││   orders_customer_id_idx           btree (customer_id)                                                                     │
+│                                ││   orders_created_at_idx            btree (created_at DESC)                                                                 │
+│                                ││ Constraint     Definition                                                                                                  │
+│                                ││   orders_pkey  PRIMARY KEY (id)                                                                                            │
+│                                ││ Foreign key    References        Name                                                                                      │
+╰────────────────────────────────╯│   customer_id  → customers (id)  orders_customer_id_fkey                                                                   │
+╭─ 3 Changes ────────────────────╮│ Referenced by               Column  Rule             Name                                                                  │
+│ Nothing queued                 ││   ← order_items (order_id)  id      delete: cascade  order_items_order_id_fkey                                             │
+│                                ││ Trigger                                                                                                                    │
+│                                ││   none                                                                                                                     │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────── table · 8 columns ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter open · / search · D DDL · y copy DDL · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`at 160x50 > the tab shows how the open table is made 2`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││ CREATE TABLE public.orders (                                                                                               │
+│   t products                 8 ││   id bigint GENERATED BY DEFAULT AS IDENTITY NOT NULL,                                                                     │
+│   v v_monthly_revenue          ││   customer_id bigint NOT NULL,                                                                                             │
+│ ▾ audit                        ││   status order_status DEFAULT 'pending'::order_status NOT NULL,                                                            │
+│   t events               48.0M ││   total numeric(10,2) NOT NULL,                                                                                            │
+│                                ││   currency character(3) DEFAULT 'EUR'::bpchar NOT NULL,                                                                    │
+│                                ││   items jsonb NOT NULL,                                                                                                    │
+│                                ││   shipped_at timestamp with time zone,                                                                                     │
+│                                ││   created_at timestamp with time zone DEFAULT now() NOT NULL,                                                              │
+│                                ││   CONSTRAINT orders_pkey PRIMARY KEY (id),                                                                                 │
+│                                ││   CONSTRAINT orders_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers (id)                            │
+│                                ││ );                                                                                                                         │
+│                                ││ CREATE INDEX orders_customer_id_idx ON public.orders USING btree (customer_id);                                            │
+│                                ││ CREATE INDEX orders_created_at_idx ON public.orders USING btree (created_at DESC);                                         │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ No queries yet                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────────────────────────────────── DDL · 1-14 of 14 ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ D DDL · y copy DDL · j k scroll · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`at 80x24 > the tab shows how the open table is made 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│                        ││ Column         Key  Type           Null  Default   │
+│                        ││   id           pk   bigint         no    by defau… │
+│                        ││   customer_id  fk   bigint         no              │
+╰────────────────────────╯│   status            order_status   no    'pending… │
+╭─ 2 Schema ─────────────╮│   total             numeric(10,2)  no              │
+│ ▾ public               ││   currency          char(3)        no    'EUR'::b… │
+╰────────────────────────╯│   items             jsonb          no              │
+╭─ 3 Changes ────────────╮│   shipped_at        timestamptz    yes             │
+│ Nothing queued         ││   created_at        timestamptz    no    now()     │
+╰────────────────────────╯│ Index                     Kind     Definition      │
+╭─ 4 Queries & reports ──╮│   orders_pkey             primary  btree (id)      │
+│ No queries yet         ││   orders_customer_id_idx           btree (custome… │
+╰────────────────────────╯╰──────────────────────────────── table · 8 columns ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ Enter open · / search · D DDL · y copy DDL · [ ] tabs · ? help
+`;
+
+exports[`at 80x24 > the tab shows how the open table is made 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│                        ││ CREATE TABLE public.orders (                       │
+│                        ││   id bigint GENERATED BY DEFAULT AS IDENTITY NOT   │
+│                        ││       NULL,                                        │
+╰────────────────────────╯│   customer_id bigint NOT NULL,                     │
+╭─ 2 Schema ─────────────╮│   status order_status DEFAULT                      │
+│ ▾ public               ││       'pending'::order_status NOT NULL,            │
+╰────────────────────────╯│   total numeric(10,2) NOT NULL,                    │
+╭─ 3 Changes ────────────╮│   currency character(3) DEFAULT 'EUR'::bpchar NOT  │
+│ Nothing queued         ││       NULL,                                        │
+╰────────────────────────╯│   items jsonb NOT NULL,                            │
+╭─ 4 Queries & reports ──╮│   shipped_at timestamp with time zone,             │
+│ No queries yet         ││   created_at timestamp with time zone DEFAULT      │
+╰────────────────────────╯╰───────────────────────────────── DDL · 1-12 of 22 ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ D DDL · y copy DDL · j k scroll · [ ] tabs · Tab next panel · + zoom · ? help
+`;

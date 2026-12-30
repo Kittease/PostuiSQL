@@ -161,7 +161,7 @@ test("Structure and Relations are only there for a table", async () => {
     showTab(state, "structure")
   })
   assert.match(ui.screen(), /Results {2}Structure {2}Chart {2}Explain {2}Relations/)
-  assert.match(ui.screen(), /columns, keys and indexes/)
+  assert.match(ui.screen(), /Connect to a profile to see how the table is made/)
   ui.update((state) => {
     state.open = { kind: "query", title: "scratch" }
   })

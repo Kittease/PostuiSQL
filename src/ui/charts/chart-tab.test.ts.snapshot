@@ -12,7 +12,7 @@ exports[`at 160x50 > opening a snippet with a chart draws it 1`] = `
 │   t products                 8 ││   9 ORDER BY min(created_at);                                                                                              │
 │   v v_monthly_revenue          ││  10                                                                                                                        │
 │ ▾ audit                        │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-│   t events               48.0M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│   t events               48.0M │╭─ 6  Results  Structure  Chart  Explain ────────────────────────────────────────────────────────────────────────────────────╮
 │                                ││     │                                                                                                        ▆▆▆▆▆▆        │
 │                                ││     │                                                                                                        ██████        │
 │                                ││     │                                                                                                        ██████        │
@@ -113,7 +113,7 @@ exports[`at 160x50 > the form, and the query without a chart 2`] = `
 ╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
 │ ▾ public                       ││                                                                                                                            │
 │   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-│   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain ────────────────────────────────────────────────────────────────────────────────────╮
 │   t orders                1.0M ││ This query has no chart.                                                                                                   │
 │   t products                 8 ││                                                                                                                            │
 │   v v_monthly_revenue          ││ A chart is a line above the statement:                                                                                     │
@@ -166,7 +166,7 @@ exports[`at 80x24 > opening a snippet with a chart draws it 1`] = `
 │                        ││   4        count(*)                   AS orders,   │
 │                        ││   5        sum(total)                 AS revenue   │
 │                        │╰────────────────────────────────────────────────────╯
-│                        │╭─ 6  Results  Chart  Explain ───────────────────────╮
+│                        │╭─ 6  Results  Structure  Chart  Explain ────────────╮
 │                        ││ 100k ┤                                             │
 │                        ││      │                                     ▆▆      │
 │                        ││  80k ┤                                  ▁▁ ██      │

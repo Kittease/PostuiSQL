@@ -55,6 +55,8 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - Main pane: **5 SQL** above **6 Results**. Results tabs: Results, Structure, Chart, Explain, Relations (Structure and Relations only for a table).
 - Opening a report replaces panels 5 and 6 with a dashboard, until it is closed. What was in these panels is then back.
   - Its blocks follow the rows and widths of the file. On a narrow terminal, a row continues on the line below rather than having blocks that cannot be read. When the lines need more rows than there are, those around the block with the focus are shown, and the last row says how many blocks are above and below.
+- Main pane: **5 SQL** above **6 Results**. Results tabs: Results, Structure, Chart, Explain, Relations (Structure only for a table or a query that gave columns, Relations only for a table).
+- Opening a report replaces panels 5 and 6 with a dashboard.
 - Bottom: a status line (mode, profile, open object, read-only badge, queued count, pending keys, notifications) and a hint line (or the `:` command line).
 - Grid row marks: `+` new, `~` changed, `-` deleted. Meaning never relies on colour alone.
 
@@ -81,6 +83,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Queries & reports | `R` new report |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Review of the changes | `Enter` apply · the scrolling keys of the cell detail · `Esc` or `q` close · while it applies, `Esc` or `Ctrl+c` cancel · after a failure, `Enter` go to the change that failed, `a` apply again |
+| Structure | the keys of lists · `Enter` on a foreign key open the other table · `D` show the DDL, or the parts again · `y` copy the DDL · `R` read the structure again · in the DDL, `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
 | Relations | `h j k l` go to the table on that side, with counts · `Enter` put it in the centre · `gd` open it · `]d` / `[d` raise / lower the depth · `[[` `]]` results tabs, since `[` and `]` start other keys here |
 | Chart tab | `c` choose the type and the columns of the chart |
@@ -451,7 +454,14 @@ Rules that keep parallel work from colliding:
   - It is below the line of the cursor, or above it when there is no room, and never over it. A letter tells the kind: `T` relation or alias, `C` column, `S` schema, `F` function, `K` keyword.
   - What is accepted belongs to the undo step of the insertion.
   - The names are those of the catalog of the connection. It is read when the first suggestion is needed, without blocking the editor, and the list is completed when it arrives. The catalog service is asked again each time the list opens, so a `refresh` is followed. Without a connection, keywords and functions are suggested.
-- A results tab can have a `footer`, written in the border of the panel, a `component`, or a `list` with its `openItem`, as a panel does.
+- A results tab can have a `footer`, written in the border of the panel, a `component`, or a `list` with its `openItem`, as a panel does. With both, the keys of lists win over those of the component.
+- The Structure tab (`src/ui/structure/`, `state.structure`) lists the columns, indexes, constraints, foreign keys in both directions and triggers of the open table, each part with its own titles. A view only has the parts that are not empty.
+  - It reads when it is drawn, once for each table, and again after the Schema panel has read the catalog. What it shows is from the last read: `R` reads again.
+  - When no column of the last result comes from the open table, that result is another query: the tab lists its columns and their types. So it does for a query without a table.
+  - It reads when it is drawn, once for each table, and again after the Schema panel has read the catalog. What it shows is from the last read: `R` reads again. The count of the rows behind it is given up first, as it would keep the connection.
+  - When no column of the last result comes from the open table, that result is another query: the tab lists its columns and their types. So it does for a query without a table, such as a snippet, once it ran.
+  - Types have their usual short names, as in the grid: `timestamptz`, `varchar(20)`. The DDL has those of the server.
+  - Exclusion constraints are only seen as indexes there, and in the DDL.
 - The grid (`src/ui/grid/`) knows a `DataSource` and nothing of SQL or connections. `Grid` holds the cursor and the rows in memory, `drawGrid` draws it, and its keys are in the context `component:grid`.
   - It asks for the rows in view when it is drawn, since a resize is only seen there, then for a page around them. It cancels what was scrolled past, and keeps about 10,000 rows.
   - The end of the rows is unknown until a window that is not full is read. `G` counts the rows first, and moving meanwhile gives the count up.
