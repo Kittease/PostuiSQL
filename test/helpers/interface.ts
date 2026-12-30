@@ -68,8 +68,11 @@ export function createTestProject(profiles: string): TestProject {
       const terminal = createTestApp({ columns, rows, view: app.view, keys: app.keys })
       app.start({ redraw: () => terminal.frame.redraw(), stop: () => {}, lend: (work) => work() })
       const settle = async () => {
-        await app.idle()
-        terminal.settle()
+        // Drawing can ask for more, such as the rows that come into view.
+        do {
+          await app.idle()
+          terminal.settle()
+        } while (app.busy())
       }
       await settle()
       return {
