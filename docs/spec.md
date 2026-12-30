@@ -260,6 +260,10 @@ Contracts that every module relies on (`src/core/index.ts`):
 - `src/db/catalog.ts` reads a snapshot of the whole catalog in one request and keeps it for the connection until `refresh`; indexes, checks and triggers are read for one relation when it is looked at. The snapshot includes the system schemas, for completion: what lists relations hides them with `withoutSystemSchemas` unless the user asks. A generated column has no `defaultValue`.
 - `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. Commands receive theirs in `CommandContext.services`, and find a profile and connect with `src/cli/profile.ts`.
 - The real `ConnectionService` connects where the target says. `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` add to it, and `PGSSLROOTCERT` when it names no authorities.
+- `analyzeEditability(fields, sql, catalog)` in `src/db/editability.ts` tells for each column of a result where its values are written, or why it is locked, and whether rows can be added and deleted. It does not know about read-only profiles.
+  - The server does not say through which alias a column was read. A table that the statement joins to itself is therefore locked: the key in the result could be the one of another row.
+  - Rows can be added and deleted when every column that is not computed comes from one table, whose key is in the result. The tables of PostgreSQL itself are always locked.
+  - `keyOfRow` gives the key of a row for a change, or null when an outer join found nothing in that table: the cell is then locked too.
 - `Services` takes the connection as an argument (`catalog.snapshot(connection)`, `data.open(connection, sql)`), and no service holds a "current" one.
 - Do not compare these objects by identity (`===`): the native build may copy an object when it is passed as another type. Compare ids, or scope and name.
 - `src/core/fakes/` has every service in memory (`createFakeServices`), with controls to delay, fail and inspect calls. It is what UI tests and the demo run on.
