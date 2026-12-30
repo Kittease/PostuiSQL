@@ -32,6 +32,12 @@ export interface ConnectOptions extends RequestOptions {
   readonly timeoutMs?: number
   /** The name shown by `pg_stat_activity`: `postuisql` unless given. */
   readonly applicationName?: string
+  /**
+   * How long the server lets any statement of the session run (`statement_timeout`), 0 for no
+   * limit. Without it, the server keeps the limit it has for this role and database. It also works
+   * when we are gone, unlike the `timeoutMs` of a call.
+   */
+  readonly statementTimeoutMs?: number
   /** Command-line options for the server session, such as `-c search_path=sales`. */
   readonly serverOptions?: string
 }
@@ -123,12 +129,20 @@ async function openWith(
   const channel = new Channel(socket)
   try {
     const warnings = await logIn(channel, target, password, options, encrypted)
-    const setup = await setUpSession((sql) => runQuery(channel, sql))
+    const setup = await setUpSession((sql) => runQuery(channel, sql), serverLimit(options))
     const server = describeServer(channel, encrypted)
     return new ServerConnection(channel, target, server, setup, warnings)
   } catch (error) {
     throw error instanceof AuthenticationError ? toConnectionError(error) : error
   }
+}
+
+/** The `statement_timeout` to set, in the whole milliseconds the server counts, or null. */
+function serverLimit({ statementTimeoutMs }: ConnectOptions): number | null {
+  if (statementTimeoutMs === undefined) {
+    return null
+  }
+  return statementTimeoutMs > 0 ? Math.min(Math.ceil(statementTimeoutMs), maxTimeoutMs) : 0
 }
 
 /** Starts the session and returns what the user should know about it. */

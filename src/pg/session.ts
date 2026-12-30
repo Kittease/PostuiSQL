@@ -33,8 +33,25 @@ WHERE t.typarray <> 0 AND t.typtype <> 'p' AND (t.typrelid = 0 OR EXISTS (
   SELECT FROM pg_catalog.pg_class AS c WHERE c.oid = t.typrelid AND c.relkind = 'c'))
 ORDER BY t.oid`
 
-/** Prepares a session that just opened. A server that refuses only gives a warning. */
+/**
+ * Prepares a session that just opened. A server that refuses to give the types only gives a
+ * warning.
+ *
+ * @param statementTimeoutMs a whole number, or null to keep the limit of the server.
+ */
 export async function setUpSession(
+  query: (sql: string) => Promise<readonly ResultSet[]>,
+  statementTimeoutMs: number | null,
+): Promise<SessionSetup> {
+  const setup = await readSetup(query)
+  if (statementTimeoutMs !== null) {
+    // Last and on its own, so that it neither stops the reading of the types nor is undone by it.
+    await query(`SET statement_timeout TO ${statementTimeoutMs}`)
+  }
+  return setup
+}
+
+async function readSetup(
   query: (sql: string) => Promise<readonly ResultSet[]>,
 ): Promise<SessionSetup> {
   try {

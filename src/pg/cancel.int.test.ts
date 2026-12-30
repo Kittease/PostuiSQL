@@ -126,6 +126,36 @@ test("timeoutMs stops a statement and says so", async () => {
   })
 })
 
+test("statementTimeoutMs has the server stop any statement", async () => {
+  db.psql(`ALTER DATABASE ${db.name} SET statement_timeout = '7s'`)
+  try {
+    await withConnection(
+      targetWith(),
+      async (connection) => {
+        assert.equal(await readValue(connection, "SHOW statement_timeout"), "200ms")
+        const error = await pgErrorOf(connection.query("select pg_sleep(30)"))
+        assert.equal(error.message, "canceling statement due to statement timeout")
+        assert.equal(isCancelled(error), true)
+        assert.equal(await readValue(connection, "select 'usable'"), "usable")
+        assert.ok(connection.types.length > 0)
+      },
+      { statementTimeoutMs: 200 },
+    )
+    await connected(async (connection) => {
+      assert.equal(await readValue(connection, "SHOW statement_timeout"), "7s")
+    })
+    await withConnection(
+      targetWith(),
+      async (connection) => {
+        assert.equal(await readValue(connection, "SHOW statement_timeout"), "0")
+      },
+      { statementTimeoutMs: 0 },
+    )
+  } finally {
+    db.psql(`ALTER DATABASE ${db.name} RESET statement_timeout`)
+  }
+})
+
 test("a cancelled statement breaks its transaction until ROLLBACK", async () => {
   await connected(async (connection) => {
     await connection.query("BEGIN")
