@@ -150,6 +150,9 @@ A wrong line is reported with its number and ignored; the snippet can still be u
 title = "Sales dashboard"
 refresh = "60s"            # optional
 
+[params]                   # optional: values for the :name parameters of the blocks
+since = "2026-01-01"
+
 [[blocks]]
 title = "Revenue by month"
 query = "queries/revenue-by-month.sql"   # or: sql = "SELECT ..."
@@ -159,6 +162,16 @@ y = ["revenue"]
 row = 1
 width = 2
 ```
+
+A report is named by its file without `.toml`. Files in sub-folders of `reports/` are not read.
+
+- `title` is optional: a report without one is called by its name.
+- `refresh` goes from `"1s"` to `"24h"`, in seconds, minutes or hours.
+- `[params]` holds text, numbers or booleans. Put a number between quotes to keep it exactly as written.
+- A block has either `query`, the path of a snippet from `.postuisql` (looked up in both scopes, the repository first), or `sql`. It needs a `type`, and the same columns as a `-- @chart` line of that type. `series` is optional, and `y` can be a single name.
+- Blocks with the same `row` stand side by side in the order of the file, and share its width in proportion to their `width`. Both are whole numbers and are 1 when missing. A row number that no block has takes no space.
+
+A block whose source, type or columns are wrong is reported and left out. Any other mistake is reported and ignored. A block whose snippet does not exist is reported and stays in its place. Saving a report rewrites only what changed: comments, unknown keys and blocks with a mistake stay in the file.
 
 There is no pie chart: `hbar-stacked` (one horizontal stacked bar with percentages) replaces it.
 
