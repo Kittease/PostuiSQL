@@ -32,8 +32,11 @@ import {
 } from "../../src/ui/components/list.ts"
 import { drawLabel, drawList } from "../../src/ui/components/list-view.ts"
 import { openSample } from "../../src/ui/demo.ts"
+import { cellRenderer, fitCell } from "../../src/ui/grid/cells.ts"
+import { columnOf, maxColumnWidth } from "../../src/ui/grid/columns.ts"
 import { Grid } from "../../src/ui/grid/grid.ts"
 import { plainColumns, SyntheticSource } from "../../src/ui/grid/testing.ts"
+import { typeSampleKinds, typeSampleRows } from "../fixtures/type-samples.ts"
 import { openUiTest } from "../helpers/ui.ts"
 
 const ui = openUiTest()
@@ -182,6 +185,41 @@ console.log(ui.screen(), JSON.stringify([source.offsets, source.cancelled, sourc
 grid.close()
 await ui.settle()
 console.log(source.closed)
+
+// Every type of the seed, then values far longer than what is read of them.
+const samples = new Grid({
+  source: new SyntheticSource(
+    typeSampleRows.length,
+    typeSampleKinds.length,
+    (row, column) => typeSampleRows[row]?.[column] ?? null,
+  ),
+  columns: typeSampleKinds.map(([name, kind]) =>
+    columnOf(name, kind, { primary: name === "id", foreign: name === "a_bigint" }),
+  ),
+  windowSize: 200,
+  run: ui.app.run,
+})
+ui.update((state) => {
+  state.grid = samples
+})
+ui.terminal.resize(160, 50)
+await ui.settle()
+for (const keys of ["0", "6 l", "6 l", "6 l", "$"]) {
+  ui.press(...keys.split(" "))
+  console.log(keys, ui.screen())
+}
+ui.terminal.resize(80, 24)
+const drawCell = cellRenderer("NULL")
+for (const [kind, piece] of [
+  ["text", "a\n漢🎉"],
+  ["json", '{"a b" :  "\\"" }, '],
+  ["array", "e\u0301\u202e"],
+  ["bytea", "\\x00"],
+] as const) {
+  const column = columnOf("a", kind, { primary: false, foreign: true })
+  const cell = drawCell(piece.repeat(200_000), column, ui.app.state.theme)
+  console.log(JSON.stringify([cell, fitCell(cell, maxColumnWidth), fitCell(cell, 3)]))
+}
 
 let mayQuit = false
 ui.app.guardQuit(() => mayQuit)

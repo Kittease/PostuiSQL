@@ -41,6 +41,8 @@ test("the interface draws the same screens natively and with Node", (t) => {
     "The rows could not be read",
     "2 problems in config.toml",
     "Z zoom",
+    "✗ false",
+    "\\xdeadbeef 4 B",
   ]) {
     assert.ok(expected.stdout.includes(text), `The program did not print "${text}".`)
   }
