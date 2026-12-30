@@ -412,8 +412,8 @@ function parseChart(content: string, report: (message: string) => void): ChartSp
   return chart
 }
 
-/** Returns the first setting that is needed and not there, or null. */
-function missingSetting({ type, x, y }: ChartSpec): "x" | "y" | null {
+/** Returns the first setting that a chart needs and does not have, or null. */
+export function missingSetting({ type, x, y }: ChartSpec): "x" | "y" | null {
   return chartNeeds[type].find((setting) => (setting === "x" ? x === null : y.length === 0)) ?? null
 }
 

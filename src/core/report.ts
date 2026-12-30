@@ -8,6 +8,7 @@ export type BlockSource =
 
 /** One tile of a report. */
 export interface ReportBlock {
+  /** Empty when the file gives none. */
   readonly title: string
   readonly source: BlockSource
   readonly chart: ChartSpec
@@ -25,6 +26,7 @@ export interface ReportParam {
 
 /** A dashboard. Its name is the one of its file, without `.toml`. */
 export interface Report extends ScopedRef {
+  /** Its name when the file gives none. */
   readonly title: string
   /** The time between two automatic refreshes, or null for none. */
   readonly refreshSeconds: number | null
