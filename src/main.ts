@@ -12,6 +12,7 @@ import { startOf } from "./launch.ts"
 import { createServices, createSystemClipboard } from "./services.ts"
 import { notify } from "./ui/actions.ts"
 import { runUi } from "./ui/app.ts"
+import { colorDepth } from "./ui/color-depth.ts"
 import { openSample } from "./ui/demo.ts"
 import { openStart } from "./ui/start.ts"
 
@@ -72,9 +73,10 @@ process.exitCode = await runCli(process.argv.slice(2), {
       },
     }),
   openUi: async ({ target, demo, theme, projectDir, color }) => {
+    const colors = colorDepth(process.env, process.platform, color)
     if (demo) {
       await runUi(demoServices(projectDir), {
-        color,
+        colors,
         theme,
         note: (line) => io.stderr.write(`${line}\n`),
         open: openSample,
@@ -92,7 +94,7 @@ process.exitCode = await runCli(process.argv.slice(2), {
             io.stderr.write(`${visibleLines(line)}\n`),
           )
     await runUi(services, {
-      color,
+      colors,
       theme,
       note: (line) => io.stderr.write(`${line}\n`),
       open: async (app) => {

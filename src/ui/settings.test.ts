@@ -180,7 +180,7 @@ describe("the mouse", () => {
     test(`is ${name}`, async (t) => {
       const { ui } = openWith(t, `[ui]\nmouse = ${taken}\n`)
       const { input, output, take } = fakeTerminal()
-      const session = openTerminal(terminalOptions(ui.app, input, output, true))
+      const session = openTerminal(terminalOptions(ui.app, input, output, "truecolor"))
       ui.update((state) => notify(state, "Drawn again"))
       session.redraw()
       await new Promise((resolve) => setImmediate(resolve))

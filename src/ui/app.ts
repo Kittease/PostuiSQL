@@ -1,4 +1,4 @@
-import { type Frame, type Key, paint, type Rect, widthOf } from "tui"
+import { type ColorDepth, type Frame, type Key, paint, type Rect, widthOf } from "tui"
 import {
   type ConfigProblem,
   isCancelled,
@@ -30,7 +30,7 @@ import { createPointer } from "./mouse.ts"
 import { createNotificationTimer } from "./notifications.ts"
 import type { ActionSet, App, CommandSet, Feature, PanelArea, PanelInput } from "./panel.ts"
 import { panels } from "./panels/index.ts"
-import { drawAscii } from "./plain-cells.ts"
+import { drawAscii, drawColorless } from "./plain-cells.ts"
 import { StandardInput, StandardOutput } from "./standard-streams.ts"
 import { type AppState, createState } from "./state.ts"
 import { drawHints, drawPrompt, drawStatus } from "./status.ts"
@@ -189,21 +189,32 @@ function noticeOf(problems: readonly ConfigProblem[]): string {
 }
 
 /**
+ * The theme to start with in place of the one of the settings, if any. Shades of `dark` and `light`
+ * look the same in 16 colours, so the theme made for them is used, unless another one is asked for.
+ */
+function startTheme(asked: ThemeName | undefined, colors: ColorDepth): ThemeName | undefined {
+  return asked ?? (colors === "16" || colors === "none" ? "terminal" : undefined)
+}
+
+/**
  * Creates the app on the given services and settings. Nothing runs until `start`.
  *
- * @param theme the theme to use in place of the one of the settings, if any.
+ * @param asked the theme to use in place of the one of the settings, if any.
  * @param sets the actions of the app. Tests add their own to the registered ones.
  * @param features what is added to the shell, likewise.
  * @param commandsOfApp the commands typed after `:`, likewise.
+ * @param colors the colours of the terminal.
  */
 export function createApp(
   services: Services,
-  theme: ThemeName | undefined,
+  asked: ThemeName | undefined,
   settings: Loaded<Settings>,
   sets: readonly ActionSet[] = actionSets,
   features: readonly Feature[] = registeredFeatures,
   commandsOfApp: readonly CommandSet[] = commandSets,
+  colors: ColorDepth = "truecolor",
 ): AppShell {
+  const theme = startTheme(asked, colors)
   const keymap = createKeymap()
   const commands = createCommands()
   const state: AppState = createState(
@@ -324,6 +335,9 @@ export function createApp(
     view: (frame) => {
       screen = frame.rect
       layout = drawApp(frame, app, features, takeKey)
+      if (colors === "none") {
+        drawColorless(frame, state.theme)
+      }
       if (state.settings.ui.glyphs === "ascii") {
         drawAscii(frame.cells)
       }
@@ -387,8 +401,8 @@ export function createApp(
 
 /** How the interface is opened. */
 export interface UiOptions {
-  /** Whether colours are allowed. The terminal may still not have any. */
-  color: boolean
+  /** The colours of the terminal, as `colorDepth` finds them. */
+  colors: ColorDepth
   /** The theme to start with, in place of the one of the settings. */
   theme: ThemeName | undefined
   /** Writes a line that stays in the terminal once the interface is closed. */
@@ -402,26 +416,33 @@ export function terminalOptions(
   { view, keys, state }: AppShell,
   input: TerminalAppOptions["input"],
   output: TerminalAppOptions["output"],
-  color: boolean,
+  colors: ColorDepth,
 ): TerminalAppOptions {
   // Clicks and the wheel are enough: a terminal that also sends each move would wake the app for
   // nothing. `drawApp` follows the setting when `:set` changes it.
   const mouse: TerminalAppOptions["mouse"] = state.settings.ui.mouse ? { motion: false } : false
-  return color
-    ? { view, keys, input, output, mouse }
-    : { view, keys, input, output, mouse, colors: "none" }
+  return { view, keys, input, output, mouse, colors }
 }
 
 /** Runs the interface in the terminal, and resolves when the user leaves it. */
 export async function runUi(services: Services, options: UiOptions): Promise<void> {
-  const { color, theme, note, open } = options
+  const { colors, theme, note, open } = options
   // Before the first frame, so that no key does anything else than what the user chose.
-  const app = createApp(services, theme, await services.config.settings())
+  const settings = await services.config.settings()
+  const app = createApp(
+    services,
+    theme,
+    settings,
+    actionSets,
+    registeredFeatures,
+    commandSets,
+    colors,
+  )
   for (const problem of app.problems) {
     await note(problem.message)
   }
   const terminal = openTerminal(
-    terminalOptions(app, new StandardInput(app.typing), new StandardOutput(), color),
+    terminalOptions(app, new StandardInput(app.typing), new StandardOutput(), colors),
   )
   app.start(terminal)
   if (open !== undefined) {

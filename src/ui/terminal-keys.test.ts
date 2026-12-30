@@ -114,7 +114,7 @@ async function openOnStdin(t: { after: (work: () => void) => void }) {
   const { output } = fakeTerminal()
   output.columns = 80
   output.rows = 24
-  const session = openTerminal(terminalOptions(ui.app, input, output, true))
+  const session = openTerminal(terminalOptions(ui.app, input, output, "truecolor"))
   t.after(() => {
     session.stop()
     process.stdin.removeAllListeners("data")

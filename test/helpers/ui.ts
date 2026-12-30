@@ -1,4 +1,4 @@
-import { createTestApp } from "tui"
+import { type ColorDepth, createTestApp } from "tui"
 import { createFakeServices, type FakeServices } from "../../src/core/fakes/index.ts"
 import type { ThemeName } from "../../src/core/index.ts"
 import { actionSets } from "../../src/ui/action-sets.ts"
@@ -19,6 +19,8 @@ export interface UiTestOptions {
   services?: FakeServices
   /** The theme to start with, as `--theme` does: that of the settings unless given. */
   theme?: ThemeName
+  /** The colours of the terminal: all of them unless given. */
+  colors?: ColorDepth
   /** Actions added to those of the app, to test what every action can do. */
   actions?: ActionSet
   /** Actions in place of those of the app, for a test that must not change with each new one. */
@@ -71,6 +73,7 @@ export function openUiTest(options: UiTestOptions = {}): UiTest {
     rows = 24,
     services = createFakeServices(),
     theme,
+    colors,
     actions,
     onlyActions = actionSets,
     features,
@@ -84,6 +87,7 @@ export function openUiTest(options: UiTestOptions = {}): UiTest {
     sets,
     features,
     onlyCommands,
+    colors,
   )
   const terminal = createTestApp({ columns, rows, view: app.view, keys: app.keys })
   let stops = 0

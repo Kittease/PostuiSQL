@@ -3,7 +3,7 @@ import { globSync, readFileSync } from "node:fs"
 import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
-import { showTab } from "./actions.ts"
+import { focusPanel, showTab } from "./actions.ts"
 import { openSample } from "./demo.ts"
 import { asciiOf } from "./plain-cells.ts"
 
@@ -87,5 +87,53 @@ describe("ui.glyphs = ascii", () => {
     const shown = (glyphs: string) =>
       [...glyphs].map((glyph) => String.fromCharCode(asciiOf(glyph.codePointAt(0) ?? 0))).join("")
     assert.equal(shown("⠀⠉⣀⣿"), " '.:")
+  })
+})
+
+describe("without colours", () => {
+  /** The texts drawn in reverse and those underlined, row by row. */
+  function marked({ terminal }: UiTest, attribute: "inverse" | "underline"): string[] {
+    const { columns, rows } = terminal.frame.rect
+    const found: string[] = []
+    for (let y = 0; y < rows; y++) {
+      let text = ""
+      for (let x = 0; x < columns; x++) {
+        const cell = terminal.cell(x, y)
+        text += cell[attribute] ? cell.text : "\n"
+      }
+      found.push(...text.split(/\n+/).filter((part) => part !== ""))
+    }
+    return found.map((text) => text.trim()).filter((text) => text !== "")
+  }
+
+  for (const theme of [undefined, "dark", "light"] as const) {
+    test(`the cursor is still visible with ${theme ?? "the default theme"}`, async () => {
+      const ui = openUiTest({ colors: "none", ...(theme === undefined ? {} : { theme }) })
+      await openDemo(ui)
+      const cell = marked(ui, "inverse")
+      assert.ok(cell.includes("NORMAL"), cell.join("|"))
+      assert.ok(cell.includes("Results"), cell.join("|"))
+      assert.ok(cell.includes("1064"), cell.join("|"))
+      ui.update((state) => focusPanel(state, "profiles"))
+      assert.ok(marked(ui, "inverse").some((text) => /shop-local/.test(text)))
+      // The current cell of the grid, which no longer has the focus.
+      assert.ok(marked(ui, "underline").includes("1064"))
+    })
+  }
+
+  test("the button that Enter presses is in reverse", async () => {
+    const ui = openUiTest({ colors: "none" })
+    await openDemo(ui)
+    ui.update((state) => focusPanel(state, "profiles"))
+    ui.press("j", "d", "d")
+    await ui.settle()
+    assert.ok(marked(ui, "inverse").some((text) => /^\[ .* \]$/.test(text)))
+  })
+
+  test("nothing changes where there are colours", async () => {
+    const ui = openUiTest()
+    await openDemo(ui)
+    assert.deepEqual(marked(ui, "inverse"), [])
+    assert.deepEqual(marked(ui, "underline"), [])
   })
 })
