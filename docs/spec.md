@@ -74,6 +74,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
 | Profiles | `Enter` connect · `x` disconnect |
+| Schema | `Enter` open the table · `R` read the schemas and tables again · `.` show or hide the system schemas · the other keys of lists |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
 | Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:ls` `:bd` `:new` `:theme <name>` `:set <key> <value>` `:copy <fmt>` `:help` |
 
@@ -367,6 +368,11 @@ Rules that keep parallel work from colliding:
   - A password is asked when none is found or when the server refuses it, whatever its source. Any other failure is a dialog with the whole message, which offers to try again.
   - The offer to save a typed password is made once for each profile when the user declines it, until the interface closes. Without a keychain there is no offer, and the reason is given once.
   - Closing the interface cancels what is running and closes the connection.
+  - What shows something of the database adds itself with `followConnection`, and is called each time the connection is replaced or closed.
+- The schema panel (`src/ui/panels/schema.ts`) lists the relations by schema, those of the search path first. System schemas are hidden until `.` shows them, folded.
+  - A letter before the name tells the kind: `t` table, `p` partitioned table, `f` foreign table, `v` view, `m` materialized view. The border of the panel gives it in full for the row under the cursor. The number is the estimate of the planner.
+  - `R` keeps the cursor, the folds and, when it fails, the tree. What a previous connection was still reading is dropped.
+  - `openTable` (`src/ui/open-table.ts`) opens a table from any panel. It asks before it replaces a statement that was typed.
 - The status line shows where the connection goes and the version of the server when there is room left for them.
 - Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.
 - An effect asks the user with `confirm`, `prompt`, `select` and `form` (`src/ui/components/dialog.ts`), which give a promise of the answer: null, or false for `confirm`, when the user cancels. One dialog is shown at a time, the next ones wait. It takes every key, and leaves the focus and the mode of the panels as they were, except that it ends a search being typed. `select` shows a list like any other. In a `danger` confirmation, `Enter` says no unless the user moves to the other button.
