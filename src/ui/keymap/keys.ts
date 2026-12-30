@@ -69,6 +69,15 @@ export function isPrintable(chord: string): boolean {
   return chord === "space" || [...chord].length === 1
 }
 
+/** The text a key adds to a field: the characters it types, a paste, or nothing. */
+export function typedText(key: Key): string {
+  if (key.name === "paste") {
+    return key.text
+  }
+  const chord = chordOf(key)
+  return chord !== null && isPrintable(chord) ? (chord === "space" ? " " : chord) : ""
+}
+
 function parseWord(word: string): string[] {
   const match = /^((?:(?:ctrl|alt|shift)\+)+)(.+)$/i.exec(word)
   if (!match) {

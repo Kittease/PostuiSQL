@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { createKeyReader } from "tui"
-import { chordOf, displayKeys, formatKeys, isPrintable, parseKeys } from "./keys.ts"
+import { chordOf, displayKeys, formatKeys, isPrintable, parseKeys, typedText } from "./keys.ts"
 
 /** The chords of the bytes a terminal sends. */
 function chords(bytes: string): (string | null)[] {
@@ -123,4 +123,20 @@ describe("displayKeys", () => {
 test("isPrintable tells typed characters from other keys", () => {
   assert.deepEqual(["a", "G", "é", "😀", "space"].map(isPrintable), [true, true, true, true, true])
   assert.deepEqual(["enter", "ctrl+w", "up"].map(isPrintable), [false, false, false])
+})
+
+test("typedText is what a text field receives from a key", () => {
+  for (const [name, bytes, text] of [
+    ["a letter", "g", "g"],
+    ["a capital letter with Shift reported", "\x1b[103;2u", "G"],
+    ["the space bar", " ", " "],
+    ["a character outside ASCII", "é", "é"],
+    ["a paste", "\x1b[200~a b\nc\x1b[201~", "a b\nc"],
+    ["Ctrl+W", "\x17", ""],
+    ["Enter", "\r", ""],
+    ["the release of a letter", "\x1b[103;1:3u", ""],
+  ] as const) {
+    const keys = createKeyReader({ escapeDelay: 0 }).read(bytes)
+    assert.deepEqual(keys.map(typedText), [text], name)
+  }
 })
