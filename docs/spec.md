@@ -266,6 +266,7 @@ Contracts that every module relies on (`src/core/index.ts`):
   - The server does not say through which alias a column was read. A table that the statement joins to itself is therefore locked: the key in the result could be the one of another row.
   - Rows can be added and deleted when every column that is not computed comes from one table, whose key is in the result. The tables of PostgreSQL itself are always locked.
   - `keyOfRow` gives the key of a row for a change, or null when an outer join found nothing in that table: the cell is then locked too.
+- `catalog.ddl` reads the SQL that creates a relation from the server each time, in one request with an empty search path: every name is qualified, and the text means the same on any connection. A partition is a table created with all its columns, then attached. The SQL does not create the types and functions it uses, nor tell the owner, privileges, comments, row security, rules, tablespaces and statistics settings.
 - `Services` takes the connection as an argument (`catalog.snapshot(connection)`, `data.open(connection, sql)`), and no service holds a "current" one.
 - Do not compare these objects by identity (`===`): the native build may copy an object when it is passed as another type. Compare ids, or scope and name.
 - `src/core/fakes/` has every service in memory (`createFakeServices`), with controls to delay, fail and inspect calls. It is what UI tests and the demo run on.
