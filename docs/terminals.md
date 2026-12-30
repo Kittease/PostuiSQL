@@ -9,7 +9,7 @@ What PostuiSQL needs from a terminal, what was checked in which one, and what to
 | Rex 1.1 | all work | all | The keys were pressed in Rex with `rex send-key`, with and without the kitty keyboard protocol, and the bytes it sent were recorded. PostuiSQL ran in it. |
 | Terminal.app of macOS 27 | expected to work, not pressed | all | Asked from a program: it announces `COLORTERM=truecolor` and does not know the kitty protocol, so it sends control characters. Its entry in terminfo gives the bytes of <kbd>Shift+Tab</kbd> and Backspace. |
 | iTerm2 | expected to work, not pressed | all | Not installed on the machine of the check. Whichever of the three forms below it is set to send is tested. |
-| Windows Terminal, and the console of Windows | some are missing: see [Windows](#windows) | all | Not opened. The tests of the keys and of the colours run on Windows in CI, also compiled. What is missing comes from the source of the runtime of the executable. |
+| Windows Terminal, and the console of Windows | all work | all | The executable runs in CI in a pseudo console, which is what Windows Terminal opens for a program. The test sends the keys as Windows Terminal does, and also as plain sequences, then reads the screen: see [Windows](#windows). The window of Windows Terminal itself was not opened. |
 | Linux | not checked in a terminal | 16 to all | The same tests run on Linux in CI. |
 
 Terminals send the same key in three forms: a control character, the kitty protocol, or the form of xterm. The tests in `src/ui/terminal-keys.test.ts` send each key of the next table in the three forms and check what it does.
@@ -41,9 +41,15 @@ Any key can be changed: see [Keys](keys.md#change-the-keys).
 
 ## Windows
 
-The runtime of the executable (scriptc 0.6.0) does not ask the console of Windows for the keys that are not characters. The mouse, the arrows, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>PgUp</kbd>, <kbd>PgDn</kbd> and the function keys are then expected not to arrive, <kbd>Shift+Tab</kbd> to be <kbd>Tab</kbd>, and Backspace to be the byte of <kbd>Ctrl+h</kbd>. This is what its source says: it was not seen on a machine.
+On Windows, the executable asks the console for every key and for the mouse, and looks at the size of the window ten times a second. In CI, on the `windows-latest` machine of GitHub, these arrived:
 
-Everything can be done without these keys: <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> move, <kbd>Ctrl+d</kbd> and <kbd>Ctrl+u</kbd> scroll, <kbd>Ctrl+p</kbd> and <kbd>Ctrl+n</kbd> go through the earlier commands, and Backspace erases.
+- letters, with `é`, `日` and `😀`
+- the arrows, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>PgUp</kbd>, <kbd>PgDn</kbd>, F1 and F5
+- <kbd>Tab</kbd>, <kbd>Shift+Tab</kbd>, <kbd>Esc</kbd>, <kbd>Enter</kbd> and Backspace, which is not the byte of <kbd>Ctrl+h</kbd>
+- <kbd>Ctrl+c</kbd>, <kbd>Ctrl+d</kbd>, <kbd>Ctrl+h</kbd>, <kbd>Ctrl+j</kbd>, <kbd>Ctrl+k</kbd> and <kbd>Ctrl+Space</kbd>
+- clicks, a pasted text and a new size of the window
+
+The lines, the marks and the text were at their place, also after the window changed size. Not checked there: the colours as they look, the wheel of the mouse, an older Windows, and another console such as that of Git Bash.
 
 ## Colours
 
