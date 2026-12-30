@@ -160,7 +160,7 @@ export function createScopedFiles(locations: ConfigLocations, kind: FileKind): S
       } else if (saved !== name) {
         throw nameTaken(saved)
       }
-      writeConfigFile(fileOf(root, name), text, scope === "repo" ? "repository" : "user")
+      writeConfigFile(fileOf(root, name), text, scope)
     },
 
     rename(scope, oldName, name) {

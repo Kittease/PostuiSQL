@@ -114,7 +114,7 @@ export function createProfileStore(directories: ProfileDirectories): ProfileStor
 
   function write(scope: Scope, file: string, before: string, after: string): void {
     if (after !== before) {
-      writeConfigFile(file, after, scope === "repo" ? "repository" : "user")
+      writeConfigFile(file, after, scope)
     }
   }
 

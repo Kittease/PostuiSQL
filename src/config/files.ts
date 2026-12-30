@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { basename, dirname, join } from "node:path"
-import type { ConfigScope } from "./paths.ts"
+import type { Scope } from "../core/index.ts"
 
 /**
  * Replaces a configuration file in one step: a reader, or a crash, sees the old content or the new
@@ -20,7 +20,7 @@ import type { ConfigScope } from "./paths.ts"
  * by its owner only (`0600`, new directories `0700`); in the repository scope an existing file
  * keeps its permissions.
  */
-export function writeConfigFile(path: string, content: string, scope: ConfigScope): void {
+export function writeConfigFile(path: string, content: string, scope: Scope): void {
   let temporary: string | undefined
   try {
     mkdirSync(dirname(path), { recursive: true, mode: scope === "user" ? 0o700 : 0o777 })

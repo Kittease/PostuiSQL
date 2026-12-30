@@ -3,8 +3,14 @@
 // A mistake in a file never stops the app. It is reported, and the value it concerns is ignored.
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { type ConfigProblem, defaultSettings, type Loaded, type Settings } from "../core/index.ts"
-import type { ConfigLocations, ConfigScope } from "./paths.ts"
+import {
+  type ConfigProblem,
+  defaultSettings,
+  type Loaded,
+  type Scope,
+  type Settings,
+} from "../core/index.ts"
+import type { ConfigLocations } from "./paths.ts"
 import { formatKey, isTable } from "./toml/format.ts"
 import { parseToml, TomlError, type TomlTable, type TomlValue } from "./toml/parse.ts"
 
@@ -101,7 +107,7 @@ export function loadSettings(locations: ConfigLocations): Loaded<Settings> {
   const problems: ConfigProblem[] = []
   let settings = readScope(defaultSettings, locations.user, "user", problems)
   if (locations.repository !== undefined) {
-    settings = readScope(settings, locations.repository, "repository", problems)
+    settings = readScope(settings, locations.repository, "repo", problems)
   }
   return { value: settings, problems }
 }
@@ -109,7 +115,7 @@ export function loadSettings(locations: ConfigLocations): Loaded<Settings> {
 function readScope(
   settings: Settings,
   directory: string,
-  scope: ConfigScope,
+  scope: Scope,
   problems: ConfigProblem[],
 ): Settings {
   const file = join(directory, settingsFileName)
@@ -159,10 +165,10 @@ function isContext(name: string): boolean {
 class Reader {
   private settings: Settings
   private readonly file: string
-  private readonly scope: ConfigScope
+  private readonly scope: Scope
   private readonly problems: ConfigProblem[]
 
-  constructor(settings: Settings, file: string, scope: ConfigScope, problems: ConfigProblem[]) {
+  constructor(settings: Settings, file: string, scope: Scope, problems: ConfigProblem[]) {
     this.settings = settings
     this.file = file
     this.scope = scope
@@ -195,7 +201,7 @@ class Reader {
         this.report([section, name], `is not known. The settings of [${section}] are ${names}`)
         continue
       }
-      if (definition.userOnly && this.scope === "repository") {
+      if (definition.userOnly && this.scope === "repo") {
         this.report(
           [section, name],
           "cannot be set by a repository. Set it in .postuisql/config.toml in your home directory",

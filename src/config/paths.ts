@@ -6,9 +6,6 @@ import { posix, win32 } from "node:path"
 /** The name of the configuration directory, in the home directory and in repositories. */
 export const configDirectoryName = ".postuisql"
 
-/** Where a configuration file is saved: for the user only, or shared through the repository. */
-export type ConfigScope = "user" | "repository"
-
 /** The configuration directory of each scope. */
 export interface ConfigLocations {
   /** `~/.postuisql`. It may not exist yet. */

@@ -86,10 +86,10 @@ const shared = join(locations.repository ?? "", "config.toml")
 writeConfigFile(
   shared,
   '[keys]\ngrid.delete-row = []\n[editor]\ncommand = "sh"\n[grid]\nwindow_size = 50\n[nope]\n',
-  "repository",
+  "repo",
 )
 console.log(JSON.stringify(loadSettings(locations)))
-writeConfigFile(shared, "[ui", "repository")
+writeConfigFile(shared, "[ui", "repo")
 console.log(JSON.stringify(loadSettings(locations)))
 
 try {
@@ -186,7 +186,7 @@ console.log(profilesText)
 console.log(JSON.stringify(await profileStore.list()))
 const refused = '[profiles.shop]\nhost = "a,b"\npassword = "x"\n[profiles.constructor]\nport = 0\n'
 for (const content of [refused, "[profiles.shop]\npassword = typed\n", "[profiles.shop"]) {
-  writeConfigFile(profilesFile, content, "repository")
+  writeConfigFile(profilesFile, content, "repo")
   console.log(JSON.stringify(await profileStore.list()))
 }
 try {
@@ -218,7 +218,7 @@ row = 0
 colour = "red"
 `
 const dashboardFile = join(locations.repository ?? "", "reports", "sales.toml")
-writeConfigFile(dashboardFile, dashboard, "repository")
+writeConfigFile(dashboardFile, dashboard, "repo")
 writeConfigFile(join(user, "reports", "wrong.toml"), "title = ", "user")
 const listedReports = await reports.list()
 console.log(JSON.stringify(listedReports))

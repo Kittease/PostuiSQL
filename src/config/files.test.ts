@@ -28,8 +28,8 @@ const mode = (path: string) => statSync(path).mode & 0o777
 
 test("writes a file, creates its directories and leaves nothing else behind", () => {
   const directory = join(root, ".postuisql/queries")
-  writeConfigFile(join(directory, "a.sql"), "SELECT 'é';\n", "repository")
-  writeConfigFile(join(directory, "a.sql"), "SELECT 2;\n", "repository")
+  writeConfigFile(join(directory, "a.sql"), "SELECT 'é';\n", "repo")
+  writeConfigFile(join(directory, "a.sql"), "SELECT 2;\n", "repo")
   assert.equal(readFileSync(join(directory, "a.sql"), "utf8"), "SELECT 2;\n")
   assert.deepEqual(readdirSync(directory), ["a.sql"])
 })
@@ -73,7 +73,7 @@ describe("permissions", { skip: onWindows }, () => {
 
   test("a new repository file has the same permissions as any other new file", () => {
     writeFileSync(join(root, "other"), "")
-    writeConfigFile(join(root, "profiles.toml"), "", "repository")
+    writeConfigFile(join(root, "profiles.toml"), "", "repo")
     assert.equal(mode(join(root, "profiles.toml")), mode(join(root, "other")))
   })
 
@@ -82,7 +82,7 @@ describe("permissions", { skip: onWindows }, () => {
     writeFileSync(file, "")
     for (const permissions of [0o640, 0o666]) {
       chmodSync(file, permissions)
-      writeConfigFile(file, "new", "repository")
+      writeConfigFile(file, "new", "repo")
       assert.equal(mode(file), permissions)
     }
   })
