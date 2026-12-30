@@ -469,10 +469,48 @@ describe("cancelling a statement", () => {
     await connection.close()
   })
 
-  test("says when the server cannot be asked, and the statement goes on", async () => {
+  test("closing the connection does not wait for a cancellation we gave up on", async (t) => {
+    let stop = () => {}
+    let asked = () => {}
+    let dropped = () => {}
+    const cancelling = new Promise<void>((resolve) => {
+      asked = resolve
+    })
+    const cancelDropped = new Promise<void>((resolve) => {
+      dropped = resolve
+    })
+    const port = await stubborn((socket, stopStatement) => {
+      stop = stopStatement
+      socket.on("close", () => dropped())
+      asked()
+    })
+    const connection = await connect(target(port), null)
+    t.mock.timers.enable({ apis: ["setTimeout"] })
+    const abort = new AbortController()
+    const running = connection.query("select 1", { signal: abort.signal })
+    const next = assert.rejects(connection.query("select 2"), failsWith("closed", /is closed/))
+    await sent()
+    abort.abort()
+    await cancelling
+    t.mock.timers.tick(5000)
+    await assert.rejects(running, failsWith("timeout", /could not be cancelled/))
+    t.mock.timers.reset()
+    stop()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await connection.close()
+    await next
+    await cancelDropped
+  })
+
+  /**
+   * A server that encrypts the session, then gives the sockets that ask to cancel to `onCancel`.
+   * `finish` ends the statement that is running.
+   */
+  async function encryptsOnce(
+    onCancel: (socket: Socket) => void,
+  ): Promise<{ port: number; finish: () => void }> {
     let connections = 0
     let finish = () => {}
-    // Like a server that lets no other connection in: the second one gets no encryption.
     const plain = await listen((socket) => {
       socket.once("data", () => {
         socket.write(welcomeWithKey)
@@ -486,7 +524,7 @@ describe("cancelling a statement", () => {
     const port = await listen((socket) => {
       connections++
       if (connections > 1) {
-        socket.once("data", () => socket.write("N"))
+        onCancel(socket)
         return
       }
       const upstream = dial(encryptedPort, "127.0.0.1")
@@ -494,6 +532,39 @@ describe("cancelling a statement", () => {
       upstream.pipe(socket)
       socket.pipe(upstream)
     })
+    return { port, finish: () => finish() }
+  }
+
+  test("a cancellation that was never sent does not hold the next statement", async (t) => {
+    let asked = () => {}
+    const cancelling = new Promise<void>((resolve) => {
+      asked = resolve
+    })
+    // Never says whether it can encrypt, so the client never sends the key.
+    const { port, finish } = await encryptsOnce((socket) => socket.once("data", () => asked()))
+    const connection = await connect(target(port, { sslMode: "prefer" }), null)
+    t.mock.timers.enable({ apis: ["setTimeout"] })
+    const abort = new AbortController()
+    const running = connection.query("select 1", { signal: abort.signal })
+    const next = connection.query("select 2")
+    await sent()
+    abort.abort()
+    await cancelling
+    t.mock.timers.tick(5000)
+    await assert.rejects(running, failsWith("timeout", /could not be cancelled/))
+    t.mock.timers.reset()
+    finish()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    finish()
+    assert.equal((await next)[0]?.command, "SELECT 0")
+    await connection.close()
+  })
+
+  test("says when the server cannot be asked, and the statement goes on", async () => {
+    // Like a server that lets no other connection in: the second one gets no encryption.
+    const { port, finish } = await encryptsOnce((socket) =>
+      socket.once("data", () => socket.write("N")),
+    )
     const connection = await connect(target(port, { sslMode: "prefer" }), null)
     assert.equal(connection.server.encrypted, true)
     const abort = new AbortController()

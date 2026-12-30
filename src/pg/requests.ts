@@ -1,5 +1,6 @@
 import type { RequestOptions } from "../core/connection.ts"
 import { cancelledError, isCancelled, timedOutError } from "../core/errors.ts"
+import type { CancelRequest } from "./cancel.ts"
 
 /** A longer delay would overflow the timer, which then fires at once. */
 export const maxTimeoutMs = 2 ** 31 - 1
@@ -15,17 +16,20 @@ export interface StartedRequest<T> {
    * reason when the server could not be asked to: the request then still runs.
    */
   readonly outcome: Promise<T>
-  /** Settles when another request can be sent. A cancellation on its way would stop that one. */
+  /**
+   * Settles when another request can be sent. A cancellation on its way would stop that one, even
+   * after we gave up on it.
+   */
   readonly settled: Promise<void>
 }
 
 /** Keeps track of the request a connection is running, to stop it before its end. */
 export class Requests {
-  readonly #sendCancel: () => Promise<void>
+  readonly #sendCancel: () => CancelRequest
   #running: Stopper | null = null
 
   /** @param sendCancel asks the server once to stop what the connection is doing. */
-  constructor(sendCancel: () => Promise<void>) {
+  constructor(sendCancel: () => CancelRequest) {
     this.#sendCancel = sendCancel
   }
 
@@ -89,13 +93,15 @@ function limit<T>(result: Promise<T>, stopper: Stopper, options: RequestOptions)
 
 /** Asks the server to stop one request until it is over. */
 class Stopper {
-  readonly #sendCancel: () => Promise<void>
+  readonly #sendCancel: () => CancelRequest
   #over = false
   #stopping: Promise<void> | null = null
+  /** Settles when none of the cancellations sent so far can reach the server any more. */
+  #sent: Promise<void> = Promise.resolve()
   /** Ends the wait before the next try. */
   #wake = () => {}
 
-  constructor(sendCancel: () => Promise<void>) {
+  constructor(sendCancel: () => CancelRequest) {
     this.#sendCancel = sendCancel
   }
 
@@ -109,19 +115,19 @@ class Stopper {
     return this.#stopping
   }
 
-  /** Says that the request is over, and waits for the cancellation on its way. */
+  /** Says that the request is over, and waits for the cancellations on their way. */
   async finish(): Promise<void> {
     this.#over = true
     this.#wake()
     const stopping = this.#stopping
-    if (stopping === null) {
-      return
+    if (stopping !== null) {
+      try {
+        await stopping
+      } catch {
+        // Whoever asked to stop was told.
+      }
     }
-    try {
-      await stopping
-    } catch {
-      // Whoever asked to stop was told.
-    }
+    await this.#sent
   }
 
   /**
@@ -132,7 +138,10 @@ class Stopper {
     let delay = firstRetryMs
     while (!this.#over) {
       try {
-        await this.#sendCancel()
+        const { delivered, settled } = this.#sendCancel()
+        const before = this.#sent
+        this.#sent = settled.then(() => before)
+        await delivered
       } catch (error) {
         if (this.#over) {
           return

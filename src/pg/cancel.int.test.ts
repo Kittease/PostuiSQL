@@ -3,6 +3,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
+  connectionErrorOf,
   connectionsTo,
   errorOf,
   pgErrorOf,
@@ -10,7 +11,7 @@ import {
   same,
 } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
-import { certificate, listenWithTls } from "../../test/helpers/servers.ts"
+import { certificate, holdCancels, listenWithTls } from "../../test/helpers/servers.ts"
 import type { Connection, SslMode, TransactionState } from "../core/connection.ts"
 import { isCancelled, type PgError } from "../core/errors.ts"
 
@@ -94,6 +95,38 @@ test("a signal cancels its own statement and lets the next one run", async () =>
     const other = connection.query("select pg_sleep(0.2), 'other'")
     late.abort()
     same((await other)[0]?.rows, [["", "other"]])
+  })
+})
+
+test("a cancellation that arrives after we gave up on it never stops the next statement", async () => {
+  const cancels = await holdCancels(targetWith().port)
+  const slow = targetWith({ host: "127.0.0.1", port: cancels.port, sslMode: "disable" })
+  await connected(async (other) => {
+    // The first statement waits for this lock, so it ends when the test wants.
+    await other.query("select pg_advisory_lock(125)")
+    await withConnection(slow, async (connection) => {
+      const abort = new AbortController()
+      const first = connectionErrorOf(
+        connection.query("select pg_advisory_lock(125)", { signal: abort.signal }),
+      )
+      const next = connection.query("select pg_sleep(1), 'next'")
+      const late = async () => {
+        await pause(100)
+        abort.abort()
+        await cancels.held
+        const error = await first
+        assert.equal(error.problem, "timeout")
+        assert.match(error.message, /could not be cancelled and may still be running/)
+        await other.query("select pg_advisory_unlock(125)")
+        // Without the wait for the cancellation, the next statement would be running by now.
+        await pause(300)
+        cancels.release()
+      }
+      const [results] = await Promise.all([next, late()])
+      same(results[0]?.rows, [["", "next"]])
+      assert.equal(connection.closed, false)
+      assert.equal(await readValue(connection, "select 'usable'"), "usable")
+    })
   })
 })
 

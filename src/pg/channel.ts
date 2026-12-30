@@ -31,6 +31,8 @@ export class Channel {
   readonly parameters = new Map<string, string>()
   /** True while the open transaction is one we added, which the user is not told about. */
   implicit = false
+  /** Settles when the connection is gone, for any reason. */
+  readonly gone: Promise<void>
   readonly #socket: Socket
   readonly #parser = new BackendParser()
   #transactionState: TransactionState = "idle"
@@ -41,9 +43,13 @@ export class Channel {
   /** The error after which the server closes the connection. */
   #lastWords = ""
   #droppedIdle = false
+  #tellGone = () => {}
 
   constructor(socket: Socket) {
     this.#socket = socket
+    this.gone = new Promise<void>((resolve) => {
+      this.#tellGone = resolve
+    })
     socket.on("data", (chunk: Buffer) => this.#receive(chunk))
     socket.on("error", (error: Error) => this.#drop(error.message))
     socket.on("end", () => this.#drop(""))
@@ -201,5 +207,6 @@ export class Channel {
     const exchange = this.#exchange
     this.#exchange = null
     exchange?.reject(new ConnectionError(problem, reason))
+    this.#tellGone()
   }
 }

@@ -15,7 +15,7 @@ import type { ResultSet, Value } from "../core/result.ts"
 import type { TypeDefinition } from "../core/type-definition.ts"
 import { Authenticator } from "./auth/authenticator.ts"
 import { AuthenticationError } from "./auth/errors.ts"
-import { sendCancelRequest } from "./cancel.ts"
+import { type CancelRequest, sendCancelRequest } from "./cancel.ts"
 import { Channel } from "./channel.ts"
 import { encodeStartup } from "./protocol/encode.ts"
 import { maxTimeoutMs, Requests } from "./requests.ts"
@@ -399,14 +399,14 @@ class ServerSession implements Session {
     return value
   }
 
-  async #sendCancel(): Promise<void> {
+  #sendCancel(): CancelRequest {
     const key = this.#channel.backendKey
     if (key === null) {
       throw new RefusedError(
         "This server does not let a statement be cancelled. Wait for its end, or close the connection.",
       )
     }
-    await sendCancelRequest(this.target, this.server.encrypted, key)
+    return sendCancelRequest(this.target, this.server.encrypted, key, this.#channel.gone)
   }
 }
 
