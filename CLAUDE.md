@@ -67,6 +67,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
 
 - Any other kind of warning in `src/` fails too. Fix the code: a `// scriptc-allow` comment does not silence the check.
 - Fix a performance hint when the code runs often, for example by replacing `any` with a type.
+- An exported generic is checked with `unknown` as its type argument. A method that compiles for real types can be refused there, such as `with` on a `readonly T[]`: use one that also compiles for `unknown`, such as `map`.
 - The check loads each module except `src/main.ts` in Node to list its exports, so a module must not start work when it is imported.
 - `eval` compiles and then throws when it runs. The linter refuses it, not this check.
 
