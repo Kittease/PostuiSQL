@@ -8,11 +8,19 @@ import { after, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { buildLimit, readJobs, readQueue, testArguments } from "../scripts/limits.ts"
 import { run } from "../scripts/run.ts"
+import { timeLimit } from "./helpers/speed.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const temporary = mkdtempSync(join(tmpdir(), "postuisql-limits-"))
 
 after(() => rmSync(temporary, { recursive: true, force: true }))
+
+test("a time limit is longer on a busy machine, and where the load is not known", () => {
+  const linux = { system: "linux", load: 4, processors: 4 } as const
+  assert.equal(timeLimit(16, linux), 16)
+  assert.equal(timeLimit(16, { ...linux, load: 4.1 }), 320)
+  assert.equal(timeLimit(16, { ...linux, system: "win32", load: 0 }), 320)
+})
 
 describe("the variables", () => {
   test("set nothing when they are not there or empty", () => {
