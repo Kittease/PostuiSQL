@@ -1,0 +1,105 @@
+// The interface on the real services, for the integration tests: profiles in files, the keychain of
+// the system, and a server.
+import assert from "node:assert/strict"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { after } from "node:test"
+import { createTestApp } from "tui"
+import { createServices } from "../../src/services.ts"
+import { type AppShell, createApp } from "../../src/ui/app.ts"
+
+/** The interface, on a screen in memory. */
+export interface TestInterface {
+  readonly app: AppShell
+  readonly terminal: ReturnType<typeof createTestApp>
+  /** Presses keys one after the other, then waits for what they started. */
+  press: (...keys: string[]) => Promise<void>
+  /** Waits until nothing runs, or until a dialog waits for the user. */
+  settle: () => Promise<void>
+  screen: () => string
+  /** Closes the interface, and the connection with it. */
+  finish: () => Promise<void>
+}
+
+/** A directory with profiles. Each interface that is opened has its own empty home directory. */
+export interface TestProject {
+  /** The pgpass file, which does not exist until a test writes it. */
+  readonly pgpass: string
+  /** The file of the profiles. */
+  readonly profiles: string
+  open: (size?: { columns: number; rows: number }) => Promise<TestInterface>
+}
+
+/**
+ * Creates a project that is removed after the tests. Nothing of whoever runs the tests is read:
+ * neither profiles nor passwords. The entries of a repository in the keychain have its path in their
+ * name, so none can exist for this one.
+ *
+ * @param profiles the content of `profiles.toml`.
+ */
+export function createTestProject(profiles: string): TestProject {
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), "postuisql-")))
+  after(() => rmSync(directory, { recursive: true, force: true }))
+  const pgpass = join(directory, "pgpass")
+  process.env.PGPASSFILE = pgpass
+  delete process.env.PGPASSWORD
+  mkdirSync(join(directory, ".postuisql"))
+  const file = join(directory, ".postuisql", "profiles.toml")
+  writeFileSync(file, profiles)
+  return {
+    pgpass,
+    profiles: file,
+    open: async ({ columns, rows } = { columns: 80, rows: 24 }) => {
+      const services = servicesOf(directory)
+      const app = createApp(services, "dark", await services.config.settings())
+      const terminal = createTestApp({ columns, rows, view: app.view, keys: app.keys })
+      app.start({ redraw: () => terminal.frame.redraw(), stop: () => {}, lend: (work) => work() })
+      const settle = async () => {
+        await app.idle()
+        terminal.settle()
+      }
+      await settle()
+      return {
+        app,
+        terminal,
+        press: async (...keys) => {
+          for (const key of keys) {
+            terminal.press(key)
+          }
+          await settle()
+        },
+        settle,
+        screen: () => terminal.screen().join("\n"),
+        finish: async () => {
+          app.detach()
+          await app.idle()
+        },
+      }
+    },
+  }
+}
+
+/**
+ * The real services, with a new and empty home directory, so that nothing is remembered from another
+ * test. Docker needs the real one, so it is put back.
+ */
+function servicesOf(directory: string) {
+  const { HOME, USERPROFILE } = process.env
+  process.env.HOME = mkdtempSync(join(directory, "home-"))
+  process.env.USERPROFILE = process.env.HOME
+  try {
+    return createServices({ projectDir: directory, warn: assert.fail })
+  } finally {
+    restore("HOME", HOME)
+    restore("USERPROFILE", USERPROFILE)
+  }
+}
+
+function restore(name: string, value: string | undefined): void {
+  if (value === undefined) {
+    delete process.env[name]
+  } else {
+    process.env[name] = value
+  }
+}
