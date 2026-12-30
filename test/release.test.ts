@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, describe, test } from "node:test"
@@ -196,5 +196,77 @@ describe("the release script", () => {
     const url = new URL(`file://${work.replaceAll("\\", "/").replace(/^(?!\/)/, "/")}`).href
     git(work, "clone", "--quiet", "--depth", "1", "--branch", "v0.1.0", url, shallow)
     refused(shallow, ["v0.1.0"], /The history is incomplete/)
+  })
+})
+
+describe("the release workflow", () => {
+  function read(name: string): string {
+    return readFileSync(join(root, ".github/workflows", name), "utf8")
+  }
+
+  const workflow = read("release.yml")
+
+  /** The text of each job, by id. */
+  const jobs = new Map(
+    (workflow.split("\njobs:\n")[1] ?? "")
+      .split(/^(?= {2}[\w-]+:$)/m)
+      .filter((text) => /^ {2}[\w-]+:$/m.test(text))
+      .map((text) => [/^ {2}([\w-]+):$/m.exec(text)?.[1] ?? "", text]),
+  )
+  const publish = jobs.get("publish") ?? ""
+
+  test("starts on version tags only", () => {
+    assert.match(workflow, /^on:\n {2}push:\n {4}tags: \["v\*"\]\n\n/m)
+  })
+
+  test("publishes only when every other job succeeded", () => {
+    const [, needs = ""] = /^ {4}needs: \[(.*)\]$/m.exec(publish) ?? []
+    assert.deepEqual(
+      needs.split(", ").sort(),
+      [...jobs.keys()].filter((id) => id !== "publish").sort(),
+    )
+    // A condition such as always() would run a job whose needs failed.
+    assert.doesNotMatch(workflow, /^\s+(- )?(if|continue-on-error):/m)
+  })
+
+  test("runs all the other workflows, which accept to be called", () => {
+    const others = readdirSync(join(root, ".github/workflows")).filter(
+      (name) => name !== "release.yml",
+    )
+    const called = [...workflow.matchAll(/^ {4}uses: \.\/\.github\/workflows\/(.*)$/gm)]
+    assert.deepEqual(called.map(([, name]) => name).sort(), others.sort())
+    for (const name of others) {
+      assert.match(read(name), /^ {2}workflow_call:$/m, name)
+    }
+  })
+
+  test("builds the binaries with the version of the tag", () => {
+    assert.match(
+      jobs.get("binaries") ?? "",
+      /with:\n {6}version: \$\{\{ needs\.prepare\.outputs\.version \}\}/,
+    )
+    const binaries = read("binaries.yml")
+    const set = binaries.indexOf('npm version "$VERSION"')
+    assert.ok(set > 0 && set < binaries.indexOf("npm run package"))
+  })
+
+  test("reads the whole history for the notes", () => {
+    assert.match(jobs.get("prepare") ?? "", /fetch-depth: 0/)
+  })
+
+  test("uses no secret but the token of the run, and pins every action to a commit", () => {
+    assert.doesNotMatch(workflow, /\bsecrets\b/)
+    const actions = [...workflow.matchAll(/^ {6}- uses: (.*)$/gm)].map(([, action]) => action ?? "")
+    assert.ok(actions.length > 0)
+    for (const action of actions) {
+      assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d/)
+    }
+  })
+
+  test("can write to the repository only in the job that publishes, which runs no code of it", () => {
+    assert.match(workflow, /^permissions:\n {2}contents: read\n\n/m)
+    assert.deepEqual(workflow.match(/: write$/gm), [": write"])
+    assert.match(publish, /permissions:\n {6}contents: write\n/)
+    assert.doesNotMatch(publish, /actions\/checkout/)
   })
 })
