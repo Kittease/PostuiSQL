@@ -2,6 +2,7 @@ import type { TypeDefinition } from "../../core/type-definition.ts"
 import { arrayCodec } from "./array.ts"
 import type { Codec } from "./codec.ts"
 import { dateCodec, intervalCodec, timeCodec, timestampCodec } from "./datetime.ts"
+import { readTypeName } from "./names.ts"
 import { floatCodec, integerCodec, numericCodec } from "./numbers.ts"
 import {
   booleanCodec,
@@ -21,6 +22,11 @@ export interface TypeRegistry {
    * per column, not once per value.
    */
   codec(oid: number): Codec
+  /**
+   * The OID of a type named as in SQL, such as `int`, `varchar(20)[]` or `order_status`, or null
+   * when there is none.
+   */
+  oid(name: string): number | null
   /** Adds a type and its array type, or replaces them when the type changed. */
   define(type: TypeDefinition): void
 }
@@ -81,10 +87,17 @@ const others: readonly (readonly [oid: number, arrayOid: number, name: string])[
   [4072, 4073, "jsonpath"],
 ]
 
+/** The OIDs of a type and of its array type, which is 0 when there is none. */
+interface OidPair {
+  readonly oid: number
+  readonly arrayOid: number
+}
+
 /** Creates a registry that knows the built-in types, and those of `Connection.types` when given. */
 export function createTypeRegistry(definitions: readonly TypeDefinition[] = []): TypeRegistry {
   // Types that refer to another one look it up on use, so they follow its later definitions.
   const types = new Map<number, () => Codec>()
+  const names = new Map<string, OidPair>()
 
   const codec = (oid: number): Codec => {
     const find = types.get(oid)
@@ -100,6 +113,7 @@ export function createTypeRegistry(definitions: readonly TypeDefinition[] = []):
 
   const define = (type: TypeDefinition) => {
     const { oid, arrayOid, name } = type
+    names.set(name, { oid, arrayOid })
     if (type.kind === "enum") {
       const enumeration = enumCodec(name, type.labels)
       add(oid, arrayOid, () => enumeration, ",")
@@ -114,6 +128,7 @@ export function createTypeRegistry(definitions: readonly TypeDefinition[] = []):
 
   for (const [oid, arrayOid, builtin] of builtins) {
     add(oid, arrayOid, () => builtin, ",")
+    names.set(builtin.typeName, { oid, arrayOid })
   }
   for (const [oid, arrayOid, name] of others) {
     define({ kind: "other", oid, arrayOid, name })
@@ -123,5 +138,13 @@ export function createTypeRegistry(definitions: readonly TypeDefinition[] = []):
     define(definition)
   }
 
-  return { codec, define }
+  const oid = (text: string): number | null => {
+    const { name, array } = readTypeName(text)
+    // The server leaves out the schema of a type that needs none, which is most often `public`.
+    const found = names.get(name) ?? names.get(name.replace(/^public\./, ""))
+    const wanted = array ? found?.arrayOid : found?.oid
+    return wanted === undefined || wanted === 0 ? null : wanted
+  }
+
+  return { codec, oid, define }
 }

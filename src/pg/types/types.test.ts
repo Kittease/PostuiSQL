@@ -515,3 +515,37 @@ describe("types of the catalog", () => {
     assert.equal(createTypeRegistry().codec(status.oid).kind, "unknown")
   })
 })
+
+describe("the OID of a type by its name", () => {
+  const types = createTypeRegistry([
+    { kind: "enum", oid: 50_100, arrayOid: 50_101, name: "order_status", labels: ["paid"] },
+    { kind: "other", oid: 50_102, arrayOid: 0, name: 'sales."Zone"' },
+  ])
+  for (const [name, expected] of [
+    ["date", 1082],
+    ["int", 23],
+    ["INTEGER", 23],
+    ["pg_catalog.int4", 23],
+    ["bigint[]", 1016],
+    ["int array", 1007],
+    ["varchar(20)", 1043],
+    ["varchar(20)[][3]", 1015],
+    ["character  varying (20)", 1043],
+    ["numeric(10, 2)", 1700],
+    ["double precision", 701],
+    ["timestamp(3) with time zone", 1184],
+    ["timestamptz", 1184],
+    ["char", 1042],
+    ['"char"', 18],
+    ["inet", 869],
+    ["Order_Status", 50_100],
+    ["public.order_status[]", 50_101],
+    ['Sales."Zone"', 50_102],
+    ['sales."Zone"[]', null],
+    ['sales."zone"', null],
+    ["datetime", null],
+    ["", null],
+  ] as const) {
+    test(name === "" ? "nothing" : name, () => assert.equal(types.oid(name), expected))
+  }
+})
