@@ -675,6 +675,17 @@ export function readFilters(sql: string): Filters | null {
 }
 
 /**
+ * The text of each condition that `readFilters` returns, in the same order, as the query has it.
+ * Like a raw condition, it is without the parentheses that only keep it apart from the others.
+ */
+export function conditionTexts(sql: string): readonly string[] {
+  const statement = filterable(sql)
+  const conditions = (statement && parse(sql, statement)?.conditions) ?? []
+  const isAlone = conditions.length === 1
+  return conditions.map(({ tokens }) => (isAlone ? textOf(sql, tokens) : ungrouped(sql, tokens)))
+}
+
+/**
  * Adds a condition after the others. Removing it gives back the exact text there was.
  *
  * A raw condition such as `a AND b` counts as two. Throws a `RefusedError` when a raw condition is

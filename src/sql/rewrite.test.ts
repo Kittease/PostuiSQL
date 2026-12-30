@@ -8,6 +8,7 @@ import {
   type ColumnSort,
   type Condition,
   clearFilters,
+  conditionTexts,
   type FilterOperator,
   readFilters,
   removeCondition,
@@ -481,6 +482,16 @@ describe("readFilters", () => {
         sorts: [by("a", true), raw("lower(b)")],
       })
       assert.equal(clearFilters(sql), base)
+    }
+  })
+
+  test("the text of each condition is given as the query has it", () => {
+    const sql = "SELECT * FROM t WHERE a  = 1 /* one */ AND (b OR c) AND d = '10' ORDER BY a"
+    assert.deepEqual(conditionTexts(sql), ["a  = 1", "b OR c", "d = '10'"])
+    assert.deepEqual(conditionTexts("SELECT * FROM t WHERE (a OR b);"), ["(a OR b)"])
+    assert.deepEqual(conditionTexts("SELECT * FROM (SELECT 1) AS q WHERE a"), ["a"])
+    for (const none of ["SELECT * FROM t", "SELECT a FROM t WHERE b GROUP BY a", "DELETE FROM t"]) {
+      assert.deepEqual(conditionTexts(none), [])
     }
   })
 
