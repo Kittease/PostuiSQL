@@ -432,6 +432,7 @@ src/
   sql/           tokenizer, statements, formatter, rewriter, completion
   config/        paths, TOML, profiles, secrets, settings, snippets, reports
   io/            CSV, JSON and SQL serializers
+  engines/       what differs from one database system to another: see "Engines"
   generated/     registries, written by scripts/generate.ts and not tracked
   ui/            app shell, keymap, theme, components, editor, grid, queue, charts, panels
   cli/           argument parsing and commands
@@ -442,7 +443,7 @@ seed/            SQL for the development database
 test/            helpers and end-to-end scenarios
 ```
 
-Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `config` also uses the tokenizer of `sql`, to find the header of a snippet, and `pg` uses its splitter and tokenizer, to guard read-only sessions. `db` imports `core`, `pg`, `sql`. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
+Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `config` also uses the tokenizer of `sql`, to find the header of a snippet, and `pg` uses its splitter and tokenizer, to guard read-only sessions. `db` imports `core`, `pg`, `sql`. An engine of `engines` imports those, and nothing below imports an engine: functions receive theirs as an argument. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
 
 Contracts that every module relies on (`src/core/index.ts`):
 
@@ -502,7 +503,7 @@ Contracts that every module relies on (`src/core/index.ts`):
 
 Rules that keep parallel work from colliding:
 
-- A feature adds its own files and edits no shared one. `scripts/generate.ts` finds panels, tabs, actions, states, features and commands by the names of their files, listed in `CLAUDE.md`, and writes the registries in `src/generated/`. That directory is not tracked: `npm ci` and the npm scripts write it.
+- A feature adds its own files and edits no shared one. `scripts/generate.ts` finds panels, tabs, actions, states, features, commands and engines by the names of their files, listed in `CLAUDE.md`, and writes the registries in `src/generated/`. That directory is not tracked: `npm ci` and the npm scripts write it.
 - What a feature keeps is in a `<name>.state.ts` file and appears as `state.<name>`. What it adds to the shell (work at start and stop, something drawn over the panels, taking the keys and what is typed) is in a `<name>.feature.ts` file.
 - A panel is a file of `src/ui/panels/` and a results tab a file of `src/ui/tabs/`. The number of a panel is its place on the screen, down the sidebar, then down the main pane. The shell draws the frame around them. They never import each other: they share the state (`src/ui/state.ts`), and a test enforces it.
 - The UI is one state object, actions that mutate it, and async effects that go through `Services` and then redraw.
@@ -773,6 +774,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 ## Engines
 
 PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. **Only the errors of a server are built**: until the ticket of another part is merged, the rest of this document says how things are.
+PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: `Engine` with `id`, `name`, `capabilities` and `describeServer`, its registry, and PostgreSQL in it. Until the ticket of a move is merged, the rest of this document says how things are.
 
 PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
 
@@ -938,7 +940,7 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
 
 - `npm run generate` lists the engines by the names of their files, in `src/generated/engines.ts` and `src/generated/drivers.ts`, as it does for features. They are static imports: nothing is loaded at run time, and every engine is in every binary.
 - PostgreSQL is the default by its id, never by its place in the list. The two files of an engine are added last, in the ticket that makes it usable: until then its modules are compiled by `check:native` and are in no binary.
-- The engine of a connection is found by its id in `connection.target.engine`. It is not a field of `Connection`, whose fakes in `src/core` cannot import an engine.
+- The engine of a connection is found by its id in `connection.target.engine`, with `engineOf` of `src/engines/index.ts`. An id that this version does not have is an error, and never becomes PostgreSQL. It is not a field of `Connection`, whose fakes in `src/core` cannot import an engine.
 - Engines and dialects are passed whole, as the types `Engine` and `Dialect`, and written as full literals in the order of the type. Never compare two of them with `===`, never spread one, never pass one as a smaller type (SC6001, SC6014). A prototype that puts the PostgreSQL code of today and a second, smaller engine behind this contract compiles without a finding, and prints the same in Node and natively.
 - Measured on macOS arm64, stripped, where PostuiSQL is 16.9 MB:
 

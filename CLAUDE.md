@@ -113,6 +113,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
   | `src/ui/**/<name>.feature.ts` | `<name>Feature`: work at start and stop, what is drawn over the panels and takes the keys |
   | `src/ui/**/<name>.commands.ts` | `<name>Commands`, a function of the app: the commands typed after `:` |
   | `src/cli/commands/<name>.commands.ts` | `<name>Commands`, a list |
+  | `src/engines/<name>/<name>.engine.ts` | `<name>Engine`, an `Engine`. Found by its id, never by its place in the list |
 
   A name such as `row-detail` is `rowDetail` in code. Files are sorted by path. Only when the place on the screen or in the help matters, add `export const order = <number>`: without it, it is 100.
 - Do not add a field to `AppState` or a call to `createApp` for one feature: use a state and a feature file.

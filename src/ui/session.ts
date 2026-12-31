@@ -138,7 +138,7 @@ export async function switchDatabase(app: App, database: string): Promise<void> 
     return
   }
   const { host, port, user, sslMode, sslRootCert, readOnly } = connection.target
-  const target = { host, port, database, user, sslMode, sslRootCert, readOnly }
+  const target: ConnectionTarget = { host, port, database, user, sslMode, sslRootCert, readOnly }
   // Without a saved profile, the name says which database it is.
   const profile = current.scope === null ? unsavedProfile(target) : current
   await connectWith(app, { name, profile, target, password, options, from: connection })

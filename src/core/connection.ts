@@ -27,6 +27,8 @@ export interface ConnectionTarget {
   readonly sslRootCert: string | null
   /** Refuses every write, here and on the server. */
   readonly readOnly: boolean
+  /** The id of its engine. Absent for PostgreSQL. `engineOf` of `src/engines` finds the engine. */
+  readonly engine?: string
 }
 
 /** What the server told us when the connection opened. */

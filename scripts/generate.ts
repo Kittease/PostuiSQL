@@ -33,7 +33,8 @@ const state: Kind = { suffix: "state", folder: "src/ui/" }
 const commands: Kind = { suffix: "commands", folder: "src/cli/commands/" }
 /** The commands typed after `:` in the interface. */
 const uiCommands: Kind = { suffix: "commands", folder: "src/ui/" }
-const kinds: readonly Kind[] = [panel, tab, actions, feature, state, commands]
+const engine: Kind = { suffix: "engine", folder: "src/engines/" }
+const kinds: readonly Kind[] = [panel, tab, actions, feature, state, commands, engine]
 
 /** A file that registers something. */
 interface Entry {
@@ -273,12 +274,22 @@ export function generatedModules(files: ReadonlyMap<string, string>): Map<string
         "Every set of commands typed after `:`, in the order of the help.",
       ),
     ],
+    [
+      "engines.ts",
+      listModule(
+        engine,
+        entriesOf(engine, files),
+        { path: "src/core/engine.ts", names: ["Engine"] },
+        "engines",
+        "Every engine. Their order means nothing: look for one by its id.",
+      ),
+    ],
   ])
 }
 
 /** Reads the files that register something. */
 export function registeringFiles(): Map<string, string> {
-  const pattern = `src/{ui,cli}/**/*.{${kinds.map(({ suffix }) => suffix).join(",")}}.ts`
+  const pattern = `src/{ui,cli,engines}/**/*.{${kinds.map(({ suffix }) => suffix).join(",")}}.ts`
   const paths = globSync(pattern, { cwd: root }).map((path) => path.split(sep).join("/"))
   return new Map(paths.map((path) => [path, readFileSync(join(root, path), "utf8")]))
 }

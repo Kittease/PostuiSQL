@@ -73,6 +73,18 @@ test("a state is under the name of its file, and commands are put in one list", 
   assert.deepEqual(listed(module("ui-commands.ts")), ["queryCommands"])
 })
 
+test("an engine is found in its folder, and its driver and its other files are not in the list", () => {
+  const module = generate({
+    "src/engines/zeta/zeta.engine.ts": "export const zetaEngine = {}\n",
+    "src/engines/alpha/alpha.engine.ts": "export const alphaEngine = {}\n",
+    "src/engines/alpha/alpha.driver.ts": "",
+    "src/engines/alpha/rows.ts": "",
+    "src/ui/beta.engine.ts": "",
+  })("engines.ts")
+  assert.deepEqual(listed(module), ["alphaEngine", "zetaEngine"])
+  assert.match(module, /from "\.\.\/engines\/zeta\/zeta\.engine\.ts"/)
+})
+
 test("tests and other files register nothing", () => {
   const module = generate({
     "src/ui/a.actions.test.ts": "",
