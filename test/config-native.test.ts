@@ -11,9 +11,11 @@ after(() => rmSync(directory, { recursive: true, force: true }))
 // Both runs see the same paths: a repository inside a home directory, without user files yet.
 compareNatively("config", {
   where: (name) => {
-    const home = join(directory, name)
-    rmSync(home, { recursive: true, force: true })
-    mkdirSync(join(home, "shop", ".postuisql"), { recursive: true })
-    return { cwd: join(home, "shop"), env: { ...process.env, HOME: home, USERPROFILE: home } }
+    const top = join(directory, name)
+    rmSync(top, { recursive: true, force: true })
+    const [home, project] =
+      name === "accents" ? [join(top, "José 漢🐘"), "épicerie 漢🐘"] : [top, "shop"]
+    mkdirSync(join(home, project, ".postuisql"), { recursive: true })
+    return { cwd: join(home, project), env: { ...process.env, HOME: home, USERPROFILE: home } }
   },
 })

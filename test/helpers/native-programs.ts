@@ -104,7 +104,14 @@ export function compareNatively(
         for (const text of expected) {
           assert.ok(node.stdout.includes(text), `${name} did not print "${text}".`)
         }
-        assert.deepEqual(await runWith(where(name))(executable, [name]), node)
+        const native = await runWith(where(name))(executable, [name])
+        if (native.stdout !== node.stdout || native.stderr !== node.stderr) {
+          // Whole, because the assertion shortens long texts, and only CI has some of the systems.
+          const { platform } = process
+          console.log(`${platform}, ${name} with Node:\n${node.stdout}${node.stderr}`)
+          console.log(`${platform}, ${name} natively:\n${native.stdout}${native.stderr}`)
+        }
+        assert.deepEqual(native, node)
       })
     }
   })
