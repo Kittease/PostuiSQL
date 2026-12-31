@@ -1,9 +1,8 @@
 // Lines through the numbers of each series, with or without a fill down to zero.
-import type { Canvas } from "tui"
 import type { Area } from "../draw.ts"
 import type { ChartData, Series } from "./data.ts"
 import { placeTimes } from "./dates.ts"
-import { createDots, dotRow, dotsPerRow, drawDots, fillDot, lineDot } from "./dots.ts"
+import { createDots, type Dots, dotRow, dotsPerRow, drawDots, fillDot, lineDot } from "./dots.ts"
 import { type PlacedLabel, placePoints } from "./labels.ts"
 import { type LegendEntry, seriesColor } from "./legend.ts"
 import { drawPlot, type Plot } from "./plot.ts"
@@ -54,7 +53,7 @@ function categoryAxis(categories: readonly string[]): Axis {
   }
 }
 
-/** A point, in dots from the top left of the canvas. */
+/** A point, in dots from the top left of the dots. */
 interface Dot {
   readonly x: number
   readonly y: number
@@ -85,18 +84,32 @@ function cellOf(x: number): readonly [number, number] {
   return [left, left + 1]
 }
 
-function drawRun(canvas: Canvas, run: readonly Dot[], color: number): void {
+function drawRun(dots: Dots, run: readonly Dot[], color: number): void {
   const [first] = run
-  if (first !== undefined && run.length === 1) {
+  if (first === undefined) {
+    return
+  }
+  if (run.length === 1) {
     const [left, right] = cellOf(first.x)
-    canvas.line(left, first.y, right, first.y, color)
+    dots.line(left, first.y, right, first.y, color)
   }
-  for (const [index, to] of run.entries()) {
-    const from = index === 0 ? undefined : run[index - 1]
-    if (from !== undefined) {
-      canvas.line(from.x, from.y, to.x, to.y, color)
+  // The points of a column are one vertical line, however many times the numbers go up and down.
+  let last = first
+  let top = first.y
+  let bottom = first.y
+  for (const to of run) {
+    if (to.x === last.x) {
+      top = Math.min(top, to.y)
+      bottom = Math.max(bottom, to.y)
+    } else {
+      dots.line(last.x, top, last.x, bottom, color)
+      dots.line(last.x, last.y, to.x, to.y, color)
+      top = to.y
+      bottom = to.y
     }
+    last = to
   }
+  dots.line(last.x, top, last.x, bottom, color)
 }
 
 /** The line at zero, in rows of dots. */
@@ -138,20 +151,20 @@ function heightsOf(runs: readonly (readonly Dot[])[], width: number, zero: ZeroL
 }
 
 /** Sets a dot of a fill, which has one dot in two. */
-function setFill(canvas: Canvas, x: number, y: number, series: number): void {
+function setFill(dots: Dots, x: number, y: number, series: number): void {
   if ((x + y) % 2 === 0) {
-    canvas.set(x, y, fillDot(series))
+    dots.set(x, y, fillDot(series))
   }
 }
 
 /** Fills between the lines and zero with one dot in two. The lowest series is in front. */
 function drawFills(
-  canvas: Canvas,
+  dots: Dots,
   series: readonly (readonly (readonly Dot[])[])[],
   zero: ZeroLine,
 ): void {
-  const heights = series.map((runs) => heightsOf(runs, canvas.width, zero))
-  for (let x = 0; x < canvas.width; x++) {
+  const heights = series.map((runs) => heightsOf(runs, dots.width, zero))
+  for (let x = 0; x < dots.width; x++) {
     const columns = heights
       .map((one, index) => ({ index, height: one[x] ?? 0 }))
       .sort((a, b) => Math.abs(a.height) - Math.abs(b.height) || a.index - b.index)
@@ -160,10 +173,10 @@ function drawFills(
     let below = 0
     for (const { index, height } of columns) {
       for (let at = above + 1; at <= height; at++) {
-        setFill(canvas, x, zero.top - at, index)
+        setFill(dots, x, zero.top - at, index)
       }
       for (let at = below + 1; at <= -height; at++) {
-        setFill(canvas, x, zero.bottom + at, index)
+        setFill(dots, x, zero.bottom + at, index)
       }
       above = Math.max(above, height)
       below = Math.max(below, -height)
@@ -187,19 +200,19 @@ function drawSeries(area: Area, data: ChartData, filled: boolean): boolean {
     return false
   }
   const { rows } = area.rect
-  const canvas = createDots(area, plot)
+  const dots = createDots(area, plot)
   const runs = series.map((one) => runsOf(one, axis, plot, rows))
   if (filled) {
     const top = plot.zeroRow * dotsPerRow
-    drawFills(canvas, runs, { top, bottom: top + dotsPerRow - 1 })
+    drawFills(dots, runs, { top, bottom: top + dotsPerRow - 1 })
   }
   // The first series is drawn last, so that it stays whole where lines cross.
   for (const [index, one] of [...runs.entries()].reverse()) {
     for (const run of one) {
-      drawRun(canvas, run, lineDot(index))
+      drawRun(dots, run, lineDot(index))
     }
   }
-  drawDots(area, plot, canvas)
+  drawDots(area, plot, dots)
   return true
 }
 
