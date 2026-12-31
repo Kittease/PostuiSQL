@@ -8,6 +8,7 @@ import {
   type Role,
   temporaryName,
 } from "../../scripts/database.ts"
+import type { DevelopmentServer } from "../../scripts/servers.ts"
 
 /**
  * The other sessions of the current database, to write after `FROM` and to narrow with `AND`. The
@@ -18,7 +19,27 @@ import {
 export const otherSessions = `pg_stat_activity
   WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()`
 
-/** A private copy of the seed. */
+/** A private copy of the seed of an engine. */
+export interface EngineDatabase {
+  readonly name: string
+  /** What to give to PostuiSQL to open it, as a user who can write. */
+  readonly url: string
+  /** Runs SQL without our own client, as `DevelopmentServer.run` describes. */
+  readonly run: (sql: string) => string
+}
+
+/**
+ * Creates a database with the content of the seed of an engine, and drops it after the tests. Call
+ * it as `createTestDatabase`, which is for the tests of PostgreSQL and gives them more.
+ */
+export function createDatabaseOn(server: DevelopmentServer): EngineDatabase {
+  const name = temporaryName()
+  server.clone(name)
+  after(() => server.drop(name))
+  return { name, url: server.url(name), run: (sql) => server.run(name, sql) }
+}
+
+/** A private copy of the seed of PostgreSQL. */
 export interface TestDatabase {
   name: string
   /** Connection URL for a role: `postuisql` (superuser, the default) or `readonly`. */
@@ -37,7 +58,7 @@ export interface TestDatabase {
 }
 
 /**
- * Creates a database with the content of the seed, and drops it after the tests.
+ * Creates a database with the content of the seed of PostgreSQL, and drops it after the tests.
  *
  * Call it once at the top of an integration test file. The file may then write anything:
  * no other file or process uses that database. Inside a `describe`, the database is dropped
