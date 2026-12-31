@@ -7,6 +7,7 @@ import {
   type PanelLayout,
   PanelLayoutError,
   type PanelSide,
+  panelsIn,
   parsePanelLayout,
   type Services,
   withoutSizes,
@@ -26,10 +27,12 @@ import {
   chosenLayout,
   hasRoom,
   hiddenPanels,
+  hideLists,
+  hidePanel,
   isShown,
   isSidebarHidden,
   layoutOfState,
-  setSidebarHidden,
+  showLists,
 } from "./arrangement.ts"
 
 /** The id of the action that hides the sidebar and shows it again. */
@@ -89,9 +92,28 @@ export function parsePanelsFile(text: string): PanelLayout | null {
   return layout ?? (lists + sql === "" ? null : layoutOfLine(`(1/2/3/4)${lists} | 5${sql}/6`))
 }
 
-/** What the file holds: the line of the layout, once the user changed it. */
-function fileText(layout: PanelLayout | null): string {
-  return `${layout === null ? "{}" : `{"layout":${JSON.stringify(writePanelLayout(layout))}}`}\n`
+/**
+ * Reads the lists that were hidden together in the content of the file: those that its layout hides.
+ * What is wrong counts as missing.
+ */
+export function parseHiddenLists(text: string, layout: PanelLayout): readonly number[] {
+  const lists = contentOfFile(text)?.sidebar
+  if (!Array.isArray(lists)) {
+    return []
+  }
+  const hidden = panelsIn(layout, true)
+  return sidebarPanels
+    .map(numberOf)
+    .filter((list) => hidden.includes(list) && lists.some((one: unknown) => one === list))
+}
+
+/** What the file holds: the line of the layout once the user changed it, and the hidden lists. */
+function fileText(layout: PanelLayout | null, hiddenLists: readonly number[]): string {
+  if (layout === null) {
+    return "{}\n"
+  }
+  const lists = hiddenLists.length === 0 ? "" : `,"sidebar":[${hiddenLists.join(",")}]`
+  return `{"layout":${JSON.stringify(writePanelLayout(layout))}${lists}}\n`
 }
 
 /** Moves the focus out of a panel that is hidden, to the one shown that had it last. */
@@ -115,10 +137,12 @@ export async function loadPanelSizes(app: App): Promise<void> {
     // The panels are as if nobody changed them.
   }
   const layout = text === null ? null : parsePanelsFile(text)
-  panelSizes.saved = fileText(layout)
+  const lists = text === null || layout === null ? [] : parseHiddenLists(text, layout)
+  panelSizes.saved = fileText(layout, lists)
   panelSizes.loaded = true
   if (layout !== null && panelSizes.layout === null) {
     panelSizes.layout = layout
+    panelSizes.hiddenLists = lists
     leaveHiddenPanel(app)
   }
 }
@@ -126,7 +150,7 @@ export async function loadPanelSizes(app: App): Promise<void> {
 /** Writes the file when it changed. The interface is closed by then: a failure is not told. */
 export async function savePanelSizes({ state, services }: App): Promise<void> {
   const { panelSizes } = state
-  const text = fileText(panelSizes.layout)
+  const text = fileText(panelSizes.layout, panelSizes.hiddenLists)
   // Without having read the file, there is nothing to compare with.
   if (!panelSizes.loaded || text === panelSizes.saved) {
     return
@@ -153,25 +177,56 @@ function canResize(app: App): boolean {
   return true
 }
 
-/** Hides the sidebar, or shows it again as wide as it was. Says why when it cannot. */
+/**
+ * Hides the lists that are shown, wherever they are, or shows those again with the sizes they had.
+ * Says why when it cannot.
+ */
 export function toggleSidebar(app: App): void {
   const { state } = app
   if (state.zoomed) {
     notify(state, "A zoomed panel has all the room. Leave the zoom to hide or show the sidebar.")
   } else if (isSidebarHidden(state)) {
-    setSidebarHidden(state, false)
+    showLists(state)
   } else if (mainPanels.some((id) => isShown(state, id))) {
-    setSidebarHidden(state, true)
+    hideLists(state)
     leaveHiddenPanel(app)
   } else {
     notify(state, "Only the sidebar is shown. Show SQL with g5 or Results with g6 to hide it.")
   }
 }
 
+/** The first keys of an action, as they are written, or null when it has none. */
+function keysOf({ keymap }: App, id: string): string | null {
+  const binding = keymap.bindings().find(({ action }) => action === id)
+  return binding === undefined ? null : displayKeys(binding.chords)
+}
+
 /** The keys that hide the sidebar and show it again, or the command when it has none. */
-function toggleKeys({ keymap }: App): string {
-  const toggle = keymap.bindings().find(({ action }) => action === toggleSidebarAction)
-  return toggle === undefined ? ":sidebar" : displayKeys(toggle.chords)
+function toggleKeys(app: App): string {
+  return keysOf(app, toggleSidebarAction) ?? ":sidebar"
+}
+
+/**
+ * Hides the focused panel. Its neighbours take its room, and the focus goes to the panel shown that
+ * had it before. Says how to show it again the first time, and why when it cannot be hidden.
+ */
+export function hideFocusedPanel(app: App): void {
+  const { state } = app
+  const { focus, panelSizes } = state
+  if (state.zoomed) {
+    notify(state, "A zoomed panel has all the room. Leave the zoom to hide it.")
+    return
+  }
+  if (!hidePanel(state, focus)) {
+    notify(state, "This is the only panel shown, so it stays. Show another one to hide it.")
+    return
+  }
+  leaveHiddenPanel(app)
+  const keys = keysOf(app, `panel.${focus}`)
+  if (!panelSizes.toldHidden && keys !== null) {
+    panelSizes.toldHidden = true
+    notify(state, `Panel ${numberOf(focus)} is hidden. ${keys} shows it again.`)
+  }
 }
 
 /** Moves a border of the focused panel, if it has one along a row or a column, and keeps the layout. */

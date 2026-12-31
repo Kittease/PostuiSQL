@@ -1,10 +1,11 @@
-// The keys that resize the panels, place them and hide the sidebar: those of vim for its windows, which every terminal sends.
+// The keys that resize the panels, place them and hide them: those of vim for its windows, which every terminal sends.
 import type { PanelSide } from "../../core/index.ts"
 import type { Action } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
 import { isSidebarHidden } from "./arrangement.ts"
 import {
   growPanel,
+  hideFocusedPanel,
   placePanel,
   resetPanelSizes,
   toggleSidebar,
@@ -24,7 +25,7 @@ function placeAction(app: App, side: PanelSide, key: string, where: string): Act
   }
 }
 
-/** The actions that resize the panels, place them and hide the sidebar. */
+/** The actions that resize the panels, place them and hide them. */
 export function panelSizesActions(app: App): readonly Action[] {
   const { state } = app
   return [
@@ -62,6 +63,12 @@ export function panelSizesActions(app: App): readonly Action[] {
     placeAction(app, "right", "L", "on the right of"),
     placeAction(app, "above", "K", "above"),
     placeAction(app, "below", "J", "below"),
+    {
+      id: "panel.hide",
+      description: "hide the panel",
+      bindings: [{ context: "global", keys: "ctrl+w c" }],
+      run: () => hideFocusedPanel(app),
+    },
     {
       id: toggleSidebarAction,
       description: "hide the sidebar, or show it again",

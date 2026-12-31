@@ -30,6 +30,8 @@ export function changeLayout(state: AppState, layout: PanelLayout): void {
   const { panelSizes } = state
   panelSizes.layout = isSameLayout(layout, firstLayout(state)) ? null : layout
   panelSizes.settingWins = false
+  const shown = shownIn(layout, []).map(numberOf)
+  panelSizes.hiddenLists = panelSizes.hiddenLists.filter((list) => !shown.includes(list))
 }
 
 /** Whether a screen has room for the layout that the user chose. */
@@ -47,25 +49,48 @@ export function isShown(state: AppState, id: PanelId): boolean {
   return shownIn(chosenLayout(state), hiddenPanels(state)).includes(id)
 }
 
+/** The numbers of the lists that are shown, wherever they are. */
+function shownLists(state: AppState): number[] {
+  return shownIn(chosenLayout(state), [])
+    .filter((id) => sidebarPanels.some((list) => list === id))
+    .map(numberOf)
+}
+
 /** Whether none of the lists is shown. */
 export function isSidebarHidden(state: AppState): boolean {
-  return !shownIn(chosenLayout(state), []).some((id) => sidebarPanels.some((list) => list === id))
+  return shownLists(state).length === 0
 }
 
-/** Hides the lists, or shows them all again. */
-export function setSidebarHidden(state: AppState, hidden: boolean): void {
-  changeLayout(state, withHidden(chosenLayout(state), sidebarPanels.map(numberOf), hidden))
+/** Hides the lists that are shown, and remembers them to show them again. */
+export function hideLists(state: AppState): void {
+  const { panelSizes } = state
+  const lists = shownLists(state)
+  // One that was shown again by itself is still of the same group.
+  panelSizes.hiddenLists = [...panelSizes.hiddenLists, ...lists].sort((one, other) => one - other)
+  changeLayout(state, withHidden(chosenLayout(state), lists, true))
 }
 
-/** Shows a panel that the layout hides. A list comes back with the others when they all are hidden. */
+/** Shows the lists that were hidden together, or all of them when none was. */
+export function showLists(state: AppState): void {
+  const { hiddenLists } = state.panelSizes
+  const lists = hiddenLists.length > 0 ? hiddenLists : sidebarPanels.map(numberOf)
+  changeLayout(state, withHidden(chosenLayout(state), lists, false))
+}
+
+/** Shows a panel where the layout has it, and with its size. Does nothing when it is shown. */
 export function showPanel(state: AppState, id: PanelId): void {
   const layout = chosenLayout(state)
-  if (shownIn(layout, []).includes(id)) {
-    return
-  }
-  if (isSidebarHidden(state) && sidebarPanels.some((list) => list === id)) {
-    setSidebarHidden(state, false)
-  } else {
+  if (!shownIn(layout, []).includes(id)) {
     changeLayout(state, withHidden(layout, [numberOf(id)], false))
   }
+}
+
+/** Hides a panel where it is. Gives false, and changes nothing, when no other one is shown. */
+export function hidePanel(state: AppState, id: PanelId): boolean {
+  const layout = withHidden(chosenLayout(state), [numberOf(id)], true)
+  if (shownIn(layout, hiddenPanels(state)).length === 0) {
+    return false
+  }
+  changeLayout(state, layout)
+  return true
 }

@@ -12,10 +12,10 @@ export const expected: readonly string[] = [
   "The sidebar is hidden, so no width can change. Ctrl+w s shows it again.",
   "+ zoomed sql",
   "+ 0 sql",
-  '{"layout":"(-1/-2/-3/-4):29 | 5/6"}',
+  '{"layout":"(-1/-2/-3/-4):29 | 5/6","sidebar":[1,2,3,4]}',
   "again 0 results",
   "g 2 29 schema",
-  '{"layout":"(1/2/3/4):29 | 5/6"}',
+  '{"layout":"(-1/2/-3/-4):29 | 5/6","sidebar":[1,3,4]}',
   "a wrong value 26 profiles",
 ]
 

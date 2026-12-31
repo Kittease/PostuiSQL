@@ -50,9 +50,14 @@ async function command(ui: UiTest, line: string): Promise<void> {
   await ui.settle()
 }
 
+/** The lists on the screen. */
+function shownLists(ui: UiTest): string[] {
+  return sidebar.filter((title) => ui.terminal.find(`╭─ ${title}`) !== null)
+}
+
 /** Whether the sidebar is on the screen: all of its panels are, or none. */
 function isShown(ui: UiTest): boolean {
-  const found = sidebar.filter((title) => ui.terminal.find(`╭─ ${title}`) !== null)
+  const found = shownLists(ui)
   assert.ok(found.length === 0 || found.length === sidebar.length, ui.screen())
   return found.length > 0
 }
@@ -204,14 +209,18 @@ describe("the focus", () => {
     assertWhole(ui)
   })
 
-  test("goes to a panel of the sidebar with g1 to g4, which show it for good", async () => {
+  test("goes to a list with g1 to g4, which show that one, and Ctrl+w s has them all", async () => {
     for (const [index, id] of (["profiles", "schema", "changes", "queries"] as const).entries()) {
       const ui = await open()
       toggle(ui)
       ui.press("g", String(index + 1))
       assert.equal(focused(ui), id)
-      assert.equal(isShown(ui), true)
+      assert.deepEqual(shownLists(ui), [sidebar[index]])
       ui.press("g", "6")
+      assert.deepEqual(shownLists(ui), [sidebar[index]])
+      toggle(ui)
+      assertWhole(ui)
+      toggle(ui)
       assert.equal(isShown(ui), true)
     }
   })
@@ -232,7 +241,7 @@ describe("the focus", () => {
     assert.match(ui.screen(), /^╭─ 2 Schema/)
     assert.equal(ui.terminal.find("╭─ 1 "), null)
     ui.press("+")
-    assert.equal(isShown(ui), true)
+    assert.deepEqual(shownLists(ui), ["2 Schema"])
     assert.equal(focused(ui), "schema")
   })
 
@@ -349,7 +358,7 @@ describe("the file", () => {
     const ui = await open()
     toggle(ui)
     const next = await restart(ui)
-    assert.equal(saved(next.services), '{"layout":"5/6"}\n')
+    assert.equal(saved(next.services), '{"layout":"5/6","sidebar":[1,2,3,4]}\n')
     toggle(next)
     const last = await restart(next)
     assert.equal(saved(last.services), "{}\n")
@@ -360,7 +369,7 @@ describe("the file", () => {
     ui.press("4", "ctrl+w", ">")
     toggle(ui)
     const next = await restart(ui)
-    assert.equal(saved(next.services), '{"layout":"(-1/-2/-3/-4):30 | 5/6"}\n')
+    assert.equal(saved(next.services), '{"layout":"(-1/-2/-3/-4):30 | 5/6","sidebar":[1,2,3,4]}\n')
     assertWhole(next)
   })
 })
