@@ -633,7 +633,7 @@ before                      Ctrl+w Space                2 Ctrl+w Space
   There is no layout "large". Choose one of: default, focus, review. Or write one, such as 5 | 6.
 ```
 
-Going to a name or to `reset` forgets what you changed, so the message has the line that brings it back. <kbd>g&lt;</kbd> shows the last messages again.
+Going to a name or to `reset` forgets what you changed, so the message has the line that brings it back. It leaves after a few seconds, or once you have that layout again. <kbd>g&lt;</kbd> shows the last messages again.
 
 ## Give names to layouts
 
@@ -744,7 +744,7 @@ before              g5                  g2
 1/2/3/4 | 5 | 6                         1/2/3/4 | 5 | 6
 ```
 
-A message says so the first time: `No room for every panel: g1 to g6 show the others.` This never happens with the first layout.
+A message says so the first time: `No room for every panel: g1 to g6 show the others.` It leaves when every panel has room again. This never happens with the first layout.
 
 ### The results are hidden
 
@@ -790,7 +790,9 @@ A layout that only shows 5 cannot be used meanwhile.
 
 ### Why a key does nothing
 
-A message says why. This is what you can read with the first layout, in the SQL panel:
+A message says why, at the bottom of the screen. It leaves after a few seconds, or as soon as it is no longer true: `Panel 3 is hidden. g3 shows it again.` leaves when you press <kbd>g3</kbd>. <kbd>g&lt;</kbd> shows the last messages again.
+
+This is what you can read with the first layout, in the SQL panel:
 
 <!-- messages 120x30: g5; Ctrl+w 5 x; Ctrl+w 7 x -->
 ```text
