@@ -8,6 +8,7 @@
       "!!prototype",
       "!!docs/reference",
       "!!media/reveal/out",
+      "!!media/readme/out",
       "!**/*.md",
       "!package-lock.json"
     ]

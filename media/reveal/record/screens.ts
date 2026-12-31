@@ -1,4 +1,5 @@
 // Turns the recording into the screens that the page draws: node record/screens.ts
+// The clips of the README use `convert` too.
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import type { IBufferCell } from "@xterm/headless"
@@ -10,8 +11,6 @@ type Paint = string | number | null
 /** Foreground, background, then `b`old, `i`talic, `d`im, `u`nderlined, in`v`erse. */
 type Style = [foreground: Paint, background: Paint, flags: string]
 type Cell = [column: number, text: string, width: number, style: number]
-
-const out = fileURLToPath(new URL("../out/", import.meta.url))
 
 function paint(isDefault: boolean, isRgb: boolean, value: number): Paint {
   return isDefault ? null : isRgb ? `#${value.toString(16).padStart(6, "0")}` : value
@@ -32,7 +31,8 @@ function styleOf(cell: IBufferCell): Style {
   ]
 }
 
-async function convert(name: string): Promise<void> {
+/** Reads `<name>.cast` in a directory, and writes `<name>.json` beside it. */
+export async function convert(name: string, out: string): Promise<void> {
   const [header, ...lines] = readFileSync(`${out}${name}.cast`, "utf8").trim().split("\n")
   const { width, height } = JSON.parse(header ?? "{}") as { width: number; height: number }
   const terminal = new xterm.Terminal({ cols: width, rows: height, allowProposedApi: true })
@@ -107,10 +107,13 @@ async function convert(name: string): Promise<void> {
   writeFileSync(`${out}${name}.json`, JSON.stringify(content))
   const characters = new Set(rows.flat().map(([, text]) => text))
   const unusual = [...characters].filter((text) => /[^\x20-\x7e]/.test(text)).join("")
-  console.log(`out/${name}.json: ${screens.length} screens, ${rows.length} rows. ${unusual}`)
+  console.log(`${name}.json: ${screens.length} screens, ${rows.length} rows. ${unusual}`)
 }
 
-if (!existsSync(`${out}app.cast`)) {
-  throw new Error("There is no out/app.cast. Run node record/record.ts first.")
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const out = fileURLToPath(new URL("../out/", import.meta.url))
+  if (!existsSync(`${out}app.cast`)) {
+    throw new Error("There is no out/app.cast. Run node record/record.ts first.")
+  }
+  await convert("app", out)
 }
-await convert("app")
