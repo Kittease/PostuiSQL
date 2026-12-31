@@ -82,18 +82,23 @@
     },
     {
       "name": "src/config/settings.test.ts › a repository › replaces the user values key by key",
-      "now": "d17bca0fd0a4",
-      "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
+      "now": "06dc1d07fb90",
+      "reason": "TSQL-203 adds the setting layout.main, which is in the list of the settings and in their values, after those of before. Nothing is removed."
     },
     {
       "name": "src/config/settings.test.ts › defaults › the definitions describe every setting and hold its default",
-      "now": "85d548ba1b87",
-      "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
+      "now": "52b7ccd413a3",
+      "reason": "TSQL-203 adds the setting layout.main, which is in the list of the settings and in their values, after those of before. Nothing is removed."
+    },
+    {
+      "name": "src/config/settings.test.ts › mistakes are reported with the file and the key, and ignored › const cases",
+      "now": "d68d8195f556",
+      "reason": "TSQL-203 adds the setting layout.main, which is in the list of the settings and in their values, after those of before. Nothing is removed."
     },
     {
       "name": "src/config/settings.test.ts › reads every section",
-      "now": "2871cac83914",
-      "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
+      "now": "4fefda661caa",
+      "reason": "TSQL-203 adds the setting layout.main, which is in the list of the settings and in their values, after those of before. Nothing is removed."
     },
     {
       "name": "src/db/apply.int.test.ts › a read-only session refuses before anything is sent",
@@ -132,8 +137,8 @@
     },
     {
       "name": "src/ui/editor/external-editor.actions.test.ts › the command of the settings is given to the editor",
-      "now": "1fe58477fcad",
-      "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
+      "now": "bf4d9b4e9846",
+      "reason": "TSQL-203 adds the setting layout.main, which is in the list of the settings and in their values, after those of before. Nothing is removed."
     },
     {
       "name": "src/ui/editor/view.test.ts › keys › the letters of the app are text in insert mode",
@@ -302,13 +307,13 @@
     },
     {
       "name": "src/ui/settings.test.ts › :set › changes a setting until the app closes, and says so",
-      "now": "f70d1f388ef8",
-      "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
+      "now": "431d1cbc4b8c",
+      "reason": "TSQL-203 adds the setting layout.main, which is in the list of the settings and in their values, after those of before. Nothing is removed."
     },
     {
       "name": "src/ui/settings.test.ts › :set › refuses what is wrong, says why, and changes nothing",
-      "now": "e95994f67b2d",
-      "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
+      "now": "ca7eba13a001",
+      "reason": "TSQL-203 adds the setting layout.main, which is in the list of the settings and in their values, after those of before. Nothing is removed."
     },
     {
       "name": "src/ui/start.test.ts › a start that fails › can be tried again with the same password of the URL",
@@ -419,6 +424,16 @@
       "name": "test/programs/ui/queries.ts › function run",
       "now": "8cb5d6a02b22",
       "reason": "TSQL-145: the question before a snippet is deleted names its file, and the program also copies a snippet."
+    },
+    {
+      "name": "test/programs/ui/remap.ts › function run",
+      "now": "c2bc41ac4075",
+      "reason": "TSQL-203 adds the setting layout.main, which is in the list of the settings and in their values, after those of before. Nothing is removed."
+    },
+    {
+      "name": "test/programs/ui/settings.ts › function run",
+      "now": "70faaa5f3a23",
+      "reason": "TSQL-203 adds the setting layout.main, which is in the list of the settings and in their values, after those of before. Nothing is removed."
     },
     {
       "name": "test/programs/ui/shell.ts › const expected",

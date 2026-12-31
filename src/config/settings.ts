@@ -20,7 +20,7 @@ import { parseToml, TomlError, TomlList, type TomlTable, type TomlValue } from "
 /** The name of the settings file in each configuration directory. */
 export const settingsFileName = "config.toml"
 
-const sections = ["ui", "theme", "keys", "editor", "grid"]
+const sections = ["ui", "theme", "keys", "editor", "grid", "layout"]
 
 /**
  * Reads the settings of both scopes. A repository value replaces the user value of the same key.
@@ -194,12 +194,12 @@ class Reader {
       (other) => other.action !== action || other.context !== context,
     )
     const all = [...others, { context, action, keys, file: this.file }]
-    const { ui, theme, editor, grid } = this.settings
+    const { ui, theme, editor, grid, layout } = this.settings
     const ordered = [
       ...all.filter((override) => override.context === null),
       ...all.filter((override) => override.context !== null),
     ]
-    this.settings = { ui, theme, keys: ordered, editor, grid }
+    this.settings = { ui, theme, keys: ordered, editor, grid, layout }
   }
 
   /** Reports a key. `reason` follows its name, without a final period. */

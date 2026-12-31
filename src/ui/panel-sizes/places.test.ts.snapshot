@@ -1,0 +1,211 @@
+exports[`at 160x50 > a chart is drawn side by side 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL  orders  sales ──────────────────────────────────────╮╭─ 6  Results  Structure  Chart  Explain ─────────────────────╮
+│ ● shop-local              repo ││ 1   -- @chart bar x=month y=revenue                         ││       │                                                     │
+│ ○ shop-staging            repo ││   1 select month, revenue from sales;                       ││       │                                                     │
+│ ○ shop-prod            RO user ││                                                             ││       │                                           ██████    │
+╰────────────────────────────────╯│                                                             ││       │                                           ██████    │
+╭─ 2 Schema ─────────────────────╮│                                                             ││ 1,000 ┤                                           ██████    │
+│ ▾ public                       ││                                                             ││       │                                           ██████    │
+│   t customers            12.4k ││                                                             ││       │                                           ██████    │
+│   t order_items           3.2M ││                                                             ││       │                                           ██████    │
+│   t orders                1.0M ││                                                             ││       │                                   ██████  ██████    │
+│   t products                 8 ││                                                             ││       │                                   ██████  ██████    │
+│   v v_monthly_revenue          ││                                                             ││       │                                   ██████  ██████    │
+│ ▾ audit                        ││                                                             ││       │                                   ██████  ██████    │
+│   t events               48.0M ││                                                             ││   800 ┤                                   ██████  ██████    │
+│                                ││                                                             ││       │                                   ██████  ██████    │
+│                                ││                                                             ││       │                           ██████  ██████  ██████    │
+│                                ││                                                             ││       │                           ██████  ██████  ██████    │
+│                                ││                                                             ││       │                           ██████  ██████  ██████    │
+│                                ││                                                             ││       │                           ██████  ██████  ██████    │
+│                                ││                                                             ││       │                           ██████  ██████  ██████    │
+│                                ││                                                             ││       │                           ██████  ██████  ██████    │
+│                                ││                                                             ││   600 ┤                   ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││       │                   ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││       │                   ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││       │                   ██████  ██████  ██████  ██████    │
+╰────────────────────────────────╯│                                                             ││       │                   ██████  ██████  ██████  ██████    │
+╭─ 3 Changes ────────────────────╮│                                                             ││       │                   ██████  ██████  ██████  ██████    │
+│ Nothing queued                 ││                                                             ││       │           ██████  ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││       │           ██████  ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││   400 ┤           ██████  ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││       │           ██████  ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││       │           ██████  ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││       │           ██████  ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││       │   ██████  ██████  ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││       │   ██████  ██████  ██████  ██████  ██████  ██████    │
+╰────────────────────────────────╯│                                                             ││       │   ██████  ██████  ██████  ██████  ██████  ██████    │
+╭─ 4 Queries & reports ──────────╮│                                                             ││       │   ██████  ██████  ██████  ██████  ██████  ██████    │
+│ repo  …/shop/.postuisql        ││                                                             ││   200 ┤   ██████  ██████  ██████  ██████  ██████  ██████    │
+│ ◇ pending-orders               ││                                                             ││       │   ██████  ██████  ██████  ██████  ██████  ██████    │
+│ ◇ revenue-by-month             ││                                                             ││       │   ██████  ██████  ██████  ██████  ██████  ██████    │
+│ ▦ sales-dashboard              ││                                                             ││       │   ██████  ██████  ██████  ██████  ██████  ██████    │
+│ user  ~/.postuisql             ││                                                             ││       │   ██████  ██████  ██████  ██████  ██████  ██████    │
+│ ◇ scratch                      ││                                                             ││       │   ██████  ██████  ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││       │   ██████  ██████  ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││       │   ██████  ██████  ██████  ██████  ██████  ██████    │
+│                                ││                                                             ││     0 └──────────────────────────────────────────────────── │
+│                                ││                                                             ││            Jan     Feb     Mar     Apr     May     Jun      │
+╰────────────────────── snippet ─╯╰─────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────── bar · 6 rows ─╯
+  NORMAL  shop-local › sales  postgres@localhost:5432/shop · PostgreSQL 18.1                                                                     SELECT in 0 ms
+ c chart settings · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`at 160x50 > a plan is drawn side by side 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL  orders  scratch ────────────────────────────────────╮╭─ 6  Results  Chart  Explain ────────────────────────────────╮
+│ ● shop-local              repo ││ 1   select o.id from orders o join customers c on c.id = o. ││ Total 4.44 ms · planning 1.71 ms · select o.id from orders… │
+│ ○ shop-staging            repo ││                                                             ││ Node          █ own ░ below               Time  plan→actual │
+│ ○ shop-prod            RO user ││                                                             ││ Hash Join                   ██░░░░░    4.44 ms    7.1k→7.0k │
+╰────────────────────────────────╯│                                                             ││   Seq Scan on orders o      ████      *2.42 ms    7.1k→7.0k │
+╭─ 2 Schema ─────────────────────╮│                                                             ││   Hash                      █░         0.96 ms    2.0k→2.0k │
+│ ▾ public                       ││                                                             ││     Seq Scan on customers c █          0.70 ms    2.0k→2.0k │
+│   t customers            12.4k ││                                                             ││                                                             │
+│   t order_items           3.2M ││                                                             ││                                                             │
+│   t orders                1.0M ││                                                             ││                                                             │
+│   t products                 8 ││                                                             ││                                                             │
+│   v v_monthly_revenue          ││                                                             ││                                                             │
+│ ▾ audit                        ││                                                             ││                                                             │
+│   t events               48.0M ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+╰────────────────────────────────╯│                                                             ││                                                             │
+╭─ 3 Changes ────────────────────╮│                                                             ││                                                             │
+│ Nothing queued                 ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+╰────────────────────────────────╯│                                                             ││                                                             │
+╭─ 4 Queries & reports ──────────╮│                                                             ││                                                             │
+│ repo  …/shop/.postuisql        ││                                                             ││                                                             │
+│ ◇ pending-orders               ││                                                             ││                                                             │
+│ ◇ revenue-by-month             ││                                                             ││                                                             │
+│ ▦ sales-dashboard              ││                                                             ││                                                             │
+│ user  ~/.postuisql             ││                                                             ││                                                             │
+│ ◇ scratch                      ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+│                                ││                                                             ││                                                             │
+╰────────────────────── snippet ─╯╰─────────────────────────────────────────────────────────────╯╰────────────────────────────────── 1.05 ms (24%) of its own ─╯
+  NORMAL  shop-local › scratch  postgres@localhost:5432/shop · PostgreSQL 18.1                                                             Measured in 4.44 ms.
+ Enter open · / search · y copy the plan · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`at 160x50 > a report has the whole main pane, and SQL and Results are then side by side 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 6 Report · Sales dashboard ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ ┏━ Revenue this month ━━━━━━━━━━━━━━━━━━┓╭─ Pending orders ──────────────────────────────────────────────────────────────╮ │
+│ ○ shop-staging            repo ││ ┃                                       ┃│    id  customer…  status    total  currency  items       shipped_…  created_… │ │
+│ ○ shop-prod            RO user ││ ┃                                       ┃│ 1,052         24  pending  384.60  EUR       {"qty": 3…  NULL       2026-12-… │ │
+╰────────────────────────────────╯│ ┃                                       ┃│ 1,043         10  pending  192.14  EUR       {"qty": 3…  NULL       2026-12-… │ │
+╭─ 2 Schema ─────────────────────╮│ ┃                                       ┃│ 1,033          5  pending  313.62  EUR       {"qty": 4…  NULL       2026-12-… │ │
+│ ▾ public                       ││ ┃                                       ┃│ 1,028         17  pending  447.47  EUR       {"qty": 3…  NULL       2026-12-… │ │
+│   t customers            12.4k ││ ┃                                       ┃│ 1,026         23  pending  138.44  EUR       {"qty": 4…  NULL       2026-12-… │ │
+│   t order_items           3.2M ││ ┃                revenue                ┃│ 1,020          9  pending  395.91  EUR       {"qty": 4…  NULL       2026-12-… │ │
+│   t orders                1.0M ││ ┃                                       ┃│ 1,002          5  pending  487.30  EUR       {"qty": 1…  NULL       2026-12-… │ │
+│   t products                 8 ││ ┃    █▀█ █▀█   █▀█ ▄█  █▀█   █▀█ █▀█    ┃│                                                                               │ │
+│   v v_monthly_revenue          ││ ┃    █▀█ █▀█   █ █  █  █▀█   █ █ █ █    ┃│                                                                               │ │
+│ ▾ audit                        ││ ┃    ▀▀▀ ▀▀▀ █ ▀▀▀ ▀▀▀ ▀▀▀ ▀ ▀▀▀ ▀▀▀    ┃│                                                                               │ │
+│   t events               48.0M ││ ┃                                       ┃│                                                                               │ │
+│                                ││ ┃   ▲ +16,177.00 (+22.5%) vs previous   ┃│                                                                               │ │
+│                                ││ ┃                                       ┃│                                                                               │ │
+│                                ││ ┃                                       ┃│                                                                               │ │
+│                                ││ ┃                                       ┃│                                                                               │ │
+│                                ││ ┃                                       ┃│                                                                               │ │
+│                                ││ ┃                                       ┃│                                                                               │ │
+│                                ││ ┃                                       ┃│                                                                               │ │
+│                                ││ ┃                                       ┃│                                                                               │ │
+│                                ││ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰───────────────────────────────────────────────────────────────────────────────╯ │
+│                                ││ ╭─ Revenue by month ────────────────────────────────────────╮╭─ Orders per day ──────────────────────────────────────────╮ │
+│                                ││ │ 100k ┤                                                    ││ 80 ┤                                                      │ │
+╰────────────────────────────────╯│ │      │                                                    ││    │                                                    ⡜ │ │
+╭─ 3 Changes ────────────────────╮│ │      │                                             ▅▅▅    ││    │                                    ⢠⠤⡀⢀⡄          ⡰⠁ │ │
+│ Nothing queued                 ││ │      │                                             ███    ││    │                                   ⢠⠃ ⠈⠁⠸⣠⡆       ⡖⠁  │ │
+│                                ││ │  80k ┤                                             ███    ││    │                                  ⢠⠃     ⠁⢣     ⣄⢸    │ │
+│                                ││ │      │                                         ▃▃▃ ███    ││ 60 ┤                     ⣀ ⡄         ⡠⠃       ⠸⠤⡀⡠⠺⣸⠈⠃    │ │
+│                                ││ │      │                                         ███ ███    ││    │                  ⢰⠉⠉⠈⠞⢸⢠⠳⡀     ⢠⠃          ⠈  ⠃      │ │
+│                                ││ │      │                                     ▆▆▆ ███ ███    ││    │     ⢀           ⡤⠇     ⠃ ⢣    ⢀⡜                     │ │
+│                                ││ │  60k ┤                                 ▅▅▅ ███ ███ ███    ││    │     ⡾⡀         ⢰⠁        ⠘⢄  ⢀⠇                      │ │
+│                                ││ │      │                         ▄▄▄     ███ ███ ███ ███    ││    │ ⢠⢣⡔⠴⠁⢇⡠⢄       ⡜           ⠣⠒⠉                       │ │
+│                                ││ │      │                     ▃▃▃ ███ ▆▆▆ ███ ███ ███ ███    ││ 40 ┤ ⡜⠈     ⠈⢆    ⡤⠔⠁                                     │ │
+╰────────────────────────────────╯│ │      │             ▃▃▃     ███ ███ ███ ███ ███ ███ ███    ││    │⠊        ⠈⡆⢀ ⣰⠁                                       │ │
+╭─ 4 Queries & reports ──────────╮│ │  40k ┤         ▂▂▂ ███ ▇▇▇ ███ ███ ███ ███ ███ ███ ███    ││    │          ⠸⠃⠉                                         │ │
+│ repo  …/shop/.postuisql        ││ │      │ ▂▂▂     ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
+│ ◇ pending-orders               ││ │      │ ███ ▅▅▅ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
+│ ◇ revenue-by-month             ││ │      │ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││ 20 ┤                                                      │ │
+│ ▦ sales-dashboard              ││ │  20k ┤ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
+│ user  ~/.postuisql             ││ │      │ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
+│ ◇ scratch                      ││ │      │ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
+│                                ││ │      │ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███ ███    ││    │                                                      │ │
+│                                ││ │    0 └─────────────────────────────────────────────────── ││  0 └───────────────────────────────────────────────────── │ │
+│                                ││ │        Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec    ││       Nov 9 2026    Nov 23        Dec 7      Dec 21       │ │
+│                                ││ ╰───────────────────────────────────────────────────────────╯╰───────────────────────────────────────────────────────────╯ │
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────── 4 blocks · refreshed 12:00:00 · every 1 min ─╯
+  NORMAL  shop-local › Sales dashboard  postgres@localhost:5432/shop · PostgreSQL 18.1
+ h j k l move · Enter query · z full screen · r refresh · a add a block · e edit · dd remove · H J K L move the block · < > width · Esc close · ? help
+`;
+
+exports[`at 160x50 > the rows are drawn side by side 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ────────────────────────────────────────────╮╭─ 6  Results  Structure  Chart  Explain  Relations ──────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                            ││   ◻ id pk  customer_id fk  status      total  currency  it… │
+│ ○ shop-staging            repo ││                                                             ││   ◻  1064            19 →  paid       348.54  EUR       {"… │
+│ ○ shop-prod            RO user ││                                                             ││   ◻  1063            13 →  refunded   354.86  USD       {"… │
+╰────────────────────────────────╯│                                                             ││   ◻  1062            17 →  refunded   310.49  USD       {"… │
+╭─ 2 Schema ─────────────────────╮│                                                             ││   ◻  1061            20 →  cancelled  484.51  EUR       {"… │
+│ ▾ public                       ││                                                             ││   ◻  1060             3 →  refunded   346.25  EUR       {"… │
+│   t customers            12.4k ││                                                             ││   ◻  1059            11 →  cancelled  396.07  USD       {"… │
+│   t order_items           3.2M ││                                                             ││   ◻  1058             4 →  paid       400.91  EUR       {"… │
+│   t orders                1.0M ││                                                             ││   ◻  1057            10 →  paid       228.27  USD       {"… │
+│   t products                 8 ││                                                             ││   ◻  1056             9 →  paid       365.85  EUR       {"… │
+│   v v_monthly_revenue          ││                                                             ││   ◻  1055             8 →  refunded   177.76  EUR       {"… │
+│ ▾ audit                        ││                                                             ││   ◻  1054            22 →  paid        39.63  EUR       {"… │
+│   t events               48.0M ││                                                             ││   ◻  1053            17 →  paid        49.27  EUR       {"… │
+│                                ││                                                             ││   ◻  1052            24 →  pending    384.60  EUR       {"… │
+│                                ││                                                             ││   ◻  1051            16 →  paid       496.87  USD       {"… │
+│                                ││                                                             ││   ◻  1050            16 →  shipped    331.04  EUR       {"… │
+│                                ││                                                             ││   ◻  1049            18 →  refunded   438.11  EUR       {"… │
+│                                ││                                                             ││   ◻  1048            13 →  refunded   150.84  USD       {"… │
+│                                ││                                                             ││   ◻  1047            20 →  refunded   208.34  EUR       {"… │
+│                                ││                                                             ││   ◻  1046            12 →  shipped    147.81  EUR       {"… │
+│                                ││                                                             ││   ◻  1045             7 →  cancelled  207.84  EUR       {"… │
+│                                ││                                                             ││   ◻  1044             4 →  shipped    359.35  EUR       {"… │
+│                                ││                                                             ││   ◻  1043            10 →  pending    192.14  EUR       {"… │
+│                                ││                                                             ││   ◻  1042             4 →  paid        44.11  EUR       {"… │
+╰────────────────────────────────╯│                                                             ││   ◻  1041             2 →  shipped    286.95  EUR       {"… │
+╭─ 3 Changes ────────────────────╮│                                                             ││   ◻  1040             6 →  shipped    464.68  EUR       {"… │
+│ Nothing queued                 ││                                                             ││   ◻  1039             9 →  refunded    53.16  USD       {"… │
+│                                ││                                                             ││   ◻  1038             4 →  shipped    222.23  EUR       {"… │
+│                                ││                                                             ││   ◻  1037            15 →  paid        69.24  USD       {"… │
+│                                ││                                                             ││   ◻  1036            10 →  cancelled  136.43  USD       {"… │
+│                                ││                                                             ││   ◻  1035            14 →  shipped    184.08  USD       {"… │
+│                                ││                                                             ││   ◻  1034            19 →  cancelled  140.67  EUR       {"… │
+│                                ││                                                             ││   ◻  1033             5 →  pending    313.62  EUR       {"… │
+│                                ││                                                             ││   ◻  1032            21 →  paid       443.36  EUR       {"… │
+╰────────────────────────────────╯│                                                             ││   ◻  1031             9 →  refunded   237.42  EUR       {"… │
+╭─ 4 Queries & reports ──────────╮│                                                             ││   ◻  1030             9 →  paid       211.89  EUR       {"… │
+│ repo  …/shop/.postuisql        ││                                                             ││   ◻  1029            15 →  paid       208.86  EUR       {"… │
+│ ◇ pending-orders               ││                                                             ││   ◻  1028            17 →  pending    447.47  EUR       {"… │
+│ ◇ revenue-by-month             ││                                                             ││   ◻  1027            14 →  shipped    458.17  USD       {"… │
+│ ▦ sales-dashboard              ││                                                             ││   ◻  1026            23 →  pending    138.44  EUR       {"… │
+│ user  ~/.postuisql             ││                                                             ││   ◻  1025            12 →  paid       236.47  USD       {"… │
+│ ◇ scratch                      ││                                                             ││   ◻  1024            24 →  paid       172.46  EUR       {"… │
+│                                ││                                                             ││   ◻  1023            13 →  cancelled   72.79  EUR       {"… │
+│                                ││                                                             ││   ◻  1022             3 →  paid       328.50  EUR       {"… │
+│                                ││                                                             ││   ◻  1021            23 →  shipped    419.97  EUR       {"… │
+│                                ││                                                             ││   ◻  1020             9 →  pending    395.91  EUR       {"… │
+╰────────────────────── snippet ─╯╰─────────────────────────────────────────────────────────────╯╰──────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;

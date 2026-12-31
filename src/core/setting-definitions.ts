@@ -4,6 +4,8 @@ import {
   defaultSettings,
   type GlyphSet,
   glyphSets,
+  type MainArrangement,
+  mainArrangements,
   type Settings,
   type ThemeName,
   themeNames,
@@ -47,6 +49,18 @@ function withUi(
     keys: settings.keys,
     editor: settings.editor,
     grid: settings.grid,
+    layout: settings.layout,
+  }
+}
+
+function withMainArrangement(settings: Settings, main: MainArrangement): Settings {
+  return {
+    ui: settings.ui,
+    theme: settings.theme,
+    keys: settings.keys,
+    editor: settings.editor,
+    grid: settings.grid,
+    layout: { main },
   }
 }
 
@@ -70,6 +84,7 @@ export function withThemeColor(
     keys: settings.keys,
     editor: settings.editor,
     grid: settings.grid,
+    layout: settings.layout,
   }
 }
 
@@ -149,6 +164,7 @@ export const settingDefinitions: readonly SettingDefinition[] = [
             keys: settings.keys,
             editor: { command: value, autoPairs: settings.editor.autoPairs },
             grid: settings.grid,
+            layout: settings.layout,
           }
         : undefined,
   },
@@ -169,6 +185,7 @@ export const settingDefinitions: readonly SettingDefinition[] = [
             keys: settings.keys,
             editor: { command: settings.editor.command, autoPairs: value },
             grid: settings.grid,
+            layout: settings.layout,
           }
         : undefined,
   },
@@ -188,7 +205,22 @@ export const settingDefinitions: readonly SettingDefinition[] = [
             keys: settings.keys,
             editor: settings.editor,
             grid: { windowSize: value },
+            layout: settings.layout,
           }
         : undefined,
+  },
+  {
+    section: "layout",
+    name: "main",
+    description:
+      "How the SQL panel and the results are placed when PostuiSQL opens, until you place them with keys or `:layout`, which is remembered.",
+    expected: mainArrangements.join(" or "),
+    defaultValue: defaultSettings.layout.main,
+    userOnly: false,
+    read: (settings) => settings.layout.main,
+    apply: (settings, value) => {
+      const main = mainArrangements.find((one) => one === value)
+      return main === undefined ? undefined : withMainArrangement(settings, main)
+    },
   },
 ]

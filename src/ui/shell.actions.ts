@@ -10,6 +10,7 @@ import {
 } from "./actions.ts"
 import type { Action, Hint } from "./keymap/keymap.ts"
 import type { App } from "./panel.ts"
+import { isSideBySide } from "./panel-sizes/arrangement.ts"
 import { panels } from "./panels/index.ts"
 import type { AppState } from "./state.ts"
 import { activeTab, availableTabs } from "./tabs/index.ts"
@@ -33,7 +34,8 @@ export function cycleTab(state: AppState, step: number): void {
   }
 }
 
-function moveAction(state: AppState, direction: Direction, name: string, where: string): Action {
+function moveAction(app: App, direction: Direction, name: string, where: string): Action {
+  const { state } = app
   return {
     id: `panel.${name}`,
     description: `go to the panel ${where}`,
@@ -41,7 +43,8 @@ function moveAction(state: AppState, direction: Direction, name: string, where: 
       { context: "global", keys: `ctrl+${direction}` },
       { context: "global", keys: `ctrl+w ${direction}` },
     ],
-    run: ({ count }) => movePanel(state, direction, count),
+    run: ({ count }) =>
+      movePanel(state, direction, count, isSideBySide(state, app.screen().columns)),
   }
 }
 
@@ -95,10 +98,10 @@ export function shellActions(app: App): readonly Action[] {
       ],
       run: ({ count }) => cyclePanel(state, -count),
     },
-    moveAction(state, "h", "left", "on the left"),
-    moveAction(state, "j", "down", "below"),
-    moveAction(state, "k", "up", "above"),
-    moveAction(state, "l", "right", "on the right"),
+    moveAction(app, "h", "left", "on the left"),
+    moveAction(app, "j", "down", "below"),
+    moveAction(app, "k", "up", "above"),
+    moveAction(app, "l", "right", "on the right"),
     ...jumps,
     {
       id: "panel.zoom",

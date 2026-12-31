@@ -79,3 +79,31 @@ test("the sizes that the user chose leave every panel its least size, at every s
     }
   }
 })
+
+test("SQL and Results side by side cover the main pane with their least widths, at every size", () => {
+  for (let columns = minimumSize.columns; columns <= 200; columns += 7) {
+    for (const sidebarHidden of [false, true]) {
+      for (const resultsFirst of [false, true]) {
+        for (const wanted of [null, 1, 60, 999]) {
+          const main = { arrangement: "side-by-side", resultsFirst, sqlColumns: wanted } as const
+          const sizes = { sidebarColumns: wanted, sqlRows: null }
+          const { panels } = place(columns, 30, { main, sidebarHidden, sizes })
+          const sql = panels.find(({ id }) => id === "sql")?.rect
+          const results = panels.find(({ id }) => id === "results")?.rect
+          assert.ok(sql && results)
+          const name = `${JSON.stringify(main)} at ${columns}`
+          assert.equal(columns, Math.max(sql.x + sql.columns, results.x + results.columns), name)
+          if (columns - (sidebarHidden ? 0 : 26) < 60) {
+            assert.equal(sql.x, results.x, name)
+            assert.equal(sql.rows + results.rows, 28, name)
+          } else {
+            const [left, right] = resultsFirst ? [results, sql] : [sql, results]
+            assert.deepEqual([left.y, right.y, left.rows, right.rows], [0, 0, 28, 28], name)
+            assert.equal(left.x + left.columns, right.x, name)
+            assert.ok(sql.columns >= 26 && results.columns >= 34, name)
+          }
+        }
+      }
+    }
+  }
+})

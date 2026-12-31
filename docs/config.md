@@ -26,6 +26,9 @@ auto_pairs = true
 
 [grid]
 window_size = 200
+
+[layout]
+main = "stacked"
 ```
 
 | Setting | Default | Values | What it does |
@@ -37,6 +40,7 @@ window_size = 200
 | `editor.command` | not set | a command | The external editor, with its arguments. Without it, `$VISUAL` then `$EDITOR` are followed. A repository cannot set it. |
 | `editor.auto_pairs` | `true` | true or false | Whether the SQL editor closes the brackets and the quotes typed at the end of a line or before a space. |
 | `grid.window_size` | `200` | a whole number from 1 to 10000 | How many rows are read at a time. A change applies to what is opened after it. |
+| `layout.main` | `"stacked"` | stacked or side-by-side | How the SQL panel and the results are placed when PostuiSQL opens, until you place them with keys or `:layout`, which is remembered. |
 
 ## Keys
 

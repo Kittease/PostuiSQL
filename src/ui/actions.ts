@@ -68,13 +68,34 @@ export function wrapIndex(index: number, length: number): number {
 /** A direction on the screen, as the vim key that means it. */
 export type Direction = "h" | "j" | "k" | "l"
 
+/** Moves the focus that many places further in a line of panels, and nowhere past its ends. */
+function moveAlong(state: AppState, line: readonly PanelId[], step: number): void {
+  const wanted = Math.max(0, Math.min(line.indexOf(state.focus) + step, line.length - 1))
+  focusPanel(state, line[wanted] ?? state.focus)
+}
+
 /**
  * Moves the focus to the panel on that side, and nowhere past the last one. Between the sidebar
  * and the main pane, it goes back to the panel that had the focus there last. There is nothing on
  * the left of the main pane while the sidebar is hidden.
+ *
+ * @param sideBySide whether SQL and Results are next to each other on the screen. They are then two
+ * steps to the right of the sidebar.
  */
-export function movePanel(state: AppState, direction: Direction, count = 1): void {
+export function movePanel(
+  state: AppState,
+  direction: Direction,
+  count = 1,
+  sideBySide = false,
+): void {
   const inSidebar = sidebarColumn.includes(state.focus)
+  const shown = shownIn(state, mainColumn)
+  const main = state.panelSizes.resultsFirst ? shown.toReversed() : shown
+  if (sideBySide && (direction === "h" || direction === "l")) {
+    const sidebar: readonly PanelId[] = state.panelSizes.sidebarHidden ? [] : [state.lastSidebar]
+    moveAlong(state, [...sidebar, ...main], direction === "l" ? count : -count)
+    return
+  }
   if (direction === "h" || direction === "l") {
     const isThere = inSidebar || !state.panelSizes.sidebarHidden
     if (isThere && inSidebar === (direction === "l")) {
@@ -82,9 +103,9 @@ export function movePanel(state: AppState, direction: Direction, count = 1): voi
     }
     return
   }
-  const column = inSidebar ? sidebarColumn : shownIn(state, mainColumn)
-  const wanted = column.indexOf(state.focus) + (direction === "j" ? count : -count)
-  focusPanel(state, column[Math.max(0, Math.min(wanted, column.length - 1))] ?? state.focus)
+  if (inSidebar || !sideBySide) {
+    moveAlong(state, inSidebar ? sidebarColumn : main, direction === "j" ? count : -count)
+  }
 }
 
 /** Makes the focused panel fill the work area, or puts every panel back. */

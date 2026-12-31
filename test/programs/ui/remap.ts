@@ -21,6 +21,7 @@ export async function run(): Promise<void> {
       keys,
       editor: defaultSettings.editor,
       grid: defaultSettings.grid,
+      layout: defaultSettings.layout,
     },
     problems: [],
   }

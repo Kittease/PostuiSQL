@@ -96,9 +96,9 @@ for (const [columns, rows] of [
 test("the command of the settings is given to the editor", async () => {
   const services = createFakeServices()
   const { config, externalEditor } = services
-  const { ui: look, theme, keys, grid } = defaultSettings
+  const { ui: look, theme, keys, grid, layout } = defaultSettings
   const editor = { command: "code --wait", autoPairs: true }
-  config.loadedSettings = { value: { ui: look, theme, keys, editor, grid }, problems: [] }
+  config.loadedSettings = { value: { ui: look, theme, keys, editor, grid, layout }, problems: [] }
   const ui = await openEditor(80, 24, services)
   ui.press("ctrl+e")
   await ui.settle()

@@ -88,6 +88,9 @@ function set(state: AppState, argument: string): void {
     return
   }
   changeSettings(state, changed)
+  if (key === "layout.main") {
+    state.panelSizes.settingWins = true
+  }
   notify(state, `${key} is ${shown(definition.read(changed))} until you quit.`, "success")
 }
 

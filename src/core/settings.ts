@@ -53,6 +53,12 @@ export type GlyphSet = "unicode" | "ascii"
 /** Every set of glyphs, the default one first. */
 export const glyphSets: readonly GlyphSet[] = ["unicode", "ascii"]
 
+/** How the SQL panel and the Results panel share the main pane. */
+export type MainArrangement = "stacked" | "side-by-side"
+
+/** Every arrangement, the default one first. */
+export const mainArrangements: readonly MainArrangement[] = ["stacked", "side-by-side"]
+
 /** The colour given to one theme token. */
 export interface ThemeOverride {
   readonly token: string
@@ -88,6 +94,10 @@ export interface Settings {
     /** How many rows are read at a time. */
     readonly windowSize: number
   }
+  readonly layout: {
+    /** How SQL and Results are placed until the user places them with keys or `:layout`. */
+    readonly main: MainArrangement
+  }
 }
 
 /** The settings used when no file changes them. */
@@ -97,4 +107,5 @@ export const defaultSettings: Settings = {
   keys: [],
   editor: { command: null, autoPairs: true },
   grid: { windowSize: 200 },
+  layout: { main: "stacked" },
 }

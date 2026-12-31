@@ -1,8 +1,10 @@
-// The keys that resize the panels and hide the sidebar: those of vim for its windows, which every terminal sends.
+// The keys that resize the panels, place them and hide the sidebar: those of vim for its windows, which every terminal sends.
+import type { MainArrangement } from "../../core/index.ts"
 import type { Action } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
 import {
   growPanel,
+  placePanel,
   resetPanelSizes,
   toggleSidebar,
   toggleSidebarAction,
@@ -12,7 +14,23 @@ import {
 /** After the zoom, which is with the keys of the shell. */
 export const order = 11
 
-/** The actions that resize the panels and hide the sidebar. */
+function placeAction(
+  app: App,
+  name: string,
+  key: string,
+  where: string,
+  arrangement: MainArrangement,
+  first: boolean,
+): Action {
+  return {
+    id: `panel.place-${name}`,
+    description: `put SQL or Results ${where} the other`,
+    bindings: [{ context: "global", keys: `ctrl+w ${key}` }],
+    run: () => placePanel(app, arrangement, first),
+  }
+}
+
+/** The actions that resize the panels, place them and hide the sidebar. */
 export function panelSizesActions(app: App): readonly Action[] {
   const { state } = app
   return [
@@ -46,6 +64,10 @@ export function panelSizesActions(app: App): readonly Action[] {
       bindings: [{ context: "global", keys: "ctrl+w =" }],
       run: () => resetPanelSizes(app),
     },
+    placeAction(app, "left", "H", "on the left of", "side-by-side", true),
+    placeAction(app, "right", "L", "on the right of", "side-by-side", false),
+    placeAction(app, "above", "K", "above", "stacked", true),
+    placeAction(app, "below", "J", "below", "stacked", false),
     {
       id: toggleSidebarAction,
       description: "hide the sidebar, or show it again",
