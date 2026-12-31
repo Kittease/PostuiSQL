@@ -22,8 +22,8 @@ export function packageName(target: Target): string {
   return `@postuisql/${target.platform}-${target.arch}`
 }
 
-function run(command: string, args: string[], cwd: string): void {
-  const { status, stdout, stderr, error } = spawnSync(command, args, { cwd, encoding: "utf8" })
+function run(command: string, args: string[], cwd: string, env = process.env): void {
+  const { status, stdout, stderr, error } = spawnSync(command, args, { cwd, env, encoding: "utf8" })
   if (error) {
     throw new Error(`Could not start ${command}: ${error.message}.`)
   }
@@ -32,14 +32,36 @@ function run(command: string, args: string[], cwd: string): void {
   }
 }
 
-/** Runs npm in a directory. */
-export function npm(args: string[], cwd: string): void {
+/** The program and the arguments that start npm. */
+export function npmCall(args: string[]): { command: string; args: string[] } {
   // Node cannot start the npm.cmd of Windows. npm tells the scripts it runs where its own code is.
   const cli = process.env.npm_execpath
-  if (cli === undefined) {
-    run("npm", args, cwd)
-  } else {
-    run(process.execPath, [cli, ...args], cwd)
+  return cli === undefined
+    ? { command: "npm", args }
+    : { command: process.execPath, args: [cli, ...args] }
+}
+
+/**
+ * Runs npm in a directory, with an empty cache and without the configuration of the user. Even
+ * offline, npm would otherwise install the published packages that the cache of the machine holds.
+ */
+function npm(args: string[], cwd: string): void {
+  const own = mkdtempSync(join(tmpdir(), "postuisql-npm-own-"))
+  try {
+    const call = npmCall([
+      ...args,
+      ...["--cache", join(own, "cache")],
+      // npm accepts that these two files do not exist.
+      ...["--userconfig", join(own, "user-npmrc")],
+      ...["--globalconfig", join(own, "global-npmrc")],
+    ])
+    // An npm script receives the configuration of the user in these variables.
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([name]) => !/^npm_config_/i.test(name)),
+    )
+    run(call.command, call.args, cwd, env)
+  } finally {
+    rmSync(own, { recursive: true, force: true })
   }
 }
 
@@ -154,8 +176,8 @@ export function createMainPackage(version: string, directory: string): string {
 }
 
 /**
- * Installs .tgz files in an empty directory, without the network, and returns the path of the
- * installed command. The packages of the other targets are missing, as npm allows for optional ones.
+ * Installs .tgz files in an empty directory, without the network or the npm cache of the machine, and
+ * returns the path of the installed command. The packages of the other targets are missing, as npm allows for optional ones.
  */
 export function installPackages(files: readonly string[], directory: string): string {
   writeJson(join(directory, "package.json"), { private: true })

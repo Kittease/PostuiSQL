@@ -404,6 +404,7 @@ if [ "$1 $2" = "view ${published}" ]; then echo "${version}"; fi
           PRERELEASE: "true",
           npm_config_registry: `http://127.0.0.1:${port}`,
           npm_config_userconfig: userconfig,
+          npm_config_globalconfig: join(config, "global-npmrc"),
           npm_config_cache: join(config, "cache"),
           npm_config_update_notifier: "false",
           npm_config_fetch_retry_mintimeout: "10",

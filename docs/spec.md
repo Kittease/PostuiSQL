@@ -701,7 +701,7 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 
 ### npm packages
 
-`npm run package [target]` also writes two packages in `dist/npm`, installs them in an empty directory and runs them. To try them, run `npm install <path>/dist/npm/*.tgz` in another directory.
+`npm run package [target]` also writes two packages in `dist/npm`, installs them in an empty directory and runs them. That install has an npm cache and configuration of its own, so that it cannot take a published package from those of the machine. To try them, run `npm install <path>/dist/npm/*.tgz` in another directory.
 
 - `@postuisql/<platform>-<arch>`, with the names Node gives (`@postuisql/darwin-arm64`, `@postuisql/win32-x64`), holds the executable of one target. npm installs it on that system only.
 - `@postuisql/cli` has the packages of all the targets as optional dependencies, at its own version. Its command, `postuisql`, written in `npm/postuisql.ts`, runs the executable, or the program on Node 24 when no executable is installed, as on Alpine.

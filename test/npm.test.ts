@@ -1,10 +1,14 @@
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { execFile, spawnSync } from "node:child_process"
+import { once } from "node:events"
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { createServer } from "node:http"
+import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { promisify } from "node:util"
 import manifest from "../package.json" with { type: "json" }
 import { extractArchive, isHost, type Target, targets } from "../scripts/archive.ts"
 import {
@@ -13,6 +17,7 @@ import {
   createTargetPackage,
   installPackages,
   mainPackageName,
+  npmCall,
   packageName,
 } from "../scripts/npm-packages.ts"
 
@@ -161,6 +166,73 @@ describe("with the package of the system, the installed command", { skip }, () =
 
   test("ends with the signal that stops the executable", () => {
     assert.equal(run([installHost("kill -TERM $$")]).signal, "SIGTERM")
+  })
+})
+
+describe("installing the packages", { skip: host === undefined }, () => {
+  /** Runs npm as the user does, with their configuration. */
+  async function npmOfUser(args: string[], cwd: string): Promise<void> {
+    const call = npmCall(args)
+    await promisify(execFile)(call.command, call.args, { cwd, timeout: 180_000 })
+  }
+
+  /** Puts a package in the npm cache of the user, from a registry that then stops. */
+  async function cacheForUser(name: string, file: string): Promise<void> {
+    const server = createServer((request, response) => {
+      if (request.url?.endsWith(".tgz")) {
+        response.end(readFileSync(file))
+        return
+      }
+      const { version } = manifest
+      const dist = { tarball: `${process.env.npm_config_registry}/package.tgz` }
+      response.setHeader("content-type", "application/json")
+      response.end(
+        JSON.stringify({
+          name,
+          "dist-tags": { latest: version },
+          versions: { [version]: { name, version, dist } },
+        }),
+      )
+    })
+    await once(server.listen(0, "127.0.0.1"), "listening")
+    try {
+      const { port } = server.address() as AddressInfo
+      process.env.npm_config_registry = `http://127.0.0.1:${port}`
+      await npmOfUser(["cache", "add", `${name}@${manifest.version}`], directory)
+    } finally {
+      server.close()
+      server.closeAllConnections()
+    }
+  }
+
+  test("finds nothing in the npm cache of the user", async () => {
+    assert.ok(host)
+    const name = packageName(host)
+    const user = mkdtempSync(join(directory, "user-"))
+    const earlier = { ...process.env }
+    try {
+      process.env.npm_config_cache = join(user, "cache")
+      process.env.npm_config_userconfig = join(user, "npmrc")
+      await cacheForUser(name, packTarget(host, "published"))
+
+      // The cache does hold it: the npm of the user installs it without the network.
+      writeFileSync(join(user, "package.json"), "{}\n")
+      await npmOfUser(["install", "--offline", "--no-audit", "--no-fund", main], user)
+      assert.ok(existsSync(join(user, "node_modules", name)))
+
+      const installed = mkdtempSync(join(directory, "installed-"))
+      installPackages([main], installed)
+      assert.ok(existsSync(join(installed, "node_modules", mainPackageName)))
+      assert.equal(existsSync(join(installed, "node_modules", name)), false)
+    } finally {
+      for (const key of ["npm_config_cache", "npm_config_userconfig", "npm_config_registry"]) {
+        if (earlier[key] === undefined) {
+          delete process.env[key]
+        } else {
+          process.env[key] = earlier[key]
+        }
+      }
+    }
   })
 })
 
