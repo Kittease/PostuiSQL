@@ -844,9 +844,11 @@ Ctrl+w 5 J
 
 When a panel is zoomed with <kbd>+</kbd>:
 
-<!-- messages 120x30: g5, +; Ctrl+w +; Ctrl+w c; Ctrl+w H; Ctrl+w s; Ctrl+w Space -->
+<!-- messages 120x30: g5, +; Ctrl+w +; Ctrl+w =; Ctrl+w c; Ctrl+w H; Ctrl+w s; Ctrl+w Space -->
 ```text
 Ctrl+w +
+  A zoomed panel has all the room. Leave the zoom to resize it.
+Ctrl+w =
   A zoomed panel has all the room. Leave the zoom to resize it.
 Ctrl+w c
   A zoomed panel has all the room. Leave the zoom to hide it.

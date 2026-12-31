@@ -170,7 +170,7 @@ What was not given a size follows the screen and the content:
 - Only that border moves: the other parts of the row or column are given the sizes they have on the screen. In `1/2/3/4 | 5 | 6`, making the lists wider takes the room of 5 and leaves 6 as it is.
 - It stops where one of its two sides has its least size. When it cannot move at all, no size changes: one that the screen has no room for is kept for a larger one.
 - A panel without a neighbour above or below, or in a folded column, gets wider with `+`: larger can only mean that there. So `+` in a list changes its height on a tall terminal and its width on a short one, and a report gets wider.
-- When there is no border to move, a message says why. While a panel is zoomed, these keys do nothing and say so.
+- When there is no border to move, a message says why. While a panel is zoomed, these keys and `Ctrl+w =` do nothing and say so.
 - `Ctrl+w =` makes every size automatic, those of `config.toml` included, and moves nothing. `:layout reset` puts back those of `config.toml`.
 - `resizeLayout` (`src/ui/resize-layout.ts`) moves the border of any layout.
 

@@ -362,8 +362,10 @@ export function growPanel(app: App, by: number): void {
 }
 
 /** Gives every panel the size it has when nobody resizes it. Each one stays where it is, or hidden. */
-export function resetPanelSizes({ state }: App): void {
-  changeLayout(state, withoutSizes(chosenLayout(state)))
+export function resetPanelSizes(app: App): void {
+  if (canResize(app)) {
+    changeLayout(app.state, withoutSizes(chosenLayout(app.state)))
+  }
 }
 
 /** Says that some panels left the screen, and how to go to them. */

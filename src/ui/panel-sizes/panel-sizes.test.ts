@@ -113,6 +113,24 @@ for (const { columns, rows, sidebar, widest, tallest } of [
       assert.equal(ui.screen(), resized)
     })
 
+    test("Ctrl+w = keeps every size while a panel is zoomed, and says why until the zoom ends", async () => {
+      const services = createFakeServices()
+      const line = "(1/2/3/4):40 | 5:12/6"
+      services.files.contents.set(panelSizesPath(services), JSON.stringify({ layout: line }))
+      const ui = await open(columns, rows, services)
+      const before = ui.screen()
+      assert.equal(shown(ui), "40x12")
+      ui.press("+", "ctrl+w", "=")
+      assert.deepEqual(messages(ui), [
+        "A zoomed panel has all the room. Leave the zoom to resize it.",
+      ])
+      assert.match(ui.screen(), /A zoomed panel has all the room\. Leave the zoom to resize it\./)
+      ui.press("+")
+      assert.deepEqual(messages(ui), [])
+      assert.equal(ui.screen(), before)
+      assert.equal(after(ui, "ctrl+w ="), `${sidebar}x8`)
+    })
+
     test("the sizes are there again the next time", async () => {
       const ui = await open(columns, rows)
       focus(ui, "sql")
