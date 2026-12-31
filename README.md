@@ -167,7 +167,7 @@ https://github.com/user-attachments/assets/2adaefd5-cd90-4c40-a67a-f314e75c6102
 
 Put each panel where you want it. A layout is one line, with the numbers that the panels have in their border: `:layout 5 | 6` puts the query on the left and its results on the right, and `:layout reset` goes back. Keys change it too. <kbd>Ctrl+w H</kbd>, <kbd>Ctrl+w J</kbd>, <kbd>Ctrl+w K</kbd> and <kbd>Ctrl+w L</kbd> move the panel you are in to a side of the screen, <kbd>Ctrl+w &gt;</kbd> makes it wider, <kbd>Ctrl+w c</kbd> hides it, and <kbd>g1</kbd> to <kbd>g6</kbd> show it again. PostuiSQL remembers your layout, and `config.toml` can give names to several, for you or for your team. <kbd>+</kbd> alone shows one panel in full screen. [Layout](docs/layout.md) explains all of it, with drawings.
 
-https://github.com/user-attachments/assets/56aa55ea-ffcb-4698-8050-7b277857ff40
+https://github.com/user-attachments/assets/e6641477-8628-4db4-8ea2-a6f43cdf1520
 
 ### Protect a database with a read-only profile
 
