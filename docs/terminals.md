@@ -58,7 +58,7 @@ The lines, the marks and the text were at their place, also after the window cha
 | --- | --- | --- |
 | every colour | `COLORTERM` is `truecolor` or `24bit`, `TERM` is that of kitty, Ghostty, Rex or Alacritty, or the system is Windows and `TERM` is not set | the theme as it is |
 | 256 colours | `TERM` contains `256color` | the nearest colours of the theme |
-| 16 colours | anything else | the `terminal` theme, unless `--theme`, or `:theme <name>` later, asks for another |
+| 16 colours | anything else | the `terminal` theme, unless `--theme`, or `:theme` later, asks for another |
 | none | `NO_COLOR` is not empty, or `--no-color` is given | the cursor, matches and badges in reverse, what is selected underlined |
 
 To use only the 16 colours of any terminal, write this in `config.toml`, or type `:set ui.theme terminal`:

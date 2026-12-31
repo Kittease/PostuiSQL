@@ -105,9 +105,10 @@ for (const [columns, rows] of [
       const actions = ui.app.keymap.actions()
       assert.ok(actions.length > 20)
       for (const { id, description } of actions) {
-        const found = seen.filter((line) =>
-          line.replace(/ \([a-z ]+ mode\)$/, "").endsWith(`  ${description}`),
-        )
+        const found = seen
+          .map((line) => line.replace(/ \([a-z ]+ mode\)$/, ""))
+          // An action without a key only has its description.
+          .filter((line) => line === description || line.endsWith(`  ${description}`))
         assert.equal(found.length, 1, id)
       }
       assert.equal(seen.filter((line) => line === "Everywhere").length, 1)

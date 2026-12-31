@@ -50,7 +50,7 @@ PostuiSQL takes the mouse while it is open: a click goes to a panel, a row, a ce
 
 ## The colours look wrong
 
-Start with `postuisql --theme terminal`, which uses the 16 colours of your terminal. If you prefer it, write `theme = "terminal"` in the `[ui]` section of `config.toml`. There is also a `light` theme.
+Start with `postuisql --theme terminal`, which uses the 16 colours of your terminal. If you prefer it, write `theme = "terminal"` in the `[ui]` section of `config.toml`. To see the other themes, type `:theme`: the interface changes as you move in the list.
 
 ## A key does nothing, or lines are drawn as boxes
 

@@ -104,15 +104,15 @@ test("what a command needs is shown after its name, until it is typed", () => {
   ui.press(":")
   for (const [typed, line] of [
     ["them", ":them"],
-    ["e", ":theme <name>"],
-    [" ", ":theme <name>"],
+    ["e", ":theme [name]"],
+    [" ", ":theme [name]"],
     ["d", ":theme d"],
   ] as const) {
     ui.terminal.type(typed)
     assert.equal(bottom(ui), line)
   }
   ui.press("backspace")
-  const at = ui.terminal.find("<name>")
+  const at = ui.terminal.find("[name]")
   assert.ok(at)
   assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.muted)
   assert.equal(cursor(ui), at.x - 1)
@@ -239,7 +239,7 @@ describe("Tab", () => {
   test("starts with the last name with Shift+Tab, and with every name on an empty line", () => {
     const ui = openWithNames()
     ui.press("shift+tab")
-    assert.equal(bottom(ui), ":theme <name>")
+    assert.equal(bottom(ui), ":theme [name]")
     ui.press("tab")
     assert.equal(bottom(ui), ":explain [x]")
   })

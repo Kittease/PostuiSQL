@@ -2,7 +2,7 @@
 import { openUiTest } from "../../helpers/ui.ts"
 
 /** What it must print, whatever else it does. */
-export const expected: readonly string[] = [":theme <name>", ":nope is not a command."]
+export const expected: readonly string[] = [":theme [name]", ":nope is not a command."]
 
 export async function run(): Promise<void> {
   const ui = openUiTest()

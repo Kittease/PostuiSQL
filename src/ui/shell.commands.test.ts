@@ -67,11 +67,10 @@ describe(":theme", () => {
     assert.deepEqual(ui.app.state.notifications, [])
   })
 
-  test("names the themes when there is none of that name, and keeps the one in use", () => {
+  test("says so when there is no theme of that name, and keeps the one in use", () => {
     const ui = openUiTest()
     run(ui, "theme blue")
-    const message =
-      'There is no theme "blue". Choose one of: onedark_deep, onedark_light, dark, light, terminal.'
+    const message = 'There is no theme "blue". Type :theme to choose one.'
     assert.equal(ui.app.state.notifications.at(0)?.message, message)
     assert.equal(ui.app.state.theme.background, themes.onedark_deep.background)
   })

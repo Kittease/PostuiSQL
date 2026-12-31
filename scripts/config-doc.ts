@@ -135,7 +135,7 @@ ${colorsTable()}
 
 In PostuiSQL, these commands last until you quit and change no file:
 
-- \`:theme light\` shows another built-in theme, with the colours of your \`[theme]\` section.
+- \`:theme\` lists the built-in themes and shows each one as you move, with the colours of your \`[theme]\` section. \`:theme light\` goes to one by its name.
 - \`:set ui.null_text ∅\` changes a setting of the first table, and \`:set theme.muted #808080\` a colour. No quotes are needed, except for empty text: \`:set ui.null_text ""\`.
 - \`:set ui.null_text\` shows the value in force.
 `

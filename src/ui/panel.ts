@@ -80,6 +80,11 @@ export interface Feature {
    * Returns whether it did. What takes all the keys needs none: the panels get no click then.
    */
   click?: (app: App) => boolean
+  /**
+   * What the mouse does while the feature takes all the keys. Without it, a click then does nothing
+   * and the wheel acts as arrow keys.
+   */
+  mouse?: FeatureMouse
   /** What takes the keys in place of the focused panel, or null when the feature does not. */
   focus?: (state: AppState) => Focus | null
   /** The mode its keys are read in, while it takes them. Without it, that of the app. */
@@ -94,6 +99,17 @@ export interface Feature {
    * key before the keymap, while the feature has the keys.
    */
   input?: PanelInput
+}
+
+/** What the mouse does on what a feature draws over the panels. */
+export interface FeatureMouse {
+  /**
+   * Takes a click on a cell of the screen. Returns the key that a double click stands for, or null
+   * when a second click is only another click.
+   */
+  readonly click: (app: App, x: number, y: number) => KeyName | null
+  /** Takes a turn of the wheel, as a number of rows, up when it is negative. */
+  readonly scroll: (app: App, distance: number) => void
 }
 
 /** What a panel or a tab receives to draw its content. The shell has drawn what is around. */

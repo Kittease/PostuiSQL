@@ -2,10 +2,10 @@
 import type { Key, KeyName, Mouse } from "tui"
 import { focusPanel } from "./actions.ts"
 import { goToLine, scrollList } from "./components/list.ts"
-import { focusOf } from "./focus.ts"
+import { featureInFront, focusOf } from "./focus.ts"
 import { contentOf, type Layout, panelAt, tabAt } from "./layout.ts"
 import { endSearch } from "./list.actions.ts"
-import type { App, Feature } from "./panel.ts"
+import type { App, Feature, FeatureMouse } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 import type { PanelId } from "./state.ts"
 
@@ -68,6 +68,11 @@ export function createPointer({ app, features, layout, takeKey }: PointerHost): 
     return focusOf(state, panels, features).modal === true
   }
 
+  /** The mouse of what covers the panels, or null when it has none. */
+  function mouseInFront(): FeatureMouse | null {
+    return isCovered() ? (featureInFront(state, features)?.mouse ?? null) : null
+  }
+
   /** Turns the wheel into the arrows that a terminal sends by itself without the mouse. */
   function pressArrows(distance: number): boolean {
     let used = false
@@ -85,7 +90,8 @@ export function createPointer({ app, features, layout, takeKey }: PointerHost): 
       // as the history, is in front of the panels instead.
       endSearch(state)
     }
-    if (isCovered()) {
+    const over = mouseInFront()
+    if (over === null && isCovered()) {
       return false
     }
     const time = services.clock.now()
@@ -98,6 +104,11 @@ export function createPointer({ app, features, layout, takeKey }: PointerHost): 
     if (isDouble) {
       // Not where the pointer is now: the first click may have scrolled the cell away.
       return takeKey(pressOf(before.key))
+    }
+    if (over !== null) {
+      const key = over.click(app, x, y)
+      first = key === null ? null : { x, y, time, panel: state.focus, key }
+      return true
     }
     if (features.some((feature) => feature.click?.(app) === true)) {
       return true
@@ -139,6 +150,11 @@ export function createPointer({ app, features, layout, takeKey }: PointerHost): 
   }
 
   function scroll(x: number, y: number, distance: number): boolean {
+    const over = mouseInFront()
+    if (over !== null) {
+      over.scroll(app, distance)
+      return true
+    }
     if (isCovered()) {
       return pressArrows(distance)
     }

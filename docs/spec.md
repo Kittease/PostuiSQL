@@ -101,7 +101,8 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Profiles | `Enter` connect · `x` disconnect · `n` new · `e` edit · `y` duplicate · `dd` delete · in the form, `Ctrl+t` test the connection. While the list has a search, `n` goes to the next match: `/` then `Esc` forgets the search |
 | Schema | `Enter` open the table · `R` read the schemas and tables again · `.` show or hide the system schemas · the other keys of lists |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
-| Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:report [name]` (without a name, choose one) `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:ls` `:bd` `:new` `:theme <name>` `:set <key> <value>` `:copy <format>` (`csv`, `json`, `sql` or `tsv`) `:help` |
+| Theme picker | `j k` with counts, `gg` `G`, `Ctrl+d/u`: show the app in another theme · `Enter` keep it · `Esc`, `q` or `Ctrl+c` go back to the theme before |
+| Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:report [name]` (without a name, choose one) `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:ls` `:bd` `:new` `:theme [name]` (without a name, choose one) `:set <key> <value>` `:copy <format>` (`csv`, `json`, `sql` or `tsv`) `:help` |
 
 Each table, snippet or scratch query that is opened is a buffer, with its own text, cursor, rows and results tab. Going back to one shows it as it was left.
 
@@ -633,6 +634,10 @@ Rules that keep parallel work from colliding:
 - There are five built-in themes: `onedark_deep`, the default, and `onedark_light`, with the colours of [onedark.nvim](https://github.com/navarasu/onedark.nvim), then `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
   - The themes made from the palette of another project only use its colours, for the roles they have there. Being faithful to it comes before contrast: `theme.test.ts` has the least contrasts that each palette allows, below those of `dark` and `light`.
   - Under the cursor, a status colour that cannot be read becomes `on_cursor` (`cursorTheme`).
+- `:theme` without a name, or the action `theme.choose`, which has no default key, opens the theme picker (`src/ui/theme-picker/`, `state.themePicker`).
+  - It lists the built-in themes, each with a few of its colours on its own background, and marks the one there was. It is at the bottom right and has a third of the rows at most, so that the app can be seen: the list scrolls.
+  - The whole app is drawn in the theme under the cursor. `Enter` keeps it until the app closes, and says what to write in `config.toml`. No file is written.
+  - The samples have the colours of `[theme]`, as the app would. When there are some, a line says that they stay.
 - `src/ui/color-depth.ts` finds the colours of the terminal. With 16 or none, the app starts in `terminal`, unless `--theme` names another theme.
 - What a terminal cannot draw is replaced in the cells of the finished frame, by `src/ui/plain-cells.ts`: no panel has to know. With `ui.glyphs = "ascii"`, each glyph becomes an ASCII character, and a test fails for a new glyph without one. Without colours, the backgrounds that mean something become reverse or underlined text.
 - `StandardInput` gives Backspace for the byte of `Ctrl+H` (`08`) where a text is typed: some terminals send it for both keys, and so does the console of Windows to a program that does not ask it for sequences.
@@ -647,7 +652,7 @@ Rules that keep parallel work from colliding:
   - A double click on a cell does what `Enter` does there, so it follows the keys of the user.
   - In the editor, a click drops the pending keys and the selection, as in vim, and stays in insert mode. While suggestions are shown, it only closes them.
   - The wheel moves what is in view by three rows in the panel under the pointer, which does not get the focus. The cursor only moves to stay in view. In a report, it goes to the next line of blocks, and it scrolls the DDL of the Structure tab.
-  - Behind a dialog, the command line, or what takes the keys over the panels (the help, the value of a cell, the editor of a cell, the history, the review), a click does nothing. There, the wheel acts as three arrow keys, which a terminal sends by itself when the mouse is not taken. A click ends a search being typed in a panel, on its match.
+  - Behind a dialog, the command line, or what takes the keys over the panels (the help, the value of a cell, the editor of a cell, the history, the review), a click does nothing. There, the wheel acts as three arrow keys, which a terminal sends by itself when the mouse is not taken. A feature that has a use for the mouse gives a `mouse` (`FeatureMouse`), as the theme picker does: a click and the wheel go to a theme, and a double click keeps it. A click ends a search being typed in a panel, on its match.
   - A panel or a tab says what the mouse does on its content in `mouse` (`PanelMouse`). A list that fills its place needs nothing.
 - Before an editing action runs, it asks the single capability check (read-only profile, editability reason).
 - The theme is in the state. `setTheme` changes it, and the next frame draws everything in the new colours, the components of `tui` included.

@@ -72,7 +72,7 @@ function namesOf({ name, aliases = [] }: Command): string[] {
   return [name, ...aliases]
 }
 
-/** How a command is typed, for the user to read: `:q or :quit`, `:theme <name>`. */
+/** How a command is typed, for the user to read: `:q or :quit`, `:export <fmt> [path]`. */
 export function usageOf(command: Command): string {
   const names = namesOf(command)
     .map((name) => `:${name}`)
