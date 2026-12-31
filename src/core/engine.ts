@@ -6,10 +6,11 @@ import type {
   ChangeStatement,
   ComparisonQuery,
 } from "./change.ts"
-import type { Connection, ServerInfo } from "./connection.ts"
+import type { Connection, ConnectionTarget, ServerInfo } from "./connection.ts"
 import type { Dialect } from "./dialect.ts"
 import { RefusedError } from "./errors.ts"
 import type { ReadPlan, ReadPlanOptions } from "./plan.ts"
+import type { CatalogService, ConnectionService, DataService } from "./services.ts"
 import type { TypeDefinition } from "./type-definition.ts"
 import type { TypeRegistry } from "./type-registry.ts"
 import { visible } from "./visible.ts"
@@ -85,6 +86,21 @@ export interface Engine {
   ) => Promise<ReadPlan>
 }
 
+/**
+ * How to reach the servers of an engine. Only `src/services.ts` creates one: the interface and the
+ * CLI call the services, which find the driver of each connection.
+ */
+export interface EngineDriver {
+  /** That of its `Engine`. */
+  readonly id: string
+  readonly connections: ConnectionService
+  readonly catalog: CatalogService
+  readonly data: DataService
+}
+
+/** Creates a driver. It opens no connection and reads nothing yet. */
+export type DriverFactory = () => EngineDriver
+
 /** The engine of a target that names none. */
 export const defaultEngineId = "postgresql"
 
@@ -95,10 +111,32 @@ export const defaultEngineId = "postgresql"
 export function findEngine(engines: readonly Engine[], id: string): Engine {
   const engine = engines.find((one) => one.id === id)
   if (engine === undefined) {
-    const known = engines.map((one) => one.id).sort()
-    throw new RefusedError(
-      `PostuiSQL does not know the engine "${visible(id)}". Use one of these: ${known.join(", ")}.`,
+    throw unknownEngine(
+      id,
+      engines.map((one) => one.id),
     )
   }
   return engine
+}
+
+/** Finds the driver of a target by the id of its engine, as `findEngine` does. */
+export function findDriver(
+  drivers: readonly EngineDriver[],
+  { engine }: ConnectionTarget,
+): EngineDriver {
+  const id = engine ?? defaultEngineId
+  const driver = drivers.find((one) => one.id === id)
+  if (driver === undefined) {
+    throw unknownEngine(
+      id,
+      drivers.map((one) => one.id),
+    )
+  }
+  return driver
+}
+
+function unknownEngine(id: string, known: string[]): RefusedError {
+  return new RefusedError(
+    `PostuiSQL does not know the engine "${visible(id)}". Use one of these: ${known.sort().join(", ")}.`,
+  )
 }

@@ -73,16 +73,25 @@ test("a state is under the name of its file, and commands are put in one list", 
   assert.deepEqual(listed(module("ui-commands.ts")), ["queryCommands"])
 })
 
-test("an engine is found in its folder, and its driver and its other files are not in the list", () => {
-  const module = generate({
+test("an engine and its driver are found in its folder, each in its own list", () => {
+  const modules = generate({
     "src/engines/zeta/zeta.engine.ts": "export const zetaEngine = {}\n",
     "src/engines/alpha/alpha.engine.ts": "export const alphaEngine = {}\n",
-    "src/engines/alpha/alpha.driver.ts": "",
+    "src/engines/alpha/alpha.driver.ts": "export function createAlphaDriver() {}\n",
     "src/engines/alpha/rows.ts": "",
     "src/ui/beta.engine.ts": "",
-  })("engines.ts")
+    "src/ui/beta.driver.ts": "",
+  })
+  const module = modules("engines.ts")
   assert.deepEqual(listed(module), ["alphaEngine", "zetaEngine"])
   assert.match(module, /from "\.\.\/engines\/zeta\/zeta\.engine\.ts"/)
+  // An engine without a driver is not usable yet, and stops nothing.
+  assert.deepEqual(listed(modules("drivers.ts")), ["createAlphaDriver"])
+})
+
+test("a driver that does not export what creates it is refused", () => {
+  const files = { "src/engines/alpha/alpha.driver.ts": "export const alphaDriver = {}\n" }
+  assert.throws(() => generate(files), /alpha\.driver\.ts must export createAlphaDriver/)
 })
 
 test("tests and other files register nothing", () => {

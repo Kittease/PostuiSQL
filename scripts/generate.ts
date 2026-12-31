@@ -34,7 +34,8 @@ const commands: Kind = { suffix: "commands", folder: "src/cli/commands/" }
 /** The commands typed after `:` in the interface. */
 const uiCommands: Kind = { suffix: "commands", folder: "src/ui/" }
 const engine: Kind = { suffix: "engine", folder: "src/engines/" }
-const kinds: readonly Kind[] = [panel, tab, actions, feature, state, commands, engine]
+const driver: Kind = { suffix: "driver", folder: "src/engines/" }
+const kinds: readonly Kind[] = [panel, tab, actions, feature, state, commands, engine, driver]
 
 /** A file that registers something. */
 interface Entry {
@@ -78,7 +79,9 @@ function entriesOf({ suffix, folder }: Kind, files: ReadonlyMap<string, string>)
     const wanted =
       suffix === state.suffix
         ? [`create${capitalized(name)}State`, `${capitalized(name)}State`]
-        : [name + capitalized(suffix)]
+        : suffix === driver.suffix
+          ? [`create${capitalized(name)}Driver`]
+          : [name + capitalized(suffix)]
     for (const one of wanted) {
       if (
         !new RegExp(`^export (const|function|interface|type|class) ${one}\\b`, "m").test(source)
@@ -137,7 +140,8 @@ function listModule(
   constant: string,
   comment: string,
 ): string {
-  const exported = ({ name }: Entry) => name + capitalized(kind.suffix)
+  const exported = ({ name }: Entry) =>
+    kind === driver ? `create${capitalized(name)}Driver` : name + capitalized(kind.suffix)
   const spread = kind === commands ? "..." : ""
   const [typeName = ""] = type.names
   return moduleOf(
@@ -282,6 +286,16 @@ export function generatedModules(files: ReadonlyMap<string, string>): Map<string
         { path: "src/core/engine.ts", names: ["Engine"] },
         "engines",
         "Every engine. Their order means nothing: look for one by its id.",
+      ),
+    ],
+    [
+      "drivers.ts",
+      listModule(
+        driver,
+        entriesOf(driver, files),
+        { path: "src/core/engine.ts", names: ["DriverFactory"] },
+        "driverFactories",
+        "What creates the driver of each engine. Only src/services.ts uses it.",
       ),
     ],
   ])

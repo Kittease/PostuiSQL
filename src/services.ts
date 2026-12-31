@@ -7,10 +7,9 @@ import { configLocations, systemEnvironment } from "./config/paths.ts"
 import { createSecretStore } from "./config/secrets.ts"
 import { createConfigService } from "./config/service.ts"
 import { type Clipboard, type ConnectionTarget, type Services, systemClock } from "./core/index.ts"
-import { createCatalogService } from "./engines/postgresql/catalog.ts"
-import { createDataService } from "./engines/postgresql/data.ts"
+import { createServerServices } from "./engines/drivers.ts"
+import { driverFactories } from "./generated/drivers.ts"
 import { readPgpass } from "./pg/pgpass.ts"
-import { createConnectionService } from "./pg/service.ts"
 
 /** Settings of `createServices`. */
 export interface ServicesOptions {
@@ -47,16 +46,18 @@ export function createServices({ projectDir, warn }: ServicesOptions): Services 
     }
     return password === undefined ? null : password.reveal()
   }
-  const catalog = createCatalogService()
+  const { connections, catalog, data } = createServerServices(
+    driverFactories.map((create) => create()),
+  )
   return {
     config: createConfigService(locations),
     secrets: createSecretStore({
       repository: locations.repo === undefined ? null : dirname(locations.repo),
       pgpass,
     }),
-    connections: createConnectionService(),
+    connections,
     catalog,
-    data: createDataService(catalog),
+    data,
     clipboard: createSystemClipboard(),
     externalEditor: createExternalEditor({ platform: process.platform, env: process.env }),
     clock: systemClock,
