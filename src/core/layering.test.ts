@@ -46,3 +46,28 @@ test("the interface and the command line read the problem of an error, not its S
   }
   assert.deepEqual(found, [])
 })
+
+test("the interface asks the registry of types, and compares no type number", () => {
+  const source = resolve(core, "..")
+  const files = globSync("ui/**/*.ts", { cwd: source })
+  assert.ok(files.length > 100)
+  const found: string[] = []
+  for (const file of files) {
+    const text = readFileSync(resolve(source, file), "utf8")
+    const name = file.split(sep).join("/")
+    for (const match of text.matchAll(imports)) {
+      const target = match[1] ?? match[2] ?? ""
+      if (/\/(?:pg|io)\/types(?:\/|\.ts$)/.test(target)) {
+        found.push(`${name} imports ${target}`)
+      }
+    }
+    // The tests are about PostgreSQL, whose numbers they can write.
+    if (!/test(?:ing)?\.ts$/.test(name)) {
+      // `new Set([20, 21`, `new Map([[28,`, `typeOid === 16` and `codec(25)`.
+      const numbers =
+        /new (?:Set|Map)(?:<[^(]*>)?\(\[\s*\[?\s*\d+,.*|[oO]id\b\)? [=!]== [1-9]\d*|\b(?:codec|operators|isOrdered|labels|output|elementOid)\(\d+\)/g
+      found.push(...[...text.matchAll(numbers)].map(([list]) => `${name} has ${list}`))
+    }
+  }
+  assert.deepEqual(found, [])
+})
