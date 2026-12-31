@@ -38,7 +38,7 @@ exports[`the sample report > at 120x40 1`] = `
 │                                ││ ╰───────────────────────────────────────╯╰───────────────────────────────────────╯ │
 ╰────────────────────── snippet ─╯╰────────────────────────────────────── 4 blocks · refreshed 12:00:00 · every 1 min ─╯
   NORMAL  shop-local › Sales dashboard  postgres@localhost:5432/shop · PostgreSQL 18.1
- h j k l move · Enter open the query · r refresh · a add a block · e edit · dd remove · Esc close · ? help
+ h j k l move · Enter query · z full screen · r refresh · a add a block · e edit · dd remove · Esc close · ? help
 `;
 
 exports[`the sample report > at 160x50 1`] = `
@@ -91,7 +91,7 @@ exports[`the sample report > at 160x50 1`] = `
 │                                ││ ╰───────────────────────────────────────────────────────────╯╰───────────────────────────────────────────────────────────╯ │
 ╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────── 4 blocks · refreshed 12:00:00 · every 1 min ─╯
   NORMAL  shop-local › Sales dashboard  postgres@localhost:5432/shop · PostgreSQL 18.1
- h j k l move · Enter open the query · r refresh · a add a block · e edit · dd remove · H J K L move the block · < > width · Esc close · ? help
+ h j k l move · Enter query · z full screen · r refresh · a add a block · e edit · dd remove · H J K L move the block · < > width · Esc close · ? help
 `;
 
 exports[`the sample report > at 60x16 1`] = `
@@ -110,7 +110,7 @@ exports[`the sample report > at 60x16 1`] = `
 │ ◇ pending-orders       ││ ↓ 2 blocks                     │
 ╰────────────── snippet ─╯╰─ 4 blocks · refreshed 12:00:… ─╯
   NORMAL  shop-local › Sales dashboard
- h j k l move · Enter open the query · Esc close · ? help
+ h j k l move · Enter query · Esc close · ? help
 `;
 
 exports[`the sample report > at 80x24 1`] = `
@@ -137,5 +137,5 @@ exports[`the sample report > at 80x24 1`] = `
 │ ◇ pending-orders       ││ ╰───────────────────────╯╰───────────────────────╯ │
 ╰────────────── snippet ─╯╰────── 4 blocks · refreshed 12:00:00 · every 1 min ─╯
   NORMAL  shop-local › Sales dashboard  postgres@localhost:5432/shop
- h j k l move · Enter open the query · r refresh · Esc close · ? help
+ h j k l move · Enter query · z full screen · r refresh · Esc close · ? help
 `;

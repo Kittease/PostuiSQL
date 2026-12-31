@@ -260,7 +260,7 @@ exports[`creating a report, then its first block, at 160x50 5`] = `
 │                                ││                                                                                                                            │
 ╰─────────────────────── report ─╯╰───────────────────────────────────────────────────────────────────────────────────────────── 1 block · refreshed 12:00:00 ─╯
   NORMAL  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1     numbers is saved in the repository (…/shop/.postuisql). Add its first block.
- h j k l move · Enter open the query · r refresh · a add a block · e edit · dd remove · Tab next panel · + zoom · q quit · Esc close · ? help
+ h j k l move · Enter open the query · z full screen · r refresh · a add a block · e edit · dd remove · Tab next panel · + zoom · q quit · Esc close · ? help
 `;
 
 exports[`creating a report, then its first block, at 80x24 1`] = `
@@ -395,5 +395,5 @@ exports[`creating a report, then its first block, at 80x24 5`] = `
 ╰─────────────── report ─╯╰───────────────────── 1 block · refreshed 12:00:00 ─╯
  numbers is saved in the repository (…/shop/.postuisql). Add its first block.
   NORMAL  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1
- h j k l move · Enter open the query · r refresh · Esc close · ? help
+ h j k l move · Enter query · z full screen · r refresh · Esc close · ? help
 `;

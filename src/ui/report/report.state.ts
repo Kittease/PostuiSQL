@@ -1,6 +1,7 @@
 import type { Report, ReportBlock, ReportParam, Scope } from "../../core/index.ts"
 import { visible } from "../../core/index.ts"
 import type { ChartData } from "../charts/data.ts"
+import { TableScroll } from "../charts/scrolled-table.ts"
 
 /** What a block is about to do. `idle` when nothing is asked of it. */
 export type BlockActivity = "idle" | "waiting" | "running"
@@ -30,6 +31,16 @@ function titleOf({ title, source }: ReportBlock, index: number): string {
   return visible(title.trim() === "" ? name : title.trim())
 }
 
+/** Where a block was last drawn, counted from the top left of the report. */
+export interface BlockPlace {
+  /** Its index in the report. */
+  readonly block: number
+  readonly x: number
+  readonly y: number
+  readonly columns: number
+  readonly rows: number
+}
+
 /** The report that is open in place of the SQL and Results panels. */
 export class OpenedReport {
   readonly scope: Scope
@@ -47,6 +58,11 @@ export class OpenedReport {
   saving: Promise<void> = Promise.resolve()
   /** The index of the block under the cursor. */
   focused = 0
+  /**
+   * How far the block under the cursor is scrolled while it is shown alone, or null while all the
+   * blocks are shown. The file does not have it.
+   */
+  zoom: TableScroll | null = null
   /** When the last refresh that went to its end did, by the clock of the services, or null. */
   refreshedAt: number | null = null
   /** Stops the refresh that is running, or null when there is none. */
@@ -59,6 +75,8 @@ export class OpenedReport {
   columns = 80
   /** The first line of blocks in view. Only `drawDashboard` writes it. */
   first = 0
+  /** Where the blocks in view are, for the mouse. Only `drawDashboard` writes it. */
+  places: readonly BlockPlace[] = []
 
   /** How many blocks it has had, to number the next one. */
   private added = 0
@@ -96,6 +114,23 @@ export class OpenedReport {
     }
     const at = blocks.findIndex(({ id }) => id === current)
     this.focused = at >= 0 ? at : Math.max(0, Math.min(this.focused, blocks.length - 1))
+    if (blocks.length === 0) {
+      this.zoom = null
+    }
+  }
+
+  /** Shows the block under the cursor alone, from the start of its rows. */
+  zoomBlock(): void {
+    if (this.blocks.length > 0) {
+      this.zoom = new TableScroll()
+    }
+  }
+
+  /** What the keys scroll: the block that is shown alone, when it has a table. */
+  scrolled(): TableScroll | null {
+    const state = this.blocks.at(this.focused)
+    const hasTable = state?.error === null && (state.chart?.table ?? null) !== null
+    return hasTable ? this.zoom : null
   }
 
   /** The blocks as the file has them. */

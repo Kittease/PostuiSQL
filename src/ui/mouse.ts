@@ -5,7 +5,7 @@ import { goToLine, scrollList } from "./components/list.ts"
 import { featureInFront, focusOf } from "./focus.ts"
 import { contentOf, type Layout, panelAt, tabAt } from "./layout.ts"
 import { endSearch } from "./list.actions.ts"
-import type { App, Feature, FeatureMouse } from "./panel.ts"
+import type { App, Feature, FeatureMouse, PointedCell } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 import type { PanelId } from "./state.ts"
 
@@ -40,8 +40,8 @@ interface FirstClick {
   readonly time: number
   /** The panel that was clicked: a double click is not for another one that got the focus since. */
   readonly panel: PanelId
-  /** What the double click stands for. */
-  readonly key: KeyName
+  /** Does what the double click stands for. Returns whether it did something. */
+  readonly again: () => boolean
 }
 
 /** The press of a key that has a name, without modifiers. */
@@ -73,11 +73,15 @@ export function createPointer({ app, features, layout, takeKey }: PointerHost): 
     return isCovered() ? (featureInFront(state, features)?.mouse ?? null) : null
   }
 
+  function press(name: KeyName): boolean {
+    return takeKey(pressOf(name))
+  }
+
   /** Turns the wheel into the arrows that a terminal sends by itself without the mouse. */
   function pressArrows(distance: number): boolean {
     let used = false
     for (let row = 0; row < Math.abs(distance); row++) {
-      used = takeKey(pressOf(distance < 0 ? "up" : "down")) || used
+      used = press(distance < 0 ? "up" : "down") || used
     }
     return used
   }
@@ -103,11 +107,11 @@ export function createPointer({ app, features, layout, takeKey }: PointerHost): 
       time - before.time <= doubleClickMs
     if (isDouble) {
       // Not where the pointer is now: the first click may have scrolled the cell away.
-      return takeKey(pressOf(before.key))
+      return before.again()
     }
     if (over !== null) {
       const key = over.click(app, x, y)
-      first = key === null ? null : { x, y, time, panel: state.focus, key }
+      first = key === null ? null : { x, y, time, panel: state.focus, again: () => press(key) }
       return true
     }
     if (features.some((feature) => feature.click?.(app) === true)) {
@@ -141,8 +145,18 @@ export function createPointer({ app, features, layout, takeKey }: PointerHost): 
     const mouse = panel.mouse?.(state) ?? null
     const list = panel.list?.(state) ?? null
     if (mouse !== null) {
-      const key = mouse.click(app, { column, row, columns, rows })
-      first = key === null ? null : { x, y, time, panel: panel.id, key }
+      const at: PointedCell = { column, row, columns, rows }
+      const key = mouse.click(app, at)
+      const { doubleClick } = mouse
+      if (key !== null) {
+        first = { x, y, time, panel: panel.id, again: () => press(key) }
+      } else if (doubleClick !== undefined) {
+        const again = () => {
+          doubleClick(app, at)
+          return true
+        }
+        first = { x, y, time, panel: panel.id, again }
+      }
     } else if (list !== null) {
       goToLine(list, row)
     }

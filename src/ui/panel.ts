@@ -138,6 +138,11 @@ export interface PanelMouse {
    */
   readonly click: (app: App, at: PointedCell) => KeyName | null
   /**
+   * Takes a double click, given where the first click was, when no key of a name stands for it: when
+   * `click` gave null.
+   */
+  readonly doubleClick?: (app: App, at: PointedCell) => void
+  /**
    * Scrolls the content by a number of rows, up when it is negative, whichever panel has the focus.
    * `rows` is the height of the content.
    */

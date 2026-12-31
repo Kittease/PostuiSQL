@@ -1,7 +1,7 @@
 import { showTab } from "../actions.ts"
 import type { Panel, TabStrip } from "../panel.ts"
 import { reportMouse } from "../report/move.ts"
-import { dashboardFooter, drawDashboard, reportComponent } from "../report/view.ts"
+import { dashboardFooter, dashboardTitle, drawDashboard, reportContext } from "../report/view.ts"
 import type { AppState } from "../state.ts"
 import { activeTab, availableTabs } from "../tabs/index.ts"
 
@@ -27,7 +27,7 @@ function tabs(state: AppState): TabStrip | null {
 export const resultsPanel: Panel = {
   id: "results",
   name: "Results",
-  title: ({ report }) => (report.opened === null ? "Results" : `Report · ${report.opened.title}`),
+  title: ({ report }) => (report.opened === null ? "Results" : dashboardTitle(report.opened)),
   tabs,
   openTab: (state, index) => {
     const tab = availableTabs(state).at(index)
@@ -39,8 +39,10 @@ export const resultsPanel: Panel = {
     const { opened } = state.report
     return opened === null ? (activeTab(state).footer?.(state) ?? "") : dashboardFooter(opened)
   },
-  component: (state) =>
-    state.report.opened === null ? (activeTab(state).component?.(state) ?? null) : reportComponent,
+  component: (state) => {
+    const { opened } = state.report
+    return opened === null ? (activeTab(state).component?.(state) ?? null) : reportContext(opened)
+  },
   mode: (state) => (state.report.opened === null ? (activeTab(state).mode?.(state) ?? null) : null),
   list: (state) => (state.report.opened === null ? (activeTab(state).list?.(state) ?? null) : null),
   openItem: (app, item) => activeTab(app.state).openItem?.(app, item),

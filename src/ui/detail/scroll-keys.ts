@@ -19,10 +19,12 @@ export interface ScrollTarget {
   readonly noun: string
   /** The text, or null while it is not on the screen. */
   readonly current: () => Scrollable | null
+  /** Whether the hint line shows the keys. Unset, it always does. */
+  readonly when?: () => boolean
 }
 
 /** The actions that scroll a text, with the same keys everywhere. */
-export function scrollActions({ component, noun, current }: ScrollTarget): readonly Action[] {
+export function scrollActions({ component, noun, current, when }: ScrollTarget): readonly Action[] {
   function action(
     name: string,
     description: string,
@@ -46,7 +48,7 @@ export function scrollActions({ component, noun, current }: ScrollTarget): reado
     }
     return made
   }
-  const scroll: Hint = { label: "scroll" }
+  const scroll: Hint = when === undefined ? { label: "scroll" } : { label: "scroll", when }
   return [
     action(
       "down",
