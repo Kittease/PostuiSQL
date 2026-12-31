@@ -2,7 +2,15 @@
 // It measures a slow statement here and in another process: sqlite-busy.ts [seconds it takes]
 // Not in a thread: it cannot be stopped, and scriptc 0.6.0 links none for the glibc of Debian 11.
 import { fork } from "node:child_process"
-import { existsSync, mkdtempSync, rmSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
@@ -32,6 +40,7 @@ const directory = mkdtempSync(join(tmpdir(), "postuisql-sqlite-"))
 const file = join(directory, "busy.db")
 const numbers = (count: number): string =>
   `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n LIMIT ${count})`
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function measure(name: string, work: () => Promise<string>): Promise<Measure> {
@@ -124,12 +133,14 @@ async function tryProcess(slow: string) {
   const journal = existsSync(`${file}-journal`)
   let readOnly = "reads"
   if (journal) {
+    const reader = new DatabaseSync(file, { readOnly: true })
     try {
-      const reader = new DatabaseSync(file, { readOnly: true })
       reader.prepare("SELECT count(*) FROM t").all()
-      reader.close()
     } catch (error) {
-      readOnly = error instanceof Error ? error.message : String(error)
+      readOnly = messageOf(error)
+    } finally {
+      // Windows deletes no file that is open.
+      reader.close()
     }
   }
   owner = openProcess()
@@ -146,6 +157,32 @@ async function tryProcess(slow: string) {
   }
 }
 
+/**
+ * What the runtime does with a name outside of ASCII, which is not about SQLite: on Windows,
+ * scriptc 0.6.0 calls functions that read names in the code page of the system.
+ */
+function tryNames(): void {
+  const folder = mkdtempSync(join(tmpdir(), "postuisql-names-"))
+  const step = (name: string, work: () => void) => {
+    let error = ""
+    try {
+      work()
+    } catch (caught) {
+      error = messageOf(caught)
+    }
+    console.log(`names, ${name}: ${JSON.stringify(readdirSync(folder))} ${error}`)
+  }
+  step("mkdirSync é", () => mkdirSync(join(folder, "é")))
+  step("mkdirSync à/b, recursive", () => mkdirSync(join(folder, "à", "b"), { recursive: true }))
+  step("writeFileSync ü", () => writeFileSync(join(folder, "ü"), ""))
+  step("rmSync ü, force", () => rmSync(join(folder, "ü"), { force: true }))
+  for (const [index, name] of readdirSync(folder).entries()) {
+    renameSync(join(folder, name), join(folder, `${index}`))
+  }
+  rmSync(folder, { recursive: true, force: true })
+}
+
+tryNames()
 const db = new DatabaseSync(file)
 db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT, amount REAL)")
 db.exec(`INSERT INTO t ${numbers(200_000)} SELECT i, 'name of the row ' || i, i / 3.0 FROM n`)
@@ -175,6 +212,7 @@ for (const [name, sql] of [
 }
 db.close()
 const result = await tryProcess(slow)
+// It fails on Windows if a process that was stopped still had the file open.
 rmSync(directory, { recursive: true, force: true, maxRetries: 10 })
 console.log(JSON.stringify(result))
 process.exit(0)

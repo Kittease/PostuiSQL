@@ -1,5 +1,5 @@
 // What node:sqlite gives, natively and with Node. A trial for TSQL-147, that nothing in src/ uses.
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
@@ -82,9 +82,9 @@ attempt("a file that is not there", () =>
   String(new DatabaseSync(withMode(join(directory, "typo.db"), "rw"))),
 )
 writeFileSync(join(directory, "text.db"), "This is not a database. ".repeat(50))
-attempt("a file that is something else", () =>
-  rows(new DatabaseSync(join(directory, "text.db")), "SELECT * FROM t"),
-)
+const text = new DatabaseSync(join(directory, "text.db"))
+attempt("a file that is something else", () => rows(text, "SELECT * FROM t"))
+text.close()
 attempt("a file with its mode", () => {
   const same = new DatabaseSync(withMode(file, "rw"))
   const count = rows(same, "SELECT count(*) FROM t")
@@ -167,4 +167,7 @@ attempt("read alone", () => {
   alone.close()
   return count
 })
+// On Windows, scriptc 0.6.0 cannot delete a folder that holds a name outside of ASCII: EIO. Windows
+// renames a file only when nothing has it open.
+renameSync(file, join(directory, "shop.db"))
 rmSync(directory, { recursive: true, force: true, maxRetries: 5 })
