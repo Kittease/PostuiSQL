@@ -143,6 +143,7 @@ function drawApp(
     expanded: state.lastSidebar,
     zoomed: state.zoomed,
     hidden: hiddenPanels(state),
+    sidebarHidden: state.panelSizes.sidebarHidden,
     sizes: state.panelSizes.sizes,
     messageRows: message.length,
     contentRows: (id) => contentRowsOf(state, id),

@@ -240,12 +240,17 @@ export function closeReview(app: App, review: Review): void {
   }
 }
 
-/** Closes the review and goes to the change that failed: in the list, then to its row. */
+/**
+ * Closes the review and goes to the change that failed: in the list, then to its row. A hidden
+ * sidebar stays hidden when there is a row to go to.
+ */
 export function goToFailedChange(app: App, review: Review): void {
   const { state } = app
   const change = review.failure?.change ?? null
   state.review = null
-  focusPanel(state, "changes")
+  if (change === null || !state.panelSizes.sidebarHidden) {
+    focusPanel(state, "changes")
+  }
   if (change !== null) {
     goToId(changesList(state), change.id)
     goToChangedRow(app, change)

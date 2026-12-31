@@ -235,6 +235,17 @@ describe("saving", () => {
     assert.match(ui.screen(), /─ Review 2 changes ─/)
   })
 
+  test("goes on to the review without showing a hidden sidebar", async () => {
+    const ui = await open()
+    await press(ui, "enter")
+    queue(ui, 2)
+    await press(ui, "ctrl+w", "s", "q", "enter")
+    assert.match(ui.screen(), /─ Review 2 changes ─/)
+    await press(ui, "escape")
+    assert.equal(ui.app.state.focus, "results")
+    assert.equal(ui.terminal.find("╭─ 6 ")?.x, 0)
+  })
+
   test("a file that cannot be written keeps the interface open, with the reason", async () => {
     const ui = await open()
     await change(ui, "pending")

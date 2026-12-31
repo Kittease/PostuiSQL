@@ -27,6 +27,8 @@ export interface LayoutInput {
   readonly zoomed: boolean
   /** The panels that are not on the screen, whose place the others of the main pane take. */
   readonly hidden?: readonly PanelId[]
+  /** Whether the main pane has all the columns, and no panel of the sidebar is on the screen. */
+  readonly sidebarHidden?: boolean
   /** The sizes that the user chose, as far as the screen has room for them. */
   readonly sizes?: PanelSizes
   /** The rows of a message that does not fit in the status line: none unless given. */
@@ -134,8 +136,10 @@ function placePanels(work: Rect, input: LayoutInput): PlacedPanel[] {
     return [{ id: input.focus, rect: work }]
   }
   const { sizes = automaticSizes } = input
-  const [side, main] = cutColumns(work, sidebarColumns(work.columns, sizes.sidebarColumns))
-  const sidebar = split(side, "rows", sidebarSizes(work.rows, input))
+  const isHidden = input.sidebarHidden === true
+  const sideColumns = isHidden ? 0 : sidebarColumns(work.columns, sizes.sidebarColumns)
+  const [side, main] = cutColumns(work, sideColumns)
+  const sidebar = isHidden ? [] : split(side, "rows", sidebarSizes(work.rows, input))
   const sql = sqlRows(main.rows, sizes.sqlRows, input.contentRows("sql"))
   const shown = mainPanels.filter((id) => input.hidden?.includes(id) !== true)
   const pane = split(

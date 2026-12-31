@@ -32,7 +32,7 @@ function shownIn(state: AppState, column: readonly PanelId[]): readonly PanelId[
 /**
  * Gives the focus to a panel. While zoomed, that panel takes the work area. The SQL editor goes
  * back to normal mode when it loses the focus. While a report is open, it has the focus in place of
- * the SQL panel.
+ * the SQL panel. A hidden sidebar comes back when one of its panels gets the focus, and stays.
  */
 export function focusPanel(state: AppState, panel: PanelId): void {
   const id = hiddenPanels(state).includes(panel) ? "results" : panel
@@ -44,6 +44,7 @@ export function focusPanel(state: AppState, panel: PanelId): void {
   const sidebar = sidebarPanels.find((one) => one === id)
   if (sidebar !== undefined) {
     state.lastSidebar = sidebar
+    state.panelSizes.sidebarHidden = false
   }
   const main = mainPanels.find((one) => one === id)
   if (main !== undefined) {
@@ -51,9 +52,10 @@ export function focusPanel(state: AppState, panel: PanelId): void {
   }
 }
 
-/** Moves the focus along the numbers of the panels, around both ends. */
+/** Moves the focus along the numbers of the panels, around both ends. Skips a hidden sidebar. */
 export function cyclePanel(state: AppState, step: number): void {
-  const order = [...sidebarColumn, ...shownIn(state, mainColumn)]
+  const sidebar = state.panelSizes.sidebarHidden ? [] : sidebarColumn
+  const order = [...sidebar, ...shownIn(state, mainColumn)]
   const next = wrapIndex(order.indexOf(state.focus) + step, order.length)
   focusPanel(state, order[next] ?? state.focus)
 }
@@ -68,12 +70,14 @@ export type Direction = "h" | "j" | "k" | "l"
 
 /**
  * Moves the focus to the panel on that side, and nowhere past the last one. Between the sidebar
- * and the main pane, it goes back to the panel that had the focus there last.
+ * and the main pane, it goes back to the panel that had the focus there last. There is nothing on
+ * the left of the main pane while the sidebar is hidden.
  */
 export function movePanel(state: AppState, direction: Direction, count = 1): void {
   const inSidebar = sidebarColumn.includes(state.focus)
   if (direction === "h" || direction === "l") {
-    if (inSidebar === (direction === "l")) {
+    const isThere = inSidebar || !state.panelSizes.sidebarHidden
+    if (isThere && inSidebar === (direction === "l")) {
       focusPanel(state, inSidebar ? state.lastMain : state.lastSidebar)
     }
     return

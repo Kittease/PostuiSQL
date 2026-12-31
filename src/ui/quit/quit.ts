@@ -155,7 +155,9 @@ export async function askBeforeQuitting(app: App, unsaved: Unsaved): Promise<boo
     return false
   }
   if (answer === "save" && unsaved.changes > 0) {
-    focusPanel(state, "changes")
+    if (!state.panelSizes.sidebarHidden) {
+      focusPanel(state, "changes")
+    }
     openReview(app)
     return false
   }
