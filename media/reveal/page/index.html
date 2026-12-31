@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PostuiSQL, the reveal</title>
+    <style>
+      @font-face {
+        font-family: "JetBrains Mono";
+        src: url("/fonts/JetBrainsMonoNL-Regular.woff2");
+      }
+      @font-face {
+        font-family: "JetBrains Mono";
+        font-weight: 700;
+        src: url("/fonts/JetBrainsMonoNL-Bold.woff2");
+      }
+      @font-face {
+        font-family: "JetBrains Mono";
+        font-style: italic;
+        src: url("/fonts/JetBrainsMonoNL-Italic.woff2");
+      }
+      @font-face {
+        font-family: "Cal Sans";
+        src: url("/cal-sans/cal-sans-latin-400-normal.woff2");
+      }
+      body {
+        margin: 0;
+        background: #fafafa;
+      }
+      canvas {
+        display: block;
+      }
+      /* In the player, the picture fits the window. The renderer reads it at its own size. */
+      .player canvas {
+        width: 100vw;
+      }
+      input {
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas width="2560" height="1440"></canvas>
+    <script type="module" src="/page/main.js"></script>
+  </body>
+</html>
