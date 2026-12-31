@@ -10,7 +10,7 @@ import {
 } from "./actions.ts"
 import type { Action, Hint } from "./keymap/keymap.ts"
 import type { App } from "./panel.ts"
-import { chosenLayout } from "./panel-sizes/arrangement.ts"
+import { chosenLayout, needsShowHint } from "./panel-sizes/arrangement.ts"
 import { panels } from "./panels/index.ts"
 import type { AppState } from "./state.ts"
 import { activeTab, availableTabs } from "./tabs/index.ts"
@@ -59,6 +59,13 @@ export function shellActions(app: App): readonly Action[] {
     (panel, index): Action => ({
       id: `panel.${panel.id}`,
       description: `go to ${panel.name}`,
+      // Nothing else on the screen says that a panel is hidden.
+      hint: {
+        label: "show panel",
+        short: "show",
+        pinned: true,
+        when: () => needsShowHint(state, panel.id),
+      },
       bindings: [{ context: "global", keys: `g${index + 1}` }],
       run: () => focusPanel(state, panel.id),
     }),

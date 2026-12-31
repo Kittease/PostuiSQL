@@ -105,6 +105,21 @@ export function isSidebarHidden(state: AppState): boolean {
   return shownLists(state).length === 0
 }
 
+/**
+ * Whether the hint line says how to show a panel again: when the layout hides it, unless it is one of
+ * the four lists while none is shown, since one key then brings them all. Going to SQL shows nothing
+ * while a report hides it.
+ */
+export function needsShowHint(state: AppState, id: PanelId): boolean {
+  return (
+    !state.zoomed &&
+    state.busy.length === 0 &&
+    !hiddenPanels(state).includes(id) &&
+    !shownIn(chosenLayout(state), []).includes(id) &&
+    !(isSidebarHidden(state) && sidebarPanels.some((list) => list === id))
+  )
+}
+
 /** Hides the lists that are shown, and remembers them to show them again. */
 export function hideLists(state: AppState): void {
   const { panelSizes } = state

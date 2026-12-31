@@ -61,7 +61,7 @@ exports[`the layouts of the design are reached with their keys at 120x30 > Schem
 │                                                          ││   ◻  1040             6 →  shipped    464.68  EUR        │
 ╰──────────────────────────────────────────────────────────╯╰───────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
- i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · ? help
+ i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · g1 g3 g4 show · ? help
 `;
 
 exports[`the layouts of the design are reached with their keys at 120x30 > only SQL on the left, and Results on the right 1`] = `

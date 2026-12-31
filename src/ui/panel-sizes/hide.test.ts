@@ -400,6 +400,61 @@ test("the hidden lists of a file that is wrong count as none", () => {
   assert.deepEqual(parseHiddenLists("{", layout), [])
 })
 
+describe("the hint line", () => {
+  /** What it says of hidden panels. */
+  const hints = (ui: UiTest) =>
+    (ui.terminal.screen().at(-1) ?? "")
+      .split(" · ")
+      .map((hint) => hint.trim())
+      .filter((hint) => / (show|show panel|sidebar)$/.test(hint))
+      .map((hint) => hint.replace(/ panel$/, ""))
+
+  for (const [columns, rows] of sizes) {
+    test(`has the keys that show what is hidden, at ${columns}x${rows}`, async () => {
+      for (const [layout, expected] of [
+        ["1/2/3/4 | 5/6", []],
+        ["1/2/3/4 | -5/6", ["g5 show"]],
+        ["-1/2/-3/4 | 5/6", ["g1 g3 show"]],
+        ["2/5", ["g1 g3 g4 g6 show"]],
+        ["5 | 6", ["Ctrl+w s sidebar"]],
+        ["5", ["g6 show", "Ctrl+w s sidebar"]],
+      ] as const) {
+        const ui = await open(layout, { columns, rows })
+        assert.deepEqual(hints(ui), expected, layout)
+        assert.match(ui.screen(), /\? help *$/)
+      }
+    })
+  }
+
+  test("has them until the panel is shown, and not in a zoomed panel", async () => {
+    const ui = await open(null)
+    focus(ui, "queries")
+    hide(ui)
+    assert.deepEqual(hints(ui), ["g4 show"])
+    ui.press("+")
+    assert.deepEqual(hints(ui), [])
+    ui.press("+", "g", "4")
+    assert.equal(line(ui), "1/2/3/4 | 5/6")
+    assert.deepEqual(hints(ui), [])
+  })
+
+  test("does not have the key of SQL while a report hides it", async () => {
+    const ui = await open("1/2/-3/4 | -5/6")
+    assert.deepEqual(hints(ui), ["g3 g5 show"])
+    await command(ui, "report sales-dashboard")
+    assert.deepEqual(hints(ui), ["g3 show"])
+  })
+
+  test("has the keys of the user", async () => {
+    const services = createFakeServices()
+    const { loadedSettings } = services.config
+    const keys = [{ action: "panel.sql", context: null, keys: ["Z"], file: "config.toml" }]
+    services.config.loadedSettings = { ...loadedSettings, value: { ...loadedSettings.value, keys } }
+    const ui = await open("1/2/3/4 | -5/6", { services })
+    assert.deepEqual(hints(ui), ["Z show"])
+  })
+})
+
 test("the help has the keys that change the layout in a group of their own", async () => {
   for (const [columns, rows] of sizes) {
     const ui = await open(null, { columns, rows })
