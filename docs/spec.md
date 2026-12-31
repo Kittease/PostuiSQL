@@ -69,7 +69,7 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 
 ## Default keys
 
-Digits are vim counts everywhere, so panels are not selected with bare digits. Every binding is an action with an id and can be remapped in config.
+Digits are vim counts everywhere, so panels are not selected with bare digits. A count is typed before the keys or among them: `10 Ctrl+w >` and `Ctrl+w 10 >` are the same, and two counts multiply. A digit that a binding goes on with is a key, as in `g1`. Every binding is an action with an id and can be remapped in config.
 
 | Context | Keys |
 | --- | --- |
