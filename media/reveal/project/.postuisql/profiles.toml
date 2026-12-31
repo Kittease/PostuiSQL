@@ -1,0 +1,14 @@
+# The connections of the demo. The recorder puts the name of its own copy of the seed in place of
+# "shop", so that nothing is ever written to the shop of the development server.
+[profiles.shop]
+host = "127.0.0.1"
+port = 54329
+database = "shop"
+user = "postuisql"
+
+[profiles.shop-replica]
+host = "127.0.0.1"
+port = 54329
+database = "shop"
+user = "readonly"
+read_only = true

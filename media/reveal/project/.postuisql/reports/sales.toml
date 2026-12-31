@@ -1,0 +1,42 @@
+title = "Sales"
+
+[[blocks]]
+title = "Orders this year"
+sql = "SELECT count(*) AS orders FROM orders"
+type = "value"
+y = "orders"
+row = 1
+
+[[blocks]]
+title = "Revenue"
+sql = "SELECT sum(revenue) AS revenue FROM v_monthly_revenue"
+type = "value"
+y = "revenue"
+decimals = 0
+row = 1
+
+[[blocks]]
+title = "Orders by status"
+sql = "SELECT status, count(*) AS orders FROM orders GROUP BY status ORDER BY status"
+type = "hbar-stacked"
+x = "status"
+y = "orders"
+row = 1
+
+[[blocks]]
+title = "Revenue since January"
+query = "queries/sales/growth.sql"
+type = "area"
+x = "month"
+y = "revenue"
+row = 2
+width = 2
+
+[[blocks]]
+title = "Best sellers"
+query = "queries/sales/top-products.sql"
+type = "bar"
+x = "product"
+y = "revenue"
+row = 2
+width = 3
