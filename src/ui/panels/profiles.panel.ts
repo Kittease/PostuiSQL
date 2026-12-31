@@ -12,7 +12,10 @@ import type { AppState } from "../state.ts"
 export const place = "sidebar"
 export const order = 10
 
-/** Loads the profiles, with the cursor on the one that is opened, or else on the last one used, or else on the temporary one. */
+/**
+ * Loads the profiles, with the cursor on the one that is opened, or else on the last one used, or
+ * else on the temporary one.
+ */
 async function start(app: App): Promise<void> {
   const { profiles } = app.state
   await loadLastSession(app)
