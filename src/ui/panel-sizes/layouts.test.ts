@@ -172,6 +172,18 @@ describe(":layout", () => {
     assert.equal(command(ui, "layout"), 'Layout review, changed: "(2/5):75 | 6"')
   })
 
+  test("reset takes back the panels that the keys moved, and the message gives them again", async () => {
+    const ui = await open(servicesWith(samples))
+    command(ui, "layout review")
+    press(ui, "g 5")
+    press(ui, "ctrl+w L")
+    press(ui, "ctrl+w 6 x")
+    assert.equal(command(ui, "layout"), 'Layout review, changed: "2 | 5 | 6"')
+    const said = command(ui, "layout reset")
+    assert.equal(said, "Layout review. :layout 2 | 5 | 6 brings back the one you had.")
+    assert.equal(line(ui), "2/5 | 6")
+  })
+
   test("reset goes back to the layout with the name, and says how to undo it", async () => {
     const ui = await open(servicesWith({ review: "(2/5):70 | 6" }))
     command(ui, "layout review")
