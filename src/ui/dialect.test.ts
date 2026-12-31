@@ -82,6 +82,26 @@ test("the Structure tab writes names as the dialect does", () => {
   assert.ok(cells.includes("→ `crm`.`people` (`ref`)"))
 })
 
+test("the Structure tab has policies only when the engine has a way to tell them", () => {
+  const { relation } = fakeTable({
+    oid: 1,
+    schema: "shop",
+    name: "orders",
+    columns: [fakeColumn("id", "bigint")],
+    primaryKey: ["id"],
+    rows: [],
+  })
+  const secured = { ...relation, rowSecurity: { enabled: true, forced: false, policies: [] } }
+  const detail = { indexes: [], checks: [], triggers: [] }
+  const keys = { outgoing: [], incoming: [] }
+  const cells = (engine: Engine) =>
+    relationLayout(secured, detail, keys, engine).rows.flatMap((row) => row?.cells ?? [])
+  assert.ok(cells(postgresqlEngine).includes("enabled, except for the owner"))
+  assert.ok(!cells(invented).includes("enabled, except for the owner"))
+  const texts = { state: () => "on for all", conditions: () => "", statement: () => "" }
+  assert.ok(cells({ ...invented, rowSecurity: texts }).includes("on for all"))
+})
+
 test("the review shows the statements and the transaction of the engine", () => {
   const relation = { schema: "shop", name: "orders" }
   const change: Change = { kind: "insert", id: "a", relation, values: [] }

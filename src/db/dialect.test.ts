@@ -15,6 +15,8 @@ import {
   findByName,
   PgError,
   type Profile,
+  ServerError,
+  type ServerProblem,
   type TypeDefinition,
 } from "../core/index.ts"
 import { createTypeRegistry } from "../engines/postgresql/types.ts"
@@ -134,6 +136,37 @@ test("a conflict is found with the comparison of the engine, and told in its dia
   assert.equal(result.problem, "conflict")
   assert.match(result.message, /^The row of `shop`\.`customers` with id 1 changed .* \(name\)\./)
   assert.ok(sent()?.includes("COMPARE ?"))
+})
+
+/** An error of a server that has codes of its own. */
+class InventedError extends ServerError {
+  override get problem(): ServerProblem {
+    return this.code === "TAKEN" ? "constraint" : "other"
+  }
+}
+
+test("an error of the server stops the queue whatever its engine, with its column", async () => {
+  const { connection, shop } = await connect()
+  const error = new InventedError({
+    code: "TAKEN",
+    message: "The name is taken",
+    detail: null,
+    hint: null,
+    position: null,
+    where: null,
+    schema: "shop",
+    table: "customers",
+    column: "name",
+    constraint: "one_name",
+  })
+  // The fakes are of PostgreSQL, and only throw what they are given.
+  shop.failOn("ERASE", error as unknown as PgError)
+  const result = await applyChanges(connection, [removal], catalog, invented)
+  assert.ok(!result.ok)
+  assert.deepEqual(
+    [result.problem, result.changeId, result.message, result.column, result.error?.constraint],
+    ["constraint", "a", "The name is taken", "name", "one_name"],
+  )
 })
 
 /** Two parameters at most, and errors that name a value as `value 2`. */

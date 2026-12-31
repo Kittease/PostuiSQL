@@ -91,6 +91,19 @@ test("the dialect of PostgreSQL is only named by its engine, its client and the 
   assert.deepEqual(naming, [])
 })
 
+test("only src/services.ts reaches a driver: the others call the services", () => {
+  const source = resolve(core, "..")
+  const files = globSync("**/*.ts", { cwd: source })
+    .map((file) => file.split(sep).join("/"))
+    .filter((file) => !file.endsWith(".test.ts"))
+  const reaching = files.filter((file) =>
+    [...readFileSync(resolve(source, file), "utf8").matchAll(imports)].some((match) =>
+      /\.driver\.ts$|\/drivers\.ts$/.test(match[1] ?? match[2] ?? ""),
+    ),
+  )
+  assert.deepEqual(reaching.toSorted(), ["generated/drivers.ts", "services.ts"])
+})
+
 test("names and values are quoted by the dialect, not by the rules of PostgreSQL", () => {
   const source = resolve(core, "..")
   const files = globSync(["ui/**/*.ts", "cli/**/*.ts", "sql/**/*.ts", "io/**/*.ts"], {
