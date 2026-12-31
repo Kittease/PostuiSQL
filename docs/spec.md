@@ -70,6 +70,7 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - `Ctrl+h/j/k/l` follow the tree: they go to the next part on that side, in the nearest row or column that has one. In a part with several panels, they go to the nearest one along the way, and to the one that had the focus last across it. A count is a number of moves, and stops at the last panel. `Tab` follows the numbers. Both skip hidden panels.
 - The default layout is `1/2/3/4 | 5/6`, made from the `place` of the panel files. It draws exactly what `v0.1.0` draws, at every size.
 - In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes. The state has the layout that the user changed, or null, in `panelSizes.layout`: read it with `chosenLayout` and replace it with `changeLayout` (`src/ui/panel-sizes/arrangement.ts`). The functions that change a layout, such as `withHidden` and `withPanelBeside`, are in `src/core/panel-layout-edit.ts`. `isShown`, `showPanel` and `hidePanel` (`src/ui/panel-sizes/arrangement.ts`) are for the code that only knows a panel. `panelBeside` (`src/ui/walk-layout.ts`) finds the panel on one side of another, from `recentPanels` of the state: every panel, in the order in which they had the focus, the last one first.
+- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes: "No room" says what happens otherwise. The state has the layout that the user changed, or null, in `panelSizes.layout`: read it with `chosenLayout` and replace it with `changeLayout` (`src/ui/panel-sizes/arrangement.ts`). The functions that change a layout, such as `withHidden` and `withPanelBeside`, are in `src/core/panel-layout-edit.ts`. `panelBeside` (`src/ui/walk-layout.ts`) finds the panel on one side of another, from `recentPanels` of the state: every panel, in the order in which they had the focus, the last one first.
 
 ### Writing a layout
 
@@ -174,12 +175,25 @@ What was not given a size follows the screen and the content:
 - While a panel is zoomed, `Ctrl+w c` and `Ctrl+w s` do nothing and say so. `g1` to `g6` zoom the panel they go to, and a hidden one is in its place when the zoom ends.
 - A report is in the place of Results, so `Ctrl+w c` hides it as it hides Results, and `g5` or `g6` shows it again. It stays when no other panel is shown, even if closing it would bring SQL back.
 
-### No room (not built)
+### No room
 
-- When a row lacks the columns for the least widths of its parts, or a column the rows, the part that had the focus the longest ago leaves the screen, then the next one, until the others fit. The part with the focus always stays, and one panel fits on every screen.
-- It is on the screen only: the layout does not change, and the parts come back with the room. Going to a panel that has left, with `g1` to `g6`, `Tab` or `Ctrl+h/j/k/l`, brings it back in place of another one.
-- A message says so the first time: `No room for every panel: g1 to g6 show the others.`
-- The default layout fits from 60x16, so nothing ever leaves it.
+A layout can need more room than the screen has: at 80 columns, `1/2/3/4 | 5 | 6` lacks 6 of the 86 that its least widths need. Some panels then leave the screen, and the others share it by the rules of "Sizes".
+
+- The panels that had the focus the longest ago leave. They are taken from the last one that had it to the first, and each one stays when its least size fits together with those that stay before it.
+  - So the panel with the focus always stays, since one panel fits on every screen, and nothing leaves that there is room for: a small panel can stay where a larger one, used after it, does not fit.
+  - Going between the panels on the screen never makes one leave or come back.
+- It is on the screen only: the layout does not change, nor its file, and the panels come back with the room. A panel that left gives its room to its neighbours, as a hidden one does.
+- Going to a panel that has left, with `g1` to `g6`, `Tab` or `Ctrl+h/j/k/l`, brings it back in place of another one. These keys follow the whole layout, as if every panel was on the screen: at 80 columns, `Ctrl+l` goes from the lists to SQL, and from SQL to Results.
+- Three other things bring a panel back, and leave the focus where it is:
+  - Running or explaining a statement brings Results.
+  - `Ctrl+w s` brings the lists when none of them is on the screen, and hides them when it is pressed again.
+  - Placing SQL or Results next to the other one brings that other one.
+- Hiding a panel with `Ctrl+w c` makes room, so one that left can come back at once.
+- `Ctrl+w + - < >` move the borders that are on the screen. A panel that left keeps its size.
+- A message says so the first time, until the program closes: `No room for every panel: g1 to g6 show the others.` It has the keys of the user. While a panel is zoomed, it waits.
+- A long message above the status line can take the rows of a panel too, which comes back when the message leaves. That is not told: it only lasts as long as the message.
+- The default layout fits from 60x16, with the longest message too, so nothing ever leaves it.
+- In the code, `panelsWithoutRoom` (`src/ui/fit-layout.ts`) finds the panels that leave, from `recentPanels`. `placeLayout` and `resizeLayout` get them with the hidden ones. `panelsOut` (`src/ui/panel-sizes/arrangement.ts`) gives them for the state, and `bringPanels` brings some back without the focus.
 
 ### Keys (not built)
 
@@ -223,7 +237,6 @@ The state holds any tree, but the keys only change its sizes, hide and show its 
 
 - `Ctrl+w H`, `L`, `K` and `J` put SQL or Results on the left, on the right, above or below the other one, next to it. In a list they only say so. `:layout side-by-side` and `:layout stacked` do it from any panel, and `layout.main` is where they start. What the user chose wins, except over a later `:set layout.main`. All of this goes away: the same keys move any panel, and the setting is replaced by the names of `[layout]`.
   - In their own row or column, the two keep their sizes. Going from one to the other makes them automatic.
-- A layout that the screen has no room for is not changed, but it is not what the screen shows: SQL and Results are stacked there, and when that is not enough, the built-in layout is shown. A message says so once, and the sizes cannot be changed until there is room. "No room" replaces this.
 
 ## Default keys
 
