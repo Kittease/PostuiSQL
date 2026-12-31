@@ -2,13 +2,17 @@
 import { findMatch, truncate } from "tui"
 import { visible } from "../../core/index.ts"
 import { focusPanel, notify, openObject } from "../actions.ts"
+import { confirm } from "../components/dialog.ts"
 import { createList, currentItem, goToItem, setItems } from "../components/list.ts"
+import { copyText } from "../copy/text.ts"
+import { plural } from "../copy/writer.ts"
 import { openSearch } from "../list.actions.ts"
 import type { App } from "../panel.ts"
+import { sentence } from "../session.ts"
 import type { AppState } from "../state.ts"
-import { type HistoryEntry, historyLimits, newestEntries, readEntries } from "./entries.ts"
+import { type HistoryEntry, historyLimits, lineOf, newestEntries, readEntries } from "./entries.ts"
 import type { HistoryPicker, HistoryRow } from "./history.state.ts"
-import { historyPath } from "./record.ts"
+import { clearStatements, forgetStatement, historyPath } from "./record.ts"
 
 /** The component that has the keys while the history is open. */
 export const historyComponent = "history"
@@ -18,7 +22,7 @@ function rowsOf(entries: readonly HistoryEntry[]): readonly HistoryRow[] {
   const seen = new Set<string>()
   const rows: HistoryRow[] = []
   for (const entry of entries.toReversed()) {
-    const line = visible(entry.sql.replace(/\s+/g, " ").trim())
+    const line = lineOf(entry)
     if (!seen.has(line)) {
       seen.add(line)
       rows.push({ entry, line })
@@ -69,7 +73,8 @@ export function openHistory(app: App): void {
     return
   }
   app.run(async () => {
-    const text = await services.files.readText(historyPath(services, { scope, name }))
+    const path = historyPath(services, { scope, name })
+    const text = await services.files.readText(path)
     const rows = rowsOf(newestEntries(readEntries(text ?? ""), historyLimits))
     if (rows.length === 0) {
       notify(state, `No statement was run on ${name} yet.`)
@@ -79,22 +84,27 @@ export function openHistory(app: App): void {
       // Something else took the keys while the file was read.
       return
     }
-    const picker: HistoryPicker = { profile: name, rows, list: createList(), pattern: "" }
+    const picker: HistoryPicker = { profile: name, path, rows, list: createList(), pattern: "" }
     filter(picker, "")
-    state.history.picker = picker
-    const close = () => {
-      state.history.picker = null
-    }
-    openSearch(state, {
-      pattern: () => picker.pattern,
-      type: (pattern) => filter(picker, pattern),
-      accept: () => {
-        close()
-        return null
-      },
-      cancel: close,
-      component: historyComponent,
-    })
+    show(state, picker)
+  })
+}
+
+/** Shows statements over the panels, and gives them the keys. */
+function show(state: AppState, picker: HistoryPicker): void {
+  state.history.picker = picker
+  const close = () => {
+    state.history.picker = null
+  }
+  openSearch(state, {
+    pattern: () => picker.pattern,
+    type: (pattern) => filter(picker, pattern),
+    accept: () => {
+      close()
+      return null
+    },
+    cancel: close,
+    component: historyComponent,
   })
 }
 
@@ -121,4 +131,87 @@ export function loadPicked(app: App): void {
   closeHistory(state)
   openObject(state, { kind: "query", title: "scratch" }, row.entry.sql)
   focusPanel(state, "sql")
+}
+
+/** Copies the statement under the cursor as it was written. The history stays open. */
+export function copyPicked(app: App): void {
+  const { picker } = app.state.history
+  const row = picker === null ? null : pickedRow(picker)
+  if (row !== null) {
+    app.run(() => copyText(app, "statement", row.entry.sql))
+  }
+}
+
+/**
+ * Deletes the statement under the cursor from the file, every time that it was run. The cursor goes
+ * to the one below.
+ */
+export function deletePicked(app: App): void {
+  const { state, services } = app
+  const { picker } = state.history
+  const row = picker === null ? null : pickedRow(picker)
+  if (picker === null || row === null) {
+    return
+  }
+  const { line } = row
+  app.run(async () => {
+    try {
+      await forgetStatement(services, picker.path, line)
+    } catch (error) {
+      throw new Error(`The statement was not deleted. ${sentence(error)}`)
+    }
+    const { list } = picker
+    const { cursor } = list
+    picker.rows = picker.rows.filter((other) => other.line !== line)
+    filter(picker, picker.pattern)
+    goToItem(list, cursor + 1)
+    if (picker.rows.length === 0 && state.history.picker?.path === picker.path) {
+      closeHistory(state)
+    }
+    notify(state, `The statement is deleted from the history of ${visible(picker.profile)}.`)
+  })
+}
+
+/** Deletes every statement of the history that is open, once the user agrees. */
+export function clearHistory(app: App): void {
+  const { state, services } = app
+  const { picker } = state.history
+  if (picker === null) {
+    return
+  }
+  const { path, rows, pattern } = picker
+  const profile = visible(picker.profile)
+  const hidden = pattern === "" ? "" : ", also those that the filter hides"
+  app.run(async () => {
+    // The question takes the keys, which closes the history.
+    const accepted = await confirm(app, {
+      title: `Clear the history of ${profile}`,
+      message: `Its ${plural(rows.length, "statement")} will be deleted from this computer${hidden}. This cannot be undone.`,
+      yes: "Delete all",
+      danger: true,
+    })
+    if (!accepted) {
+      reopen(app, picker)
+      return
+    }
+    try {
+      await clearStatements(services, path)
+    } catch (error) {
+      reopen(app, picker)
+      throw new Error(`The history was not cleared. ${sentence(error)}`)
+    }
+    notify(state, `The history of ${profile} is cleared.`, "success")
+  })
+}
+
+/** Shows the history again as it was, unless the connection changed or something has the keys. */
+function reopen({ state, services }: App, picker: HistoryPicker): void {
+  const { profile, dialogs, searching } = state
+  if (profile === null || dialogs.length > 0 || searching !== null) {
+    return
+  }
+  const { scope, name } = profile
+  if (scope !== null && historyPath(services, { scope, name }) === picker.path) {
+    show(state, picker)
+  }
 }

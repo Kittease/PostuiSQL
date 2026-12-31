@@ -363,6 +363,22 @@ describe("in the files of the user", () => {
     assert.equal(globSync("home/.postuisql/state/history/*.jsonl", { cwd: root }).length, 4)
   })
 
+  test("clearing it loses nothing that another PostuiSQL adds after", async () => {
+    const mine = await open({ services: onDisk("both") })
+    const other = await open({ services: onDisk("both") })
+    await runAll(mine, "select 'mine'")
+    await runAll(other, "select 'before'")
+    await command(mine, "history")
+    await press(mine, "ctrl+l")
+    await runAll(other, "select 'while it asks'")
+    await press(mine, "y")
+    await runAll(other, "select 'after'")
+    await runAll(mine, "select 'mine again'")
+    mine.app.detach()
+    other.app.detach()
+    assert.deepEqual(await reopened("both", 0), ["select 'mine again'", "select 'after'"])
+  })
+
   test("only their owner can read them, also once cut", {
     skip: process.platform === "win32",
   }, async () => {
@@ -431,7 +447,15 @@ describe("the list", () => {
     assert.equal(cursor(), 1)
     ui.press("1", "2")
     assert.deepEqual(shown(ui), ["select 12"])
-    assert.match(hints(ui), /^Enter put in the SQL panel · Down Up move · Esc close$/)
+    assert.equal(
+      hints(ui),
+      "Enter use · Down Up move · Ctrl+y copy · Ctrl+x drop · Ctrl+l wipe · Esc close",
+    )
+    ui.terminal.resize(160, 50)
+    assert.equal(
+      hints(ui),
+      "Enter put in the SQL panel · Down Up move · Ctrl+y copy · Ctrl+x delete · Ctrl+l delete all · Esc close",
+    )
   })
 
   test("Escape, Ctrl+c and Backspace on an empty filter close it and change nothing", async () => {
@@ -571,6 +595,141 @@ describe("Enter", () => {
     ui.press("ctrl+o")
     assert.equal(text(ui), "mine")
   })
+})
+
+describe("copying, deleting and clearing", () => {
+  const prose = (ui: UiTest) => ui.screen().replace(/[│╭╮╰╯─\s]+/g, " ")
+
+  /** The history of a profile, open on its newest statement. */
+  async function openHistory(sqls: readonly string[], options: Options = {}): Promise<UiTest> {
+    const ui = await open({ services: withHistory(sqls), ...options })
+    await command(ui, "history")
+    return ui
+  }
+
+  test("Ctrl+y copies the statement as it was written, and stays there", async () => {
+    const ui = await openHistory(["select id\n  from orders", "select 2"])
+    ui.press("down")
+    await press(ui, "ctrl+y")
+    assert.equal(ui.services.clipboard.text, "select id\n  from orders")
+    assert.deepEqual(messages(ui), ["Copied the statement."])
+    assert.equal(ui.app.state.history.picker?.list.cursor, 1)
+    ui.services.clipboard.failNext(new Error("There is no xclip."))
+    await press(ui, "ctrl+y")
+    assert.equal(
+      messages(ui)[0],
+      "The statement was not copied. The system clipboard failed: There is no xclip.",
+    )
+  })
+
+  test("Ctrl+x deletes every run of the statement, and goes to the one below", async () => {
+    const ui = await openHistory(["select 1", "select 2", "select  1", "select 3"])
+    ui.terminal.type("sel")
+    ui.press("down")
+    await press(ui, "ctrl+x")
+    assert.deepEqual(shown(ui), ["select 3", "select 2"])
+    assert.deepEqual(statements(saved(ui.services)), ["select 2", "select 3"])
+    const { picker } = ui.app.state.history
+    assert.equal(picker?.pattern, "sel")
+    assert.equal(picker.list.cursor, 1)
+    assert.deepEqual(messages(ui), ["The statement is deleted from the history of shop-local."])
+    // The last row, then the only one.
+    await press(ui, "ctrl+x")
+    assert.equal(picker.list.cursor, 0)
+    await press(ui, "ctrl+x")
+    assert.deepEqual(saved(ui.services), [])
+    assert.equal(ui.app.state.history.picker, null)
+    assert.equal(ui.app.state.searching, null)
+  })
+
+  test("Ctrl+x keeps what was run since the list was read", async () => {
+    const ui = await openHistory(["select 1", "select 2"])
+    const path = historyPath(ui.services, local)
+    const other = { at: 1, durationMs: 1, outcome: "done", detail: "", sql: "select 3" } as const
+    await ui.services.files.appendText(path, writeEntry(other))
+    await press(ui, "ctrl+x")
+    assert.deepEqual(statements(saved(ui.services)), ["select 1", "select 3"])
+  })
+
+  test("nothing happens on nothing", async () => {
+    const ui = await openHistory(["select 1"])
+    ui.terminal.type("nope")
+    await press(ui, "ctrl+y")
+    await press(ui, "ctrl+x")
+    assert.equal(ui.services.clipboard.text, "")
+    assert.equal(saved(ui.services).length, 1)
+    assert.deepEqual(messages(ui), [])
+  })
+
+  test("Ctrl+l asks, then clears the history of this profile only", async () => {
+    const services = withHistory(["select 1", "select 2", "select 1"])
+    const entry = { at: 1, durationMs: 1, outcome: "done", detail: "", sql: "select 9" } as const
+    services.files.contents.set(historyPath(services, production), writeEntry(entry))
+    const ui = await open({ services })
+    await command(ui, "history")
+    ui.terminal.type("2")
+    await press(ui, "ctrl+l")
+    assert.match(prose(ui), /Clear the history of shop-local/)
+    assert.match(
+      prose(ui),
+      /Its 2 statements will be deleted from this computer, also those that the filter hides\./,
+    )
+    await press(ui, "y")
+    assert.deepEqual(saved(services), [])
+    assert.deepEqual(statements(saved(services, production)), ["select 9"])
+    assert.equal(ui.app.state.history.picker, null)
+    assert.deepEqual(messages(ui), ["The history of shop-local is cleared."])
+    await command(ui, "history")
+    assert.equal(messages(ui).at(-1), "No statement was run on shop-local yet.")
+  })
+
+  for (const key of ["n", "escape", "enter"]) {
+    test(`${key} clears nothing, and shows the history as it was`, async () => {
+      const ui = await openHistory(["select 1", "select 2", "select 3"])
+      ui.terminal.type("sel")
+      ui.press("down")
+      const before = ui.screen()
+      await press(ui, "ctrl+l", key)
+      assert.equal(ui.screen(), before)
+      assert.equal(saved(ui.services).length, 3)
+      ui.terminal.type("ect 1")
+      assert.deepEqual(shown(ui), ["select 1"])
+    })
+  }
+
+  test("a file that cannot be written says so, and the statements stay", async () => {
+    const ui = await openHistory(["select 1", "select 2"])
+    ui.services.files.failNext(new Error("The disk is read-only."))
+    await press(ui, "ctrl+x")
+    assert.equal(messages(ui)[0], "The statement was not deleted. The disk is read-only.")
+    assert.equal(shown(ui).length, 2)
+    await press(ui, "ctrl+l")
+    ui.services.files.failNext(new Error("The disk is read-only."))
+    await press(ui, "y")
+    assert.equal(messages(ui)[1], "The history was not cleared. The disk is read-only.")
+    assert.equal(shown(ui).length, 2)
+  })
+
+  test("a read-only profile has them too: they are about files", async () => {
+    const services = createFakeServices()
+    const ui = await open({ services, profile: 2 })
+    await runAll(ui, "select 1; select 2")
+    await command(ui, "history")
+    await press(ui, "ctrl+y")
+    assert.equal(services.clipboard.text, "select 2")
+    await press(ui, "ctrl+x")
+    assert.deepEqual(statements(saved(services, production)), ["select 1"])
+    await press(ui, "ctrl+l", "y")
+    assert.deepEqual(saved(services, production), [])
+  })
+
+  for (const [columns, rows] of sizes) {
+    test(`the question, at ${columns}x${rows}`, async (t) => {
+      const ui = await openHistory(["select 1", "select 2"], { columns, rows })
+      await press(ui, "ctrl+l")
+      t.assert.snapshot(ui.screen(), asText)
+    })
+  }
 })
 
 test("ages and outcomes in words", () => {

@@ -1,6 +1,6 @@
 // The history of a profile as it is written: one JSON object on each line, the newest last.
 import { createHash } from "node:crypto"
-import type { ScopedRef } from "../../core/index.ts"
+import { type ScopedRef, visible } from "../../core/index.ts"
 import { type Token, tokenize } from "../../sql/tokenizer.ts"
 
 /** How a statement ended. */
@@ -71,6 +71,11 @@ export function readEntries(text: string): readonly HistoryEntry[] {
     }
   }
   return entries
+}
+
+/** A statement on one line. Two runs of the same statement have the same one. */
+export function lineOf({ sql }: HistoryEntry): string {
+  return visible(sql.replace(/\s+/g, " ").trim())
 }
 
 /** The newest statements that fit in the limits, in the same order. */

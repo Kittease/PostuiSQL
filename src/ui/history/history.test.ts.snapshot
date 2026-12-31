@@ -213,3 +213,83 @@ exports[`at 80x24, the history, a filter and nothing that matches 3`] = `
 │                                                                            │
 ╰────────────────────────────────────────────────────────────────── 0 of 64 ─╯
 `;
+
+exports[`copying, deleting and clearing > the question, at 160x50 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1                                                                                                                          │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││                                                                                                                            │
+│   t products                 8 ││                                                                                                                            │
+│   v v_monthly_revenue          ││                                                                                                                            │
+│ ▾ audit                        ││                                                                                                                            │
+│   t events               48.0M ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││             ╭─ Clear the history of shop-local ────────────────────────────╮                                               │
+│                                ││             │ Its 2 statements will be deleted from this computer. This    │                                               │
+│                                ││             │ cannot be undone.                                            │                                               │
+│                                ││             │                                                              │                                               │
+╰────────────────────────────────╯│             │   Delete all   [ Cancel ]                                    │                                               │
+╭─ 3 Changes ────────────────────╮│             ╰──────────────────────────────────────────────────────────────╯                                               │
+│ Nothing queued                 ││                                                        ▀█▀▄██▄▄▄▀█▀                                                        │
+│                                ││                                                          ▀ ████ ▀                                                          │
+│                                ││                                                            ▀██▄█▀                                                          │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ y yes · n no · Tab other button · Enter accept · Esc cancel
+`;
+
+exports[`copying, deleting and clearing > the question, at 80x24 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
+│ ● shop-local      repo ││ 1                                                  │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│       ╭─ Clear the history of shop-local ────────────────────────────╮───────╮
+│       │ Its 2 statements will be deleted from this computer. This    │       │
+│       │ cannot be undone.                                            │       │
+│       │                                                              │       │
+╰───────│   Delete all   [ Cancel ]                                    │       │
+╭─ 2 Sch╰──────────────────────────────────────────────────────────────╯       │
+│ ▾ public               ││                    ▀█▀▄██▄▄▄▀█▀                    │
+╰────────────────────────╯│                      ▀ ████ ▀                      │
+╭─ 3 Changes ────────────╮│                        ▀██▄█▀                      │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
+  NORMAL  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ y yes · n no · Tab other button · Enter accept · Esc cancel
+`;

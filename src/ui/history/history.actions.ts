@@ -2,7 +2,14 @@
 import { type ListState, moveCursor, movePage } from "../components/list.ts"
 import type { Action, Binding, Mode } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
-import { closeHistory, historyComponent, loadPicked } from "./history.ts"
+import {
+  clearHistory,
+  closeHistory,
+  copyPicked,
+  deletePicked,
+  historyComponent,
+  loadPicked,
+} from "./history.ts"
 
 const typing: readonly Mode[] = ["command"]
 
@@ -26,7 +33,7 @@ export function historyActions(app: App): readonly Action[] {
     {
       id: "history.load",
       description: "put the statement in the SQL panel",
-      hint: { label: "put in the SQL panel" },
+      hint: { label: "put in the SQL panel", short: "use" },
       bindings: inHistory("enter"),
       run: () => loadPicked(app),
     },
@@ -55,6 +62,27 @@ export function historyActions(app: App): readonly Action[] {
       description: "go half a page up in the history",
       bindings: inHistory("pageup"),
       run: () => onList((list) => movePage(list, -1)),
+    },
+    {
+      id: "history.copy",
+      description: "copy the statement",
+      hint: { label: "copy" },
+      bindings: inHistory("ctrl+y"),
+      run: () => copyPicked(app),
+    },
+    {
+      id: "history.delete",
+      description: "delete the statement from the history",
+      hint: { label: "delete", short: "drop" },
+      bindings: inHistory("ctrl+x"),
+      run: () => deletePicked(app),
+    },
+    {
+      id: "history.clear",
+      description: "delete the whole history of the profile",
+      hint: { label: "delete all", short: "wipe" },
+      bindings: inHistory("ctrl+l"),
+      run: () => clearHistory(app),
     },
     {
       id: "history.close",

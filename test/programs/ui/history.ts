@@ -1,5 +1,5 @@
 // The history: statements recorded on two profiles, a filter, a statement put back in the SQL panel,
-// and a file that is damaged and too long.
+// one copied, one deleted, the whole cleared, and a file that is damaged and too long.
 import { createFakeServices } from "../../../src/core/fakes/index.ts"
 import { focusPanel, openObject } from "../../../src/ui/actions.ts"
 import { historyLimits, writeEntry } from "../../../src/ui/history/entries.ts"
@@ -13,6 +13,10 @@ export const expected: readonly string[] = [
   "No statement matches.",
   "files 1001 1",
   "5 SQL  test  test 2  scratch",
+  "copied select id from orders",
+  "deleted 1000 1",
+  "Its 999 statements will be deleted",
+  "cleared 1 1 0",
 ]
 
 export async function run(): Promise<void> {
@@ -67,7 +71,23 @@ export async function run(): Promise<void> {
   show("filtered")
   await press("enter")
   show("loaded")
-  const counts = [...files.contents.values()].map((text) => text.trimEnd().split("\n").length)
-  console.log("files", ...counts.sort((a, b) => b - a))
+  const count = (step: string) => {
+    const counts = [...files.contents.values()].map((text) => text.split("\n").length - 1)
+    console.log(step, ...counts.sort((a, b) => b - a))
+  }
+  count("files")
   console.log([...files.contents.keys()].sort().join(" "))
+  await command("history")
+  await press("down", "ctrl+y")
+  console.log("copied", services.clipboard.text)
+  await press("ctrl+x")
+  show("without one")
+  count("deleted")
+  await press("ctrl+l")
+  show("asked")
+  await press("escape")
+  show("kept")
+  await press("ctrl+l", "y")
+  show("cleared")
+  count("cleared")
 }

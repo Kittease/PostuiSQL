@@ -12,8 +12,10 @@ export interface HistoryRow {
 export interface HistoryPicker {
   /** The name of the profile. */
   readonly profile: string
+  /** The file that the statements are in. */
+  readonly path: string
   /** Each statement once, the newest first. */
-  readonly rows: readonly HistoryRow[]
+  rows: readonly HistoryRow[]
   /** The rows that match, with their index in `rows` as id. */
   readonly list: ListState
   /** What is typed to filter them. */

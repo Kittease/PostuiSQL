@@ -8,6 +8,7 @@ import {
   hasPassword,
   historyFileName,
   historyLimits,
+  lineOf,
   longestStatement,
   newestEntries,
   readEntries,
@@ -34,6 +35,31 @@ async function trim({ files }: Services, path: string): Promise<void> {
     },
     { private: true },
   )
+}
+
+/** Deletes every run of a statement, given as `lineOf` writes it. The others stay. */
+export async function forgetStatement(
+  { files }: Services,
+  path: string,
+  line: string,
+): Promise<void> {
+  await files.changeText(
+    path,
+    (text) =>
+      readEntries(text)
+        .filter((entry) => lineOf(entry) !== line)
+        .map(writeEntry)
+        .join(""),
+    { private: true },
+  )
+}
+
+/**
+ * Deletes every statement that a file has now. The file stays, empty: another PostuiSQL can be
+ * adding to it, and what it adds next is kept.
+ */
+export async function clearStatements({ files }: Services, path: string): Promise<void> {
+  await files.changeText(path, () => "", { private: true })
 }
 
 /**
