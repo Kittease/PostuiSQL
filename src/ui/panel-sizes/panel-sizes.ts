@@ -6,12 +6,10 @@ import {
   mainArrangements,
   type PanelLayout,
   PanelLayoutError,
-  type PanelSide,
   panelsIn,
   parsePanelLayout,
   type Services,
   withoutSizes,
-  withPanelBeside,
   writePanelLayout,
 } from "../../core/index.ts"
 import { focusPanel, notify } from "../actions.ts"
@@ -212,7 +210,7 @@ export function toggleSidebar(app: App): void {
 }
 
 /** The first keys of an action, as they are written, or null when it has none. */
-function keysOf({ keymap }: App, id: string): string | null {
+export function keysOf({ keymap }: App, id: string): string | null {
   const binding = keymap.bindings().find(({ action }) => action === id)
   return binding === undefined ? null : displayKeys(binding.chords)
 }
@@ -342,20 +340,6 @@ function canPlace({ state }: App): boolean {
     notify(state, refusal)
   }
   return refusal === null
-}
-
-/** Puts the focused panel, SQL or Results, on a side of the other one. Says why when it cannot. */
-export function placePanel(app: App, side: PanelSide): void {
-  const { state } = app
-  const { focus } = state
-  if (focus !== "sql" && focus !== "results") {
-    notify(state, "The sidebar stays on the left. Go to SQL or Results to place them.")
-  } else if (canPlace(app)) {
-    const other = focus === "sql" ? "results" : "sql"
-    const [moved, beside] = [numberOf(focus), numberOf(other)]
-    changeLayout(state, withPanelBeside(chosenLayout(state), moved, beside, side))
-    bringPanels(state, app.screen(), [other])
-  }
 }
 
 /** Puts SQL and Results side by side or stacked, by the name of the arrangement, in their order. */

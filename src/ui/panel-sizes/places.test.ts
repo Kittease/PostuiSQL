@@ -100,16 +100,16 @@ function assertWhole(ui: UiTest): void {
 }
 
 describe("at 160x50", () => {
-  test("Ctrl+w H, L, K and J put the focused panel on that side", async () => {
+  test("Ctrl+w H, L, K and J with a count put the focused panel on that side of the other one", async () => {
     for (const [panel, keys, expected] of [
-      ["sql", "ctrl+w H", "34,0 97,0"],
-      ["sql", "ctrl+w L", "97,0 34,0"],
-      ["sql", "ctrl+w K", "34,0 34,8"],
-      ["sql", "ctrl+w J", "34,40 34,0"],
-      ["results", "ctrl+w H", "97,0 34,0"],
-      ["results", "ctrl+w L", "34,0 97,0"],
-      ["results", "ctrl+w K", "34,40 34,0"],
-      ["results", "ctrl+w J", "34,0 34,8"],
+      ["sql", "ctrl+w 6 H", "34,0 97,0"],
+      ["sql", "ctrl+w 6 L", "97,0 34,0"],
+      ["sql", "ctrl+w 6 K", "34,0 34,8"],
+      ["sql", "ctrl+w 6 J", "34,40 34,0"],
+      ["results", "ctrl+w 5 H", "97,0 34,0"],
+      ["results", "ctrl+w 5 L", "34,0 97,0"],
+      ["results", "ctrl+w 5 K", "34,40 34,0"],
+      ["results", "ctrl+w 5 J", "34,0 34,8"],
     ] as const) {
       const ui = await openRows(160, 50)
       focus(ui, panel)
@@ -125,7 +125,7 @@ describe("at 160x50", () => {
     const before = ui.screen()
     press(ui, "ctrl+w L")
     assert.notEqual(ui.screen(), before)
-    press(ui, "ctrl+w J")
+    press(ui, "ctrl+w 5 J")
     assert.equal(ui.screen(), before)
   })
 
@@ -169,7 +169,7 @@ describe("at 160x50", () => {
 
   test("the panel gets wider on the right too, when it is there", async () => {
     const ui = await openRows(160, 50)
-    press(ui, "ctrl+w H")
+    press(ui, "ctrl+w 5 H")
     press(ui, "5 ctrl+w >")
     assert.equal(places(ui), "102,0 34,0")
     focus(ui, "sql")
@@ -199,13 +199,13 @@ describe("at 160x50", () => {
     assert.equal(places(ui), "126,0 126,8")
     press(ui, "ctrl+w L")
     assert.equal(places(ui), "100,0 126,0")
-    press(ui, "ctrl+w J")
+    press(ui, "ctrl+w 5 J")
     assert.equal(places(ui), "126,0 126,8")
   })
 
   test("Ctrl+w = resets the widths and leaves the places", async () => {
     const ui = await openRows(160, 50)
-    press(ui, "ctrl+w H")
+    press(ui, "ctrl+w 5 H")
     press(ui, "7 ctrl+w >")
     press(ui, "ctrl+w =")
     assert.equal(places(ui), "97,0 34,0")
@@ -238,18 +238,18 @@ describe("at 160x50", () => {
     ])
     assert.deepEqual(path(["2 ctrl+h", "ctrl+k", "2 ctrl+l"]), ["changes", "schema", "results"])
     // The other way round.
-    press(ui, "ctrl+w H")
+    press(ui, "ctrl+w 5 H")
     assert.deepEqual(path(["ctrl+l", "ctrl+h", "ctrl+h"]), ["sql", "results", "schema"])
     // One above the other.
     press(ui, "g 6")
-    press(ui, "ctrl+w K")
+    press(ui, "ctrl+w 5 K")
     assert.deepEqual(path(["ctrl+j", "ctrl+j", "ctrl+k"]), ["sql", "sql", "results"])
     assert.deepEqual(path(["ctrl+h", "ctrl+l"]), ["schema", "results"])
   })
 
   test("Ctrl+h stays in the main pane without the sidebar, and the numbers do not change", async () => {
     const ui = await openRows(160, 50)
-    press(ui, "ctrl+w H")
+    press(ui, "ctrl+w 5 H")
     press(ui, "ctrl+w s")
     for (const [keys, expected] of [
       ["ctrl+h", "results"],
@@ -278,13 +278,13 @@ describe("at 160x50", () => {
 
   test("the places and the width are there the next time", async () => {
     const ui = await openRows(160, 50)
-    press(ui, "ctrl+w H")
+    press(ui, "ctrl+w 5 H")
     press(ui, "ctrl+w 1 0 <")
     const next = await restart(ui)
     assert.equal(places(next), "87,0 34,0")
     assert.equal(saved(next), '{"layout":"(1/2/3/4):34 | 6 | 5:73"}\n')
     press(next, "g 5")
-    press(next, "ctrl+w K")
+    press(next, "ctrl+w 6 K")
     press(next, "ctrl+w =")
     const last = await restart(next)
     assert.equal(places(last), "34,0 34,8")
@@ -344,7 +344,7 @@ describe("at 160x50", () => {
     await command(ui, "report sales-dashboard")
     assert.equal(places(ui), "none 34,0")
     t.assert.snapshot(ui.screen(), asText)
-    press(ui, "ctrl+w H")
+    await command(ui, "layout stacked")
     assert.deepEqual(messages(ui), ["A report hides SQL and Results. Close it to place them."])
     ui.press("escape", "escape")
     await ui.settle()
@@ -355,7 +355,7 @@ describe("at 160x50", () => {
 describe("at 80x24, where the lists, SQL and Results do not fit side by side", () => {
   test("the lists leave, a message says so once, and Ctrl+w s brings them or hides them", async () => {
     const ui = await openRows(80, 24)
-    press(ui, "ctrl+w L")
+    press(ui, "ctrl+w 5 L")
     await ui.settle()
     assert.ok(ui.screen().includes(noRoom), ui.screen())
     assert.deepEqual(messages(ui), [noRoom])
@@ -378,7 +378,7 @@ describe("at 80x24, where the lists, SQL and Results do not fit side by side", (
 
   test("every key that goes to a panel brings it back in place of another one", async () => {
     const ui = await openRows(80, 24)
-    press(ui, "ctrl+w L")
+    press(ui, "ctrl+w 5 L")
     await ui.settle()
     press(ui, "escape")
     for (const [keys, panel, panels] of [
@@ -404,7 +404,7 @@ describe("at 80x24, where the lists, SQL and Results do not fit side by side", (
 
   test("they come back with the room, as wide as they were", async () => {
     const ui = await openRows(160, 50)
-    press(ui, "ctrl+w L")
+    press(ui, "ctrl+w 5 L")
     press(ui, "5 ctrl+w <")
     const before = ui.screen()
     ui.terminal.resize(80, 24)
@@ -448,7 +448,7 @@ describe("at 80x24, where the lists, SQL and Results do not fit side by side", (
       services.shop.respond(sql, { fields: [computedField("n", 23)], rows: [["1"]] })
       const ui = await openRows(80, 24, services)
       ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, sql))
-      press(ui, "ctrl+w L")
+      press(ui, "ctrl+w 5 L")
       press(ui, "g 2")
       press(ui, "g 5")
       assert.equal(shown(ui), "12345")
@@ -523,14 +523,14 @@ test("from 86 columns they fit next to the sidebar, and without it on the smalle
     [120, "34,0 77,0"],
   ] as const) {
     const ui = await openRows(columns, 24)
-    press(ui, "ctrl+w L")
+    press(ui, "ctrl+w 5 L")
     press(ui, "escape")
     assert.equal(places(ui), expected, `${columns}`)
     assertWhole(ui)
   }
   const ui = await openRows(60, 16)
   press(ui, "ctrl+w s")
-  press(ui, "ctrl+w L")
+  press(ui, "ctrl+w 5 L")
   assert.equal(places(ui), "0,0 26,0")
   for (const tab of ["structure", "chart", "explain", "relations", "results"] as const) {
     ui.update((state) => showTab(state, tab))
@@ -540,23 +540,9 @@ test("from 86 columns they fit next to the sidebar, and without it on the smalle
   assert.equal(places(ui), "0,0 26,0")
 })
 
-test("in the sidebar, the keys do nothing and say why", async () => {
-  const ui = await openRows(160, 50)
-  focus(ui, "schema")
-  const before = ui.terminal.screen().slice(0, 48)
-  for (const key of ["H", "L", "K", "J"]) {
-    press(ui, `ctrl+w ${key}`)
-  }
-  assert.deepEqual(ui.terminal.screen().slice(0, 48), before)
-  assert.deepEqual(messages(ui), [
-    "The sidebar stays on the left. Go to SQL or Results to place them.",
-  ])
-})
-
 test("a zoomed panel keeps all the room, and a message says why", async () => {
   const ui = await openRows(160, 50)
   ui.press("+")
-  press(ui, "ctrl+w L")
   await command(ui, "layout side-by-side")
   assert.deepEqual(messages(ui), [
     "A zoomed panel has all the room. Leave the zoom to place SQL and Results.",
@@ -589,7 +575,7 @@ describe("layout.main", () => {
     const ui = await open(160, 50, services)
     assert.equal(places(ui), "34,0 97,0")
     press(ui, "g 6")
-    press(ui, "ctrl+w J")
+    press(ui, "ctrl+w 5 J")
     const next = await restart(ui)
     assert.equal(places(next), "34,0 34,8")
   })
@@ -612,7 +598,7 @@ describe("layout.main", () => {
     assert.equal(places(next), "34,0 97,0")
     await command(next, "set layout.main stacked")
     press(next, "g 5")
-    press(next, "ctrl+w H")
+    press(next, "ctrl+w 6 H")
     assert.equal(places(next), "34,0 97,0")
   })
 })
@@ -660,7 +646,7 @@ describe("a layout written by hand in the file", () => {
     assert.deepEqual(messages(alone), [
       "The sidebar is hidden, so no width can change. Ctrl+w s shows it again.",
     ])
-    press(alone, "ctrl+w L")
+    await command(alone, "layout side-by-side")
     assert.equal(
       messages(alone).at(-1),
       "SQL or Results is hidden. Show it with g5 or g6 to place them.",
@@ -713,12 +699,9 @@ describe("a layout written by hand in the file", () => {
   })
 })
 
-test("the help lists the keys and the command", async () => {
+test("the help lists the command", async () => {
   const ui = await open(160, 50)
   ui.press("?", "/")
-  ui.terminal.type("the other")
-  assert.match(ui.screen(), /Ctrl\+w H +put SQL or Results on the left of the other/)
-  ui.press("escape", "/")
   ui.terminal.type(":layout")
   assert.match(ui.screen(), /:layout <name> +place SQL and Results stacked or side-by-side/)
 })

@@ -1,0 +1,98 @@
+exports[`the layouts of the design are reached with their keys at 120x30 > Results on top over the whole width, and the rest below 1`] = `
+╭─ 6  Results  Structure  Chart  Explain  Relations ───────────────────────────────────────────────────────────────────╮
+│   ◻ id pk  customer_id fk  status      total  currency  items                    shipped_at              created_at  │
+│   ◻  1064            19 →  paid       348.54  EUR       {"qty":4,"sku":"DK-15"}  NULL                    2026-12…+00 │
+│   ◻  1063            13 →  refunded   354.86  USD       {"qty":1,"sku":"CB-07"}  2026-12-30 09:35:00+00  2026-12…+00 │
+│   ◻  1062            17 →  refunded   310.49  USD       {"qty":3,"sku":"CB-07"}  2026-12-29 09:58:00+00  2026-12…+00 │
+│   ◻  1061            20 →  cancelled  484.51  EUR       {"qty":1,"sku":"KB-01"}  NULL                    2026-12…+00 │
+│   ◻  1060             3 →  refunded   346.25  EUR       {"qty":3,"sku":"ST-03"}  2026-12-28 09:51:00+00  2026-12…+00 │
+│   ◻  1059            11 →  cancelled  396.07  USD       {"qty":3,"sku":"CB-07"}  NULL                    2026-12…+00 │
+│   ◻  1058             4 →  paid       400.91  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12…+00 │
+│   ◻  1057            10 →  paid       228.27  USD       {"qty":4,"sku":"KB-01"}  NULL                    2026-12…+00 │
+│   ◻  1056             9 →  paid       365.85  EUR       {"qty":4,"sku":"MS-12"}  NULL                    2026-12…+00 │
+│   ◻  1055             8 →  refunded   177.76  EUR       {"qty":2,"sku":"DK-15"}  2026-12-26 09:11:00+00  2026-12…+00 │
+│   ◻  1054            22 →  paid        39.63  EUR       {"qty":3,"sku":"KB-01"}  NULL                    2026-12…+00 │
+╰───────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                   │
+│ ○ shop-staging            repo ││                                                                                    │
+│ ○ shop-prod            RO user ││                                                                                    │
+╰────────────────────────────────╯│                                                                                    │
+╭─ 2 Schema ─────────────────────╮│                                                                                    │
+│ ▾ public                       ││                                                                                    │
+╰────────────────────────────────╯│                                                                                    │
+╭─ 3 Changes ────────────────────╮│                                                                                    │
+│ Nothing queued                 ││                                                                                    │
+╰────────────────────────────────╯│                                                                                    │
+╭─ 4 Queries & reports ──────────╮│                                                                                    │
+│ ◇ pending-orders               ││                                                                                    │
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · ? help
+`;
+
+exports[`the layouts of the design are reached with their keys at 120x30 > Schema and SQL on the left, and Results on the whole right 1`] = `
+╭─ 2 Schema ───────────────────────────────────────────────╮╭─ 6  Results  Structure  Chart  Explain  Relations ───────╮
+│ ▾ public                                                 ││   ◻ id pk  customer_id fk  status      total  currency   │
+│   t customers                                      12.4k ││   ◻  1064            19 →  paid       348.54  EUR        │
+│   t order_items                                     3.2M ││   ◻  1063            13 →  refunded   354.86  USD        │
+│   t orders                                          1.0M ││   ◻  1062            17 →  refunded   310.49  USD        │
+│   t products                                           8 ││   ◻  1061            20 →  cancelled  484.51  EUR        │
+│   v v_monthly_revenue                                    ││   ◻  1060             3 →  refunded   346.25  EUR        │
+│ ▾ audit                                                  ││   ◻  1059            11 →  cancelled  396.07  USD        │
+│   t events                                         48.0M ││   ◻  1058             4 →  paid       400.91  EUR        │
+│                                                          ││   ◻  1057            10 →  paid       228.27  USD        │
+│                                                          ││   ◻  1056             9 →  paid       365.85  EUR        │
+│                                                          ││   ◻  1055             8 →  refunded   177.76  EUR        │
+│                                                          ││   ◻  1054            22 →  paid        39.63  EUR        │
+╰──────────────────────────────────────────────────────────╯│   ◻  1053            17 →  paid        49.27  EUR        │
+╭─ 5 SQL · orders ─────────────────────────────────────────╮│   ◻  1052            24 →  pending    384.60  EUR        │
+│ 1   SELECT * FROM public.orders;                         ││   ◻  1051            16 →  paid       496.87  USD        │
+│                                                          ││   ◻  1050            16 →  shipped    331.04  EUR        │
+│                                                          ││   ◻  1049            18 →  refunded   438.11  EUR        │
+│                                                          ││   ◻  1048            13 →  refunded   150.84  USD        │
+│                                                          ││   ◻  1047            20 →  refunded   208.34  EUR        │
+│                                                          ││   ◻  1046            12 →  shipped    147.81  EUR        │
+│                                                          ││   ◻  1045             7 →  cancelled  207.84  EUR        │
+│                                                          ││   ◻  1044             4 →  shipped    359.35  EUR        │
+│                                                          ││   ◻  1043            10 →  pending    192.14  EUR        │
+│                                                          ││   ◻  1042             4 →  paid        44.11  EUR        │
+│                                                          ││   ◻  1041             2 →  shipped    286.95  EUR        │
+│                                                          ││   ◻  1040             6 →  shipped    464.68  EUR        │
+╰──────────────────────────────────────────────────────────╯╰───────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · ? help
+`;
+
+exports[`the layouts of the design are reached with their keys at 120x30 > only SQL on the left, and Results on the right 1`] = `
+╭─ 5 SQL · orders ─────────────────────────────────────────╮╭─ 6  Results  Structure  Chart  Explain  Relations ───────╮
+│ 1   SELECT * FROM public.orders;                         ││   ◻ id pk  customer_id fk  status      total  currency   │
+│                                                          ││   ◻  1064            19 →  paid       348.54  EUR        │
+│                                                          ││   ◻  1063            13 →  refunded   354.86  USD        │
+│                                                          ││   ◻  1062            17 →  refunded   310.49  USD        │
+│                                                          ││   ◻  1061            20 →  cancelled  484.51  EUR        │
+│                                                          ││   ◻  1060             3 →  refunded   346.25  EUR        │
+│                                                          ││   ◻  1059            11 →  cancelled  396.07  USD        │
+│                                                          ││   ◻  1058             4 →  paid       400.91  EUR        │
+│                                                          ││   ◻  1057            10 →  paid       228.27  USD        │
+│                                                          ││   ◻  1056             9 →  paid       365.85  EUR        │
+│                                                          ││   ◻  1055             8 →  refunded   177.76  EUR        │
+│                                                          ││   ◻  1054            22 →  paid        39.63  EUR        │
+│                                                          ││   ◻  1053            17 →  paid        49.27  EUR        │
+│                                                          ││   ◻  1052            24 →  pending    384.60  EUR        │
+│                                                          ││   ◻  1051            16 →  paid       496.87  USD        │
+│                                                          ││   ◻  1050            16 →  shipped    331.04  EUR        │
+│                                                          ││   ◻  1049            18 →  refunded   438.11  EUR        │
+│                                                          ││   ◻  1048            13 →  refunded   150.84  USD        │
+│                                                          ││   ◻  1047            20 →  refunded   208.34  EUR        │
+│                                                          ││   ◻  1046            12 →  shipped    147.81  EUR        │
+│                                                          ││   ◻  1045             7 →  cancelled  207.84  EUR        │
+│                                                          ││   ◻  1044             4 →  shipped    359.35  EUR        │
+│                                                          ││   ◻  1043            10 →  pending    192.14  EUR        │
+│                                                          ││   ◻  1042             4 →  paid        44.11  EUR        │
+│                                                          ││   ◻  1041             2 →  shipped    286.95  EUR        │
+│                                                          ││   ◻  1040             6 →  shipped    464.68  EUR        │
+╰──────────────────────────────────────────────────────────╯╰───────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · Ctrl+w s sidebar · ? help
+`;

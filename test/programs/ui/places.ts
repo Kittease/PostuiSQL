@@ -5,15 +5,15 @@ import { openUiTest } from "../../helpers/ui.ts"
 /** What it must print, whatever else it does. */
 export const expected: readonly string[] = [
   "g 5 34,0 34,8 sql",
-  "ctrl+w H 34,0 97,0 sql",
+  "ctrl+w 6 H 34,0 97,0 sql",
   "ctrl+w 1 0 > 34,0 107,0 sql",
   "1 0 ctrl+w - 34,0 97,0 sql",
   "ctrl+l 34,0 97,0 results",
-  "ctrl+w H 97,0 34,0 results",
+  "ctrl+w 5 H 97,0 34,0 results",
   "3 ctrl+w > 100,0 34,0 results",
   "ctrl+w s 100,0 0,0 results",
-  "ctrl+w K 0,40 0,0 results",
-  "ctrl+w H 80,0 0,0 results",
+  "ctrl+w 5 K 0,40 0,0 results",
+  "ctrl+w 5 H 80,0 0,0 results",
   "ctrl+w s 97,0 34,0 results",
   '{"layout":"(1/2/3/4):34 | 6 | 5"}',
   "No room for every panel: g1 to g6 show the others.",
@@ -32,15 +32,15 @@ export async function run(): Promise<void> {
   }
   for (const keys of [
     "g 5",
-    "ctrl+w H",
+    "ctrl+w 6 H",
     "ctrl+w 1 0 >",
     "1 0 ctrl+w -",
     "ctrl+l",
-    "ctrl+w H",
+    "ctrl+w 5 H",
     "3 ctrl+w >",
     "ctrl+w s",
-    "ctrl+w K",
-    "ctrl+w H",
+    "ctrl+w 5 K",
+    "ctrl+w 5 H",
     "ctrl+w s",
   ]) {
     ui.press(...keys.split(" "))
