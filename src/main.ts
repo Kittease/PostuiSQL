@@ -49,6 +49,7 @@ function demoServices(projectDir: string | undefined): Services {
       kindOf: (path) => disk.kindOf(path),
       writeText: (path, text) => files.writeText(path, text),
       appendText: (path, text) => files.appendText(path, text),
+      changeText: (path, change) => files.changeText(path, change),
       list: (path) => files.list(path),
       remove: (path) => files.remove(path),
     },

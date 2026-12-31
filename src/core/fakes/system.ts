@@ -160,6 +160,15 @@ export class FakeFiles extends Gate implements FileService {
     this.contents.set(path, (this.contents.get(path) ?? "") + text)
   }
 
+  async changeText(path: string, change: (text: string) => string | null): Promise<void> {
+    await this.pass()
+    const text = this.contents.get(path)
+    const changed = text === undefined ? null : change(text)
+    if (changed !== null) {
+      this.contents.set(path, changed)
+    }
+  }
+
   /** `pause` and `failNext` also work on each part that is written. */
   async openWriter(path: string): Promise<FileWriter> {
     await this.pass()

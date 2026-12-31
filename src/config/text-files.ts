@@ -5,20 +5,23 @@ import type { TextFiles } from "../core/index.ts"
 /** Reads the files of this computer. */
 export function createTextFiles(): TextFiles {
   return {
-    readText: async (path) => {
-      let bytes: Buffer
-      try {
-        bytes = readFileSync(path)
-      } catch (error) {
-        if (codeOf(error) === "ENOENT") {
-          return null
-        }
-        const reason = error instanceof Error ? error.message : String(error)
-        throw new Error(`Could not read ${path}: ${reason}`, { cause: error })
-      }
-      return decode(bytes, path)
-    },
+    readText: async (path) => readTextFile(path),
   }
+}
+
+/** Reads a file, or gives null when it does not exist. Throws when it is not UTF-8 text. */
+export function readTextFile(path: string): string | null {
+  let bytes: Buffer
+  try {
+    bytes = readFileSync(path)
+  } catch (error) {
+    if (codeOf(error) === "ENOENT") {
+      return null
+    }
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new Error(`Could not read ${path}: ${reason}`, { cause: error })
+  }
+  return decode(bytes, path)
 }
 
 /** Reads stdin to its end. */

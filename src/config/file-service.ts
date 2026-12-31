@@ -2,9 +2,10 @@
 import { lstatSync, readdirSync, rmSync, statSync } from "node:fs"
 import { join } from "node:path"
 import type { FileEntry, FileService, FileWriter } from "../core/index.ts"
-import { addToFile, FileReplacement, replaceFile } from "./files.ts"
+import { lockFile } from "./file-lock.ts"
+import { addToFile, directoryMode, FileReplacement, notSaved, replaceFile } from "./files.ts"
 import { expandHome, type PathEnvironment } from "./paths.ts"
-import { createTextFiles } from "./text-files.ts"
+import { createTextFiles, readTextFile } from "./text-files.ts"
 
 /** Creates the files of this computer. `environment` tells where the home directory is. */
 export function createFileService(environment: PathEnvironment): FileService {
@@ -17,7 +18,23 @@ export function createFileService(environment: PathEnvironment): FileService {
       replaceFile(place(path), text, options?.private === true)
     },
     appendText: async (path, text, options) => {
-      addToFile(place(path), text, options?.private === true)
+      const file = place(path)
+      const ownerOnly = options?.private === true
+      await lockToWrite(file, ownerOnly, () => addToFile(file, text, ownerOnly))
+    },
+    changeText: async (path, change, options) => {
+      const file = place(path)
+      const ownerOnly = options?.private === true
+      if ((await texts.readText(file)) === null) {
+        return
+      }
+      await lockToWrite(file, ownerOnly, () => {
+        const text = readTextFile(file)
+        const changed = text === null ? null : change(text)
+        if (changed !== null) {
+          replaceFile(file, changed, ownerOnly)
+        }
+      })
     },
     openWriter: async (path, options) => writerOf(place(path), options?.private === true),
     kindOf: async (path) => {
@@ -38,6 +55,21 @@ export function createFileService(environment: PathEnvironment): FileService {
         throw failure("delete", file, error)
       }
     },
+  }
+}
+
+/** Writes a file while no other PostuiSQL does. An error of the lock names the file too. */
+async function lockToWrite(path: string, ownerOnly: boolean, write: () => void): Promise<void> {
+  let unlock: () => void
+  try {
+    unlock = await lockFile(path, directoryMode(ownerOnly))
+  } catch (error) {
+    throw notSaved(path, error)
+  }
+  try {
+    write()
+  } finally {
+    unlock()
   }
 }
 

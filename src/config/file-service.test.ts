@@ -1,4 +1,6 @@
 import assert from "node:assert/strict"
+import { spawn } from "node:child_process"
+import { once } from "node:events"
 import {
   chmodSync,
   closeSync,
@@ -16,6 +18,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, test } from "node:test"
 import type { FileService } from "../core/index.ts"
+import { lockFile, lockOf } from "./file-lock.ts"
 import { createFileService } from "./file-service.ts"
 import { systemEnvironment } from "./paths.ts"
 
@@ -80,6 +83,93 @@ describe("appendText", () => {
   test("a failure names the file", async () => {
     await assert.rejects(files.appendText(root, "x"), (error: Error) =>
       error.message.startsWith(`Could not save ${root}: `),
+    )
+  })
+})
+
+describe("changeText", () => {
+  test("replaces the text, or leaves it, and leaves nothing else", async () => {
+    const file = join(root, "history")
+    writeFileSync(file, "one\ntwo\n")
+    await files.changeText(file, (text) => text.replace("one\n", ""))
+    await files.changeText(file, () => null)
+    assert.equal(readFileSync(file, "utf8"), "two\n")
+    assert.deepEqual(readdirSync(root), ["history"])
+  })
+
+  test("creates nothing when there is no file", async () => {
+    await files.changeText(join(root, "state", "history"), () => "x")
+    assert.deepEqual(readdirSync(root), [])
+  })
+
+  test("a change that throws keeps the file, and the next one works", async () => {
+    const file = join(root, "history")
+    writeFileSync(file, "one")
+    const change = () => {
+      throw new Error("No.")
+    }
+    await assert.rejects(files.changeText(file, change), /^Error: No\.$/)
+    await files.appendText(file, " two")
+    assert.equal(readFileSync(file, "utf8"), "one two")
+  })
+
+  test("a lock that a crash left does not stay in the way", async () => {
+    const file = join(root, "history")
+    writeFileSync(lockOf(file), "")
+    await files.appendText(file, "one")
+    await files.changeText(file, (text) => `${text} two`)
+    assert.equal(readFileSync(file, "utf8"), "one two")
+    assert.deepEqual(readdirSync(root), ["history"])
+  })
+
+  test("waits for the program that has the lock", async () => {
+    const file = join(root, "history")
+    writeFileSync(file, "one\n")
+    const unlock = await lockFile(file, 0o700)
+    const cleared = files.changeText(file, () => "")
+    const added = files.appendText(file, "two\n")
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    assert.equal(readFileSync(file, "utf8"), "one\n")
+    unlock()
+    await Promise.all([cleared, added])
+    assert.ok(["", "two\n"].includes(readFileSync(file, "utf8")))
+  })
+
+  test("loses nothing that another program adds meanwhile", async () => {
+    const file = join(root, "history")
+    const count = 400
+    const service = new URL("./file-service.ts", import.meta.url).href
+    const paths = new URL("./paths.ts", import.meta.url).href
+    const script = `
+      const { createFileService } = await import(${JSON.stringify(service)})
+      const { systemEnvironment } = await import(${JSON.stringify(paths)})
+      const files = createFileService(systemEnvironment())
+      for (let line = 0; line < ${count}; line++) {
+        await files.appendText(${JSON.stringify(file)}, line + "\\n")
+      }`
+    const writer = spawn(process.execPath, ["--input-type=module", "-e", script], {
+      stdio: ["ignore", "ignore", "inherit"],
+    })
+    let isOver = false
+    const ended = once(writer, "exit").then(([code]) => {
+      isOver = true
+      assert.equal(code, 0)
+    })
+    // Takes the lines out as they come. Each one is taken once, whatever the moment.
+    const taken: string[] = []
+    const take = (text: string) => {
+      taken.push(...text.split("\n").filter((line) => line !== ""))
+      return ""
+    }
+    while (!isOver) {
+      await files.changeText(file, take)
+      await new Promise((resolve) => setTimeout(resolve, 1))
+    }
+    await ended
+    await files.changeText(file, take)
+    assert.deepEqual(
+      taken,
+      Array.from({ length: count }, (_, line) => String(line)),
     )
   })
 })

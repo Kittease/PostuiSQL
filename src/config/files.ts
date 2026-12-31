@@ -143,13 +143,14 @@ export function addToFile(path: string, content: string, ownerOnly: boolean): vo
   }
 }
 
-function notSaved(path: string, error: unknown): Error {
+/** The error of a file that cannot be written, which names it. */
+export function notSaved(path: string, error: unknown): Error {
   const reason = error instanceof Error ? error.message : String(error)
   return new Error(`Could not save ${path}: ${reason}`, { cause: error })
 }
 
 /** The permissions of the directories to create. */
-function directoryMode(ownerOnly: boolean): number {
+export function directoryMode(ownerOnly: boolean): number {
   return ownerOnly ? 0o700 : 0o777
 }
 

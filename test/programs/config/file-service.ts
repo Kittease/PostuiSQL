@@ -4,6 +4,7 @@ import { systemEnvironment } from "../../../src/config/paths.ts"
 
 /** What it must print, whatever else it does. */
 export const expected: readonly string[] = [
+  'changed "one\\ntwo\\nthree\\n"',
   'read "Zoë\\t🐘\\r\\nmore"',
   "list folder directory, out.csv file",
   "written 200000 null directory file",
@@ -20,6 +21,13 @@ export async function run(): Promise<void> {
   await files.appendText("~/out/out.csv", "more")
   await files.appendText("~/out/folder/history", "one\n", { private: true })
   await files.writeText("~/out/folder/session", "two", { private: true })
+  await files.changeText("~/out/folder/history", (text) => `${text}two\n`, { private: true })
+  await files.changeText("~/out/folder/history", () => null)
+  await files.changeText("~/out/folder/none", () => "x")
+  // As a crash would leave it.
+  await files.writeText("~/out/folder/.history.lock", "")
+  await files.appendText("~/out/folder/history", "three\n", { private: true })
+  console.log("changed", JSON.stringify(await files.readText("~/out/folder/history")))
   console.log("read", JSON.stringify(await files.readText("~/out/out.csv")))
   const entries = await files.list("~/out")
   console.log("list", entries.map(({ name, kind }) => `${name} ${kind}`).join(", "))

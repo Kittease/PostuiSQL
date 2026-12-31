@@ -240,6 +240,18 @@ export interface FileService {
   /** Adds to the end of the file, creating it and its folders when needed. */
   appendText(path: string, text: string, options?: WriteOptions): Promise<void>
   /**
+   * Replaces the text of a file, in one step, with what `change` makes of it. Nothing that
+   * `appendText` adds meanwhile is lost, also from another PostuiSQL. Does nothing when the file does
+   * not exist.
+   *
+   * @param change gives the new text, or null to leave the file as it is.
+   */
+  changeText(
+    path: string,
+    change: (text: string) => string | null,
+    options?: WriteOptions,
+  ): Promise<void>
+  /**
    * Starts a file that is too long to be in memory at once, and creates the folders it needs. Call
    * `finish` or `discard` in the end, also when `write` fails.
    */
