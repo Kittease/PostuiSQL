@@ -50,6 +50,7 @@ Context: `global`
 | `+` | `panel.zoom` | zoom the panel, or put the others back |
 | `q` | `app.quit` | quit |
 | `escape` | `notification.dismiss` | dismiss the message of the status line |
+| `g<` | `messages.open` | show the last messages |
 | `:` | `command.open` | type a command |
 | `gt` | `buffer.next` | go to the next buffer, or to a number |
 | `gT` | `buffer.previous` | go to the previous buffer |
@@ -67,7 +68,7 @@ Type `:`, then a command. `<name>` stands for something to give, and `[name]` fo
 | `:q or :quit` | leave PostuiSQL |
 | `:q! or :quit!` | leave PostuiSQL and lose what is not saved |
 | `:help or :h` | show the keys and the commands |
-| `:theme <name>` | change the colours: dark, light, terminal |
+| `:theme [name]` | change the theme, or choose one |
 | `:w or :write` | save the snippet, or review the queued changes and apply them |
 | `:run` | run every statement of the SQL text |
 | `:set <key> <value>` | change a setting until you quit, or show it |
@@ -84,7 +85,24 @@ Type `:`, then a command. `<name>` stands for something to give, and `[name]` fo
 | `:db [name]` | go to another database of the server |
 | `:history` | find a statement run before on this profile |
 | `:import <path>` | add the rows of a CSV file to the open table |
+| `:messages or :mes` | show the last messages in full |
 | `:report [name]` | open a report, or choose one |
+
+## Messages
+
+Context: `component:messages`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `j` or `down` | `messages.down` | scroll the list down |
+| `k` or `up` | `messages.up` | scroll the list up |
+| `ctrl+d` | `messages.half-page-down` | scroll the list half a page down |
+| `ctrl+u` | `messages.half-page-up` | scroll the list half a page up |
+| `ctrl+f` or `pagedown` | `messages.page-down` | scroll the list a page down |
+| `ctrl+b` or `pageup` | `messages.page-up` | scroll the list a page up |
+| `gg` or `home` | `messages.start` | show the start of the list, or a given row |
+| `G` or `end` | `messages.end` | show the end of the list, or a given row |
+| `escape` or `q` | `messages.close` | close the messages |
 
 ## Command line
 
@@ -534,6 +552,21 @@ Context: `panel:profiles`
 | `y` | `profiles.duplicate` | duplicate the profile |
 | `dd` | `profiles.delete` | delete the profile |
 
+## Theme picker
+
+Context: `component:theme-picker`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `j` or `down` | `theme-picker.down` | show the theme below |
+| `k` or `up` | `theme-picker.up` | show the theme above |
+| `ctrl+d` or `pagedown` | `theme-picker.half-page-down` | go half a page down in the themes |
+| `ctrl+u` or `pageup` | `theme-picker.half-page-up` | go half a page up in the themes |
+| `gg` | `theme-picker.top` | show the first theme, or a numbered one |
+| `G` | `theme-picker.bottom` | show the last theme, or a numbered one |
+| `enter` | `theme-picker.keep` | keep the theme until you quit |
+| `escape` or `q` or `ctrl+c` | `theme-picker.cancel` | go back to the theme there was before |
+
 ## Profile form
 
 Context: `component:profile-form`
@@ -541,3 +574,11 @@ Context: `component:profile-form`
 | Keys | Action | What it does |
 | --- | --- | --- |
 | `ctrl+t` | `profiles.test-connection` | try to connect with the values of the form |
+
+## Without default keys
+
+Give them keys below a context, such as `[keys.global]`.
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+|  | `theme.choose` | choose a theme, and see each one on the way |

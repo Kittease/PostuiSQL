@@ -130,7 +130,7 @@ Every command takes these flags:
 
 These work only without a command. All but `--version` are for the interface:
 - `--demo`: Open the interface on sample data, without a server.
-- `--theme <name>`: The colors of the interface (default: the theme of config.toml). One of: dark, light, terminal.
+- `--theme <name>`: The colors of the interface (default: the theme of config.toml). One of: onedark_deep, onedark_light, catppuccin_latte, catppuccin_mocha, dracula, gruvbox_dark, gruvbox_light, nord, rose_pine, solarized_dark, solarized_light, tokyo_night, dark, light, terminal.
 - `--version`: Print the version.
 
 ## Commands
