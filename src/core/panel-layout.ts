@@ -71,7 +71,7 @@ export function withSize(layout: PanelLayout, size: PartSize | null): PanelLayou
 }
 
 /** Parts in a row or a column: a row in a row is one row, and one part alone is that part. */
-function join(kind: "row" | "column", parts: readonly PanelLayout[]): PanelLayout {
+export function joinParts(kind: "row" | "column", parts: readonly PanelLayout[]): PanelLayout {
   const flat = parts.flatMap((part) => (part.kind === kind ? part.parts : [part]))
   const only = flat.length === 1 ? flat[0] : undefined
   return only ?? groupPart(kind, flat, null)
@@ -113,14 +113,16 @@ function withMissing(layout: PanelLayout): PanelLayout {
   const hide = (panel: number) => panelPart(panel, true, null)
   let whole = layout
   if (!present.includes(sql) && !present.includes(results)) {
-    whole = join("row", [whole, join("column", [hide(sql), hide(results)])])
+    whole = joinParts("row", [whole, joinParts("column", [hide(sql), hide(results)])])
   } else if (!present.includes(sql)) {
     whole = withNeighbour(whole, results, sql, "above")
   } else if (!present.includes(results)) {
     whole = withNeighbour(whole, sql, results, "below")
   }
   const missing = lists.filter((panel) => !present.includes(panel))
-  return missing.length === 0 ? whole : join("row", [join("column", missing.map(hide)), whole])
+  return missing.length === 0
+    ? whole
+    : joinParts("row", [joinParts("column", missing.map(hide)), whole])
 }
 
 /** A part that was read, and where its size is in the line: 0 without one. */
@@ -202,7 +204,7 @@ class LineReader {
       }
     }
     const layouts = parts.map(({ layout }) => layout)
-    return { layout: join(kind, layouts), sizeAt: 0 }
+    return { layout: joinParts(kind, layouts), sizeAt: 0 }
   }
 
   /** Reads a panel, or a group in parentheses, with its size. */
@@ -394,7 +396,7 @@ export function withoutPanels(layout: PanelLayout, panels: readonly number[]): P
     const kept = withoutPanels(part, panels)
     return kept === null ? [] : [kept]
   })
-  return parts.length === 0 ? null : withSize(join(kind, parts), layout.size)
+  return parts.length === 0 ? null : withSize(joinParts(kind, parts), layout.size)
 }
 
 /** Whether two layouts are the same, with the same panels hidden and the same sizes. */
