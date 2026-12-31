@@ -1,6 +1,6 @@
 # Storyboard
 
-38 seconds, 2560x1440, 60 images per second, no sound. The times are those of `page/timeline.js`, which is what the video follows.
+39.4 seconds, 2560x1440, 60 images per second, with sound. The times are those of `page/timeline.js`, which is what the video follows.
 
 The idea: **the drawing is the interface.** Each sheet is the border of a panel that the program drew on the seed, at the scale of its cells. When the sheets come together, the program takes their place without anything moving.
 
@@ -24,8 +24,8 @@ One story on one table, at the speed it was recorded, in `onedark_light`. The ca
 | Time | Beat | Keys | Caption |
 | --- | --- | --- | --- |
 | 4.9 | Three thousand rows go by in one move, at least one for each picture | `j` | Scroll through endless results |
-| 8.8 | Change the status of an order | `i` `shipped` `Enter` | Edit in place |
-| 11.35 | Open the JSON of the next one, and add a gift and a coupon | `E` `true` `NEWYEAR27` `:w` | Edit **anything** in place: the word comes in as the editor opens |
+| 8.8 | Change the status of an order | `i` `shipped` `Enter` | Edit them in place |
+| 11.35 | Open the JSON of the next one, and add a gift and a coupon | `E` `true` `NEWYEAR27` `:w` | Edit **anything** in place: "them" becomes "anything" as the editor opens |
 | 15.55 | The camera goes to the Changes panel: two entries | `g3` | Your changes are queued |
 | 18.05 | Review the two statements | `a` | Review the SQL, then apply it |
 | 21.0 | Apply them: nothing is queued any more | `Enter` | |
@@ -35,6 +35,24 @@ One story on one table, at the speed it was recorded, in `onedark_light`. The ca
 
 The colours of each theme spread from the list over those of the one before.
 
-## 4. The logo, 32.9 to 37.9 s
+## 4. The logo, 32.9 to 39.4 s
 
-The program goes away, and the background of `onedark_deep` becomes that of the social preview. A prompt is left, `>_`. The elephant grows around it and makes room for its name, then the line of text is uncovered from left to right. The picture ends as the social preview, and the cursor blinks once.
+The program goes away, and the background of `onedark_deep` becomes that of the social preview. A prompt is left, `>_`. The elephant grows around it and makes room for its name, then the line of text is uncovered from left to right. The picture ends as the social preview, and the cursor blinks once. It is complete about 4 s after the start, and stays until the end.
+
+## 5. The sound
+
+There is no music: each sound belongs to something that is seen, at the same time. All that has a pitch is in D major.
+
+| What is seen | What is heard |
+| --- | --- |
+| The pen | Paper, louder when the pen is faster, on the side of the panel |
+| The pieces come together | Air, then one low hit and a note for each piece as it locks |
+| Keys | A keyboard, a stroke for each key that was recorded; `Enter` is deeper |
+| The scroll | The teeth of a wheel and air, which follow the speed of the rows |
+| The camera moves, a tab changes | A soft breath of air |
+| A panel opens or closes, a change is queued | A short pop, up or down; two notes |
+| "them" becomes "anything" | Four small notes that go up |
+| The changes are applied | The four notes of the chord, the only sound that says "done" |
+| The chart | A note for each bar, as high as the bar |
+| The themes | A chord for each, and the home chord for `onedark_deep` |
+| The logo | A hit for the elephant, a note for each letter, and a last chord that fades with the picture |
