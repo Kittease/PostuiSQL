@@ -285,8 +285,9 @@ describe("the completion follows the dialect for", () => {
     ["functions", "SELECT tal|", "function", ["tally("]],
     ["functions that return rows", "SELECT * FROM |", "function", ["spread("]],
     ["what comes before a relation", "SELECT * FROM |", "keyword", ["EVERY"]],
-    ["the quotes of a name", "SELECT * FROM `a|", "relation", ["`a``b`"]],
-    ["the names that quotes hold", "SELECT `a``b`.| FROM `a``b`", "column", ["id"]],
+    ["the quotes of a name that needs them", "SELECT * FROM a|", "relation", ["`a``b`"]],
+    ["the quotes that are typed", "SELECT * FROM `a|", "relation", ["`a``b`"]],
+    ["the names that quotes hold", "SELECT `a``b`.| FROM `a``b`", "column", ["`id`"]],
   ]
   for (const [name, marked, kind, texts] of cases) {
     test(name, () => {
@@ -298,20 +299,20 @@ describe("the completion follows the dialect for", () => {
 
   test("the schemas of the system", () => {
     const schemas = suggest("SELECT * FROM |", "schema")
-    assert.ok(schemas.includes("pg_catalog"))
-    assert.ok(!schemas.includes("hidden"))
+    assert.ok(schemas.includes("`pg_catalog`"))
+    assert.ok(!schemas.includes("`hidden`"))
     const relations = suggest("SELECT * FROM |", "relation")
-    assert.ok(relations.includes("pg_catalog.pg_class"))
-    assert.ok(!relations.includes("hidden.orders"))
+    assert.ok(relations.includes("`pg_catalog`.`pg_class`"))
+    assert.ok(!relations.includes("`hidden`.`orders`"))
   })
 
   test("the schemas that are searched before the others", () => {
-    assert.deepEqual(suggest("SELECT o.| FROM orders o", "column"), ["secret_id"])
+    assert.deepEqual(suggest("SELECT o.| FROM orders o", "column"), ["`secret_id`"])
   })
 
   test("the keywords that cannot be a name", () => {
     assert.deepEqual(suggest("SELECT fetch.| FROM orders AS fetch", "column"), [])
-    assert.deepEqual(suggest("SELECT user.| FROM orders AS user", "column"), ["secret_id"])
+    assert.deepEqual(suggest("SELECT user.| FROM orders AS user", "column"), ["`secret_id`"])
   })
 })
 

@@ -95,8 +95,7 @@ test("names and values are quoted by the dialect, not by the rules of PostgreSQL
   const source = resolve(core, "..")
   const files = globSync(["ui/**/*.ts", "cli/**/*.ts", "sql/**/*.ts"], { cwd: source })
     .map((file) => file.split(sep).join("/"))
-    // The completion still quotes by itself.
-    .filter((file) => !/test(?:ing)?\.ts$/.test(file) && file !== "sql/complete.ts")
+    .filter((file) => !/test(?:ing)?\.ts$/.test(file))
   assert.ok(files.length > 200)
   for (const file of [...files, "db/linked-rows.ts", "db/referenced-rows.ts"]) {
     const text = readFileSync(resolve(source, file), "utf8")

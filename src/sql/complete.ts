@@ -1,7 +1,6 @@
 // Suggests what to type next in a statement. It looks at the clause around the cursor instead of
 // parsing the whole statement, so it works on text that is not valid yet.
 import type { CatalogSnapshot, CompletionWords, Dialect, Relation } from "../core/index.ts"
-import { quoteIdentifier } from "../core/quote.ts"
 import {
   clauseAt,
   expectsRelation,
@@ -240,15 +239,17 @@ interface Ranked {
 class Suggestions {
   readonly prefix: string
   private readonly quoteTyped: string
+  private readonly dialect: Dialect
   private readonly words: CompletionWords
   private readonly found: Ranked[] = []
   private readonly seen = new Set<string>()
   private group = 0
 
-  constructor(typed: Typed, words: CompletionWords) {
+  constructor(typed: Typed, dialect: Dialect) {
     this.prefix = typed.prefix.toLowerCase()
     this.quoteTyped = typed.quote
-    this.words = words
+    this.dialect = dialect
+    this.words = dialect.words.completion
   }
 
   /** Ranks what is added from now on after what was, when they match equally well. */
@@ -260,7 +261,7 @@ class Suggestions {
   quote(name: string): string {
     const quote = this.quoteTyped
     return quote === ""
-      ? quoteIdentifier(name)
+      ? this.dialect.quoteIdentifier(name)
       : `${quote}${name.replaceAll(quote, quote + quote)}${quote}`
   }
 
@@ -310,7 +311,7 @@ class Suggestions {
     const match = this.match(column.name)
     if (match === null) return
     const name = this.quote(column.name)
-    const text = qualifier === null ? name : `${quoteIdentifier(qualifier)}.${name}`
+    const text = qualifier === null ? name : `${this.dialect.quoteIdentifier(qualifier)}.${name}`
     this.add(match, { kind: "column", label: text, text, detail: column.typeName })
   }
 
@@ -399,7 +400,9 @@ function addRelations({ place, names, catalog, called, dialect, out }: Context):
     const match = out.match(relation.name, `${relation.schema}.${relation.name}`)
     if (match === null) return
     const name = out.quote(relation.name)
-    const text = names.isVisible(relation) ? name : `${quoteIdentifier(relation.schema)}.${name}`
+    const text = names.isVisible(relation)
+      ? name
+      : `${dialect.quoteIdentifier(relation.schema)}.${name}`
     out.add(match, { kind: "relation", label: text, text, detail: describeKind(relation) })
   }
   out.nextGroup()
@@ -636,7 +639,7 @@ export function complete(
 ): Completion {
   const typed = readTyped(sql, cursor, tokens, dialect)
   if (!typed) return { start: cursor, end: cursor, suggestions: [] }
-  const out = new Suggestions(typed, dialect.words.completion)
+  const out = new Suggestions(typed, dialect)
   const place = readPlace(typed.before, typed.after, dialect)
   const names = new Names(catalog, dialect)
   addSuggestions({ place, names, catalog, called: typed.called, dialect, out })
