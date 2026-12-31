@@ -27,6 +27,7 @@ This document records the decisions taken before the backlog was written. A tick
 - **Everything is configurable**: keys, theme, mouse.
 - **Platforms:** macOS (arm64, x64), Linux (x64, arm64), Windows (x64). Distributed as native binaries on GitHub Releases, an install script, and npm (`npx @postuisql/cli`).
 - **Server versions:** PostgreSQL 14 and later, tested on 18.
+- **Other engines.** PostuiSQL is for PostgreSQL. SQLite, MySQL and MariaDB may follow, each with a client of our own, and only as long as nothing gets worse for PostgreSQL users: see "Engines".
 
 Out of v1 (tickets exist in the Backlog lane): UI-driven DDL, admin screens, SSH tunnels, advanced vim (repeat, text objects, registers, macros), MCP server, package managers, several connections at once, COPY protocol.
 
@@ -768,6 +769,216 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 - After the GitHub release, the npm packages are published, `@postuisql/cli` last, under the name that each archive holds. A pre-release gets the npm tag `next`, so `npx @postuisql/cli` still runs the last final version. npm tries again by itself when the registry is busy or fails; a refusal stops the job. A job that failed half-way can be run again: it skips what is already published.
 - Publishing on npm needs a repository secret, `NPM_TOKEN`, which can publish new packages of the scope `@postuisql` without a one-time password. Without the secret, the job says so and succeeds. Nothing else needs a secret beyond the token GitHub gives to each run.
 - A test refuses a workflow in `.github/workflows/` that the release does not wait for, except `binaries-branch.yml`, which only calls `binaries.yml`.
+
+## Engines
+
+PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. **None of it is built yet**: until its ticket is merged, the rest of this document says how things are.
+
+PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
+
+### Where the boundary is
+
+- **At the services, not at fragments of SQL.** `ConnectionService`, `CatalogService` and `DataService` stay as they are, and each engine has its own implementation of them. PostgreSQL keeps all of its own: portals, windows chosen from `EXPLAIN`, the read-only guard, `RETURNING *`.
+- **No lowest common denominator.** Nothing that PostgreSQL does is removed or slowed down because another engine cannot do it. There is no base class: engines share helper functions, such as the cache of windows, the order of the queue or the rows of an import, and call them when they fit.
+- **The interface asks what an engine can do, never which one it is.** `src/ui`, `src/cli`, `src/sql`, `src/db` and `src/io` compare no engine name, no type number and no error code of a server.
+
+An engine has two parts, in `src/engines/<name>/`:
+
+| File | Exports | Used by |
+| --- | --- | --- |
+| `<name>.engine.ts` | `<name>Engine`, an `Engine`: names, capabilities, dialect, types, SQL of the queue, plans. Opens no connection by itself | the UI and the CLI |
+| `<name>.driver.ts` | `create<Name>Driver()`, an `EngineDriver`: the three services | `src/services.ts` only |
+
+`src/pg` stays where it is, as the client of the PostgreSQL protocol. What is only PostgreSQL in `src/db` and `src/sql` moves to `src/engines/postgresql/`.
+
+### The contract
+
+The types go in `src/core/engine.ts`, with those they name (`ChangeSet`, `ReadPlan`, `Codec`, `Classification`...), because `core` imports nothing of ours.
+
+```ts
+interface Engine {
+  readonly id: string // "postgresql", "mysql", "mariadb", "sqlite"
+  readonly name: string // "PostgreSQL", for messages
+  readonly capabilities: Capabilities
+  readonly profile: ProfileRules
+  readonly dialect: Dialect
+  readonly types: (definitions: readonly TypeDefinition[]) => TypeRegistry
+  readonly describeServer: (server: ServerInfo) => string // "PostgreSQL 18.1"
+  readonly buildChanges: (changes: readonly Change[], catalog: ChangeCatalog) => ChangeSet
+  readonly readPlan: (connection: Connection, sql: string, options: ReadPlanOptions) => Promise<ReadPlan>
+}
+
+interface EngineDriver {
+  readonly id: string
+  readonly connections: ConnectionService
+  readonly catalog: CatalogService
+  readonly data: DataService
+  /** Where the engine looks after the keychain: PGPASSWORD and pgpass for PostgreSQL. */
+  readonly findPassword: (target: ConnectionTarget) => Promise<FoundPassword | null>
+}
+
+interface Capabilities {
+  readonly schemas: boolean // false: names are written without a schema
+  readonly databases: boolean // whether `:db` can go to another database of the server
+  readonly readOnly: boolean // whether the engine itself can refuse every write
+  readonly explain: "plan" | "measure-reads" | "measure" // what `:explain` can run
+}
+
+interface ProfileRules {
+  readonly fields: readonly ProfileField[] // host, port, database, user, password, sslMode, path
+  readonly defaultPort: number | null
+  readonly urlSchemes: readonly string[]
+  readonly readUrl: (url: string) => UnsavedServer
+  readonly passwordHelp: string // what the CLI says when it has no password
+}
+
+interface Dialect {
+  readonly lexical: LexicalRules // comments, strings, quoted names, parameters, keywords
+  readonly words: DialectWords // reserved words, what follows a keyword, functions, what precedes a password
+  readonly classify: (words: string[]) => Classification // kind, risks, whether it writes
+  readonly quoteIdentifier: (name: string) => string
+  readonly foldIdentifier: (name: string) => string
+  readonly relationName: (relation: RelationRef) => string
+  readonly literal: (value: Value, typeOid: number, use: "condition" | "change" | "export") => string
+  readonly asText: (expression: string) => string // a::text, CAST(a AS CHAR)
+  readonly contains: (expression: string, placeholder: string) => string // whatever the case
+  readonly placeholder: (index: number) => string // $1, ?
+  readonly repeatsPlaceholders: boolean // true for `?`: a parameter used twice is sent twice
+  readonly ordersNulls: boolean // whether NULLS FIRST and NULLS LAST exist
+  readonly isSystemSchema: (schema: string) => boolean
+  readonly transaction: { readonly begin: string; readonly commit: string; readonly rollback: string }
+}
+
+interface TypeRegistry {
+  readonly codec: (oid: number) => Codec // kind, editor, check and suggestions of a value
+  readonly oid: (name: string) => number | null
+  readonly operators: (oid: number) => readonly FilterOperator[]
+  readonly isOrdered: (oid: number) => boolean
+  readonly labels: (oid: number) => readonly string[] | null // of an enum
+  readonly output: (oid: number) => "boolean" | "whole-number" | "number" | "json" | "text"
+  readonly elementOid: (oid: number) => number | null // of an array
+  readonly nameOf: (field: Field) => string // "numeric(10,2)"
+}
+```
+
+A capability is added when the interface has something to hide or to say differently, not to describe an engine. What an engine simply has none of needs no capability: without policies, `Relation.rowSecurity` is empty and the Structure tab has no such section, as today.
+
+#### Connection
+
+- `Connection` does not change: `query`, `execute`, `openPortal`, `transaction`, `cancel`. An engine without portals gives one that reads page by page in its own way.
+- The text of a value has one form for every engine, that of PostgreSQL today: `t` and `f` for a boolean, `\x` and hexadecimal digits for bytes, `2026-12-31 10:00:00` for a date and time. A driver converts what its server sends. This is why the grid, the charts and the exports need no engine.
+- `typeOid`, `tableOid`, `columnNumber`, `Relation.oid` and `Column.number` keep their names. They are numbers that only the engine understands: PostgreSQL has its own, another engine gives numbers to its types, tables and columns for the time of a connection, the same in the fields of a result and in the catalog. `0` means "computed", which locks the cell.
+- Errors of a server are `ServerError`, with the message, code, detail, hint and position. `PgError` extends it. `problem` says what the code means: `read-only`, `login`, `wrong-password`, `cancelled`, `permission`, `constraint`, `value` or `other`. The interface reads `problem`; the code is only shown.
+- Every value goes to the server as a bound parameter, in every engine.
+
+**Read-only.** `readOnly: true` promises that the engine refuses every write, whatever is typed, functions and several statements included. Our reading of the SQL is only a second lock, as it is for PostgreSQL. An engine that cannot promise it refuses to open a profile with `read_only = true`, and says why: it never pretends. As `query` without `--write`, reports and `snippets run` rely on the same promise, they refuse too (`4`). An engine that would be left like this is hardly worth adding: the spikes answer this first (TSQL-147 for SQLite, TSQL-148 for MySQL and MariaDB).
+
+#### Dialect
+
+- `src/sql` keeps one tokenizer, one formatter, one completion and one rewriter, which take the dialect. This costs nothing that can be measured: on 5,000 lines, the native tokenizer takes 7 ms with its rules in an object, and 7 ms today.
+- A dialect is always given, never defaulted. A forgotten one would classify a statement with the rules of PostgreSQL, and miss a risk.
+- Without a connection, the dialect is that of the profile that is chosen, or else of PostgreSQL. A snippet has no engine: it runs on the connection there is. Its `-- @` header is read without a dialect.
+- With `?`, the values are sent in the order in which the parameters are written, and `:since` used twice is sent twice.
+- The history refuses statements that hold a password. The dialect says which words come before one, such as `PASSWORD` or `IDENTIFIED BY`.
+- Paging is not in the dialect: windows are the work of the driver.
+
+#### Catalog
+
+| | PostgreSQL | MySQL, MariaDB | SQLite |
+| --- | --- | --- | --- |
+| `schema` of a relation | schema | database | `main`, `temp` or an attached file |
+| `searchPath` | that of the session | the current database | `temp`, `main` |
+| `:db` | another connection | none: databases are listed as schemas | none |
+| Kinds of relation | five | table, view | table, view |
+| Enum labels | types of the catalog | in the type of the column | none |
+
+Which schemas belong to the system, that `withoutSystemSchemas` hides, becomes a question to the dialect (`isSystemSchema`). The DDL and the detail of a relation come from its driver: a server that prints them (`SHOW CREATE TABLE`, `sqlite_schema`) is asked, and PostgreSQL still writes its own from its catalog.
+
+#### Change queue
+
+- Merging changes, their order and the report of a conflict are shared. `buildChanges` writes the SQL: PostgreSQL compares with `IS NOT DISTINCT FROM`, MySQL with `<=>`, SQLite with `IS`.
+- The rule is the same everywhere: one transaction, each statement matches the key and the original values, and must touch one row. MySQL must then count the rows it found, not those it changed.
+- Without `RETURNING`, the engine reads the row again by its key before the commit, in the same transaction. When it cannot, as for a key that a trigger chose, the result says that the row is unknown and the grid reads its window again. It never shows a guess.
+- What the review shows (`BEGIN`, the statements, `COMMIT`) is what is sent, so its first and last lines come from the dialect (`transaction`).
+
+#### Plans, import and export
+
+- `readPlan` gives the tree of today. The label of a node is made by the engine; costs, rows and times can be null, and the Explain tab leaves out what no node has.
+- An import checks values with the codecs and inserts them through the driver. The size of a batch and which error belongs to which line are the engine's.
+- CSV and JSON are the same for every engine. The SQL export uses `literal` with `export`, `quoteIdentifier` and what the engine puts in an `INSERT` for an identity column.
+
+### Profiles
+
+```toml
+[profiles.shop-mysql]
+engine = "mysql"          # mysql, mariadb or sqlite. Absent: PostgreSQL
+host = "localhost"
+database = "shop"
+user = "ada"
+
+[profiles.notes]
+engine = "sqlite"
+path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
+```
+
+- PostuiSQL never writes `engine` for PostgreSQL, and `ConnectionTarget.engine` is then absent in memory too. A file of today loads and is saved without a change.
+- `v0.1.0` refuses a profile with a key it does not know and loads the others. So a team can share a file that has profiles of other engines: older versions only miss those.
+- An engine that this version does not know refuses that profile only, with the file and the line. So does a key that its engine does not have, such as `path` for PostgreSQL.
+- URL schemes: `postgres`, `postgresql`; `mysql`; `mariadb`; `sqlite`, as in `sqlite:notes.db`. `postuisql <word>` looks for a profile first, then for an existing SQLite file.
+- `DATABASE_URL` of another system counts as none, as today, until its engine is there.
+- `PG*`, `PGPASSWORD` and pgpass belong to PostgreSQL, and are never sent to another server. The keychain serves every engine, under the same names.
+- The form of a new profile is that of PostgreSQL, as today, without a field for the engine. A URL pasted in it changes the form to the fields of its engine (`ProfileRules.fields`), and an action of its own, in the Profiles panel, creates a profile of another engine. SQLite has a path, `read_only`, and no password.
+- CLI: the commands do not change. `profiles list` and `profiles show` get a last key, `engine`, with the first engine that is added and not before. A profile without a host has `null` in the keys it does not have.
+
+### In the native binary
+
+- `npm run generate` lists the engines by the names of their files, in `src/generated/engines.ts` and `src/generated/drivers.ts`, as it does for features. They are static imports: nothing is loaded at run time, and every engine is in every binary.
+- PostgreSQL is the default by its id, never by its place in the list. The two files of an engine are added last, in the ticket that makes it usable: until then its modules are compiled by `check:native` and are in no binary.
+- The engine of a connection is found by its id in `connection.target.engine`. It is not a field of `Connection`, whose fakes in `src/core` cannot import an engine.
+- Engines and dialects are passed whole, as the types `Engine` and `Dialect`, and written as full literals in the order of the type. Never compare two of them with `===`, never spread one, never pass one as a smaller type (SC6001, SC6014). A prototype that puts the PostgreSQL code of today and a second, smaller engine behind this contract compiles without a finding, and prints the same in Node and natively.
+- Measured on macOS arm64, stripped, where PostuiSQL is 16.9 MB:
+
+  | Program | Size |
+  | --- | --- |
+  | Sockets, TLS and hashes, without a client | 1.5 MB |
+  | The same with the PostgreSQL client | 3.0 MB |
+  | The same with its catalog, rows, DDL, import, queue and plans | 4.7 MB |
+
+  A server engine should therefore add at most about 3 MB, and less as it shares code. SQLite is not known before TSQL-147 says how its library is linked or shipped.
+
+### Tests of the engines
+
+- **The tests of `v0.1.0` are the proof.** They change in their import lines only. When a function gains a dialect, `src/engines/postgresql/` exports the version bound to PostgreSQL, with the old name and arguments, and its tests import that one. `guard:tests` must therefore ignore the paths of imports and follow files that move.
+- The fakes of `src/core/fakes` stay PostgreSQL, and so does `--demo`.
+- Each engine has the same `shop` data, as far as its types go: `seed/*.sql` for PostgreSQL, where they are, `seed/mysql/` for MySQL and MariaDB, `seed/sqlite/`. A table that only makes sense for one engine is only there.
+- `docker-compose.yml` has one service per server, behind a profile so that `npm run db:up` still starts PostgreSQL alone: 54329 PostgreSQL, 54330 MySQL, 54331 MariaDB. SQLite is a file in a temporary directory.
+- `npm run test:int` still means PostgreSQL. `npm run test:int:<engine>` runs `src/engines/<engine>/**/*.int.test.ts` and `test/engines/<engine>/`, each file on a database of its own, and natively too.
+- One set of checks runs on every engine: connect, cancel, refuse writes when read-only, page to the last row, edit, conflict, apply, import, export, explain. What a capability turns off is checked to be refused, not skipped.
+- In CI each engine is a job of its own, so that PostgreSQL's takes no longer. MySQL and MariaDB run on Linux, SQLite on the three systems.
+
+### What must survive
+
+Everything that PostgreSQL users have in `v0.1.0` was looked for in the code, and nothing was found that cannot go behind this boundary. Four things need care:
+
+- the size of the binary, which grows with each engine even for those who only use PostgreSQL;
+- the tokenizer, the completion and the grid, which run at each key: their budgets are in "Performance";
+- the messages that name PostgreSQL: the name comes from the engine and the sentence stays the same, letter for letter;
+- the safety of read-only connections and the risks of statements, which must never fall back on a default dialect.
+
+### Order of the moves
+
+Each step is one ticket or two, changes nothing that a user can see, and leaves the tests and both guards green. No step adds an engine.
+
+1. `guard:tests` accepts changed import lines and moved files, and nothing else.
+2. `ServerError` and `problem`, read by the UI and the CLI instead of codes.
+3. `Engine`, the registry and `postgresqlEngine`, with its names, capabilities and messages.
+4. Types: the UI, the CLI and `src/io` ask the registry of types, not lists of numbers.
+5. Dialect, one user at a time: the tokenizer and the statements, then parameters, names and filters, then the completion and the formatter.
+6. The SQL of the change queue, the import and the plans.
+7. `EngineDriver`: the catalog, DDL, policies and rows move to `src/engines/postgresql/`, and `src/services.ts` chooses the driver of a connection.
+8. Profiles, URLs, passwords and the form follow `ProfileRules`. `engine` is read, and only PostgreSQL is known.
+9. The tests, the seed and CI take an engine.
+10. A test refuses the name, the codes and the type numbers of PostgreSQL outside of its engine. The boundary is then closed, and the first engine can start.
 
 ## Performance
 
