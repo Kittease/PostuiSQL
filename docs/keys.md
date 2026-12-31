@@ -541,6 +541,7 @@ Context: `component:report`
 | `k` or `up` | `report.up` | go to the block above |
 | `l` or `right` | `report.right` | go to the block on the right |
 | `enter` | `report.open-query` | open the query of the block in the SQL panel |
+| `z` | `report.zoom-block` | show the block full screen, or all blocks |
 | `r` | `report.refresh` | run the queries of the report again |
 | `escape` | `report.close` | close the report |
 | `a` | `report.add-block` | add a block to the report |
@@ -552,6 +553,31 @@ Context: `component:report`
 | `L` | `report.move-right` | move the block to the right |
 | `<` | `report.narrower` | make the block narrower |
 | `>` | `report.wider` | make the block wider |
+
+## Report block
+
+Context: `component:report-block`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `enter` | `report.open-query` | open the query of the block in the SQL panel |
+| `z` | `report.zoom-block` | show the block full screen, or all blocks |
+| `r` | `report.refresh` | run the queries of the report again |
+| `h` or `left` | `report-block.left` | scroll the table to the left |
+| `j` or `down` | `report-block.down` | scroll the table down |
+| `k` or `up` | `report-block.up` | scroll the table up |
+| `ctrl+d` | `report-block.half-page-down` | scroll the table half a page down |
+| `ctrl+u` | `report-block.half-page-up` | scroll the table half a page up |
+| `ctrl+f` or `pagedown` | `report-block.page-down` | scroll the table a page down |
+| `ctrl+b` or `pageup` | `report-block.page-up` | scroll the table a page up |
+| `gg` or `home` | `report-block.start` | show the start of the table, or a given row |
+| `G` or `end` | `report-block.end` | show the end of the table, or a given row |
+| `l` or `right` | `report-block.right` | scroll the table to the right |
+| `0` | `report-block.first-column` | show the first column |
+| `$` | `report-block.last-column` | show the last column |
+| `n` | `report.next-block` | show the next block |
+| `p` | `report.previous-block` | show the previous block |
+| `escape` | `report.show-blocks` | show all the blocks again |
 
 ## Profiles
 

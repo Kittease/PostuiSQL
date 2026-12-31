@@ -14,7 +14,7 @@ How to work with PostgreSQL databases through `postuisql`, for AI agents and scr
 ## Safety rules
 
 - Add `--write` only when the user asked for that change. The statement is committed as soon as it ends, and nothing can undo it.
-- Before a write, run a `SELECT` with the same `WHERE` and look at the rows. Then compare their number with the count on stderr.
+- Before a write, run a `SELECT` with the same `WHERE` and look at the rows. Then add `--summary` to the write, and compare their number with the count it gives on stderr.
 - When a command ends with exit code 4, do not look for a way around it. Tell the user what was refused.
 - Prefer a profile whose `read_only` is true when you only need to read.
 - A read-only query can still call functions that act on the server, such as `pg_terminate_backend`. Do not call them unless the user asked.
@@ -84,12 +84,13 @@ y = "orders"
 
 ## Output
 
-Data goes to stdout. Warnings, notices, row counts, times and errors go to stderr. In the examples, `[stderr]` marks the lines of stderr, and `[exit code]` is written when it is not 0.
+Data goes to stdout. Warnings, notices and errors go to stderr. A last line there gives the count of rows and the time, only when stdout is a terminal or `query` has `--summary`. The examples are what a terminal shows: `[stderr]` marks the lines of stderr, and `[exit code]` is written when it is not 0.
 
 - `--format json` prints an array with one object per row, or `[]`. Use a JSON parser: line breaks can be between any two parts. Numbers keep all their digits, even those that JavaScript would round. Booleans, arrays, JSON values and NULL become their JSON counterpart, and any other type is a string. When two columns have the same name, the second one gets a suffix: `id`, `id_2`.
 - `--format csv` prints a line of names, then one line per row. NULL is an empty field, and empty text is `""`.
 - `--format table`, the default, is for people to read. Use another format to parse the output.
 - The keys listed for a command are stable: new ones may be added, none is renamed or removed.
+- Only `--limit` leaves rows out. When you get as many rows as the limit, there may be more: in a pipe or a file, only `--summary` says so.
 - Rows are printed as they come. When an error happens after the first ones, stdout holds only a part of the result, and only the exit code tells.
 
 ## Exit codes
@@ -172,13 +173,14 @@ $ postuisql profiles show shop --format json
 
 ### query
 
-Run one SQL statement and print its rows. It can only read, unless --write is given. Usage: `postuisql query <profile> [sql] [--file <path>] [--param <name=value>]... [--limit <n>] [--write]`
+Run one SQL statement and print its rows. It can only read, unless --write is given. Usage: `postuisql query <profile> [sql] [--file <path>] [--param <name=value>]... [--limit <n>] [--write] [--summary]`
 - `<profile>`: The name of a saved profile.
 - `[sql]`: The statement, or - to read it from stdin. Its parameters are written :name.
 - `--file <path>`: Read the statement from a file, or from stdin: -.
 - `--param <name=value>`: The value of the parameter :name, sent apart from the SQL. Can be repeated.
 - `--limit <n>`: Stop after this many rows. It does not limit what a statement writes.
 - `--write`: Let the statement write, and commit it. Refused on a read-only profile.
+- `--summary`: Give the count of rows and the time on stderr even when stdout is not a terminal.
 
 The keys of a row are the columns of the result.
 
@@ -200,7 +202,7 @@ month,orders,revenue
 $ echo "SELECT count(*) AS customers FROM customers" | postuisql query shop - --format json
 [{"customers":2000}]
 [stderr] 1 row in 12 ms
-$ postuisql query shop "UPDATE products SET stock = :stock WHERE id = :id RETURNING id, stock" --param id=7 --param stock=370 --write --format json
+$ postuisql query shop "UPDATE products SET stock = :stock WHERE id = :id RETURNING id, stock" --param id=7 --param stock=370 --write --summary --format json
 [{"id":7,"stock":370}]
 [stderr] UPDATE: 1 row in 12 ms
 ```
