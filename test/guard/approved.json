@@ -96,6 +96,11 @@
       "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
     },
     {
+      "name": "src/db/apply.int.test.ts › a read-only session refuses before anything is sent",
+      "now": "0c76570eac98",
+      "reason": "TSQL-164 reads only the session under test: an autovacuum of the server made this test fail. What is checked is the same."
+    },
+    {
       "name": "src/db/changeset.test.ts › function table",
       "now": "c0e5525ad0a5",
       "reason": "TSQL-142 adds the row level security to the details of a table, and the sample tables of the tests need it."

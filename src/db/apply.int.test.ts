@@ -354,18 +354,22 @@ test("a statement that does not write exactly one row is not a conflict", async 
 test("a read-only session refuses before anything is sent", async () => {
   resetNotes()
   await withConnection(targetWith({ readOnly: true }), async (connection) => {
+    const pid = await readValue(connection, "SELECT pg_backend_pid()")
     // The server remembers the last statement of each session.
-    const last = () =>
-      db.psql(`SELECT query, query_start FROM pg_stat_activity
-        WHERE datname = current_database() AND pid <> pg_backend_pid()`)
+    const last = () => db.psql(`SELECT query, query_start FROM pg_stat_activity WHERE pid = ${pid}`)
     const { relations, foreignKeys } = await catalogs.snapshot(connection)
     const before = last()
+    assert.notEqual(before, "")
     const error = await errorOf(
       applyChanges(connection, [remove("a", "notes", "1")], { relations, foreignKeys }),
     )
     assert.ok(error instanceof RefusedError, String(error))
     assert.equal(error.message, "This profile is read-only. Nothing was written.")
-    assert.equal(last(), before)
+    // The server also works for others meanwhile, such as an autovacuum: that must not count.
+    await withConnection(targetWith(), async (other) => {
+      await other.query("ANALYZE notes")
+      assert.equal(last(), before)
+    })
   })
   assert.equal(notes(), untouched)
 })
