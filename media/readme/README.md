@@ -8,7 +8,7 @@
 npm ci --prefix media/reveal && node media/readme/make.ts
 ```
 
-It needs Docker with the development database (`npm run db:up`), Google Chrome, `ffmpeg`, Node 24 and the program in `dist/` (`npm run build`). It takes about a minute. The names of a few clips make only those: `node media/readme/make.ts edit charts`.
+It needs Docker with the development database (`npm run db:up`), Google Chrome, `ffmpeg`, `jq`, Node 24 and the program in `dist/` (`npm run build`). It takes about a minute. The names of a few clips make only those: `node media/readme/make.ts edit charts`.
 
 After a change of the reveal video, `node media/readme/make.ts reveal` makes `reveal.gif`, `reveal.mp4` and `reveal.png` from it. It is left out of the command above, because it needs the video, which is not in git.
 

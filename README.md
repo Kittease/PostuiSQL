@@ -149,9 +149,9 @@ A profile with `read_only = true` refuses every write. Editing keys such as <kbd
 
 ### Use it from scripts and AI agents
 
-The same program has a command line that uses the same profiles. Every command can print JSON or CSV, never asks a question, and ends with an exit code that tells what went wrong. `postuisql query` only reads, unless you add `--write`. Tell your agent to run `postuisql agent-guide` first: it prints the commands, the output and the safety rules.
+The same program has a command line that uses the same profiles. Every command prints a table to read, or JSON and CSV to pipe into `jq` and other tools, never asks a question, and ends with an exit code that tells what went wrong. A value found by one query goes into the next one with `--param`. `postuisql query` only reads, unless you add `--write`. Tell your agent to run `postuisql agent-guide` first: it prints the commands, the output and the safety rules.
 
-![On the command line, a query prints two orders as JSON, then a DELETE is refused because it needs the write flag](media/readme/cli.gif)
+![On the command line, a query prints three products as a table, then as JSON that jq reads, an id found by one query goes into another, a snippet prints CSV, and a DELETE is refused with exit code 4](media/readme/cli.gif)
 
 ```sh
 postuisql schema list shop

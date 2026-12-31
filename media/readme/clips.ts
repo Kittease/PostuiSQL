@@ -50,6 +50,16 @@ async function write(app: Recording, text: string, each = 70, shown?: string): P
   }
 }
 
+/** Types lines in a shell and runs them: a line that ends with a pipe goes on with the next one. */
+async function run(app: Recording, lines: readonly string[], stay: number): Promise<void> {
+  for (const line of lines) {
+    await write(app, line, 26)
+    await app.sleep(250)
+    await quietly(app, "Enter")
+  }
+  await app.sleep(stay)
+}
+
 /** Connects to the shop, and opens a table when one is given. */
 async function connect(app: Recording, table?: string): Promise<void> {
   await app.see(/not connected/)
@@ -276,21 +286,21 @@ export const clips: readonly Clip[] = [
     shell: true,
     play: async (app) => {
       await app.sleep(300)
-      await write(app, `PS1='\\[\\e[34m\\]\\w\\[\\e[0m\\] $ '`, 2)
+      await write(app, `PS1='\\n\\[\\e[34m\\]$\\[\\e[0m\\] ' PS2='  '`, 2)
       await quietly(app, "Enter", 100)
       await quietly(app, "clear Enter", 200)
       await begin(app, 500)
-      await write(
-        app,
-        `postuisql query shop "SELECT id, status, total FROM orders LIMIT 2" --format json`,
-        24,
-      )
-      await app.sleep(300)
-      await quietly(app, "Enter")
-      await app.sleep(1500)
-      await write(app, `postuisql query shop "DELETE FROM orders"`, 34)
-      await app.sleep(300)
-      await quietly(app, "Enter")
+      const lowest = `postuisql query shop "SELECT id, name, stock FROM products ORDER BY stock"`
+      await run(app, [`${lowest} --limit 3`], 2200)
+      await run(app, [`${lowest} --limit 3 --format json |`, "jq -r '.[].name'"], 2200)
+      const first = `postuisql query shop "SELECT id FROM products ORDER BY stock" --limit 1`
+      await run(app, [`id=$(${first} --format json |`, "jq '.[0].id')"], 700)
+      const sold = "SELECT sum(quantity) FROM order_items WHERE product_id = :id"
+      await run(app, [`postuisql query shop "${sold}" --param id=$id`], 2400)
+      const sellers = "postuisql snippets run sales/top-products --profile shop --format csv |"
+      await run(app, [sellers, "head -4 | column -t -s,"], 2400)
+      await run(app, [`postuisql query shop "DELETE FROM orders"`], 1500)
+      await run(app, ["echo $?"], 0)
       await end(app, 2600)
     },
   },

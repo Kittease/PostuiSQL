@@ -37,7 +37,7 @@ const images = 20
 /** The colours of `onedark_deep`, which the terminal has around the program. */
 const colours = { background: "#1a212e", foreground: "#93a4c3" }
 const size = { columns: 112, rows: 36 }
-const shellSize = { columns: 92, rows: 11 }
+const shellSize = { columns: 104, rows: 30 }
 
 async function recordClip({ name, shell, role, play }: Clip): Promise<void> {
   // A home of its own, so that the files of the person who records are neither read nor shown.
@@ -159,7 +159,8 @@ async function draw(url: string, name: string, asVideo: boolean): Promise<void> 
     return
   }
   // One picture each second, to look at the clip without playing it.
-  const sheet = ["-vf", "fps=1,scale=800:-1,tile=3x4:padding=6", "-frames:v", "1"]
+  const tiles = `3x${Math.ceil(length / 3)}`
+  const sheet = ["-vf", `fps=1,scale=800:-1,tile=${tiles}:padding=6`, "-frames:v", "1"]
   ffmpeg(["-i", file, ...sheet, `${out}${name}.png`])
 }
 
