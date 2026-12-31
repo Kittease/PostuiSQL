@@ -85,9 +85,9 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Cell being edited | text, edited as in a shell · `Enter` queue · `Tab` queue, then edit the next cell · `Ctrl+n` NULL · `Ctrl+d` default of the column · `Esc` or `Ctrl+c` cancel |
 | Value over the panels | the keys of the editor · `:w` or `Ctrl+s` queue · `:q` cancel · `Ctrl+c` normal mode, then cancel · `Ctrl+e` open in `$EDITOR` |
 | Suggestions in a cell | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` put the highlighted one in the cell · `Enter` queue it · `Esc` close the list · without a highlighted one, `Tab`, `Enter` and `Esc` are those of the cell |
-| Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `Ctrl+e` open in `$EDITOR` |
+| Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x r p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `Ctrl+e` open in `$EDITOR` |
 | Editor, insert | text · `Ctrl+Space` suggest names at the cursor · `Esc` normal mode |
-| Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
+| Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x r p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
 | Editor, insert | text · `Ctrl+Space` or `Ctrl+n` suggest names at the cursor · `Esc` normal mode |
 | Suggestions in the editor | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` or `Enter` accept · `Esc` close, and stay in insert mode |
 | Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in a new buffer, in place of the report · `r` refresh · `Esc` dismiss an error, then close |

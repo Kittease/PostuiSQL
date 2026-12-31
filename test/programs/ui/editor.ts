@@ -1,8 +1,9 @@
-// The SQL editor: colours, wide characters, a paste, a selection, a search, undo and a long line.
+// The SQL editor: colours, wide characters, a paste, a selection, a search, undo, a long line,
+// and replaced characters.
 import { openUiTest } from "../../helpers/ui.ts"
 
 /** What it must print, whatever else it does. */
-export const expected: readonly string[] = ["-- note", "SELECT sum(x)"]
+export const expected: readonly string[] = ["-- note", "SELECT sum(x)", ":::ECT"]
 
 export async function run(): Promise<void> {
   const ui = openUiTest()
@@ -29,5 +30,9 @@ export async function run(): Promise<void> {
     ui.press(...keys.split(" "))
     const cells = [30, 34, 41, 45].map((x) => ui.terminal.cell(x, 1))
     console.log(keys, ui.screen(), JSON.stringify([cells, ui.terminal.frame.cursor]))
+  }
+  for (const keys of ["g g", "3 r :", "v l l r - u", "r enter"]) {
+    ui.press(...keys.split(" "))
+    console.log(keys, ui.screen(), JSON.stringify(ui.terminal.frame.cursor))
   }
 }

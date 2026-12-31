@@ -529,6 +529,73 @@ describe("commands", () => {
   })
 })
 
+describe("r", () => {
+  type ReplaceCase = [
+    text: string,
+    from: Position,
+    keys: string,
+    after: string,
+    to: Position,
+    why: string,
+  ]
+  const cases: readonly ReplaceCase[] = [
+    ["abc", at(0, 1), "rx", "axc", at(0, 1), "the character under the cursor"],
+    ["abcd", at(0, 1), "2rx", "axxd", at(0, 2), "as many as the count, up to the last one"],
+    ["abc", at(0, 1), "3rx", "abc", at(0, 1), "nothing when the line has fewer"],
+    ["", at(0, 0), "rx", "", at(0, 0), "nothing on an empty line"],
+    [
+      "漢👩‍💻e\u0301x",
+      at(0, 0),
+      "3ré",
+      "éééx",
+      at(0, 2),
+      "wide and joined characters count as one",
+    ],
+    ["a,b", at(0, 1), "r ", "a b", at(0, 1), "a space"],
+    ["a,b", at(0, 1), "r\t", "a\tb", at(0, 1), "a tab"],
+    ["ab", at(0, 0), "r5", "5b", at(0, 0), "a digit is the character, not a count"],
+    ["ab", at(0, 0), "r(", "(b", at(0, 0), "a bracket is not closed"],
+    ["one two", at(0, 3), "r\r", "one\ntwo", at(1, 0), "Enter breaks the line"],
+    ["a---b", at(0, 1), "3r\r", "a\nb", at(1, 0), "one line break for them all"],
+    ["one two", at(0, 0), "vllrx", "xxx two", at(0, 0), "each one that is selected"],
+    ["one two", at(0, 4), "vbrx", "xxxxxwo", at(0, 0), "selected backwards too"],
+    ["one\n\ntwo", at(0, 1), "vjjrx", "oxx\n\nxxo", at(0, 1), "but the line breaks"],
+    ["one\ntwo\nsix", at(1, 1), "Vkrx", "xxx\nxxx\nsix", at(0, 0), "whole lines"],
+    ["one", at(0, 0), "vlr\r", "one", at(0, 1), "a selection has no use for Enter"],
+    ["one", at(0, 0), "drx", "ne", at(0, 0), "an operator is only cancelled by it"],
+  ]
+  for (const [text, from, keys, after, to, why] of cases) {
+    test(`${JSON.stringify(keys)} in ${JSON.stringify(text)}: ${why}`, () => {
+      const vim = editorAt(text, from)
+      press(vim, keys)
+      assert.deepEqual([vim.buffer.text, vim.buffer.cursor, vim.mode], [after, to, "normal"])
+      assert.equal(vim.pending, "")
+      if (after !== text) {
+        press(vim, "u")
+        assert.equal(vim.buffer.text, text)
+        press(vim, "\x12")
+        assert.equal(vim.buffer.text, after)
+      }
+    })
+  }
+
+  test("waits for the character, and Escape forgets it", () => {
+    const vim = editorAt("abc")
+    assert.deepEqual(press(vim, "2r"), [{ type: "pending" }, { type: "pending" }])
+    assert.equal(vim.pending, "2r")
+    press(vim, esc)
+    assert.deepEqual([vim.pending, vim.buffer.text], ["", "abc"])
+    press(vim, `vr${esc}`)
+    assert.equal(vim.mode, "visual")
+  })
+
+  test("leaves the register as it is", () => {
+    const vim = editorAt("abc")
+    press(vim, "xrxp")
+    assert.equal(vim.buffer.text, "xac")
+  })
+})
+
 describe("settle", () => {
   for (const [name, keys] of [
     ["insert mode", "i"],

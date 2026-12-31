@@ -5,7 +5,7 @@ import type { Clipboard } from "../../core/index.ts"
 import type { ActiveBinding, Mode } from "../keymap/keymap.ts"
 import { chordOf, formatKeys, parseKeys } from "../keymap/keys.ts"
 import type { Position, Range, SelectionMode, TextBuffer } from "./buffer.ts"
-import { cellAt, clustersOf } from "./graphemes.ts"
+import { cellAt, clusterCount, clustersOf } from "./graphemes.ts"
 import {
   blockBackward,
   blockForward,
@@ -73,13 +73,20 @@ export interface VimMotionCommand extends VimCommandBase {
   search?: "new" | "repeat"
 }
 
+/** A command that is given the character typed after its keys: a line break for Enter. */
+export interface VimCharacterCommand extends VimCommandBase {
+  kind: "character"
+  run: (vim: Vim, character: string, count: number | undefined) => void
+}
+
 /**
  * Something the editor does when its keys are pressed: moves the cursor (`motion`), acts on the
- * text that the next motion covers (`operator`), or anything else (`action`, which is given the
- * count typed before it).
+ * text that the next motion covers (`operator`), uses the next character (`character`), or anything
+ * else (`action`, which is given the count typed before it).
  */
 export type VimCommand =
   | VimMotionCommand
+  | VimCharacterCommand
   | (VimCommandBase & { kind: "operator"; operator: OperatorName })
   | (VimCommandBase & { kind: "action"; run: (vim: Vim, count: number | undefined) => void })
 
@@ -202,6 +209,13 @@ export const vimCommands: readonly VimCommand[] = [
   action("delete-character", "delete the character under the cursor", "x", moving, (vim, count) =>
     vim.deleteCharacters(count),
   ),
+  {
+    kind: "character",
+    id: "editor.replace",
+    description: "replace the character, or those selected",
+    bindings: [{ keys: "r", modes: moving }],
+    run: (vim, character, count) => vim.replaceCharacters(character, count),
+  },
   action("put-after", "paste after the cursor", "p", ["normal"], (vim, count) =>
     vim.put("after", count),
   ),
@@ -319,7 +333,7 @@ export class Vim {
   #chords: readonly string[] = []
   #keys: readonly Key[] = []
   /** The command whose keys are typed but that still needs a character or a pattern. */
-  #reading: VimMotionCommand | undefined
+  #reading: VimMotionCommand | VimCharacterCommand | undefined
   #prompt: string | undefined
   #find: CharacterFind | undefined
   #pattern: string | undefined
@@ -398,10 +412,11 @@ export class Vim {
       this.#matchesShown = false
       return { type: "handled" }
     }
-    if (this.#reading !== undefined) {
-      return this.#prompt === undefined
-        ? this.#readCharacter(this.#reading, chord, key)
-        : this.#readPattern(this.#reading, this.#prompt, chord, key)
+    const reading = this.#reading
+    if (reading !== undefined) {
+      return this.#prompt === undefined || reading.kind === "character"
+        ? this.#readCharacter(reading, chord, key)
+        : this.#readPattern(reading, this.#prompt, chord, key)
     }
     if (this.#mode !== "insert" && this.#countDigit(chord)) {
       this.#keys = [...this.#keys, key]
@@ -508,6 +523,42 @@ export class Vim {
     }
   }
 
+  /**
+   * Puts `character` in place of each one that is selected, or of `count` ones from the cursor. As in
+   * vim, it does nothing when the line has fewer, and a line break takes the place of them all. The
+   * line breaks of a selection stay, and it has no use for another one.
+   */
+  replaceCharacters(character: string, count = 1): void {
+    const { buffer } = this
+    if (this.#mode === "visual") {
+      const covered = coveredBySelection(buffer)
+      this.leaveVisual()
+      if (covered === undefined || character === "\n") {
+        return
+      }
+      const { start, end, from } = covered
+      const lines = buffer.textIn({ start, end }).split("\n")
+      const text = lines.map((line) => character.repeat(clusterCount(line))).join("\n")
+      this.moveTo(from)
+      this.#asOneStep(() => {
+        buffer.replace({ start, end }, text)
+        return start
+      })
+      return
+    }
+    const { line, column } = buffer.cursor
+    const last = column + count
+    if (last > buffer.lineLength(line)) {
+      return
+    }
+    const isBreak = character === "\n"
+    this.#asOneStep(() => {
+      const range = { start: { line, column }, end: { line, column: last } }
+      buffer.replace(range, isBreak ? character : character.repeat(count))
+      return isBreak ? { line: line + 1, column: 0 } : { line, column: last - 1 }
+    })
+  }
+
   /** Puts the register `count` times, after or before the cursor. */
   put(side: "after" | "before", count = 1): void {
     this.#asOneStep(() => put(this.buffer, this.register, side, count))
@@ -579,11 +630,14 @@ export class Vim {
     const match = candidates.find((entry) => entry.chords.length === chords.length)
     if (match !== undefined) {
       const { command } = match
-      if (command.kind === "motion" && (command.find || command.search === "new")) {
+      if (
+        command.kind === "character" ||
+        (command.kind === "motion" && (command.find || command.search === "new"))
+      ) {
         this.#chords = chords
         this.#keys = keys
         this.#reading = command
-        this.#prompt = command.find ? undefined : ""
+        this.#prompt = command.kind === "motion" && command.search === "new" ? "" : undefined
         return { type: "pending" }
       }
       if (command.kind === "operator" && operator === undefined && this.#mode === "normal") {
@@ -613,10 +667,20 @@ export class Vim {
     return { type: "unhandled", keys }
   }
 
-  /** Takes the key after `f`, `F`, `t` or `T`. */
-  #readCharacter(command: VimMotionCommand, chord: string, key: Key): VimResult {
+  /** Takes the key after `f`, `F`, `t`, `T` or `r`. */
+  #readCharacter(
+    command: VimMotionCommand | VimCharacterCommand,
+    chord: string,
+    key: Key,
+  ): VimResult {
     const character = chord === "tab" ? "\t" : typedText(key)
-    if (character === undefined || command.find === undefined) {
+    if (command.kind === "character" && (character !== undefined || chord === "enter")) {
+      const count = this.#count
+      this.reset()
+      command.run(this, character ?? "\n", count)
+      return { type: "handled" }
+    }
+    if (character === undefined || command.kind === "character" || command.find === undefined) {
       const keys = [...this.#keys, key]
       // Enter only cancels too: given back, it would run the statement.
       const isUsed = this.#operator !== undefined || chord === "enter"
@@ -671,6 +735,10 @@ export class Vim {
     }
     if (command.kind === "operator") {
       this.#operateOnSelection(command.operator)
+      return
+    }
+    if (command.kind === "character") {
+      // It runs once its character is read.
       return
     }
     const target = this.#targetOf(command, count)

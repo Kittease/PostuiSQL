@@ -189,6 +189,34 @@ describe("scrolling", () => {
   })
 })
 
+for (const [columns, rows] of [
+  [80, 24],
+  [160, 50],
+] as const) {
+  test(`r replaces characters at ${columns}x${rows}, and one u brings them back`, () => {
+    const ui = openEditor("SELECT 1;\nFROM t", { columns, rows })
+    const text = textOf(ui)
+    const first = () => rowsOf(ui)[0]
+    ui.press("3", "r")
+    assert.match(ui.terminal.screen().at(-2) ?? "", / 3r$/)
+    ui.press("x")
+    assert.equal(first(), "1   xxxECT 1;")
+    assert.doesNotMatch(ui.terminal.screen().at(-2) ?? "", /3r/)
+    ui.press("u")
+    assert.equal(first(), "1   SELECT 1;")
+    ui.press("v", "$", "j", "r")
+    ui.terminal.type("-")
+    assert.equal(textOf(ui), "---------\n------")
+    assert.equal(ui.app.state.mode, "normal")
+    ui.press("u")
+    assert.equal(textOf(ui), text)
+    // Neither key runs the statement or quits.
+    ui.press("r", "enter", "u", "r", "q")
+    assert.equal(textOf(ui), text.replace("S", "q"))
+    assert.equal(ui.stops(), 0)
+  })
+}
+
 describe("the cursor", () => {
   test("has the shape of the mode, and the status line its name", () => {
     const ui = openEditor("one two")
