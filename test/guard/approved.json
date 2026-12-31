@@ -1,6 +1,26 @@
 {
   "approved": [
     {
+      "name": "docs/cli.md › Output › Data goes to stdout. Warnings, notices, row counts, times and errors go to stderr. In the examples, … (88fcaf019f5a)",
+      "now": "removed",
+      "reason": "TSQL-160 changes what a script gets: in a pipe or a file, stderr no longer has the count and the time. query --summary gives them back, and the guide says so. A terminal shows the same as before."
+    },
+    {
+      "name": "docs/cli.md › Safety rules › - Before a write, run a `SELECT` with the same `WHERE` and look at the rows. Then compare their numb… (501429516a79)",
+      "now": "removed",
+      "reason": "TSQL-160 changes what a script gets: in a pipe or a file, stderr no longer has the count and the time. query --summary gives them back, and the guide says so. A terminal shows the same as before."
+    },
+    {
+      "name": "docs/cli.md › query › $ postuisql query shop \"UPDATE products SET stock = :stock WHERE id = :id RETURNING id, stock\" --par… (d013a1e05d42)",
+      "now": "removed",
+      "reason": "TSQL-160 changes what a script gets: in a pipe or a file, stderr no longer has the count and the time. query --summary gives them back, and the guide says so. A terminal shows the same as before."
+    },
+    {
+      "name": "docs/cli.md › query › Run one SQL statement and print its rows. It can only read, unless --write is given. Usage: `postuis… (6f91de450f6b)",
+      "now": "removed",
+      "reason": "TSQL-160 changes what a script gets: in a pipe or a file, stderr no longer has the count and the time. query --summary gives them back, and the guide says so. A terminal shows the same as before."
+    },
+    {
       "name": "docs/cli.md › schema show › Show the columns, keys, foreign keys and indexes of a table or a view. Usage: `postuisql schema show… (f3bf877169f1)",
       "now": "removed",
       "reason": "TSQL-142 adds the row level security policies to what schema show prints: every earlier key is still there."
@@ -9,6 +29,51 @@
       "name": "docs/cli.md › schema show › [{\"schema\":\"public\",\"name\":\"order_line_returns\",\"kind\":\"table\",\"estimated_rows\":200,\"columns\":[{\"nam… (bea211cefac1)",
       "now": "removed",
       "reason": "TSQL-142 adds the row level security policies to what schema show prints: every earlier key is still there."
+    },
+    {
+      "name": "src/cli/commands/query.test.ts › --limit › `${limit} of 100 rows`",
+      "now": "69951576a481",
+      "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
+    },
+    {
+      "name": "src/cli/commands/query.test.ts › what is printed › JSON has the types of the columns, and stdout has nothing else",
+      "now": "16ce9b48e602",
+      "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
+    },
+    {
+      "name": "src/cli/commands/query.test.ts › what is printed › a statement without rows prints an empty list as JSON, and nothing otherwise",
+      "now": "18b60c771eb6",
+      "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
+    },
+    {
+      "name": "src/cli/commands/query.test.ts › what is printed › notices go to stderr, without driving the terminal",
+      "now": "0991b560c45c",
+      "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
+    },
+    {
+      "name": "src/cli/commands/query.test.ts › what is printed › rows are written before the next ones are read",
+      "now": "4f195693bcf3",
+      "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
+    },
+    {
+      "name": "src/cli/commands/query.test.ts › writing › --write runs it, outside of a transaction of ours",
+      "now": "50c8357501fb",
+      "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
+    },
+    {
+      "name": "src/cli/commands/reports.test.ts › reports run › gives the rows of every block of the sample report",
+      "now": "d227f4b04f32",
+      "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
+    },
+    {
+      "name": "src/cli/commands/reports.test.ts › reports run › marks a block that fails, runs the others and ends with 1",
+      "now": "6a664e808301",
+      "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
+    },
+    {
+      "name": "src/cli/commands/snippets.test.ts › function run",
+      "now": "d8eee41625f9",
+      "reason": "TSQL-160 lets the tests of the snippets choose where the output goes. Without a choice, they run as before."
     },
     {
       "name": "src/config/paths.test.ts › repository directory › the search stops at the home directory",
@@ -69,6 +134,41 @@
       "name": "src/ui/editor/view.test.ts › typing in 1,000 lines draws a frame quickly",
       "now": "removed",
       "reason": "TSQL-143 runs the same test on 1,000 and 5,000 lines, under new titles."
+    },
+    {
+      "name": "src/ui/explain/explain.test.ts › function open",
+      "now": "7550a210508d",
+      "reason": "TSQL-158 lets the tests of the plan choose a theme. Without one, they open it as before."
+    },
+    {
+      "name": "src/ui/explain/explain.test.ts › interface Options { readonly sql?: string readonly columns?: number readonly rows?: number /** Which… (879d2d2a9bd0)",
+      "now": "removed",
+      "reason": "TSQL-158 lets the tests of the plan choose a theme. Without one, they open it as before."
+    },
+    {
+      "name": "src/ui/explain/explain.test.ts.snapshot › a plan at 160x50: measured, only planned, and one of its nodes 1",
+      "now": "ed858d405237",
+      "reason": "TSQL-158 moves the legend of the plan beside the bars and draws it in their colours: above the first bar it looked like a part of it. The plan is the same."
+    },
+    {
+      "name": "src/ui/explain/explain.test.ts.snapshot › a plan at 160x50: measured, only planned, and one of its nodes 2",
+      "now": "8ab6b0440d0f",
+      "reason": "TSQL-158 moves the legend of the plan beside the bars and draws it in their colours: above the first bar it looked like a part of it. The plan is the same."
+    },
+    {
+      "name": "src/ui/explain/explain.test.ts.snapshot › a plan at 160x50: measured, only planned, and one of its nodes 3",
+      "now": "886497b1fe08",
+      "reason": "TSQL-158 moves the legend of the plan beside the bars and draws it in their colours: above the first bar it looked like a part of it. The plan is the same."
+    },
+    {
+      "name": "src/ui/explain/explain.test.ts.snapshot › a plan at 80x24: measured, only planned, and one of its nodes 1",
+      "now": "b859b1427607",
+      "reason": "TSQL-158 moves the legend of the plan beside the bars and draws it in their colours: above the first bar it looked like a part of it. The plan is the same."
+    },
+    {
+      "name": "src/ui/explain/explain.test.ts.snapshot › a plan at 80x24: measured, only planned, and one of its nodes 3",
+      "now": "b367094e7568",
+      "reason": "TSQL-158 moves the legend of the plan beside the bars and draws it in their colours: above the first bar it looked like a part of it. The plan is the same."
     },
     {
       "name": "src/ui/feature.test.ts › a feature takes what is typed in its own mode, except the keys that are bound",
@@ -161,6 +261,36 @@
       "reason": "TSQL-145 adds a key that copies a snippet, and its hint. At 80 columns the hints of n and R share the label new to make room."
     },
     {
+      "name": "src/ui/report/report-edit.test.ts.snapshot › creating a report, then its first block, at 160x50 5",
+      "now": "f1fd75a136bb",
+      "reason": "TSQL-157 adds a key that shows a block of a report full screen, and its hint. The hint of Enter is shorter to make room, and its key is the same."
+    },
+    {
+      "name": "src/ui/report/report-edit.test.ts.snapshot › creating a report, then its first block, at 80x24 5",
+      "now": "b4debd0936a8",
+      "reason": "TSQL-157 adds a key that shows a block of a report full screen, and its hint. The hint of Enter is shorter to make room, and its key is the same."
+    },
+    {
+      "name": "src/ui/report/report.test.ts.snapshot › the sample report > at 120x40 1",
+      "now": "4fba091d20ca",
+      "reason": "TSQL-157 adds a key that shows a block of a report full screen, and its hint. The hint of Enter is shorter to make room, and its key is the same."
+    },
+    {
+      "name": "src/ui/report/report.test.ts.snapshot › the sample report > at 160x50 1",
+      "now": "c64f2465a5af",
+      "reason": "TSQL-157 adds a key that shows a block of a report full screen, and its hint. The hint of Enter is shorter to make room, and its key is the same."
+    },
+    {
+      "name": "src/ui/report/report.test.ts.snapshot › the sample report > at 60x16 1",
+      "now": "6a4b08746898",
+      "reason": "TSQL-157 adds a key that shows a block of a report full screen, and its hint. The hint of Enter is shorter to make room, and its key is the same."
+    },
+    {
+      "name": "src/ui/report/report.test.ts.snapshot › the sample report > at 80x24 1",
+      "now": "84df2466921b",
+      "reason": "TSQL-157 adds a key that shows a block of a report full screen, and its hint. The hint of Enter is shorter to make room, and its key is the same."
+    },
+    {
       "name": "src/ui/settings.test.ts › :set › changes a setting until the app closes, and says so",
       "now": "f70d1f388ef8",
       "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
@@ -184,6 +314,41 @@
       "name": "src/ui/start.test.ts › the password of a URL › when it is refused, another one is asked and not offered to the keychain",
       "now": "b6c42b005242",
       "reason": "TSQL-141 keeps the password of a URL as a secret that no log can print. The tests give and read it as one, and check the same behaviour."
+    },
+    {
+      "name": "test/agent-guide.int.test.ts › each example of the guide answers what the guide says › command",
+      "now": "8a9e6f837a4d",
+      "reason": "TSQL-160 runs each example of the guide in a terminal and in a pipe, instead of in a pipe only."
+    },
+    {
+      "name": "test/agent-guide.int.test.ts › function run",
+      "now": "removed",
+      "reason": "TSQL-160 runs each example of the guide in a terminal and in a pipe, instead of in a pipe only."
+    },
+    {
+      "name": "test/cli-query.int.test.ts › a million rows need less than 64 MB of memory",
+      "now": "e532dadc556c",
+      "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
+    },
+    {
+      "name": "test/cli-query.int.test.ts › what is printed › select 1 as n is [{n: 1}] in JSON, with the time on stderr",
+      "now": "removed",
+      "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
+    },
+    {
+      "name": "test/cli-query.int.test.ts › writing › an INSERT needs --write, which a read-only profile refuses",
+      "now": "2722f06a9570",
+      "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
+    },
+    {
+      "name": "test/cli-saved.int.test.ts › reports › run gives the rows of each block of the sample report",
+      "now": "364543011bc7",
+      "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
+    },
+    {
+      "name": "test/cli.int.test.ts › the native executable prints the same as Node",
+      "now": "0a9de9ae0e77",
+      "reason": "TSQL-160 shares the build of the executable with a new test, and compares one more command."
     },
     {
       "name": "test/npm.test.ts › function run",
