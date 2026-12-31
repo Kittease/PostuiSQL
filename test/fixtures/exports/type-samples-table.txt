@@ -1,0 +1,7 @@
+id  label        a_real                                a_numeric  a_boolean  a_date         an_enum    some_integers
+--  --------  ---------  ---------------------------------------  ---------  -------------  ---------  ---------------
+ 1  typical         1.5                                1234.5600  t          2026-02-28     paid       {1,2,3}
+ 2  null           NULL                                     NULL  NULL       NULL           NULL       NULL
+ 3  empty             0                                        0  f          1970-01-01     pending    {}
+ 4  largest    Infinity  12345678901234567890123456789.123456789  t          infinity       cancelled  {{1,2},{3,4}}
+ 5  smallest  -Infinity                                      NaN  f          4713-01-01 BC  pending    [0:1]={-1,NULL}
