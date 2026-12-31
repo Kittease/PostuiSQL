@@ -126,6 +126,32 @@ export function findRepositoryDirectory(environment: PathEnvironment): string | 
   return undefined
 }
 
+/**
+ * The working directory and those above it, the nearest first. The last one is the home directory,
+ * or the root of the filesystem when the working directory is not in it.
+ *
+ * @param start where to begin, in place of the working directory.
+ */
+export function directoriesUp(environment: PathEnvironment, start = "."): string[] {
+  const path = pathOf(environment)
+  let directory = path.resolve(environment.cwd, start)
+  const directories = [directory]
+  while (!isHome(environment, directory)) {
+    const parent = path.dirname(directory)
+    if (parent === directory) {
+      break
+    }
+    directory = parent
+    directories.push(directory)
+  }
+  return directories
+}
+
+/** The path of an entry of a directory, with the separator of the system. */
+export function entryOf(environment: PathEnvironment, directory: string, name: string): string {
+  return pathOf(environment).join(directory, name)
+}
+
 /** Tells whether a directory is the home directory, even when a symbolic link leads to either. */
 function isHome(environment: PathEnvironment, directory: string): boolean {
   const normalize = (path: string) => {
