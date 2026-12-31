@@ -77,6 +77,10 @@ test("an error of any engine is read by its problem, whatever its code", () => {
     hint: null,
     position: null,
     where: null,
+    schema: null,
+    table: null,
+    column: null,
+    constraint: null,
   })
   assert.ok(new PgError({ severity: "ERROR", code: "42P01", message: "no" }) instanceof ServerError)
   assert.equal(error instanceof PgError, false)

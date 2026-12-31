@@ -31,6 +31,13 @@ export interface ServerErrorFields {
   readonly position: number | null
   /** What the server was running, such as the call stack of its functions. */
   readonly where: string | null
+  /** The table that the error is about, when the server tells, with its schema. */
+  readonly schema: string | null
+  readonly table: string | null
+  /** Its column that the error is about, when the server tells. */
+  readonly column: string | null
+  /** The name of the constraint that refuses the row, when the server tells. */
+  readonly constraint: string | null
 }
 
 /**
@@ -43,6 +50,10 @@ export abstract class ServerError extends Error {
   readonly hint: string | null
   readonly position: number | null
   readonly where: string | null
+  readonly schema: string | null
+  readonly table: string | null
+  readonly column: string | null
+  readonly constraint: string | null
 
   constructor(fields: ServerErrorFields) {
     super(fields.message)
@@ -52,6 +63,10 @@ export abstract class ServerError extends Error {
     this.hint = fields.hint
     this.position = fields.position
     this.where = fields.where
+    this.schema = fields.schema
+    this.table = fields.table
+    this.column = fields.column
+    this.constraint = fields.constraint
   }
 
   /** What the error means. Not a field: those are what the server said. */
@@ -116,11 +131,7 @@ export class PgError extends ServerError {
   readonly severity: string
   readonly internalPosition: number | null
   readonly internalQuery: string | null
-  readonly schema: string | null
-  readonly table: string | null
-  readonly column: string | null
   readonly dataType: string | null
-  readonly constraint: string | null
   readonly file: string | null
   readonly line: number | null
   readonly routine: string | null
@@ -133,16 +144,16 @@ export class PgError extends ServerError {
       hint: fields.hint ?? null,
       position: fields.position ?? null,
       where: fields.where ?? null,
+      schema: fields.schema ?? null,
+      table: fields.table ?? null,
+      column: fields.column ?? null,
+      constraint: fields.constraint ?? null,
     })
     this.name = "PgError"
     this.severity = fields.severity
     this.internalPosition = fields.internalPosition ?? null
     this.internalQuery = fields.internalQuery ?? null
-    this.schema = fields.schema ?? null
-    this.table = fields.table ?? null
-    this.column = fields.column ?? null
     this.dataType = fields.dataType ?? null
-    this.constraint = fields.constraint ?? null
     this.file = fields.file ?? null
     this.line = fields.line ?? null
     this.routine = fields.routine ?? null

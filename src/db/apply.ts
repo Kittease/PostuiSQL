@@ -10,7 +10,7 @@ import {
 } from "../core/change.ts"
 import type { Connection, RequestOptions, Transaction } from "../core/connection.ts"
 import type { Engine } from "../core/engine.ts"
-import { ConnectionError, PgError, RefusedError } from "../core/errors.ts"
+import { ConnectionError, RefusedError, ServerError } from "../core/errors.ts"
 
 /**
  * Writes every change in one transaction, or none, as `DataService.apply` describes.
@@ -65,7 +65,7 @@ export async function applyChanges(
         "The connection was lost while the changes were being committed: they may have been written. Refresh the rows before you apply them again.",
       )
     }
-    if (error instanceof PgError && options.signal?.aborted !== true) {
+    if (error instanceof ServerError && options.signal?.aborted !== true) {
       // `BEGIN` or `COMMIT` failed, which a constraint checked at the end can do.
       const { message, column } = error
       const problem = applyProblemOf(error)
@@ -109,7 +109,7 @@ async function runStatement(
     const [row] = rows
     return fields.map(({ name }, index) => ({ column: name, value: row?.[index] ?? null }))
   } catch (error) {
-    if (error instanceof PgError && options.signal?.aborted !== true) {
+    if (error instanceof ServerError && options.signal?.aborted !== true) {
       // A trigger can fail on another table, whose column would mean nothing here.
       const here = error.schema === relation.schema && error.table === relation.name
       const column = here ? error.column : null

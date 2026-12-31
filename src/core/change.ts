@@ -1,6 +1,6 @@
 import type { CatalogSnapshot, RelationRef } from "./catalog.ts"
 import type { RequestOptions } from "./connection.ts"
-import type { PgError, ServerError } from "./errors.ts"
+import type { ServerError } from "./errors.ts"
 import type { Value } from "./result.ts"
 
 /** What to write in a column: a value in text format, or the default of the column. */
@@ -136,7 +136,7 @@ export interface ApplyFailure {
   /** The column at fault, when it is known. */
   readonly column: string | null
   /** What the server said. Null when it said nothing, as for a conflict. */
-  readonly error: PgError | null
+  readonly error: ServerError | null
 }
 
 /** The outcome of applying a queue: every change was written, or none. */
