@@ -109,8 +109,8 @@ describe("typecheck", { concurrency }, () => {
 })
 
 describe("lint", { concurrency }, () => {
-  function lint(source: string, file = "a.ts") {
-    const directory = fixture({ [file]: source })
+  function lint(source: string) {
+    const directory = fixture({ "a.ts": source })
     copyFileSync(join(root, "biome.json"), join(directory, "biome.json"))
     return node(directory, [biome, "check", "--error-on-warnings", "."])
   }
@@ -129,6 +129,12 @@ describe("lint", { concurrency }, () => {
     assert.match(output, /noNonNullAssertion/)
   })
 
+  function lintAt(file: string, source: string) {
+    const directory = fixture({ [file]: source })
+    copyFileSync(join(root, "biome.json"), join(directory, "biome.json"))
+    return node(directory, [biome, "check", "--error-on-warnings", "."])
+  }
+
   // On Windows, scriptc gives them the wrong name: see src/config/disk.ts.
   const creating = 'import { rmSync } from "node:fs"\n\nrmSync("a")\n'
   const refused = {
@@ -138,7 +144,7 @@ describe("lint", { concurrency }, () => {
   }
   for (const [name, source] of Object.entries(refused)) {
     test(`refuses ${name} in src`, async () => {
-      const { status, output } = await lint(source, "src/ui/a.ts")
+      const { status, output } = await lintAt("src/ui/a.ts", source)
       assert.notEqual(status, 0)
       assert.match(output, /noRestrictedImports/)
       assert.match(output, /src\/config\/disk\.ts/)
@@ -148,10 +154,10 @@ describe("lint", { concurrency }, () => {
   test("accepts reading in src, and any function in disk.ts and in tests", async () => {
     const reading = 'import { readFileSync } from "node:fs"\n\nreadFileSync("a")\n'
     const all = await Promise.all([
-      lint(reading, "src/a.ts"),
-      lint(creating, "src/config/disk.ts"),
-      lint(creating, "src/ui/a.test.ts"),
-      lint(creating, "test/a.ts"),
+      lintAt("src/a.ts", reading),
+      lintAt("src/config/disk.ts", creating),
+      lintAt("src/ui/a.test.ts", creating),
+      lintAt("test/a.ts", creating),
     ])
     for (const { status, output } of all) {
       assert.equal(status, 0, output)
