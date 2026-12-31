@@ -1,15 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" data-cells="34 0 98 8" data-left="40" data-top="184.342" data-scale="0.2910855063674955" role="img" color="#383a42">
 <title>SQL</title>
-<desc>One stroke for each line of the statement.</desc>
+<desc>The border of the panel, at the scale of its cells.</desc>
 <g fill="none" stroke="currentColor" stroke-width="1">
 <path data-part="frame" data-plotter-role="primary" opacity="1" d="M146.246 184.342H517.671a2.329 2.329 0 0 1 2.329 2.329V253.329a2.329 2.329 0 0 1 -2.329 2.329H42.329a2.329 2.329 0 0 1 -2.329 -2.329V186.671a2.329 2.329 0 0 1 2.329 -2.329H47.277"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M52.619 184.342L56.825 184.342"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M62.515 184.342L76.619 184.342"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M82.309 184.342L86.515 184.342"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M92.206 184.342L121.155 184.342"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M126.845 184.342L140.948 184.342"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M67.464 194.53L200.33 194.53"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M67.464 204.718L155.794 204.718"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M67.464 214.906L150.845 214.906"/>
+<path data-part="gap" data-plotter-role="primary" opacity="1" d="M47.277 184.342H146.246"/>
 </g>
 </svg>

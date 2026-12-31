@@ -1,17 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" data-cells="0 26 34 8" data-left="40" data-top="115.187" data-scale="0.8556149732620321" role="img" color="#383a42">
-<title>Queries and reports</title>
-<desc>Two queries inside their folder, and a report beside it.</desc>
+<title>Queries &amp; reports</title>
+<desc>The border of the panel, at the scale of its cells.</desc>
 <g fill="none" stroke="currentColor" stroke-width="1">
 <path data-part="frame" data-plotter-role="primary" opacity="1" d="M366.845 115.187H513.155a6.845 6.845 0 0 1 6.845 6.845V317.968a6.845 6.845 0 0 1 -6.845 6.845H46.845a6.845 6.845 0 0 1 -6.845 -6.845V122.032a6.845 6.845 0 0 1 6.845 -6.845H61.39"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M77.091 115.187L89.455 115.187"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M106.182 115.187L205.818 115.187"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M222.545 115.187L234.909 115.187"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M251.636 115.187L351.273 115.187"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" d="M98.182 198.182l6.845 6.845l-6.845 6.845l-6.845 -6.845Z"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M120.727 205.027L205.818 205.027"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" d="M98.182 228.128l6.845 6.845l-6.845 6.845l-6.845 -6.845Z"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M120.727 234.973L293.091 234.973"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" d="M62.246 258.075h13.69v13.69h-13.69Z"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 264.92L162.182 264.92"/>
+<path data-part="gap" data-plotter-role="primary" opacity="1" d="M61.39 115.187H366.845"/>
 </g>
 </svg>

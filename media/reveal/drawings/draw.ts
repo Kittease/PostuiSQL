@@ -1,8 +1,6 @@
-// Plots the six panels from what the program drew: node drawings/draw.ts
+// Plots the borders of the six panels from what the program drew: node drawings/draw.ts
 // Each sheet is an SVG of 560x440 that follows the drafting standard of the Plotter skill.
-// A sheet holds what is in the panel and no label: the video shows them without a word.
-// It is a skeleton: a few strokes for each panel, so that the pen is done with it quickly.
-// The order of the marks in a file is the order in which the pen draws them.
+// A sheet is one closed line, without the title of the panel nor what is in it.
 import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { cell, middle } from "../cells.js"
@@ -59,258 +57,71 @@ function panelOf(number: number, mark: string, after = 0): Panel {
 
 const round = (value: number) => Number(value.toFixed(3))
 
-/** The opacity of each role, from `assets/foundation/standard.json` of the skill. */
-const roles = { primary: 1, secondary: 0.32 } as const
-type Role = keyof typeof roles
-
-/** What a mark becomes when the program takes its place. */
-type Part = "frame" | "text"
-
-/** A sheet in progress. Lengths are units of the sheet, and `x` and `y` take cells of the panel. */
-class Sheet {
-  private readonly panel: Panel
-  private readonly scale: number
-  private readonly left: number
-  private readonly top: number
-  private readonly marks: string[] = []
-
-  constructor(panel: Panel) {
-    this.panel = panel
-    const width = (panel.columns - 1) * cell.width
-    const height = (panel.rows - 1) * cell.height
-    this.scale = Math.min(480 / width, 360 / height)
-    this.left = 280 - (width * this.scale) / 2
-    this.top = 220 - (height * this.scale) / 2
-  }
-
+/**
+ * Plots the border of a panel. Its marks are in the order of the pen, which never leaves the paper:
+ * from the end of the title, around the panel, then along the title. The part `frame` is where the
+ * program draws the border too, and the part `gap` is where it writes on the border.
+ */
+function plot(file: string, title: string, number: number): void {
+  const { column, row, columns, rows, screen } = panelOf(number, "start")
+  const [width, height] = [(columns - 1) * cell.width, (rows - 1) * cell.height]
+  const scale = Math.min(480 / width, 360 / height)
+  const [left, top] = [280 - (width * scale) / 2, 220 - (height * scale) / 2]
   /** The place of a column, from the left border. Whole numbers are where the border lines are. */
-  x(column: number): number {
-    return round(this.left + column * cell.width * this.scale)
-  }
-  y(row: number): number {
-    return round(this.top + row * cell.height * this.scale)
-  }
-  /** A length in pixels of the picture. */
-  size(pixels: number): number {
-    return round(pixels * this.scale)
-  }
-  get right(): number {
-    return this.x(this.panel.columns - 1)
-  }
-  get bottom(): number {
-    return this.y(this.panel.rows - 1)
-  }
+  const x = (at: number) => round(left + at * cell.width * scale)
+  const [x0, x1, y0, y1] = [x(0), x(columns - 1), round(top), round(top + height * scale)]
+  const r = round(middle.radius * scale)
 
-  path(role: Role, part: Part, d: string, more = ""): void {
-    this.marks.push(
-      `<path data-part="${part}" data-plotter-role="${role}" opacity="${roles[role]}"${more} d="${d}"/>`,
-    )
+  const border = (at: number) => (screen[at] ?? []).slice(column, column + columns)
+  const upper = border(row)
+  const isLine = (at: number) => upper[at] === "─" || upper[at] === "╮"
+  let resume = 3
+  while (!isLine(resume) || !isLine(resume + 1)) {
+    resume += 1
   }
-  line(role: Role, part: Part, x1: number, y1: number, x2: number, y2: number): void {
-    this.path(role, part, `M${round(x1)} ${round(y1)}L${round(x2)} ${round(y2)}`)
+  // A line goes to the edge of its cell, and the border lines are not quite in the middle.
+  const [before, after] = [middle.x / cell.width, (cell.width - middle.x) / cell.width]
+  const marks: string[] = []
+  const mark = (part: "frame" | "gap", d: string) => {
+    marks.push(`<path data-part="${part}" data-plotter-role="primary" opacity="1" d="${d}"/>`)
   }
-  circle(role: Role, part: Part, x: number, y: number, radius: number, filled = false): void {
-    const r = round(radius)
-    this.path(
-      role,
-      part,
-      `M${round(x - r)} ${y}a${r} ${r} 0 1 1 ${2 * r} 0a${r} ${r} 0 1 1 ${-2 * r} 0Z`,
-      filled ? ' fill="currentColor"' : "",
-    )
-  }
-  /** The border, from the end of the title around to its start, as the program leaves it open. */
-  frame(): void {
-    const border = this.panel.screen[this.panel.row] ?? []
-    const cells = border.slice(this.panel.column, this.panel.column + this.panel.columns)
-    const r = this.size(middle.radius)
-    const isLine = (column: number) => cells[column] === "─" || cells[column] === "╮"
-    let resume = 3
-    while (!isLine(resume) || !isLine(resume + 1)) {
-      resume += 1
-    }
-    const [x0, x1, y0, y1] = [this.x(0), this.right, this.y(0), this.bottom]
-    // A line goes to the edge of its cell, and the border lines are not quite in the middle.
-    const [before, after] = [middle.x / cell.width, (cell.width - middle.x) / cell.width]
-    // The program writes on the lower border of some panels, such as `─ table ─╯`.
-    const below = this.panel.screen[this.panel.row + this.panel.rows - 1] ?? []
-    const lower = below.slice(this.panel.column + 1, this.panel.column + this.panel.columns - 1)
-    const noteFrom = lower.findIndex((text) => text !== "─") + 1 || -1
+  const start = x(resume - before)
+  const end = x(1 + after)
+  let from = `M${start} ${y0}H${round(x1 - r)}a${r} ${r} 0 0 1 ${r} ${r}V${round(y1 - r)}a${r} ${r} 0 0 1 ${-r} ${r}`
+  // The program writes on the lower border of some panels, such as `─ table ─╯`.
+  const lower = border(row + rows - 1).slice(1, columns - 1)
+  const noteFrom = lower.findIndex((text) => text !== "─") + 1
+  if (noteFrom > 0) {
     const noteTo = lower.findLastIndex((text) => text !== "─") + 1
-    const corners = [
-      `M${this.x(resume - before)} ${y0}H${round(x1 - r)}a${r} ${r} 0 0 1 ${r} ${r}`,
-      `V${round(y1 - r)}a${r} ${r} 0 0 1 ${-r} ${r}`,
-      ...(noteFrom < 0
-        ? []
-        : [`H${this.x(noteTo + 1 - before)}M${this.x(noteFrom - 1 + after)} ${y1}`]),
-      `H${round(x0 + r)}a${r} ${r} 0 0 1 ${-r} ${-r}`,
-      `V${round(y0 + r)}a${r} ${r} 0 0 1 ${r} ${-r}H${this.x(1 + after)}`,
-    ]
-    this.path("primary", "frame", corners.join(""))
-    this.words(0, 2, resume - 1)
-    if (noteFrom >= 0) {
-      this.words(this.panel.rows - 1, noteFrom, noteTo)
-    }
+    const [right, last] = [x(noteTo + 1 - before), x(noteFrom - 1 + after)]
+    mark("frame", `${from}H${right}`)
+    mark("gap", `M${right} ${y1}H${last}`)
+    from = `M${last} ${y1}`
   }
-
-  /** One stroke for each word of a row, where the program writes it. */
-  words(row: number, from = 1, to = this.panel.columns - 2, gap = 1): void {
-    const line = this.panel.screen[this.panel.row + row] ?? []
-    let start = -1
-    let blank = 0
-    for (let column = from; column <= to + gap; column += 1) {
-      const text = column <= to ? (line[this.panel.column + column] ?? " ") : " "
-      const inked = text !== " " && !/[─│◻●○▾◇▦→]/.test(text)
-      if (inked) {
-        start = start < 0 ? column : start
-        blank = 0
-      } else if (start >= 0) {
-        blank += 1
-        if (blank >= gap) {
-          const end = column - blank
-          // A word of one letter is a stroke as well: it stops short of the next cell.
-          this.line(
-            "secondary",
-            "text",
-            this.x(start - 0.45),
-            this.y(row),
-            this.x(end + 0.4),
-            this.y(row),
-          )
-          start = -1
-        }
-      }
-    }
-  }
-  /** The column of a character in a row, or -1. */
-  find(row: number, pattern: RegExp): number {
-    const line = this.panel.screen[this.panel.row + row] ?? []
-    const cells = line.slice(this.panel.column, this.panel.column + this.panel.columns)
-    return cells.findIndex((text) => pattern.test(text))
-  }
-
-  save(file: string, title: string, description: string): void {
-    const { column, row, columns, rows } = this.panel
-    const place = [column, row, columns, rows].join(" ")
-    const svg = [
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" data-cells="${place}" data-left="${this.x(0)}" data-top="${this.y(0)}" data-scale="${this.scale}" role="img" color="#383a42">`,
-      `<title>${title}</title>`,
-      `<desc>${description}</desc>`,
-      `<g fill="none" stroke="currentColor" stroke-width="1">`,
-      ...this.marks,
-      "</g>",
-      "</svg>",
-    ]
-    writeFileSync(
-      fileURLToPath(new URL(`${file}.svg`, import.meta.url)),
-      `${svg.join("\n").replaceAll("&", "&amp;")}\n`,
-    )
-    console.log(`drawings/${file}.svg: ${this.marks.length} marks`)
-  }
-}
-
-/** Sheet 1. Two connections on one axis: the dot of the open one is full. */
-function profiles(): void {
-  const panel = panelOf(1, "start")
-  const sheet = new Sheet(panel)
-  sheet.frame()
-  const r = sheet.size(cell.height * 0.28)
-  const axis = sheet.find(1, /●/)
-  sheet.circle("primary", "text", sheet.x(axis), sheet.y(1), r, true)
-  sheet.words(1, axis + 1, 20)
-  sheet.circle("primary", "text", sheet.x(axis), sheet.y(2), r)
-  sheet.words(2, axis + 1, 20)
-  sheet.save(
-    "1-profiles",
-    "Profiles",
-    "Two connections on one axis, of which a single one is open.",
+  mark(
+    "frame",
+    `${from}H${round(x0 + r)}a${r} ${r} 0 0 1 ${-r} ${-r}V${round(y0 + r)}a${r} ${r} 0 0 1 ${r} ${-r}H${end}`,
   )
+  mark("gap", `M${end} ${y0}H${start}`)
+
+  const place = [column, row, columns, rows].join(" ")
+  const svg = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" data-cells="${place}" data-left="${x0}" data-top="${y0}" data-scale="${scale}" role="img" color="#383a42">`,
+    `<title>${title}</title>`,
+    `<desc>The border of the panel, at the scale of its cells.</desc>`,
+    `<g fill="none" stroke="currentColor" stroke-width="1">`,
+    ...marks,
+    "</g>",
+    "</svg>",
+  ]
+  const path = fileURLToPath(new URL(`${file}.svg`, import.meta.url))
+  writeFileSync(path, `${svg.join("\n").replaceAll("&", "&amp;")}\n`)
+  console.log(`drawings/${file}.svg: ${marks.length} marks`)
 }
 
-/** Sheet 2. Tables hang from their schema. Every second one is enough to see it. */
-function schema(): void {
-  const panel = panelOf(2, "start")
-  const sheet = new Sheet(panel)
-  sheet.frame()
-  for (let row = 1; row <= panel.rows - 2; row += 2) {
-    // The counts on the right are left out.
-    sheet.words(row, 1, 22, 2)
-  }
-  sheet.save("2-schema", "Schema", "Tables hang from their schema.")
-}
-
-/** Sheet 3. The changes that wait share one axis. */
-function changes(): void {
-  const panel = panelOf(3, "review")
-  const sheet = new Sheet(panel)
-  sheet.frame()
-  const s = sheet.size(8)
-  for (let row = 1; row <= panel.rows - 2; row += 1) {
-    if (sheet.find(row, /~/) === 2) {
-      const q = round(s / 2)
-      const start = `M${round(sheet.x(2) - s)} ${sheet.y(row)}`
-      sheet.path("primary", "text", `${start}q${q} ${-s} ${s} 0t${s} 0`)
-      sheet.words(row, 3, panel.columns - 2, 2)
-    }
-  }
-  sheet.save("3-changes", "Changes", "Two changed rows have their mark on one axis.")
-}
-
-/** Sheet 4. The queries are inside their folder, and the report stands beside it. */
-function queries(): void {
-  const panel = panelOf(4, "start")
-  const sheet = new Sheet(panel)
-  sheet.frame()
-  const s = sheet.size(8)
-  for (let row = 1; row <= panel.rows - 2; row += 1) {
-    const y = sheet.y(row)
-    const query = sheet.find(row, /◇/)
-    const report = sheet.find(row, /▦/)
-    if (query >= 0) {
-      const x = sheet.x(query)
-      sheet.path("primary", "text", `M${x} ${round(y - s)}l${s} ${s}l${-s} ${s}l${-s} ${-s}Z`)
-    } else if (report >= 0) {
-      const x = sheet.x(report)
-      const side = 2 * s
-      sheet.path("primary", "text", `M${round(x - s)} ${round(y - s)}h${side}v${side}h${-side}Z`)
-    }
-    if (query >= 0 || report >= 0) {
-      sheet.words(row, Math.max(query, report) + 1)
-    }
-  }
-  sheet.save(
-    "4-queries",
-    "Queries and reports",
-    "Two queries inside their folder, and a report beside it.",
-  )
-}
-
-/** Sheet 5. One stroke for each line of the statement. */
-function sql(): void {
-  const panel = panelOf(5, "start")
-  const sheet = new Sheet(panel)
-  sheet.frame()
-  for (let row = 1; row <= panel.rows - 2; row += 1) {
-    // The numbers of the lines are left out.
-    sheet.words(row, 6, panel.columns - 2, 2)
-  }
-  sheet.save("5-sql", "SQL", "One stroke for each line of the statement.")
-}
-
-/** Sheet 6. The names of the columns, and a few rows under them: enough to see a grid. */
-function results(): void {
-  const panel = panelOf(6, "start")
-  const sheet = new Sheet(panel)
-  sheet.frame()
-  const names = 2
-  for (let row = names; row <= panel.rows - 2; row += 5) {
-    sheet.words(row, sheet.find(row, /◻/) + 1, panel.columns - 2, 2)
-  }
-  sheet.save("6-results", "Results", "A few rows under the names of their columns.")
-}
-
-profiles()
-schema()
-changes()
-queries()
-sql()
-results()
+plot("1-profiles", "Profiles", 1)
+plot("2-schema", "Schema", 2)
+plot("3-changes", "Changes", 3)
+plot("4-queries", "Queries & reports", 4)
+plot("5-sql", "SQL", 5)
+plot("6-results", "Results", 6)

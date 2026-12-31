@@ -1,13 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" data-cells="0 0 34 4" data-left="40" data-top="175.08" data-scale="0.8556149732620321" role="img" color="#383a42">
 <title>Profiles</title>
-<desc>Two connections on one axis, of which a single one is open.</desc>
+<desc>The border of the panel, at the scale of its cells.</desc>
 <g fill="none" stroke="currentColor" stroke-width="1">
 <path data-part="frame" data-plotter-role="primary" opacity="1" d="M235.936 175.08H513.155a6.845 6.845 0 0 1 6.845 6.845V258.075a6.845 6.845 0 0 1 -6.845 6.845H46.845a6.845 6.845 0 0 1 -6.845 -6.845V181.925a6.845 6.845 0 0 1 6.845 -6.845H61.39"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M77.091 175.08L89.455 175.08"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M106.182 175.08L220.364 175.08"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" fill="currentColor" d="M60.706 205.027a8.385 8.385 0 1 1 16.77 0a8.385 8.385 0 1 1 -16.77 0Z"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 205.027L147.636 205.027"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" d="M60.706 234.973a8.385 8.385 0 1 1 16.77 0a8.385 8.385 0 1 1 -16.77 0Z"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 234.973L264 234.973"/>
+<path data-part="gap" data-plotter-role="primary" opacity="1" d="M61.39 175.08H235.936"/>
 </g>
 </svg>

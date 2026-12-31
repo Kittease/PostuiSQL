@@ -1,17 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" data-cells="0 4 34 15" data-left="73.918" data-top="40" data-scale="0.7346938775510204" role="img" color="#383a42">
 <title>Schema</title>
-<desc>Tables hang from their schema.</desc>
+<desc>The border of the panel, at the scale of its cells.</desc>
 <g fill="none" stroke="currentColor" stroke-width="1">
-<path data-part="frame" data-plotter-role="primary" opacity="1" d="M217.184 40H480.204a5.878 5.878 0 0 1 5.878 5.878V394.122a5.878 5.878 0 0 1 -5.878 5.878H466.98M379.551 400H79.796a5.878 5.878 0 0 1 -5.878 -5.878V45.878a5.878 5.878 0 0 1 5.878 -5.878H92.286"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M105.767 40L116.384 40"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M130.747 40L203.812 40"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M393.033 400L453.608 400"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 65.714L191.322 65.714"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 117.143L253.771 117.143"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 168.571L353.69 168.571"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 220L353.69 220"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 271.429L216.302 271.429"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 322.857L291.241 322.857"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 374.286L178.833 374.286"/>
+<path data-part="frame" data-plotter-role="primary" opacity="1" d="M217.184 40H480.204a5.878 5.878 0 0 1 5.878 5.878V394.122a5.878 5.878 0 0 1 -5.878 5.878H466.98"/>
+<path data-part="gap" data-plotter-role="primary" opacity="1" d="M466.98 400H379.551"/>
+<path data-part="frame" data-plotter-role="primary" opacity="1" d="M379.551 400H79.796a5.878 5.878 0 0 1 -5.878 -5.878V45.878a5.878 5.878 0 0 1 5.878 -5.878H92.286"/>
+<path data-part="gap" data-plotter-role="primary" opacity="1" d="M92.286 40H217.184"/>
 </g>
 </svg>
