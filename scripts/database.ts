@@ -1,9 +1,10 @@
-// The development server: runs psql in its container, loads the seed, clones databases.
+// The development server of PostgreSQL: runs psql in its container, loads the seed, clones databases.
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import type { DevelopmentServer } from "./servers.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const seedDirectory = join(root, "seed")
@@ -157,6 +158,19 @@ export function resetDatabase(name: string): void {
   ensureTemplate()
   dropDatabase(name)
   cloneSeed(name)
+}
+
+/** What the functions above are for the scripts and the tests that take an engine. */
+export const postgresqlServer: DevelopmentServer = {
+  engine: "postgresql",
+  service: "postgres",
+  url: (database) => databaseUrl(database),
+  run: (database, sql) => psql(database, sql),
+  exists: databaseExists,
+  load: ensureTemplate,
+  clone: cloneSeed,
+  drop: dropDatabase,
+  clean: dropStaleObjects,
 }
 
 function seedFiles(): string[] {

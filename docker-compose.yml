@@ -1,6 +1,9 @@
 # Development database, shared by every checkout of the repository: `npm run db:up`.
 # Do not mount the seed or any other path here: Compose would then see a different
 # configuration in each worktree, and recreate the container while others are using it.
+#
+# PostgreSQL has no profile, so that `docker compose up` starts it alone. The server of any other
+# engine is behind a profile with the id of the engine, and `npm run db:up -- <engine>` starts it.
 name: postuisql
 
 services:
