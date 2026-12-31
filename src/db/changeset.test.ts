@@ -41,6 +41,7 @@ function table(name: string, columns: Record<string, TypeName>, schema = "public
     ),
     primaryKey: null,
     uniqueKeys: [],
+    rowSecurity: { enabled: false, forced: false, policies: [] },
   }
 }
 

@@ -9,6 +9,8 @@ import type {
   ForeignKeyAction,
   Index,
   Key,
+  Policy,
+  PolicyCommand,
   Relation,
   RelationDetail,
   RelationKind,
@@ -71,7 +73,7 @@ SELECT c.oid, n.nspname, c.relname, c.relkind, CASE
       FROM tree AS t JOIN pg_catalog.pg_class AS m ON m.oid = t.member
       WHERE t.root = c.oid AND m.relkind <> 'p' AND m.reltuples >= 0)
     WHEN c.reltuples >= 0 THEN c.reltuples::pg_catalog.float8
-  END
+  END, c.relrowsecurity, c.relforcerowsecurity
 FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
 WHERE ${listedRelation} AND ${listedSchema}
 ORDER BY n.nspname, c.relname`
@@ -123,6 +125,17 @@ FROM pg_catalog.pg_type AS t JOIN pg_catalog.pg_namespace AS n ON n.oid = t.typn
 WHERE t.typtype = 'e' AND ${listedSchema}
 ORDER BY n.nspname, t.typname`
 
+/** The texts are those of the view `pg_policies`. The role 0 stands for every role. */
+const policiesSql = `
+SELECT p.polrelid, p.polname, p.polpermissive, CASE
+    WHEN p.polroles = '{0}' THEN ARRAY['public'::pg_catalog.text]
+    ELSE ARRAY(SELECT r.rolname::pg_catalog.text FROM pg_catalog.pg_roles AS r
+      WHERE r.oid = ANY (p.polroles) ORDER BY r.rolname)
+  END, p.polcmd, pg_catalog.pg_get_expr(p.polqual, p.polrelid),
+  pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid)
+FROM pg_catalog.pg_policy AS p
+ORDER BY p.polrelid, p.polname`
+
 /** Sent as one request, so that a snapshot takes one round trip whatever the number of tables. */
 const snapshotSql = [
   sessionSql,
@@ -132,6 +145,7 @@ const snapshotSql = [
   keysSql,
   foreignKeysSql,
   enumsSql,
+  policiesSql,
 ].join(";\n")
 
 /**
@@ -183,7 +197,7 @@ export async function readSnapshot(connection: Connection): Promise<CatalogSnaps
     schemas: rowsOf(1).map(
       ([name, system]): Schema => ({ name: name ?? "", system: isTrue(system) }),
     ),
-    relations: toRelations(rowsOf(2), rowsOf(3), rowsOf(4)),
+    relations: toRelations(rowsOf(2), rowsOf(3), rowsOf(4), rowsOf(7)),
     foreignKeys: rowsOf(5).map(toForeignKey),
     enums: rowsOf(6).map(
       ([oid, schema, name, labels]): EnumType => ({
@@ -236,11 +250,12 @@ export function missingRelation({ schema, name }: RelationRef): PgError {
   return new PgError({ severity: "ERROR", code: "42P01", message })
 }
 
-/** Puts the columns and the keys in their relations, found by OID. */
+/** Puts the columns, the keys and the policies in their relations, found by OID. */
 function toRelations(
   relations: readonly Row[],
   columns: readonly Row[],
   keys: readonly Row[],
+  policies: readonly Row[],
 ): Relation[] {
   const columnsOf = new Map<string, Column[]>()
   for (const row of columns) {
@@ -256,7 +271,12 @@ function toRelations(
       append(uniqueKeysOf, oid ?? "", key)
     }
   }
-  return relations.map(([oidText, schema, name, kind, estimate]): Relation => {
+  const policiesOf = new Map<string, Policy[]>()
+  for (const row of policies) {
+    append(policiesOf, row[0] ?? "", toPolicy(row))
+  }
+  return relations.map((row): Relation => {
+    const [oidText, schema, name, kind, estimate, enabled, forced] = row
     const oid = oidText ?? ""
     return {
       oid: Number(oid),
@@ -265,6 +285,11 @@ function toRelations(
       columns: columnsOf.get(oid) ?? [],
       primaryKey: primaryKeys.get(oid) ?? null,
       uniqueKeys: uniqueKeysOf.get(oid) ?? [],
+      rowSecurity: {
+        enabled: isTrue(enabled),
+        forced: isTrue(forced),
+        policies: policiesOf.get(oid) ?? [],
+      },
       schema: schema ?? "",
       name: name ?? "",
     }
@@ -291,6 +316,26 @@ function toColumn(row: Row): Column {
     identity: identity === "a" ? "always" : identity === "d" ? "by-default" : null,
     generated: isTrue(generated),
   }
+}
+
+function toPolicy(row: Row): Policy {
+  const [, name, permissive, roles, command, using, check] = row
+  return {
+    name: name ?? "",
+    permissive: isTrue(permissive),
+    roles: toTexts(roles),
+    command: policyCommands[command ?? ""] ?? "ALL",
+    using: using ?? null,
+    check: check ?? null,
+  }
+}
+
+const policyCommands: Readonly<Record<string, PolicyCommand>> = {
+  "*": "ALL",
+  r: "SELECT",
+  a: "INSERT",
+  w: "UPDATE",
+  d: "DELETE",
 }
 
 function toForeignKey(row: Row): ForeignKey {

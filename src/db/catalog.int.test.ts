@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { connectionsTo, errorOf, pgErrorOf, same } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
+import { timeLimit } from "../../test/helpers/speed.ts"
 import type { CatalogSnapshot, Column, ForeignKey, Relation } from "../core/catalog.ts"
 import type {
   Connection,
@@ -600,6 +601,87 @@ test("the detail has the indexes, checks and triggers of a relation", async () =
       ['Odd Names_pkey: "Id"'],
     )
   })
+})
+
+test("policies are those of pg_policies, with whether they are applied", async () => {
+  const [first, second] = [db.createRole(), db.createRole()]
+  db.psql(`
+    SET search_path = extras;
+    CREATE TABLE teams (id integer PRIMARY KEY, member name);
+    CREATE TABLE notes (id integer PRIMARY KEY, team integer, day date, draft boolean);
+    ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE notes FORCE ROW LEVEL SECURITY;
+    CREATE POLICY "Own team" ON notes
+      USING (EXISTS (SELECT FROM teams WHERE teams.id = team AND member = current_user))
+      WITH CHECK (team > 0 AND NOT draft);
+    CREATE POLICY recent ON notes AS RESTRICTIVE FOR SELECT TO ${second}, ${first}
+      USING (day > '2026-01-01' OR draft);
+    CREATE TABLE closed (id integer);
+    ALTER TABLE closed ENABLE ROW LEVEL SECURITY;
+    CREATE TABLE idle (id integer);
+    CREATE POLICY adding ON idle FOR INSERT WITH CHECK (id > 0);
+    CREATE POLICY changing ON idle FOR UPDATE USING (true);
+    CREATE POLICY deleting ON idle FOR DELETE USING (id = 1);`)
+  await connected(async (connection) => {
+    const snapshot = await createCatalogService().snapshot(connection)
+    assert.equal(connection.requests, 1)
+    const { enabled, forced, policies } = find(snapshot, "extras", "notes").rowSecurity
+    same([enabled, forced], [true, true])
+    same(
+      policies.map(({ name, permissive, roles, command }) =>
+        [name, permissive ? "PERMISSIVE" : "RESTRICTIVE", roles.join(), command].join(" "),
+      ),
+      ["Own team PERMISSIVE public ALL", `recent RESTRICTIVE ${first},${second} SELECT`],
+    )
+    const { rows } = await connection.execute(
+      `SELECT tablename, policyname, permissive, array_to_string(roles, ','), cmd, qual, with_check
+       FROM pg_policies WHERE schemaname = 'extras' ORDER BY tablename, policyname`,
+      [],
+    )
+    const read: (string | null)[][] = []
+    for (const table of ["idle", "notes"]) {
+      for (const policy of find(snapshot, "extras", table).rowSecurity.policies) {
+        const kind = policy.permissive ? "PERMISSIVE" : "RESTRICTIVE"
+        const { name, roles, command, using, check } = policy
+        read.push([table, name, kind, roles.join(","), command, using, check])
+      }
+    }
+    assert.equal(read.length, 5)
+    same(
+      read,
+      rows.map((row) => [...row]),
+    )
+
+    const closed = find(snapshot, "extras", "closed").rowSecurity
+    same([closed.enabled, closed.forced, closed.policies.length], [true, false, 0])
+    const idle = find(snapshot, "extras", "idle").rowSecurity
+    same([idle.enabled, idle.forced], [false, false])
+    const orders = find(snapshot, "public", "orders").rowSecurity
+    same([orders.enabled, orders.forced, orders.policies.length], [false, false, 0])
+  })
+  db.psql("DROP TABLE extras.notes, extras.teams, extras.closed, extras.idle")
+})
+
+test("a thousand tables with policies do not slow the snapshot down", async () => {
+  db.psql(`
+    CREATE SCHEMA many;
+    DO $$ BEGIN FOR i IN 1..1000 LOOP
+      EXECUTE format('CREATE TABLE many.t%s (id integer PRIMARY KEY, owner text, at date)', i);
+      EXECUTE format('ALTER TABLE many.t%s ENABLE ROW LEVEL SECURITY', i);
+      EXECUTE format('CREATE POLICY own ON many.t%s USING (owner = current_user)', i);
+      EXECUTE format('CREATE POLICY recent ON many.t%s AS RESTRICTIVE USING (at > now())', i);
+    END LOOP; END $$;`)
+  await connected(async (connection) => {
+    const start = performance.now()
+    const { relations } = await createCatalogService().snapshot(connection)
+    const elapsed = performance.now() - start
+    const secured = relations.filter(({ schema }) => schema === "many")
+    assert.equal(secured.length, 1000)
+    assert.ok(secured.every(({ rowSecurity }) => rowSecurity.policies.length === 2))
+    // The first one takes about 50 ms on a calm machine, against 20 ms without the policies.
+    assert.ok(elapsed < timeLimit(500), `${Math.round(elapsed)} ms`)
+  })
+  db.psql("DROP SCHEMA many CASCADE")
 })
 
 test("the detail of a relation that does not exist says so", async () => {

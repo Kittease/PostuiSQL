@@ -64,6 +64,33 @@ export interface ForeignKey {
   readonly onDelete: ForeignKeyAction
 }
 
+/** What a policy is about, as SQL names it. */
+export type PolicyCommand = "ALL" | "SELECT" | "INSERT" | "UPDATE" | "DELETE"
+
+/** A row level security policy of a table: which rows some roles can read or write. */
+export interface Policy {
+  readonly name: string
+  /** One permissive policy is enough to reach a row, but a restrictive one must always agree. */
+  readonly permissive: boolean
+  /** Sorted by name. Only `public` when it is for every role. */
+  readonly roles: readonly string[]
+  readonly command: PolicyCommand
+  /** The condition on the rows that exist, as SQL, or null when there is none. */
+  readonly using: string | null
+  /** The condition on the rows that are written, as SQL, or null when there is none. */
+  readonly check: string | null
+}
+
+/** Which rows of a table each role can reach. */
+export interface RowSecurity {
+  /** Whether the policies are applied. Without any policy, no row is reached then. */
+  readonly enabled: boolean
+  /** Whether they are applied to the owner of the table too, once enabled. */
+  readonly forced: boolean
+  /** Sorted by name. A table can have some while its row security is disabled. */
+  readonly policies: readonly Policy[]
+}
+
 /** A table, a view or a materialized view, with what editing and completion need. */
 export interface Relation extends RelationRef {
   readonly oid: number
@@ -74,6 +101,7 @@ export interface Relation extends RelationRef {
   readonly columns: readonly Column[]
   readonly primaryKey: Key | null
   readonly uniqueKeys: readonly Key[]
+  readonly rowSecurity: RowSecurity
 }
 
 /** An index of a table. */

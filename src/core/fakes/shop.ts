@@ -1,4 +1,11 @@
-import type { Column, ForeignKey, Index, RelationDetail, RelationKind } from "../catalog.ts"
+import type {
+  Column,
+  ForeignKey,
+  Index,
+  RelationDetail,
+  RelationKind,
+  RowSecurity,
+} from "../catalog.ts"
 import type { Row, Value } from "../result.ts"
 import { computedField, FakeDatabase, type FakeTable } from "./database.ts"
 
@@ -59,6 +66,8 @@ export interface FakeTableOptions {
   /** The keys of the other indexes, by name. */
   readonly indexes?: Readonly<Record<string, readonly string[]>>
   readonly estimatedRows?: number | null
+  /** Defaults to disabled, without any policy. */
+  readonly rowSecurity?: RowSecurity
   readonly viewSql?: string
 }
 
@@ -109,6 +118,7 @@ export function fakeTable(options: FakeTableOptions): FakeTable {
       })),
       primaryKey,
       uniqueKeys: unique,
+      rowSecurity: options.rowSecurity ?? { enabled: false, forced: false, policies: [] },
     },
     detail,
     viewSql: options.viewSql ?? null,
