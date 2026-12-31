@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo/logo-animated.svg" width="160" height="160" alt="The PostuiSQL logo: an elephant whose eyes are a prompt and a blinking cursor">
+</p>
+
 # PostuiSQL
 
 A PostgreSQL client for the terminal with vim-style keys. Browse your tables, write SQL, keep queries and reports as files beside your code, and give scripts and AI agents a command line that only reads unless you say otherwise.
