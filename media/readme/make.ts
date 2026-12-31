@@ -1,7 +1,7 @@
 // Makes the clips of the README: node media/readme/make.ts [name ...]
-// It records the real program on a copy of the seed, draws each screen, and writes one GIF for each.
-// The name `reveal` makes the files of the reveal video, from the video itself.
-// `--mp4 [name ...]` draws the last recordings as videos in out/mp4, twice as large, and no GIF.
+// It records the real program on a copy of the seed, draws each screen, and writes one video for each
+// in out/mp4. The name `reveal` copies the reveal video there, under the name it is uploaded with.
+// `--gif [name ...]` draws the last recordings as GIFs in out/gif, half as large, and no video.
 import { spawn, spawnSync } from "node:child_process"
 import {
   cpSync,
@@ -33,6 +33,7 @@ const bin = fileURLToPath(new URL("../../dist", import.meta.url))
 
 /** The copy of the seed that is shown. The shop of the server is never opened. */
 const database = "shop_readme"
+/** The images of a GIF in each second. */
 const images = 20
 /** The colours of `onedark_deep`, which the terminal has around the program. */
 const colours = { background: "#1a212e", foreground: "#93a4c3" }
@@ -121,7 +122,8 @@ async function draw(url: string, name: string, asVideo: boolean): Promise<void> 
   })
   await page.goto(`${url}/readme/page.html?clip=${name}&scale=${asVideo ? 2 : 1}`)
   await page.waitForFunction("window.renderAt !== undefined")
-  const file = asVideo ? `${out}mp4/${name}.mp4` : join(here, `${name}.gif`)
+  const type = asVideo ? "mp4" : "gif"
+  const file = `${out}${type}/${name}.${type}`
   const rate = asVideo ? 30 : images
   const filter =
     "split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];" +
@@ -154,10 +156,7 @@ async function draw(url: string, name: string, asVideo: boolean): Promise<void> 
     throw new Error("ffmpeg failed. Its message above says why.")
   }
   const megabytes = (statSync(file).size / 1e6).toFixed(2)
-  console.log(`${name}.${asVideo ? "mp4" : "gif"}: ${length.toFixed(1)} s, ${megabytes} MB`)
-  if (asVideo) {
-    return
-  }
+  console.log(`${name}.${type}: ${length.toFixed(1)} s, ${megabytes} MB`)
   // One picture each second, to look at the clip without playing it.
   const tiles = `3x${Math.ceil(length / 3)}`
   const sheet = ["-vf", `fps=1,scale=800:-1,tile=${tiles}:padding=6`, "-frames:v", "1"]
@@ -171,22 +170,13 @@ function ffmpeg(args: string[]): void {
   }
 }
 
-/** The reveal video as an animated image. Its size, rate and colours keep it below 8 MB. */
+/** Copies the reveal video beside the clips, with the name it has in the README. */
 function reveal(): void {
-  const video = join(media, "reveal", "postuisql-reveal.mp4")
+  const video = join(media, "reveal", "postuisql-reveal-720p.mp4")
   if (!existsSync(video)) {
     throw new Error("There is no reveal video. Run node media/reveal/reveal.ts first.")
   }
-  const filter =
-    "fps=10,scale=800:-1:flags=lanczos,split[a][b];" +
-    "[a]palettegen=max_colors=96:stats_mode=full[p];" +
-    "[b][p]paletteuse=dither=none:diff_mode=rectangle"
-  ffmpeg(["-i", video, "-filter_complex", filter, join(here, "postuisql.gif")])
-  // The program in its dark theme, near the end of the story.
-  const poster = ["-frames:v", "1", "-vf", "scale=1600:-1:flags=lanczos"]
-  ffmpeg(["-ss", "32.3", "-i", video, ...poster, join(here, "postuisql.png")])
-  cpSync(join(media, "reveal", "postuisql-reveal-720p.mp4"), join(here, "postuisql.mp4"))
-  console.log(`postuisql.gif: ${(statSync(join(here, "postuisql.gif")).size / 1e6).toFixed(2)} MB`)
+  cpSync(video, `${out}mp4/postuisql.mp4`)
 }
 
 /** Runs the work of a few clips at the same time, and says which ones failed. */
@@ -206,11 +196,14 @@ async function each(list: readonly Clip[], work: (clip: Clip) => Promise<void>):
   )
 }
 
-if (!existsSync(join(bin, "postuisql"))) {
-  throw new Error("There is no dist/postuisql. Run npm run build at the root of the repository.")
+const asVideo = !process.argv.includes("--gif")
+const asked = process.argv.slice(2).filter((name) => name !== "--gif")
+const unknown = asked.find((name) => name !== "reveal" && !clips.some((clip) => clip.name === name))
+if (unknown !== undefined) {
+  throw new Error(`There is no clip ${unknown}. clips.ts has their names.`)
 }
-const asVideo = process.argv.includes("--mp4")
-const asked = process.argv.slice(2).filter((name) => name !== "--mp4")
+mkdirSync(`${out}mp4`, { recursive: true })
+mkdirSync(`${out}gif`, { recursive: true })
 if (asked.includes("reveal")) {
   reveal()
 }
@@ -218,8 +211,10 @@ const chosen = clips.filter(({ name }) => asked.length === 0 || asked.includes(n
 if (chosen.length === 0) {
   process.exit()
 }
-mkdirSync(`${out}mp4`, { recursive: true })
-if (!asVideo) {
+if (asVideo) {
+  if (!existsSync(join(bin, "postuisql"))) {
+    throw new Error("There is no dist/postuisql. Run npm run build at the root of the repository.")
+  }
   ensureTemplate()
   dropDatabase(database)
   cloneSeed(database)

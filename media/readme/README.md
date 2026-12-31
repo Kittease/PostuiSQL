@@ -1,6 +1,6 @@
-# The clips of the README
+# The videos of the README
 
-`postuisql.gif` is the [reveal video](../reveal/README.md) as an animated image. The others show one feature each: the real program, on a copy of the seed, in `onedark_deep`.
+The first one is the [reveal video](../reveal/README.md). The others show one feature each: the real program, on a copy of the seed, in `onedark_deep`. They are not in git: GitHub holds them, and the README has their addresses.
 
 ## Make them again
 
@@ -8,11 +8,18 @@
 npm ci --prefix media/reveal && node media/readme/make.ts
 ```
 
-It needs Docker with the development database (`npm run db:up`), Google Chrome, `ffmpeg`, `jq`, Node 24 and the program in `dist/` (`npm run build`). It takes about a minute. The names of a few clips make only those: `node media/readme/make.ts edit charts`.
+It needs Docker with the development database (`npm run db:up`), Google Chrome, `ffmpeg`, `jq`, Node 24 and the program in `dist/` (`npm run build`). It writes the videos in `out/mp4/`. The names of a few clips make only those: `node media/readme/make.ts edit charts`.
 
-After a change of the reveal video, `node media/readme/make.ts reveal` makes `postuisql.gif`, `postuisql.mp4` and `postuisql.png` from it. It is left out of the command above, because it needs the video, which is not in git.
+After a change of the reveal video, `node media/readme/make.ts reveal` copies it to `out/mp4/postuisql.mp4`. It is left out of the command above, because it needs the video, which is not in git.
 
-`node media/readme/make.ts --mp4` draws the last recordings as videos in `out/mp4/`, twice as large and without sound, to upload by hand where a page plays a video. They are not in git, and no GIF changes.
+`node media/readme/make.ts --gif` draws the last recordings as GIFs in `out/gif/`, half as large, for a page that plays no video.
+
+## Put them in the README
+
+1. Drop the file in the comment box of an issue or a pull request on GitHub. A video must be smaller than 10 MB.
+2. Copy the address it gives, `https://github.com/user-attachments/assets/…`. The comment does not have to be sent.
+3. In `README.md`, replace the address in the section of the feature. It must be alone on its line, with an empty line before and after: GitHub then shows a player.
+4. Say in the paragraph above what the video shows, for those who cannot see it.
 
 ## How it is made
 
