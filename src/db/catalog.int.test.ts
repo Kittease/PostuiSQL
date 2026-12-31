@@ -20,6 +20,7 @@ import type {
 import { ConnectionError, RefusedError } from "../core/errors.ts"
 import type { ResultSet, Value } from "../core/result.ts"
 import type { TypeDefinition } from "../core/type-definition.ts"
+import { postgresqlDialect } from "../engines/postgresql/dialect.ts"
 import { createCatalogService, withoutSystemSchemas } from "./catalog.ts"
 
 const db = createTestDatabase()
@@ -475,6 +476,19 @@ test("system schemas are marked, and hidden on request", async () => {
     ["audit", "extras", "public"],
   )
   assert.ok(visible.relations.every(({ schema }) => !/^pg_|^information_schema$/.test(schema)))
+})
+
+test("the dialect tells the schemas of the system as the server does", async () => {
+  await connected(async (connection) => {
+    await connection.execute("CREATE TEMP TABLE mine (id integer)", [])
+    const { schemas } = await createCatalogService().snapshot(connection)
+    // The temporary schema of the session is of the user, whatever its name says.
+    assert.ok(schemas.some(({ name, system }) => name.startsWith("pg_temp_") && !system))
+    same(
+      schemas.map(({ name }) => `${name} ${postgresqlDialect.isSystemSchema(name)}`),
+      schemas.map(({ name, system }) => `${name} ${system}`),
+    )
+  })
 })
 
 test("a key lists its columns in its own order, without those it only includes", async () => {
