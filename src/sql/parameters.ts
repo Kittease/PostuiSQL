@@ -1,4 +1,5 @@
 // Named parameters (`:name`) and the numbered ones (`$1`) that PostgreSQL understands.
+import type { Dialect } from "../core/dialect.ts"
 import { tokenize } from "./tokenizer.ts"
 
 /** A statement ready to be sent with bound values. */
@@ -27,8 +28,8 @@ interface Binding {
   positional: number
 }
 
-function bind(sql: string): Binding {
-  const tokens = tokenize(sql)
+function bind(sql: string, dialect: Dialect): Binding {
+  const tokens = tokenize(sql, dialect)
   let positional = 0
   for (const token of tokens) {
     if (token.kind === "positional-parameter") {
@@ -59,8 +60,8 @@ function bind(sql: string): Binding {
  * sensitive, as in `psql`. Offsets after a replaced name differ from those of the original:
  * `positionBeforeBinding` gives those back.
  */
-export function bindNamedParameters(sql: string): BoundSql {
-  const { pieces, names, positional } = bind(sql)
+export function bindNamedParameters(sql: string, dialect: Dialect): BoundSql {
+  const { pieces, names, positional } = bind(sql, dialect)
   return { sql: pieces.map((piece) => piece.sent).join(""), names, positional }
 }
 
@@ -69,10 +70,10 @@ export function bindNamedParameters(sql: string): BoundSql {
  * Both positions are those of a `PgError`: in characters, counted from 1. Inside a `$n`, it is the
  * start of the name.
  */
-export function positionBeforeBinding(sql: string, position: number): number {
+export function positionBeforeBinding(sql: string, position: number, dialect: Dialect): number {
   let original = 1
   let sent = 1
-  for (const piece of bind(sql).pieces) {
+  for (const piece of bind(sql, dialect).pieces) {
     const length = [...piece.sent].length
     if (position < sent + length) {
       return piece.sent === piece.original ? original + position - sent : original
@@ -103,6 +104,6 @@ export function messageBeforeBinding(
 }
 
 /** Lists the names of the parameters, each once, in order of appearance. */
-export function namedParameters(sql: string): string[] {
-  return bindNamedParameters(sql).names
+export function namedParameters(sql: string, dialect: Dialect): string[] {
+  return bindNamedParameters(sql, dialect).names
 }

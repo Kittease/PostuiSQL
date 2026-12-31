@@ -1,5 +1,5 @@
 // The commands of the editor as actions of the app, for the help, the hints and the settings.
-import type { Services } from "../../core/index.ts"
+import type { Dialect, Services } from "../../core/index.ts"
 import type { Action, Binding, Context, Focus, Hint, Keymap } from "../keymap/keymap.ts"
 import { formatInBuffer, statementLines } from "./format.ts"
 import { Register } from "./operators.ts"
@@ -46,19 +46,21 @@ export function editorActions(): readonly Action[] {
  * keymap.
  *
  * @param autoPairs whether to close the brackets and the quotes that are typed in SQL.
+ * @param dialect gives that of the SQL panel, which changes with the connection.
  */
 export function editorOptions(
   services: Services,
   keymap: Keymap,
   onClipboardError: (error: unknown) => void,
   autoPairs: () => boolean,
+  dialect: () => Dialect,
 ): VimOptions {
   return {
     clipboard: services.clipboard,
     onClipboardError,
     register: new Register(),
-    format: formatInBuffer,
-    linesToFormat: statementLines,
+    format: (buffer, lines) => formatInBuffer(buffer, lines, dialect()),
+    linesToFormat: (buffer, lines) => statementLines(buffer, lines, dialect()),
     bindings: (mode) => keymap.reachable(mode, place),
     autoPairs,
   }

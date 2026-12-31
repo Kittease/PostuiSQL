@@ -6,7 +6,7 @@ import { type Column, ownColumn, type Row } from "../../io/rows.ts"
 import type { CommandContext } from "../context.ts"
 import type { Command, OutputKey } from "../definition.ts"
 import { withDefaults } from "../parameters.ts"
-import { findProfile } from "../profile.ts"
+import { dialectOf, findProfile } from "../profile.ts"
 import { flagWording, runQuery } from "../query.ts"
 import { textColumns } from "../rows.ts"
 import { defaultsOf, findItem, usableItems } from "../saved.ts"
@@ -160,7 +160,7 @@ const snippetsRunCommand: Command = {
     const sql = snippetSql(snippet)
     await runQuery(context, profile, {
       sql,
-      params: withDefaults(sql, input.list("param"), defaultsOf(snippet)),
+      params: withDefaults(sql, input.list("param"), defaultsOf(snippet), dialectOf(profile)),
       limit: undefined,
       write: false,
       wording: flagWording(

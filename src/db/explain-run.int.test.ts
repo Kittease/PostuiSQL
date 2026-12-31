@@ -1,11 +1,12 @@
 // Reads plans on a real server. `test/connection-native.int.test.ts` compiles this file and runs it
 // again as a native executable.
+
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { connectionsTo, errorOf, pgErrorOf, readValue } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
 import { isCancelled } from "../core/errors.ts"
-import { readPlan } from "./explain-run.ts"
+import { readPlan } from "../engines/postgresql/explain.ts"
 
 const db = createTestDatabase()
 db.psql(`

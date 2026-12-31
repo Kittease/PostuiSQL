@@ -2,6 +2,7 @@
 // how the values that are typed are read.
 import {
   type Codec,
+  type Dialect,
   type Field,
   type FilterOperator,
   InvalidValueError,
@@ -199,22 +200,23 @@ export function withConditions(
   sql: string,
   count: number,
   drafts: readonly DraftCondition[],
+  dialect: Dialect,
 ): string {
   let next = sql
   // The new ones first: they go after the others, whose indexes stay the same, and a wrapped query
   // is not unwrapped in between.
   for (const { condition, origin } of drafts) {
     if (origin === null) {
-      next = addCondition(next, condition)
+      next = addCondition(next, condition, dialect)
     }
   }
   // From the last to the first, since one of them can become several.
   for (let index = count - 1; index >= 0; index--) {
     const draft = drafts.find(({ origin }) => origin === index)
     if (draft === undefined) {
-      next = removeCondition(next, index)
+      next = removeCondition(next, index, dialect)
     } else if (draft.edited) {
-      next = replaceCondition(next, index, draft.condition)
+      next = replaceCondition(next, index, draft.condition, dialect)
     }
   }
   return next

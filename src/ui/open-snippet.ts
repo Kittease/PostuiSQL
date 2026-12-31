@@ -3,6 +3,7 @@ import { type Snippet, snippetText } from "../core/index.ts"
 import { splitStatements } from "../sql/statements.ts"
 import { focusPanel, notify, openObject, showTab } from "./actions.ts"
 import { isBufferOpen } from "./buffers/buffers.ts"
+import { dialectOf } from "./engine.ts"
 import { wasTyped } from "./filter/typed.ts"
 import type { App } from "./panel.ts"
 import { runOpened } from "./run/run.ts"
@@ -30,12 +31,12 @@ export function openSnippet(app: App, snippet: Snippet): void {
     focusPanel(state, "results")
     return
   }
-  if (wasTyped(state.editor, state.filter)) {
+  if (wasTyped(state.editor, state.filter, dialectOf(state))) {
     focusPanel(state, "sql")
     return
   }
   // What the buffer has is what would run: the file can have changed since it was opened.
-  const statements = splitStatements(state.editor.vim.buffer.text)
+  const statements = splitStatements(state.editor.vim.buffer.text, dialectOf(state))
   if (
     statements.length === 0 ||
     statements.some(({ kind, writes }) => kind !== "select" || writes)

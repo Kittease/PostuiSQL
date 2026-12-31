@@ -1,7 +1,7 @@
 // The `-- @title`, `-- @description`, `-- @param` and `-- @chart` lines at the top of a snippet.
 // They are comments, so the file still runs in `psql`.
 import type { ChartSpec, ChartType, SnippetParam } from "../core/index.ts"
-import { tokenize } from "../sql/tokenizer.ts"
+import { endOfBlockComment } from "../sql/tokenizer.ts"
 
 // What a chart cannot be drawn without. The parts of `hbar-stacked` are rows, named by `x`, or the
 // `y` columns of a single row.
@@ -147,14 +147,24 @@ function splitSnippet(text: string): SplitSnippet {
   const byteOrderMark = text.startsWith("\ufeff") ? "\ufeff" : ""
   const sql = text.slice(byteOrderMark.length)
 
-  // Metadata is only read above the first statement, and never inside a block comment.
+  // Metadata is only read above the first statement, and never inside a block comment. A snippet has
+  // no engine, so its header is read in the same way for all of them.
   const comments = new Set<number>()
   let lastComment = -1
-  for (const token of tokenize(sql)) {
-    if (token.kind === "line-comment") {
-      comments.add(token.start)
-      lastComment = token.start
-    } else if (token.kind !== "whitespace" && token.kind !== "block-comment") {
+  let at = 0
+  while (at < sql.length) {
+    if (" \t\n\r\f\v".includes(sql.charAt(at))) {
+      at += 1
+    } else if (sql.startsWith("--", at)) {
+      comments.add(at)
+      lastComment = at
+      while (at < sql.length && !lineBreak.test(sql.charAt(at))) {
+        at += 1
+      }
+    } else if (sql.startsWith("/*", at)) {
+      const end = endOfBlockComment(sql, at, true)
+      at = end === -1 ? sql.length : end
+    } else {
       break
     }
   }

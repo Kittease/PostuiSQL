@@ -2,8 +2,7 @@ import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import { describe, test } from "node:test"
 import { timeLimit } from "../../test/helpers/speed.ts"
-import { formatLines, formatSql } from "./format.ts"
-import { tokenize } from "./tokenizer.ts"
+import { formatLines, formatSql, tokenize } from "../engines/postgresql/sql.ts"
 
 interface Fixture {
   name: string

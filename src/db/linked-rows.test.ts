@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { columnField, computedField } from "../core/fakes/database.ts"
 import type { CatalogSnapshot, Field } from "../core/index.ts"
-import { linkedRowsSql, linksFrom, linksTo, type ResultShape } from "./linked-rows.ts"
+import { linkedRowsSql, linksFrom, linksTo } from "../engines/postgresql/linked-rows.ts"
+import type { ResultShape } from "./linked-rows.ts"
 import { catalogOf } from "./testing.ts"
 
 const catalog = catalogOf({ a: "id x y", b: "p q", c: "id", "Odd Name": "id" }, [

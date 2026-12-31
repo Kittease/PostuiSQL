@@ -1,14 +1,14 @@
-// A lossless SQL lexer that follows the rules of PostgreSQL's own (src/backend/parser/scan.l),
-// with standard_conforming_strings on. It never fails: what cannot be read is still a token.
-import { isKeyword } from "./keywords.ts"
+// A lossless SQL lexer that follows the rules of a dialect. It never fails: what cannot be read is
+// still a token.
+import type { Dialect, LexicalRules } from "../core/dialect.ts"
 
 /**
  * What a token is.
  *
  * - `keyword`: a word that is syntax. Built-in types and functions are identifiers.
  * - `identifier`, `quoted-identifier`: `orders`, `"Order"`, `U&"d\0061t"`.
- * - `string`: any form of literal, prefix and quotes included: `'a'`, `E'\n'`, `B'1'`, `X'f'`,
- *   `N'a'`, `U&'\0061'`, `$tag$a$tag$`.
+ * - `string`: any form of literal, prefix and quotes included, such as `'a'`, `E'\n'` or
+ *   `$tag$a$tag$` for PostgreSQL.
  * - `operator`: includes `*`, `::` and `:=`.
  * - `punctuation`: `( ) [ ] , ; .`, `..`, and a `:` that starts nothing else.
  * - `positional-parameter`: `$1`.
@@ -44,21 +44,15 @@ export interface Token {
   closed: boolean
 }
 
-// Like PostgreSQL, every character outside ASCII may be part of a name.
+// Every character outside ASCII may be part of a name.
 const whitespace = /[ \t\n\r\f\v]+/y
-const lineComment = /--[^\n\r]*/y
 const word = /[A-Za-z_\u0080-\uffff][\w$\u0080-\uffff]*/y
 const namedParameter = /:[A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*/y
-const positionalParameter = /\$\d+/y
 const dollarQuote = /\$(?:[A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*)?\$/y
-const stringPrefix = /(?:[EeBbXxNn]|[Uu]&)?'/y
-const quotedIdentifierPrefix = /(?:[Uu]&)?"/y
 const punctuation = /\.\.|[()[\],;.:]/y
 // The dot of `1..10` belongs to the range, not to the number.
 const number =
   /0[xX](?:_?[\da-fA-F])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|(?:\d(?:_?\d)*(?:\.(?!\.)(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?/y
-
-const operatorCharacters = "~!@#^&|`?+-*/%<>="
 
 /** Returns the end of the match of a sticky pattern at `start`, or -1. */
 function match(pattern: RegExp, sql: string, start: number): number {
@@ -73,21 +67,25 @@ function endOfQuoted(sql: string, from: number, quote: string): number {
   return at === -1 ? -1 : at + 1
 }
 
-/** Like `endOfQuoted` for `E'...'`, where a backslash also escapes the next character. */
-function endOfEscapeString(sql: string, from: number): number {
+/** Like `endOfQuoted` where a backslash also escapes the next character, as in `E'...'`. */
+function endOfEscaped(sql: string, from: number, quote: string): number {
   let at = from
   while (at < sql.length) {
     const character = sql[at]
     if (character === "\\") at += 2
-    else if (character !== "'") at += 1
-    else if (sql[at + 1] === "'") at += 2
+    else if (character !== quote) at += 1
+    else if (sql[at + 1] === quote) at += 2
     else return at + 1
   }
   return -1
 }
 
-/** Returns the offset after the end of a block comment, or -1. Block comments nest. */
-function endOfBlockComment(sql: string, start: number): number {
+/**
+ * Returns the offset after the end of the block comment at `start`, or -1.
+ *
+ * @param nested whether it can hold others.
+ */
+export function endOfBlockComment(sql: string, start: number, nested: boolean): number {
   let depth = 1
   let at = start + 2
   while (at < sql.length) {
@@ -95,7 +93,7 @@ function endOfBlockComment(sql: string, start: number): number {
       at += 2
       depth -= 1
       if (depth === 0) return at
-    } else if (sql.startsWith("/*", at)) {
+    } else if (nested && sql.startsWith("/*", at)) {
       at += 2
       depth += 1
     } else {
@@ -106,17 +104,17 @@ function endOfBlockComment(sql: string, start: number): number {
 }
 
 /** Returns the end of the operator at `start`, or `start` when there is none. */
-function endOfOperator(sql: string, start: number): number {
+function endOfOperator(sql: string, start: number, lexical: LexicalRules): number {
   let end = start
   let mayEndWithSign = false
   while (end < sql.length) {
     const character = sql.charAt(end)
-    if (!operatorCharacters.includes(character)) break
-    if (sql.startsWith("--", end) || sql.startsWith("/*", end)) break
+    if (!lexical.operatorCharacters.includes(character)) break
+    if (sql.startsWith("/*", end) || match(lexical.lineComment, sql, end) !== -1) break
     if ("~!@#^&|`?%".includes(character)) mayEndWithSign = true
     end += 1
   }
-  // PostgreSQL reads `a=-1` as `a = -1`, but `@-` is one operator.
+  // `a=-1` is `a = -1`, but `@-` is one operator.
   if (!mayEndWithSign) {
     while (end > start + 1 && "+-".includes(sql.charAt(end - 1))) end -= 1
   }
@@ -129,8 +127,8 @@ function endOfOperator(sql: string, start: number): number {
  * A `:name` is a parameter wherever `psql` would see one, so an array slice between names needs a
  * space: `a[1: n]`.
  */
-export function tokenize(sql: string): Token[] {
-  return readTokens(sql, 0, "", () => false)
+export function tokenize(sql: string, dialect: Dialect): Token[] {
+  return readTokens(sql, 0, "", () => false, dialect)
 }
 
 /**
@@ -143,12 +141,14 @@ export function readTokens(
   from: number,
   before: string,
   isKnown: (start: number, before: string) => boolean,
+  dialect: Dialect,
 ): Token[] {
+  const { lexical } = dialect
   const tokens: Token[] = []
   let start = from
   // The last token that is neither space nor comment, in lower case when it is a word.
   let previous = before
-  // 'a' 'b' on two lines is one string to PostgreSQL: after E'a', 'b' has backslash escapes too.
+  // 'a' 'b' on two lines is one string: after E'a', 'b' has backslash escapes too.
   let afterEscapeString = false
   let lineBreakSince = false
 
@@ -175,37 +175,38 @@ export function readTokens(
       continue
     }
 
-    end = match(lineComment, sql, start)
+    end = match(lexical.lineComment, sql, start)
     if (end !== -1) {
       add("line-comment", end)
       continue
     }
 
     if (sql.startsWith("/*", start)) {
-      add("block-comment", endOfBlockComment(sql, start))
+      add("block-comment", endOfBlockComment(sql, start, lexical.nestedComments))
       continue
     }
 
-    end = match(stringPrefix, sql, start)
+    end = match(lexical.stringStart, sql, start)
     if (end !== -1) {
-      const first = sql[start]
-      const escapes: boolean =
-        first === "E" || first === "e" || (first === "'" && afterEscapeString && lineBreakSince)
-      add("string", escapes ? endOfEscapeString(sql, end) : endOfQuoted(sql, end, "'"))
+      const opening = sql.slice(start, end)
+      const quote = opening.slice(-1)
+      const continues: boolean = opening === quote && afterEscapeString && lineBreakSince
+      const escapes: boolean = continues || lexical.hasEscapes(opening)
+      add("string", escapes ? endOfEscaped(sql, end, quote) : endOfQuoted(sql, end, quote))
       afterEscapeString = escapes
       continue
     }
 
-    end = match(quotedIdentifierPrefix, sql, start)
+    end = match(lexical.quotedNameStart, sql, start)
     if (end !== -1) {
-      add("quoted-identifier", endOfQuoted(sql, end, '"'))
+      add("quoted-identifier", endOfQuoted(sql, end, sql.charAt(end - 1)))
       continue
     }
 
     end = match(word, sql, start)
     if (end !== -1) {
       const lower = sql.slice(start, end).toLowerCase()
-      add(isKeyword(lower, previous) ? "keyword" : "identifier", end)
+      add(lexical.isKeyword(lower, previous) ? "keyword" : "identifier", end)
       previous = lower
       continue
     }
@@ -216,13 +217,13 @@ export function readTokens(
       continue
     }
 
-    end = match(positionalParameter, sql, start)
+    end = match(lexical.positionalParameter, sql, start)
     if (end !== -1) {
       add("positional-parameter", end)
       continue
     }
 
-    end = match(dollarQuote, sql, start)
+    end = lexical.dollarQuotes ? match(dollarQuote, sql, start) : -1
     if (end !== -1) {
       const delimiter = sql.slice(start, end)
       const closing = sql.indexOf(delimiter, end)
@@ -247,7 +248,7 @@ export function readTokens(
       continue
     }
 
-    end = endOfOperator(sql, start)
+    end = endOfOperator(sql, start, lexical)
     if (end > start) add("operator", end)
     else add("unknown", start + 1)
   }

@@ -6,6 +6,7 @@ import { contentOf, nameOf } from "../buffers/buffers.ts"
 import { countChanges } from "../changes.ts"
 import { confirm, type SelectOptions, select } from "../components/dialog.ts"
 import { isModified } from "../editor/editor.ts"
+import { dialectOf } from "../engine.ts"
 import { wasTyped } from "../filter/typed.ts"
 import type { App } from "../panel.ts"
 import { saveSnippet } from "../queries/save.ts"
@@ -35,7 +36,7 @@ export function unsavedOf(state: AppState): Unsaved {
       if (isModified(editor)) {
         snippets.push(content)
       }
-    } else if (wasTyped(editor, filter) && editor.vim.buffer.text.trim() !== "") {
+    } else if (wasTyped(editor, filter, dialectOf(state)) && editor.vim.buffer.text.trim() !== "") {
       texts.push(content)
     }
   }

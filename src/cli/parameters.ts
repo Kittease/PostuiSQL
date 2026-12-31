@@ -1,4 +1,5 @@
 // The values that a file gives to the parameters of its SQL.
+import type { Dialect } from "../core/index.ts"
 import { namedParameters } from "../sql/parameters.ts"
 
 /** The value of a parameter when the command line gives none. */
@@ -16,9 +17,10 @@ export function withDefaults(
   sql: string,
   given: readonly string[],
   defaults: readonly ParameterDefault[],
+  dialect: Dialect,
 ): string[] {
   const params = [...given]
-  for (const name of namedParameters(sql)) {
+  for (const name of namedParameters(sql, dialect)) {
     const value = defaults.find((each) => each.name === name && each.value !== null)?.value
     if (
       value !== undefined &&

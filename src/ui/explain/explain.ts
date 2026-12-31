@@ -8,6 +8,7 @@ import {
   visible,
 } from "../../core/index.ts"
 import { positionInStatement, type ReadPlan, readPlan } from "../../db/explain-run.ts"
+import { engineOf } from "../../engines/index.ts"
 import {
   bindNamedParameters,
   messageBeforeBinding,
@@ -21,6 +22,7 @@ import { explainError } from "../capability.ts"
 import type { FormValues } from "../components/dialog.ts"
 import { createList, type ListItem, setItems } from "../components/list.ts"
 import { Detail } from "../detail/detail.ts"
+import { dialectOf } from "../engine.ts"
 import { columnOf } from "../grid/columns.ts"
 import type { App } from "../panel.ts"
 import { askParameters } from "../run/parameters.ts"
@@ -39,14 +41,14 @@ function findTarget(state: AppState): Target | null {
   const { buffer } = vim
   const { selection } = buffer
   if (selection === undefined) {
-    const statement = statementAt(buffer.text, buffer.offsetAt(buffer.cursor))
+    const statement = statementAt(buffer.text, buffer.offsetAt(buffer.cursor), dialectOf(state))
     if (statement !== undefined) {
       return { statement, from: 0 }
     }
     notify(state, "There is no statement to explain. Write one in the SQL panel.", "warning")
     return null
   }
-  const statements = splitStatements(buffer.textIn(selection))
+  const statements = splitStatements(buffer.textIn(selection), dialectOf(state))
   const from = buffer.offsetAt(selection.start)
   vim.leaveVisual()
   if (state.focus === "sql") {
@@ -89,7 +91,7 @@ export function explainStatement(app: App, analyze: boolean): void {
     return
   }
   const { text, writes } = target.statement
-  const { positional } = bindNamedParameters(text)
+  const { positional } = bindNamedParameters(text, engineOf(connection.target).dialect)
   if (positional > 0) {
     const message = `$${positional} cannot be given a value. Write it as :name instead.`
     notify(state, message, "warning")
@@ -132,7 +134,8 @@ async function explain(
   const { vim } = state.editor
   const before = vim.buffer.text
   const { text } = statement
-  const bound = bindNamedParameters(text)
+  const { dialect } = engineOf(connection.target)
+  const bound = bindNamedParameters(text, dialect)
   const { sql } = bound
   const params = bound.names.map((name): Value => values[name] ?? "")
   // The rows on the screen must not keep the connection busy.
@@ -142,7 +145,7 @@ async function explain(
   try {
     read = await busy(app, { label }, async (signal) => {
       try {
-        return await readPlan(connection, sql, { analyze, params, signal })
+        return await readPlan(connection, sql, { analyze, params, signal }, dialect)
       } catch (error) {
         // The server gives the same code to a statement that exceeds its time limit.
         if (signal.aborted && isCancelled(error)) {
@@ -153,11 +156,11 @@ async function explain(
     })
   } catch (error) {
     if (error instanceof ServerError && error.position !== null) {
-      const position = positionInStatement(sql, error.position, analyze)
+      const position = positionInStatement(sql, error.position, analyze, dialect)
       // Unless the user went on with the text meanwhile.
       if (position !== null && vim.mode === "normal" && vim.buffer.text === before) {
         // The server counts characters, from 1.
-        const original = positionBeforeBinding(text, position)
+        const original = positionBeforeBinding(text, position, dialect)
         const offset = [...text].slice(0, original - 1).join("").length
         vim.moveTo(vim.buffer.positionAt(from + statement.start + offset))
       }

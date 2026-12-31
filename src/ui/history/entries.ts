@@ -1,6 +1,6 @@
 // The history of a profile as it is written: one JSON object on each line, the newest last.
 import { createHash } from "node:crypto"
-import { type ScopedRef, visible } from "../../core/index.ts"
+import { type Dialect, type ScopedRef, visible } from "../../core/index.ts"
 import { type Token, tokenize } from "../../sql/tokenizer.ts"
 
 /** How a statement ended. */
@@ -123,21 +123,24 @@ function isSpace({ kind }: Token): boolean {
  * then not be written to the disk. A password that nothing names, as in `VALUES ('...')`, is not
  * found.
  */
-export function hasPassword(sql: string): boolean {
-  let named = false
-  for (const token of tokenize(sql)) {
+export function hasPassword(sql: string, dialect: Dialect): boolean {
+  // The last two words or symbols, without operators: in `password = '...'` the name still counts.
+  let word = ""
+  let previous = ""
+  for (const token of tokenize(sql, dialect)) {
     if (isSpace(token)) {
       continue
     }
     const { kind, text } = token
     if (kind === "string") {
-      if (named || passwordInString.test(text)) {
+      if (dialect.words.precedesPassword(word, previous) || passwordInString.test(text)) {
         return true
       }
-      named = false
+      word = ""
+      previous = ""
     } else if (kind !== "operator") {
-      // After an operator, the name before it still counts: `password = '...'`.
-      named = /passw(?:or)?d"?$/i.test(text)
+      previous = word
+      word = text
     }
   }
   return false

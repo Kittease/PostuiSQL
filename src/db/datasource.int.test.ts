@@ -1,5 +1,6 @@
 // Reads real results in windows, and measures it on a table of a million rows.
 // `test/connection-native.int.test.ts` compiles this file and runs it again as a native executable.
+
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
@@ -17,10 +18,10 @@ import type { Connection } from "../core/connection.ts"
 import type { DataSource } from "../core/datasource.ts"
 import { isCancelled } from "../core/errors.ts"
 import type { Value } from "../core/result.ts"
+import { createDataService } from "../engines/postgresql/data.ts"
+import { openDataSource } from "../engines/postgresql/datasource.ts"
 import { openConnection } from "../pg/reconnect.ts"
 import { createCatalogService } from "./catalog.ts"
-import { createDataService } from "./data.ts"
-import { openDataSource } from "./datasource.ts"
 import { defaultCacheLimits, WindowCache } from "./window-cache.ts"
 
 const db = createTestDatabase()

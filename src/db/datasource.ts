@@ -1,6 +1,7 @@
 // Runs a statement and gives its rows a window at a time, as `DataSource` describes.
 import type { Connection, Portal, RequestOptions } from "../core/connection.ts"
 import type { DataSource, OpenOptions, RowWindow } from "../core/datasource.ts"
+import type { Dialect } from "../core/dialect.ts"
 import { ConnectionError, cancelledError, PgError, RefusedError } from "../core/errors.ts"
 import { firstPageRows, nextPageRows } from "../core/pages.ts"
 import type { Field, Notice, ResultSet, Row, Value } from "../core/result.ts"
@@ -26,11 +27,12 @@ const pageSize = 500
 export async function openDataSource(
   connection: Connection,
   sql: string,
+  dialect: Dialect,
   params: readonly Value[] = [],
   options: OpenOptions = {},
   cache: WindowCache = new WindowCache(),
 ): Promise<DataSource> {
-  const statements = splitStatements(sql)
+  const statements = splitStatements(sql, dialect)
   const statement = statements[0]
   const { windowSize = defaultSettings.grid.windowSize, signal, timeoutMs } = options
   // The server refuses several statements, with its own message.

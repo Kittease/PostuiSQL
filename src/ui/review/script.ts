@@ -1,6 +1,6 @@
 // The SQL of the review, as lines to lay out. Nothing of it is left out or shortened: what is on the
 // screen is what runs.
-import { visible } from "../../core/index.ts"
+import { type Dialect, visible } from "../../core/index.ts"
 import { type TokenKind, tokenize } from "../../sql/tokenizer.ts"
 import type { Line, LineReader, Span, Tone } from "../detail/lines.ts"
 
@@ -12,7 +12,7 @@ function toneOf(kind: TokenKind): Tone {
 }
 
 /** The lines of one statement, with their colours. */
-function linesOf(sql: string): Line[] {
+function linesOf(sql: string, dialect: Dialect): Line[] {
   const lines: Line[] = []
   let spans: Span[] = []
   let plain = ""
@@ -22,7 +22,7 @@ function linesOf(sql: string): Line[] {
       plain = ""
     }
   }
-  for (const { kind, text } of tokenize(sql)) {
+  for (const { kind, text } of tokenize(sql, dialect)) {
     const tone = toneOf(kind)
     for (const [index, part] of text.split("\n").entries()) {
       if (index > 0) {
@@ -46,12 +46,14 @@ function linesOf(sql: string): Line[] {
 /** Reads the lines of statements one after the other, with an empty line between two. */
 export class ScriptLines implements LineReader {
   readonly #statements: readonly string[]
+  readonly #dialect: Dialect
   #statement = 0
   #lines: readonly Line[] = []
   #line = 0
 
-  constructor(statements: readonly string[]) {
+  constructor(statements: readonly string[], dialect: Dialect) {
     this.#statements = statements
+    this.#dialect = dialect
   }
 
   next(): Line | null {
@@ -61,7 +63,7 @@ export class ScriptLines implements LineReader {
         return null
       }
       const sql = this.#statements[this.#statement] ?? ""
-      const lines = linesOf(sql)
+      const lines = linesOf(sql, this.#dialect)
       this.#lines = this.#statement === 0 ? lines : [{ indent: 0, hanging: 0, spans: [] }, ...lines]
       this.#statement++
       this.#line = 0

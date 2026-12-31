@@ -1,6 +1,6 @@
 // Builds EXPLAIN statements and turns the JSON they return into a tree with the time spent in each
 // node. Nothing here talks to the server.
-import { RefusedError, type TransactionState } from "../core/index.ts"
+import { type Dialect, RefusedError, type TransactionState } from "../core/index.ts"
 import { splitStatements } from "../sql/statements.ts"
 
 /** What to send to get the plan of a statement, in this order. */
@@ -38,8 +38,12 @@ const savepoint = "postuisql_explain"
  *
  * Throws a `RefusedError` when `sql` does not hold exactly one statement, or is an EXPLAIN already.
  */
-export function explainCommands(sql: string, options: ExplainOptions): ExplainCommands {
-  const statements = splitStatements(sql)
+export function explainCommands(
+  sql: string,
+  options: ExplainOptions,
+  dialect: Dialect,
+): ExplainCommands {
+  const statements = splitStatements(sql, dialect)
   const statement = statements[0]
   if (statement === undefined) {
     throw new RefusedError("There is no statement to explain. Write one, then try again.")

@@ -80,7 +80,7 @@ export function analyzeEditability(
 ): Editability {
   const names = new Names(catalog)
   const reads = new Map<number, number>()
-  for (const path of relationsRead(sql)) {
+  for (const path of relationsRead(sql, engine.dialect)) {
     const oid = names.find(path)?.oid
     if (oid !== undefined) {
       reads.set(oid, (reads.get(oid) ?? 0) + 1)
@@ -122,7 +122,7 @@ export function rowKeyOf(
   engine: Engine,
 ): number[] {
   const { rows } = analyzeEditability(fields, sql, catalog, engine)
-  return rows.kind === "editable" && relationsRead(sql).length === 1
+  return rows.kind === "editable" && relationsRead(sql, engine.dialect).length === 1
     ? rows.key.map(({ field }) => field)
     : []
 }

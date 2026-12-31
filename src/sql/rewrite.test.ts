@@ -4,22 +4,18 @@ import { RefusedError } from "../core/errors.ts"
 import {
   addCondition,
   addSort,
-  type ColumnCondition,
-  type ColumnSort,
-  type Condition,
   clearFilters,
   conditionText,
   conditionTexts,
-  type FilterOperator,
   readFilters,
   removeCondition,
   removeSort,
   replaceCondition,
   replaceSort,
-  type Sort,
-} from "./rewrite.ts"
-import { splitStatements } from "./statements.ts"
-import { tokenize } from "./tokenizer.ts"
+  splitStatements,
+  tokenize,
+} from "../engines/postgresql/sql.ts"
+import type { ColumnCondition, ColumnSort, Condition, FilterOperator, Sort } from "./rewrite.ts"
 
 const int4 = 23
 const float4 = 700

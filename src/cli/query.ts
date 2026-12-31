@@ -20,7 +20,7 @@ import { bindNamedParameters, positionBeforeBinding } from "../sql/parameters.ts
 import { splitStatements } from "../sql/statements.ts"
 import type { CommandContext } from "./context.ts"
 import { CliError, exitCodes, usageError } from "./errors.ts"
-import { withConnection } from "./profile.ts"
+import { dialectOf, withConnection } from "./profile.ts"
 import type { Format, RowPrinter } from "./rows.ts"
 import { closest } from "./suggest.ts"
 
@@ -150,7 +150,8 @@ function prepare(request: QueryRequest, profile: Profile): Prepared {
       exitCodes.refused,
     )
   }
-  const statements = splitStatements(sql)
+  const dialect = dialectOf(profile)
+  const statements = splitStatements(sql, dialect)
   if (statements.length === 0) {
     throw usageError("The SQL is empty. Give one statement to run.")
   }
@@ -165,7 +166,7 @@ function prepare(request: QueryRequest, profile: Profile): Prepared {
       exitCodes.refused,
     )
   }
-  const bound = bindNamedParameters(sql)
+  const bound = bindNamedParameters(sql, dialect)
   if (bound.positional > 0) {
     throw usageError(
       `The SQL has the parameter $${bound.positional}, which cannot be given a value. Write it as :name. ${wording.addParam("name")}`,
@@ -341,7 +342,8 @@ function explain(
   if (error.problem === "read-only" && !write) {
     return writeRefused(`The server refused to write (${error.message})`, profile, wording)
   }
-  const position = error.position === null ? null : positionBeforeBinding(sql, error.position)
+  const position =
+    error.position === null ? null : positionBeforeBinding(sql, error.position, dialectOf(profile))
   return new CliError(
     withDetails(error.message, [
       ["code", error.code],

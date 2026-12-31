@@ -21,6 +21,7 @@ import {
 } from "../../sql/rewrite.ts"
 import { type Statement, splitStatements, statementAt } from "../../sql/statements.ts"
 import { notify } from "../actions.ts"
+import { dialectOf } from "../engine.ts"
 import type { Grid } from "../grid/grid.ts"
 import type { App } from "../panel.ts"
 import { readyConnection, runFiltered } from "../run/run.ts"
@@ -30,13 +31,14 @@ import type { AppState } from "../state.ts"
 export const longestValue = 10_000
 
 /** The first statement of the SQL panel with that text. The one under the cursor comes first. */
-function findStatement({ editor }: AppState, sql: string): Statement | null {
-  const { buffer } = editor.vim
+function findStatement(state: AppState, sql: string): Statement | null {
+  const { buffer } = state.editor.vim
+  const dialect = dialectOf(state)
   const { text } = buffer
-  const here = statementAt(text, buffer.offsetAt(buffer.cursor))
+  const here = statementAt(text, buffer.offsetAt(buffer.cursor), dialect)
   return here?.text === sql
     ? here
-    : (splitStatements(text).find((statement) => statement.text === sql) ?? null)
+    : (splitStatements(text, dialect).find((statement) => statement.text === sql) ?? null)
 }
 
 /** The text of the statement that gave the rows on the screen, or null without rows. */
@@ -144,12 +146,9 @@ export function cycleSort(app: App): void {
     return
   }
   const { name, typeOid } = field
+  const { name: engineName, dialect } = engineOf(connection.target)
   if (!typesOf(connection).isOrdered(typeOid)) {
-    notify(
-      state,
-      `${engineOf(connection.target).name} has no order for the type of "${name}".`,
-      "warning",
-    )
+    notify(state, `${engineName} has no order for the type of "${name}".`, "warning")
     return
   }
   const statement = requireStatement(state)
@@ -157,15 +156,15 @@ export function cycleSort(app: App): void {
     return
   }
   const change = (sql: string): string => {
-    const sorts = readFilters(sql)?.sorts ?? []
+    const sorts = readFilters(sql, dialect)?.sorts ?? []
     const index = sorts.findIndex((sort) => sort.kind === "column" && sort.column === name)
     if (index < 0) {
-      return addSort(sql, { kind: "column", column: name, descending: false })
+      return addSort(sql, { kind: "column", column: name, descending: false }, dialect)
     }
     const sort = sorts[index]
     return sort?.kind === "column" && !sort.descending
-      ? replaceSort(sql, index, { kind: "column", column: name, descending: true })
-      : removeSort(sql, index)
+      ? replaceSort(sql, index, { kind: "column", column: name, descending: true }, dialect)
+      : removeSort(sql, index, dialect)
   }
   rewrite(app, statement, change, { ofRows: true, unchanged: "The sort did not change." })
 }
@@ -208,11 +207,12 @@ export function filterByValue(app: App): void {
   if (statement === null) {
     return
   }
+  const { dialect } = engineOf(connection.target)
   const condition = conditionOf(field, value, typesOf(connection))
   const change = (sql: string): string => {
-    const filtered = addCondition(sql, condition)
-    const added = conditionTexts(filtered).at(-1) ?? ""
-    return conditionTexts(sql).includes(added) ? sql : filtered
+    const filtered = addCondition(sql, condition, dialect)
+    const added = conditionTexts(filtered, dialect).at(-1) ?? ""
+    return conditionTexts(sql, dialect).includes(added) ? sql : filtered
   }
   const unchanged = "The rows are already filtered by this value."
   rewrite(app, statement, change, { ofRows: true, unchanged })
@@ -232,7 +232,8 @@ export function clearAll(app: App): void {
   if (statement === null) {
     return
   }
-  const change = (sql: string) => state.filter.originals.get(sql) ?? clearFilters(sql)
+  const dialect = dialectOf(state)
+  const change = (sql: string) => state.filter.originals.get(sql) ?? clearFilters(sql, dialect)
   rewrite(app, statement, change, {
     ofRows: true,
     unchanged: "There is no filter and no sort to clear.",
@@ -250,12 +251,14 @@ export function filterWhere(app: App, condition: string): void {
   }
   const { buffer } = state.editor.vim
   const ofRows = statementOfRows(state)
-  const statement = ofRows ?? statementAt(buffer.text, buffer.offsetAt(buffer.cursor)) ?? null
+  const dialect = dialectOf(state)
+  const cursor = buffer.offsetAt(buffer.cursor)
+  const statement = ofRows ?? statementAt(buffer.text, cursor, dialect) ?? null
   if (statement === null) {
     notify(state, "There is no statement to filter. Write one in the SQL panel first.", "warning")
     return
   }
-  rewrite(app, statement, (sql) => addCondition(sql, { kind: "raw", sql: condition }), {
+  rewrite(app, statement, (sql) => addCondition(sql, { kind: "raw", sql: condition }, dialect), {
     ofRows: ofRows !== null,
     unchanged: "The filter did not change.",
   })

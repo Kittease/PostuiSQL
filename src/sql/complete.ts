@@ -1,6 +1,6 @@
 // Suggests what to type next in a statement. It looks at the clause around the cursor instead of
 // parsing the whole statement, so it works on text that is not valid yet.
-import type { CatalogSnapshot, Relation } from "../core/index.ts"
+import type { CatalogSnapshot, Dialect, Relation } from "../core/index.ts"
 import { quoteIdentifier } from "../core/quote.ts"
 import {
   clauseAt,
@@ -121,7 +121,12 @@ function isSemicolon(token: Token | undefined): boolean {
 }
 
 /** Reads what is being typed, or returns null where nothing can be suggested. */
-function readTyped(sql: string, cursor: number, tokens: readonly Token[]): Typed | null {
+function readTyped(
+  sql: string,
+  cursor: number,
+  tokens: readonly Token[],
+  dialect: Dialect,
+): Typed | null {
   const index = tokenAfter(tokens, cursor - 1)
   const token = cursor > 0 ? tokens[index] : undefined
   let start = cursor
@@ -173,8 +178,8 @@ function readTyped(sql: string, cursor: number, tokens: readonly Token[]): Typed
   ) {
     last++
   }
-  const before = tokensBefore(sql, tokens, first, start)
-  const after = tokensFrom(sql, tokens, resume, last)
+  const before = tokensBefore(sql, tokens, first, start, dialect)
+  const after = tokensFrom(sql, tokens, resume, last, dialect)
   return { start, end, prefix, quoted, before, after, called: after[0]?.text === "(" }
 }
 
@@ -183,26 +188,39 @@ function readTyped(sql: string, cursor: number, tokens: readonly Token[]): Typed
 // is read again. The offsets of these tokens mean nothing.
 
 /** The tokens of the text that starts with the token `first` and ends at `end`. */
-function tokensBefore(sql: string, tokens: readonly Token[], first: number, end: number): Token[] {
+function tokensBefore(
+  sql: string,
+  tokens: readonly Token[],
+  first: number,
+  end: number,
+  dialect: Dialect,
+): Token[] {
   const space = lastSpaceBefore(tokens, end, first)
   const from = space === -1 ? first : space
   const text = sql.slice(tokens[from]?.start ?? sql.length, end)
   const word = space === -1 ? "" : (wordBefore(tokens, space) ?? "")
-  return tokens.slice(first, from).concat(readTokens(text, 0, word, () => false))
+  return tokens.slice(first, from).concat(readTokens(text, 0, word, () => false, dialect))
 }
 
 /** The tokens of the text that starts at `start` and ends before the token `last` or a semicolon. */
-function tokensFrom(sql: string, tokens: readonly Token[], start: number, last: number): Token[] {
+function tokensFrom(
+  sql: string,
+  tokens: readonly Token[],
+  start: number,
+  last: number,
+  dialect: Dialect,
+): Token[] {
   let next = tokenAfter(tokens, start)
   let isFound = false
   const text = sql.slice(0, tokens[last]?.start ?? sql.length)
-  const read = readTokens(text, start, "", (at, before) => {
+  const isKnown = (at: number, before: string) => {
     while (next < last && (tokens[next]?.start ?? 0) < at) {
       next++
     }
     isFound = next < last && tokens[next]?.start === at && wordBefore(tokens, next) === before
     return isFound
-  })
+  }
+  const read = readTokens(text, start, "", isKnown, dialect)
   const semicolon = read.findIndex(isSemicolon)
   if (semicolon !== -1) return read.slice(0, semicolon)
   return isFound ? read.concat(tokens.slice(next, last)) : read
@@ -637,9 +655,10 @@ export function complete(
   sql: string,
   cursor: number,
   catalog: CatalogSnapshot | null,
-  tokens: readonly Token[] = tokenize(sql),
+  dialect: Dialect,
+  tokens: readonly Token[] = tokenize(sql, dialect),
 ): Completion {
-  const typed = readTyped(sql, cursor, tokens)
+  const typed = readTyped(sql, cursor, tokens, dialect)
   if (!typed) return { start: cursor, end: cursor, suggestions: [] }
   const out = new Suggestions(typed)
   const place = readPlace(typed.before, typed.after)

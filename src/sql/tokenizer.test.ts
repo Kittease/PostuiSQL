@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { timeLimit } from "../../test/helpers/speed.ts"
-import { type TokenKind, tokenize } from "./tokenizer.ts"
+import { tokenize } from "../engines/postgresql/sql.ts"
+import type { TokenKind } from "./tokenizer.ts"
 
 /** The tokens of `sql` as `[kind, text]`, without the spaces. */
 function read(sql: string): [TokenKind, string][] {

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import type { Line } from "../detail/lines.ts"
-import { firstLines, ScriptLines } from "./script.ts"
+import { firstLines } from "./script.ts"
+import { ScriptLines } from "./testing.ts"
 
 function read(statements: readonly string[]): Line[] {
   const reader = new ScriptLines(statements)

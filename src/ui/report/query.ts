@@ -1,12 +1,14 @@
 // The query of a block: what is sent for it, and how its errors are told.
 import {
   type Connection,
+  type Dialect,
   type Field,
   isCancelled,
   RefusedError,
   type Row,
   ServerError,
 } from "../../core/index.ts"
+import { engineOf } from "../../engines/index.ts"
 import { bindNamedParameters } from "../../sql/parameters.ts"
 import { splitStatements } from "../../sql/statements.ts"
 import { sentence } from "../session.ts"
@@ -23,9 +25,9 @@ export interface BlockRows {
 }
 
 /** What is wrong with the SQL of a block before it is sent, or null. */
-export function problemOfSql(sql: string): string | null {
-  const { positional } = bindNamedParameters(sql)
-  const { length } = splitStatements(sql)
+export function problemOfSql(sql: string, dialect: Dialect): string | null {
+  const { positional } = bindNamedParameters(sql, dialect)
+  const { length } = splitStatements(sql, dialect)
   if (length === 0) {
     return "This block has no statement. Write one in its query."
   }
@@ -48,11 +50,12 @@ export async function readBlock(
   values: ReadonlyMap<string, string>,
   signal: AbortSignal,
 ): Promise<BlockRows> {
-  const problem = problemOfSql(sql)
+  const { dialect } = engineOf(connection.target)
+  const problem = problemOfSql(sql, dialect)
   if (problem !== null) {
     throw new Error(problem)
   }
-  const bound = bindNamedParameters(sql)
+  const bound = bindNamedParameters(sql, dialect)
   const params = bound.names.map((name) => values.get(name) ?? "")
   try {
     return await connection.transaction(

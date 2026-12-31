@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { Highlighter } from "./highlight.ts"
+import { Highlighter } from "./testing.ts"
 
 /** The coloured parts of each line, as `syntax:text`. */
 function highlighted(sql: string, highlighter = new Highlighter()): string[][] {

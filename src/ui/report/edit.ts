@@ -11,6 +11,7 @@ import {
 } from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import { confirm, type FormNote, select } from "../components/dialog.ts"
+import { dialectOf } from "../engine.ts"
 import type { App } from "../panel.ts"
 import { sentence } from "../session.ts"
 import { changeWidth, isAlone, moveAcross, moveAlong, type Place } from "./arrange.ts"
@@ -270,7 +271,7 @@ async function save(
   edited: BlockState | null,
   snippets: readonly Snippet[],
 ): Promise<boolean> {
-  const asked = parametersOf([block], opened.params, snippets).filter(
+  const asked = parametersOf([block], opened.params, snippets, dialectOf(app.state)).filter(
     ({ name }) => !opened.values.has(name),
   )
   const given = await askValues(

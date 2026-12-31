@@ -1,5 +1,5 @@
 // The SQL that creates a table, in colours, on as many rows as it needs.
-import { visibleLines } from "../../core/index.ts"
+import { type Engine, visibleLines } from "../../core/index.ts"
 import type { Line, LineReader, Span, Tone } from "../detail/lines.ts"
 import { WrappedRows } from "../detail/rows.ts"
 import { RowScroll, type ScrollView } from "../detail/scroll.ts"
@@ -27,12 +27,16 @@ function toneOf(syntax: SyntaxToken): Tone {
 /** Reads the lines of an SQL text, with the colours of the editor. */
 export class SqlLines implements LineReader {
   readonly #lines: readonly string[]
-  readonly #highlighter = new Highlighter()
+  readonly #highlighter: Highlighter
   #at = 0
 
-  /** @param lines without control characters. */
-  constructor(lines: readonly string[]) {
+  /**
+   * @param lines without control characters.
+   * @param engine that of the table.
+   */
+  constructor(lines: readonly string[], engine: Engine) {
     this.#lines = lines
+    this.#highlighter = new Highlighter(() => engine)
   }
 
   next(): Line | null {
@@ -67,10 +71,10 @@ export class Ddl {
   readonly scroll: RowScroll
   #view: ScrollView = { first: 0, rows: [], count: 0 }
 
-  constructor(text: string) {
+  constructor(text: string, engine: Engine) {
     this.text = text
     const lines = visibleLines(text.trimEnd()).replaceAll("\t", tab).split("\n")
-    const rowsFor = (width: number) => new WrappedRows(new SqlLines(lines), width)
+    const rowsFor = (width: number) => new WrappedRows(new SqlLines(lines, engine), width)
     this.scroll = new RowScroll(text.length, rowsFor)
   }
 

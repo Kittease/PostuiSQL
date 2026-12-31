@@ -8,11 +8,13 @@ import {
 import {
   type ChartSpec,
   type ChartType,
+  type Dialect,
   type ReportBlock,
   type Snippet,
   visible,
 } from "../../core/index.ts"
 import { type FormField, type FormNote, type FormValues, form } from "../components/dialog.ts"
+import { dialectOf } from "../engine.ts"
 import type { App } from "../panel.ts"
 import { problemOfSql } from "./query.ts"
 
@@ -118,7 +120,7 @@ export function missingColumn({ chart }: ReportBlock): MissingColumn | null {
   return { field, message: `This type of chart needs ${what}.` }
 }
 
-function fieldsOf({ values, source, snippets }: BlockFormOptions): FormField[] {
+function fieldsOf({ values, source, snippets }: BlockFormOptions, dialect: Dialect): FormField[] {
   const own = values.snippet ?? ""
   // The snippet of the block can be missing. It stays until another one is chosen.
   const names = own === "" || snippets.includes(own) ? snippets : [own, ...snippets]
@@ -131,7 +133,7 @@ function fieldsOf({ values, source, snippets }: BlockFormOptions): FormField[] {
           value: values.sql ?? "",
           placeholder: "SELECT ...",
           required: true,
-          validate: problemOfSql,
+          validate: (sql) => problemOfSql(sql, dialect),
         }
       : {
           name: "snippet",
@@ -190,7 +192,7 @@ export function askBlock(app: App, options: BlockFormOptions): Promise<FormValue
       source === "sql"
         ? "Tab leaves the SQL. Enter then saves the block."
         : "X, Y and Series are columns of the snippet.",
-    fields: fieldsOf(options),
+    fields: fieldsOf(options, dialectOf(app.state)),
     focus,
     note,
   })

@@ -3,6 +3,7 @@
 // A filter only removes rows from the result and a sort only reorders them. The WHERE and ORDER BY
 // of `SELECT columns FROM table` can be edited in place without breaking that. Any other query, such
 // as one with GROUP BY or LIMIT, becomes `SELECT * FROM (<query>) AS q`, and that one is edited.
+import type { Dialect } from "../core/dialect.ts"
 import { RefusedError } from "../core/errors.ts"
 import { quoteIdentifier, quoteLiteral } from "../core/quote.ts"
 import type { Value } from "../core/result.ts"
@@ -163,8 +164,8 @@ function isSpaceOrComment(token: Token): boolean {
   )
 }
 
-function significantTokens(sql: string): Token[] {
-  return tokenize(sql).filter((token) => !isSpaceOrComment(token))
+function significantTokens(sql: string, dialect: Dialect): Token[] {
+  return tokenize(sql, dialect).filter((token) => !isSpaceOrComment(token))
 }
 
 function isWord(token: Token | undefined, word: string): boolean {
@@ -285,8 +286,8 @@ function isGroup(tokens: readonly Token[]): boolean {
  * Writes a condition so that it can stand beside others. A group gets one more pair of parentheses,
  * so that `ungrouped` always gives back what the user had written.
  */
-function grouped(condition: string): string {
-  const tokens = significantTokens(condition)
+function grouped(condition: string, dialect: Dialect): string {
+  const tokens = significantTokens(condition, dialect)
   const needed = splitClause(tokens, 0, "conditions")?.hasOr || isGroup(tokens)
   return needed ? `(${condition})` : condition
 }
@@ -298,8 +299,8 @@ function ungrouped(sql: string, tokens: readonly Token[]): string {
 }
 
 /** Removes the spaces around a query, but not the line break that ends a comment. */
-function trimQuery(sql: string): string {
-  const tokens = tokenize(sql)
+function trimQuery(sql: string, dialect: Dialect): string {
+  const tokens = tokenize(sql, dialect)
   if (tokens[0]?.kind === "whitespace") tokens.shift()
   const isLastSpace = tokens[tokens.length - 1]?.kind === "whitespace"
   if (isLastSpace && tokens[tokens.length - 2]?.kind !== "line-comment") tokens.pop()
@@ -307,26 +308,28 @@ function trimQuery(sql: string): string {
 }
 
 /** Tells whether what is in the parentheses of `FROM (...)` is a query, and not a join. */
-function isQuery(sql: string): boolean {
-  const statements = splitStatements(sql)
+function isQuery(sql: string, dialect: Dialect): boolean {
+  const statements = splitStatements(sql, dialect)
   if (statements.length !== 1 || statements[0]?.wrappable !== true) return false
-  const tokens = significantTokens(sql)
+  const tokens = significantTokens(sql, dialect)
   if (tokens[0]?.text !== "(") return true
   const next = tokens[closingParenthesis(tokens, 0) + 1]
   return next === undefined || (next.kind === "keyword" && afterQuery.has(next.text.toLowerCase()))
 }
 
 /** Returns the only statement of the text, or null when it has no rows that can be filtered. */
-function filterable(sql: string): Statement | null {
-  const statements = splitStatements(sql)
+function filterable(sql: string, dialect: Dialect): Statement | null {
+  const statements = splitStatements(sql, dialect)
   const statement = statements[0]
   return statements.length === 1 && statement?.wrappable ? statement : null
 }
 
 /** Reads a query that can be edited in place. Returns null for any other. */
-function parse(sql: string, statement: Statement): Query | null {
+function parse(sql: string, statement: Statement, dialect: Dialect): Query | null {
   const { start, end } = statement
-  const tokens = significantTokens(sql).filter((token) => token.start >= start && token.end <= end)
+  const tokens = significantTokens(sql, dialect).filter(
+    (token) => token.start >= start && token.end <= end,
+  )
   if (!isWord(tokens[0], "select")) return null
 
   // Only plain columns: a condition cannot use the name given by `AS`, and a function in the list
@@ -349,8 +352,8 @@ function parse(sql: string, statement: Statement): Query | null {
     const isWrapper = tokens[1]?.text === "*" && at === 3
     if (!isWrapper || !close || !isWord(tokens[closeAt + 1], "as")) return null
     if (tokens[closeAt + 2]?.text !== "q") return null
-    inner = trimQuery(sql.slice(open.end, close.start))
-    if (!isQuery(inner)) return null
+    inner = trimQuery(sql.slice(open.end, close.start), dialect)
+    if (!isQuery(inner, dialect)) return null
     at = closeAt + 3
   } else {
     if (isWord(open, "only")) at += 1
@@ -407,8 +410,8 @@ function splice(sql: string, start: number, end: number, text: string): string {
 }
 
 /** Returns where to cut to remove a word and the spaces before it. */
-function startOfGap(sql: string, offset: number): number {
-  const before = tokenize(sql).filter((token) => token.end <= offset)
+function startOfGap(sql: string, offset: number, dialect: Dialect): number {
+  const before = tokenize(sql, dialect).filter((token) => token.end <= offset)
   const space = before[before.length - 1]
   if (space?.kind !== "whitespace") return offset
   // Without its line break, a comment would take the rest of the line.
@@ -459,8 +462,8 @@ function writeColumnCondition(condition: ColumnCondition): string {
 }
 
 /** Writes conditions or sorts, without the parentheses that `grouped` adds. */
-function writeRaw(sql: string, name: ClauseName): string[] {
-  let tokens: readonly Token[] = significantTokens(sql)
+function writeRaw(sql: string, name: ClauseName, dialect: Dialect): string[] {
+  let tokens: readonly Token[] = significantTokens(sql, dialect)
   if (tokens[tokens.length - 1]?.text === ";") tokens = tokens.slice(0, -1)
   while (name === "conditions" && isGroup(tokens)) tokens = tokens.slice(1, -1)
   const clause = splitClause(tokens, 0, name)
@@ -475,31 +478,32 @@ function writeRaw(sql: string, name: ClauseName): string[] {
   return clause.parts.map((part) => ungrouped(sql, part))
 }
 
-function writeCondition(condition: Condition): string[] {
+function writeCondition(condition: Condition, dialect: Dialect): string[] {
   return writeRaw(
     condition.kind === "raw" ? condition.sql : writeColumnCondition(condition),
     "conditions",
+    dialect,
   )
 }
 
-function writeSort(sort: Sort): string[] {
-  if (sort.kind === "raw") return writeRaw(sort.sql, "sorts")
+function writeSort(sort: Sort, dialect: Dialect): string[] {
+  if (sort.kind === "raw") return writeRaw(sort.sql, "sorts", dialect)
   const direction = sort.descending ? " DESC" : ""
   const nulls = sort.nulls === undefined ? "" : ` NULLS ${sort.nulls.toUpperCase()}`
   return [`${quoteIdentifier(sort.column)}${direction}${nulls}`]
 }
 
 /** Returns the statement of a text whose rows can be filtered, or refuses. */
-function requireFilterable(sql: string): Statement {
-  const statement = filterable(sql)
+function requireFilterable(sql: string, dialect: Dialect): Statement {
+  const statement = filterable(sql, dialect)
   if (statement) return statement
   throw new RefusedError(notFilterable)
 }
 
 /** Appends to a clause. Wraps the query first when it cannot be edited in place. */
-function add(sql: string, name: ClauseName, texts: readonly string[]): string {
-  const statement = requireFilterable(sql)
-  const query = parse(sql, statement)
+function add(sql: string, name: ClauseName, texts: readonly string[], dialect: Dialect): string {
+  const statement = requireFilterable(sql, dialect)
+  const query = parse(sql, statement, dialect)
   const isCondition = name === "conditions"
   const separator = isCondition ? conditionSeparator : ", "
   const keyword = isCondition ? "\nWHERE " : "\nORDER BY "
@@ -507,13 +511,17 @@ function add(sql: string, name: ClauseName, texts: readonly string[]): string {
   if (!query) {
     const { start, end, text } = statement
     const line = /[\n\r]/.test(text) ? "\n" : ""
-    const written = isCondition && texts.length > 1 ? texts.map(grouped) : texts
+    const written =
+      isCondition && texts.length > 1 ? texts.map((text) => grouped(text, dialect)) : texts
     const wrapped = `SELECT * FROM (${line}${text}${line}) AS q`
     return splice(sql, start, end, `${wrapped}${keyword}${written.join(separator)}`)
   }
 
   const parts = query[name]
-  const written = isCondition && parts.length + texts.length > 1 ? texts.map(grouped) : texts
+  const written =
+    isCondition && parts.length + texts.length > 1
+      ? texts.map((text) => grouped(text, dialect))
+      : texts
   const first = parts[0]
   const last = parts[parts.length - 1]
   if (!first || !last) {
@@ -523,27 +531,38 @@ function add(sql: string, name: ClauseName, texts: readonly string[]): string {
   }
   const added = splice(sql, last.end, last.end, `${separator}${written.join(separator)}`)
   if (!isCondition || parts.length > 1) return added
-  return splice(added, first.start, first.end, grouped(textOf(sql, first.tokens)))
+  return splice(added, first.start, first.end, grouped(textOf(sql, first.tokens), dialect))
 }
 
 /** Finds a condition or a sort, by its index in what `readFilters` returns. */
-function find(sql: string, name: ClauseName, index: number): { query: Query; part: Part } {
-  const query = parse(sql, requireFilterable(sql))
+function find(
+  sql: string,
+  name: ClauseName,
+  index: number,
+  dialect: Dialect,
+): { query: Query; part: Part } {
+  const query = parse(sql, requireFilterable(sql, dialect), dialect)
   const part = query?.[name][index]
   if (!query || !part) throw new RangeError(`The query has no ${name}[${index}].`)
   return { query, part }
 }
 
-function replace(sql: string, name: ClauseName, index: number, texts: readonly string[]): string {
-  const { query, part } = find(sql, name, index)
+function replace(
+  sql: string,
+  name: ClauseName,
+  index: number,
+  texts: readonly string[],
+  dialect: Dialect,
+): string {
+  const { query, part } = find(sql, name, index, dialect)
   if (name === "sorts") return splice(sql, part.start, part.end, texts.join(", "))
   const isAlone = query.conditions.length + texts.length === 2
-  const written = isAlone ? texts : texts.map(grouped)
+  const written = isAlone ? texts : texts.map((text) => grouped(text, dialect))
   return splice(sql, part.start, part.end, written.join(conditionSeparator))
 }
 
-function remove(sql: string, name: ClauseName, index: number): string {
-  const { query, part } = find(sql, name, index)
+function remove(sql: string, name: ClauseName, index: number, dialect: Dialect): string {
+  const { query, part } = find(sql, name, index, dialect)
   const parts = query[name]
   const second = parts[1]
   if (!second && query.inner !== null && query.conditions.length + query.sorts.length === 1) {
@@ -552,9 +571,9 @@ function remove(sql: string, name: ClauseName, index: number): string {
   const removed =
     index === 0 && second
       ? splice(sql, part.start, second.start, "")
-      : splice(sql, startOfGap(sql, part.introducedAt), part.end, "")
+      : splice(sql, startOfGap(sql, part.introducedAt, dialect), part.end, "")
   if (name === "sorts" || parts.length !== 2) return removed
-  const { part: alone } = find(removed, name, 0)
+  const { part: alone } = find(removed, name, 0, dialect)
   return splice(removed, alone.start, alone.end, ungrouped(removed, alone.tokens))
 }
 
@@ -657,10 +676,10 @@ function readSort(sql: string, tokens: readonly Token[]): Sort {
  * @returns null when the text is not a query whose rows can be filtered. The functions that change
  * the text throw a `RefusedError` for it.
  */
-export function readFilters(sql: string): Filters | null {
-  const statement = filterable(sql)
+export function readFilters(sql: string, dialect: Dialect): Filters | null {
+  const statement = filterable(sql, dialect)
   if (!statement) return null
-  const query = parse(sql, statement)
+  const query = parse(sql, statement, dialect)
   if (!query) return { conditions: [], sorts: [] }
   const isAlone = query.conditions.length === 1
   return {
@@ -679,9 +698,9 @@ export function readFilters(sql: string): Filters | null {
  * The text of each condition that `readFilters` returns, in the same order, as the query has it.
  * Like a raw condition, it is without the parentheses that only keep it apart from the others.
  */
-export function conditionTexts(sql: string): readonly string[] {
-  const statement = filterable(sql)
-  const conditions = (statement && parse(sql, statement)?.conditions) ?? []
+export function conditionTexts(sql: string, dialect: Dialect): readonly string[] {
+  const statement = filterable(sql, dialect)
+  const conditions = (statement && parse(sql, statement, dialect)?.conditions) ?? []
   const isAlone = conditions.length === 1
   return conditions.map(({ tokens }) => (isAlone ? textOf(sql, tokens) : ungrouped(sql, tokens)))
 }
@@ -690,9 +709,9 @@ export function conditionTexts(sql: string): readonly string[] {
  * The text of a condition, as the functions below write it on its own. Throws a `RefusedError` for
  * one that they refuse.
  */
-export function conditionText(condition: Condition): string {
-  const texts = writeCondition(condition)
-  return (texts.length > 1 ? texts.map(grouped) : texts).join(" AND ")
+export function conditionText(condition: Condition, dialect: Dialect): string {
+  const texts = writeCondition(condition, dialect)
+  return (texts.length > 1 ? texts.map((text) => grouped(text, dialect)) : texts).join(" AND ")
 }
 
 /**
@@ -701,48 +720,53 @@ export function conditionText(condition: Condition): string {
  * A raw condition such as `a AND b` counts as two. Throws a `RefusedError` when a raw condition is
  * incomplete or holds more than a condition, and when an operator does not get the values it needs.
  */
-export function addCondition(sql: string, condition: Condition): string {
-  return add(sql, "conditions", writeCondition(condition))
+export function addCondition(sql: string, condition: Condition, dialect: Dialect): string {
+  return add(sql, "conditions", writeCondition(condition, dialect), dialect)
 }
 
 /** Replaces a condition, by its index in what `readFilters` returns. */
-export function replaceCondition(sql: string, index: number, condition: Condition): string {
-  return replace(sql, "conditions", index, writeCondition(condition))
+export function replaceCondition(
+  sql: string,
+  index: number,
+  condition: Condition,
+  dialect: Dialect,
+): string {
+  return replace(sql, "conditions", index, writeCondition(condition, dialect), dialect)
 }
 
 /** Removes a condition, by its index. A wrapped query without filters nor sort is unwrapped. */
-export function removeCondition(sql: string, index: number): string {
-  return remove(sql, "conditions", index)
+export function removeCondition(sql: string, index: number, dialect: Dialect): string {
+  return remove(sql, "conditions", index, dialect)
 }
 
 /** Adds a sort after the others, which stay more important. */
-export function addSort(sql: string, sort: Sort): string {
-  return add(sql, "sorts", writeSort(sort))
+export function addSort(sql: string, sort: Sort, dialect: Dialect): string {
+  return add(sql, "sorts", writeSort(sort, dialect), dialect)
 }
 
 /** Replaces a sort, by its index in what `readFilters` returns. */
-export function replaceSort(sql: string, index: number, sort: Sort): string {
-  return replace(sql, "sorts", index, writeSort(sort))
+export function replaceSort(sql: string, index: number, sort: Sort, dialect: Dialect): string {
+  return replace(sql, "sorts", index, writeSort(sort, dialect), dialect)
 }
 
 /** Removes a sort, by its index. A wrapped query without filters nor sort is unwrapped. */
-export function removeSort(sql: string, index: number): string {
-  return remove(sql, "sorts", index)
+export function removeSort(sql: string, index: number, dialect: Dialect): string {
+  return remove(sql, "sorts", index, dialect)
 }
 
 /**
  * Removes every condition and every sort that `readFilters` returns, those of the user included. A
  * text without any is returned as it is.
  */
-export function clearFilters(sql: string): string {
-  const filters = readFilters(sql)
+export function clearFilters(sql: string, dialect: Dialect): string {
+  const filters = readFilters(sql, dialect)
   let cleared = sql
   // From the last to the first, the reverse of how they were added.
   for (let index = (filters?.sorts.length ?? 0) - 1; index >= 0; index -= 1) {
-    cleared = removeSort(cleared, index)
+    cleared = removeSort(cleared, index, dialect)
   }
   for (let index = (filters?.conditions.length ?? 0) - 1; index >= 0; index -= 1) {
-    cleared = removeCondition(cleared, index)
+    cleared = removeCondition(cleared, index, dialect)
   }
   return cleared
 }

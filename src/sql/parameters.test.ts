@@ -2,10 +2,10 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import {
   bindNamedParameters,
-  messageBeforeBinding,
   namedParameters,
   positionBeforeBinding,
-} from "./parameters.ts"
+} from "../engines/postgresql/sql.ts"
+import { messageBeforeBinding } from "./parameters.ts"
 
 describe("bindNamedParameters", () => {
   const cases: [name: string, sql: string, bound: string, names: string[], positional?: number][] =

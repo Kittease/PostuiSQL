@@ -1,6 +1,6 @@
 // The tokens that follow the edits of a text, compared with those of the whole text.
-import { EditedTokens } from "../../../src/sql/edited-tokens.ts"
-import { type Token, tokenize } from "../../../src/sql/tokenizer.ts"
+import { EditedTokens, tokenize } from "../../../src/engines/postgresql/sql.ts"
+import type { Token } from "../../../src/sql/tokenizer.ts"
 import { editedTexts } from "../../helpers/edited-texts.ts"
 
 /** What it must print, whatever else it does. */

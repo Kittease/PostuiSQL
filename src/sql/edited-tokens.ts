@@ -1,5 +1,6 @@
 // The tokens of a text that is being edited. Reading a long text takes longer than a frame, so only
 // what an edit changed is read again.
+import type { Dialect } from "../core/dialect.ts"
 import { lastSpaceBefore, readTokens, type Token, tokenAfter, wordBefore } from "./tokenizer.ts"
 
 /** The offset of each line in the text they make together. */
@@ -15,9 +16,14 @@ function startsOf(lines: readonly string[]): number[] {
 
 /** Keeps the tokens of one text at a time, and follows its edits. */
 export class EditedTokens {
+  readonly #dialect: Dialect
   #lines: readonly string[] = []
   #starts: readonly number[] = []
   #tokens: Token[] = []
+
+  constructor(dialect: Dialect) {
+    this.#dialect = dialect
+  }
 
   /**
    * The tokens of the text that `lines` make: those `tokenize` gives. Nothing is read when `lines`
@@ -68,7 +74,8 @@ export class EditedTokens {
       return isFound
     }
     const from = space === -1 ? 0 : (tokens[space]?.start ?? 0)
-    const read = readTokens(lines.join("\n"), from, wordBefore(tokens, kept) ?? "", isKnown)
+    const before = wordBefore(tokens, kept) ?? ""
+    const read = readTokens(lines.join("\n"), from, before, isKnown, this.#dialect)
 
     const after = isFound ? tokens.slice(next) : []
     if (moved !== 0) {

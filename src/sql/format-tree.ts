@@ -1,5 +1,6 @@
 // What the formatter knows about a statement before it lays it out: its words with their comments,
 // its brackets, its clauses, and where a space goes when everything is on one line.
+import type { Dialect } from "../core/dialect.ts"
 import { reservedKeywords } from "./keywords.ts"
 import { type Token, tokenize } from "./tokenizer.ts"
 
@@ -155,13 +156,13 @@ function expectsOperand(before: Word | undefined): boolean {
 }
 
 /** Tells whether two texts would be read differently without a space between them. */
-function wouldMerge(before: string, after: string): boolean {
-  const tokens = tokenize(before + after)
+function wouldMerge(before: string, after: string, dialect: Dialect): boolean {
+  const tokens = tokenize(before + after, dialect)
   return tokens.length !== 2 || tokens[0]?.text !== before
 }
 
 /** Tells whether a space goes between two words that are on the same line. */
-function needsSpace(before: Word, word: Word): boolean {
+function needsSpace(before: Word, word: Word, dialect: Dialect): boolean {
   const left = before.text
   const right = word.text
   // A colon is a slice, a psql variable or a mistake: the author knows better.
@@ -178,14 +179,14 @@ function needsSpace(before: Word, word: Word): boolean {
       (before.kind === "identifier" ||
         before.kind === "quoted-identifier" ||
         functionKeywords.has(before.keyword)))
-  if (tight) return word.apart && right !== "(" && right !== "[" && wouldMerge(left, right)
+  if (tight) return word.apart && right !== "(" && right !== "[" && wouldMerge(left, right, dialect)
   // Such as a parameter that ends a slice: `a[1:n]`.
   if (operands.has(before.kind) && operands.has(word.kind)) return word.apart
   return true
 }
 
 /** Turns tokens into words. The last one is empty and holds the comments that end the text. */
-function readWords(tokens: Token[]): Word[] {
+function readWords(tokens: Token[], dialect: Dialect): Word[] {
   const words: Word[] = []
   let comments: Comment[] = []
   let breaks = 0
@@ -209,7 +210,7 @@ function readWords(tokens: Token[]): Word[] {
       startsLine: kind === "string" && before?.kind === "string" && breaks > 0,
       startsStatement: before === undefined || before.text === ";" || text === "",
     }
-    if (before !== undefined && text !== "") word.space = needsSpace(before, word)
+    if (before !== undefined && text !== "") word.space = needsSpace(before, word, dialect)
     words.push(word)
     before = word
     comments = []
@@ -463,8 +464,8 @@ function readStatement(words: Word[], semicolon: Word | undefined): Statement {
 }
 
 /** Reads the structure of any text, whether it is correct SQL or not. */
-export function readScript(tokens: Token[]): Script {
-  const words = readWords(tokens)
+export function readScript(tokens: Token[], dialect: Dialect): Script {
+  const words = readWords(tokens, dialect)
   const end = words[words.length - 1] as Word
   const statements: Statement[] = []
   let start = 0

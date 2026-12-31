@@ -3,6 +3,7 @@
 import type {
   CatalogSnapshot,
   Connection,
+  Dialect,
   Field,
   ForeignKey,
   Relation,
@@ -12,7 +13,7 @@ import type {
 import { ConnectionError, quoteIdentifier } from "../core/index.ts"
 import { Names } from "../sql/completion-scope.ts"
 import { relationsRead } from "../sql/relations-read.ts"
-import { addCondition } from "../sql/rewrite.ts"
+import { addCondition, type Condition } from "../sql/rewrite.ts"
 import { foreignKeysOf } from "./catalog.ts"
 
 /** A column to compare, and where the value it must have is. */
@@ -60,9 +61,9 @@ function columnOf(field: Field, relation: Relation): string | null {
 }
 
 /** Whether a statement reads a table more than once, as when it is joined to itself. */
-function isReadTwice({ sql, catalog }: ResultShape, { oid }: Relation): boolean {
+function isReadTwice({ sql, catalog }: ResultShape, { oid }: Relation, dialect: Dialect): boolean {
   const names = new Names(catalog)
-  return relationsRead(sql).filter((path) => names.find(path)?.oid === oid).length > 1
+  return relationsRead(sql, dialect).filter((path) => names.find(path)?.oid === oid).length > 1
 }
 
 /**
@@ -78,6 +79,7 @@ function linkTo(
   { columns }: ForeignKey,
   compared: readonly string[],
   held: readonly string[],
+  dialect: Dialect,
 ): Link {
   const { fields } = shape
   const pairs: LinkedColumn[] = []
@@ -90,7 +92,7 @@ function linkTo(
     const column = compared[index]
     if (typeOid === undefined || column === undefined) {
       problem ??= `${relation.name}.${from} is not in these rows. Add it to the statement, then try again.`
-    } else if (field !== at && isReadTwice(shape, relation)) {
+    } else if (field !== at && isReadTwice(shape, relation, dialect)) {
       problem ??=
         held.length === 1
           ? `The statement reads ${relation.name} more than once. Go to its column ${from}, then try again.`
@@ -108,7 +110,7 @@ function linkTo(
 }
 
 /** The foreign keys that the column of a field is part of. Those of this column alone come first. */
-export function linksFrom(shape: ResultShape, at: number): readonly Link[] {
+export function linksFrom(shape: ResultShape, at: number, dialect: Dialect): readonly Link[] {
   const { fields, catalog } = shape
   const field = fields[at]
   const relation = field === undefined ? null : relationOf(field, catalog)
@@ -122,7 +124,9 @@ export function linksFrom(shape: ResultShape, at: number): readonly Link[] {
   return [
     ...own.filter(({ columns }) => columns.length === 1),
     ...own.filter(({ columns }) => columns.length > 1),
-  ].map((key) => linkTo(shape, relation, at, key.to, key, key.referencedColumns, key.columns))
+  ].map((key) =>
+    linkTo(shape, relation, at, key.to, key, key.referencedColumns, key.columns, dialect),
+  )
 }
 
 /** A table whose rows others can reference. */
@@ -136,7 +140,7 @@ export interface ReferencedTable {
  * The foreign keys that point to the row under the cursor. In a join, it is the row of the table that
  * the field comes from. Null when the field comes from no table and the rows from several.
  */
-export function linksTo(shape: ResultShape, at: number): ReferencedTable | null {
+export function linksTo(shape: ResultShape, at: number, dialect: Dialect): ReferencedTable | null {
   const { fields, catalog } = shape
   const field = fields[at]
   let relation = field === undefined ? null : relationOf(field, catalog)
@@ -154,7 +158,7 @@ export function linksTo(shape: ResultShape, at: number): ReferencedTable | null 
   return {
     relation: { schema, name },
     links: incoming.map((key) =>
-      linkTo(shape, table, at, key.from, key, key.columns, key.referencedColumns),
+      linkTo(shape, table, at, key.from, key, key.columns, key.referencedColumns, dialect),
     ),
   }
 }
@@ -170,12 +174,17 @@ export function wholeTableSql({ schema, name }: RelationRef): string {
  * @param values those of `link.pairs`, in the same order. None is NULL: a foreign key with a NULL
  * points to nothing.
  */
-export function linkedRowsSql({ relation, pairs }: Link, values: readonly Value[]): string {
+export function linkedRowsSql(
+  { relation, pairs }: Link,
+  values: readonly Value[],
+  dialect: Dialect,
+): string {
   let sql = wholeTableSql(relation)
   for (const [index, { column, typeOid }] of pairs.entries()) {
     // The type is that of the value: `5.00` is a number for an integer column, but not as a text.
     const value = values[index] ?? null
-    sql = addCondition(sql, { kind: "column", column, operator: "=", values: [value], typeOid })
+    const condition: Condition = { kind: "column", column, operator: "=", values: [value], typeOid }
+    sql = addCondition(sql, condition, dialect)
   }
   return sql
 }

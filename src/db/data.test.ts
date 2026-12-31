@@ -3,7 +3,7 @@ import { test } from "node:test"
 import type { ConnectionTarget } from "../core/connection.ts"
 import { RefusedError } from "../core/errors.ts"
 import { computedField, createFakeServices } from "../core/fakes/index.ts"
-import { createDataService } from "./data.ts"
+import { createDataService } from "../engines/postgresql/data.ts"
 
 function targetWith(readOnly: boolean): ConnectionTarget {
   return {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { defaultEngineId, type Engine, findEngine } from "./engine.ts"
 import { RefusedError } from "./errors.ts"
+import { inventedDialect } from "./fakes/index.ts"
 
 function engine(id: string): Engine {
   return {
@@ -9,6 +10,7 @@ function engine(id: string): Engine {
     name: id.toUpperCase(),
     capabilities: { schemas: false, databases: false, readOnly: false, explain: "plan" },
     types: () => assert.fail("The types are not asked for."),
+    dialect: inventedDialect,
     describeServer: ({ version }) => `${id} ${version}`,
   }
 }

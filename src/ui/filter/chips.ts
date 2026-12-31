@@ -1,6 +1,6 @@
 // The line above the rows that tells how they are filtered and sorted.
 import { truncate, widthOf } from "tui"
-import { visible } from "../../core/index.ts"
+import { type Dialect, visible } from "../../core/index.ts"
 import { conditionTexts, type Sort } from "../../sql/rewrite.ts"
 import { type Area, put } from "../draw.ts"
 
@@ -22,8 +22,8 @@ function sortText(sort: Sort): string {
 }
 
 /** The conditions of a statement, then its sorts, in the order of its text. */
-export function chipsOf(sql: string, sorts: readonly Sort[]): readonly Chip[] {
-  return [...conditionTexts(sql), ...sorts.map(sortText)].map((text) =>
+export function chipsOf(sql: string, sorts: readonly Sort[], dialect: Dialect): readonly Chip[] {
+  return [...conditionTexts(sql, dialect), ...sorts.map(sortText)].map((text) =>
     truncate(visible(text.replace(/\s+/g, " ")), widestChip),
   )
 }

@@ -2,6 +2,7 @@
 import type { RelationRef } from "../core/index.ts"
 import { focusPanel, notify, openObject } from "./actions.ts"
 import { isBufferOpen } from "./buffers/buffers.ts"
+import { dialectOf } from "./engine.ts"
 import { wasTyped } from "./filter/typed.ts"
 import type { App } from "./panel.ts"
 import { runOpened } from "./run/run.ts"
@@ -19,7 +20,7 @@ export function openTable(app: App, { schema, name }: RelationRef): void {
   }
   openObject(state, { kind: "table", relation: { schema, name } })
   // A new buffer has no rows either.
-  if (state.grid === null && wasTyped(state.editor, state.filter)) {
+  if (state.grid === null && wasTyped(state.editor, state.filter, dialectOf(state))) {
     focusPanel(state, "sql")
     return
   }

@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { computedField } from "../../core/fakes/index.ts"
 import type { TypeDefinition } from "../../core/index.ts"
-import { type Condition, type FilterOperator, readFilters } from "../../sql/rewrite.ts"
+import { readFilters } from "../../engines/postgresql/sql.ts"
+import type { Condition, FilterOperator } from "../../sql/rewrite.ts"
 import {
   buildCondition,
   type DraftCondition,
@@ -12,9 +13,8 @@ import {
   parseValues,
   valueProblem,
   valueText,
-  withConditions,
 } from "./conditions.ts"
-import { filterColumns, unknownColumn } from "./testing.ts"
+import { filterColumns, unknownColumn, withConditions } from "./testing.ts"
 
 const status: TypeDefinition = {
   kind: "enum",

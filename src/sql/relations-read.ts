@@ -1,4 +1,5 @@
 // Lists the relations that the rows of a statement are made of, each as often as it is read.
+import type { Dialect } from "../core/dialect.ts"
 import { type Frame, findNamedQuery, readPlace, wordAt } from "./completion-scope.ts"
 import { tokenize } from "./tokenizer.ts"
 
@@ -36,7 +37,7 @@ const maxReads = 1000
  *
  * The statement has to be one that the server accepts.
  */
-export function relationsRead(sql: string): string[][] {
+export function relationsRead(sql: string, dialect: Dialect): string[][] {
   const paths: string[][] = []
   let reads = 0
 
@@ -113,6 +114,6 @@ export function relationsRead(sql: string): string[][] {
     }
   }
 
-  readFrame(readPlace(tokenize(sql), []).frame, [], false)
+  readFrame(readPlace(tokenize(sql, dialect), []).frame, [], false)
   return paths
 }

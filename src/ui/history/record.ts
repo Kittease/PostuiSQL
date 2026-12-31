@@ -2,6 +2,7 @@
 import { join } from "node:path"
 import { type ScopedRef, type Services, visible } from "../../core/index.ts"
 import { notify } from "../actions.ts"
+import { dialectOf } from "../engine.ts"
 import type { App } from "../panel.ts"
 import {
   type HistoryEntry,
@@ -71,7 +72,7 @@ export async function recordStatement(app: App, entry: HistoryEntry): Promise<vo
   const { state, services } = app
   const { history, profile } = state
   const { sql } = entry
-  if (profile === null || sql.length > longestStatement || hasPassword(sql)) {
+  if (profile === null || sql.length > longestStatement || hasPassword(sql, dialectOf(state))) {
     return
   }
   const { scope, name } = profile

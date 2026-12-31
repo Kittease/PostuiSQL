@@ -23,3 +23,8 @@ export function engineOf(target: ConnectionTarget): Engine {
 export function typesOf(connection: Connection): TypeRegistry {
   return engineOf(connection.target).types(connection.types)
 }
+
+/** The engine of what has no connection, such as a text that is typed before there is one. */
+export function defaultEngine(): Engine {
+  return findEngine(engines, defaultEngineId)
+}

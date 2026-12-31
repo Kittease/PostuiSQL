@@ -1,8 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { editedTexts } from "../../test/helpers/edited-texts.ts"
-import { EditedTokens } from "./edited-tokens.ts"
-import { tokenize } from "./tokenizer.ts"
+import { EditedTokens, tokenize } from "../engines/postgresql/sql.ts"
 
 test("the tokens of an edited text are those of the whole text", () => {
   for (let seed = 1; seed <= 40; seed++) {

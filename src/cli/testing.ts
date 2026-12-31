@@ -1,7 +1,9 @@
 import { createFakeServices, type FakeServices } from "../core/fakes/index.ts"
+import { postgresqlDialect } from "../engines/postgresql/dialect.ts"
 import { type Column, toColumn } from "../engines/postgresql/exports.ts"
 import type { RowWriter } from "../io/rows.ts"
 import type { Command } from "./definition.ts"
+import * as parameters from "./parameters.ts"
 import * as rows from "./rows.ts"
 import { runCli, type UiRequest } from "./run.ts"
 import * as table from "./table.ts"
@@ -106,4 +108,13 @@ export async function runInMemory(argv: readonly string[], options: TestProcess)
     },
   })
   return { status, stdout, stderr, opened }
+}
+
+/** Adds defaults to the values of the parameters of a statement of PostgreSQL. */
+export function withDefaults(
+  sql: string,
+  given: readonly string[],
+  defaults: readonly parameters.ParameterDefault[],
+): string[] {
+  return parameters.withDefaults(sql, given, defaults, postgresqlDialect)
 }

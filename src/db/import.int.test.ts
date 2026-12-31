@@ -1,5 +1,6 @@
 // Imports rows into copies of the seed. `test/connection-native.int.test.ts` compiles this file and
 // runs it again as a native executable.
+
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
@@ -15,11 +16,11 @@ import type { Connection } from "../core/connection.ts"
 import { isCancelled, RefusedError } from "../core/errors.ts"
 import type { ImportOptions, ImportProgress, ImportResult } from "../core/import.ts"
 import type { Row } from "../core/result.ts"
+import { createDataService } from "../engines/postgresql/data.ts"
 import { csvWriter } from "../engines/postgresql/exports.ts"
 import { CsvParser } from "../io/csv.ts"
 import { writeAll } from "../io/rows.ts"
 import { createCatalogService } from "./catalog.ts"
-import { createDataService } from "./data.ts"
 import { matchHeader } from "./import-check.ts"
 
 const db = createTestDatabase()

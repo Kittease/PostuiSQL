@@ -1,11 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import {
-  type StatementKind,
-  type StatementRisk,
-  splitStatements,
-  statementAt,
-} from "./statements.ts"
+import type { StatementKind, StatementRisk } from "../core/dialect.ts"
+import { splitStatements, statementAt } from "../engines/postgresql/sql.ts"
 
 const atomic = `CREATE FUNCTION f(a int) RETURNS int BEGIN ATOMIC
   SELECT CASE WHEN a > 0 THEN 1 END AS end;

@@ -1,6 +1,7 @@
 // Going back and forward through what was on the screen, and the rows that take the place of others in
 // the buffer of a table. These are read again when a jump leads back to them.
 import { notify } from "../actions.ts"
+import { dialectOf } from "../engine.ts"
 import { sqlOfRows } from "../filter/filter.ts"
 import { wasTyped } from "../filter/typed.ts"
 import type { App } from "../panel.ts"
@@ -50,7 +51,7 @@ export function walkJumps(app: App, steps: number): boolean {
   }
   // It hides the buffers, and nothing runs behind it.
   closeReport(state)
-  if (wasTyped(content.editor, content.filter)) {
+  if (wasTyped(content.editor, content.filter, dialectOf(state))) {
     jump(state, steps)
     notify(
       state,

@@ -3,10 +3,12 @@
 import {
   type Connection,
   type DataSource,
+  type Dialect,
   isCancelled,
   ServerError,
   visible,
 } from "../../core/index.ts"
+import { engineOf } from "../../engines/index.ts"
 import {
   type BoundSql,
   bindNamedParameters,
@@ -23,6 +25,7 @@ import { explainError } from "../capability.ts"
 import { dropCellEditor } from "../cell-editor/cell-editor.ts"
 import { confirm, type FormValues } from "../components/dialog.ts"
 import type { EditorState } from "../editor/editor.ts"
+import { dialectOf } from "../engine.ts"
 import type { HistoryOutcome } from "../history/entries.ts"
 import { recordStatement } from "../history/record.ts"
 import type { App } from "../panel.ts"
@@ -39,11 +42,11 @@ export function runAtCursor(app: App): void {
   const { buffer } = vim
   const { selection } = buffer
   if (selection === undefined) {
-    const statement = statementAt(buffer.text, buffer.offsetAt(buffer.cursor))
+    const statement = statementAt(buffer.text, buffer.offsetAt(buffer.cursor), dialectOf(app.state))
     startRun(app, statement === undefined ? [] : [statement], { from: 0 })
     return
   }
-  const statements = splitStatements(buffer.textIn(selection))
+  const statements = splitStatements(buffer.textIn(selection), dialectOf(app.state))
   const from = buffer.offsetAt(selection.start)
   leaveSelection(app.state)
   startRun(app, statements, { from })
@@ -52,12 +55,17 @@ export function runAtCursor(app: App): void {
 /** Runs every statement of the SQL panel, in order. */
 export function runBuffer(app: App): void {
   leaveSelection(app.state)
-  startRun(app, splitStatements(app.state.editor.vim.buffer.text), { from: 0 })
+  startRun(app, splitStatements(app.state.editor.vim.buffer.text, dialectOf(app.state)), {
+    from: 0,
+  })
 }
 
 /** Shows the rows of the table that was just opened: its statement is in the SQL panel. */
 export function runOpened(app: App): void {
-  startRun(app, splitStatements(app.state.editor.vim.buffer.text), { from: 0, quiet: true })
+  startRun(app, splitStatements(app.state.editor.vim.buffer.text, dialectOf(app.state)), {
+    from: 0,
+    quiet: true,
+  })
 }
 
 /**
@@ -77,7 +85,11 @@ export function runAgain(app: App): void {
   }
   const { shown, failed: tried } = state.parameters
   const values = failed === null ? shown : tried
-  startRun(app, splitStatements(sql), { from: null, values, repeated: failed === null })
+  startRun(app, splitStatements(sql, dialectOf(state)), {
+    from: null,
+    values,
+    repeated: failed === null,
+  })
 }
 
 /**
@@ -89,8 +101,10 @@ export function runWithParameters(app: App): void {
   leaveSelection(state)
   const { buffer } = state.editor.vim
   const { text } = buffer
-  const current = statementAt(text, buffer.offsetAt(buffer.cursor))
-  const here = current !== undefined && namedParameters(current.text).length > 0 ? current : null
+  const dialect = dialectOf(state)
+  const current = statementAt(text, buffer.offsetAt(buffer.cursor), dialect)
+  const here =
+    current !== undefined && namedParameters(current.text, dialect).length > 0 ? current : null
   const { asked } = state.parameters
   if (asked !== null && asked.text === text) {
     const { statements, from } = asked
@@ -123,12 +137,13 @@ export function runWithParameters(app: App): void {
 export function runFiltered(app: App, start: number, ofRows: boolean): void {
   const { state } = app
   leaveSelection(state)
-  const statements = splitStatements(state.editor.vim.buffer.text)
+  const dialect = dialectOf(state)
+  const statements = splitStatements(state.editor.vim.buffer.text, dialect)
   const statement = statements.find((one) => one.start === start)
   if (statement === undefined) {
     return
   }
-  const names = namedParameters(statement.text)
+  const names = namedParameters(statement.text, dialect)
   const { shown, failed } = state.parameters
   const values = ofRows
     ? [shown, failed].find((given) => names.every((name) => given[name] !== undefined))
@@ -144,8 +159,9 @@ export function runFiltered(app: App, start: number, ofRows: boolean): void {
 export function runChosen(app: App, values: FormValues, place: CellPlace): void {
   const { state } = app
   leaveSelection(state)
-  const statements = splitStatements(state.editor.vim.buffer.text)
-  const names = statements.flatMap(({ text }) => namedParameters(text))
+  const dialect = dialectOf(state)
+  const statements = splitStatements(state.editor.vim.buffer.text, dialect)
+  const names = statements.flatMap(({ text }) => namedParameters(text, dialect))
   const isComplete = names.every((name) => values[name] !== undefined)
   startRun(app, statements, {
     from: 0,
@@ -229,7 +245,9 @@ function setOutcome(
   const last = results.at(-1)
   if (last !== undefined) {
     const { grid: previous, results: before, shownValues } = contentOf(state, buffer)
-    const again = before.at(-1)?.sql === last.sql && hasSameValues(last.sql, shownValues, values)
+    const { dialect } = engineOf(connection.target)
+    const again =
+      before.at(-1)?.sql === last.sql && hasSameValues(last.sql, shownValues, values, dialect)
     if (content === null) {
       closeResults(app)
       run.results = results
@@ -315,8 +333,9 @@ function startRun(app: App, statements: readonly Statement[], options: RunOption
     notify(state, "There is no statement to run.", "warning")
     return
   }
+  const { dialect } = engineOf(connection.target)
   const highest = statements.reduce(
-    (most, { text }) => Math.max(most, bindNamedParameters(text).positional),
+    (most, { text }) => Math.max(most, bindNamedParameters(text, dialect).positional),
     0,
   )
   if (highest > 0) {
@@ -379,6 +398,7 @@ async function runAll(
 ): Promise<void> {
   const { state, services } = app
   const { from, quiet = false } = options
+  const { dialect } = engineOf(connection.target)
   const text = editor.vim.buffer.text
   // A copy: it can be the same list, with more in it.
   const warnings = [...connection.warnings]
@@ -394,7 +414,7 @@ async function runAll(
     const number = index + 1
     const label = count === 1 ? "Running the statement" : `Running statement ${number} of ${count}`
     const asked = new Cancellation()
-    const bound = bindNamedParameters(statement.text)
+    const bound = bindNamedParameters(statement.text, dialect)
     const params = bound.names.map((name) => values[name] ?? "")
     const at = services.clock.now()
     const record = (outcome: HistoryOutcome, detail: string, durationMs: number) =>
@@ -425,7 +445,7 @@ async function runAll(
         failure = failureOf(state, error, statement.text, bound, number, count)
         await record("failed", reasonToKeep(error, bound, params), durationMs)
         if (from !== null && error instanceof ServerError && error.position !== null) {
-          const position = positionBeforeBinding(statement.text, error.position)
+          const position = positionBeforeBinding(statement.text, error.position, dialect)
           const offset = from + statement.start + offsetOf(statement.text, position)
           goToError(editor, text, offset)
         }
@@ -454,8 +474,8 @@ async function runAll(
 }
 
 /** Whether the parameters of a statement have the same values in both. */
-function hasSameValues(sql: string, one: FormValues, other: FormValues): boolean {
-  return namedParameters(sql).every((name) => (one[name] ?? "") === (other[name] ?? ""))
+function hasSameValues(sql: string, one: FormValues, other: FormValues, dialect: Dialect): boolean {
+  return namedParameters(sql, dialect).every((name) => (one[name] ?? "") === (other[name] ?? ""))
 }
 
 /** Whether the user asked to cancel a statement. */

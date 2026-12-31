@@ -6,10 +6,12 @@ import {
   type ApplyResult,
   type Change,
   type Connection,
+  type Dialect,
   isCancelled,
   visible,
 } from "../../core/index.ts"
 import { buildChangeSet, type ChangeStatement } from "../../db/changeset.ts"
+import { engineOf } from "../../engines/index.ts"
 import { focusPanel, notify } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { explainError, mayEdit } from "../capability.ts"
@@ -59,7 +61,7 @@ export class Review {
   failure: Failure | null = null
 
   /** Throws a `RefusedError` when a change cannot be written as SQL. */
-  constructor(changes: readonly Change[], catalog: Catalog) {
+  constructor(changes: readonly Change[], catalog: Catalog, dialect: Dialect) {
     const { statements, warnings } = buildChangeSet(changes, catalog)
     const script = ["BEGIN;", ...statements.map(({ display }) => `${display};`), "COMMIT;"]
     this.changes = changes
@@ -68,7 +70,8 @@ export class Review {
     this.warnings = [...warnings, ...missingWarnings(changes, catalog)]
     this.script = script
     const length = script.reduce((sum, sql) => sum + sql.length, 0)
-    this.scroll = new RowScroll(length, (width) => new WrappedRows(new ScriptLines(script), width))
+    const rowsFor = (width: number) => new WrappedRows(new ScriptLines(script, dialect), width)
+    this.scroll = new RowScroll(length, rowsFor)
     this.#firstLines = firstLines(script)
   }
 
@@ -144,7 +147,11 @@ async function showReview(app: App, connection: Connection): Promise<void> {
     openReview(app)
     return
   }
-  state.review = new Review(changes, { relations, foreignKeys })
+  state.review = new Review(
+    changes,
+    { relations, foreignKeys },
+    engineOf(connection.target).dialect,
+  )
 }
 
 /** Runs the statements of the review in one transaction. */

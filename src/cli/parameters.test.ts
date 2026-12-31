@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { withDefaults } from "./parameters.ts"
+import { withDefaults } from "./testing.ts"
 
 test("a value that is given wins, then the first default", () => {
   const defaults = [

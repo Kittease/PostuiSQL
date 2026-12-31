@@ -1,9 +1,10 @@
 // Filters the rows of the seed with the filter builder, through the real services.
+
 import assert from "node:assert/strict"
 import { writeFileSync } from "node:fs"
 import { test } from "node:test"
 import type { ResultSet } from "../src/core/index.ts"
-import { addCondition, readFilters } from "../src/sql/rewrite.ts"
+import { addCondition, readFilters } from "../src/engines/postgresql/sql.ts"
 import { openedDialog } from "../src/ui/components/dialog.ts"
 import {
   buildCondition,

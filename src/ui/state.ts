@@ -9,7 +9,9 @@ import { mainPanels, sidebarPanels, type tabIds } from "../generated/ids.ts"
 import { createFeatureStates, type FeatureStates } from "../generated/states.ts"
 import type { Dialog } from "./components/dialog.ts"
 import { createEditor, type EditorState } from "./editor/editor.ts"
+import { Highlighter } from "./editor/highlight.ts"
 import type { VimOptions } from "./editor/vim.ts"
+import { engineOfSession } from "./engine.ts"
 import type { Grid } from "./grid/grid.ts"
 import type { Mode } from "./keymap/keymap.ts"
 import type { Theme } from "./theme.ts"
@@ -141,6 +143,8 @@ export function createState(
   settings: Settings = defaultSettings,
   editorOptions: VimOptions = {},
 ): AppState {
+  const features = createFeatureStates()
+  const highlighter = new Highlighter(() => engineOfSession(features.session))
   return {
     settings,
     theme: themeOf(settings).theme,
@@ -152,7 +156,7 @@ export function createState(
     tab: "results",
     profile: null,
     open: null,
-    editor: createEditor("", editorOptions),
+    editor: createEditor("", editorOptions, highlighter),
     grid: null,
     notifications: [],
     notified: 0,
@@ -161,6 +165,6 @@ export function createState(
     help: null,
     searching: null,
     dialogs: [],
-    ...createFeatureStates(),
+    ...features,
   }
 }

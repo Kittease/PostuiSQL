@@ -1,6 +1,7 @@
 import type { Portal, PortalOptions, RequestOptions } from "../core/connection.ts"
 import { isCancelled, PgError, RefusedError } from "../core/errors.ts"
 import type { ResultSet, Value } from "../core/result.ts"
+import { postgresqlDialect } from "../engines/postgresql/dialect.ts"
 import { type Statement, splitStatements } from "../sql/statements.ts"
 import type { Channel } from "./channel.ts"
 import { ServerPortal } from "./portal.ts"
@@ -207,7 +208,7 @@ export class Runner {
     if (!readOnly && !inTransaction) {
       return []
     }
-    const statements = splitStatements(sql)
+    const statements = splitStatements(sql, postgresqlDialect)
     for (const statement of statements) {
       if (inTransaction && statement.kind === "transaction") {
         const command = /^\w+/.exec(statement.text)?.[0].toUpperCase() ?? ""

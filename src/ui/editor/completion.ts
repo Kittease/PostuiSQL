@@ -3,6 +3,7 @@ import type { Key } from "tui"
 import type { CatalogSnapshot } from "../../core/index.ts"
 import { complete, type Suggestion } from "../../sql/complete.ts"
 import { notify, wrapIndex } from "../actions.ts"
+import { dialectOf } from "../engine.ts"
 import type { Focus } from "../keymap/keymap.ts"
 import { chordOf, typedText } from "../keymap/keys.ts"
 import type { App } from "../panel.ts"
@@ -61,7 +62,13 @@ function popupAt(
   const { text, lines, cursor } = vim.buffer
   const offset = vim.buffer.offsetAt(cursor)
   const tokens = highlighter.tokens?.(lines)
-  const { start, end, suggestions } = complete(text, offset, catalogOf(state), tokens)
+  const { start, end, suggestions } = complete(
+    text,
+    offset,
+    catalogOf(state),
+    dialectOf(state),
+    tokens,
+  )
   const [first] = suggestions
   if (first === undefined) {
     return null

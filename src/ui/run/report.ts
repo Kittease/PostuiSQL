@@ -1,7 +1,12 @@
 // What a run did, in words: for the status line, and for the Results tab.
 import { truncate } from "tui"
-import { type Notice, type TransactionState, visible } from "../../core/index.ts"
-import type { Statement, StatementRisk } from "../../sql/statements.ts"
+import {
+  type Notice,
+  type StatementRisk,
+  type TransactionState,
+  visible,
+} from "../../core/index.ts"
+import type { Statement } from "../../sql/statements.ts"
 import { writeDuration } from "../duration.ts"
 import type { Notification } from "../state.ts"
 import type { RunFailure, RunState, StatementResult } from "./run.state.ts"

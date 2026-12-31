@@ -4,7 +4,7 @@ import type { Connection, Field, RelationRef } from "../../core/index.ts"
 import { visible } from "../../core/index.ts"
 import { foreignKeysOf } from "../../db/catalog.ts"
 import { relationKey } from "../../db/relations.ts"
-import { typesOf } from "../../engines/index.ts"
+import { engineOf, typesOf } from "../../engines/index.ts"
 import { notify } from "../actions.ts"
 import { explainError } from "../capability.ts"
 import { createList, setItems } from "../components/list.ts"
@@ -172,7 +172,7 @@ async function readDdl(app: App, connection: Connection, relation: RelationRef):
       structure.ddlError = ""
       // The same text stays where it was scrolled to.
       if (structure.ddl?.text !== text) {
-        structure.ddl = new Ddl(text)
+        structure.ddl = new Ddl(text, engineOf(connection.target))
       }
     }
   } catch (error) {

@@ -6,6 +6,7 @@ import { snippetFiles } from "../../config/snippets.ts"
 import {
   type ConfigProblem,
   type Connection,
+  type Dialect,
   findByName,
   type Report,
   type ReportBlock,
@@ -21,6 +22,7 @@ import { focusPanel, notify, openObject } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { chartData } from "../charts/index.ts"
 import { type FormField, form, inform, select } from "../components/dialog.ts"
+import { dialectOf } from "../engine.ts"
 import type { App } from "../panel.ts"
 import type { AppState } from "../state.ts"
 import { readBlock } from "./query.ts"
@@ -141,12 +143,13 @@ export function parametersOf(
   blocks: readonly ReportBlock[],
   params: readonly ReportParam[],
   snippets: readonly Snippet[],
+  dialect: Dialect,
 ): Parameter[] {
   const found: Parameter[] = []
   for (const block of blocks) {
     const { source } = block
     const snippet = source.kind === "snippet" ? findByName(snippets, source.name) : null
-    for (const name of namedParameters(sqlOfBlock(block, snippets) ?? "")) {
+    for (const name of namedParameters(sqlOfBlock(block, snippets) ?? "", dialect)) {
       const declared = snippet?.params.find((param) => param.name === name)
       const given = params.find((param) => param.name === name)
       const at = found.findIndex((parameter) => parameter.name === name)
@@ -202,7 +205,7 @@ const shownProblems = 3
 async function showReport(app: App, report: Report, files: SavedFiles): Promise<void> {
   const { state } = app
   const { snippets } = files
-  const parameters = parametersOf(report.blocks, report.params, snippets)
+  const parameters = parametersOf(report.blocks, report.params, snippets, dialectOf(state))
   const values = await askValues(app, report.title, parameters)
   if (values === null) {
     return

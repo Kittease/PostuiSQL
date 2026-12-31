@@ -1,6 +1,7 @@
 // What a session that may only read refuses to send. The server refuses the writes by itself, in a
 // read-only transaction: this keeps a statement from opening one that can write.
 import { RefusedError } from "../core/errors.ts"
+import { postgresqlDialect } from "../engines/postgresql/dialect.ts"
 import type { Statement } from "../sql/statements.ts"
 import { type Token, tokenize } from "../sql/tokenizer.ts"
 
@@ -79,7 +80,7 @@ function opensForWriting(words: readonly string[]): boolean {
 
 /** The words of a statement in lower case, as the names of settings ignore it, even quoted. */
 function wordsOf(text: string): string[] {
-  return tokenize(text).filter(isWord).map(plain)
+  return tokenize(text, postgresqlDialect).filter(isWord).map(plain)
 }
 
 function isWord({ kind }: Token): boolean {

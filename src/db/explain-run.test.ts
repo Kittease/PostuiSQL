@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs"
 import { describe, test } from "node:test"
 import { computedField, createShopDatabase, FakeConnection } from "../core/fakes/index.ts"
 import { isCancelled, PgError, RefusedError } from "../core/index.ts"
+import { positionInStatement, readPlan } from "../engines/postgresql/explain.ts"
 import { PlanFormatError } from "./explain.ts"
-import { positionInStatement, readPlan } from "./explain-run.ts"
 
 const text = readFileSync(
   new URL("../../test/fixtures/explain/hash-join.json", import.meta.url),

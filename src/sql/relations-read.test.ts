@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { relationsRead } from "./relations-read.ts"
+import { relationsRead } from "../engines/postgresql/sql.ts"
 
 /** Each statement, and the relations its rows come from. */
 const cases: readonly (readonly [string, string])[] = [

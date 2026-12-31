@@ -7,7 +7,7 @@ import {
   type SnippetParam,
   type TypeRegistry,
 } from "../../core/index.ts"
-import { typesOf } from "../../engines/index.ts"
+import { engineOf, typesOf } from "../../engines/index.ts"
 import { namedParameters } from "../../sql/parameters.ts"
 import type { Statement } from "../../sql/statements.ts"
 import {
@@ -34,8 +34,11 @@ export async function askParameters(
   statements: readonly Statement[],
   from: number,
 ): Promise<FormValues | null> {
-  const concerned = statements.filter((statement) => namedParameters(statement.text).length > 0)
-  const names = new Set(concerned.flatMap((statement) => namedParameters(statement.text)))
+  const { dialect } = engineOf(connection.target)
+  const concerned = statements.filter(
+    (statement) => namedParameters(statement.text, dialect).length > 0,
+  )
+  const names = new Set(concerned.flatMap((statement) => namedParameters(statement.text, dialect)))
   if (names.size === 0) {
     return {}
   }

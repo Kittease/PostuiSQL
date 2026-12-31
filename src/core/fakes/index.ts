@@ -12,6 +12,7 @@ export {
   FakeDatabase,
   type FakeTable,
 } from "./database.ts"
+export { inventedDialect } from "./dialect.ts"
 export { createFakeServices, type FakeServices } from "./services.ts"
 export {
   createShopDatabase,

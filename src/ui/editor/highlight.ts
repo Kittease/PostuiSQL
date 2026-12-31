@@ -1,5 +1,6 @@
 // Which part of each line has which colour. The tokenizer needs the whole text, because a string
 // or a comment can start many lines above: the tokens are kept until the text changes.
+import type { Engine } from "../../core/index.ts"
 import { EditedTokens } from "../../sql/edited-tokens.ts"
 import { type Token, tokenAfter } from "../../sql/tokenizer.ts"
 import type { SyntaxColors } from "../theme.ts"
@@ -44,11 +45,31 @@ export interface SyntaxHighlighter {
 
 /** The colours of the lines of one SQL text at a time. */
 export class Highlighter implements SyntaxHighlighter {
-  readonly #text = new EditedTokens()
+  readonly #currentEngine: () => Engine
+  #text: EditedTokens
+  /** The id of the engine whose dialect `#text` follows. */
+  #engineId: string
+
+  /** @param currentEngine gives the engine of the text, which changes with the connection. */
+  constructor(currentEngine: () => Engine) {
+    const { id, dialect } = currentEngine()
+    this.#currentEngine = currentEngine
+    this.#text = new EditedTokens(dialect)
+    this.#engineId = id
+  }
+
+  #read(lines: readonly string[]): readonly Token[] {
+    const { id, dialect } = this.#currentEngine()
+    if (id !== this.#engineId) {
+      this.#text = new EditedTokens(dialect)
+      this.#engineId = id
+    }
+    return this.#text.read(lines)
+  }
 
   /** The tokens of the text, valid until it changes: see `EditedTokens`. */
   tokens(lines: readonly string[]): readonly Token[] {
-    return this.#text.read(lines)
+    return this.#read(lines)
   }
 
   /**
@@ -56,7 +77,7 @@ export class Highlighter implements SyntaxHighlighter {
    * `lines` is another array, as it is after each edit of a `TextBuffer`.
    */
   spans(lines: readonly string[], line: number): SyntaxSpan[] {
-    const tokens = this.#text.read(lines)
+    const tokens = this.#read(lines)
     const from = this.#text.startOf(line)
     const length = lines[line]?.length ?? 0
     if (length === 0) {

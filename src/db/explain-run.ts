@@ -1,5 +1,5 @@
 // Asks the server for the plan of a statement, and undoes what measuring it changed.
-import type { Connection, ResultSet, Value } from "../core/index.ts"
+import type { Connection, Dialect, ResultSet, Value } from "../core/index.ts"
 import { explainCommands, PlanFormatError, parseExplain, type QueryPlan } from "./explain.ts"
 
 /** How to read a plan. */
@@ -46,9 +46,10 @@ export async function readPlan(
   connection: Connection,
   sql: string,
   { analyze, params = [], signal }: ReadPlanOptions,
+  dialect: Dialect,
 ): Promise<ReadPlan> {
   const { transactionState } = connection
-  const { before, explain, after } = explainCommands(sql, { analyze, transactionState })
+  const { before, explain, after } = explainCommands(sql, { analyze, transactionState }, dialect)
   if (before === null || after === null) {
     return planIn(await connection.execute(explain, params, { signal }))
   }
@@ -106,8 +107,9 @@ export function positionInStatement(
   sql: string,
   position: number,
   analyze: boolean,
+  dialect: Dialect,
 ): number | null {
-  const { explain } = explainCommands(sql, { analyze, transactionState: "idle" })
+  const { explain } = explainCommands(sql, { analyze, transactionState: "idle" }, dialect)
   const before = [...explain].length - [...sql].length
   return position > before ? position - before : null
 }

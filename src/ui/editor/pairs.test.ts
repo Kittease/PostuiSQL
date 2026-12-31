@@ -1,8 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { plainHighlighter } from "../value-editor/highlight.ts"
-import { createEditor } from "./editor.ts"
-import { at, esc, press } from "./testing.ts"
+import { at, createEditor, esc, press } from "./testing.ts"
 import type { Vim } from "./vim.ts"
 
 const backspace = "\x7f"

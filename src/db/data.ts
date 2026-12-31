@@ -2,6 +2,7 @@
 import type { ApplyOptions, ApplyResult, Change } from "../core/change.ts"
 import type { Connection } from "../core/connection.ts"
 import type { DataSource, OpenOptions } from "../core/datasource.ts"
+import type { Dialect } from "../core/dialect.ts"
 import { RefusedError } from "../core/errors.ts"
 import type { ImportOptions, ImportResult, RowImport } from "../core/import.ts"
 import type { Value } from "../core/result.ts"
@@ -14,16 +15,19 @@ import { importRows } from "./import.ts"
  * Creates the service that reads and writes rows.
  *
  * @param catalog tells the columns and foreign keys of the tables that change.
+ * @param dialect that of the server.
  */
-export function createDataService(catalog: CatalogService): DataService {
-  return new ServerData(catalog)
+export function createDataService(catalog: CatalogService, dialect: Dialect): DataService {
+  return new ServerData(catalog, dialect)
 }
 
 class ServerData implements DataService {
   readonly #catalog: CatalogService
+  readonly #dialect: Dialect
 
-  constructor(catalog: CatalogService) {
+  constructor(catalog: CatalogService, dialect: Dialect) {
     this.#catalog = catalog
+    this.#dialect = dialect
   }
 
   async open(
@@ -32,7 +36,7 @@ class ServerData implements DataService {
     params: readonly Value[] = [],
     options: OpenOptions = {},
   ): Promise<DataSource> {
-    return openDataSource(connection, sql, params, options)
+    return openDataSource(connection, sql, this.#dialect, params, options)
   }
 
   async apply(

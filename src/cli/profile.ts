@@ -3,6 +3,7 @@ import {
   type ConfigService,
   type Connection,
   ConnectionError,
+  type Dialect,
   type FoundPassword,
   findByName,
   isCancelled,
@@ -10,6 +11,7 @@ import {
   ServerError,
   targetOf,
 } from "../core/index.ts"
+import { engineOf } from "../engines/index.ts"
 import type { CommandContext } from "./context.ts"
 import { CliError, exitCodes, usageError } from "./errors.ts"
 import { closest } from "./suggest.ts"
@@ -81,6 +83,11 @@ export async function withConnection(
   } finally {
     await connection.close()
   }
+}
+
+/** The dialect of the server of a profile. */
+export function dialectOf(profile: Profile): Dialect {
+  return engineOf(targetOf(profile)).dialect
 }
 
 async function connect({ services }: CommandContext, profile: Profile): Promise<Connection> {

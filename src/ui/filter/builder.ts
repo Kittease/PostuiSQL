@@ -1,6 +1,12 @@
 // The filter builder: the conditions of the statement of the rows, in a list over the panels. They
 // are added, changed and removed there without writing SQL, then applied together.
-import { type Engine, RefusedError, type TypeRegistry, visible } from "../../core/index.ts"
+import {
+  type Dialect,
+  type Engine,
+  RefusedError,
+  type TypeRegistry,
+  visible,
+} from "../../core/index.ts"
 import { engineOf, typesOf } from "../../engines/index.ts"
 import {
   type ColumnCondition,
@@ -97,7 +103,8 @@ export function openBuilder(app: App): void {
   if (statement === null) {
     return
   }
-  const filters = readFilters(statement.text)
+  const engine = engineOf(connection.target)
+  const filters = readFilters(statement.text, engine.dialect)
   if (filters === null) {
     notify(state, notFilterable, "warning")
     return
@@ -105,7 +112,7 @@ export function openBuilder(app: App): void {
   const { conditions } = filters
   const types = typesOf(connection)
   const builder: FilterBuilder = {
-    engine: engineOf(connection.target),
+    engine,
     types,
     columns: filterColumns(state.grid.fields, types),
     count: conditions.length,
@@ -114,14 +121,14 @@ export function openBuilder(app: App): void {
     made: conditions.length,
     asking: false,
   }
-  const texts = conditionTexts(statement.text)
+  const texts = conditionTexts(statement.text, engine.dialect)
   const entries = conditions.map(
     (condition, index): Entry => ({
       condition,
       origin: index,
       edited: false,
       id: String(index),
-      text: texts[index] ?? conditionText(condition),
+      text: texts[index] ?? conditionText(condition, engine.dialect),
     }),
   )
   show(builder, entries, null)
@@ -257,13 +264,13 @@ export async function addToBuilder(app: App, builder: FilterBuilder): Promise<vo
   }
   const id = String(builder.made)
   builder.made++
-  const text = conditionText(condition)
+  const text = conditionText(condition, builder.engine.dialect)
   show(builder, [...builder.entries, { condition, origin: null, edited: true, id, text }], id)
 }
 
 /** Puts another condition in place of one of the list. */
 function change(builder: FilterBuilder, { origin, id }: Entry, condition: Condition): void {
-  const text = conditionText(condition)
+  const text = conditionText(condition, builder.engine.dialect)
   const entries = builder.entries.map(
     (entry): Entry => (entry.id === id ? { condition, origin, edited: true, id, text } : entry),
   )
@@ -280,9 +287,9 @@ function columnOf({ columns, types }: FilterBuilder, condition: Condition): Filt
   return column.operators.includes(condition.operator) ? column : null
 }
 
-function sqlProblem(sql: string): string | null {
+function sqlProblem(sql: string, dialect: Dialect): string | null {
   try {
-    conditionText({ kind: "raw", sql })
+    conditionText({ kind: "raw", sql }, dialect)
     return null
   } catch (error) {
     if (error instanceof RefusedError) {
@@ -313,7 +320,7 @@ export async function editInBuilder(app: App, builder: FilterBuilder): Promise<v
   const sql = await prompt(app, {
     title: "Condition in SQL",
     value: entry.text,
-    validate: sqlProblem,
+    validate: (text) => sqlProblem(text, builder.engine.dialect),
   })
   if (sql !== null && sql !== entry.text) {
     change(builder, entry, { kind: "raw", sql })
@@ -357,8 +364,8 @@ export function applyBuilder(app: App, builder: FilterBuilder): void {
     return
   }
   state.filterBuilder = null
-  const { count, entries } = builder
-  rewrite(app, statement, (sql) => withConditions(sql, count, entries), {
+  const { count, entries, engine } = builder
+  rewrite(app, statement, (sql) => withConditions(sql, count, entries, engine.dialect), {
     ofRows: true,
     unchanged: "The conditions did not change.",
   })

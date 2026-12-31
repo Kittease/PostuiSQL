@@ -1,4 +1,5 @@
 import type { ServerInfo } from "./connection.ts"
+import type { Dialect } from "./dialect.ts"
 import { RefusedError } from "./errors.ts"
 import type { TypeDefinition } from "./type-definition.ts"
 import type { TypeRegistry } from "./type-registry.ts"
@@ -33,6 +34,8 @@ export interface Engine {
   readonly capabilities: Capabilities
   /** The types of a database: the built-in ones, and those of `Connection.types`. */
   readonly types: (definitions: readonly TypeDefinition[]) => TypeRegistry
+  /** How its SQL is written. */
+  readonly dialect: Dialect
   /** The name and the version of a server, such as `PostgreSQL 18.1`, as the server wrote it. */
   readonly describeServer: (server: ServerInfo) => string
 }

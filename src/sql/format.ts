@@ -2,6 +2,7 @@
 // every token stays, in the same order. The layout depends on the tokens and not on the spaces
 // between them, apart from the line breaks around comments, those between statements, and those of
 // statements that are not queries. This is what makes formatting twice the same as formatting once.
+import type { Dialect } from "../core/dialect.ts"
 import {
   type Clause,
   countBreaks,
@@ -148,7 +149,7 @@ function isSmall({ open, children }: Group): boolean {
 }
 
 /** Decides what goes before every token that is not whitespace, and its case. */
-function layOut(tokens: Token[]): Gap[] {
+function layOut(tokens: Token[], dialect: Dialect): Gap[] {
   const gaps: Gap[] = []
   /** The indentation of the current line, and where it ends so far. */
   let indent = 0
@@ -373,7 +374,7 @@ function layOut(tokens: Token[]): Gap[] {
     if (semicolon !== undefined) place(semicolon, undefined, 0)
   }
 
-  const { statements, end } = readScript(tokens)
+  const { statements, end } = readScript(tokens, dialect)
   for (const statement of statements) placeStatement(statement)
   place(end, undefined, 0)
   return gaps
@@ -396,9 +397,9 @@ function haveSameTokens(before: Token[], after: Token[]): boolean {
 }
 
 /** Formats what is between two offsets, each at the start or the end of a line. */
-function formatBetween(sql: string, from: number, to: number): string {
-  const tokens = tokenize(sql)
-  const gaps = layOut(tokens)
+function formatBetween(sql: string, from: number, to: number, dialect: Dialect): string {
+  const tokens = tokenize(sql, dialect)
+  const gaps = layOut(tokens, dialect)
   const newline = sql.includes("\r\n") ? "\r\n" : "\n"
   let text = ""
   /** The end of the last token written; before `from` as long as there is none. */
@@ -438,15 +439,15 @@ function formatBetween(sql: string, from: number, to: number): string {
 
   // A last guard: SQL that says something else is worse than SQL that is not formatted.
   const result = sql.slice(0, from) + text + sql.slice(to)
-  return haveSameTokens(tokens, tokenize(result)) ? text : sql.slice(from, to)
+  return haveSameTokens(tokens, tokenize(result, dialect)) ? text : sql.slice(from, to)
 }
 
 /**
  * Formats a whole text: keywords in upper case, a line per clause, long lists and sub-selects
  * indented. Comments stay where they are. It accepts any text, unfinished SQL included.
  */
-export function formatSql(sql: string): string {
-  return formatBetween(sql, 0, sql.length)
+export function formatSql(sql: string, dialect: Dialect): string {
+  return formatBetween(sql, 0, sql.length, dialect)
 }
 
 /**
@@ -457,7 +458,7 @@ export function formatSql(sql: string): string {
  * @param first The first line, counting from 0.
  * @param last The last line, included.
  */
-export function formatLines(sql: string, first: number, last: number): string {
+export function formatLines(sql: string, first: number, last: number, dialect: Dialect): string {
   const starts = [0]
   for (const { index, 0: text } of sql.matchAll(/\r\n|\r|\n/g)) starts.push(index + text.length)
   const from = starts[Math.max(first, 0)]
@@ -465,5 +466,5 @@ export function formatLines(sql: string, first: number, last: number): string {
   const next = starts[last + 1]
   let to = next ?? sql.length
   if (next !== undefined) to -= sql.slice(from, next).endsWith("\r\n") ? 2 : 1
-  return formatBetween(sql, from, to)
+  return formatBetween(sql, from, to, dialect)
 }

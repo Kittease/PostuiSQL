@@ -3,7 +3,8 @@ import { describe, test } from "node:test"
 import { timeLimit } from "../../test/helpers/speed.ts"
 import { createShopDatabase, fakeColumn, fakeTable } from "../core/fakes/index.ts"
 import type { CatalogSnapshot } from "../core/index.ts"
-import { type Completion, complete, type SuggestionKind } from "./complete.ts"
+import { complete } from "../engines/postgresql/sql.ts"
+import type { Completion, SuggestionKind } from "./complete.ts"
 
 const shop = createShopDatabase().snapshot()
 

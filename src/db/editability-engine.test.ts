@@ -1,7 +1,13 @@
 // What `editability.ts` takes from the engine. The rest is in `editability.test.ts`.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { columnField, createShopDatabase, fakeColumn, fakeTable } from "../core/fakes/index.ts"
+import {
+  columnField,
+  createShopDatabase,
+  fakeColumn,
+  fakeTable,
+  inventedDialect,
+} from "../core/fakes/index.ts"
 import type { Engine } from "../core/index.ts"
 import { analyzeEditability } from "./editability.ts"
 
@@ -10,6 +16,7 @@ const invented: Engine = {
   name: "InventedDB",
   capabilities: { schemas: true, databases: false, readOnly: true, explain: "plan" },
   types: () => assert.fail("The types are not asked for."),
+  dialect: inventedDialect,
   describeServer: ({ version }) => `InventedDB ${version}`,
 }
 

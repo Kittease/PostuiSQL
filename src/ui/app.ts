@@ -19,6 +19,7 @@ import { commandSets } from "./command-sets.ts"
 import { drawDialog } from "./components/dialog-view.ts"
 import type { Area } from "./draw.ts"
 import { editorOptions } from "./editor/editor.actions.ts"
+import { dialectOf } from "./engine.ts"
 import { featureInFront, focusOf, isTypingCommand, modeOf } from "./focus.ts"
 import { answerInHelp } from "./help.ts"
 import { hintLine } from "./hints.ts"
@@ -258,6 +259,7 @@ export function createApp(
         host?.redraw()
       },
       () => state.settings.editor.autoPairs,
+      () => dialectOf(state),
     ),
   )
   const guards: (() => boolean)[] = []

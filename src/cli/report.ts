@@ -12,7 +12,7 @@ import { ownColumn, type Row } from "../io/rows.ts"
 import type { CommandContext } from "./context.ts"
 import { CliError, exitCodes, usageError } from "./errors.ts"
 import { type ParameterDefault, withDefaults } from "./parameters.ts"
-import { withConnection } from "./profile.ts"
+import { dialectOf, withConnection } from "./profile.ts"
 import { type QueryOutput, type QueryWording, runStatement } from "./query.ts"
 import { type RowPrinter, textColumns } from "./rows.ts"
 
@@ -87,7 +87,13 @@ async function runBlock(
     await runStatement(
       connection,
       profile,
-      { sql, params: withDefaults(sql, [], defaults), limit: undefined, write: false, wording },
+      {
+        sql,
+        params: withDefaults(sql, [], defaults, dialectOf(profile)),
+        limit: undefined,
+        write: false,
+        wording,
+      },
       {
         format: context.format,
         rows: printer.rows,

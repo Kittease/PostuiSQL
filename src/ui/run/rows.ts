@@ -57,10 +57,10 @@ export function showRows(
   const { fields, sql } = source
   const types = typesOf(connection)
   const engine = engineOf(connection.target)
-  const filters: Filters = readFilters(statement) ?? { conditions: [], sorts: [] }
+  const filters: Filters = readFilters(statement, engine.dialect) ?? { conditions: [], sorts: [] }
   const { sorts } = filters
   const filter = parkedContent(state, buffer)?.filter ?? state.filter
-  filter.chips = chipsOf(statement, sorts)
+  filter.chips = chipsOf(statement, sorts, engine.dialect)
   // Set once the catalog tells that rows can be added to the table they come from.
   let insertable: RowSource | null = null
   const grid = new Grid({

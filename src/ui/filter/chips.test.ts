@@ -1,10 +1,12 @@
 // The line that tells the filters and the sort of the rows.
+
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { createTestApp } from "tui"
-import { readFilters } from "../../sql/rewrite.ts"
+import { readFilters } from "../../engines/postgresql/sql.ts"
 import { darkTheme } from "../theme.ts"
-import { chipsOf, drawChips } from "./chips.ts"
+import { drawChips } from "./chips.ts"
+import { chipsOf } from "./testing.ts"
 
 const chips = (sql: string) => chipsOf(sql, readFilters(sql)?.sorts ?? [])
 

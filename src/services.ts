@@ -8,7 +8,7 @@ import { createSecretStore } from "./config/secrets.ts"
 import { createConfigService } from "./config/service.ts"
 import { type Clipboard, type ConnectionTarget, type Services, systemClock } from "./core/index.ts"
 import { createCatalogService } from "./db/catalog.ts"
-import { createDataService } from "./db/data.ts"
+import { createDataService } from "./engines/postgresql/data.ts"
 import { readPgpass } from "./pg/pgpass.ts"
 import { createConnectionService } from "./pg/service.ts"
 

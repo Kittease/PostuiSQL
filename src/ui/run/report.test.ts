@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import type { Notice } from "../../core/index.ts"
-import { splitStatements } from "../../sql/statements.ts"
+import { splitStatements } from "../../engines/postgresql/sql.ts"
 import { writeDuration } from "../duration.ts"
 import { describeRisks, reportOf, summaryOf } from "./report.ts"
 import type { RunFailure, StatementResult } from "./run.state.ts"

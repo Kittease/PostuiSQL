@@ -2,7 +2,9 @@
 // nothing else has to know that there are others: showing another one swaps those fields.
 import { type Scope, visible } from "../../core/index.ts"
 import { dropCellEditor } from "../cell-editor/cell-editor.ts"
-import { createEditor, isModified } from "../editor/editor.ts"
+import { createEditor, type EditorState, isModified } from "../editor/editor.ts"
+import { Highlighter } from "../editor/highlight.ts"
+import { dialectOf, engineOfSession } from "../engine.ts"
 import { createExplainState } from "../explain/explain.state.ts"
 import { createFilterState } from "../filter/filter.state.ts"
 import { wasTyped } from "../filter/typed.ts"
@@ -178,7 +180,7 @@ export function openBuffer(state: AppState, open: OpenObject, sql: string): bool
     addBuffer(state)
   }
   state.open = titled
-  state.editor = createEditor(sql, state.editor.options)
+  state.editor = createSqlEditor(state, sql)
   state.tab = "results"
   return true
 }
@@ -195,9 +197,15 @@ function addBuffer(state: AppState): void {
   showEmpty(state)
 }
 
+/** An editor of SQL, with the keys and the register of the others. */
+function createSqlEditor(state: AppState, sql: string): EditorState {
+  const { session, editor } = state
+  return createEditor(sql, editor.options, new Highlighter(() => engineOfSession(session)))
+}
+
 function showEmpty(state: AppState): void {
   state.open = null
-  state.editor = createEditor("", state.editor.options)
+  state.editor = createSqlEditor(state, "")
   state.tab = "results"
   state.grid = null
   state.sources = []
@@ -407,7 +415,7 @@ export function leaveTables(state: AppState): void {
   for (const buffer of state.buffers.list) {
     const { content } = buffer
     if (content?.open?.kind === "table") {
-      if (wasTyped(content.editor, content.filter)) {
+      if (wasTyped(content.editor, content.filter, dialectOf(state))) {
         content.open = null
       } else {
         removeBuffer(state, buffer.id)

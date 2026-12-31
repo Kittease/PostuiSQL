@@ -2,6 +2,7 @@
 import { notify } from "../actions.ts"
 import { confirm, select } from "../components/dialog.ts"
 import { isModified } from "../editor/editor.ts"
+import { dialectOf } from "../engine.ts"
 import { wasTyped } from "../filter/typed.ts"
 import type { App } from "../panel.ts"
 import { saveSnippet } from "../queries/save.ts"
@@ -31,7 +32,7 @@ async function mayClose(app: App, content: BufferContent): Promise<boolean> {
     }
     return answer === "discard"
   }
-  if (!wasTyped(editor, filter) || editor.vim.buffer.text.trim() === "") {
+  if (!wasTyped(editor, filter, dialectOf(app.state)) || editor.vim.buffer.text.trim() === "") {
     return true
   }
   return confirm(app, {

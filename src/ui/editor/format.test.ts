@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
-import { formatSql } from "../../sql/format.ts"
+import { formatSql } from "../../engines/postgresql/sql.ts"
 import { focusPanel, openObject } from "../actions.ts"
 import type { Position } from "./buffer.ts"
 import { at } from "./testing.ts"

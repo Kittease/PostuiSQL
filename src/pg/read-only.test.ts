@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { RefusedError } from "../core/errors.ts"
-import { splitStatements } from "../sql/statements.ts"
+import { splitStatements } from "../engines/postgresql/sql.ts"
 import { beginReadOnly, checkReadOnly } from "./read-only.ts"
 
 function check(sql: string): void {

@@ -2,12 +2,12 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import {
   type HistoryEntry,
-  hasPassword,
   historyFileName,
   newestEntries,
   readEntries,
   writeEntry,
 } from "./entries.ts"
+import { hasPassword } from "./testing.ts"
 
 function entry(sql: string): HistoryEntry {
   return { at: 1, durationMs: 2, outcome: "done", detail: "SELECT 1", sql }

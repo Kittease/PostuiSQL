@@ -1,12 +1,14 @@
 // Counts linked rows on a real server. `test/connection-native.int.test.ts` compiles this file and
 // runs it again as a native executable.
+
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { connectionsTo, errorOf } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
 import { isCancelled } from "../core/errors.ts"
+import { linkedRowsSql, linksTo } from "../engines/postgresql/linked-rows.ts"
 import { createCatalogService } from "./catalog.ts"
-import { countRowsOf, linkedRowsSql, linksTo } from "./linked-rows.ts"
+import { countRowsOf } from "./linked-rows.ts"
 
 const db = createTestDatabase()
 const { targetWith, withConnection } = connectionsTo(db)

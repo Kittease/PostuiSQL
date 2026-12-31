@@ -1,6 +1,9 @@
 // Drives an editor in tests with the bytes a terminal sends.
 import { createKeyReader } from "tui"
+import { postgresqlEngine } from "../../engines/postgresql/postgresql.engine.ts"
 import { type Position, TextBuffer } from "./buffer.ts"
+import * as editors from "./editor.ts"
+import * as highlight from "./highlight.ts"
 import { Vim, type VimOptions, type VimResult } from "./vim.ts"
 
 /** The byte of the Escape key. */
@@ -34,4 +37,20 @@ export function unhandledText(results: readonly VimResult[]): string[] {
   return results.flatMap((result) =>
     result.type === "unhandled" ? [result.keys.map((key) => key.text || key.name).join("")] : [],
   )
+}
+
+/** The colours of a text in the SQL of PostgreSQL. */
+export class Highlighter extends highlight.Highlighter {
+  constructor() {
+    super(() => postgresqlEngine)
+  }
+}
+
+/** An editor of the SQL of PostgreSQL, unless it is given the colours of another language. */
+export function createEditor(
+  text: string,
+  options: VimOptions,
+  highlighter: highlight.SyntaxHighlighter = new Highlighter(),
+): editors.EditorState {
+  return editors.createEditor(text, options, highlighter)
 }

@@ -1,6 +1,7 @@
 // Goes from a row to those that a foreign key links to it, in the buffer of their table.
 import {
   type Connection,
+  type Dialect,
   type NewValue,
   type RelationRef,
   type Value,
@@ -20,6 +21,7 @@ import { contentOf, rememberActive } from "../buffers/buffers.ts"
 import { replaceRows } from "../buffers/jumps.ts"
 import { busy } from "../busy.ts"
 import { select } from "../components/dialog.ts"
+import { dialectOf } from "../engine.ts"
 import { wasTyped } from "../filter/typed.ts"
 import type { Grid } from "../grid/grid.ts"
 import type { App } from "../panel.ts"
@@ -80,7 +82,12 @@ interface Lead {
 }
 
 /** Reads the values of a link in the row under the cursor. */
-function leadOf(link: Link, valueAt: (index: number) => NewValue, whenNull: string): Lead {
+function leadOf(
+  link: Link,
+  valueAt: (index: number) => NewValue,
+  whenNull: string,
+  dialect: Dialect,
+): Lead {
   if (link.problem !== null) {
     return { link, sql: "", problem: link.problem }
   }
@@ -96,7 +103,7 @@ function leadOf(link: Link, valueAt: (index: number) => NewValue, whenNull: stri
     }
     values.push(found.value)
   }
-  return { link, sql: linkedRowsSql(link, values), problem: null }
+  return { link, sql: linkedRowsSql(link, values, dialect), problem: null }
 }
 
 /**
@@ -121,7 +128,7 @@ function openRows(app: App, relation: RelationRef, sql: string): void {
       other.relation.schema === relation.schema &&
       other.relation.name === relation.name,
   )
-  if (own !== undefined && wasTyped(own.editor, own.filter)) {
+  if (own !== undefined && wasTyped(own.editor, own.filter, dialectOf(state))) {
     openObject(state, { kind: "query", title: relation.name }, text)
     focusPanel(state, "results")
     runOpened(app)
@@ -163,9 +170,10 @@ export function followForeignKey(app: App): void {
     return
   }
   const name = grid.fields[grid.column]?.name ?? ""
-  const links = linksFrom(shape, grid.column)
+  const dialect = dialectOf(state)
+  const links = linksFrom(shape, grid.column, dialect)
   const leads = links.map((link) =>
-    leadOf(link, (index) => shownValue(state, grid, index), "there is nothing to follow"),
+    leadOf(link, (index) => shownValue(state, grid, index), "there is nothing to follow", dialect),
   )
   const open = leads.filter(({ problem }) => problem === null)
   const [first] = open
@@ -231,7 +239,8 @@ export function listReferencing(app: App): void {
     notify(state, "The table does not have this new row yet, so nothing references it.")
     return
   }
-  const table = linksTo(shape, grid.column)
+  const dialect = dialectOf(state)
+  const table = linksTo(shape, grid.column, dialect)
   if (table === null) {
     notify(state, "This column is not from a table. Go to a column of one, then try again.")
     return
@@ -248,6 +257,7 @@ export function listReferencing(app: App): void {
       link,
       (index) => ({ kind: "value", value: row[index] ?? null }),
       "nothing references this row",
+      dialect,
     ),
   )
   const open = leads.filter(({ problem }) => problem === null)
