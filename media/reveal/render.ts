@@ -18,7 +18,7 @@ const fps = 60
 /** How many pages draw at the same time. Each one takes about 500 MB. */
 const pages = Number(process.env.REVEAL_PAGES ?? 3)
 /** The picture that is shown before the video plays: the logo. */
-const posterTime = 29.5
+const posterTime = 29.8
 
 const types: Record<string, string> = {
   ".html": "text/html",

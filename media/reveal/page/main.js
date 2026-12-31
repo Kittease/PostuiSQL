@@ -12,11 +12,10 @@ const picture = canvas.getContext("2d")
 let ctx = picture
 const layer = new OffscreenCanvas(width, height).getContext("2d")
 
-/** The sheets are on the paper of One Light. */
+/** The sheets are on the paper of One Light, which is the background of the program too. */
 const oneLight = { paper: "#fafafa", ink: "#383a42" }
-/** The colours of the built-in themes of the program, for what is around it. */
-const light = { paper: "#fbfcfe", ink: "#2a2f3f", accent: "#1f63c4", onAccent: "#ffffff" }
-const dark = { paper: "#10121a", ink: "#c5c9d6", accent: "#5b9cf5", onAccent: "#10121a" }
+/** The colours of the social preview. */
+const card = { paper: "#10121a", ink: "#c5c9d6" }
 
 const clamp = (value) => Math.max(0, Math.min(1, value))
 const mix = (from, to, share) => from + (to - from) * share
@@ -84,7 +83,7 @@ const stops = [
     distance: distance(0.74),
   },
   {
-    ...{ from: assembly.landed - 0.45, to: Number.POSITIVE_INFINITY, x: 0, y: 0, z: 0 },
+    ...{ from: assembly.landed - 0.35, to: Number.POSITIVE_INFINITY, x: 0, y: 0, z: 0 },
     ...{ across: 0, along: 0, distance: distance(1) },
   },
 ]
@@ -110,7 +109,7 @@ function cameraAt(time) {
   for (let index = 0; index < count; index += 1) {
     const share = (index + 0.5) / count
     const weight = (1 - Math.cos(2 * Math.PI * share)) / count
-    const stop = stopAt(time + mix(-0.45, 0.45, share))
+    const stop = stopAt(time + mix(-0.35, 0.35, share))
     for (const key of Object.keys(view)) {
       view[key] += stop[key] * weight
     }
@@ -170,8 +169,8 @@ function drawPen([x, y], alpha) {
 
 /** Each piece slides straight to its place, one just after the other. */
 function spreadOf(index, time) {
-  const from = assembly.together + index * 0.07
-  return 1 - smooth(between(time, from, assembly.landed - 0.8 + index * 0.07))
+  const from = assembly.together + index * 0.05
+  return 1 - smooth(between(time, from, assembly.landed - 0.5 + index * 0.05))
 }
 
 function drawSheets(time, framesOnly = false) {
@@ -241,19 +240,41 @@ function drawSheets(time, framesOnly = false) {
 const clipAt = (time) => app.findLast((clip) => clip.from <= time) ?? app[0]
 const recordedAt = (clip, time) => recording.marks[clip.mark] + clip.in + (time - clip.from)
 
-/** The first moment, in the video, when the program is dark: every cell has its background. */
-const darkFrom = (() => {
+const screenOf = (time) => screenAt(recording, recordedAt(clipAt(time), time))
+
+/** The background of the program on a screen: that of its first cell. */
+const backgroundOf = ({ rows }) => recording.styles[recording.rows[rows[0]][0][3]][1]
+
+/** The colours of what is around the program: its background, and an ink that is read on it. */
+function themeOf(screen) {
+  const paper = backgroundOf(screen)
+  const isLight = Number.parseInt(paper.slice(3, 5), 16) > 128
+  return { paper, ink: isLight ? "#383a42" : "#eef1f8" }
+}
+
+/** Each moment, in the video, when the program takes other colours, and how long they spread. */
+const changes = (() => {
   const clip = app.at(-1)
-  const isDark = ({ rows }) => recording.styles[recording.rows[rows[0]][0][3]][1] === dark.paper
-  const screen = recording.screens.find(isDark)
-  return clip.from + screen.at - recordedAt(clip, clip.from)
+  const begins = recordedAt(clip, clip.from)
+  const found = []
+  let paper = backgroundOf(screenOf(clip.from))
+  for (const screen of recording.screens) {
+    const at = clip.from + screen.at - begins
+    if (at > clip.from && at < clip.to && backgroundOf(screen) !== paper) {
+      paper = backgroundOf(screen)
+      found.push(at)
+    }
+  }
+  return found.map((at, index) => {
+    return { at, length: Math.min(0.6, (found[index + 1] ?? clip.to) - at) }
+  })
 })()
 
 /** The place of the first cell, and the zoom, when the camera looks at a cell or at the whole. */
 function placeOf({ column, row, zoom }) {
   if (column !== undefined) {
     // The cell is in the middle of what the caption leaves free.
-    return { x: width / 2 - column * cell.width * zoom, y: 625 - row * cell.height * zoom, zoom }
+    return { x: width / 2 - column * cell.width * zoom, y: 580 - row * cell.height * zoom, zoom }
   }
   return zoom === 1
     ? { ...origin, zoom }
@@ -278,44 +299,72 @@ function lookAt(time) {
 
 function drawProgram(time, theme) {
   const { x, y, zoom } = lookAt(time)
-  drawScreen(ctx, recording, screenAt(recording, recordedAt(clipAt(time), time)), {
+  drawScreen(ctx, recording, screenOf(time), {
     ...{ x, y, size: zoom, foreground: theme.ink, background: theme.paper },
   })
 }
 
-const captionFont = '78px "Cal Sans"'
-const keyFont = '700 46px "JetBrains Mono"'
+const captionFont = '104px "Cal Sans"'
+const keyFont = '700 50px "JetBrains Mono"'
+/** Where the caption and the keys are: at the two ends of one line, at the bottom. */
+const foot = { left: 100, right: width - 100, middle: 1338, fades: [1130, 1270] }
 
-/** The keys that are pressed in a clip, with the time of each and how wide it is. */
+/** The keys that are pressed in a clip. A key that is pressed again has one place for all. */
 function keysOf(clip) {
   const from = recordedAt(clip, clip.from)
   ctx.font = keyFont
-  return recording.keys
-    .filter(([at]) => at >= from && at < from + clip.length)
-    .map(([at, key]) => {
-      return { key, at: clip.from + at - from, wide: Math.max(84, ctx.measureText(key).width + 48) }
-    })
+  const keys = []
+  for (const [at, key] of recording.keys) {
+    const pressed = clip.from + at - from
+    if (at < from || at >= from + clip.length) {
+      continue
+    }
+    if (keys.at(-1)?.key === key) {
+      keys.at(-1).presses.push(pressed)
+    } else {
+      keys.push({ key, presses: [pressed], wide: Math.max(92, ctx.measureText(key).width + 50) })
+    }
+  }
+  return keys
 }
 
 /** What the caption of each clip says. A clip without one continues the clip before. */
 const captions = []
 for (const clip of app.slice(1)) {
-  const keys = keysOf(clip)
   if (clip.caption === undefined) {
-    captions.at(-1).keys.push(...keys)
+    captions.at(-1).keys.push(...keysOf(clip))
   } else {
-    ctx.font = captionFont
-    const said = ctx.measureText(clip.caption).width
-    captions.push({ text: clip.caption, from: clip.from, said, keys })
+    captions.push({ text: clip.caption, from: clip.from, keys: keysOf(clip) })
   }
 }
-for (const caption of captions) {
-  const keys = caption.keys.reduce((sum, { wide }) => sum + wide + 16, 0)
-  caption.wide = 64 + caption.said + 40 + keys + 24
+
+/** The keys end on the right. Each one is pale until it is pressed. */
+function drawKeys({ keys }, time, theme, alpha) {
+  let left = foot.right - keys.reduce((sum, { wide }) => sum + wide + 18, -18)
+  ctx.font = keyFont
+  ctx.textAlign = "center"
+  ctx.lineWidth = 3
+  for (const { key, presses, wide } of keys) {
+    const pressed = settle(between(time, presses[0], presses[0] + 0.12))
+    const last = presses.findLast((at) => at <= time) ?? Number.POSITIVE_INFINITY
+    const push = 1 - 0.1 * Math.sin(Math.PI * between(time, last, last + 0.2))
+    ctx.save()
+    ctx.translate(left + wide / 2, foot.middle)
+    ctx.scale(push, push)
+    ctx.globalAlpha = alpha * mix(0.3, 1, pressed)
+    ctx.beginPath()
+    ctx.roundRect(-wide / 2, -46, wide, 92, 18)
+    ctx.strokeStyle = theme.ink
+    ctx.stroke()
+    ctx.fillStyle = theme.ink
+    ctx.fillText(key, 0, 18)
+    ctx.restore()
+    left += wide + 18
+  }
 }
 
-/** The caption and the keys, in one place: large, in the middle, and in the colour of the focus. */
-function drawCaption(time, theme) {
+/** The caption on the left and the keys on the right, over a background that fades upwards. */
+function drawFoot(time, theme) {
   const index = captions.findLastIndex(({ from }) => from <= time)
   if (index < 0) {
     return
@@ -323,64 +372,30 @@ function drawCaption(time, theme) {
   const caption = captions[index]
   const before = captions[index - 1]
   const age = time - caption.from
-  const isNew = before?.text !== caption.text
-  const enters = before === undefined ? settle(between(age, 0, 0.45)) : 1
-  const wide = mix(before?.wide ?? caption.wide, caption.wide, smooth(between(age, 0, 0.35)))
-  // It swells a little when it says something else, so that the eye goes to it.
-  const swell = isNew ? 1 + 0.07 * Math.sin(Math.PI * between(age, 0, 0.45)) : 1
-  const tall = 142
-  ctx.save()
-  ctx.globalAlpha *= enters
-  ctx.translate(width / 2, 1322 + 90 * (1 - enters))
-  ctx.scale(swell, swell)
-  ctx.save()
-  ctx.shadowColor = "#0005"
-  ctx.shadowBlur = 40
-  ctx.shadowOffsetY = 12
-  ctx.fillStyle = theme.accent
-  ctx.beginPath()
-  ctx.roundRect(-wide / 2, -tall / 2, wide, tall, 36)
-  ctx.fill()
-  ctx.restore()
-  ctx.beginPath()
-  ctx.roundRect(-wide / 2, -tall / 2, wide, tall, 36)
-  ctx.clip()
-
   const alpha = ctx.globalAlpha
-  const said = isNew && before !== undefined ? settle(between(age, 0.05, 0.35)) : 1
+  const veil = ctx.createLinearGradient(0, foot.fades[0], 0, foot.fades[1])
+  veil.addColorStop(0, `${theme.paper}00`)
+  veil.addColorStop(1, `${theme.paper}f5`)
+  ctx.globalAlpha = alpha * (before === undefined ? between(age, 0, 0.4) : 1)
+  ctx.fillStyle = veil
+  ctx.fillRect(0, foot.fades[0], width, height - foot.fades[0])
+
   ctx.textBaseline = "alphabetic"
-  ctx.textAlign = "left"
-  ctx.fillStyle = theme.onAccent
-  ctx.font = captionFont
-  ctx.globalAlpha = alpha * said
-  ctx.fillText(caption.text, -wide / 2 + 64, 27 + 40 * (1 - said))
-  // The keys wait in outline, and fill up when they are pressed.
-  let left = -wide / 2 + 64 + caption.said + 40
-  ctx.font = keyFont
-  ctx.textAlign = "center"
-  ctx.lineWidth = 3
-  const come = before === undefined ? 1 : between(age, 0.1, 0.35)
-  for (const { key, at, wide: own } of caption.keys) {
-    const pressed = settle(between(time, at, at + 0.12))
-    const push = 1 + 0.12 * Math.sin(Math.PI * between(time, at, at + 0.25))
-    ctx.save()
-    ctx.translate(left + own / 2, 0)
-    ctx.scale(push, push)
-    ctx.beginPath()
-    ctx.roundRect(-own / 2, -42, own, 84, 16)
-    ctx.strokeStyle = theme.onAccent
-    ctx.globalAlpha = alpha * come * 0.5
-    ctx.stroke()
-    ctx.globalAlpha = alpha * come * pressed
-    ctx.fillStyle = theme.onAccent
-    ctx.fill()
-    ctx.globalAlpha = alpha * come * mix(0.65, 1, pressed)
-    ctx.fillStyle = pressed > 0.5 ? theme.accent : theme.onAccent
-    ctx.fillText(key, 0, 16)
-    ctx.restore()
-    left += own + 16
+  const say = (said, shown, rise) => {
+    ctx.globalAlpha = alpha * shown
+    ctx.textAlign = "left"
+    ctx.font = captionFont
+    ctx.fillStyle = theme.ink
+    ctx.fillText(said.text, foot.left, foot.middle + 36 + rise)
+    drawKeys(said, time, theme, alpha * shown)
   }
-  ctx.restore()
+  // The caption before leaves first, so that two are never read together.
+  if (before !== undefined && age < 0.15) {
+    say(before, 1 - age / 0.15, 0)
+  }
+  const shown = settle(between(age, 0.12, 0.5))
+  say(caption, shown, 30 * (1 - shown))
+  ctx.globalAlpha = alpha
 }
 
 function paper(theme) {
@@ -390,25 +405,26 @@ function paper(theme) {
 
 /** The program at a time, in the colours it has then. */
 function drawMoment(time) {
-  const theme = time < darkFrom ? light : dark
+  const theme = themeOf(screenOf(time))
   paper(theme)
   drawProgram(time, theme)
-  drawCaption(time, theme)
+  drawFoot(time, theme)
 }
 
 function drawApp(time) {
-  // The new colours spread from the command that was typed, over the last picture in the old ones.
-  const spread = between(time, darkFrom, darkFrom + 0.7)
-  if (spread <= 0 || spread >= 1) {
+  // New colours spread from the list of themes, over the last picture in the colours before.
+  const change = changes.findLast(({ at }) => at <= time)
+  if (change === undefined || time >= change.at + change.length) {
     drawMoment(time)
     return
   }
-  drawMoment(darkFrom - 0.001)
+  drawMoment(change.at - 0.001)
   const { x, y, zoom } = lookAt(time)
-  const from = { x: x + 6 * cell.width * zoom, y: y + 35.5 * cell.height * zoom }
+  const from = { x: x + 108 * cell.width * zoom, y: y + 24 * cell.height * zoom }
+  const spread = gentle(between(time, change.at, change.at + change.length))
   ctx.save()
   ctx.beginPath()
-  ctx.arc(from.x, from.y, Math.hypot(width, height) * gentle(spread), 0, 7)
+  ctx.arc(from.x, from.y, Math.hypot(width, height) * spread, 0, 7)
   ctx.clip()
   drawMoment(time)
   ctx.restore()
@@ -494,10 +510,19 @@ function drawShape(shape, { alpha = 1, x = 0, y = 0, from = [0, 0], grow = [1, 1
 /** A prompt is left of the program. The elephant grows around it, and makes room for its name. */
 function drawLogo(time) {
   const at = time - endCard
-  paper(dark)
   const leaving = between(at, 0, 1)
+  paper(card)
   if (leaving < 1) {
-    const program = onLayer(() => drawApp(endCard - 0.001))
+    // The two backgrounds are not the same dark: one becomes the other under the program.
+    const before = themeOf(screenOf(endCard - 0.001))
+    ctx.globalAlpha = 1 - gentle(leaving)
+    paper(before)
+    const program = onLayer(() => {
+      ctx.clearRect(0, 0, width, height)
+      drawProgram(endCard - 0.001, before)
+      ctx.globalAlpha = 1 - between(leaving, 0, 0.4)
+      drawFoot(endCard - 0.001, before)
+    })
     const size = mix(1, 0.9, gentle(leaving))
     ctx.globalAlpha = 1 - gentle(leaving)
     ctx.translate(width / 2, height / 2)
@@ -527,8 +552,8 @@ function drawLogo(time) {
   const [start, end] = [500, 2060]
   const edge = mix(start - 160, end, gentle(between(at, 3.2, 4.1)))
   const cover = ctx.createLinearGradient(edge, 0, edge + 160, 0)
-  cover.addColorStop(0, dark.ink)
-  cover.addColorStop(1, `${dark.ink}00`)
+  cover.addColorStop(0, card.ink)
+  cover.addColorStop(1, `${card.ink}00`)
   ctx.fillStyle = cover
   ctx.font = '68px Menlo, "JetBrains Mono"'
   ctx.textAlign = "center"

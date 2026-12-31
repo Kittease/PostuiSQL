@@ -9,16 +9,16 @@ export const duration = 30
  * same way: only their depth is different, in pixels.
  */
 export const sheets = [
-  { file: "1-profiles", from: 0.15, to: 0.95, seen: [0, 0.7], depth: 110 },
-  { file: "2-schema", from: 1.15, to: 2.2, seen: [1.3, 1.95], depth: -70 },
-  { file: "3-changes", from: 2.4, to: 3, seen: [2.45, 2.8], depth: 130 },
-  { file: "4-queries", from: 3.2, to: 3.95, seen: [3.25, 3.65], depth: -40 },
-  { file: "6-results", from: 4.3, to: 5.6, seen: [4.75, 5.3], depth: -140 },
-  { file: "5-sql", from: 5.85, to: 6.6, seen: [6.05, 6.4], depth: 90 },
+  { file: "1-profiles", from: 0.15, to: 0.6, seen: [0, 0.45], depth: 110 },
+  { file: "2-schema", from: 0.78, to: 1.45, seen: [0.95, 1.25], depth: -70 },
+  { file: "3-changes", from: 1.62, to: 2.05, seen: [1.7, 1.9], depth: 130 },
+  { file: "4-queries", from: 2.2, to: 2.65, seen: [2.25, 2.5], depth: -40 },
+  { file: "6-results", from: 2.9, to: 3.75, seen: [3.1, 3.5], depth: -140 },
+  { file: "5-sql", from: 3.95, to: 4.45, seen: [4.05, 4.3], depth: 90 },
 ]
 
 /** The camera sees all the pieces, they slide together, and the program takes their place. */
-export const assembly = { far: [7.15, 7.4], together: 7.4, landed: 9.1, handedOver: 10 }
+export const assembly = { far: [4.85, 5], together: 4.95, landed: 6.4, handedOver: 7.1 }
 
 /** The whole program: where the drawing left it, then a little smaller, above the caption. */
 const whole = { zoom: 1 }
@@ -27,41 +27,43 @@ const framed = { zoom: 0.92 }
 /**
  * The parts of the recording, one after the other, at the speed they were recorded. `in` is counted
  * from the mark, and `length` says how long it lasts. The camera looks at a cell, or at the whole.
+ * A clip without a caption continues the one before, and shows its keys beside the others.
  */
 const clips = [
-  { mark: "start", in: 0, length: 0.9, look: whole },
+  { mark: "start", in: 0, length: 0.85, look: whole },
   {
     mark: "edit",
     in: 0,
-    length: 2.5,
+    length: 2.45,
     caption: "Edit in place",
     look: { column: 72, row: 19, zoom: 1.45 },
   },
   {
-    mark: "date",
+    mark: "json",
     in: 0,
-    length: 2.7,
-    caption: "Edit in place",
-    look: { column: 86, row: 19, zoom: 1.45 },
+    length: 1.15,
+    caption: "Edit JSON too",
+    // The whole program, so that the editor is seen as it opens.
+    look: framed,
   },
+  { mark: "json", in: 1.15, length: 3.2, look: { column: 33, row: 6.5, zoom: 2.1 } },
   {
     mark: "queue",
     in: 0,
-    length: 2.2,
+    length: 2.15,
     caption: "Changes wait in a queue",
     look: { column: 24, row: 21, zoom: 2.1 },
   },
   {
     mark: "review",
     in: 0,
-    length: 2.4,
+    length: 2.6,
     caption: "Review the SQL, then apply it",
     look: { column: 52, row: 17, zoom: 1.25 },
   },
-  // It keeps the caption of the clip before, which shows the keys of both.
-  { mark: "apply", in: 0, length: 1.4, look: framed },
+  { mark: "apply", in: 0, length: 1.35, look: framed },
   { mark: "chart", in: 0, length: 1.5, caption: "See your queries as charts" },
-  { mark: "theme", in: 0.1, length: 2.3, caption: "Customize your experience" },
+  { mark: "theme", in: 0.1, length: 3.35, caption: "Customize your experience" },
 ]
 
 let at = assembly.landed
