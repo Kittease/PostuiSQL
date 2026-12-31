@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { inspect } from "node:util"
 import type { ConnectionTarget, Profile } from "../core/index.ts"
+import { Secret } from "../core/index.ts"
 import {
   type ConnectionOptions,
   ParamsError,
@@ -9,7 +10,6 @@ import {
   resolveParams,
   type System,
 } from "./params.ts"
-import { Secret } from "./secret.ts"
 
 type Plain = Omit<ConnectionOptions, "password"> & { password?: string }
 

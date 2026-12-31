@@ -1,5 +1,4 @@
-import type { Connection, SessionOptions } from "../core/index.ts"
-import type { Secret } from "../pg/secret.ts"
+import type { Connection, Secret, SessionOptions } from "../core/index.ts"
 
 /** The connection of the interface, and what the user answered about passwords. */
 export interface SessionState {

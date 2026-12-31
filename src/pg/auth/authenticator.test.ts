@@ -1,12 +1,12 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { Secret } from "../../core/index.ts"
 import {
   encodePassword,
   encodeSaslInitialResponse,
   encodeSaslResponse,
 } from "../protocol/encode.ts"
 import type { BackendMessage } from "../protocol/messages.ts"
-import { Secret } from "../secret.ts"
 import { Authenticator } from "./authenticator.ts"
 import { AuthenticationError, type AuthenticationProblem } from "./errors.ts"
 import { md5Password } from "./md5.ts"

@@ -1,6 +1,5 @@
 import { homedir, userInfo } from "node:os"
-import { type ConnectionTarget, isSslMode, sslModes } from "../core/index.ts"
-import { Secret } from "./secret.ts"
+import { type ConnectionTarget, isSslMode, Secret, sslModes } from "../core/index.ts"
 
 /** The parts of a `ConnectionTarget` that a source may leave out. */
 type PartialTarget = {

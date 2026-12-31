@@ -1,10 +1,10 @@
+import type { Secret } from "../../core/index.ts"
 import {
   encodePassword,
   encodeSaslInitialResponse,
   encodeSaslResponse,
 } from "../protocol/encode.ts"
 import type { BackendMessage } from "../protocol/messages.ts"
-import type { Secret } from "../secret.ts"
 import { AuthenticationError } from "./errors.ts"
 import { md5Password } from "./md5.ts"
 import {

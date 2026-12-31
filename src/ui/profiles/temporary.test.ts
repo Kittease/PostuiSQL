@@ -3,8 +3,12 @@ import { describe, test } from "node:test"
 import { createAgent } from "tui/agent"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { createFakeServices, type FakeServices } from "../../core/fakes/index.ts"
-import { ConnectionError, type ConnectionTarget, type SessionOptions } from "../../core/index.ts"
-import { Secret } from "../../pg/secret.ts"
+import {
+  ConnectionError,
+  type ConnectionTarget,
+  Secret,
+  type SessionOptions,
+} from "../../core/index.ts"
 import { openedDialog } from "../components/dialog.ts"
 import { currentItem } from "../components/list.ts"
 import { lastSessionPath } from "../last-session.ts"

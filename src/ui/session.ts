@@ -11,13 +11,13 @@ import {
   isCancelled,
   type Profile,
   type ScopedRef,
+  Secret,
   ServerError,
   type SessionOptions,
   targetOf,
   visible,
 } from "../core/index.ts"
 import { engineOf } from "../engines/index.ts"
-import { Secret } from "../pg/secret.ts"
 import { notify } from "./actions.ts"
 import { leaveTables } from "./buffers/buffers.ts"
 import { busy } from "./busy.ts"

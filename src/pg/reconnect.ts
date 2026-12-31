@@ -11,10 +11,10 @@ import type {
   TransactionState,
 } from "../core/connection.ts"
 import { ConnectionError, cancelledError } from "../core/errors.ts"
+import { Secret } from "../core/index.ts"
 import type { ResultSet, Value } from "../core/result.ts"
 import type { TypeDefinition } from "../core/type-definition.ts"
 import { type ConnectOptions, connect, type Session } from "./connection.ts"
-import { Secret } from "./secret.ts"
 
 const reconnected =
   "The connection was lost and opened again. What the last session held is gone: settings changed with SET, temporary tables, prepared statements."

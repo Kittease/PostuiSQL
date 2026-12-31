@@ -1,5 +1,7 @@
 // Computes the answers of each authentication method and prints them. The smoke test runs it with
 // Node and as a native executable, which proves that the cryptography works in both.
+
+import { Secret } from "../../src/core/index.ts"
 import { Authenticator } from "../../src/pg/auth/authenticator.ts"
 import { AuthenticationError } from "../../src/pg/auth/errors.ts"
 import { md5Password } from "../../src/pg/auth/md5.ts"
@@ -11,7 +13,6 @@ import {
   scramProof,
 } from "../../src/pg/auth/scram.ts"
 import { rfcExchange, ScramServer, storedPasswords } from "../../src/pg/auth/testing.ts"
-import { Secret } from "../../src/pg/secret.ts"
 
 const { password, first, challenge, final } = rfcExchange
 const example = scramProof(password, Buffer.from(first), Buffer.from(challenge))

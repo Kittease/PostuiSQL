@@ -3,10 +3,9 @@
 
 import { runTool, type ToolRunner } from "../../src/config/run-tool.ts"
 import { createSecretStore, SecretStoreError } from "../../src/config/secrets.ts"
-import type { ConnectionTarget } from "../../src/core/index.ts"
+import { type ConnectionTarget, Secret } from "../../src/core/index.ts"
 import { resolveParams, type System } from "../../src/pg/params.ts"
 import { readPgpass } from "../../src/pg/pgpass.ts"
-import { Secret } from "../../src/pg/secret.ts"
 import { fakePowerShell, fakeSecretTool, fakeSecurity } from "../helpers/fake-keychains.ts"
 
 const secret = 'p"q\\r é✓'

@@ -1,8 +1,8 @@
 import { readFileSync, statSync } from "node:fs"
 import { posix, win32 } from "node:path"
 import type { ConnectionTarget } from "../core/index.ts"
+import { Secret } from "../core/index.ts"
 import { currentSystem, type System } from "./params.ts"
-import { Secret } from "./secret.ts"
 
 /** The parts of a connection that a pgpass line is compared with. */
 export type PgpassTarget = Pick<ConnectionTarget, "host" | "port" | "database" | "user">

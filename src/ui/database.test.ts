@@ -8,8 +8,7 @@ import {
   fakeColumn,
   fakeTable,
 } from "../core/fakes/index.ts"
-import { ConnectionError, PgError } from "../core/index.ts"
-import { Secret } from "../pg/secret.ts"
+import { ConnectionError, PgError, Secret } from "../core/index.ts"
 import { openObject } from "./actions.ts"
 import { openSample } from "./demo.ts"
 import { shownPopup } from "./editor/completion.ts"
