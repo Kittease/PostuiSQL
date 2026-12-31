@@ -63,12 +63,13 @@ export function startExport(app: App, format: RowFormat, typed: string): void {
     return
   }
   const shown = [...grid.shownColumns]
+  const { connection } = state.session
   const isSelection = grid.selectedCount > 0
   // The user can go to another buffer while this one is prepared.
   const suggested = fileNameOf(state, format)
   app.run(async () => {
     try {
-      const writer = await writerOf(app, format, fieldsAt(grid.fields, shown))
+      const writer = await writerOf(app, format, fieldsAt(grid.fields, shown), connection)
       if (typeof writer === "string") {
         await inform(app, { title: "Not exported", message: writer, danger: true })
         return

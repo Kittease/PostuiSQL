@@ -12,13 +12,13 @@ import { relationRef, visible } from "../../core/index.ts"
 import { foreignKeysOf, type RelationForeignKeys, withoutSystemSchemas } from "../../db/catalog.ts"
 import { hasRowSecurity } from "../../db/policies.ts"
 import { relationKey } from "../../db/relations.ts"
-import type { Column, Row } from "../../io/rows.ts"
+import { type Column, ownColumn, type Row } from "../../io/rows.ts"
 import type { CommandContext } from "../context.ts"
 import type { Command } from "../definition.ts"
 import { usageError } from "../errors.ts"
 import { findProfile, withConnection } from "../profile.ts"
 import { findRelation } from "../relation.ts"
-import { integerOid, jsonOid, textColumns } from "../rows.ts"
+import { textColumns } from "../rows.ts"
 import { printSection } from "../sections.ts"
 import { closest } from "../suggest.ts"
 
@@ -40,7 +40,7 @@ const relationOutput = [
 
 const relationColumns: readonly Column[] = [
   ...textColumns("schema", "name", "kind"),
-  { name: "estimated_rows", typeOid: integerOid },
+  ownColumn("estimated_rows", "whole-number"),
 ]
 
 function relationRow({ schema, name, kind, estimatedRows }: Relation): Row {
@@ -187,10 +187,7 @@ async function printRow(context: CommandContext, description: Description): Prom
     "row_security",
     "policies",
   ]
-  const rows = context.rows([
-    ...relationColumns,
-    ...lists.map((name): Column => ({ name, typeOid: jsonOid })),
-  ])
+  const rows = context.rows([...relationColumns, ...lists.map((name) => ownColumn(name, "json"))])
   await rows.row([
     ...relationRow(relation),
     jsonList(relation.columns.map(columnJson)),

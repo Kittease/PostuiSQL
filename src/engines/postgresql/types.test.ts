@@ -9,6 +9,9 @@ const definitions: readonly TypeDefinition[] = [
   { kind: "domain", oid: 90_003, name: "my_mood", arrayOid: 90_004, baseOid: 90_001 },
   { kind: "other", oid: 90_005, name: "public.citext", arrayOid: 90_006 },
   { kind: "enum", oid: 90_007, name: "nothing", arrayOid: 0, labels: [] },
+  { kind: "domain", oid: 90_008, name: "score", arrayOid: 90_009, baseOid: 90_010 },
+  { kind: "domain", oid: 90_010, name: "whole", arrayOid: 0, baseOid: 23 },
+  { kind: "other", oid: 90_011, name: "area", arrayOid: 90_012, delimiter: ";" },
 ]
 const types = createTypeRegistry(definitions)
 
@@ -68,6 +71,20 @@ test("an array has the type of its elements", () => {
     assert.equal(types.elementOid(numberOf(`${name}[]`)), numberOf(name), name)
     assert.equal(types.elementOid(numberOf(name)), null, name)
   }
+})
+
+test("an array of a type of the database has the type under its elements", () => {
+  for (const [name, element] of [
+    ["mood[]", "mood"],
+    ["my_mood[]", "mood"],
+    ["score[]", "integer"],
+    ["public.citext[]", "public.citext"],
+  ] as const) {
+    assert.equal(types.elementOid(numberOf(name)), numberOf(element), name)
+  }
+  // The writers read the elements between commas only, and 0 is no array type.
+  assert.equal(types.elementOid(numberOf("area[]")), null)
+  assert.equal(types.elementOid(0), null)
 })
 
 test("the name of the type of a field has its size, inside the brackets of an array", () => {

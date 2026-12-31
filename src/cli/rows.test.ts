@@ -1,10 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { csvWriter } from "../io/csv.ts"
-import { jsonWriter } from "../io/json.ts"
-import { type Column, type Row, writeAll } from "../io/rows.ts"
-import { type Format, printRows } from "./rows.ts"
-import { tableWriter } from "./table.ts"
+import { type Column, csvWriter, jsonWriter } from "../engines/postgresql/exports.ts"
+import { type Row, writeAll } from "../io/rows.ts"
+import type { Format } from "./rows.ts"
+import { printRows, tableWriter } from "./testing.ts"
 
 const columns: Column[] = [
   { name: "n", typeOid: 23 },

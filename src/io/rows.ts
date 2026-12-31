@@ -1,10 +1,20 @@
-/** What the serializers need to know about a result column. */
+import type { ValueOutput } from "../core/type-registry.ts"
+
+/**
+ * What the serializers need to know about a column. They never see the number of its type, which
+ * only its engine understands: `resultColumns` asks the engine, once for each column of a result.
+ */
 export type Column = {
   name: string
-  /** OID of the type, as the server reports it (the base type for a domain). */
-  typeOid: number
-  /** OID of the element type, for an array of a catalog type such as an enum. */
-  elementOid?: number
+  /** What its values become. */
+  output: ValueOutput
+  /** What the elements of its values become when they are arrays, or null when they are not. */
+  elements: ValueOutput | null
+}
+
+/** A column that PostuiSQL makes itself, whose values are not arrays. */
+export function ownColumn(name: string, output: ValueOutput): Column {
+  return { name, output, elements: null }
 }
 
 /** One row in PostgreSQL text format, in column order. `null` is SQL NULL. */

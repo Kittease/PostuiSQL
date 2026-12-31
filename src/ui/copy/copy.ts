@@ -124,6 +124,8 @@ export function copyRows(app: App, format: RowFormat, count = 1): void {
   const isLast = startCopy(state)
   const shown = [...grid.shownColumns]
   const { fields, hiddenCount } = grid
+  // The app can leave it while the rows are read.
+  const { connection } = state.session
   const { copy } = state
   let tell: (kept: boolean) => void = () => {}
   const reading = new Promise<boolean>((resolve) => {
@@ -150,7 +152,7 @@ export function copyRows(app: App, format: RowFormat, count = 1): void {
       report(state, noRows, "info")
       return
     }
-    const writer = await writerOf(app, format, fieldsAt(fields, shown))
+    const writer = await writerOf(app, format, fieldsAt(fields, shown), connection)
     if (!isLast()) {
       return
     }

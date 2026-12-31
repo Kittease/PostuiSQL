@@ -1,4 +1,4 @@
-import type { Column, Row, RowWriter } from "./rows.ts"
+import type { Row, RowWriter } from "./rows.ts"
 
 /** Options of `csvWriter`. */
 export type CsvWriterOptions = {
@@ -39,9 +39,11 @@ function checkDelimiter(delimiter: string): string {
 
 /**
  * Writes CSV that `CsvParser` and `COPY ... CSV` read back unchanged. NULL is an empty field and
- * an empty string is `""`. Values keep the text the server sent.
+ * an empty string is `""`. Values keep the text the server sent, whatever their type.
+ *
+ * @param names those of the columns.
  */
-export function csvWriter(columns: readonly Column[], options: CsvWriterOptions = {}): RowWriter {
+export function csvWriter(names: readonly string[], options: CsvWriterOptions = {}): RowWriter {
   const delimiter = checkDelimiter(options.delimiter ?? ",")
   const lineEnding = options.lineEnding ?? "\n"
 
@@ -62,8 +64,8 @@ export function csvWriter(columns: readonly Column[], options: CsvWriterOptions 
   return {
     begin() {
       const bom = options.bom ? "\uFEFF" : ""
-      const names = columns.map((column): string | null => column.name)
-      return options.header === false ? bom : bom + line(names)
+      const heading = names.map((name): string | null => name)
+      return options.header === false ? bom : bom + line(heading)
     },
     row: line,
     end: () => "",

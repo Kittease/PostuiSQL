@@ -324,6 +324,18 @@ test("a clipboard that fails leaves the rows selected, and kept to paste them", 
   assert.equal(copied(), tsv(0, 1))
 })
 
+test("rows are copied as JSON with their types when their connection is left meanwhile", async () => {
+  const fields = [computedField("id", 23), computedField("tags", 1009)]
+  const content = (_row: number, column: number) => ["1", "{a,b}"][column] ?? null
+  const { ui, copied } = await open({ rowCount: 5, fields, content })
+  ui.press(":", ..."copy", "space", ..."json", "enter")
+  ui.update((state) => {
+    state.session.connection = null
+  })
+  await ui.settle()
+  assert.equal(copied(), '[{"id":1,"tags":["a","b"]}]\n')
+})
+
 describe("rows that are not loaded", () => {
   test("are read, then copied", async () => {
     const { ui, source, go, copied } = await open({ rowCount: 5000, fields: plain })

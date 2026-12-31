@@ -1,9 +1,8 @@
 import type { Profile } from "../../core/index.ts"
-import type { Column, Row } from "../../io/rows.ts"
-import { boolOid } from "../../io/types.ts"
+import { type Column, ownColumn, type Row } from "../../io/rows.ts"
 import type { Command, OutputKey } from "../definition.ts"
 import { findProfile, usableProfiles } from "../profile.ts"
-import { integerOid, textColumns } from "../rows.ts"
+import { textColumns } from "../rows.ts"
 
 const output: readonly OutputKey[] = [
   { name: "name", description: "What the other commands call it" },
@@ -18,9 +17,9 @@ const output: readonly OutputKey[] = [
 
 const columns: readonly Column[] = [
   ...textColumns("name", "scope", "host"),
-  { name: "port", typeOid: integerOid },
+  ownColumn("port", "whole-number"),
   ...textColumns("database", "user", "sslmode"),
-  { name: "read_only", typeOid: boolOid },
+  ownColumn("read_only", "boolean"),
 ]
 
 function rowOf(profile: Profile): Row {

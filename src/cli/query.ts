@@ -11,8 +11,9 @@ import {
   type Profile,
   RefusedError,
   ServerError,
-  type TypeDefinition,
+  type TypeRegistry,
 } from "../core/index.ts"
+import { typesOf } from "../engines/index.ts"
 import { resultColumns } from "../io/result-columns.ts"
 import type { Column } from "../io/rows.ts"
 import { bindNamedParameters, positionBeforeBinding } from "../sql/parameters.ts"
@@ -119,7 +120,7 @@ async function execute(
   output: QueryOutput,
 ): Promise<void> {
   const { limit, write } = request
-  const { types } = connection
+  const types = typesOf(connection)
   try {
     if (write) {
       // Not in a transaction of ours: VACUUM and some others refuse to run in one.
@@ -210,7 +211,7 @@ function readParams(params: readonly string[], names: readonly string[]): Map<st
 /** Prints the result of a statement that `open` starts. */
 async function printResult(
   output: QueryOutput,
-  types: readonly TypeDefinition[],
+  types: TypeRegistry,
   limit: number | undefined,
   open: (options: PortalOptions) => Promise<Portal>,
 ): Promise<void> {
@@ -235,7 +236,7 @@ async function printResult(
 /** Prints the rows of a portal, closes it, and returns what it did in a few words. */
 async function printPortal(
   output: QueryOutput,
-  types: readonly TypeDefinition[],
+  types: TypeRegistry,
   limit: number | undefined,
   portal: Portal,
 ): Promise<string> {

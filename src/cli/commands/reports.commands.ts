@@ -11,13 +11,13 @@ import {
   snippetSql,
   visible,
 } from "../../core/index.ts"
-import type { Column, Row } from "../../io/rows.ts"
+import { type Column, ownColumn, type Row } from "../../io/rows.ts"
 import type { CommandContext } from "../context.ts"
 import type { Command, OutputKey } from "../definition.ts"
 import type { ParameterDefault } from "../parameters.ts"
 import { findProfile } from "../profile.ts"
 import { type RunnableBlock, runReport } from "../report.ts"
-import { integerOid, jsonOid, textColumns } from "../rows.ts"
+import { textColumns } from "../rows.ts"
 import { defaultsOf, findItem, problemsOf, usableItems, warn } from "../saved.ts"
 import { printSection } from "../sections.ts"
 
@@ -46,11 +46,9 @@ const output: readonly OutputKey[] = [
 function columnsOf({ format }: CommandContext): Column[] {
   return [
     ...textColumns("name", "scope", "path", "title"),
-    { name: "refresh_seconds", typeOid: integerOid },
-    ...(format === "table"
-      ? textColumns("parameters")
-      : [{ name: "parameters", typeOid: jsonOid }]),
-    { name: "block_count", typeOid: integerOid },
+    ownColumn("refresh_seconds", "whole-number"),
+    ...(format === "table" ? textColumns("parameters") : [ownColumn("parameters", "json")]),
+    ownColumn("block_count", "whole-number"),
   ]
 }
 
@@ -128,7 +126,7 @@ const reportsShowCommand: Command = {
       await printSections(context, report)
       return
     }
-    const rows = context.rows([...columnsOf(context), { name: "blocks", typeOid: jsonOid }])
+    const rows = context.rows([...columnsOf(context), ownColumn("blocks", "json")])
     await rows.row([...rowOf(context, report), `[${report.blocks.map(blockJson).join(",")}]`])
     await rows.end()
   },

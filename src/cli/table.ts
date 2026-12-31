@@ -1,7 +1,7 @@
 import { truncate, widthOf } from "tui"
 import { visible } from "../core/index.ts"
+import { isNumber } from "../io/numbers.ts"
 import type { Column, Row, RowWriter } from "../io/rows.ts"
-import { isNumber } from "../io/types.ts"
 
 /** Options of `tableWriter`. */
 export type TableWriterOptions = {
@@ -54,7 +54,7 @@ export function tableWriter(
       const size = sizes[index] ?? 0
       const shown = width === undefined ? text : truncate(text, size)
       const padding = " ".repeat(Math.max(0, size - widthOf(shown)))
-      return isNumber(column.typeOid) ? padding + shown : shown + padding
+      return isNumber(column.output) ? padding + shown : shown + padding
     })
     const joined = padded.join(gap).trimEnd()
     return width === undefined ? joined : truncate(joined, width)

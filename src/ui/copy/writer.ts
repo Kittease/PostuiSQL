@@ -1,5 +1,6 @@
 // What writes the rows of a grid as text, to copy them or to save them in a file.
-import type { Field } from "../../core/index.ts"
+import type { Connection, Field } from "../../core/index.ts"
+import { typesOf } from "../../engines/index.ts"
 import { csvWriter } from "../../io/csv.ts"
 import { jsonWriter } from "../../io/json.ts"
 import { resultColumns } from "../../io/result-columns.ts"
@@ -24,20 +25,27 @@ export function fieldsAt(fields: readonly Field[], indexes: readonly number[]): 
   return found
 }
 
-/** What writes rows with these fields, or why they cannot be written that way. */
+/**
+ * What writes rows with these fields, or why they cannot be written that way.
+ *
+ * @param from the connection that the rows come from, whose engine knows their types.
+ */
 export async function writerOf(
   { state, services }: App,
   format: RowFormat,
   fields: readonly Field[],
+  from: Connection | null,
 ): Promise<RowWriter | string> {
-  const { connection } = state.session
-  const columns = resultColumns(fields, connection?.types ?? [])
   if (format === "json") {
-    return jsonWriter(columns)
+    return from === null
+      ? "JSON needs the types of the rows. Connect to a server first."
+      : jsonWriter(resultColumns(fields, typesOf(from)))
   }
   if (format !== "sql") {
-    return csvWriter(columns, format === "tsv" ? { delimiter: "\t" } : {})
+    const names = fields.map(({ name }) => name)
+    return csvWriter(names, format === "tsv" ? { delimiter: "\t" } : {})
   }
+  const { connection } = state.session
   if (connection === null) {
     return "SQL needs the table of the rows. Connect to a server first."
   }
@@ -45,7 +53,11 @@ export async function writerOf(
   const target = insertTarget(fields, relations)
   return target.kind === "none"
     ? target.reason
-    : insertWriter(target.columns, { schema: target.schema, table: target.table })
+    : insertWriter(
+        target.columns,
+        { schema: target.schema, table: target.table },
+        typesOf(connection),
+      )
 }
 
 /** A count with its noun, as in `1,200 rows`. */

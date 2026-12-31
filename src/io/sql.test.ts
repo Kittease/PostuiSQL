@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { insertWriter, sqlLiteral } from "../engines/postgresql/exports.ts"
 import { writeAll } from "./rows.ts"
-import { insertWriter, sqlLiteral } from "./sql.ts"
 
 const id = { name: "id", typeOid: 23 }
 const note = { name: "note", typeOid: 25 }

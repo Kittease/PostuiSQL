@@ -2,13 +2,13 @@ import { pathOfItem } from "../../config/scoped-files.ts"
 import { formatChart, formatParam } from "../../config/snippet-header.ts"
 import { snippetFiles } from "../../config/snippets.ts"
 import { type Snippet, snippetSql, visible, visibleLines } from "../../core/index.ts"
-import type { Column, Row } from "../../io/rows.ts"
+import { type Column, ownColumn, type Row } from "../../io/rows.ts"
 import type { CommandContext } from "../context.ts"
 import type { Command, OutputKey } from "../definition.ts"
 import { withDefaults } from "../parameters.ts"
 import { findProfile } from "../profile.ts"
 import { flagWording, runQuery } from "../query.ts"
-import { jsonOid, textColumns } from "../rows.ts"
+import { textColumns } from "../rows.ts"
 import { defaultsOf, findItem, usableItems } from "../saved.ts"
 
 const nameArgument = {
@@ -37,9 +37,7 @@ const output: readonly OutputKey[] = [
 function columnsOf({ format }: CommandContext): Column[] {
   return [
     ...textColumns("name", "scope", "path", "title", "description"),
-    ...(format === "table"
-      ? textColumns("parameters")
-      : [{ name: "parameters", typeOid: jsonOid }]),
+    ...(format === "table" ? textColumns("parameters") : [ownColumn("parameters", "json")]),
     ...textColumns("chart"),
   ]
 }

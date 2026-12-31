@@ -1,6 +1,31 @@
 import { createFakeServices, type FakeServices } from "../core/fakes/index.ts"
+import { type Column, toColumn } from "../engines/postgresql/exports.ts"
+import type { RowWriter } from "../io/rows.ts"
 import type { Command } from "./definition.ts"
+import * as rows from "./rows.ts"
 import { runCli, type UiRequest } from "./run.ts"
+import * as table from "./table.ts"
+
+/** Columns of the type `text` of PostgreSQL. */
+export function textColumns(...names: string[]): Column[] {
+  return names.map((name) => ({ name, typeOid: 25 }))
+}
+
+/** `tableWriter` for columns with the types of PostgreSQL. */
+export function tableWriter(
+  columns: readonly Column[],
+  options: table.TableWriterOptions = {},
+): RowWriter {
+  return table.tableWriter(columns.map(toColumn), options)
+}
+
+/** `printRows` for columns with the types of PostgreSQL. */
+export function printRows(
+  columns: readonly Column[],
+  options: rows.RowPrinterOptions,
+): rows.RowPrinter {
+  return rows.printRows(columns.map(toColumn), options)
+}
 
 /** What a test changes in the process a command line runs in. */
 export type TestProcess = {

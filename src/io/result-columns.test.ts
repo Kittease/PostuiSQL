@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { computedField } from "../core/fakes/index.ts"
 import type { TypeDefinition } from "../core/type-definition.ts"
-import { resultColumns } from "./result-columns.ts"
+import { resultColumns } from "../engines/postgresql/exports.ts"
 
 const types: readonly TypeDefinition[] = [
   { kind: "enum", oid: 100, name: "status", arrayOid: 101, labels: ["new"] },

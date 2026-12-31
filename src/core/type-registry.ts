@@ -37,8 +37,8 @@ export interface TypeRegistry {
   readonly labels: (oid: number) => readonly string[] | null
   readonly output: (oid: number) => ValueOutput
   /**
-   * The type of the elements of an array. Null for another type, and for an array whose elements are
-   * not told apart: it is then a text like any other.
+   * The type of the elements of an array, or the one under it when that is a domain. Null for another
+   * type, and for an array whose elements are not told apart: it is then a text like any other.
    */
   readonly elementOid: (oid: number) => number | null
   /** The type of a column of a result with its length or precision, such as `numeric(10,2)`. */

@@ -7,8 +7,46 @@ import type {
   TypeRegistry,
   ValueOutput,
 } from "../../core/index.ts"
-import { boolOid, elementOidOf, isJson, isNumber } from "../../io/types.ts"
 import { createTypeRegistry as createCodecRegistry } from "../../pg/types/index.ts"
+
+const boolOid = 16
+
+/** json and jsonb. */
+const jsonTypes: ReadonlySet<number> = new Set([114, 3802])
+
+/** `smallint`, `integer` and `bigint`. */
+const wholeNumbers: ReadonlySet<number> = new Set([20, 21, 23])
+
+/** `real`, `double precision` and `numeric`. */
+const otherNumbers: ReadonlySet<number> = new Set([700, 701, 1700])
+
+/** Array type to element type, for the built-in types whose elements are told apart. */
+const elements: ReadonlyMap<number, number> = new Map([
+  [199, 114], // json
+  [1000, boolOid],
+  [1001, 17], // bytea
+  [1002, 18], // "char"
+  [1003, 19], // name
+  [1005, 21], // int2
+  [1007, 23], // int4
+  [1009, 25], // text
+  [1014, 1042], // char(n)
+  [1015, 1043], // varchar
+  [1016, 20], // int8
+  [1021, 700], // float4
+  [1022, 701], // float8
+  [1028, 26], // oid
+  [1041, 869], // inet
+  [1115, 1114], // timestamp
+  [1182, 1082], // date
+  [1183, 1083], // time
+  [1185, 1184], // timestamptz
+  [1187, 1186], // interval
+  [1231, 1700], // numeric
+  [1270, 1266], // timetz
+  [2951, 2950], // uuid
+  [3807, 3802], // jsonb
+])
 
 /**
  * The types that PostgreSQL cannot sort, and whose `=` does not exist or compares something else,
@@ -28,9 +66,6 @@ const equalityTypes: ReadonlyMap<number, readonly FilterOperator[]> = new Map([
   [29, ["=", "IN"]],
   [628, ["=", "IN"]],
 ])
-
-/** `smallint`, `integer` and `bigint`. */
-const wholeNumbers: ReadonlySet<number> = new Set([20, 21, 23])
 
 const nullChecks: readonly FilterOperator[] = ["IS NULL", "IS NOT NULL"]
 const equalities: readonly FilterOperator[] = ["=", "<>"]
@@ -60,7 +95,27 @@ function outputOf(oid: number): ValueOutput {
   if (wholeNumbers.has(oid)) {
     return "whole-number"
   }
-  return isNumber(oid) ? "number" : isJson(oid) ? "json" : "text"
+  return otherNumbers.has(oid) ? "number" : jsonTypes.has(oid) ? "json" : "text"
+}
+
+/** The type of the elements, for an array of a type that the database defines. */
+function definedElement(oid: number, definitions: readonly TypeDefinition[]): number | null {
+  // A type without an array type has 0 in its place.
+  const type = oid === 0 ? undefined : definitions.find(({ arrayOid }) => arrayOid === oid)
+  if (type === undefined) {
+    return null
+  }
+  if (type.kind === "other") {
+    // The text of an array is only read when commas separate its elements.
+    return (type.delimiter ?? ",") === "," ? type.oid : null
+  }
+  return type.kind === "domain" ? baseOf(type.baseOid, definitions) : type.oid
+}
+
+/** The type under a domain, which can be based on another domain. */
+function baseOf(oid: number, definitions: readonly TypeDefinition[]): number {
+  const type = definitions.find((one) => one.oid === oid)
+  return type?.kind === "domain" ? baseOf(type.baseOid, definitions) : oid
 }
 
 /** The length or the precision that a type modifier holds, such as `(10,2)`, or nothing. */
@@ -109,7 +164,7 @@ export function createTypeRegistry(definitions: readonly TypeDefinition[] = []):
       return definition?.kind === "enum" ? definition.labels : null
     },
     output: outputOf,
-    elementOid: (type) => elementOidOf(type) ?? null,
+    elementOid: (type) => definedElement(type, definitions) ?? elements.get(type) ?? null,
     nameOf: ({ typeOid, typeModifier }: Field) => sizedName(codec(typeOid).typeName, typeModifier),
   }
 }

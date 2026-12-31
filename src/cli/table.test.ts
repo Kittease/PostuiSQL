@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { widthOf } from "tui"
-import { type Column, type Row, writeAll } from "../io/rows.ts"
-import { textColumns } from "./rows.ts"
-import { type TableWriterOptions, tableWriter } from "./table.ts"
+import type { Column } from "../engines/postgresql/exports.ts"
+import { type Row, writeAll } from "../io/rows.ts"
+import type { TableWriterOptions } from "./table.ts"
+import { tableWriter, textColumns } from "./testing.ts"
 
 const id: Column = { name: "id", typeOid: 23 }
 

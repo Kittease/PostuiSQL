@@ -1,5 +1,6 @@
+import type { ValueOutput } from "../core/type-registry.ts"
+import { isNumber, isNumberText } from "./numbers.ts"
 import type { Column, Row, RowWriter } from "./rows.ts"
-import { boolOid, elementOidOf, isJson, isNumber, isNumberText } from "./types.ts"
 
 /**
  * Writes one JSON array of objects, one object per line. NULL is `null`.
@@ -59,20 +60,19 @@ function toJson(value: string | null, column: Column): string {
   if (value === null) {
     return "null"
   }
-  const elementOid = column.elementOid ?? elementOidOf(column.typeOid)
-  return elementOid === undefined
-    ? scalarToJson(value, column.typeOid)
-    : arrayToJson(value, elementOid)
+  return column.elements === null
+    ? scalarToJson(value, column.output)
+    : arrayToJson(value, column.elements)
 }
 
-function scalarToJson(value: string, typeOid: number): string {
-  if (typeOid === boolOid) {
+function scalarToJson(value: string, output: ValueOutput): string {
+  if (output === "boolean") {
     return value === "t" || value === "true" ? "true" : "false"
   }
-  if (isNumber(typeOid) && isNumberText(value)) {
+  if (isNumber(output) && isNumberText(value)) {
     return value
   }
-  if (isJson(typeOid)) {
+  if (output === "json") {
     // Inside JSON strings line breaks are escaped, so the bare ones are only layout.
     return value.replace(/[\r\n]+/g, " ")
   }
@@ -80,7 +80,7 @@ function scalarToJson(value: string, typeOid: number): string {
 }
 
 /** Translates an array in PostgreSQL text format, such as `{1,NULL}` or `{{"a b"},{c}}`. */
-function arrayToJson(text: string, elementOid: number): string {
+function arrayToJson(text: string, elements: ValueOutput): string {
   let json = ""
   // Unusual lower bounds come first, as in [0:1]={a,b}. JSON has no place for them.
   let at = text.startsWith("[") ? text.indexOf("=") + 1 : 0
@@ -100,14 +100,14 @@ function arrayToJson(text: string, elementOid: number): string {
         at++
       }
       at++
-      json += scalarToJson(element, elementOid)
+      json += scalarToJson(element, elements)
     } else {
       const start = at
       while (at < text.length && text.charAt(at) !== "," && text.charAt(at) !== "}") {
         at++
       }
       const element = text.slice(start, at)
-      json += element === "NULL" ? "null" : scalarToJson(element, elementOid)
+      json += element === "NULL" ? "null" : scalarToJson(element, elements)
     }
   }
   return json

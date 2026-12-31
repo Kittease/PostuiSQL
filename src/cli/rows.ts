@@ -1,6 +1,6 @@
 import { csvWriter } from "../io/csv.ts"
 import { jsonWriter } from "../io/json.ts"
-import type { Column, Row, RowWriter } from "../io/rows.ts"
+import { type Column, ownColumn, type Row, type RowWriter } from "../io/rows.ts"
 import { type TableWriterOptions, tableWriter } from "./table.ts"
 
 /** How rows are printed: the values of `--format`. */
@@ -23,24 +23,18 @@ export type RowPrinterOptions = TableWriterOptions & {
 /** Text is written in blocks of about this many characters. */
 const blockSize = 64 * 1024
 
-const textOid = 25
-
-/** The type of a column of whole numbers: `bigint`. */
-export const integerOid = 20
-
-/** The type of a column whose values are JSON text, such as the list of the columns of a table. */
-export const jsonOid = 114
-
 /** Columns of text, for rows that PostuiSQL makes itself. */
 export function textColumns(...names: string[]): Column[] {
-  return names.map((name) => ({ name, typeOid: textOid }))
+  return names.map((name) => ownColumn(name, "text"))
 }
 
 function writerFor(columns: readonly Column[], options: RowPrinterOptions): RowWriter {
   if (options.format === "json") {
     return jsonWriter(columns)
   }
-  return options.format === "csv" ? csvWriter(columns) : tableWriter(columns, options)
+  return options.format === "csv"
+    ? csvWriter(columns.map(({ name }) => name))
+    : tableWriter(columns, options)
 }
 
 /** Starts printing a result with these columns. */

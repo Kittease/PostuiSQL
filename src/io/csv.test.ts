@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { CsvError, CsvParser, type CsvParserOptions, csvWriter } from "./csv.ts"
+import { csvWriter } from "../engines/postgresql/exports.ts"
+import { CsvError, CsvParser, type CsvParserOptions } from "./csv.ts"
 import { type Row, writeAll } from "./rows.ts"
 
 const columns = ["id", "full name", 'the "note"'].map((name) => ({ name, typeOid: 25 }))

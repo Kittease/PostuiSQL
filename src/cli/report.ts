@@ -8,13 +8,13 @@ import {
   ServerError,
   visible,
 } from "../core/index.ts"
-import type { Row } from "../io/rows.ts"
+import { ownColumn, type Row } from "../io/rows.ts"
 import type { CommandContext } from "./context.ts"
 import { CliError, exitCodes, usageError } from "./errors.ts"
 import { type ParameterDefault, withDefaults } from "./parameters.ts"
 import { withConnection } from "./profile.ts"
 import { type QueryOutput, type QueryWording, runStatement } from "./query.ts"
-import { integerOid, type RowPrinter, textColumns } from "./rows.ts"
+import { type RowPrinter, textColumns } from "./rows.ts"
 
 /** A block and what it runs. */
 export interface RunnableBlock {
@@ -185,9 +185,9 @@ function tablePrinter(context: CommandContext): BlockPrinter {
  */
 function csvPrinter(context: CommandContext): BlockPrinter {
   const lines = context.rows([
-    { name: "block", typeOid: integerOid },
+    ownColumn("block", "whole-number"),
     ...textColumns("title"),
-    { name: "row", typeOid: integerOid },
+    ownColumn("row", "whole-number"),
     ...textColumns("column", "value"),
   ])
   let place: Row = []

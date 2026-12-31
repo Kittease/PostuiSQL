@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { jsonLinesWriter, jsonWriter } from "./json.ts"
-import { type Column, writeAll } from "./rows.ts"
+import { type Column, jsonLinesWriter, jsonWriter } from "../engines/postgresql/exports.ts"
+import { writeAll } from "./rows.ts"
 
 /** The JSON text of one value. */
 function jsonOf(value: string | null, typeOid: number, elementOid?: number): string {
