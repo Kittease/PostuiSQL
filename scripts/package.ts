@@ -1,7 +1,7 @@
 // Builds the executable of one target and packs it for distribution: npm run package [target]
 //
 // Writes dist/release/postuisql-<version>-<os>-<arch>.tar.gz (.zip for Windows) and its checksum,
-// and in dist/npm the npm packages: postuisql, and the one that holds the executable of the target.
+// and in dist/npm the npm packages: @postuisql/cli, and the one that holds the executable of the target.
 // Then extracts and installs them as a user would, and runs them. An executable runs only when this
 // machine is the system of the target.
 // The default target is this machine. Another one needs zig and its scriptc runtime package.

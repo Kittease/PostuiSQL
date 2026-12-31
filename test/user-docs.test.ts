@@ -7,6 +7,7 @@ import { basename, dirname, join } from "node:path"
 import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { registeredActions } from "../scripts/keys-doc.ts"
+import { mainPackageName } from "../scripts/npm-packages.ts"
 import { drawScreenshot, withScreenshot } from "../scripts/readme.ts"
 import { commands } from "../src/cli/commands/index.ts"
 import { parse } from "../src/cli/parse.ts"
@@ -132,7 +133,7 @@ describe("the commands of the documents", () => {
 
   for (const path of written) {
     test(`${path} calls postuisql as it is`, () => {
-      for (const line of callsOf(read(path), /^(npx )?postuisql(?= |$)/)) {
+      for (const line of callsOf(read(path), /^(npx @postuisql\/cli|postuisql)(?= |$)/)) {
         assert.equal(mistakeIn(line), null, `postuisql${line}`)
       }
       for (const line of callsOf(read(path), /^npm run dev -- /)) {
@@ -162,6 +163,16 @@ describe("the commands of the documents", () => {
           assert.ok(command, `There is no command ${code}`)
           assert.equal(argumentProblem(command, argument), null)
         }
+      }
+    })
+  }
+
+  for (const path of ["README.md", "npm/README.md"]) {
+    test(`${path} installs the npm package by its name`, () => {
+      const calls = callsOf(read(path), /^(npx|npm install -g) /)
+      assert.equal(calls.length, 2)
+      for (const line of calls) {
+        assert.equal(line.split(" ")[0], mainPackageName)
       }
     })
   }

@@ -1,12 +1,16 @@
 import assert from "node:assert/strict"
-import { execFileSync, spawnSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
+import { once } from "node:events"
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { createServer } from "node:http"
+import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { after, describe, test } from "node:test"
+import { basename, join } from "node:path"
+import { text } from "node:stream/consumers"
+import { after, before, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { targets } from "../scripts/archive.ts"
-import { packageName } from "../scripts/npm-packages.ts"
+import { createMainPackage, createTargetPackage } from "../scripts/npm-packages.ts"
 import { type Commit, parseTag, releaseNotes } from "../scripts/release-notes.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
@@ -292,54 +296,131 @@ describe("the release workflow", () => {
     assert.doesNotMatch(publish + npm, /actions\/checkout/)
   })
 
-  describe("on npm", () => {
-    // Bash is not always there on Windows, and this job runs on Linux.
-    const skip = process.platform === "win32"
+  // Bash is not always there on Windows, and this job runs on Linux.
+  describe("on npm", { skip: process.platform === "win32" }, () => {
     const steps = npm.split(/^ {6}- /m).slice(1)
+    const publishStep = "Publish the packages"
+    const version = "1.2.3-rc.1"
+    const artifacts = join(directory, "artifacts")
 
-    /** Runs the script of a step as GitHub does, with a stand-in for npm that notes its arguments. */
-    function runStep(name: string, env: Record<string, string>, published = "") {
+    /** The files that the workflow must publish, in this order, and the package that each holds. */
+    const expected = [
+      ...targets
+        .map((target) => ({
+          file: `npm-${target.name}/postuisql-${target.platform}-${target.arch}-${version}.tgz`,
+          name: `@postuisql/${target.platform}-${target.arch}`,
+        }))
+        .sort((a, b) => (a.file < b.file ? -1 : 1)),
+      { file: `npm-linux-x64/postuisql-cli-${version}.tgz`, name: "@postuisql/cli" },
+    ]
+    const names = expected.map(({ name }) => name)
+
+    before(() => {
+      const executable = join(directory, "program")
+      writeFileSync(executable, "program")
+      const content = { executable, license: join(root, "LICENSE"), thirdPartyLicenses: "tui\n" }
+      const main = createMainPackage(version, directory)
+      for (const target of targets) {
+        const artifact = join(artifacts, `npm-${target.name}`)
+        createTargetPackage(target, version, content, artifact)
+        cpSync(main, join(artifact, basename(main)))
+      }
+    })
+
+    /** Runs the script of a step as GitHub does, in a directory that holds the packages. */
+    async function runStep(name: string, env: Record<string, string>) {
       const work = mkdtempSync(join(directory, "step-"))
       const step = steps.find((each) => each.startsWith(`name: ${name}\n`)) ?? ""
-      const [, script = ""] = /^ {8}run: \|\n((?: {10}.*\n)+)/m.exec(step) ?? []
+      const [, script = ""] = /^ {8}run: \|\n((?: {10}.*\n|\n)+)/m.exec(step) ?? []
       writeFileSync(join(work, "script.sh"), script.replace(/^ {10}/gm, ""))
+      cpSync(artifacts, join(work, "packages"), { recursive: true })
+      const output = join(work, "output")
+      writeFileSync(output, "")
+      const child = spawn("bash", ["--noprofile", "--norc", "-e", "-o", "pipefail", "script.sh"], {
+        cwd: work,
+        env: { ...process.env, GITHUB_OUTPUT: output, ...env },
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: 120_000,
+      })
+      const [stdout, stderr, [status]] = await Promise.all([
+        text(child.stdout),
+        text(child.stderr),
+        once(child, "close"),
+      ])
+      return { status, stdout, stderr, output: readFileSync(output, "utf8") }
+    }
+
+    /** Runs the step that publishes with a stand-in for npm that notes its arguments. */
+    async function publishWithStandIn(prerelease: boolean, published = "") {
+      const bin = mkdtempSync(join(directory, "bin-"))
+      const calls = join(bin, "calls")
       writeFileSync(
-        join(work, "npm"),
+        join(bin, "npm"),
         `#!/bin/sh
-if [ "$1" = view ]; then [ "$2" != "${published}" ] || echo 1.2.3; else echo "$@" >> "$CALLS"; fi
+echo "$@" >> "${calls}"
+if [ "$1 $2" = "view ${published}" ]; then echo "${version}"; fi
 `,
         { mode: 0o755 },
       )
-      for (const target of targets) {
-        const packages = join(work, "packages", `npm-${target.name}`)
-        mkdirSync(packages, { recursive: true })
-        writeFileSync(join(packages, `postuisql-${env.VERSION}.tgz`), "")
-        writeFileSync(join(packages, `${packageName(target)}-${env.VERSION}.tgz`), "")
-      }
-      const paths = { GITHUB_OUTPUT: join(work, "output"), CALLS: join(work, "calls") }
-      for (const path of Object.values(paths)) {
-        writeFileSync(path, "")
-      }
-      const { status, stdout, stderr } = spawnSync(
-        "bash",
-        ["--noprofile", "--norc", "-e", "-o", "pipefail", "script.sh"],
-        {
-          cwd: work,
-          env: { ...process.env, ...paths, ...env, PATH: `${work}:${process.env.PATH}` },
-          encoding: "utf8",
-        },
-      )
+      const { status, stdout, stderr } = await runStep(publishStep, {
+        PATH: `${bin}:${process.env.PATH}`,
+        PRERELEASE: String(prerelease),
+      })
       assert.equal(status, 0, stderr)
-      const calls = readFileSync(paths.CALLS, "utf8").split("\n").slice(0, -1)
-      return { stdout, calls, output: readFileSync(paths.GITHUB_OUTPUT, "utf8") }
+      return { stdout, calls: readFileSync(calls, "utf8").split("\n").slice(0, -1) }
     }
 
-    test("does nothing and says so without the token", { skip }, () => {
-      const without = runStep("Look for the npm token", { NPM_TOKEN: "" })
-      assert.equal(without.output, "found=false\n")
+    /**
+     * Runs the step with the real npm, on a registry of this test that gives each answer of
+     * `refusals` once, then accepts. Returns what it received.
+     */
+    async function publishOnRegistry(refusals: Record<string, number>) {
+      const received: { name: string; tags: unknown; access: unknown }[] = []
+      const left = new Map(Object.entries(refusals))
+      const server = createServer(async (request, response) => {
+        const body = await text(request)
+        const answer = (code: number, message: string) =>
+          response.writeHead(code, { "content-type": "application/json" }).end(message)
+        if (request.method !== "PUT") {
+          answer(404, "{}")
+          return
+        }
+        const { name, "dist-tags": tags, access } = JSON.parse(body)
+        assert.equal(decodeURIComponent(request.url ?? ""), `/${name}`)
+        const refusal = left.get(name)
+        left.delete(name)
+        if (refusal === undefined) {
+          received.push({ name, tags, access })
+        }
+        answer(refusal ?? 201, refusal === undefined ? "{}" : '{"error":"refused by the test"}')
+      })
+      await once(server.listen(0, "127.0.0.1"), "listening")
+      try {
+        const { port } = server.address() as AddressInfo
+        const config = mkdtempSync(join(directory, "npm-config-"))
+        const userconfig = join(config, "npmrc")
+        writeFileSync(userconfig, `//127.0.0.1:${port}/:_authToken=not-a-token\n`)
+        const result = await runStep(publishStep, {
+          PRERELEASE: "true",
+          npm_config_registry: `http://127.0.0.1:${port}`,
+          npm_config_userconfig: userconfig,
+          npm_config_cache: join(config, "cache"),
+          npm_config_update_notifier: "false",
+          npm_config_fetch_retry_mintimeout: "10",
+          npm_config_fetch_retry_maxtimeout: "10",
+        })
+        return { ...result, received }
+      } finally {
+        server.close()
+      }
+    }
+
+    test("does nothing and says so without the token", async () => {
+      const without = await runStep("Look for the npm token", { NPM_TOKEN: "" })
+      assert.deepEqual([without.status, without.output], [0, "found=false\n"])
       assert.match(without.stdout, /^::notice .*Add an NPM_TOKEN secret/)
-      const found = runStep("Look for the npm token", { NPM_TOKEN: "secret" })
-      assert.deepEqual(found, { output: "found=true\n", stdout: "", calls: [] })
+      const found = await runStep("Look for the npm token", { NPM_TOKEN: "secret" })
+      assert.deepEqual(found, { status: 0, output: "found=true\n", stdout: "", stderr: "" })
 
       const [look, ...others] = steps
       assert.match(look ?? "", /^name: Look for the npm token\n {8}id: token\n/)
@@ -349,33 +430,55 @@ if [ "$1" = view ]; then [ "$2" != "${published}" ] || echo 1.2.3; else echo "$@
       }
     })
 
-    const publishStep = "Publish the packages"
-    const files = targets.map((target) => `npm-${target.name}/${packageName(target)}`).sort()
-
-    test("publishes the package of each system, then postuisql", { skip }, () => {
-      const { calls } = runStep(publishStep, { VERSION: "1.2.3", PRERELEASE: "false" })
+    test("publishes the package of each system by its name, then @postuisql/cli", async () => {
+      const { calls } = await publishWithStandIn(false)
       assert.deepEqual(
         calls,
-        [...files, "npm-linux-x64/postuisql"].map(
-          (file) => `publish ./packages/${file}-1.2.3.tgz --access public --tag latest`,
-        ),
+        expected.flatMap(({ file, name }) => [
+          `view ${name}@${version} version`,
+          `publish ./packages/${file} --access public --tag latest`,
+        ]),
       )
     })
 
-    test("does not make a pre-release the version that npm installs", { skip }, () => {
-      const { calls } = runStep(publishStep, { VERSION: "1.2.3-rc.1", PRERELEASE: "true" })
-      assert.equal(calls.length, targets.length + 1)
-      for (const call of calls) {
-        assert.match(call, /-1\.2\.3-rc\.1\.tgz --access public --tag next$/)
+    test("does not make a pre-release the version that npm installs", async () => {
+      const { calls } = await publishWithStandIn(true)
+      const publishes = calls.filter((call) => call.startsWith("publish "))
+      assert.equal(publishes.length, expected.length)
+      for (const call of publishes) {
+        assert.match(call, / --access public --tag next$/)
       }
     })
 
-    test("skips what an earlier run has published", { skip }, () => {
-      const env = { VERSION: "1.2.3", PRERELEASE: "false" }
-      const { calls, stdout } = runStep(publishStep, env, "postuisql-linux-x64@1.2.3")
-      assert.equal(stdout, "postuisql-linux-x64@1.2.3 is already published.\n")
-      assert.equal(calls.length, targets.length)
-      assert.doesNotMatch(calls.join("\n"), /postuisql-linux-x64-/)
+    test("skips what an earlier run has published", async () => {
+      const { calls, stdout } = await publishWithStandIn(false, `@postuisql/linux-x64@${version}`)
+      assert.equal(stdout, `@postuisql/linux-x64@${version} is already published.\n`)
+      const publishes = calls.filter((call) => call.startsWith("publish "))
+      assert.equal(publishes.length, expected.length - 1)
+      assert.doesNotMatch(publishes.join("\n"), /postuisql-linux-x64-/)
+    })
+
+    test("gets the packages accepted by a registry, which can be busy at first", async () => {
+      const busy = { "@postuisql/darwin-arm64": 429, "@postuisql/cli": 503 }
+      const { status, stderr, received } = await publishOnRegistry(busy)
+      assert.equal(status, 0, stderr)
+      assert.deepEqual(
+        received,
+        names.map((name) => ({ name, tags: { next: version }, access: "public" })),
+      )
+      // The settings of the job, which the test cannot see at work with its short waits.
+      assert.match(npm, /^ {10}npm_config_fetch_retries: [2-5]$/m)
+    })
+
+    test("stops at a refusal, with the message of npm, before @postuisql/cli", async () => {
+      const refused = names[1] ?? ""
+      const { status, stderr, received } = await publishOnRegistry({ [refused]: 403 })
+      assert.equal(status, 1)
+      assert.match(stderr, /npm error code E403\n.*refused by the test/)
+      assert.deepEqual(
+        received.map(({ name }) => name),
+        names.slice(0, 1),
+      )
     })
   })
 })

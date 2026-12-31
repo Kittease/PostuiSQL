@@ -25,7 +25,7 @@ This document records the decisions taken before the backlog was written. A tick
 - **Snippets and reports** are files that can be committed and shared with a team.
 - **Agents are first-class users** through a documented CLI.
 - **Everything is configurable**: keys, theme, mouse.
-- **Platforms:** macOS (arm64, x64), Linux (x64, arm64), Windows (x64). Distributed as native binaries on GitHub Releases, an install script, and npm (`npx postuisql`).
+- **Platforms:** macOS (arm64, x64), Linux (x64, arm64), Windows (x64). Distributed as native binaries on GitHub Releases, an install script, and npm (`npx @postuisql/cli`).
 - **Server versions:** PostgreSQL 14 and later, tested on 18.
 
 Out of v1 (tickets exist in the Backlog lane): UI-driven DDL, admin screens, SSH tunnels, advanced vim (repeat, text objects, registers, macros), MCP server, package managers, several connections at once, COPY protocol.
@@ -703,11 +703,12 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 
 `npm run package [target]` also writes two packages in `dist/npm`, installs them in an empty directory and runs them. To try them, run `npm install <path>/dist/npm/*.tgz` in another directory.
 
-- `postuisql-<platform>-<arch>`, with the names Node gives (`postuisql-darwin-arm64`, `postuisql-win32-x64`), holds the executable of one target. npm installs it on that system only.
-- `postuisql` has the packages of all the targets as optional dependencies, at its own version. Its command, `npm/postuisql.ts`, runs the executable, or the program on Node 24 when no executable is installed, as on Alpine.
+- `@postuisql/<platform>-<arch>`, with the names Node gives (`@postuisql/darwin-arm64`, `@postuisql/win32-x64`), holds the executable of one target. npm installs it on that system only.
+- `@postuisql/cli` has the packages of all the targets as optional dependencies, at its own version. Its command, `postuisql`, written in `npm/postuisql.ts`, runs the executable, or the program on Node 24 when no executable is installed, as on Alpine.
 - The program is in the package as JavaScript, because Node refuses to run TypeScript under `node_modules`. `tsc` only removes the types.
 - On macOS and Linux the executable replaces the process of Node (`process.execve`, from Node 22.15), so that signals, `Ctrl+z` and exit codes need no relay. Windows cannot do it, and there the command waits for the executable.
 - `tui` is bundled without its compiler. As a normal dependency it would bring scriptc, more than 400 MB.
+- All are in the scope `@postuisql`, which belongs to the npm organisation `postuisql`: npm took a name of Windows without a scope for spam, and refused it.
 - The `package.json` of the repository stays private: `scripts/npm-packages.ts` writes those of the packages.
 
 ### Install scripts
@@ -727,8 +728,8 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 - The tag decides the version of the binaries, not `package.json`, so a pre-release needs no commit. Set the same version in `package.json` before the tag of a final release, for those who run the sources. Run `npm run docs` before any tag, and commit what changed.
 - `scripts/release.ts` writes the notes: the commits since the previous tag, grouped by type. A final release starts from the previous final one, so its notes include those of its pre-releases. To read them before publishing, create the tag locally and run `node scripts/release.ts v1.2.3`, which writes `dist/release-notes.md`.
-- After the GitHub release, the npm packages are published, `postuisql` last. A pre-release gets the npm tag `next`, so `npx postuisql` still runs the last final version. A job that failed half-way can be run again: it skips what is already published.
-- Publishing on npm needs a repository secret, `NPM_TOKEN`, which can publish new packages without a one-time password. Without the secret, the job says so and succeeds. Nothing else needs a secret beyond the token GitHub gives to each run.
+- After the GitHub release, the npm packages are published, `@postuisql/cli` last, under the name that each archive holds. A pre-release gets the npm tag `next`, so `npx @postuisql/cli` still runs the last final version. npm tries again by itself when the registry is busy or fails; a refusal stops the job. A job that failed half-way can be run again: it skips what is already published.
+- Publishing on npm needs a repository secret, `NPM_TOKEN`, which can publish new packages of the scope `@postuisql` without a one-time password. Without the secret, the job says so and succeeds. Nothing else needs a secret beyond the token GitHub gives to each run.
 - A test refuses a workflow in `.github/workflows/` that the release does not wait for, except `binaries-branch.yml`, which only calls `binaries.yml`.
 
 ## Performance

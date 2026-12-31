@@ -11,7 +11,7 @@ const args = process.argv.slice(2)
 
 /** The path of the executable of this system, or null when its package is not installed. */
 function findExecutable(): string | null {
-  const name = `postuisql-${process.platform}-${process.arch}`
+  const name = `@postuisql/${process.platform}-${process.arch}`
   try {
     const manifest = createRequire(import.meta.url).resolve(`${name}/package.json`)
     return join(dirname(manifest), windows ? "postuisql.exe" : "postuisql")
@@ -29,7 +29,7 @@ if (executable !== null && windows) {
     process.exitCode = code ?? 1
   })
   child.on("error", (error) => {
-    console.error(`Could not start ${executable}: ${error.message}. Install postuisql again.`)
+    console.error(`Could not start ${executable}: ${error.message}. Install @postuisql/cli again.`)
     process.exitCode = 1
   })
 } else if (executable !== null && process.execve !== undefined) {

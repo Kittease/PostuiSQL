@@ -12,6 +12,7 @@ import {
   createMainPackage,
   createTargetPackage,
   installPackages,
+  mainPackageName,
   packageName,
 } from "../scripts/npm-packages.ts"
 
@@ -59,7 +60,8 @@ describe("the package of a target", () => {
   for (const target of targets) {
     test(`${packageName(target)} is for one system and holds its executable`, () => {
       const { path, json } = unpack(packTarget(target, "program"))
-      assert.equal(json.name, `postuisql-${target.platform}-${target.arch}`)
+      assert.equal(json.name, `@postuisql/${target.platform}-${target.arch}`)
+      assert.deepEqual(json.publishConfig, { access: "public" })
       assert.equal(json.version, manifest.version)
       assert.deepEqual([json.os, json.cpu], [[target.platform], [target.arch]])
       assert.deepEqual(json.libc, target.platform === "linux" ? ["glibc"] : undefined)
@@ -72,8 +74,15 @@ describe("the package of a target", () => {
   }
 })
 
-describe("the postuisql package", () => {
+describe("the package of the command", () => {
   const { path, json } = unpack(main)
+
+  test("is @postuisql/cli, and installs the command postuisql", () => {
+    assert.equal(mainPackageName, "@postuisql/cli")
+    assert.equal(json.name, mainPackageName)
+    assert.deepEqual(Object.keys(json.bin), ["postuisql"])
+    assert.deepEqual(json.publishConfig, { access: "public" })
+  })
 
   test("asks for the same version of the package of every target", () => {
     assert.equal(json.version, manifest.version)

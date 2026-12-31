@@ -1,5 +1,6 @@
-// The npm packages: `postuisql`, which holds the program as JavaScript and the command that starts
-// it, and one package for each target with its executable, which npm installs on that system only.
+// The npm packages: `@postuisql/cli`, which holds the program as JavaScript and the command that
+// starts it, and one package for each target with its executable, which npm installs on that system
+// only.
 import { spawnSync } from "node:child_process"
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -10,9 +11,15 @@ import { type ArchiveContent, isHost, type Target, targets } from "./archive.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 
+/** The name of the package that people install. Its command is `postuisql`. */
+export const mainPackageName = "@postuisql/cli"
+
+/** npm keeps a package with a scope private unless it is told otherwise. */
+const publishConfig = { access: "public" }
+
 /** The name of the package of a target. The command finds it from the names Node gives. */
 export function packageName(target: Target): string {
-  return `postuisql-${target.platform}-${target.arch}`
+  return `@postuisql/${target.platform}-${target.arch}`
 }
 
 function run(command: string, args: string[], cwd: string): void {
@@ -53,7 +60,8 @@ function pack(
     const destination = resolve(directory)
     mkdirSync(destination, { recursive: true })
     npm(["pack", "--ignore-scripts", "--pack-destination", destination], staging)
-    return join(destination, `${name}-${version}.tgz`)
+    // npm writes @postuisql/cli in postuisql-cli-<version>.tgz.
+    return join(destination, `${name.replace("@", "").replace("/", "-")}-${version}.tgz`)
   } finally {
     rmSync(staging, { recursive: true, force: true })
   }
@@ -71,9 +79,10 @@ export function createTargetPackage(
     writeJson(join(staging, "package.json"), {
       name,
       version,
-      description: `The executable of PostuiSQL for ${target.name}. Install postuisql instead.`,
+      description: `The executable of PostuiSQL for ${target.name}. Install ${mainPackageName} instead.`,
       license: project.license,
       repository: project.repository,
+      publishConfig,
       os: [target.platform],
       cpu: [target.arch],
       // Not installed on Alpine, where the executable does not start.
@@ -114,20 +123,21 @@ function bundleTui(destination: string): string {
   return manifest.version
 }
 
-/** Writes the `postuisql` package in a directory. Returns the path of its .tgz file. */
+/** Writes the `@postuisql/cli` package in a directory. Returns the path of its .tgz file. */
 export function createMainPackage(version: string, directory: string): string {
-  return pack("postuisql", version, directory, (staging) => {
+  return pack(mainPackageName, version, directory, (staging) => {
     const tsc = join(root, "node_modules", "typescript", "bin", "tsc")
     run(process.execPath, [tsc, "--project", "tsconfig.npm.json", "--outDir", staging], root)
     const tui = bundleTui(join(staging, "node_modules", "tui"))
     // Replaces the copy that tsc makes, because the program reads its version there.
     writeJson(join(staging, "package.json"), {
-      name: "postuisql",
+      name: mainPackageName,
       version,
       description: project.description,
       keywords: ["postgresql", "postgres", "sql", "database", "client", "terminal", "tui", "vim"],
       license: project.license,
       repository: project.repository,
+      publishConfig,
       type: "module",
       bin: { postuisql: "npm/postuisql.js" },
       // The first version that can start the executable. Without it, the command asks for Node 24.
@@ -150,7 +160,7 @@ export function createMainPackage(version: string, directory: string): string {
 export function installPackages(files: readonly string[], directory: string): string {
   writeJson(join(directory, "package.json"), { private: true })
   npm(["install", "--offline", "--no-audit", "--no-fund", ...files], directory)
-  return join(directory, "node_modules", "postuisql", "npm", "postuisql.js")
+  return join(directory, "node_modules", mainPackageName, "npm", "postuisql.js")
 }
 
 function checkVersion(command: string, version: string, what: string): void {
@@ -187,7 +197,7 @@ export function checkPackages(
     mkdirSync(native)
     const command = installPackages([main, ofTarget], native)
     // Without the sources, only the executable can answer.
-    rmSync(join(native, "node_modules", "postuisql", "src"), { recursive: true })
+    rmSync(join(native, "node_modules", mainPackageName, "src"), { recursive: true })
     checkVersion(command, version, "the executable")
     return true
   } finally {

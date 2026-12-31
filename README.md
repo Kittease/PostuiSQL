@@ -60,8 +60,8 @@ irm https://raw.githubusercontent.com/Kittease/PostuiSQL/main/install.ps1 | iex
 With npm, on any of them:
 
 ```sh
-npx postuisql --demo       # try it without installing it
-npm install -g postuisql   # install the postuisql command
+npx @postuisql/cli --demo       # try it without installing it
+npm install -g @postuisql/cli   # install the postuisql command
 ```
 
 <details>

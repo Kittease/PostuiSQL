@@ -93,7 +93,7 @@ jobs:
     name: Publish on npm
     needs: [prepare, ci, binaries, publish]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Look for the npm token
         id: token
@@ -116,15 +116,34 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      # The package of each system goes first, since postuisql asks for them. A version cannot be
+      # The package of each system goes first, since @postuisql/cli asks for them. The name comes from
+      # the package.json of the archive: its file name does not show the scope. A version cannot be
       # published twice, so a second run skips what the first one published.
       - name: Publish the packages
         if: steps.token.outputs.found == 'true'
         run: |
           tag=latest
           if [ "$PRERELEASE" = true ]; then tag=next; fi
-          for file in packages/*/postuisql-[a-z]*.tgz packages/npm-linux-x64/postuisql-[0-9]*.tgz; do
-            package="$(basename "$file" "-$VERSION.tgz")@$VERSION"
+          field() {
+            tar -xzOf "$1" package/package.json |
+              node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).$2"
+          }
+          files=()
+          for file in packages/*/*.tgz; do
+            name="$(field "$file" name)"
+            case "$name" in
+              @postuisql/cli) ;; # Every artifact has it. The one of linux-x64 is added at the end.
+              @postuisql/*) files+=("$file") ;;
+              *)
+                echo "::error title=Not published on npm::$file holds $name, which is not in the scope @postuisql."
+                exit 1
+                ;;
+            esac
+          done
+          files+=(packages/npm-linux-x64/postuisql-cli-*.tgz)
+          for file in "${files[@]}"; do
+            name="$(field "$file" name)"
+            package="$name@$(field "$file" version)"
             if [ -n "$(npm view "$package" version 2> /dev/null)" ]; then
               echo "$package is already published."
             else
@@ -133,5 +152,7 @@ jobs:
           done
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          VERSION: ${{ needs.prepare.outputs.version }}
           PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          # npm tries again after a 429 or a 5xx, first after 10 seconds, then every minute. It does
+          # not after a 403.
+          npm_config_fetch_retries: 4
