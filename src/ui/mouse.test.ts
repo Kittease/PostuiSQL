@@ -438,6 +438,8 @@ describe("what is over the panels", () => {
       for (const [x, y] of everywhere) {
         ui.terminal.click(x, y)
       }
+      // The help says that a click does nothing: a key that scrolls nowhere ends that.
+      ui.press(...(key === "?" ? ["k"] : []))
       assert.equal(ui.screen(), before)
       assert.deepEqual([ui.app.state.focus, grid.row], ["results", 0])
     }

@@ -77,7 +77,7 @@ test("a feature takes what is typed in its own mode, except the keys that are bo
   assert.equal(ui.stops(), 0)
   // The help is in front of it: it gets the keys, in the mode of the app.
   ui.update((state) => {
-    state.help = { offset: 0 }
+    state.help = { offset: 0, ignored: "" }
   })
   assert.doesNotMatch(ui.screen(), / INSERT /)
   ui.press("x")

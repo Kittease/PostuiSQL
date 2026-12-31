@@ -20,6 +20,7 @@ import { drawDialog } from "./components/dialog-view.ts"
 import type { Area } from "./draw.ts"
 import { editorOptions } from "./editor/editor.actions.ts"
 import { featureInFront, focusOf, isTypingCommand, modeOf } from "./focus.ts"
+import { answerInHelp } from "./help.ts"
 import { hintLine } from "./hints.ts"
 import { type Context, createKeymap, isTyping } from "./keymap/keymap.ts"
 import { typedText } from "./keymap/keys.ts"
@@ -372,7 +373,12 @@ export function createApp(
       if (state.dialogs.length > 0) {
         return false
       }
-      return key.mouse === undefined ? takeKey(key) : pointer.take(key.mouse)
+      const inHelp = state.help !== null
+      const used = key.mouse === undefined ? takeKey(key) : pointer.take(key.mouse)
+      if (inHelp && answerInHelp(app, key, used)) {
+        host?.redraw()
+      }
+      return used
     },
     typing: () => isTyping(modeOf(state, panels, features)),
     start: (connected) => {

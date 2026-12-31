@@ -57,6 +57,8 @@ export interface BusyTask {
 export interface HelpState {
   /** The first line in view. A resize can leave it past the end: drawing and scrolling allow it. */
   offset: number
+  /** The last key, or the click, when it did nothing: the help says so. Otherwise empty. */
+  ignored: string
 }
 
 /** A search whose text is being typed after `/`, whatever it looks in. */

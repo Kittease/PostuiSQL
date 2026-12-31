@@ -17,6 +17,7 @@ export const expected: readonly string[] = [
   "PostuiSQL needs a terminal",
   "The server closed",
   "j k scroll · Esc close",
+  "x does nothing here. Esc closes.",
 ]
 
 export async function run(): Promise<void> {
@@ -67,6 +68,7 @@ export async function run(): Promise<void> {
     "?",
     "ctrl+d",
     "k",
+    "x",
     "G",
     "escape",
   ]) {

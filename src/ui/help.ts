@@ -1,6 +1,6 @@
 // The list of keys, drawn over the panels. It is made from the registered actions and the keys
 // bound to them, so it is right whatever a feature adds or the user remaps.
-import { center, type Rect, truncate, widthOf } from "tui"
+import { center, type Key, type Rect, truncate, widthOf } from "tui"
 import { usageOf } from "./command-line/registry.ts"
 import { type Area, drawOverlay, put } from "./draw.ts"
 import { panelFocus } from "./focus.ts"
@@ -13,7 +13,7 @@ import {
   type Keymap,
   type Mode,
 } from "./keymap/keymap.ts"
-import { displayKeys } from "./keymap/keys.ts"
+import { chordOf, displayKeys } from "./keymap/keys.ts"
 import type { App } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 
@@ -184,16 +184,56 @@ export function drawHelp(area: Area, app: App): void {
     put(inside, 2, row, truncate(keys, keysWidth), { bg: theme.overlay, fg: theme.focus })
     put(inside, keysWidth + 4, row, truncate(description, room), { bg: theme.overlay })
   }
+  let end = box.columns - 2
   if (shown.length < lines.length) {
     const position = ` ${first + 1}-${first + shown.length} of ${lines.length} `
-    const column = box.columns - 2 - widthOf(position)
-    put(outside, column, box.rows - 1, position, { bg: theme.overlay, fg: theme.muted })
+    end -= widthOf(position)
+    put(outside, end, box.rows - 1, position, { bg: theme.overlay, fg: theme.muted })
   }
+  const answer = ignoredText(app)
+  if (answer !== "") {
+    put(outside, 2, box.rows - 1, truncate(answer, end - 3), { bg: theme.overlay, bold: true })
+  }
+}
+
+/** Says that the last key did nothing, and which one closes the help. */
+function ignoredText({ state, keymap }: App): string {
+  const ignored = state.help?.ignored ?? ""
+  if (ignored === "") {
+    return ""
+  }
+  const close = keymap.bindings().find(({ action }) => action === "help.close")
+  const how = close === undefined ? "" : ` ${displayKeys(close.chords)} closes.`
+  return ` ${ignored} does nothing here.${how} `
+}
+
+/**
+ * Keeps what a key or a click did while the help was open, so that the help answers one that does
+ * nothing: without a word, the app looks frozen. Returns whether there is something else to say.
+ *
+ * @param used whether it did something.
+ */
+export function answerInHelp({ state }: App, key: Key, used: boolean): boolean {
+  const { help } = state
+  if (help === null) {
+    return false
+  }
+  const chord = chordOf(key)
+  const isClick = key.mouse?.action === "press"
+  // The release of a key, or what the mouse sends after a click, says nothing new.
+  if (!used && chord === null && !isClick) {
+    return false
+  }
+  const before = help.ignored
+  // Ctrl+z is for the terminal: it leaves the app for the shell.
+  const isIgnored = !used && chord !== "ctrl+z"
+  help.ignored = isIgnored ? (chord === null ? "A click" : displayKeys([chord])) : ""
+  return help.ignored !== before
 }
 
 /** Opens the help at its start. */
 export function openHelp({ state }: App): void {
-  state.help = { offset: 0 }
+  state.help = { offset: 0, ignored: "" }
 }
 
 /** Scrolls the help. `distance` gives the lines to move by from the number of lines in view. */

@@ -57,7 +57,7 @@ test("a search being typed takes the keys, whatever the panel", () => {
 
 test("the help takes the keys, and the panel behind it is still known", () => {
   const state = createState()
-  state.help = { offset: 0 }
+  state.help = { offset: 0, ignored: "" }
   assert.deepEqual(focusOf(state, panels), { component: "help", modal: true })
   assert.deepEqual(panelFocus(state, panels), { panel: "profiles" })
 })
@@ -72,6 +72,6 @@ test("the last feature that wants the keys gets them, below a search and the hel
   assert.deepEqual(focusOf(state, panels, [wants(null), {}]), { panel: "profiles" })
   state.searching = typed
   assert.deepEqual(focusOf(state, panels, features), { component: "search", modal: true })
-  state.help = { offset: 0 }
+  state.help = { offset: 0, ignored: "" }
   assert.deepEqual(focusOf(state, panels, features), { component: "help", modal: true })
 })

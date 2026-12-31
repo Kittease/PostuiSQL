@@ -8,6 +8,7 @@ import { prompt } from "./components/dialog.ts"
 import { openSample } from "./demo.ts"
 import { shownPopup } from "./editor/completion.ts"
 import { openHelp } from "./help.ts"
+import { displayKeys } from "./keymap/keys.ts"
 
 const sizes = [
   [80, 24],
@@ -295,6 +296,42 @@ test("a password asked over the help takes the keys, then the help has them agai
   assert.equal(ui.app.state.help?.offset, 1)
   ui.press("escape", "j")
   assert.equal(ui.app.state.grid?.row, 1)
+})
+
+for (const size of sizes) {
+  test(`at ${size.join("x")}, the help says when a key or a click does nothing`, async () => {
+    const ui = await openRows(size)
+    ui.press("?")
+    const opened = ui.screen()
+    for (const [key, shown] of [
+      ["x", "x"],
+      ["enter", "Enter"],
+      ["tab", "Tab"],
+      ["ctrl+l", "Ctrl+l"],
+    ] as const) {
+      ui.press(key)
+      assert.ok(ui.screen().includes(`─ ${shown} does nothing here. Esc closes. ─`), ui.screen())
+    }
+    ui.terminal.click(40, 12)
+    assert.match(ui.screen(), /─ A click does nothing here\. Esc closes\. ─/)
+    assert.match(ui.screen(), / 1-\d+ of \d+ /)
+    ui.press("k")
+    assert.equal(ui.screen(), opened)
+    ui.press("x", "escape", "?")
+    assert.equal(ui.screen(), opened)
+  })
+}
+
+test("the answer of the help is cut on a narrow screen, and names the key of the user", async () => {
+  const ui = await openRows()
+  const { keymap } = ui.app
+  keymap.unbind("help.close")
+  keymap.bind("help.close", { context: "component:help", keys: "ctrl+q" })
+  ui.press("?", "x")
+  assert.ok(ui.screen().includes(`x does nothing here. ${displayKeys(["ctrl+q"])} closes.`))
+  ui.terminal.resize(60, 16)
+  ui.press("pagedown", "x", "ctrl+l")
+  assert.match(ui.screen(), /╰─ Ctrl\+l does nothing here\..*… ?─* \d+-\d+ of \d+ ─╯/)
 })
 
 /** The middle of the times that some work takes, in milliseconds. */
