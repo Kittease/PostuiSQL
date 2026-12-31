@@ -25,11 +25,15 @@ const checkAfter = { statements: 100, characters: 100_000 }
 
 /** Drops the oldest statements of a file that has too many. */
 async function trim({ files }: Services, path: string): Promise<void> {
-  const entries = readEntries((await files.readText(path)) ?? "")
-  const kept = newestEntries(entries, historyLimits)
-  if (kept.length < entries.length) {
-    await files.writeText(path, kept.map(writeEntry).join(""), { private: true })
-  }
+  await files.changeText(
+    path,
+    (text) => {
+      const entries = readEntries(text)
+      const kept = newestEntries(entries, historyLimits)
+      return kept.length < entries.length ? kept.map(writeEntry).join("") : null
+    },
+    { private: true },
+  )
 }
 
 /**
