@@ -389,7 +389,7 @@ describe(":bd", () => {
     const ui = await openModified()
     assert.match(prose(ui), /Close pending-orders .*Save them and close/)
     await press(ui, "enter")
-    assert.equal(saved(ui)?.text, "-- @title Pending\nselect 1;")
+    assert.equal(saved(ui)?.text, "-- @title Pending\nselect 1;\n")
     assert.equal(saved(ui)?.title, "Pending")
     assert.equal(ui.app.state.open, null)
   })

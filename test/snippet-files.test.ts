@@ -15,18 +15,25 @@ import { type TestContext, test } from "node:test"
 import { createTestApp } from "tui"
 import { configLocations, systemEnvironment } from "../src/config/paths.ts"
 import { createConfigService } from "../src/config/service.ts"
-import { createFakeServices } from "../src/core/fakes/index.ts"
+import { computedField, createFakeServices } from "../src/core/fakes/index.ts"
 import type { Services } from "../src/core/index.ts"
 import { createApp } from "../src/ui/app.ts"
 import { followDelayMs } from "../src/ui/queries/files.ts"
 
-/** The interface in an empty project, in a home directory of its own. */
-async function openProject(t: TestContext, columns: number, rows: number) {
+/** A profile for a test that runs a statement. */
+const profile = '[profiles.shop]\nhost = "localhost"\ndatabase = "shop"\nuser = "ada"\n'
+
+/** The interface in an empty project, in a home directory of its own with these profiles. */
+async function openProject(t: TestContext, columns: number, rows: number, profiles = "") {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "postuisql-")))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const home = join(root, "home")
   const project = join(home, "shop")
   mkdirSync(project, { recursive: true })
+  if (profiles !== "") {
+    mkdirSync(join(home, ".postuisql"))
+    writeFileSync(join(home, ".postuisql", "profiles.toml"), profiles)
+  }
   const env = { HOME: home, USERPROFILE: home }
   const config = createConfigService(
     configLocations({ ...systemEnvironment(), cwd: project, env, home }),
@@ -63,6 +70,7 @@ async function openProject(t: TestContext, columns: number, rows: number) {
     join(scope === "repo" ? project : home, ".postuisql", "queries", `${name}.sql`)
   return {
     app,
+    shop: fakes.shop,
     press,
     type: (text: string) => terminal.type(text),
     command: async (line: string) => {
@@ -108,14 +116,19 @@ for (const [columns, rows] of [
     // The repository is the first choice of the list.
     await ui.command("saveas sales/revenue")
     await ui.press("g", "g", "enter")
-    assert.equal(ui.read("repo", "sales/revenue"), "select 1;")
+    assert.equal(ui.read("repo", "sales/revenue"), "select 1;\n")
+    assert.equal(ui.text(), "select 1;")
+    // The line break of the file is not a change made by another program.
+    await ui.look()
+    assert.equal(ui.text(), "select 1;")
+    assert.doesNotMatch(ui.screen(), /\[\+\]/)
     assert.match(ui.screen(), /5 SQL · sales\/revenue ─/)
 
     // The header is written by another program, then only the statement is changed here.
     ui.write("repo", "sales/revenue", `${header}select 1;\n`)
     await ui.look()
-    assert.equal(ui.text(), `${header}select 1;\n`)
-    await ui.press("G", "k", "w", "x", "i")
+    assert.equal(ui.text(), `${header}select 1;`)
+    await ui.press("G", "w", "x", "i")
     ui.type("2")
     await ui.press("escape")
     assert.match(ui.screen(), /sales\/revenue \[\+\]/)
@@ -140,7 +153,7 @@ for (const [columns, rows] of [
     assert.ok(!ui.has("repo", "costs") && ui.has("user", "sales/revenue"))
     assert.match(ui.screen(), /5 SQL · scratch ─/)
     assert.doesNotMatch(ui.screen(), /◇ costs/)
-    assert.equal(ui.text(), `${header}select 2;\n`)
+    assert.equal(ui.text(), `${header}select 2;`)
   })
 }
 
@@ -151,4 +164,68 @@ test("a name that leads out of the folder is refused", async (t) => {
   assert.match(ui.app.state.notifications.at(0)?.message ?? "", /cannot be a snippet name/)
   assert.ok(!existsSync(join(ui.project, ".postuisql")))
   assert.equal(ui.app.state.open, null)
+})
+
+/** The kinds of ends that a file can come with, and what a change makes of them. */
+const ends = [
+  { end: "\n", changed: "\n" },
+  { end: "", changed: "\n" },
+  { end: "\n\n\n", changed: "\n" },
+  { end: "\r\n", changed: "\r\n" },
+  { end: "\n-- a\r\n", changed: "\n-- a\n" },
+] as const
+
+for (const { end, changed } of ends) {
+  test(`a file that ends with ${JSON.stringify(end)} keeps its bytes until it is changed`, async (t) => {
+    const ui = await openProject(t, 80, 24)
+    const text = `select 1;${end}`
+    ui.write("repo", "one", text)
+    await ui.press("g", "4")
+    await ui.look()
+    await ui.press("G", "enter")
+    assert.equal(ui.text().startsWith("select 1;"), true)
+    await ui.command("w")
+    assert.equal(ui.app.state.notifications.at(-1)?.message, "one.sql is saved.")
+    assert.equal(ui.read("repo", "one"), text)
+    assert.doesNotMatch(ui.screen(), /\[\+\]/)
+
+    await ui.press("g", "g", "0", "x")
+    const typed = ui.text()
+    await ui.command("w")
+    assert.equal(ui.read("repo", "one"), `elect 1;${changed}`)
+    await ui.look()
+    assert.equal(ui.text(), typed)
+    assert.doesNotMatch(ui.screen(), /\[\+\]/)
+    assert.doesNotMatch(ui.screen(), /changed on the disk/)
+  })
+}
+
+test("empty lines typed at the end are not in the file, and stay in the buffer", async (t) => {
+  const ui = await openProject(t, 80, 24)
+  await ui.press("g", "5", "i")
+  ui.type("select 1;")
+  await ui.press("enter", "enter", "escape")
+  await ui.command("saveas one")
+  await ui.press("g", "g", "enter")
+  assert.equal(ui.read("repo", "one"), "select 1;\n")
+  await ui.look()
+  await ui.command("w")
+  assert.equal(ui.read("repo", "one"), "select 1;\n")
+  assert.equal(ui.text(), "select 1;\n\n")
+  assert.doesNotMatch(ui.screen(), /\[\+\]/)
+})
+
+test("the chart of a file without a line break at its end gives it one", async (t) => {
+  const ui = await openProject(t, 80, 24, profile)
+  const sql = "select 'a' as x, 1 as y"
+  const fields = [computedField("x", 25), computedField("y", 23)]
+  ui.shop.respond(sql, { fields, rows: [["a", "1"]] })
+  ui.write("repo", "one", sql)
+  await ui.press("enter", "g", "4")
+  await ui.look()
+  await ui.press("G", "enter", "enter")
+  await ui.press("g", "6", "]", "]", "c", "enter")
+  assert.equal(ui.read("repo", "one"), `-- @chart bar x=x y=y\n${sql}\n`)
+  assert.equal(ui.text(), `-- @chart bar x=x y=y\n${sql}`)
+  assert.doesNotMatch(ui.screen(), /\[\+\]/)
 })

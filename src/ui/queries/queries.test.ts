@@ -143,7 +143,7 @@ describe("the tree", () => {
     await goTo(ui, "pending")
     assert.match(ui.screen(), /─ hides your snippet ─╯/)
     await press(ui, "enter")
-    assert.equal(textOf(ui), "select 'pending';\n")
+    assert.equal(textOf(ui), "select 'pending';")
   })
 
   test("says when there is nothing, and when the files cannot be read", async () => {
@@ -216,7 +216,7 @@ describe(":w", () => {
     const ui = await openPanel()
     await goTo(ui, "revenue")
     await press(ui, "enter")
-    ui.press("G", "k", "d", "d")
+    ui.press("G", "d", "d")
     return ui
   }
 
@@ -241,9 +241,9 @@ describe(":w", () => {
   test("asks when another program changed the file", async () => {
     const changed = snippet("repo", "sales/revenue", "select 3;\n")
     for (const [keys, text, inFile] of [
-      [["enter"], `${header}select 1;\n`, "select 3;\n"],
-      [["g", "g", "enter"], `${header}select 1;\n`, `${header}select 1;\n`],
-      [["k", "enter"], "select 3;\n", "select 3;\n"],
+      [["enter"], `${header}select 1;`, "select 3;\n"],
+      [["g", "g", "enter"], `${header}select 1;`, `${header}select 1;\n`],
+      [["k", "enter"], "select 3;", "select 3;\n"],
     ] as const) {
       const ui = await openModified()
       writeFile(ui, changed)
@@ -311,7 +311,7 @@ describe(":saveas", () => {
     await command(ui, "saveas sales/new")
     assert.match(prose(ui), /Save sales\/new in › the repository .*your home directory/)
     await press(ui, "j", "enter")
-    assert.ok(saved(ui).includes("user/sales/new: select 1;"))
+    assert.ok(saved(ui).includes("user/sales/new: select 1;\n"))
     assert.deepEqual(titles(ui), ["sales/new"])
     assert.ok(rowsOf(ui).includes("  new"))
     await command(ui, "saveas other")
@@ -340,7 +340,7 @@ describe(":saveas", () => {
     await press(ui, "enter")
     assert.match(prose(ui), /Two snippets with the same name/)
     await press(ui, "y")
-    assert.ok(saved(ui).includes("repo/tries/one: select 1;"))
+    assert.ok(saved(ui).includes("repo/tries/one: select 1;\n"))
   })
 
   test("the earlier rows of a table do not come back in its place", async () => {
@@ -503,7 +503,7 @@ describe("a file that another program changes", () => {
     const ui = await openRevenue()
     writeFile(ui, changed)
     await look(ui)
-    assert.equal(textOf(ui), "select 3;\n")
+    assert.equal(textOf(ui), "select 3;")
     assert.deepEqual(titles(ui), ["sales/revenue"])
     assert.match(messages(ui)[0] ?? "", /revenue\.sql changed on the disk/)
     ui.press("u")
@@ -516,7 +516,7 @@ describe("a file that another program changes", () => {
     writeFile(ui, changed)
     await look(ui)
     ui.press("g", "t")
-    assert.equal(textOf(ui), "select 3;\n")
+    assert.equal(textOf(ui), "select 3;")
   })
 
   test("leaves what was typed", async () => {
@@ -535,7 +535,7 @@ describe("a file that another program changes", () => {
     assert.match(textOf(ui), /^-- @title/)
     ui.press("escape")
     await look(ui)
-    assert.equal(textOf(ui), "select 3;\n")
+    assert.equal(textOf(ui), "select 3;")
   })
 
   test("appears in the tree while the panel has the focus", async () => {

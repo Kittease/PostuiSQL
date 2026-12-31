@@ -27,3 +27,24 @@ export interface Snippet extends ScopedRef {
 export function snippetSql({ text }: Snippet): string {
   return text.startsWith("\uFEFF") ? text.slice(1) : text
 }
+
+/**
+ * The text of a snippet as an editor shows it: the line break that ends the file is not one more
+ * line to edit. `endWithLineBreak` puts it back.
+ */
+export function snippetText(snippet: Snippet): string {
+  return snippetSql(snippet).replace(/(\r\n|\r|\n)$/, "")
+}
+
+/**
+ * A text as a file keeps it: with one line break at its end, of the kind that it already has. Empty
+ * lines at the end are left out, and a text without anything else becomes an empty one.
+ */
+export function endWithLineBreak(text: string): string {
+  let end = text.length
+  while (end > 0 && (text[end - 1] === "\n" || text[end - 1] === "\r")) {
+    end--
+  }
+  const lineBreak = /\r\n|\r|\n/.exec(text)?.[0] ?? "\n"
+  return end === 0 ? "" : text.slice(0, end) + lineBreak
+}

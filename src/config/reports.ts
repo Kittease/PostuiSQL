@@ -1,12 +1,13 @@
 // Dashboards: the `.toml` files of `reports/` in the configuration directory of each scope.
-import type {
-  ConfigProblem,
-  Loaded,
-  Report,
-  ReportBlock,
-  Scope,
-  ScopedRef,
-  ScopedStore,
+import {
+  type ConfigProblem,
+  endWithLineBreak,
+  type Loaded,
+  type Report,
+  type ReportBlock,
+  type Scope,
+  type ScopedRef,
+  type ScopedStore,
 } from "../core/index.ts"
 import type { ConfigLocations } from "./paths.ts"
 import { parseReport, patchReport } from "./report-format.ts"
@@ -71,7 +72,9 @@ export function createReportStore(locations: ConfigLocations): ReportStore {
       if (problem !== null) {
         throw new Error(problem.message)
       }
-      files.write(report.scope, report.name, changedText(text ?? "", report, file))
+      const before = text ?? ""
+      const after = changedText(before, report, file)
+      files.write(report.scope, report.name, after === before ? before : endWithLineBreak(after))
     },
 
     async rename(ref, name) {

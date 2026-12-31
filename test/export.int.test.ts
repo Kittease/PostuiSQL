@@ -163,3 +163,15 @@ for (const table of [
     rmSync(file)
   })
 }
+
+test("a file of every format ends with one line break", async (t) => {
+  const ui = await openRows("select id, name from customers order by id limit 3")
+  t.after(ui.finish)
+  for (const format of ["csv", "json", "sql"]) {
+    const file = join(directory, `customers.${format}`)
+    type(ui, `export ${format} ${file}`)
+    await ui.settle()
+    assert.equal(lastMessage(ui), `Exported 3 rows to ${file}.`)
+    assert.match(readFileSync(file, "utf8"), /[^\r\n]\n$/, format)
+  }
+})

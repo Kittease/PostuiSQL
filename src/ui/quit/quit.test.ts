@@ -109,8 +109,8 @@ for (const [columns, rows] of [
       assert.match(prose(ui), /2 snippets are not saved: pending, sales\/revenue\./)
       await press(ui, "g", "g", "enter")
       assert.equal(ui.stops(), 1)
-      assert.equal(fileOf(ui, "pending"), `-- mine ${original("pending")}`)
-      assert.equal(fileOf(ui, "sales/revenue"), `-- mine ${original("sales/revenue")}`)
+      assert.equal(fileOf(ui, "pending"), `-- mine ${original("pending")}\n`)
+      assert.equal(fileOf(ui, "sales/revenue"), `-- mine ${original("sales/revenue")}\n`)
       assert.equal(fileOf(ui, "costs"), original("costs"))
     })
 
@@ -229,7 +229,7 @@ describe("saving", () => {
     await change(ui, "pending")
     queue(ui, 2)
     await press(ui, "q", "g", "g", "enter")
-    assert.equal(fileOf(ui, "pending"), `-- mine ${original("pending")}`)
+    assert.equal(fileOf(ui, "pending"), `-- mine ${original("pending")}\n`)
     assert.equal(ui.stops(), 0)
     assert.equal(queued(ui), 2)
     assert.match(ui.screen(), /─ Review 2 changes ─/)
@@ -295,7 +295,7 @@ describe("a text without a file", () => {
     assert.match(prose(ui), /Save only the snippet and quit/)
     await press(ui, "g", "g", "enter")
     assert.equal(ui.stops(), 1)
-    assert.equal(fileOf(ui, "pending"), `-- mine ${original("pending")}`)
+    assert.equal(fileOf(ui, "pending"), `-- mine ${original("pending")}\n`)
   })
 })
 
@@ -320,7 +320,7 @@ describe("a transaction that is open", () => {
     assert.equal(asks(ui), 0)
     assert.equal(ui.stops(), 1)
     assert.equal(lastStatement(ui), "ROLLBACK")
-    assert.equal(fileOf(ui, "pending"), `-- mine ${original("pending")}`)
+    assert.equal(fileOf(ui, "pending"), `-- mine ${original("pending")}\n`)
   })
 
   test("stays open with the interface", async () => {
@@ -338,7 +338,7 @@ test("a read-only profile asks about snippets too", async () => {
   await change(ui, "pending")
   await press(ui, "q", "g", "g", "enter")
   assert.equal(ui.stops(), 1)
-  assert.equal(fileOf(ui, "pending"), `-- mine ${original("pending")}`)
+  assert.equal(fileOf(ui, "pending"), `-- mine ${original("pending")}\n`)
 })
 
 test("the guards of others are still asked after the answer", async () => {

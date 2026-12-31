@@ -74,6 +74,8 @@ async function press(ui: UiTest, ...keys: string[]): Promise<void> {
 
 const textOf = (ui: UiTest) => ui.app.state.editor.vim.buffer.text
 const message = (ui: UiTest) => ui.app.state.notifications.at(-1)?.message ?? ""
+/** The text of a file as the editor has it: without the line break at its end. */
+const shown = (text: string) => text.replace(/\n$/, "")
 const savedText = (ui: UiTest, name = monthly.name) =>
   ui.services.config.snippets.items.find((snippet) => snippet.name === name)?.text
 
@@ -123,7 +125,7 @@ describe("the form", () => {
     await press(ui, "l", "l", "l", "enter")
     const expected = monthly.text.replace("@chart bar", "@chart line")
     assert.match(ui.screen(), /line · 3 rows/)
-    assert.equal(textOf(ui), expected)
+    assert.equal(textOf(ui), shown(expected))
     assert.equal(savedText(ui), expected)
     assert.equal(isModified(ui.app.state.editor), false)
     assert.equal(message(ui), "Saved the chart in sales/monthly.sql.")
@@ -160,7 +162,7 @@ describe("the form", () => {
     assert.match(ui.screen(), /This type needs a y column\./)
     await press(ui, "escape")
     assert.equal(savedText(ui), monthly.text)
-    assert.equal(textOf(ui), monthly.text)
+    assert.equal(textOf(ui), shown(monthly.text))
   })
 
   test("takes any column for a table, and no x where the type needs none", async () => {
@@ -384,7 +386,7 @@ describe("opening a snippet", () => {
     const ui = await connect()
     ui.update((state) => state.editor.vim.replaceText("select 1"))
     await open(ui, monthly)
-    assert.equal(textOf(ui), monthly.text)
+    assert.equal(textOf(ui), shown(monthly.text))
     ui.press("ctrl+o")
     assert.equal(textOf(ui), "select 1")
   })
@@ -427,7 +429,7 @@ describe("opening a snippet", () => {
     const marked = snippetOf(`\ufeff${monthly.text}`)
     ui.services.config.snippets.items = [marked]
     await open(ui, marked)
-    assert.equal(textOf(ui), monthly.text)
+    assert.equal(textOf(ui), shown(monthly.text))
     await press(ui, "c", "l", "enter")
     assert.match(savedText(ui) ?? "", /^\ufeff-- @title Monthly sales\n-- @chart stacked-bar/)
     assert.equal(isModified(ui.app.state.editor), false)

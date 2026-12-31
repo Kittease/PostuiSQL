@@ -12,10 +12,11 @@ import {
 import {
   type ChartSpec,
   type ChartType,
+  endWithLineBreak,
   type Field,
   type ScopedRef,
   type Snippet,
-  snippetSql,
+  snippetText,
   visible,
 } from "../../core/index.ts"
 import { createTypeRegistry } from "../../pg/types/index.ts"
@@ -261,7 +262,8 @@ async function saveInFile(
       `The chart is only in the SQL panel: the file ${visible(name)}.sql is gone or cannot be read.`,
     )
   }
-  const text = withChart(saved.text, chart)
+  const changed = withChart(saved.text, chart)
+  const text = changed === saved.text ? changed : endWithLineBreak(changed)
   const { metadata } = parseSnippetHeader(text)
   const next: Snippet = {
     scope,
@@ -273,5 +275,5 @@ async function saveInFile(
     chart: metadata.chart,
   }
   await snippets.save(next)
-  setSaved(editor, snippetSql(next))
+  setSaved(editor, snippetText(next))
 }

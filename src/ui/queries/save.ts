@@ -2,24 +2,38 @@
 
 import { pathOfItem } from "../../config/scoped-files.ts"
 import { parseSnippet, snippetFiles } from "../../config/snippets.ts"
-import { type Scope, type Snippet, snippetSql, visible } from "../../core/index.ts"
+import {
+  endWithLineBreak,
+  type Scope,
+  type Snippet,
+  snippetText,
+  visible,
+} from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import type { BufferContent } from "../buffers/buffers.state.ts"
 import { bufferOf, contentOf, setOpen } from "../buffers/buffers.ts"
 import { countChanges } from "../changes.ts"
 import { confirm, select } from "../components/dialog.ts"
-import { type EditorState, isModified, isSameText, linesOf } from "../editor/editor.ts"
+import { type EditorState, isModified, isSameFile, isSameText, linesOf } from "../editor/editor.ts"
 import type { App } from "../panel.ts"
 import { describeScope } from "../profiles/profile-form.ts"
 import { loadQueries, readAgain } from "./files.ts"
 import { acceptsTwin, usualScope } from "./scopes.ts"
 import { idOf } from "./tree.ts"
 
-/** Writes a text as a file does: with its line breaks, and the mark that some editors put first. */
-function asWritten(text: string, file: string): string {
+/**
+ * Writes a text as a file does: with its line breaks, and the mark that some editors put first. A
+ * file that already has this text stays as it is, whatever its end.
+ */
+function asWritten(text: string, saved: Snippet): string {
+  const file = saved.text
+  if (isSameText(linesOf(text), linesOf(snippetText(saved)))) {
+    return file
+  }
   const mark = file.startsWith("\uFEFF") ? "\uFEFF" : ""
   const isWindows = file.includes("\r\n") && !/(?<!\r)\n/.test(file)
-  return mark + (isWindows ? text.replaceAll("\n", "\r\n") : text)
+  const ended = endWithLineBreak(text)
+  return mark + (isWindows ? ended.replaceAll("\n", "\r\n") : ended)
 }
 
 /** The file of a snippet as it is now, or null when there is none. Throws when it cannot be read. */
@@ -41,8 +55,8 @@ async function fileOf({ services }: App, scope: Scope, name: string): Promise<Sn
 
 /** Asks before a change that another program made in the file is lost. Returns whether to write. */
 async function mayReplace(app: App, editor: EditorState, file: Snippet): Promise<boolean> {
-  const lines = linesOf(snippetSql(file))
-  if (isSameText(lines, editor.saved) || isSameText(lines, editor.vim.buffer.lines)) {
+  const lines = linesOf(snippetText(file))
+  if (isSameFile(lines, editor.saved) || isSameFile(lines, editor.vim.buffer.lines)) {
     return true
   }
   const answer = await select(app, {
@@ -76,7 +90,7 @@ export async function saveSnippet(app: App, content: BufferContent): Promise<boo
     return false
   }
   const { lines, text } = editor.vim.buffer
-  const written = file === null ? text : asWritten(text, file.text)
+  const written = file === null ? endWithLineBreak(text) : asWritten(text, file)
   await app.services.config.snippets.save(parseSnippet({ scope, name }, written))
   // Not the lines of now: more can have been typed meanwhile.
   editor.saved = lines
@@ -163,7 +177,7 @@ export async function saveAs(app: App, name: string): Promise<void> {
     return
   }
   const { lines, text } = editor.vim.buffer
-  await config.snippets.save(parseSnippet({ scope, name }, text))
+  await config.snippets.save(parseSnippet({ scope, name }, endWithLineBreak(text)))
   editor.saved = lines
   setOpen(state, id, { kind: "snippet", scope, name })
   await loadQueries(app, idOf("snippet", scope, name))

@@ -259,6 +259,7 @@ A wrong line is reported with its number and ignored; the snippet can still be u
 The Queries & reports panel lists the files of each scope: the folders, the snippets (`◇`), then the reports (`▦`). When both scopes have a name, only the one of the repository is listed, with the note `+yours`, as in the CLI. The one of the user comes back when the other is renamed or deleted.
 
 - `:w` saves the snippet on the screen. It reviews the queued changes when there is no snippet, or when the text of the snippet is already saved. The header is a part of the text, so it is saved as it is written. The file keeps its line breaks, and the mark that some Windows editors write first.
+- A file that is written ends with one line break, so that a repository does not complain about it: snippets, reports, profiles and exports. The editor does not show it as an empty line, and empty lines typed at the end are not saved. A file whose text did not change keeps its bytes.
 - `:saveas <name>` saves any text of the SQL panel, and asks for the scope. The buffer becomes that snippet. It asks before it replaces a file, and refuses the name of a snippet that is open in another buffer.
 - A file that another program changed is read again within two seconds, as one undo step, when its buffer has no change of its own. Otherwise `:w` asks: replace the file, read it, or do nothing.
 - Renaming a snippet, or deleting it, follows in its buffer. The text of a deleted one stays open as a scratch query. Reports that use the old name are not changed: a message names them.

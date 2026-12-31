@@ -3,11 +3,17 @@
 import { reportFiles } from "../../config/reports.ts"
 import { pathOfItem } from "../../config/scoped-files.ts"
 import { snippetFiles } from "../../config/snippets.ts"
-import { type Report, type ScopedRef, type Snippet, snippetSql, visible } from "../../core/index.ts"
+import {
+  type Report,
+  type ScopedRef,
+  type Snippet,
+  snippetText,
+  visible,
+} from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import { contentOf } from "../buffers/buffers.ts"
 import { goToId } from "../components/list.ts"
-import { type EditorState, isModified, isSameText, linesOf } from "../editor/editor.ts"
+import { type EditorState, isModified, isSameFile, linesOf } from "../editor/editor.ts"
 import type { App } from "../panel.ts"
 import { readFiles, type SavedFiles } from "../report/report.ts"
 import type { AppState } from "../state.ts"
@@ -123,7 +129,7 @@ export function tellMistakes({ state, services }: App, { scope, name }: ScopedRe
 /** Puts the text of the file in an editor, as one undo step. */
 export function readAgain(editor: EditorState, file: Snippet): void {
   editor.vim.settle()
-  editor.vim.replaceText(snippetSql(file))
+  editor.vim.replaceText(snippetText(file))
   editor.saved = editor.vim.buffer.lines
 }
 
@@ -143,12 +149,12 @@ function readBuffersAgain(state: AppState, snippets: readonly Snippet[]): boolea
     if (file === undefined) {
       continue
     }
-    const lines = linesOf(snippetSql(file))
+    const lines = linesOf(snippetText(file))
     const { vim } = editor
-    if (isSameText(lines, editor.saved)) {
+    if (isSameFile(lines, editor.saved)) {
       continue
     }
-    if (isSameText(lines, vim.buffer.lines)) {
+    if (isSameFile(lines, vim.buffer.lines)) {
       editor.saved = vim.buffer.lines
       changed = true
     } else if (!isModified(editor) && vim.mode === "normal" && vim.pending === "") {

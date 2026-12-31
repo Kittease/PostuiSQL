@@ -523,3 +523,33 @@ test("can serve as the profiles of ConfigService", async () => {
   await profiles.save(shop)
   assert.deepEqual((await profiles.list()).value, [shop])
 })
+
+test("a changed file ends with one line break, and one that is not changed stays", async () => {
+  for (const [end, lineBreak] of [
+    ["", "\n"],
+    ["\n", "\n"],
+    ["\n\n\n", "\n"],
+    ["\r\n\r\n", "\r\n"],
+  ] as const) {
+    const lines = [
+      "[profiles.shop]",
+      'host = "localhost"',
+      'database = "shop"',
+      'user = "postgres"',
+    ]
+    const text = lines.join(lineBreak)
+    put("repo", text + end)
+    await store.save(shop)
+    assert.equal(read("repo"), text + end)
+    await store.save({ ...shop, user: "ada" })
+    assert.equal(read("repo"), text.replace("postgres", "ada") + lineBreak)
+    put("repo", text + end)
+    await store.rename(shop, "store")
+    assert.equal(read("repo"), text.replace("profiles.shop", "profiles.store") + lineBreak)
+    put("repo", text + end)
+    await store.create({ ...shop, name: "other" })
+    assert.match(read("repo"), /read_only = false\r?\n$/)
+    await store.remove({ scope: "repo", name: "other" })
+    assert.equal(read("repo"), text + lineBreak)
+  }
+})

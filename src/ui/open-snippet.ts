@@ -1,5 +1,5 @@
 // Opening a saved query from another panel: its buffer is shown, and its chart appears.
-import { type Snippet, snippetSql } from "../core/index.ts"
+import { type Snippet, snippetText } from "../core/index.ts"
 import { splitStatements } from "../sql/statements.ts"
 import { focusPanel, notify, openObject, showTab } from "./actions.ts"
 import { isBufferOpen } from "./buffers/buffers.ts"
@@ -20,7 +20,7 @@ export function openSnippet(app: App, snippet: Snippet): void {
     notify(state, message, "warning")
     return
   }
-  openObject(state, { kind: "snippet", scope, name }, snippetSql(snippet))
+  openObject(state, { kind: "snippet", scope, name }, snippetText(snippet))
   if (chart === null) {
     focusPanel(state, "sql")
     return

@@ -48,6 +48,22 @@ export function isSameText(lines: readonly string[], others: readonly string[]):
   return lines.length === others.length && lines.every((line, index) => line === others[index])
 }
 
+/**
+ * Whether two texts are the same once they are in a file, which does not keep the empty lines at
+ * the end.
+ */
+export function isSameFile(lines: readonly string[], others: readonly string[]): boolean {
+  const length = lengthInFile(lines)
+  return (
+    length === lengthInFile(others) &&
+    lines.every((line, index) => index >= length || line === others[index])
+  )
+}
+
+function lengthInFile(lines: readonly string[]): number {
+  return lines.findLastIndex((line) => line !== "") + 1
+}
+
 /** The lines of a text as an editor has them, whatever its line breaks. */
 export function linesOf(text: string): readonly string[] {
   return new TextBuffer(text).lines
@@ -55,5 +71,8 @@ export function linesOf(text: string): readonly string[] {
 
 /** Remembers the text that was just saved. The editor may already hold another one. */
 export function setSaved(editor: EditorState, text: string): void {
-  editor.saved = linesOf(text)
+  const { lines } = editor.vim.buffer
+  const saved = linesOf(text)
+  // Empty lines at the end are not a change, as they are not in the file.
+  editor.saved = isSameFile(saved, lines) ? lines : saved
 }

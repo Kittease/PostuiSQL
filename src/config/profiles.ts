@@ -3,6 +3,7 @@ import { readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import {
   type ConfigProblem,
+  endWithLineBreak,
   hasControlCharacter,
   isProfileHost,
   isSslMode,
@@ -119,7 +120,7 @@ export function createProfileStore(directories: ProfileDirectories): ProfileStor
 
   function write(scope: Scope, file: string, before: string, after: string): void {
     if (after !== before) {
-      writeConfigFile(file, after, scope)
+      writeConfigFile(file, endWithLineBreak(after), scope)
     }
   }
 

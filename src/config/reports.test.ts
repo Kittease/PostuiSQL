@@ -135,6 +135,24 @@ describe("the report files", () => {
     assert.equal(content("repo/reports/sales.toml"), text.replace('"Sales"', '"Money"'))
   })
 
+  test("a changed file ends with one line break, and one that is not changed stays", async () => {
+    for (const [end, lineBreak] of [
+      ["", "\n"],
+      ["\n", "\n"],
+      ["\n\n\n", "\n"],
+      ["\r\n\r\n", "\r\n"],
+    ] as const) {
+      const text = `title = "Sales" # ours${end}`
+      write({ "repo/reports/ends.toml": text })
+      const { value } = await store.read({ scope: "repo", name: "ends" })
+      assert.ok(value)
+      await store.save(value)
+      assert.equal(content("repo/reports/ends.toml"), text)
+      await store.save({ ...value, title: "Costs" })
+      assert.equal(content("repo/reports/ends.toml"), `title = "Costs" # ours${lineBreak}`)
+    }
+  })
+
   test("a file that cannot be read is never replaced", async () => {
     write({ "repo/reports/sales.toml": "title = " })
     await assert.rejects(store.save(sales), /sales\.toml:1:.* Correct the file before you save/)
