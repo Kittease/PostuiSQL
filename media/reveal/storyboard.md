@@ -4,41 +4,43 @@
 
 The idea: **the drawing is the interface.** Each sheet is plotted from the panel that the program drew on the seed, cell by cell. When the sheets come together, the program takes their place without anything moving.
 
-## 1. The panels, 0 to 9.5 s
+## 1. The pieces, 0 to 7.4 s
 
-On the paper of One Light, `#fafafa`, with its ink, `#383a42`. One pen draws one panel after the other. Each is alone in the picture, large, and stays a moment once it is finished. There is no label and no text around it.
+On the paper of One Light, `#fafafa`, with its ink, `#383a42`. The panels are the pieces of a puzzle, pulled apart in depth from the place they have in the program. **They all face the same way, from the first picture to the last**: only their distance changes. There is no label and no text around them.
 
-| Time | Panel |
+One pen draws them all without stopping. One camera glides from each piece to its neighbour, down the sidebar, then to the right and up. The places of the pieces still to draw are there in pale lines.
+
+| Time | Piece |
 | --- | --- |
 | 0.15 | Profiles |
-| 1.7 | Schema |
-| 3.45 | Changes |
-| 4.85 | Queries & reports |
-| 6.3 | SQL |
-| 7.7 | Results |
+| 1.15 | Schema |
+| 2.4 | Changes |
+| 3.2 | Queries & reports |
+| 4.3 | Results |
+| 5.85 | SQL |
 
-## 2. The assembly, 9.5 to 12.9 s
+## 2. The assembly, 7.4 to 10 s
 
 | Time | What happens |
 | --- | --- |
-| 9.5 | The camera steps back: the six sheets float at six depths |
-| 10.5 | They come together while the camera turns to face them and moves in |
-| 12.0 | The panels stand edge to edge, where the program has them. From left to right, the lines become its words |
+| 7.15 | The camera sees all the pieces |
+| 7.4 | Each slides straight to its place, one just after the other, and the camera moves in |
+| 9.1 | From left to right, the lines become the words of the program, in the same place |
 
-The 3D is only that of the camera and of the place of whole sheets. Every sheet stays flat.
+## 3. The program, 10 to 25 s
 
-## 3. The program, 12.9 to 25 s
-
-One story on one table, at the speed it was recorded. One thing at a time, with a few words and the keys.
+One story on one table, at the speed it was recorded. The caption and the keys are together, large, at the bottom in the middle. A key waits in outline, and fills up when it is pressed.
 
 | Time | Beat | Keys | Caption |
 | --- | --- | --- | --- |
-| 12.9 | Go down a table | `j` held | Browse your tables |
-| 14.7 | Change a value, with suggestions | `i` `ref` `Enter` | Edit in place |
-| 17.5 | Review the SQL, apply it | `a` `Enter` | Read the SQL, then apply it |
-| 20.3 | Open a saved query and its chart | `Enter` | See your queries as charts |
-| 22.5 | Change the theme | `:theme dark` | Pick your theme |
+| 10.0 | Change the status of an order | `i` `shipped` `Enter` | Edit in place |
+| 12.5 | Change the date of the next one | `i` `2026-12-31` `Enter` | Edit in place |
+| 15.2 | The camera goes to the Changes panel: two entries | `g3` | Changes wait in a queue |
+| 17.4 | Review the two statements | `a` | Review the SQL, then apply it |
+| 19.8 | Apply them: nothing is queued any more | `Enter` | |
+| 21.2 | Open a saved query and its chart | `Enter` | See your queries as charts |
+| 22.7 | Change the theme | `:theme dark` `Enter` | Customize your experience |
 
 ## 4. The logo, 25 to 30 s
 
-The program goes away on its own dark background, which is also that of the social preview. A prompt is left, `>_`. The elephant grows around it, makes room for its name, and the picture ends as the social preview: the logo, the name and its line of text. The cursor blinks once.
+The program goes away on its own dark background, which is also that of the social preview. A prompt is left, `>_`. The elephant grows around it and makes room for its name, then the line of text is uncovered from left to right. The picture ends as the social preview, and the cursor blinks once.
