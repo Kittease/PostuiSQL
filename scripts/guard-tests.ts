@@ -98,7 +98,7 @@ async function main(): Promise<number> {
       console.error(`${now === "removed" ? "Removed" : "Changed"}: ${name}`)
     }
     console.error(
-      `\n${refused.length} changes to what PostgreSQL users have since ${base}. Undo them. If they are right for these users, run: npm run guard:tests -- --approve "<reason>" ["<part of a name>"]`,
+      `\nThis changes what PostgreSQL users have since ${base}. Undo it. If it is right for these users, run: npm run guard:tests -- --approve "<reason>" ["<part of a name>"]`,
     )
     return 1
   } finally {
