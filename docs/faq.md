@@ -68,6 +68,12 @@ The executable does not: it needs glibc 2.31 or later. The npm package runs ther
 
 The executables are not signed by a developer that these systems know. The install script compares the checksum of what it downloads with the one of the release. You can also [run PostuiSQL from its source](CONTRIBUTING.md#run-it-from-the-source).
 
+## On Windows, PostuiSQL cannot save, or left a folder named `JosÃ©`
+
+Versions 0.1.0 to 0.1.2 could not save a file whose path has an accent or another character that is not ASCII, such as `C:\Users\José`. Update PostuiSQL.
+
+Those versions could also create a folder with a garbled name beside the right one. The new version does not read it. No profile, snippet or report was saved there: at most a history of your statements, in `.postuisql\state`. You can delete that folder.
+
 ## Why is there no pie chart?
 
 Lengths are easier to compare than angles, above all in a terminal. `hbar-stacked` shows the same shares in one horizontal bar. See [Charts](files.md#charts).
