@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { frameBudget, memoryBudget } from "../scripts/bench-report.ts"
+import { frameBudget, memoryBudget, sizeBudget } from "../scripts/bench-report.ts"
 import { machineName } from "../scripts/guard.ts"
 import {
   compare,
@@ -22,11 +22,11 @@ const reference: Reference = {
   tag: "v0.1.0",
   machine: "a machine",
   date: "2026-12-31",
-  values: { typing: 2, rest: 8 },
+  values: { size: 17, typing: 2, rest: 8 },
 }
 const typing = { id: "typing", name: "A letter", budget: frameBudget }
 const rest = { id: "rest", name: "Memory", budget: memoryBudget }
-const worst = (id: string) => (reference.values[id] ?? 0) * (1 + (tolerances[id] ?? 0))
+const worst = (id: string) => (reference.values[id] ?? 0) * (1 + Number(tolerances[id]))
 
 describe("a measure", () => {
   test("is worse beyond its tolerance only", () => {
@@ -40,6 +40,13 @@ describe("a measure", () => {
     assert.ok(isWorse(compare(typing, worst("typing") * 2 + 0.01, reference, 4)))
     // The recorded value stays the limit when the machine is faster than on that day.
     assert.ok(!isWorse(compare(typing, worst("typing"), reference, 1)))
+  })
+
+  test("of the size is only limited by its budget", () => {
+    const size = { id: "size", name: "Size", budget: sizeBudget }
+    assert.ok(!isWorse(compare(size, 24, reference)))
+    assert.ok(isWorse(compare(size, 24.1, reference)))
+    assert.ok(isWorse(compare(size, 24.1, reference, 30)))
   })
 
   test("that gave nothing is worse", () => {
@@ -60,7 +67,7 @@ test("the table names what is worse", () => {
 })
 
 test("each measure has a tolerance, and each machine recorded has them all", () => {
-  const ids = measurements.map(({ id }) => id)
+  const ids = measurements.filter(({ added }) => added !== true).map(({ id }) => id)
   assert.deepEqual(Object.keys(tolerances), ids)
   const { machines }: { machines: Reference[] } = JSON.parse(
     readFileSync(new URL("guard/speed.json", import.meta.url), "utf8"),

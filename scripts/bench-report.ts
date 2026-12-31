@@ -31,8 +31,8 @@ export const queryBudget: Budget = { limit: 150, unit: "ms" }
 /** The memory of the program once it is connected and waits for a key. */
 export const restBudget: Budget = { limit: 20, unit: "MB" }
 
-/** The size of the executable. */
-export const sizeBudget: Budget = { limit: 20, unit: "MB" }
+/** The size of the executable, with room for the other engines. */
+export const sizeBudget: Budget = { limit: 24, unit: "MB" }
 
 /** One thing that was measured, as many times as there are values. */
 export interface Measure {

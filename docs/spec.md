@@ -991,15 +991,14 @@ The native executable has budgets, which `npm run bench` measures on the seed:
 | What | Budget |
 | --- | --- |
 | From the start of the program to its first frame | 50 ms |
-| From a key to the bytes of its frame, in `audit.events` (1,000,000 rows), in the help, in 2,000 lines of SQL and in a chart of 10,000 rows shown full screen | 8 ms |
 | From the start of the program to the tables of the server on the screen | 100 ms |
 | `postuisql query` for 1,000 rows, from its start to its end | 150 ms |
 | From opening `audit.events` (1,000,000 rows) to its last row on the screen | 200 ms |
 | From the key that changes a filter to the rows it keeps | 30 ms |
-| From a key to the bytes of its frame, in `audit.events`, in the help, in 5,000 lines of SQL and in a statement of 2,000 lines | 8 ms |
+| From a key to the bytes of its frame, in `audit.events`, in the help, in 5,000 lines of SQL, in a statement of 2,000 lines and in a chart of 10,000 rows shown full screen | 8 ms |
 | Memory once connected, before anything is opened | 20 MB |
 | Memory after reading `audit.events` to its end | 150 MB |
-| Size of the executable | 20 MB |
+| Size of the executable | 24 MB |
 
 The middle of the measured times counts, as other programs slow down some of them. The benchmark is not part of `npm run verify`: a busy machine would fail it.
 
@@ -1023,8 +1022,9 @@ It measures the native executable on the seed, as `npm run bench` does, and fail
   | Times below 10 ms | 50 % | Between runs of one executable, at a load of 8 to 26 on 18 processors, the best round changed by up to 25 % |
   | The connection, the last row and `postuisql query` | 40 % | They changed by up to 20 % |
   | Memory | 15 % | It changed by 6 % |
-  | Size of the executable | 20 % | It has no noise: this is the budget, 20 MB, and leaves about 1 MB to each engine |
+  | Size of the executable | Its budget, 24 MB | The user accepted that the other engines make it larger: about 1.8 MB for SQLite, and up to 3 MB for each engine with a server |
 
+- What `v0.1.0` did not have, such as a chart shown full screen, has nothing to be compared with: only its budget counts, in `npm run bench`. Its scenario goes in `test/programs/bench-added.ts`, since `bench.ts` and `bench-session.ts` are also compiled with the sources of `v0.1.0`.
 - It does not run in CI, whose machines differ from one run to the next and are shared with others. It runs on the machine where the tickets are worked on and reviewed, which is in the file.
 
 ### `npm run guard:tests`

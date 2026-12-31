@@ -20,10 +20,10 @@ export interface Reference {
  * The same executables were measured again and again on a shared machine, with 8 to 26 programs that
  * wanted its 18 processors. Between runs, the best round of a time changed by up to a quarter, and by
  * a fifth for those of more than 20 ms. The memory changed by 6 %. The tolerances are about twice
- * that. The size has no noise: its tolerance is what may be added for other engines.
+ * that. The size has no noise, and may grow for the other engines: only its budget limits it.
  */
-export const tolerances: Readonly<Record<string, number>> = {
-  size: 0.2,
+export const tolerances: Readonly<Record<string, number | "budget">> = {
+  size: "budget",
   start: 0.5,
   connect: 0.4,
   query: 0.4,
@@ -55,7 +55,7 @@ export interface Comparison {
  * measured. When it takes more than when it was recorded, so may the other.
  */
 export function compare(
-  { id, name, budget: { unit } }: { id: string; name: string; budget: Budget },
+  { id, name, budget }: { id: string; name: string; budget: Budget },
   value: number,
   recorded: Reference,
   today = 0,
@@ -66,7 +66,8 @@ export function compare(
     throw new Error(`The reference has no "${id}". Record it again: npm run guard -- --record`)
   }
   const reference = Math.max(before, today)
-  return { id, name, unit, reference, value, limit: reference * (1 + tolerance) }
+  const limit = tolerance === "budget" ? budget.limit : reference * (1 + tolerance)
+  return { id, name, unit: budget.unit, reference, value, limit }
 }
 
 /** Whether a value is worse than the noise explains. A value that is not a number is. */

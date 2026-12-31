@@ -54,6 +54,8 @@ const root = fileURLToPath(new URL("..", import.meta.url))
 
 /** The measures that are nearly the same each time, and take long: once in five rounds is enough. */
 const steady = new Set(["size", "rest", "memory"])
+/** What v0.1.0 has too. */
+const guarded = measurements.filter(({ added }) => added !== true)
 
 /** What times depend on. */
 export function machineName(): string {
@@ -107,13 +109,13 @@ function readReferences(file: string): Reference[] {
 
 /** Builds v0.1.0 with the scenarios of this checkout, unless that is already done. */
 function buildReference(): Programs {
-  const program = join("test", "programs", "bench.ts")
+  const sources = ["bench.ts", "bench-session.ts"].map((name) => join("test", "programs", name))
   // What the executables depend on, beyond the tag.
-  const key = createHash("sha256")
-    .update(readFileSync(join(root, program)))
-    .update(readFileSync(join(root, "package-lock.json")))
-    .digest("hex")
-    .slice(0, 12)
+  const hash = createHash("sha256")
+  for (const path of [...sources, "package-lock.json"]) {
+    hash.update(readFileSync(join(root, path)))
+  }
+  const key = hash.digest("hex").slice(0, 12)
   const kept = join(root, "dist", "guard", `${tag}-${key}`)
   const programs = { app: join(kept, "postuisql"), bench: join(kept, "bench") }
   if (existsSync(programs.app) && existsSync(programs.bench)) {
@@ -125,7 +127,9 @@ function buildReference(): Programs {
     const tree = join(directory, "tree")
     extractTag(tag, tree)
     symlinkSync(join(root, "node_modules"), join(tree, "node_modules"), "dir")
-    cpSync(join(root, program), join(tree, program))
+    for (const path of sources) {
+      cpSync(join(root, path), join(tree, path))
+    }
     spawnSync(process.execPath, ["scripts/generate.ts"], { cwd: tree, stdio: "ignore" })
     const built = buildIn(tree)
     mkdirSync(kept, { recursive: true })
@@ -139,7 +143,7 @@ function buildReference(): Programs {
 
 /** Measures v0.1.0 and writes its values. */
 async function record(file: string, rounds: number): Promise<number> {
-  const results = await measure(buildReference(), measurements, rounds)
+  const results = await measure(buildReference(), guarded, rounds)
   const reference: Reference = {
     tag,
     machine: machineName(),
@@ -247,9 +251,9 @@ async function main(): Promise<number> {
     return record(file, rounds * 3)
   }
   const only = options.only?.split(",")
-  const chosen = measurements.filter(({ id }) => only === undefined || only.includes(id))
+  const chosen = guarded.filter(({ id }) => only === undefined || only.includes(id))
   if (chosen.length === 0) {
-    const ids = measurements.map(({ id }) => id).join(", ")
+    const ids = guarded.map(({ id }) => id).join(", ")
     console.error(`--only takes some of: ${ids}.`)
     return 2
   }
