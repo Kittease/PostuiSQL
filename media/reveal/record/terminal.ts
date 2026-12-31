@@ -2,8 +2,8 @@
 import { spawn } from "node:child_process"
 import xterm from "@xterm/headless"
 
-/** What happened at a time, in seconds: `o` output, `i` a key, `m` a mark. */
-export type CastEvent = [seconds: number, kind: "o" | "i" | "m", data: string]
+/** What happened at a time, in seconds: `o` output, `i` a key that is shown, `m` a mark, `k` what was typed. */
+export type CastEvent = [seconds: number, kind: "o" | "i" | "m" | "k", data: string]
 
 export interface Size {
   columns: number
@@ -84,6 +84,7 @@ export function record(
       if (shown !== undefined) {
         events.push([now(), "i", shown])
       }
+      events.push([now(), "k", text])
       child.stdin.write(text)
     },
     mark: (name) => {

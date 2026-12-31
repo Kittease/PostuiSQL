@@ -85,11 +85,14 @@ async function convert(name: string): Promise<void> {
   const screens: { at: number; rows: number[]; cursor: number[] | null }[] = []
   const marks: Record<string, number> = {}
   const keys: [number, string][] = []
+  const strokes: [number, number][] = []
   for (const [at, kind, data] of lines.map((line) => JSON.parse(line) as CastEvent)) {
     if (kind === "m") {
       marks[data] = at
     } else if (kind === "i") {
       keys.push([at, data])
+    } else if (kind === "k") {
+      strokes.push([at, data.length])
     } else {
       await new Promise<void>((resolve) => terminal.write(data, resolve))
       const { active } = terminal.buffer
@@ -100,7 +103,7 @@ async function convert(name: string): Promise<void> {
       })
     }
   }
-  const content = { columns: width, height, styles, rows, screens, marks, keys }
+  const content = { columns: width, height, styles, rows, screens, marks, keys, strokes }
   writeFileSync(`${out}${name}.json`, JSON.stringify(content))
   const characters = new Set(rows.flat().map(([, text]) => text))
   const unusual = [...characters].filter((text) => /[^\x20-\x7e]/.test(text)).join("")

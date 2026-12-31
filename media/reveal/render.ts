@@ -11,6 +11,7 @@ import { extname, join, normalize } from "node:path"
 import { fileURLToPath } from "node:url"
 import { chromium, type Page } from "playwright-core"
 import { duration } from "./page/timeline.js"
+import { makeSound } from "./sound.ts"
 
 const here = fileURLToPath(new URL(".", import.meta.url))
 const out = join(here, "out")
@@ -115,13 +116,14 @@ async function checkFrames(url: string): Promise<void> {
   }
 }
 
-/** Draws every picture, in several pages, and gives them to ffmpeg in their order. */
-async function video(url: string, file: string): Promise<void> {
+/** Draws every picture, in several pages, and gives them to ffmpeg in their order, with the sound. */
+async function video(url: string, sound: string, file: string): Promise<void> {
   const count = Math.round(duration * fps)
   const encoder: ChildProcess = spawn(
     "ffmpeg",
     [
       ...["-v", "error", "-y", "-f", "image2pipe", "-c:v", "png", "-r", String(fps), "-i", "-"],
+      ...["-i", sound, "-c:a", "aac", "-b:a", "192k"],
       ...["-c:v", "libx264", "-preset", "slow", "-crf", "19", "-pix_fmt", "yuv420p"],
       ...["-vf", "scale=out_color_matrix=bt709:out_range=tv"],
       ...["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"],
@@ -179,10 +181,10 @@ if (option("--serve") > 0) {
   const url = await serve()
   await checkFrames(url)
   const large = join(here, "postuisql-reveal.mp4")
-  await video(url, large)
+  await video(url, makeSound(), large)
   ffmpeg([
     ...["-i", large, "-vf", "scale=1280:720:flags=lanczos", "-c:v", "libx264", "-preset", "slow"],
-    ...["-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
+    ...["-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart"],
     join(here, "postuisql-reveal-720p.mp4"),
   ])
   ffmpeg(["-ss", String(posterTime), "-i", large, "-frames:v", "1", join(here, "poster.png")])
