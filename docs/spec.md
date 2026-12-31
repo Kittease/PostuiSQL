@@ -920,7 +920,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 ## Engines
 
-PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types`, `dialect` and `describeServer`, its registry, and PostgreSQL in it; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting` and what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. Until the ticket of a move is merged, the rest of this document says how things are.
+PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types`, `dialect` and `describeServer`, its registry, and PostgreSQL in it; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema` and `searchedFirst`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. Until the ticket of a move is merged, the rest of this document says how things are.
 
 PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
 
@@ -982,7 +982,7 @@ interface ProfileRules {
 
 interface Dialect {
   readonly lexical: LexicalRules // comments, strings, quoted names, parameters, keywords
-  readonly words: DialectWords // reserved words, what follows a keyword, functions, what precedes a password
+  readonly words: DialectWords // reserved words, those of the completion and of the formatter, what precedes a password
   readonly classify: (words: string[]) => Classification // kind, risks, whether it writes
   readonly nesting: (words: string[], depth: number) => number // parts where a semicolon ends nothing
   readonly quoteIdentifier: (name: string) => string
@@ -995,6 +995,7 @@ interface Dialect {
   readonly repeatsPlaceholders: boolean // true for `?`: a parameter used twice is sent twice
   readonly ordersNulls: boolean // whether NULLS FIRST and NULLS LAST exist
   readonly isSystemSchema: (schema: string) => boolean
+  readonly searchedFirst: readonly string[] // schemas searched before the path: pg_catalog
   readonly transaction: { readonly begin: string; readonly commit: string; readonly rollback: string }
 }
 
@@ -1034,6 +1035,7 @@ A capability is added when the interface has something to hide or to say differe
 - `literal` only has the use `condition` until the change queue and the exports ask the dialect too. A condition that is written with it is read back with the strings and the names of the same dialect.
 - `quoteIdentifier` writes what is shown or sent. What only has to be the same for the same table, such as the id of a line, uses `relationKey` of `src/db`, whatever the engine.
 - The history refuses statements that hold a password. The dialect says which words come before one, such as `PASSWORD` or `IDENTIFIED BY`.
+- `src/sql` knows the grammar that engines share, such as the clauses of a query. The lists of words are the engine's: what the completion offers after each clause and its functions (`words.completion`), and what the formatter writes in its own way (`words.format`), such as the operators without a left side. A name that starts with a quote is completed with the same quote.
 - Paging is not in the dialect: windows are the work of the driver.
 
 #### Catalog
@@ -1046,7 +1048,7 @@ A capability is added when the interface has something to hide or to say differe
 | Kinds of relation | five | table, view | table, view |
 | Enum labels | types of the catalog | in the type of the column | none |
 
-Which schemas belong to the system, that `withoutSystemSchemas` hides, becomes a question to the dialect (`isSystemSchema`). The DDL and the detail of a relation come from its driver: a server that prints them (`SHOW CREATE TABLE`, `sqlite_schema`) is asked, and PostgreSQL still writes its own from its catalog.
+Which schemas belong to the system is a question to the dialect (`isSystemSchema`), which the completion asks. The catalog also marks them (`Schema.system`), for the sidebar, the editing and `withoutSystemSchemas`: the server of PostgreSQL says it with the rest, and a test checks that both agree. The DDL and the detail of a relation come from its driver: a server that prints them (`SHOW CREATE TABLE`, `sqlite_schema`) is asked, and PostgreSQL still writes its own from its catalog.
 
 #### Change queue
 
