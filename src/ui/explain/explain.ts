@@ -25,6 +25,7 @@ import { Detail } from "../detail/detail.ts"
 import { dialectOf } from "../engine.ts"
 import { columnOf } from "../grid/columns.ts"
 import type { App } from "../panel.ts"
+import { showPanel } from "../panel-sizes/arrangement.ts"
 import { askParameters } from "../run/parameters.ts"
 import type { AppState } from "../state.ts"
 import { describeNode, labelOf, type PlanRow, rowsOf, totalMs, writeMs } from "./plan-rows.ts"
@@ -187,7 +188,7 @@ async function explain(
 
 /**
  * Puts a plan in the Explain tab of a buffer, and gives its rows. The cursor stays on its node when
- * the statement is the same.
+ * the statement is the same. The Results panel is shown for it, unless another buffer is.
  */
 export function showPlan(
   state: AppState,
@@ -206,6 +207,7 @@ export function showPlan(
   setItems(explain.list, items)
   if (content === null) {
     showTab(state, "explain")
+    showPanel(state, "results")
   } else {
     content.tab = "explain"
   }

@@ -29,6 +29,7 @@ import { dialectOf } from "../engine.ts"
 import type { HistoryOutcome } from "../history/entries.ts"
 import { recordStatement } from "../history/record.ts"
 import type { App } from "../panel.ts"
+import { showPanel } from "../panel-sizes/arrangement.ts"
 import { describeProfile } from "../profile-name.ts"
 import type { AppState, Notification } from "../state.ts"
 import { askParameters } from "./parameters.ts"
@@ -60,11 +61,15 @@ export function runBuffer(app: App): void {
   })
 }
 
-/** Shows the rows of the table that was just opened: its statement is in the SQL panel. */
+/**
+ * Reads the rows of what was just opened: its statement is in the SQL panel. The focus, not this,
+ * shows the Results panel: a table of the last session leaves it hidden.
+ */
 export function runOpened(app: App): void {
   startRun(app, splitStatements(app.state.editor.vim.buffer.text, dialectOf(app.state)), {
     from: 0,
     quiet: true,
+    background: true,
   })
 }
 
@@ -287,6 +292,8 @@ interface RunOptions {
   readonly values?: FormValues | undefined
   /** Whether nothing is said when it works, because the rows are what the user asked for. */
   readonly quiet?: boolean
+  /** Whether the Results panel stays hidden when it is. */
+  readonly background?: boolean
   /** Whether the statements already ran, and worked. */
   readonly repeated?: boolean
   /** Whether the rows have the columns of those on the screen: the cursor then stays on its own. */
@@ -357,6 +364,10 @@ function startRun(app: App, statements: readonly Statement[], options: RunOption
         (await askParameters(app, connection, text, statements, options.from ?? 0))
       const repeated = options.repeated ?? false
       if (values !== null && (await mayRun(app, connection, statements, repeated))) {
+        if (options.background !== true) {
+          // Otherwise nothing would seem to happen. The focus stays where it is.
+          showPanel(state, "results")
+        }
         await runAll(app, connection, statements, values, { editor, options })
       }
     } finally {

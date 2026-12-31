@@ -3,7 +3,9 @@ import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { createFakeServices, type FakeServices, sampleProfiles } from "../../core/fakes/index.ts"
 import { ConnectionError, parsePanelLayout, writePanelLayout } from "../../core/index.ts"
-import { focusPanel } from "../actions.ts"
+import { focusPanel, openObject } from "../actions.ts"
+import { planText, servicesWithPlan } from "../explain/testing.ts"
+import { lastSessionPath } from "../last-session.ts"
 import { panelIds } from "../panel-ids.ts"
 import { openStart } from "../start.ts"
 import type { PanelId } from "../state.ts"
@@ -238,6 +240,89 @@ test("a report shows Results, and cannot be hidden when nothing else would be sh
     "This is the only panel shown, so it stays. Show another one to hide it.",
   ])
   assert.equal(onScreen(ui), "6")
+})
+
+describe("Results, while it is hidden", () => {
+  const sql = "select id from orders"
+
+  /** The app connected, on the SQL panel, with Results hidden. */
+  async function openSql(services = createFakeServices()): Promise<UiTest> {
+    const ui = await open("1/2/3/4 | 5", { services })
+    ui.press("g", "g", "enter")
+    await ui.settle()
+    ui.update((state) => {
+      openObject(state, { kind: "query", title: "scratch" }, sql)
+      focusPanel(state, "sql")
+    })
+    assert.equal(onScreen(ui), "12345")
+    return ui
+  }
+
+  test("is shown by Enter and :run, and the focus stays in SQL", async () => {
+    for (const run of [(ui: UiTest) => ui.press("enter"), (ui: UiTest) => command(ui, "run")]) {
+      const ui = await openSql()
+      await run(ui)
+      await ui.settle()
+      assert.equal(ui.app.state.run.results.length, 1)
+      assert.equal(focused(ui), "sql")
+      assert.equal(onScreen(ui), "123456")
+    }
+  })
+
+  test("is shown by a statement that fails", async () => {
+    const ui = await openSql()
+    ui.update((state) => openObject(state, { kind: "query", title: "wrong" }, "select * from nope"))
+    ui.press("enter")
+    await ui.settle()
+    assert.notEqual(ui.app.state.run.failure, null)
+    assert.equal(onScreen(ui), "123456")
+  })
+
+  test("stays hidden when nothing runs", async () => {
+    const ui = await openSql()
+    ui.update((state) => openObject(state, { kind: "query", title: "empty" }, ""))
+    ui.press("enter")
+    await command(ui, "explain")
+    ui.update((state) => openObject(state, { kind: "query", title: "risky" }, "delete from orders"))
+    ui.press("enter")
+    await ui.settle()
+    ui.press("n")
+    await ui.settle()
+    assert.equal(onScreen(ui), "12345")
+  })
+
+  test("is shown by :explain, and the focus stays in SQL", async () => {
+    const ui = await openSql(servicesWithPlan(sql, planText({ type: "Seq Scan" })))
+    await command(ui, "explain")
+    assert.match(ui.screen(), /Seq Scan/)
+    assert.equal(focused(ui), "sql")
+    assert.equal(onScreen(ui), "123456")
+  })
+
+  test("is shown by opening a table", async () => {
+    const ui = await openSql()
+    ui.press("g", "2", "j", "enter")
+    await ui.settle()
+    assert.equal(ui.app.state.open?.kind, "table")
+    assert.equal(focused(ui), "results")
+    assert.equal(onScreen(ui), "123456")
+  })
+
+  test("is not shown by the table of the last session, which nobody asked for now", async () => {
+    const services = createFakeServices()
+    const session = {
+      profile: { scope: "repo", name: "shop-local" },
+      repository: services.config.directories.repo,
+      table: { schema: "public", name: "orders" },
+    }
+    services.files.contents.set(lastSessionPath(services), JSON.stringify(session))
+    const ui = await open("1/2/3/4 | 5", { services })
+    ui.press("enter")
+    await ui.settle()
+    assert.equal(ui.app.state.open?.kind, "table")
+    assert.notEqual(ui.app.state.grid, null)
+    assert.equal(onScreen(ui), "12345")
+  })
 })
 
 test("a connection that fails shows no list that the layout hides", async () => {
