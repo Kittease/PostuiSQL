@@ -174,7 +174,7 @@ describe("without a command", () => {
     }
     refuses(
       ["--theme", "ligth"],
-      /--theme must be onedark_deep, onedark_light, dark, light or terminal, not "ligth".*light\?/,
+      /--theme must be onedark_deep, onedark_light, catppuccin_latte, catppuccin_mocha, dracula, gruvbox_dark, gruvbox_light, nord, rose_pine, solarized_dark, solarized_light, tokyo_night, dark, light or terminal, not "ligth".*light\?/,
     )
     refuses(["query", "--theme", "light"], /Unknown flag --theme/)
   })

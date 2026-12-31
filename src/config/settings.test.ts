@@ -226,12 +226,12 @@ describe("mistakes are reported with the file and the key, and ignored", () => {
     [
       "[ui]\ntheme = 1",
       "ui.theme",
-      "must be onedark_deep, onedark_light, dark, light or terminal in quotes",
+      "must be onedark_deep, onedark_light, catppuccin_latte, catppuccin_mocha, dracula, gruvbox_dark, gruvbox_light, nord, rose_pine, solarized_dark, solarized_light, tokyo_night, dark, light or terminal in quotes",
     ],
     [
       "[ui]\ntheme = 'drak'",
       "ui.theme",
-      "must be onedark_deep, onedark_light, dark, light or terminal in quotes",
+      "must be onedark_deep, onedark_light, catppuccin_latte, catppuccin_mocha, dracula, gruvbox_dark, gruvbox_light, nord, rose_pine, solarized_dark, solarized_light, tokyo_night, dark, light or terminal in quotes",
     ],
     ["[ui]\nnull_text = false", "ui.null_text", "must be text in quotes"],
     ["[editor]\ncommand = ['vim']", "editor.command", "must be a command in quotes"],

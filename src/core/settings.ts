@@ -11,12 +11,37 @@ export interface KeyOverride {
 }
 
 /** A built-in theme. `terminal` keeps the colours and the background of the terminal. */
-export type ThemeName = "onedark_deep" | "onedark_light" | "dark" | "light" | "terminal"
+export type ThemeName =
+  | "onedark_deep"
+  | "onedark_light"
+  | "catppuccin_latte"
+  | "catppuccin_mocha"
+  | "dracula"
+  | "gruvbox_dark"
+  | "gruvbox_light"
+  | "nord"
+  | "rose_pine"
+  | "solarized_dark"
+  | "solarized_light"
+  | "tokyo_night"
+  | "dark"
+  | "light"
+  | "terminal"
 
 /** Every built-in theme, in the order they are listed to the user. */
 export const themeNames: readonly ThemeName[] = [
   "onedark_deep",
   "onedark_light",
+  "catppuccin_latte",
+  "catppuccin_mocha",
+  "dracula",
+  "gruvbox_dark",
+  "gruvbox_light",
+  "nord",
+  "rose_pine",
+  "solarized_dark",
+  "solarized_light",
+  "tokyo_night",
   "dark",
   "light",
   "terminal",

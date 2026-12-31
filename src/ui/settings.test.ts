@@ -277,7 +277,10 @@ describe(":set", () => {
   test("refuses what is wrong, says why, and changes nothing", () => {
     for (const [line, said] of [
       ["ui.mouse yes", "ui.mouse must be true or false."],
-      ["ui.theme blue", "ui.theme must be onedark_deep, onedark_light, dark, light or terminal."],
+      [
+        "ui.theme blue",
+        "ui.theme must be onedark_deep, onedark_light, catppuccin_latte, catppuccin_mocha, dracula, gruvbox_dark, gruvbox_light, nord, rose_pine, solarized_dark, solarized_light, tokyo_night, dark, light or terminal.",
+      ],
       ["editor.command ''", "editor.command must be a command."],
       ["grid.window_size 0", "grid.window_size must be a whole number from 1 to 10000."],
       ["grid.window_size many", "grid.window_size must be a whole number from 1 to 10000."],

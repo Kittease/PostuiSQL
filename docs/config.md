@@ -30,7 +30,7 @@ window_size = 200
 | Setting | Default | Values | What it does |
 | --- | --- | --- | --- |
 | `ui.mouse` | `true` | true or false | Whether PostuiSQL takes the mouse. When it does not, the terminal selects text as usual. |
-| `ui.theme` | `"onedark_deep"` | onedark_deep, onedark_light, dark, light or terminal | The built-in theme. `--theme` wins over it. `terminal` only uses the 16 colours of the terminal. |
+| `ui.theme` | `"onedark_deep"` | onedark_deep, onedark_light, catppuccin_latte, catppuccin_mocha, dracula, gruvbox_dark, gruvbox_light, nord, rose_pine, solarized_dark, solarized_light, tokyo_night, dark, light or terminal | The built-in theme. `--theme` wins over it. `terminal` only uses the 16 colours of the terminal. |
 | `ui.glyphs` | `"unicode"` | unicode or ascii | What lines, marks and bars are drawn with. `ascii` is for a font or a terminal that does not have the others. |
 | `ui.null_text` | `"NULL"` | text | What the grid shows for NULL. |
 | `editor.command` | not set | a command | The external editor, with its arguments. Without it, `$VISUAL` then `$EDITOR` are followed. A repository cannot set it. |
@@ -53,39 +53,39 @@ syntax.keyword = "208"
 
 A colour is written between quotes: #rrggbb, a number from 0 to 255, default, or a name such as bright-red. The names are those of the 16 colours of the terminal: `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `gray`, then `bright-red` to `bright-white`. `default` is the colour that the terminal uses by itself.
 
-| Token | What it colours | `onedark_deep` | `onedark_light` | `dark` | `light` | `terminal` |
-| --- | --- | --- | --- | --- | --- | --- |
-| `background` | the whole screen | `#1a212e` | `#fafafa` | `#10121a` | `#fbfcfe` | `default` |
-| `overlay` | the background of dialogs and of the help | `#141b24` | `#f0f0f0` | `#1b1f2e` | `#e8ecf5` | `default` |
-| `current_row` | the background of the line of the cursor | `#21283b` | `#e6e6e6` | `#181c29` | `#f0f3f9` | `default` |
-| `selection` | the background of selected text and rows | `#2a324a` | `#dcdcdc` | `#2a3553` | `#ccdaf5` | `gray` |
-| `cursor` | the background of the cell or the item under the cursor | `#54b0fd` | `#68aee8` | `#3b6fc4` | `#2f62b8` | `blue` |
-| `on_cursor` | text on `cursor` | `#0c0e15` | `#101012` | `#ffffff` | `#ffffff` | `bright-white` |
-| `text` | text | `#93a4c3` | `#383a42` | `#c5c9d6` | `#2a2f3f` | `default` |
-| `muted` | secondary text: hints, counts, NULL | `#6c7d9c` | `#818387` | `#6c7189` | `#656b82` | `gray` |
-| `faint` | line numbers, empty boxes, the empty part of a bar | `#455574` | `#a0a1a7` | `#3d4259` | `#b0b6c8` | `gray` |
-| `border` | the border of a panel without the focus | `#455574` | `#a0a1a7` | `#343950` | `#c0c6d8` | `gray` |
-| `focus` | the panel with the focus, and what is active in it | `#41a7fc` | `#4078f2` | `#5b9cf5` | `#1f63c4` | `cyan` |
-| `on_accent` | text on `focus`, `muted`, `match` or a status colour | `#0c0e15` | `#101012` | `#10121a` | `#ffffff` | `black` |
-| `match` | the background of text found by a search | `#f2cc81` | `#e2c792` | `#e3b65c` | `#8a5c00` | `yellow` |
-| `success` | messages about what went well, and true | `#8bcd5b` | `#50a14f` | `#86c97f` | `#2b7530` | `green` |
-| `warning` | warnings, and the read-only badge | `#efbd5d` | `#986801` | `#e3b65c` | `#8a5c00` | `yellow` |
-| `error` | errors | `#f65866` | `#e45649` | `#e56b78` | `#bd2c3e` | `red` |
-| `added` | a row waiting to be inserted | `#8bcd5b` | `#50a14f` | `#86c97f` | `#2b7530` | `green` |
-| `changed` | a value waiting to be updated | `#efbd5d` | `#986801` | `#e3b65c` | `#8a5c00` | `yellow` |
-| `removed` | a row waiting to be deleted | `#f65866` | `#e45649` | `#e56b78` | `#bd2c3e` | `red` |
-| `series.1` | the first series of a chart | `#41a7fc` | `#4078f2` | `#5b9cf5` | `#1f63c4` | `cyan` |
-| `series.2` | the second series | `#dd9046` | `#c18401` | `#e76624` | `#d9591a` | `yellow` |
-| `series.3` | the third series | `#34bfd0` | `#0184bc` | `#00a888` | `#00917a` | `magenta` |
-| `series.4` | the fourth series | `#8bcd5b` | `#50a14f` | `#d28e05` | `#b07a00` | `green` |
-| `series.5` | the fifth series | `#c75ae8` | `#a626a4` | `#e24d8b` | `#d1558c` | `blue` |
-| `series.6` | the sixth series | `#efbd5d` | `#986801` | `#0aac23` | `#1f7a2b` | `red` |
-| `syntax.keyword` | SQL keywords, and enum values | `#c75ae8` | `#a626a4` | `#b592f2` | `#7a3fc4` | `magenta` |
-| `syntax.string` | SQL strings | `#8bcd5b` | `#50a14f` | `#86c97f` | `#2b7530` | `green` |
-| `syntax.number` | SQL numbers | `#dd9046` | `#c18401` | `#e3b65c` | `#8a5c00` | `yellow` |
-| `syntax.comment` | SQL comments | `#6c7d9c` | `#818387` | `#6c7189` | `#656b82` | `gray` |
-| `syntax.function` | SQL functions, and JSON and array values | `#41a7fc` | `#4078f2` | `#6cc5ba` | `#0d6e63` | `cyan` |
-| `syntax.parameter` | `:name` and `$1` in SQL | `#f65866` | `#e45649` | `#5b9cf5` | `#1f63c4` | `bright-magenta` |
+| Token | What it colours | `onedark_deep` | `onedark_light` | `catppuccin_latte` | `catppuccin_mocha` | `dracula` | `gruvbox_dark` | `gruvbox_light` | `nord` | `rose_pine` | `solarized_dark` | `solarized_light` | `tokyo_night` | `dark` | `light` | `terminal` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `background` | the whole screen | `#1a212e` | `#fafafa` | `#eff1f5` | `#1e1e2e` | `#282a36` | `#282828` | `#fbf1c7` | `#2e3440` | `#191724` | `#002b36` | `#fdf6e3` | `#1a1b26` | `#10121a` | `#fbfcfe` | `default` |
+| `overlay` | the background of dialogs and of the help | `#141b24` | `#f0f0f0` | `#e6e9ef` | `#181825` | `#2f313f` | `#1d2021` | `#f2e5bc` | `#353b49` | `#26233a` | `#04313c` | `#f6efdc` | `#16161e` | `#1b1f2e` | `#e8ecf5` | `default` |
+| `current_row` | the background of the line of the cursor | `#21283b` | `#e6e6e6` | `#dce0e8` | `#313244` | `#363948` | `#3c3836` | `#ebdbb2` | `#3b4252` | `#1f1d2e` | `#073642` | `#eee8d5` | `#292e42` | `#181c29` | `#f0f3f9` | `default` |
+| `selection` | the background of selected text and rows | `#2a324a` | `#dcdcdc` | `#ccd0da` | `#45475a` | `#44475a` | `#504945` | `#d5c4a1` | `#434c5e` | `#3f3c55` | `#17414c` | `#dcdacb` | `#3b4261` | `#2a3553` | `#ccdaf5` | `gray` |
+| `cursor` | the background of the cell or the item under the cursor | `#54b0fd` | `#68aee8` | `#1e66f5` | `#89b4fa` | `#8be9fd` | `#83a598` | `#076678` | `#8fbcbb` | `#ebbcba` | `#2aa198` | `#2aa198` | `#7aa2f7` | `#3b6fc4` | `#2f62b8` | `blue` |
+| `on_cursor` | text on `cursor` | `#0c0e15` | `#101012` | `#eff1f5` | `#11111b` | `#282a36` | `#1d2021` | `#f9f5d7` | `#2e3440` | `#191724` | `#002b36` | `#002b36` | `#0c0e14` | `#ffffff` | `#ffffff` | `bright-white` |
+| `text` | text | `#93a4c3` | `#383a42` | `#4c4f69` | `#cdd6f4` | `#f8f8f2` | `#ebdbb2` | `#3c3836` | `#eceff4` | `#e0def4` | `#93a1a1` | `#586e75` | `#c0caf5` | `#c5c9d6` | `#2a2f3f` | `default` |
+| `muted` | secondary text: hints, counts, NULL | `#6c7d9c` | `#818387` | `#6c6f85` | `#9399b2` | `#6272a4` | `#a89984` | `#7c6f64` | `#81a1c1` | `#908caa` | `#657b83` | `#657b83` | `#737aa2` | `#6c7189` | `#656b82` | `gray` |
+| `faint` | line numbers, empty boxes, the empty part of a bar | `#455574` | `#a0a1a7` | `#9ca0b0` | `#6c7086` | `#6272a4` | `#7c6f64` | `#a89984` | `#5e81ac` | `#6e6a86` | `#586e75` | `#93a1a1` | `#545c7e` | `#3d4259` | `#b0b6c8` | `gray` |
+| `border` | the border of a panel without the focus | `#455574` | `#a0a1a7` | `#9ca0b0` | `#585b70` | `#6272a4` | `#665c54` | `#bdae93` | `#4c566a` | `#6e6a86` | `#586e75` | `#93a1a1` | `#414868` | `#343950` | `#c0c6d8` | `gray` |
+| `focus` | the panel with the focus, and what is active in it | `#41a7fc` | `#4078f2` | `#8839ef` | `#cba6f7` | `#bd93f9` | `#fe8019` | `#af3a03` | `#88c0d0` | `#c4a7e7` | `#268bd2` | `#268bd2` | `#7dcfff` | `#5b9cf5` | `#1f63c4` | `cyan` |
+| `on_accent` | text on `focus`, `muted`, `match` or a status colour | `#0c0e15` | `#101012` | `#eff1f5` | `#11111b` | `#282a36` | `#1d2021` | `#f9f5d7` | `#2e3440` | `#191724` | `#002b36` | `#002b36` | `#0c0e14` | `#10121a` | `#ffffff` | `black` |
+| `match` | the background of text found by a search | `#f2cc81` | `#e2c792` | `#179299` | `#f9e2af` | `#f1fa8c` | `#fabd2f` | `#b57614` | `#ebcb8b` | `#f6c177` | `#b58900` | `#b58900` | `#ff9e64` | `#e3b65c` | `#8a5c00` | `yellow` |
+| `success` | messages about what went well, and true | `#8bcd5b` | `#50a14f` | `#40a02b` | `#a6e3a1` | `#50fa7b` | `#b8bb26` | `#79740e` | `#a3be8c` | `#9ccfd8` | `#859900` | `#859900` | `#9ece6a` | `#86c97f` | `#2b7530` | `green` |
+| `warning` | warnings, and the read-only badge | `#efbd5d` | `#986801` | `#fe640b` | `#f9e2af` | `#ffb86c` | `#fabd2f` | `#b57614` | `#ebcb8b` | `#f6c177` | `#b58900` | `#b58900` | `#e0af68` | `#e3b65c` | `#8a5c00` | `yellow` |
+| `error` | errors | `#f65866` | `#e45649` | `#d20f39` | `#f38ba8` | `#ff5555` | `#fb4934` | `#9d0006` | `#bf616a` | `#eb6f92` | `#dc322f` | `#dc322f` | `#f7768e` | `#e56b78` | `#bd2c3e` | `red` |
+| `added` | a row waiting to be inserted | `#8bcd5b` | `#50a14f` | `#40a02b` | `#a6e3a1` | `#50fa7b` | `#b8bb26` | `#79740e` | `#a3be8c` | `#9ccfd8` | `#859900` | `#859900` | `#9ece6a` | `#86c97f` | `#2b7530` | `green` |
+| `changed` | a value waiting to be updated | `#efbd5d` | `#986801` | `#fe640b` | `#f9e2af` | `#ffb86c` | `#fabd2f` | `#b57614` | `#ebcb8b` | `#f6c177` | `#b58900` | `#b58900` | `#e0af68` | `#e3b65c` | `#8a5c00` | `yellow` |
+| `removed` | a row waiting to be deleted | `#f65866` | `#e45649` | `#d20f39` | `#f38ba8` | `#ff5555` | `#fb4934` | `#9d0006` | `#bf616a` | `#eb6f92` | `#dc322f` | `#dc322f` | `#f7768e` | `#e56b78` | `#bd2c3e` | `red` |
+| `series.1` | the first series of a chart | `#41a7fc` | `#4078f2` | `#1e66f5` | `#89b4fa` | `#bd93f9` | `#83a598` | `#076678` | `#88c0d0` | `#9ccfd8` | `#268bd2` | `#268bd2` | `#7aa2f7` | `#5b9cf5` | `#1f63c4` | `cyan` |
+| `series.2` | the second series | `#dd9046` | `#c18401` | `#fe640b` | `#fab387` | `#ffb86c` | `#fe8019` | `#9d0006` | `#d08770` | `#f6c177` | `#cb4b16` | `#cb4b16` | `#ff9e64` | `#e76624` | `#d9591a` | `yellow` |
+| `series.3` | the third series | `#34bfd0` | `#0184bc` | `#209fb5` | `#f5c2e7` | `#ff79c6` | `#458588` | `#458588` | `#5e81ac` | `#c4a7e7` | `#2aa198` | `#2aa198` | `#73daca` | `#00a888` | `#00917a` | `magenta` |
+| `series.4` | the fourth series | `#8bcd5b` | `#50a14f` | `#d20f39` | `#f9e2af` | `#f1fa8c` | `#8ec07c` | `#cc241d` | `#ebcb8b` | `#31748f` | `#6c71c4` | `#6c71c4` | `#db4b4b` | `#d28e05` | `#b07a00` | `green` |
+| `series.5` | the fifth series | `#c75ae8` | `#a626a4` | `#8839ef` | `#f38ba8` | `#8be9fd` | `#d65d0e` | `#8f3f71` | `#b48ead` | `#ebbcba` | `#859900` | `#859900` | `#2ac3de` | `#e24d8b` | `#d1558c` | `blue` |
+| `series.6` | the sixth series | `#efbd5d` | `#986801` | `#40a02b` | `#a6e3a1` | `#ff5555` | `#fabd2f` | `#b57614` | `#bf616a` | `#eb6f92` | `#d33682` | `#d33682` | `#f7768e` | `#0aac23` | `#1f7a2b` | `red` |
+| `syntax.keyword` | SQL keywords, and enum values | `#c75ae8` | `#a626a4` | `#8839ef` | `#cba6f7` | `#ff79c6` | `#fb4934` | `#9d0006` | `#81a1c1` | `#31748f` | `#859900` | `#859900` | `#bb9af7` | `#b592f2` | `#7a3fc4` | `magenta` |
+| `syntax.string` | SQL strings | `#8bcd5b` | `#50a14f` | `#40a02b` | `#a6e3a1` | `#f1fa8c` | `#b8bb26` | `#79740e` | `#a3be8c` | `#f6c177` | `#2aa198` | `#2aa198` | `#9ece6a` | `#86c97f` | `#2b7530` | `green` |
+| `syntax.number` | SQL numbers | `#dd9046` | `#c18401` | `#fe640b` | `#fab387` | `#bd93f9` | `#d3869b` | `#8f3f71` | `#b48ead` | `#ebbcba` | `#d33682` | `#d33682` | `#ff9e64` | `#e3b65c` | `#8a5c00` | `yellow` |
+| `syntax.comment` | SQL comments | `#6c7d9c` | `#818387` | `#6c6f85` | `#9399b2` | `#6272a4` | `#a89984` | `#7c6f64` | `#81a1c1` | `#908caa` | `#657b83` | `#657b83` | `#737aa2` | `#6c7189` | `#656b82` | `gray` |
+| `syntax.function` | SQL functions, and JSON and array values | `#41a7fc` | `#4078f2` | `#1e66f5` | `#89b4fa` | `#50fa7b` | `#8ec07c` | `#427b58` | `#88c0d0` | `#ebbcba` | `#268bd2` | `#268bd2` | `#7aa2f7` | `#6cc5ba` | `#0d6e63` | `cyan` |
+| `syntax.parameter` | `:name` and `$1` in SQL | `#f65866` | `#e45649` | `#e64553` | `#eba0ac` | `#ffb86c` | `#83a598` | `#076678` | `#d08770` | `#c4a7e7` | `#cb4b16` | `#cb4b16` | `#e0af68` | `#5b9cf5` | `#1f63c4` | `bright-magenta` |
 
 ## Try a setting
 

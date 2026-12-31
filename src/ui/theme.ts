@@ -1,6 +1,21 @@
-// The only module of `src/ui` that names colours: `theme.test.ts` refuses them anywhere else.
+// The theme: what each colour means, and our own themes. Only this module and `palette-themes.ts`
+// name colours: `theme.test.ts` refuses them anywhere else.
 import type { Color, Theme as ComponentTheme } from "tui"
 import type { ThemeName } from "../core/index.ts"
+import {
+  catppuccinLatteTheme,
+  catppuccinMochaTheme,
+  draculaTheme,
+  gruvboxDarkTheme,
+  gruvboxLightTheme,
+  nordTheme,
+  oneDarkDeepTheme,
+  oneDarkLightTheme,
+  rosePineTheme,
+  solarizedDarkTheme,
+  solarizedLightTheme,
+  tokyoNightTheme,
+} from "./palette-themes.ts"
 
 /** The colours of SQL text. What has no token here is drawn as `text`. */
 export interface SyntaxColors {
@@ -126,129 +141,6 @@ export const lightTheme: Theme = {
   },
 }
 
-/** The colours of a style of onedark.nvim that the interface uses, by their names there. */
-interface OneDarkPalette {
-  readonly black: Color
-  readonly bg0: Color
-  readonly bg1: Color
-  readonly bg2: Color
-  readonly bg3: Color
-  readonly bgD: Color
-  readonly bgBlue: Color
-  readonly bgYellow: Color
-  readonly fg: Color
-  readonly purple: Color
-  readonly green: Color
-  readonly orange: Color
-  readonly blue: Color
-  readonly yellow: Color
-  readonly cyan: Color
-  readonly red: Color
-  readonly grey: Color
-  readonly lightGrey: Color
-}
-
-// The two palettes below are the styles `deep` and `light` of `lua/onedark/palette.lua` in
-// onedark.nvim, at commit b011f0eb58f2ffb2d84dc10017e28f3adf6db5a3:
-// https://github.com/navarasu/onedark.nvim, MIT License, Copyright (c) 2021 Navarasu.
-
-const deepPalette: OneDarkPalette = {
-  black: "#0c0e15",
-  bg0: "#1a212e",
-  bg1: "#21283b",
-  bg2: "#283347",
-  bg3: "#2a324a",
-  bgD: "#141b24",
-  bgBlue: "#54b0fd",
-  bgYellow: "#f2cc81",
-  fg: "#93a4c3",
-  purple: "#c75ae8",
-  green: "#8bcd5b",
-  orange: "#dd9046",
-  blue: "#41a7fc",
-  yellow: "#efbd5d",
-  cyan: "#34bfd0",
-  red: "#f65866",
-  grey: "#455574",
-  lightGrey: "#6c7d9c",
-}
-
-const lightPalette: OneDarkPalette = {
-  black: "#101012",
-  bg0: "#fafafa",
-  bg1: "#f0f0f0",
-  bg2: "#e6e6e6",
-  bg3: "#dcdcdc",
-  bgD: "#c9c9c9",
-  bgBlue: "#68aee8",
-  bgYellow: "#e2c792",
-  fg: "#383a42",
-  purple: "#a626a4",
-  green: "#50a14f",
-  orange: "#c18401",
-  blue: "#4078f2",
-  yellow: "#986801",
-  cyan: "#0184bc",
-  red: "#e45649",
-  grey: "#a0a1a7",
-  lightGrey: "#818387",
-}
-
-/**
- * Gives the colours of onedark.nvim the roles they have in its `lua/onedark/highlights.lua`. There,
- * the current line and the floating windows share `bg1`. Here they can touch, so each style says
- * which of them has another colour.
- */
-function oneDarkTheme(palette: OneDarkPalette, overlay: Color, currentRow: Color): Theme {
-  const { black, blue, cyan, fg, green, grey, lightGrey, orange, purple, red, yellow } = palette
-  return {
-    background: palette.bg0,
-    overlay,
-    currentRow,
-    selection: palette.bg3,
-    cursor: palette.bgBlue,
-    // `bg0` is what onedark.nvim writes with on a colour, but it is hard to read in `light`.
-    onCursor: black,
-    text: fg,
-    muted: lightGrey,
-    faint: grey,
-    border: grey,
-    focus: blue,
-    onAccent: black,
-    match: palette.bgYellow,
-    success: green,
-    warning: yellow,
-    error: red,
-    added: green,
-    // Not blue, which is the colour of the focus.
-    changed: yellow,
-    removed: red,
-    series: [blue, orange, cyan, green, purple, yellow],
-    syntax: {
-      keyword: purple,
-      string: green,
-      number: orange,
-      // Lighter than the `grey` of onedark.nvim: a comment has to be read.
-      comment: lightGrey,
-      function: blue,
-      parameter: red,
-    },
-  }
-}
-
-/**
- * The style `deep` of onedark.nvim. Its `bg2` cannot be told from the selection, so dialogs have the
- * colour of its side windows.
- */
-export const oneDarkDeepTheme: Theme = oneDarkTheme(deepPalette, deepPalette.bgD, deepPalette.bg1)
-
-/** The style `light` of onedark.nvim. Its `bgD` is too dark to read colours on. */
-export const oneDarkLightTheme: Theme = oneDarkTheme(
-  lightPalette,
-  lightPalette.bg1,
-  lightPalette.bg2,
-)
-
 /**
  * The 16 colours the user chose for the terminal, on its own background. It cannot know whether
  * that background is dark or light, so it only uses what reads on both: dialogs rely on their
@@ -282,6 +174,16 @@ export const terminalTheme: Theme = {
 export const themes: Readonly<Record<ThemeName, Theme>> = {
   onedark_deep: oneDarkDeepTheme,
   onedark_light: oneDarkLightTheme,
+  catppuccin_latte: catppuccinLatteTheme,
+  catppuccin_mocha: catppuccinMochaTheme,
+  dracula: draculaTheme,
+  gruvbox_dark: gruvboxDarkTheme,
+  gruvbox_light: gruvboxLightTheme,
+  nord: nordTheme,
+  rose_pine: rosePineTheme,
+  solarized_dark: solarizedDarkTheme,
+  solarized_light: solarizedLightTheme,
+  tokyo_night: tokyoNightTheme,
   dark: darkTheme,
   light: lightTheme,
   terminal: terminalTheme,
