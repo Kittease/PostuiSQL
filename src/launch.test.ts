@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { FakeConfig, sampleProfiles } from "./core/fakes/index.ts"
-import { serverOf, startOf } from "./launch.ts"
+import { offerOf, serverOf, startOf } from "./launch.ts"
 import type { System } from "./pg/params.ts"
 
 const noNote = async (line: string) => assert.fail(line)
@@ -92,4 +92,70 @@ describe("a URL", () => {
       })
     })
   }
+})
+
+describe("DATABASE_URL", () => {
+  /** What is offered in `/work/shop`, with that value in the environment and that `.env` file. */
+  function offer(DATABASE_URL: string | undefined, file: string | null = null) {
+    const environment = {
+      platform: "linux" as const,
+      env: { HOME: "/home/ada", DATABASE_URL },
+      cwd: "/work/shop",
+      home: "/home/ada",
+      isDirectory: () => false,
+      realPath: (path: string) => path,
+    }
+    const files = {
+      isFile: (path: string) => file !== null && path === "/work/shop/.env",
+      exists: () => false,
+      readText: async () => file,
+    }
+    return offerOf(environment, files, undefined, system({ PGUSER: "eve" }))
+  }
+
+  test("is offered under the name of its source, with its password apart", async () => {
+    const url = "postgresql://eve:pa%40ss@db/shop?schema=public"
+    for (const [name, found] of [
+      ["DATABASE_URL", await offer(url, "DATABASE_URL=postgres://other")],
+      [".env", await offer(undefined, `export DATABASE_URL="${url}"`)],
+    ] as const) {
+      assert.equal(found.problem, null)
+      assert.equal(found.temporary?.name, name)
+      const { server } = found.temporary ?? {}
+      assert.deepEqual([server?.target.host, server?.target.database], ["db", "shop"])
+      assert.equal(server?.password?.reveal(), "pa@ss")
+      assert.deepEqual(server?.warnings, [
+        'The connection option "schema" is not supported and was ignored.',
+      ])
+      assert.doesNotMatch(JSON.stringify(found), /pa(@|%40)ss/)
+    }
+  })
+
+  test("is completed by the PG* variables", async () => {
+    const { temporary } = await offer("postgres://db/shop")
+    assert.equal(temporary?.server.target.user, "eve")
+  })
+
+  test("is not offered when there is none, or for another database system", async () => {
+    const none = { temporary: null, problem: null }
+    assert.deepEqual(await offer(undefined), none)
+    for (const url of ["mysql://a:b@db/shop", "file:./dev.db", "prisma+postgres://a/?key=b"]) {
+      assert.deepEqual(await offer(url, "DATABASE_URL=postgres://db/shop"), none, url)
+    }
+  })
+
+  test("that is wrong is told without its password", async () => {
+    for (const [value, file, message] of [
+      ["eve:hunter2@db/shop?sslmode=require", null, /^The DATABASE_URL of the environment was not/],
+      ["postgresql+asyncpg://eve:hunter2@db/shop", null, /must start with postgres:/],
+      ["postgres://eve:hunter2@db:port/shop", null, /port in the connection URL/],
+      [undefined, "DATABASE_URL=postgres://eve:hunter2@x@db/shop", /of \.env was not used\. The/],
+      [undefined, "\nDATABASE_URL='postgres://eve:hunter2@db", /line 2 of \/work\/shop\/\.env has/],
+    ] as const) {
+      const { temporary, problem } = await offer(value, file)
+      assert.equal(temporary, null)
+      assert.match(problem ?? "", message)
+      assert.doesNotMatch(problem ?? "", /hunter2/)
+    }
+  })
 })

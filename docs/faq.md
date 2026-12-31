@@ -12,6 +12,10 @@ Yes. `postuisql --demo` opens the interface on sample data in memory, with your 
 
 In the keychain of your system, if you accepted to save them there. Otherwise PostuiSQL reads `PGPASSWORD` or your pgpass file, or asks. They are never written in the files of `.postuisql/`. See [Passwords](files.md#passwords).
 
+## Does it read DATABASE_URL and `.env`?
+
+Yes, when you start it without a profile or a URL. The connection of `DATABASE_URL`, or else of the nearest `.env` file up to the root of the repository, is the last row of the Profiles panel, marked `temp`. Press <kbd>Enter</kbd> to connect. Nothing about it is saved unless you press <kbd>y</kbd> to make a profile of it, and its password is never written. Commands such as `postuisql query` take a saved profile only.
+
 ## PostuiSQL says that the keychain is not available. What can I do?
 
 On Linux, install the `secret-tool` command, which is in the package `libsecret-tools` or `libsecret`. It also needs a running keyring, such as GNOME Keyring or KWallet. Over SSH or in a container there is usually none: use a pgpass file, which only you can read (`chmod 600 ~/.pgpass`).

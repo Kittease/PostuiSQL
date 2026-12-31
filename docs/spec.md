@@ -357,6 +357,11 @@ postuisql --version
   - A profile that does not exist, or a URL that cannot be used, is a usage error (`2`) before the UI opens. A connection that fails is a dialog in the UI, which then goes to the profiles.
   - A URL starts with `postgres://` or `postgresql://`. The `PG*` variables complete it. It is not saved as a profile, and is named `host/database`, which no profile can be called.
   - The password of a URL stays in memory: it is never written to a file, offered to the keychain or shown. The shell can still keep the command line in its history, and other users can see it in the list of processes: `PGPASSWORD` and pgpass avoid both.
+- Without an argument, the connection of `DATABASE_URL` is offered as a temporary profile, the last row of the Profiles panel. The variable of the environment goes first, then the one of the nearest `.env` file that has it, from the working directory (or `--project-dir`) up to the root of the repository or the home directory, both included.
+  - What the user chose goes before it. With a profile or a URL on the command line, neither the variable nor a `.env` is read. The cursor starts on the last profile used, and on the temporary one only when there is none to go back to. It is never connected to without `Enter`.
+  - It is named after its source: `DATABASE_URL`, `.env` or `../.env`. Once open, it is a connection from a URL: named `host/database`, with nothing kept about it, neither history nor last session.
+  - It is saved only when the user duplicates it, which opens the form of a new profile without the password. It cannot be edited or deleted.
+  - A `.env` is read for this variable only: `KEY=value`, single or double quotes, `export` and comments. Another variable in the value (`${HOST}`) is not replaced. A wrong line, a file that cannot be read or a URL with a mistake is a message without the value, and the search ends there. The URL of another database system counts as none, without a message.
 - Every command takes `--format table|json|csv`, `--no-color`, `--project-dir <path>`, `--help`.
 - Help is generated from the command definitions in `src/cli/commands/`. It documents the keys of the JSON output: keys may be added, never renamed or removed.
 - `agent-guide` prints one Markdown text: concepts, safety rules, output, exit codes, and every command with its arguments, flags, keys and examples. `docs/cli.md` is the same text.
@@ -584,7 +589,7 @@ Rules that keep parallel work from colliding:
   - After a resize, the same part of the value is in view.
 - `src/ui/session.ts` holds the connection of the interface: `state.session.connection`, to `state.profile`. `connectTo` and `connectToServer` open it, `switchDatabase` replaces it by one to another database of the server, `disconnect` closes it, and nothing else sets either of them.
   - `state.profile` has a `scope` of null for a server given by a URL (`connectToServer`). Whatever is kept about a connection, on the disk or in the keychain, must leave those out.
-  - `src/launch.ts` reads the argument of the command line, and `openStart` of `src/ui/start.ts` connects to what it found.
+  - `src/launch.ts` reads the argument of the command line, and `openStart` of `src/ui/start.ts` connects to what it found. Without an argument, `offerOf` looks for `DATABASE_URL` (`src/config/database-url.ts`), and `takeOffer` of `src/ui/profiles/temporary.ts` adds it to the panel, in `state.profiles.temporary`.
   - The new connection is opened before the previous one is closed, so an attempt that fails or is cancelled changes nothing. The rows and the tables of every buffer go with the connection; what the user typed stays.
   - The queued changes are about the database of the connection. Leaving it asks first, then empties the queue and its history.
   - A password is asked when none is found or when the server refuses it, whatever its source. Any other failure is a dialog with the whole message, which offers to try again.

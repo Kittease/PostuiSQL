@@ -2,18 +2,20 @@ import { commands } from "./cli/commands/index.ts"
 import { usageError } from "./cli/errors.ts"
 import { processIo } from "./cli/io.ts"
 import { runCli } from "./cli/run.ts"
+import { systemEnvFiles } from "./config/database-url.ts"
 import { createExternalEditor } from "./config/external-editor.ts"
 import { createFileService } from "./config/file-service.ts"
 import { configLocations, systemEnvironment } from "./config/paths.ts"
 import { loadSettings } from "./config/settings.ts"
 import { createFakeServices } from "./core/fakes/index.ts"
 import { type Services, systemClock, visibleLines } from "./core/index.ts"
-import { startOf } from "./launch.ts"
+import { offerOf, startOf } from "./launch.ts"
 import { createServices, createSystemClipboard } from "./services.ts"
 import { notify } from "./ui/actions.ts"
 import { runUi } from "./ui/app.ts"
 import { colorDepth } from "./ui/color-depth.ts"
 import { openSample } from "./ui/demo.ts"
+import { takeOffer } from "./ui/profiles/temporary.ts"
 import { openStart } from "./ui/start.ts"
 
 const io = processIo()
@@ -93,6 +95,8 @@ process.exitCode = await runCli(process.argv.slice(2), {
         : await startOf(target, services.config, (line) =>
             io.stderr.write(`${visibleLines(line)}\n`),
           )
+    const offer =
+      target === undefined ? await offerOf(systemEnvironment(), systemEnvFiles(), projectDir) : null
     await runUi(services, {
       colors,
       theme,
@@ -101,6 +105,9 @@ process.exitCode = await runCli(process.argv.slice(2), {
         warn = (message) => {
           notify(app.state, message, "warning")
           app.redraw()
+        }
+        if (offer !== null) {
+          takeOffer(app, offer)
         }
         if (start !== null) {
           await openStart(app, start)

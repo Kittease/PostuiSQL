@@ -60,6 +60,9 @@ export function createCliProject(profiles: string): CliProject {
     if (changes.PGPASSWORD === undefined) {
       delete env.PGPASSWORD
     }
+    if (changes.DATABASE_URL === undefined) {
+      delete env.DATABASE_URL
+    }
     return env
   }
 
