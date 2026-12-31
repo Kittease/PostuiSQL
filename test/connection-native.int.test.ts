@@ -1,4 +1,5 @@
-// Runs the integration tests of src/pg and src/db again, compiled to native executables.
+// Runs the integration tests of src/pg, src/db and src/engines/postgresql again, compiled to native
+// executables.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
@@ -20,6 +21,8 @@ const excluded = /^\/\/ Not run natively: \S/m
 const limitMs = 300_000
 
 const files = globSync("src/{pg,db}/**/*.int.test.ts", { cwd: root }).sort()
+// Those of the driver of PostgreSQL, and of what only this engine has.
+files.push(...globSync("src/engines/postgresql/**/*.int.test.ts", { cwd: root }).sort())
 
 test("there are tests to run", () => assert.ok(files.length > 0))
 
