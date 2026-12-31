@@ -9,6 +9,15 @@ import {
   temporaryName,
 } from "../../scripts/database.ts"
 
+/**
+ * The other sessions of the current database, to write after `FROM` and to narrow with `AND`. The
+ * activity of the server also lists its own workers, for an autovacuum or a parallel query: they come
+ * and go by themselves, so a test that counts them fails now and then. To prove what one session did,
+ * read the row of its `pid` instead.
+ */
+export const otherSessions = `pg_stat_activity
+  WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()`
+
 /** A private copy of the seed. */
 export interface TestDatabase {
   name: string

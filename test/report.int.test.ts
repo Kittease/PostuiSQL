@@ -5,7 +5,7 @@ import { dirname, join } from "node:path"
 import { describe, test } from "node:test"
 import type { Connection } from "../src/core/index.ts"
 import { connectionsTo, readValue } from "./helpers/connection.ts"
-import { createTestDatabase } from "./helpers/db.ts"
+import { createTestDatabase, otherSessions } from "./helpers/db.ts"
 import { createTestProject, type TestInterface } from "./helpers/interface.ts"
 
 const db = createTestDatabase()
@@ -40,7 +40,7 @@ const blocksOf = (ui: TestInterface) => ui.app.state.report.opened?.blocks ?? []
 const errorsOf = (ui: TestInterface) => blocksOf(ui).map(({ error }) => error)
 const tilesOf = (ui: TestInterface) => blocksOf(ui).map(({ chart }) => chart?.tile?.text ?? null)
 
-const sleeping = `select count(*) from pg_stat_activity where datname = '${db.name}' and state = 'active' and query like '%pg_sleep(%' and pid <> pg_backend_pid()`
+const sleeping = `select count(*) from ${otherSessions} and state = 'active' and query like '%pg_sleep(%'`
 
 /** Waits until the server runs a query that sleeps. */
 async function untilSleeping(watcher: Connection): Promise<void> {

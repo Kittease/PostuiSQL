@@ -6,7 +6,7 @@ import type { Connection, NewValue, OriginalValue, RelationRef, Value } from "..
 import { focusPanel, openObject } from "../src/ui/actions.ts"
 import { openTable } from "../src/ui/open-table.ts"
 import type { StoredRowRef } from "../src/ui/queue/model.ts"
-import { createTestDatabase } from "./helpers/db.ts"
+import { createTestDatabase, otherSessions } from "./helpers/db.ts"
 import { createTestProject, type TestInterface } from "./helpers/interface.ts"
 import { timeLimit } from "./helpers/speed.ts"
 
@@ -97,9 +97,8 @@ function spyOn(connection: Connection): Sent[] {
 
 /** Whether the server is counting the rows of a statement. */
 function counting(): boolean {
-  const sql = `SELECT count(*) FROM pg_stat_activity
-    WHERE datname = current_database() AND state = 'active' AND pid <> pg_backend_pid()
-    AND query LIKE 'SELECT pg_catalog.count(%'`
+  const sql = `SELECT count(*) FROM ${otherSessions}
+    AND state = 'active' AND query LIKE 'SELECT pg_catalog.count(%'`
   return db.psql(sql) !== "0"
 }
 

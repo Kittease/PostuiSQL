@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { readFileSync, rmSync, writeFileSync } from "node:fs"
 import { test } from "node:test"
 import { createAgent } from "tui/agent"
-import { createTestDatabase } from "./helpers/db.ts"
+import { createTestDatabase, otherSessions } from "./helpers/db.ts"
 import { createTestProject } from "./helpers/interface.ts"
 import { closedPort } from "./helpers/servers.ts"
 
@@ -23,7 +23,7 @@ const project = createTestProject(
 
 /** Waits until the server has that many sessions of the interface: it ends them a moment later. */
 async function expectSessions(count: number): Promise<void> {
-  const sql = `SELECT count(*) FROM pg_stat_activity WHERE datname = '${db.name}' AND usename = 'readonly'`
+  const sql = `SELECT count(*) FROM ${otherSessions} AND usename = 'readonly'`
   let found = db.psql(sql)
   for (let tries = 0; found !== String(count) && tries < 20; tries++) {
     await new Promise<void>((resolve) => setTimeout(resolve, 100))

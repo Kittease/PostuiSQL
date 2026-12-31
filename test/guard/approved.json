@@ -121,6 +121,11 @@
       "reason": "TSQL-153 runs the program away from the profiles of the user. What is checked is the same."
     },
     {
+      "name": "src/pg/reconnect.int.test.ts › function sessions",
+      "now": "fdd5ce622439",
+      "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
+    },
+    {
       "name": "src/ui/database.test.ts › from a URL, keeps its password and options, and is named after the new database",
       "now": "30cd83bce4c9",
       "reason": "TSQL-141 keeps the password of a URL as a secret that no log can print. The tests give and read it as one, and check the same behaviour."
@@ -331,6 +336,11 @@
       "reason": "TSQL-160 runs each example of the guide in a terminal and in a pipe, instead of in a pipe only."
     },
     {
+      "name": "test/apply.int.test.ts › function counting",
+      "now": "59c1a719724e",
+      "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
+    },
+    {
       "name": "test/cli-query.int.test.ts › a million rows need less than 64 MB of memory",
       "now": "e532dadc556c",
       "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
@@ -354,6 +364,11 @@
       "name": "test/cli.int.test.ts › the native executable prints the same as Node",
       "now": "0a9de9ae0e77",
       "reason": "TSQL-160 shares the build of the executable with a new test, and compares one more command."
+    },
+    {
+      "name": "test/connect.int.test.ts › function expectSessions",
+      "now": "94952e90d662",
+      "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
     },
     {
       "name": "test/npm.test.ts › function run",
@@ -434,6 +449,16 @@
       "name": "test/release.test.ts › the release workflow › on npm › function publishOnRegistry",
       "now": "795af584d8ba",
       "reason": "TSQL-153 keeps the installs of the tests away from the npm cache of the user. What is checked is the same."
+    },
+    {
+      "name": "test/report.int.test.ts › const sleeping",
+      "now": "acc569ab291e",
+      "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
+    },
+    {
+      "name": "test/run.int.test.ts › const sleeping",
+      "now": "acc569ab291e",
+      "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
     },
     {
       "name": "test/user-docs.test.ts › the links of the documents › a link that leads nowhere is found",

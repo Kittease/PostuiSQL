@@ -6,7 +6,7 @@ import type { Connection } from "../src/core/index.ts"
 import { focusPanel, openObject } from "../src/ui/actions.ts"
 import type { Position } from "../src/ui/editor/buffer.ts"
 import { connectionsTo, readValue } from "./helpers/connection.ts"
-import { createTestDatabase } from "./helpers/db.ts"
+import { createTestDatabase, otherSessions } from "./helpers/db.ts"
 import { createTestProject, type TestInterface } from "./helpers/interface.ts"
 
 const db = createTestDatabase()
@@ -24,7 +24,7 @@ interface Options {
   readonly readOnly?: boolean
 }
 
-const sleeping = `select count(*) from pg_stat_activity where datname = '${db.name}' and state = 'active' and query like '%pg_sleep(%' and pid <> pg_backend_pid()`
+const sleeping = `select count(*) from ${otherSessions} and state = 'active' and query like '%pg_sleep(%'`
 
 /** Whether the server runs a statement that sleeps. Unlike psql, it does not block the interface. */
 async function isSleeping(watcher: Connection): Promise<boolean> {

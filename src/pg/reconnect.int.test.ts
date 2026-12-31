@@ -9,7 +9,7 @@ import {
   readValue,
   same,
 } from "../../test/helpers/connection.ts"
-import { createTestDatabase } from "../../test/helpers/db.ts"
+import { createTestDatabase, otherSessions } from "../../test/helpers/db.ts"
 import type { Connection, ConnectionTarget } from "../core/connection.ts"
 import type { ConnectOptions } from "./connection.ts"
 import { openConnection } from "./reconnect.ts"
@@ -44,9 +44,7 @@ function killProcess(pid: string): void {
 
 /** How many sessions of ours the database has. */
 function sessions(): string {
-  return db.psql(
-    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND application_name = 'postuisql'",
-  )
+  return db.psql(`SELECT count(*) FROM ${otherSessions} AND application_name = 'postuisql'`)
 }
 
 test("pg_stat_activity shows the name of the program", async () => {
