@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs"
 import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import type { FakeServices } from "../../core/fakes/index.ts"
-import { PgError } from "../../core/index.ts"
+import { PgError, type ThemeName, themeNames } from "../../core/index.ts"
 import { focusPanel, openObject } from "../actions.ts"
 import { openTable } from "../open-table.ts"
 import type { PanelId } from "../state.ts"
+import { themes } from "../theme.ts"
 import { deepPlan, planText, servicesWithPlan } from "./testing.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/explain/explain.test.ts
@@ -37,13 +38,14 @@ interface Options {
   /** Which profile of the sample to connect to, or null for none. The third is read-only. */
   readonly profile?: number | null
   readonly focus?: PanelId
+  readonly theme?: ThemeName
 }
 
 /** The app with `sql` in the SQL panel, on a server that gives `plan` for it. */
 async function open(plan: string, options: Options = {}): Promise<UiTest> {
   const { sql = join, columns = 80, rows = 24, profile = 0, focus = "results" } = options
   const services: FakeServices = servicesWithPlan(sql, plan)
-  const ui = openUiTest({ columns, rows, services })
+  const ui = openUiTest({ columns, rows, services, theme: options.theme })
   await ui.settle()
   if (profile !== null) {
     ui.press("g", "g", ...Array<string>(profile).fill("j"), "enter")
@@ -93,6 +95,56 @@ for (const [columns, rows] of [
     t.assert.snapshot(planned.screen(), asText)
   })
 }
+
+describe("the legend of the bars", () => {
+  for (const [columns, rows] of [
+    [80, 24],
+    [160, 50],
+  ] as const) {
+    test(`has a cell of each part as the bars draw it, in every theme, at ${columns}x${rows}`, async () => {
+      for (const theme of themeNames) {
+        for (const asked of ["explain", "explain analyze"]) {
+          const ui = await open(flags, { columns, rows, theme })
+          await command(ui, asked)
+          // The row under the cursor has colours of its own.
+          ui.press("G")
+          const { terminal } = ui
+          const legend = terminal.find("█ own ░ below")
+          const node = terminal.find("Nested Loop")
+          assert.ok(legend && node, `${theme}\n${ui.screen()}`)
+          const bar = (terminal.screen()[node.y] ?? "").indexOf("█░")
+          assert.ok(bar > legend.x + "█ own ░ below".length, "the legend is beside the bars")
+          const own = terminal.cell(legend.x, legend.y)
+          const below = terminal.cell(legend.x + "█ own ".length, legend.y)
+          assert.deepEqual(own, terminal.cell(bar, node.y), theme)
+          assert.deepEqual(below, terminal.cell(bar + 1, node.y), theme)
+          assert.deepEqual([own.fg, below.fg], [themes[theme].focus, themes[theme].muted], theme)
+        }
+      }
+    })
+  }
+
+  test("is whole or left out, whatever the width, and the other titles stay", async () => {
+    const seen = new Set<boolean>()
+    for (let columns = 60; columns <= 100; columns++) {
+      const ui = await open(flags, { columns })
+      await command(ui, "explain analyze")
+      const heading = line(ui, /│ Node .* Time /)
+      assert.match(
+        heading,
+        /│ Node {2,}(█ own ░ below {2,})?Time( {2}plan→actual)? │$/,
+        `${columns}`,
+      )
+      const bars = /█/.test(line(ui, /Nested Loop/))
+      const legend = heading.includes("own")
+      assert.ok(bars || !legend, `${columns}: a legend without bars`)
+      if (bars) {
+        seen.add(legend)
+      }
+    }
+    assert.deepEqual([...seen].sort(), [false, true])
+  })
+})
 
 describe("the command", () => {
   test(":explain plans the statement without running it, from any panel", async () => {

@@ -9,7 +9,7 @@ exports[`a plan at 160x50: measured, only planned, and one of its nodes 1`] = `
 │   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 │   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
 │   t orders                1.0M ││ Total 12.5 ms · planning 0.00 ms · select o.id from orders o join customers c on c.id = o.customer_id                      │
-│   t products                 8 ││ Node                                                                               █own ░below           Time  plan→actual │
+│   t products                 8 ││ Node                                                                 █ own ░ below                       Time  plan→actual │
 │   v v_monthly_revenue          ││ Nested Loop                                                                        █░░░░░░░░░░░░░░    12.5 ms   !2.0k→140k │
 │ ▾ audit                        ││   Seq Scan                                                                         ██                 2.00 ms    1.0k→1.0k │
 │   t events               48.0M ││   Index Scan                                                                       ████████████      *10.0 ms       !2→140 │
@@ -62,7 +62,7 @@ exports[`a plan at 160x50: measured, only planned, and one of its nodes 2`] = `
 │   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 │   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
 │   t orders                1.0M ││ Total 12.5 ms · planning 0.00 ms · select o.id from orders o join customers c on c.id = o.customer_id                      │
-│   t products                 8 ││ Node                                                                               █own ░below           Time  plan→actual │
+│   t products                 8 ││ Node                                                                 █ own ░ below                       Time  plan→actual │
 │   v v_monthly_revenue          ││ Nested Loop                                                                        █░░░░░░░░░░░░░░    12.5 ms   !2.0k→140k │
 │ ▾ audit                        ││   Seq Scan                                                                         ██                 2.00 ms    1.0k→1.0k │
 │   t events               48.0M ││   Index Scan                                                                       ████████████      *10.0 ms       !2→140 │
@@ -115,7 +115,7 @@ exports[`a plan at 160x50: measured, only planned, and one of its nodes 3`] = `
 │   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 │   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
 │   t orders                1.0M ││ Total cost 20.00 · only planned · select o.id from orders o join customers c on c.id = o.customer_id                       │
-│   t products                 8 ││ Node                                                                               █own ░below           Cost         Rows │
+│   t products                 8 ││ Node                                                                 █ own ░ below                       Cost         Rows │
 │   v v_monthly_revenue          ││ Sort                                                                               ████░░░░░░░░░░░         20            1 │
 │ ▾ audit                        ││   Seq Scan                                                                         ███████████             15            1 │
 │   t events               48.0M ││                                                                                                                            │
@@ -168,7 +168,7 @@ exports[`a plan at 80x24: measured, only planned, and one of its nodes 1`] = `
 │                        │╰────────────────────────────────────────────────────╯
 │                        │╭─ 6  Results  Chart  Explain ───────────────────────╮
 │                        ││ Total 12.5 ms · planning 0.00 ms · select o.id fr… │
-│                        ││ Node                █own ░below  Time  plan→actual │
+│                        ││ Node  █ own ░ below              Time  plan→actual │
 │                        ││ Nested Loop         █░░░░░    12.5 ms   !2.0k→140k │
 ╰────────────────────────╯│   Seq Scan          █         2.00 ms    1.0k→1.0k │
 ╭─ 2 Schema ─────────────╮│   Index Scan        █████    *10.0 ms       !2→140 │
@@ -222,7 +222,7 @@ exports[`a plan at 80x24: measured, only planned, and one of its nodes 3`] = `
 │                        │╰────────────────────────────────────────────────────╯
 │                        │╭─ 6  Results  Chart  Explain ───────────────────────╮
 │                        ││ Total cost 20.00 · only planned · select o.id fro… │
-│                        ││ Node                █own ░below  Cost         Rows │
+│                        ││ Node  █ own ░ below              Cost         Rows │
 │                        ││ Sort                ██░░░░         20            1 │
 ╰────────────────────────╯│   Seq Scan          █████          15            1 │
 ╭─ 2 Schema ─────────────╮│                                                    │

@@ -66,6 +66,38 @@ function cellsOf(part: number, width: number): number {
   return part <= 0 ? 0 : Math.max(1, Math.round(part * width))
 }
 
+/** Draws the part of a bar that is of the node itself. Returns the column after it. */
+function putOwn(
+  area: RowArea | PanelArea,
+  column: number,
+  row: number,
+  cells: number,
+  slowest: boolean,
+): number {
+  const { theme } = area
+  return put(area, column, row, "█".repeat(cells), { fg: slowest ? theme.error : theme.focus })
+}
+
+/** Draws the part of a bar that is of the nodes below. Returns the column after it. */
+function putBelow(area: RowArea | PanelArea, column: number, row: number, cells: number): number {
+  return put(area, column, row, "░".repeat(cells), { fg: area.theme.muted })
+}
+
+const ownWord = " own "
+const belowWord = " below"
+/** The columns of the legend of the bars: a cell of each part, before its word. */
+const legendWidth = 1 + widthOf(ownWord) + 1 + widthOf(belowWord)
+/** The title of the nodes, and the columns before the legend: with one, they read as one sentence. */
+const nodeTitle = "Node"
+const legendGap = 2
+
+/** Says what the parts of the bars are, with a cell of each drawn as in the bars. */
+function drawLegend(area: PanelArea, column: number, row: number): void {
+  const word = { fg: area.theme.muted }
+  const afterOwn = put(area, putOwn(area, column, row, 1, false), row, ownWord, word)
+  put(area, putBelow(area, afterOwn, row, 1), row, belowWord, word)
+}
+
 /**
  * The columns before a label. Past half of the room, the depth is a number instead: the names of the
  * deepest nodes must stay readable.
@@ -88,9 +120,7 @@ function drawNode(row: RowArea, { node, depth, all, own }: PlanRow): void {
   if (barWidth > 0) {
     const cells = cellsOf(all, barWidth)
     const full = Math.min(cells, cellsOf(own, barWidth))
-    const color = slowest ? theme.error : theme.focus
-    const after = put(row, bar, 0, "█".repeat(full), { fg: color })
-    put(row, after, 0, "░".repeat(cells - full), { fg: theme.muted })
+    putBelow(row, putOwn(row, bar, 0, full, slowest), 0, cells - full)
   }
   const amount = `${slowest ? slowestMark : ""}${amountOf(node)}`
   putRight(row, amountEnd, 0, amount, never ? { fg: theme.muted } : strong)
@@ -119,17 +149,15 @@ function drawHeading(area: PanelArea, { sql, analyzed, rows }: ShownPlan): void 
   if (room > 0) {
     put(area, column, 0, ` · ${truncate(statement, room)}`, { fg: theme.muted })
   }
-  const { bar, barWidth, amountEnd, rowsEnd } = columnsOf(rect.columns)
+  const { label, barWidth, amountEnd, rowsEnd } = columnsOf(rect.columns)
   const muted = { fg: theme.muted }
-  put(area, 0, 1, "Node", muted)
-  const legend = "█own ░below"
-  if (barWidth > 0) {
-    put(area, bar, 1, legend, muted)
+  put(area, 0, 1, nodeTitle, muted)
+  // Beside the bars: above them, its cells touch those of the first one and look like a part of it.
+  const legend = label - legendWidth
+  if (barWidth > 0 && legend >= widthOf(nodeTitle) + legendGap) {
+    drawLegend(area, legend, 1)
   }
-  const unit = analyzed ? "Time" : "Cost"
-  if (barWidth === 0 || bar + widthOf(legend) + gap + unit.length <= amountEnd) {
-    putRight(area, amountEnd, 1, unit, muted)
-  }
+  putRight(area, amountEnd, 1, analyzed ? "Time" : "Cost", muted)
   if (rowsEnd > 0) {
     putRight(area, rowsEnd, 1, analyzed ? "plan→actual" : "Rows", muted)
   }
