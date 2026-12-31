@@ -1,6 +1,6 @@
 // A lossless SQL lexer that follows the rules of a dialect. It never fails: what cannot be read is
 // still a token.
-import type { Dialect, LexicalRules } from "../core/dialect.ts"
+import type { Dialect } from "../core/dialect.ts"
 
 /**
  * What a token is.
@@ -104,13 +104,19 @@ export function endOfBlockComment(sql: string, start: number, nested: boolean): 
 }
 
 /** Returns the end of the operator at `start`, or `start` when there is none. */
-function endOfOperator(sql: string, start: number, lexical: LexicalRules): number {
+function endOfOperator(
+  sql: string,
+  start: number,
+  characters: string,
+  lineComment: RegExp,
+): number {
   let end = start
   let mayEndWithSign = false
   while (end < sql.length) {
     const character = sql.charAt(end)
-    if (!lexical.operatorCharacters.includes(character)) break
-    if (sql.startsWith("/*", end) || match(lexical.lineComment, sql, end) !== -1) break
+    if (!characters.includes(character)) break
+    // No comment starts at `start`: it would have been read as one. Most operators end there.
+    if (end > start && (sql.startsWith("/*", end) || match(lineComment, sql, end) !== -1)) break
     if ("~!@#^&|`?%".includes(character)) mayEndWithSign = true
     end += 1
   }
@@ -143,7 +149,18 @@ export function readTokens(
   isKnown: (start: number, before: string) => boolean,
   dialect: Dialect,
 ): Token[] {
-  const { lexical } = dialect
+  // Read once: the loop runs for each token of a text that can be long.
+  const {
+    lineComment,
+    nestedComments,
+    stringStart,
+    hasEscapes,
+    dollarQuotes,
+    quotedNameStart,
+    positionalParameter,
+    operatorCharacters,
+    isKeyword,
+  } = dialect.lexical
   const tokens: Token[] = []
   let start = from
   // The last token that is neither space nor comment, in lower case when it is a word.
@@ -175,29 +192,29 @@ export function readTokens(
       continue
     }
 
-    end = match(lexical.lineComment, sql, start)
+    end = match(lineComment, sql, start)
     if (end !== -1) {
       add("line-comment", end)
       continue
     }
 
     if (sql.startsWith("/*", start)) {
-      add("block-comment", endOfBlockComment(sql, start, lexical.nestedComments))
+      add("block-comment", endOfBlockComment(sql, start, nestedComments))
       continue
     }
 
-    end = match(lexical.stringStart, sql, start)
+    end = match(stringStart, sql, start)
     if (end !== -1) {
       const opening = sql.slice(start, end)
-      const quote = opening.slice(-1)
-      const continues: boolean = opening === quote && afterEscapeString && lineBreakSince
-      const escapes: boolean = continues || lexical.hasEscapes(opening)
+      const quote = sql.charAt(end - 1)
+      const continues: boolean = afterEscapeString && lineBreakSince && opening === quote
+      const escapes: boolean = continues || hasEscapes(opening)
       add("string", escapes ? endOfEscaped(sql, end, quote) : endOfQuoted(sql, end, quote))
       afterEscapeString = escapes
       continue
     }
 
-    end = match(lexical.quotedNameStart, sql, start)
+    end = match(quotedNameStart, sql, start)
     if (end !== -1) {
       add("quoted-identifier", endOfQuoted(sql, end, sql.charAt(end - 1)))
       continue
@@ -206,7 +223,7 @@ export function readTokens(
     end = match(word, sql, start)
     if (end !== -1) {
       const lower = sql.slice(start, end).toLowerCase()
-      add(lexical.isKeyword(lower, previous) ? "keyword" : "identifier", end)
+      add(isKeyword(lower, previous) ? "keyword" : "identifier", end)
       previous = lower
       continue
     }
@@ -217,13 +234,13 @@ export function readTokens(
       continue
     }
 
-    end = match(lexical.positionalParameter, sql, start)
+    end = match(positionalParameter, sql, start)
     if (end !== -1) {
       add("positional-parameter", end)
       continue
     }
 
-    end = lexical.dollarQuotes ? match(dollarQuote, sql, start) : -1
+    end = dollarQuotes ? match(dollarQuote, sql, start) : -1
     if (end !== -1) {
       const delimiter = sql.slice(start, end)
       const closing = sql.indexOf(delimiter, end)
@@ -248,7 +265,7 @@ export function readTokens(
       continue
     }
 
-    end = endOfOperator(sql, start, lexical)
+    end = endOfOperator(sql, start, operatorCharacters, lineComment)
     if (end > start) add("operator", end)
     else add("unknown", start + 1)
   }
