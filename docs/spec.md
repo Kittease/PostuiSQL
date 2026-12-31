@@ -59,6 +59,7 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - Main pane: **5 SQL** above **6 Results**. Results tabs: Results, Structure, Chart, Explain, Relations (Structure and Relations only for a table).
 - Opening a report replaces panels 5 and 6 with a dashboard, until it is closed. What was in these panels is then back.
   - Its blocks follow the rows and widths of the file. On a narrow terminal, a row continues on the line below rather than having blocks that cannot be read. When the lines need more rows than there are, those around the block with the focus are shown, and the last row says how many blocks are above and below.
+  - `z` shows the block with the focus alone, in all the room of the dashboard, and on the whole screen when the panel is zoomed with `+`. The two are independent. It is not written in the file.
 - Main pane: **5 SQL** above **6 Results**. Results tabs: Results, Structure, Chart, Explain, Relations (Structure only for a table or a query that gave columns, Relations only for a table).
 - Opening a report replaces panels 5 and 6 with a dashboard.
 - Bottom: a status line (mode, profile, open object, read-only badge, queued count, pending keys, notifications) and a hint line (or the `:` command line).
@@ -90,9 +91,9 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Editor, normal | motions `h j k l w b e 0 ^ $ gg G { }`, `f t F T ; ,`, `/ n N`, all with counts · operators `d c y =` with motions, `dd cc yy ==` · `x r p P u Ctrl+r` · `i a I A o O` · `v` `V` · `Ctrl+x Ctrl+e` / `Ctrl+y` scroll down / up a line · `Enter` run statement under cursor (or selection) · `gt` `gT` buffers · `Ctrl+e` open in `$EDITOR` |
 | Editor, insert | text · `Ctrl+x Ctrl+e` / `Ctrl+y` scroll down / up a line · `Ctrl+Space` or `Ctrl+n` suggest names at the cursor · `Esc` normal mode |
 | Suggestions in the editor | text goes on · `Ctrl+n` / `Ctrl+p` next / previous one · `Tab` or `Enter` accept · `Esc` close, and stay in insert mode |
-| Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in a new buffer, in place of the report · `r` refresh · `Esc` dismiss an error, then close |
 | History | text to filter · `Enter` put the statement in the SQL panel · `Down` / `Up` or `Ctrl+n` / `Ctrl+p` · `Ctrl+d`, `PageDown` / `PageUp` · `Ctrl+w` / `Ctrl+u` erase a word / everything · `Ctrl+y` copy the statement · `Ctrl+x` delete it from the history · `Ctrl+l` delete the whole history of the profile, after a question · `Esc` or `Ctrl+c` close |
-| Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in a new buffer, in place of the report · `r` refresh · `a` add a block, `e` edit it, `dd` remove it (asks first) · `H` `L` move the block in its row, `J` `K` between rows, `<` `>` change its width, all with counts · `Esc` dismiss an error, then close |
+| Report | `h j k l` or arrows with counts: the block on that side · `Enter` open the query of the block in a new buffer, in place of the report · `z` show the block full screen · `r` refresh · `a` add a block, `e` edit it, `dd` remove it (asks first) · `H` `L` move the block in its row, `J` `K` between rows, `<` `>` change its width, all with counts · `Esc` dismiss an error, then close |
+| Block of a report, full screen | `z` or `Esc` show all the blocks again, once `Esc` has dismissed an error · `n` / `p` next / previous block, with counts · `h j k l` or arrows scroll a table, with counts · `gg` `G` `0` `$` · `Ctrl+d/u/f/b` · `Enter` and `r` as among the blocks |
 | Queries & reports | `Enter` open · `n` new snippet · `R` new report · `y` copy the SQL of a snippet · `r` rename · `dd` delete, after a question · `/` search. While the list has a search, `n` goes to the next match |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Review of the changes | `Enter` apply · the scrolling keys of the cell detail · `Esc` or `q` close · while it applies, `Esc` or `Ctrl+c` cancel · after a failure, `Enter` go to the change that failed, `a` apply again |
@@ -314,6 +315,13 @@ In the interface, a report runs when it is opened, then on `r` and every `refres
 - `Ctrl+c` cancels the query that runs and those that wait. What the blocks showed stays, and so does the time of the last refresh in the border.
 - A refresh does not run inside a transaction of the user: `r` says so, and an automatic one waits for the next time.
 - Another connection runs the report again. Without a connection, the report waits for one.
+
+A block that is shown alone is drawn again for its size: a chart has room for more labels, and a table for more rows and columns.
+
+- Its title takes the place of that of the report in the border, and the footer says which block it is: `block 2 of 4`. `n` and `p` follow the rows of the file, each from left to right.
+- A table scrolls through all the rows that were read, by rows and by columns, and its last line says what is in view: `rows 21-40 of 1,204 · columns 2-6 of 9`. A refresh keeps the place. Another block starts from its first row.
+- On a chart, a number or an error, the keys that scroll do nothing, rather than going to another block: the same key never does two things.
+- The keys that change the blocks do not work there.
 
 A report is also made and changed in the interface. `R` asks for its name and its scope, and opens it without blocks. Each change is written in the file before it is shown:
 
@@ -602,6 +610,7 @@ Rules that keep parallel work from colliding:
   - A success empties the queue with its undo history, since undo must not bring back what is written. `Grid.refresh` then reads the rows of every buffer again, once they are in view, so they have the values of the server, computed columns included, and so does the Chart tab. The cursor, the widths and the hidden columns stay, and the selection is cleared.
   - A failure keeps the queue and marks the statement at fault with `!`. `Enter` then goes to its change and never writes, so that pressing it twice is safe; `a` applies again.
   - The rows are not read again after a conflict. A change keeps the value it was made from, so it has to be dropped, then made again on the new rows.
+  - `OpenedReport.zoom` is how far the block that is shown alone is scrolled, and null among the blocks. That block is always the one under the cursor. Its keys are in a context of their own, `component:report-block`.
   - `edit.ts` changes its blocks. Changes wait for one another in `OpenedReport.saving`, and only `setBlocks` replaces the blocks. The runner looks for the next block that waits each time, so blocks can come, go and move while a refresh runs.
 - `K` in the grid opens the whole value of the cell over the panels (`src/ui/detail/`, `state.detail`). JSON is indented, text is wrapped, and `bytea` is a hex dump.
   - The value stays as the server sent it, and `y` copies exactly that. JSON is laid out without being parsed, so numbers keep their digits and repeated keys stay.
@@ -683,8 +692,9 @@ Rules that keep parallel work from colliding:
   - A click gives the focus to a panel. It also goes to the row of a list, to a cell of the grid, to a character of the editor, or shows a tab or a buffer. It opens nothing.
   - A click on the box of a row toggles it, and the one of the header all the loaded rows. While a range is being selected, it follows the clicks, and a click on a box ends it there.
   - A double click on a cell does what `Enter` does there, so it follows the keys of the user.
+  - In a report, a click goes to a block. A double click shows it alone, and another one shows all of them again.
   - In the editor, a click drops the pending keys and the selection, as in vim, and stays in insert mode. While suggestions are shown, it only closes them.
-  - The wheel moves what is in view by three rows in the panel under the pointer, which does not get the focus. The cursor only moves to stay in view. In a report, it goes to the next line of blocks, and it scrolls the DDL of the Structure tab.
+  - The wheel moves what is in view by three rows in the panel under the pointer, which does not get the focus. The cursor only moves to stay in view. In a report, it goes to the next line of blocks, or scrolls the table that is shown alone, and it scrolls the DDL of the Structure tab.
   - Behind a dialog, the command line, or what takes the keys over the panels (the help, the value of a cell, the editor of a cell, the history, the review), a click does nothing. There, the wheel acts as three arrow keys, which a terminal sends by itself when the mouse is not taken. A feature that has a use for the mouse gives a `mouse` (`FeatureMouse`), as the theme picker does: a click and the wheel go to a theme, and a double click keeps it. A click ends a search being typed in a panel, on its match.
   - A panel or a tab says what the mouse does on its content in `mouse` (`PanelMouse`). A list that fills its place needs nothing.
 - Before an editing action runs, it asks the single capability check (read-only profile, editability reason).
@@ -764,7 +774,7 @@ The native executable has budgets, which `npm run bench` measures on the seed:
 | What | Budget |
 | --- | --- |
 | From the start of the program to its first frame | 50 ms |
-| From a key to the bytes of its frame, in `audit.events` (1,000,000 rows), in the help and in 2,000 lines of SQL | 8 ms |
+| From a key to the bytes of its frame, in `audit.events` (1,000,000 rows), in the help, in 2,000 lines of SQL and in a chart of 10,000 rows shown full screen | 8 ms |
 | Memory after reading `audit.events` to its end | 150 MB |
 
 The middle of the measured times counts, as other programs slow down some of them. The benchmark is not part of `npm run verify`: a busy machine would fail it.
