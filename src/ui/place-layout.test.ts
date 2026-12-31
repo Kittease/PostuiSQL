@@ -1,9 +1,16 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { groupPart, type PanelLayout, type PartSize, panelPart } from "../core/index.ts"
+import {
+  groupPart,
+  type PanelLayout,
+  type PartSize,
+  panelPart,
+  parsePanelLayout,
+  writePanelLayout,
+} from "../core/index.ts"
 import { builtInLayout, type LayoutInput, layoutFor } from "./layout.ts"
-import { leastOf, type PlaceInput, placeLayout } from "./place-layout.ts"
-import { sidebarPanels } from "./state.ts"
+import { leastOf, numberOf, type PlaceInput, placeLayout } from "./place-layout.ts"
+import { mainPanels, sidebarPanels } from "./state.ts"
 
 const cells = (amount: number): PartSize => ({ amount, unit: "cells" })
 const percent = (amount: number): PartSize => ({ amount, unit: "percent" })
@@ -49,6 +56,14 @@ test("the built-in layout is 1/2/3/4 | 5/6, and the one of a state without chang
     contentRows: () => 0,
   }
   assert.deepEqual(layoutFor(state, 60), builtInLayout)
+})
+
+test("the line of a layout means the panels of the interface by its numbers", () => {
+  assert.deepEqual(parsePanelLayout("1/2/3/4 | 5/6"), builtInLayout)
+  assert.equal(writePanelLayout(builtInLayout), "1/2/3/4 | 5/6")
+  // The parser knows which numbers are lists, and which ones SQL and Results.
+  assert.deepEqual([...sidebarPanels, ...mainPanels].map(numberOf), [1, 2, 3, 4, 5, 6])
+  assert.deepEqual([numberOf("sql"), numberOf("results")], [5, 6])
 })
 
 test("what the user changed is in the layout of the state", () => {
