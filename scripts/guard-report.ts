@@ -10,8 +10,6 @@ export interface Reference {
   /** The machine, as `machineName` writes it. */
   readonly machine: string
   readonly date: string
-  /** The time of the yardstick, in milliseconds. */
-  readonly yardstick: number
   /** The best round of each measure, by its id. */
   readonly values: Readonly<Record<string, number>>
 }
@@ -19,10 +17,10 @@ export interface Reference {
 /**
  * How much worse than the reference each measure may be, as a share of it.
  *
- * The same executable was measured again and again on a shared machine, with 8 to 26 programs that
- * wanted its 18 processors. Between runs, the best round of a time changed by up to a quarter once
- * scaled, and by a fifth for those of more than 20 ms. The memory changed by 6 %. The tolerances are
- * about twice that. The size has no noise: its tolerance is what may be added for other engines.
+ * The same executables were measured again and again on a shared machine, with 8 to 26 programs that
+ * wanted its 18 processors. Between runs, the best round of a time changed by up to a quarter, and by
+ * a fifth for those of more than 20 ms. The memory changed by 6 %. The tolerances are about twice
+ * that. The size has no noise: its tolerance is what may be added for other engines.
  */
 export const tolerances: Readonly<Record<string, number>> = {
   size: 0.2,
@@ -50,28 +48,25 @@ export interface Comparison {
   readonly limit: number
 }
 
-/** The part of a slower yardstick that is given to the times. Never less than 1. */
-export function scaleOf(yardstick: number, { yardstick: before }: Reference): number {
-  return Math.max(1, yardstick / before)
-}
-
 /**
- * Compares a value with the reference. On a busy machine a time may be longer, by `scale`. The
- * memory and the size do not depend on what else runs.
+ * Compares a value with the reference.
+ *
+ * @param today what the version of reference takes on this machine at this moment, once it was
+ * measured. When it takes more than when it was recorded, so may the other.
  */
 export function compare(
   { id, name, budget: { unit } }: { id: string; name: string; budget: Budget },
   value: number,
-  reference: Reference,
-  scale: number,
+  recorded: Reference,
+  today = 0,
 ): Comparison {
-  const before = reference.values[id]
+  const before = recorded.values[id]
   const tolerance = tolerances[id]
   if (before === undefined || tolerance === undefined) {
     throw new Error(`The reference has no "${id}". Record it again: npm run guard -- --record`)
   }
-  const limit = before * (1 + tolerance) * (unit === "ms" ? scale : 1)
-  return { id, name, unit, reference: before, value, limit }
+  const reference = Math.max(before, today)
+  return { id, name, unit, reference, value, limit: reference * (1 + tolerance) }
 }
 
 /** Whether a value is worse than the noise explains. A value that is not a number is. */

@@ -3,6 +3,8 @@
 //   --no-build               measure the executables of the last run
 //   --app <path>             measure this executable of PostuiSQL, without building
 //   --bench <path>           and this one of test/programs/bench.ts
+//   --old-app <path>         the same two executables for v0.1.0, instead of building them
+//   --old-bench <path>
 //   --only <id>[,<id>]       only these measures
 //   --rounds <n>             measure n times, and up to 2 n times more what seems worse: 5 unless given
 //   --reference <path>       read or write the reference there, instead of in test/guard/speed.json
@@ -12,7 +14,17 @@
 // something on the machine of the reference only: elsewhere it ends with status 2. It ends with
 // status 1 when a measure is worse than the reference by more than its tolerance, and names it.
 import { spawnSync } from "node:child_process"
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { availableParallelism, cpus, loadavg, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -24,7 +36,6 @@ import {
   comparisonTable,
   isWorse,
   type Reference,
-  scaleOf,
 } from "./guard-report.ts"
 import {
   cannotMeasure,
@@ -50,47 +61,27 @@ export function machineName(): string {
   return `${processor?.model ?? "unknown"}, ${availableParallelism()} processors, ${process.platform} ${process.arch}`
 }
 
-/**
- * The time of a piece of work that never changes, in milliseconds: what the machine gives to one
- * program while others run.
- */
-function yardstick(): number {
-  const times = Array.from({ length: 9 }, () => {
-    const start = performance.now()
-    const counts = new Map<string, number>()
-    for (let index = 0; index < 60_000; index++) {
-      const key = `key ${index % 5000}`
-      counts.set(key, (counts.get(key) ?? 0) + index)
-    }
-    return performance.now() - start
-  })
-  return quantile(times, 0.5)
-}
-
-/** The best round of each measure, and of the yardstick. */
-interface Results {
-  yardstick: number
-  readonly values: Map<string, number>
-}
+/** The best round of each measure. */
+type Results = Map<string, number>
 
 async function measure(
   programs: Programs,
   chosen: readonly Measurement[],
-  count: number,
-  results: Results,
-): Promise<void> {
+  rounds: number,
+  results: Results = new Map(),
+): Promise<Results> {
   await withStage(programs, async (stage) => {
-    for (let round = 0; round < count; round++) {
-      results.yardstick = Math.min(results.yardstick, yardstick())
+    for (let round = 0; round < rounds; round++) {
       for (const { id, run } of chosen) {
         if (round % 5 > 0 && steady.has(id)) {
           continue
         }
         const middle = quantile(await run(stage), 0.5)
-        results.values.set(id, Math.min(results.values.get(id) ?? Number.POSITIVE_INFINITY, middle))
+        results.set(id, Math.min(results.get(id) ?? Number.POSITIVE_INFINITY, middle))
       }
     }
   })
+  return results
 }
 
 function build(directory: string, entry: string, output: string): void {
@@ -114,75 +105,109 @@ function readReferences(file: string): Reference[] {
   return machines
 }
 
-/** Measures v0.1.0 with the scenarios of this checkout. */
-async function record(file: string, rounds: number): Promise<number> {
+/** Builds v0.1.0 with the scenarios of this checkout, unless that is already done. */
+function buildReference(): Programs {
+  const program = join("test", "programs", "bench.ts")
+  // What the executables depend on, beyond the tag.
+  const key = createHash("sha256")
+    .update(readFileSync(join(root, program)))
+    .update(readFileSync(join(root, "package-lock.json")))
+    .digest("hex")
+    .slice(0, 12)
+  const kept = join(root, "dist", "guard", `${tag}-${key}`)
+  const programs = { app: join(kept, "postuisql"), bench: join(kept, "bench") }
+  if (existsSync(programs.app) && existsSync(programs.bench)) {
+    return programs
+  }
+  console.log(`Building ${tag}.`)
   const directory = mkdtempSync(join(tmpdir(), "postuisql-guard-"))
   try {
     const tree = join(directory, "tree")
     extractTag(tag, tree)
     symlinkSync(join(root, "node_modules"), join(tree, "node_modules"), "dir")
-    const program = join("test", "programs", "bench.ts")
     cpSync(join(root, program), join(tree, program))
-    spawnSync(process.execPath, ["scripts/generate.ts"], { cwd: tree, stdio: "inherit" })
-    const results: Results = { yardstick: Number.POSITIVE_INFINITY, values: new Map() }
-    await measure(buildIn(tree), measurements, rounds, results)
-    const round = (value: number) => Number(value.toFixed(3))
-    const reference: Reference = {
-      tag,
-      machine: machineName(),
-      date: new Date().toISOString().slice(0, 10),
-      yardstick: round(results.yardstick),
-      values: Object.fromEntries([...results.values].map(([id, value]) => [id, round(value)])),
-    }
-    const others = readReferences(file).filter(({ machine }) => machine !== reference.machine)
-    writeFileSync(file, `${JSON.stringify({ machines: [...others, reference] }, null, 2)}\n`)
-    console.log(`Recorded ${tag} on ${reference.machine}.`)
-    return 0
+    spawnSync(process.execPath, ["scripts/generate.ts"], { cwd: tree, stdio: "ignore" })
+    const built = buildIn(tree)
+    mkdirSync(kept, { recursive: true })
+    cpSync(built.app, programs.app)
+    cpSync(built.bench, programs.bench)
+    return programs
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
 }
 
-/** The best of `rounds` counts, because a busy machine only adds time. */
+/** Measures v0.1.0 and writes its values. */
+async function record(file: string, rounds: number): Promise<number> {
+  const results = await measure(buildReference(), measurements, rounds)
+  const reference: Reference = {
+    tag,
+    machine: machineName(),
+    date: new Date().toISOString().slice(0, 10),
+    values: Object.fromEntries([...results].map(([id, value]) => [id, Number(value.toFixed(3))])),
+  }
+  const others = readReferences(file).filter(({ machine }) => machine !== reference.machine)
+  writeFileSync(file, `${JSON.stringify({ machines: [...others, reference] }, null, 2)}\n`)
+  console.log(`Recorded ${tag} on ${reference.machine}.`)
+  return 0
+}
+
+/**
+ * Measures what seems worse again, in turns with v0.1.0: the same machine gives other times when it
+ * is busy, and also when it rests. Returns the comparisons that changed.
+ */
+async function measureInTurns(
+  reference: Reference,
+  programs: Programs,
+  old: Programs,
+  doubtful: readonly Measurement[],
+  rounds: number,
+): Promise<Comparison[]> {
+  const comparisons = new Map<string, Comparison>()
+  const now: Results = new Map()
+  const before: Results = new Map()
+  let left = doubtful
+  for (let round = 1; round <= rounds * 2 && left.length > 0; round++) {
+    await measure(old, left, 1, before)
+    await measure(programs, left, 1, now)
+    if (round < Math.min(3, rounds)) {
+      // One slow moment of v0.1.0 must not excuse the other.
+      continue
+    }
+    left = left.filter((measurement) => {
+      const { id } = measurement
+      const comparison = compare(measurement, now.get(id) ?? Number.NaN, reference, before.get(id))
+      comparisons.set(id, comparison)
+      // Noise never doubles a limit that was just measured: such a one is not worth the wait.
+      return isWorse(comparison) && comparison.value <= comparison.limit * 2
+    })
+  }
+  return [...comparisons.values()]
+}
+
 async function guard(
   reference: Reference,
   programs: Programs,
+  old: () => Programs,
   chosen: readonly Measurement[],
   rounds: number,
 ): Promise<number> {
-  const results: Results = { yardstick: Number.POSITIVE_INFINITY, values: new Map() }
-  const compared = (): Comparison[] =>
-    chosen.map((measurement) =>
-      compare(
-        measurement,
-        results.values.get(measurement.id) ?? Number.NaN,
-        reference,
-        scaleOf(results.yardstick, reference),
-      ),
-    )
-  await measure(programs, chosen, rounds, results)
-  for (let round = 0; round < rounds * 2; round++) {
-    // Noise never doubles a limit: such a measure is not worth the wait.
-    const doubtful = compared().filter((one) => isWorse(one) && one.value <= one.limit * 2)
-    const worse = new Set(doubtful.map(({ id }) => id))
-    if (worse.size === 0) {
-      break
-    }
-    // Something else may have used the machine. What really got slower stays so.
-    await measure(
-      programs,
-      chosen.filter(({ id }) => worse.has(id)),
-      1,
-      results,
-    )
-  }
-  const comparisons = compared()
-  console.log(comparisonTable(comparisons, tag))
-  const scale = scaleOf(results.yardstick, reference)
-  const load = (loadavg()[0] ?? 0).toFixed(0)
-  console.log(
-    `\nLoad ${load} on ${availableParallelism()} processors: times may be ${scale.toFixed(2)} times longer than on ${reference.date}.`,
+  const results = await measure(programs, chosen, rounds)
+  const first = chosen.map((measurement) =>
+    compare(measurement, results.get(measurement.id) ?? Number.NaN, reference),
   )
+  const seemWorse = new Set(first.filter(isWorse).map(({ id }) => id))
+  const doubtful = chosen.filter(({ id }) => seemWorse.has(id))
+  const again =
+    doubtful.length === 0 ? [] : await measureInTurns(reference, programs, old(), doubtful, rounds)
+  const comparisons = first.map((one) => again.find(({ id }) => id === one.id) ?? one)
+  console.log(comparisonTable(comparisons, tag))
+  const load = (loadavg()[0] ?? 0).toFixed(0)
+  console.log(`\nLoad ${load} on ${availableParallelism()} processors.`)
+  if (again.length > 0) {
+    const names = again.map(({ name }) => name).join(", ")
+    console.log(`Measured again in turns with ${tag}: ${names}.`)
+  }
   const worse = comparisons.filter(isWorse)
   if (worse.length > 0) {
     const names = worse.map(({ name }) => name).join(", ")
@@ -199,6 +224,8 @@ async function main(): Promise<number> {
       "no-build": { type: "boolean" },
       app: { type: "string" },
       bench: { type: "string" },
+      "old-app": { type: "string" },
+      "old-bench": { type: "string" },
       only: { type: "string" },
       rounds: { type: "string", default: "5" },
       reference: { type: "string", default: join(root, "test", "guard", "speed.json") },
@@ -241,7 +268,12 @@ async function main(): Promise<number> {
           bench: resolve(options.bench ?? benchBinaryPath),
         }
       : buildIn(".")
-  return guard(reference, built, chosen, rounds)
+  const { "old-app": oldApp, "old-bench": oldBench } = options
+  const old = () =>
+    oldApp === undefined
+      ? buildReference()
+      : { app: resolve(oldApp), bench: resolve(oldBench ?? benchBinaryPath) }
+  return guard(reference, built, old, chosen, rounds)
 }
 
 if (import.meta.main) {

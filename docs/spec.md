@@ -1014,13 +1014,13 @@ SQLite, MySQL and MariaDB are planned. They must cost nothing to those who use P
 It measures the native executable on the seed, as `npm run bench` does, and fails when a measure is worse than that of `v0.1.0` by more than its tolerance. It names those that are.
 
 - `test/guard/speed.json` holds the values of `v0.1.0` with the machine they were taken on. Times of two machines cannot be compared, so on another one the guard ends with status 2. `npm run guard -- --record` builds `v0.1.0` from its tag, measures it with the scenarios of the checkout, and adds the machine.
-- A value is the best of 5 rounds, and that of a round is its middle one: other programs can only make it longer. What seems worse gets up to 10 more rounds, unless it is beyond twice its limit. What is really slower does not pass them either.
-- A fixed piece of work is timed along with the rest. When it takes longer than on the day of the reference, the limits of the times grow by as much. Those of the memory and the size do not.
+- A value is the best of 5 rounds, and that of a round is its middle one. Within its tolerance of the recorded one, it passes.
+- What seems worse is measured again in turns with `v0.1.0` itself, 3 to 10 times each, and then compared with the higher of its recorded value and the one of that moment. The same executable can take twice as long on another day: when the machine is busy, and also when it rests, since its processor slows down between two keys. The executables of `v0.1.0` are built once, in `dist/guard/`.
 - The tolerances are in `scripts/guard-report.ts`:
 
   | What | Tolerance | Why |
   | --- | --- | --- |
-  | Times below 10 ms | 50 % | Between runs of one executable, on a machine with 8 to 26 busy programs for 18 processors, the best round changed by up to 25 % |
+  | Times below 10 ms | 50 % | Between runs of one executable, at a load of 8 to 26 on 18 processors, the best round changed by up to 25 % |
   | The connection, the last row and `postuisql query` | 40 % | They changed by up to 20 % |
   | Memory | 15 % | It changed by 6 % |
   | Size of the executable | 20 % | It has no noise: this is the budget, 20 MB, and leaves about 1 MB to each engine |
