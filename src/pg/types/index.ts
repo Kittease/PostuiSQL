@@ -16,6 +16,6 @@ export {
   type ValueKind,
 } from "./codec.ts"
 export {
+  type CodecRegistry,
   createTypeRegistry,
-  type TypeRegistry,
 } from "./registry.ts"

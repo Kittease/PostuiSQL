@@ -10,7 +10,7 @@ import type { Requests } from "./requests.ts"
 import { copyRefusal, movedBy, ResultCollector } from "./results.ts"
 import { executeStatement } from "./statement.ts"
 import { Turns } from "./turns.ts"
-import type { TypeRegistry } from "./types/index.ts"
+import type { CodecRegistry } from "./types/index.ts"
 
 /** Runs statements with the simple protocol, as `Connection.query` describes. */
 export async function runQuery(channel: Channel, sql: string): Promise<readonly ResultSet[]> {
@@ -55,7 +55,7 @@ interface Single {
 export class Runner {
   readonly #channel: Channel
   readonly #requests: Requests
-  readonly #types: TypeRegistry
+  readonly #types: CodecRegistry
   readonly #rules: RunnerRules
   readonly #turns = new Turns()
   #portal: ServerPortal | null = null
@@ -63,7 +63,7 @@ export class Runner {
   #failure: PgError | null = null
 
   /** The runners of one channel must not run at the same time. */
-  constructor(channel: Channel, requests: Requests, types: TypeRegistry, rules: RunnerRules) {
+  constructor(channel: Channel, requests: Requests, types: CodecRegistry, rules: RunnerRules) {
     this.#channel = channel
     this.#requests = requests
     this.#types = types

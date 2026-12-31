@@ -16,7 +16,7 @@ import type { BackendMessage } from "./protocol/messages.ts"
 import type { Requests } from "./requests.ts"
 import { copyRefusal, ResultCollector, toNotice } from "./results.ts"
 import { Turns } from "./turns.ts"
-import type { TypeRegistry } from "./types/index.ts"
+import type { CodecRegistry } from "./types/index.ts"
 import { PendingValues } from "./values.ts"
 
 /** One name is enough: a portal keeps the connection for itself. It is seen in `pg_cursors`. */
@@ -74,7 +74,7 @@ export class ServerPortal implements Portal {
     requests: Requests,
     sql: string,
     params: readonly Value[],
-    types: TypeRegistry,
+    types: CodecRegistry,
     onNotice?: (notice: Notice) => void,
   ) {
     this.#channel = channel

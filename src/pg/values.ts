@@ -1,7 +1,7 @@
 import { RefusedError } from "../core/errors.ts"
 import type { Value } from "../core/result.ts"
 import type { BackendMessage } from "./protocol/messages.ts"
-import { InvalidValueError, type TypeRegistry } from "./types/index.ts"
+import { type CodecRegistry, InvalidValueError } from "./types/index.ts"
 
 /**
  * The values of a statement, waiting for the server to tell the types of its parameters. The
@@ -9,11 +9,11 @@ import { InvalidValueError, type TypeRegistry } from "./types/index.ts"
  */
 export class PendingValues {
   readonly #params: readonly Value[]
-  readonly #types: TypeRegistry
+  readonly #types: CodecRegistry
   #typeOids: readonly number[] = []
   #ready = false
 
-  constructor(params: readonly Value[], types: TypeRegistry) {
+  constructor(params: readonly Value[], types: CodecRegistry) {
     this.#params = params
     this.#types = types
   }
@@ -50,7 +50,7 @@ export class PendingValues {
 function encodeValues(
   params: readonly Value[],
   typeOids: readonly number[],
-  types: TypeRegistry,
+  types: CodecRegistry,
 ): Value[] {
   if (params.length !== typeOids.length) {
     throw new RefusedError(
@@ -65,7 +65,7 @@ function encodeValues(
   return values
 }
 
-function encodeValue(value: string, oid: number, number: number, types: TypeRegistry): string {
+function encodeValue(value: string, oid: number, number: number, types: CodecRegistry): string {
   try {
     return types.codec(oid).encode(value)
   } catch (error) {

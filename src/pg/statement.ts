@@ -12,7 +12,7 @@ import {
   encodeSync,
 } from "./protocol/encode.ts"
 import { copyRefusal, ResultCollector } from "./results.ts"
-import type { TypeRegistry } from "./types/index.ts"
+import type { CodecRegistry } from "./types/index.ts"
 import { PendingValues } from "./values.ts"
 
 /**
@@ -26,7 +26,7 @@ export async function executeStatement(
   channel: Channel,
   sql: string,
   params: readonly Value[],
-  types: TypeRegistry,
+  types: CodecRegistry,
 ): Promise<ResultSet> {
   const parse = encodeParse("", sql)
   const values = PendingValues.needed(sql, params) ? new PendingValues(params, types) : null

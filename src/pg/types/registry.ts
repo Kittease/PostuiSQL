@@ -16,7 +16,7 @@ import {
 } from "./scalars.ts"
 
 /** The types of one database. OIDs of user types differ in each, so a connection has its own. */
-export interface TypeRegistry {
+export interface CodecRegistry {
   /**
    * The codec of a type. One nobody described gives a codec of kind `unknown`. Look it up once
    * per column, not once per value.
@@ -94,7 +94,7 @@ interface OidPair {
 }
 
 /** Creates a registry that knows the built-in types, and those of `Connection.types` when given. */
-export function createTypeRegistry(definitions: readonly TypeDefinition[] = []): TypeRegistry {
+export function createTypeRegistry(definitions: readonly TypeDefinition[] = []): CodecRegistry {
   // Types that refer to another one look it up on use, so they follow its later definitions.
   const types = new Map<number, () => Codec>()
   const names = new Map<string, OidPair>()

@@ -24,7 +24,7 @@ import { endTransaction, Runner, runQuery } from "./runner.ts"
 import { Secret } from "./secret.ts"
 import { type SessionSetup, setUpSession } from "./session.ts"
 import { isLocalSocket, openSocket, SocketList, timeoutError } from "./socket.ts"
-import { createTypeRegistry, type TypeRegistry } from "./types/index.ts"
+import { type CodecRegistry, createTypeRegistry } from "./types/index.ts"
 
 const defaultTimeoutMs = 10_000
 
@@ -252,7 +252,7 @@ function toConnectionError(error: AuthenticationError): ConnectionError {
  * The codecs that check the values of parameters. The labels of enums are left to the server, which
  * knows those added since the connection opened.
  */
-function parameterTypes(types: readonly TypeDefinition[]): TypeRegistry {
+function parameterTypes(types: readonly TypeDefinition[]): CodecRegistry {
   const registry = createTypeRegistry(types)
   for (const { kind, oid, name, arrayOid } of types) {
     if (kind === "enum") {
@@ -278,7 +278,7 @@ class ServerSession implements Session {
   readonly warnings: readonly string[]
   readonly types: readonly TypeDefinition[]
   readonly #channel: Channel
-  readonly #parameterTypes: TypeRegistry
+  readonly #parameterTypes: CodecRegistry
   readonly #requests = new Requests(() => this.#sendCancel())
   readonly #runner: Runner
   /** Whether the transaction is one of `transaction`, which tells its caller about a drop. */
