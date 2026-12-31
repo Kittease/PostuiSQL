@@ -64,7 +64,8 @@ export class PanelLayoutError extends Error {
   }
 }
 
-function withSize(layout: PanelLayout, size: PartSize | null): PanelLayout {
+/** A part with another size, or with none for null. */
+export function withSize(layout: PanelLayout, size: PartSize | null): PanelLayout {
   const { kind, panel, hidden, parts } = layout
   return { kind, panel, hidden, parts, size }
 }
@@ -77,7 +78,7 @@ function join(kind: "row" | "column", parts: readonly PanelLayout[]): PanelLayou
 }
 
 /** The panels of a layout, or only the hidden ones, in the order of the tree. */
-function panelsIn(layout: PanelLayout, onlyHidden: boolean): number[] {
+export function panelsIn(layout: PanelLayout, onlyHidden: boolean): number[] {
   if (layout.kind !== "panel") {
     return layout.parts.flatMap((part) => panelsIn(part, onlyHidden))
   }
@@ -380,20 +381,24 @@ function lineOf({ kind, panel, hidden, parts, size }: PanelLayout): string {
   return texts.join(kind === "row" ? " | " : "/")
 }
 
-/** A layout without some of its panels, or null when nothing is left. */
-function without(layout: PanelLayout, panels: readonly number[]): PanelLayout | null {
+/**
+ * A layout without some of its panels, or null when nothing is left. A part that is left alone in its
+ * row or its column takes the place of that one, and its size.
+ */
+export function withoutPanels(layout: PanelLayout, panels: readonly number[]): PanelLayout | null {
   const { kind } = layout
   if (kind === "panel") {
     return panels.includes(layout.panel) ? null : layout
   }
   const parts = layout.parts.flatMap((part) => {
-    const kept = without(part, panels)
+    const kept = withoutPanels(part, panels)
     return kept === null ? [] : [kept]
   })
   return parts.length === 0 ? null : withSize(join(kind, parts), layout.size)
 }
 
-function isSame(one: PanelLayout, other: PanelLayout): boolean {
+/** Whether two layouts are the same, with the same panels hidden and the same sizes. */
+export function isSameLayout(one: PanelLayout, other: PanelLayout): boolean {
   return (
     one.kind === other.kind &&
     one.panel === other.panel &&
@@ -403,7 +408,7 @@ function isSame(one: PanelLayout, other: PanelLayout): boolean {
     one.parts.length === other.parts.length &&
     one.parts.every((part, index) => {
       const same = other.parts[index]
-      return same !== undefined && isSame(part, same)
+      return same !== undefined && isSameLayout(part, same)
     })
   )
 }
@@ -420,8 +425,8 @@ export function writePanelLayout(layout: PanelLayout): string {
   // Every choice of hidden panels to leave out: at most 32, for the five that can be hidden.
   for (let choice = 1; choice < 2 ** hidden.length; choice++) {
     const omitted = hidden.filter((_, index) => Math.floor(choice / 2 ** index) % 2 === 1)
-    const rest = without(layout, omitted)
-    if (rest !== null && rest.size === null && isSame(withMissing(rest), layout)) {
+    const rest = withoutPanels(layout, omitted)
+    if (rest !== null && rest.size === null && isSameLayout(withMissing(rest), layout)) {
       const shorter = lineOf(rest)
       line = shorter.length < line.length ? shorter : line
     }
