@@ -49,6 +49,11 @@ Context: `global`
 | `g6` | `panel.results` | go to Results |
 | `+` | `panel.zoom` | zoom the panel, or put the others back |
 | `q` | `app.quit` | quit |
+| `ctrl+w +` | `panel.grow` | make the panel larger |
+| `ctrl+w -` | `panel.shrink` | make the panel smaller |
+| `ctrl+w >` | `panel.widen` | make the panel wider |
+| `ctrl+w <` | `panel.narrow` | make the panel narrower |
+| `ctrl+w =` | `panel.reset-sizes` | reset the sizes of the panels |
 | `escape` | `notification.dismiss` | dismiss the message of the status line |
 | `g<` | `messages.open` | show the last messages |
 | `:` | `command.open` | type a command |
@@ -220,6 +225,7 @@ Context: `component:editor`
 | `y` | `editor.yank` | copy what a motion covers (twice: lines) |
 | `=` | `editor.format` | format lines of a motion (twice: statement) |
 | `x` | `editor.delete-character` | delete the character under the cursor |
+| `r` | `editor.replace` | replace the character, or those selected |
 | `p` | `editor.put-after` | paste after the cursor |
 | `P` | `editor.put-before` | paste before the cursor |
 | `u` | `editor.undo` | undo |
@@ -230,6 +236,8 @@ Context: `component:editor`
 | `A` | `editor.append-line-end` | insert at the end of the line |
 | `o` | `editor.open-below` | insert on a new line below |
 | `O` | `editor.open-above` | insert on a new line above |
+| `ctrl+x ctrl+e` | `editor.scroll-down` | scroll down a line |
+| `ctrl+y` | `editor.scroll-up` | scroll up a line |
 | `v` | `editor.visual` | select characters |
 | `V` | `editor.visual-line` | select lines |
 | `escape` | `editor.leave-visual` | stop selecting (visual mode) |
@@ -400,6 +408,7 @@ Context: `component:help`
 | `ctrl+u` or `pageup` | `help.half-page-up` | scroll half a page up |
 | `gg` | `help.top` | go to the start |
 | `G` | `help.bottom` | go to the end |
+| `/` | `help.search` | search the keys and the commands |
 | `escape` or `?` or `q` | `help.close` | close the help |
 
 ## Detail
@@ -478,6 +487,9 @@ Context: `component:history`
 | `up` or `ctrl+p` | `history.up` | go to the statement above, run after |
 | `pagedown` or `ctrl+d` | `history.page-down` | go half a page down in the history |
 | `pageup` | `history.page-up` | go half a page up in the history |
+| `ctrl+y` | `history.copy` | copy the statement |
+| `ctrl+x` | `history.delete` | delete the statement from the history |
+| `ctrl+l` | `history.clear` | delete the whole history of the profile |
 | `escape` or `ctrl+c` | `history.close` | close the history |
 
 ## Schema
@@ -496,6 +508,7 @@ Context: `panel:queries`
 | Keys | Action | What it does |
 | --- | --- | --- |
 | `n` | `queries.new-snippet` | create a snippet |
+| `y` | `queries.copy` | copy the SQL of the snippet |
 | `r` | `queries.rename` | rename the snippet or the report |
 | `dd` | `queries.delete` | delete the snippet or the report |
 | `R` | `queries.new-report` | create a report |
@@ -574,6 +587,19 @@ Context: `component:profile-form`
 | Keys | Action | What it does |
 | --- | --- | --- |
 | `ctrl+t` | `profiles.test-connection` | try to connect with the values of the form |
+
+## Help search
+
+Context: `component:help-search`
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `down` | `help.down` | scroll down (command mode) |
+| `up` | `help.up` | scroll up (command mode) |
+| `pagedown` | `help.half-page-down` | scroll half a page down (command mode) |
+| `pageup` | `help.half-page-up` | scroll half a page up (command mode) |
+| `enter` | `help.keep-search` | keep only what was found (command mode) |
+| `escape` | `help.clear-search` | show everything again |
 
 ## Without default keys
 

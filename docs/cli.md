@@ -282,7 +282,7 @@ $ postuisql schema list shop --schema audit --format json
 
 ### schema show
 
-Show the columns, keys, foreign keys and indexes of a table or a view. Usage: `postuisql schema show <profile> <[schema.]table>`
+Show the columns, keys, foreign keys, indexes and policies of a table or a view. Usage: `postuisql schema show <profile> <[schema.]table>`
 - `<profile>`: The name of a saved profile.
 - `<[schema.]table>`: The table or view. Without a schema, the search path decides. A name with a dot goes between double quotes.
 
@@ -293,10 +293,12 @@ Keys of a row: those of `schema list`, then:
 - `foreign_keys`: The references to other tables. List of: name, columns, to_schema, to_table, to_columns, on_update, on_delete.
 - `referenced_by`: The references from other tables. List of: name, columns, from_schema, from_table, from_columns, on_update, on_delete.
 - `indexes`: List of: name, keys, unique, primary, method, definition.
+- `row_security`: enabled, forced. The policies are only applied when enabled, and to the owner of the table when forced too.
+- `policies`: The row level security policies. List of: name, command, permissive, roles, using, with_check.
 
 ```console
 $ postuisql schema show shop order_line_returns --format json
-[{"schema":"public","name":"order_line_returns","kind":"table","estimated_rows":200,"columns":[{"name":"id","type":"bigint","nullable":false,"default":null,"identity":"by-default","generated":false},{"name":"order_id","type":"bigint","nullable":false,"default":null,"identity":null,"generated":false},{"name":"line_number","type":"integer","nullable":false,"default":null,"identity":null,"generated":false},{"name":"reason","type":"text","nullable":true,"default":null,"identity":null,"generated":false},{"name":"returned_at","type":"timestamp with time zone","nullable":false,"default":null,"identity":null,"generated":false}],"primary_key":{"name":"order_line_returns_pkey","columns":["id"]},"unique_keys":[],"foreign_keys":[{"name":"order_line_returns_order_id_line_number_fkey","columns":["order_id","line_number"],"to_schema":"public","to_table":"order_lines","to_columns":["order_id","line_number"],"on_update":"no-action","on_delete":"no-action"}],"referenced_by":[],"indexes":[{"name":"order_line_returns_pkey","keys":["id"],"unique":true,"primary":true,"method":"btree","definition":"CREATE UNIQUE INDEX order_line_returns_pkey ON public.order_line_returns USING btree (id)"}]}]
+[{"schema":"public","name":"order_line_returns","kind":"table","estimated_rows":200,"columns":[{"name":"id","type":"bigint","nullable":false,"default":null,"identity":"by-default","generated":false},{"name":"order_id","type":"bigint","nullable":false,"default":null,"identity":null,"generated":false},{"name":"line_number","type":"integer","nullable":false,"default":null,"identity":null,"generated":false},{"name":"reason","type":"text","nullable":true,"default":null,"identity":null,"generated":false},{"name":"returned_at","type":"timestamp with time zone","nullable":false,"default":null,"identity":null,"generated":false}],"primary_key":{"name":"order_line_returns_pkey","columns":["id"]},"unique_keys":[],"foreign_keys":[{"name":"order_line_returns_order_id_line_number_fkey","columns":["order_id","line_number"],"to_schema":"public","to_table":"order_lines","to_columns":["order_id","line_number"],"on_update":"no-action","on_delete":"no-action"}],"referenced_by":[],"indexes":[{"name":"order_line_returns_pkey","keys":["id"],"unique":true,"primary":true,"method":"btree","definition":"CREATE UNIQUE INDEX order_line_returns_pkey ON public.order_line_returns USING btree (id)"}],"row_security":{"enabled":false,"forced":false},"policies":[]}]
 ```
 
 ### snippets list
