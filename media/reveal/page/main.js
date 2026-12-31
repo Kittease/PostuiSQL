@@ -69,12 +69,12 @@ const distance = (zoom) => Math.log(eye / zoom)
 /** Where the camera is, and when: it stays from `from` to `to`, and goes straight to the next. */
 const stops = [
   ...placed.map(({ size, middle: { x, y }, timing }) => {
-    // The panels of the sidebar have one size, and those on the right another.
-    const zoom = size.x < 1000 ? 1.95 : 1.22
+    // The camera stays far: it only leans towards the piece that is drawn.
+    const zoom = size.x < 1000 ? 0.98 : 0.86
     return {
-      ...{ from: timing.seen[0], to: timing.seen[1], x: x * apart.x, ...turned },
+      ...{ from: timing.seen[0], to: timing.seen[1], x: x * apart.x * 0.5, ...turned },
       // The program is a little above the middle of the picture, and a sheet that is alone is not.
-      ...{ y: y * apart.y - (height / 2 - center.y) / zoom, z: timing.depth },
+      ...{ y: y * apart.y * 0.6 - (height / 2 - center.y) / zoom, z: 0 },
       distance: distance(zoom),
     }
   }),
@@ -193,7 +193,7 @@ function drawSheets(time, framesOnly = false) {
     // The place of a piece is there before it is drawn: the camera goes from one to the next.
     if (time < timing.to) {
       ctx.globalAlpha = 0.16 * between(time, 0, 0.5)
-      for (const mark of drawing.marks.filter(({ part }) => part === "frame")) {
+      for (const mark of drawing.marks) {
         strokeAll(mark.points, place)
         ctx.stroke()
       }
@@ -334,7 +334,8 @@ for (const clip of app.slice(1)) {
   if (clip.caption === undefined) {
     captions.at(-1).keys.push(...keysOf(clip))
   } else {
-    captions.push({ text: clip.caption, from: clip.from, keys: keysOf(clip) })
+    const { caption: said, from, inserts, insertsAt } = clip
+    captions.push({ text: said, from, keys: keysOf(clip), inserts, insertsAt: from + insertsAt })
   }
 }
 
@@ -343,6 +344,7 @@ function drawKeys({ keys }, time, theme, alpha) {
   let left = foot.right - keys.reduce((sum, { wide }) => sum + wide + 18, -18)
   ctx.font = keyFont
   ctx.textAlign = "center"
+  ctx.textBaseline = "alphabetic"
   ctx.lineWidth = 3
   for (const { key, presses, wide } of keys) {
     const pressed = settle(between(time, presses[0], presses[0] + 0.12))
@@ -363,6 +365,28 @@ function drawKeys({ keys }, time, theme, alpha) {
   }
 }
 
+/** The caption. Words that are inserted push those after them to the right. */
+function drawWords({ text, inserts = "", insertsAt }, time, theme, alpha, rise) {
+  ctx.textAlign = "left"
+  ctx.textBaseline = "alphabetic"
+  ctx.font = captionFont
+  ctx.fillStyle = theme.ink
+  ctx.globalAlpha = alpha
+  const line = foot.middle + 36 + rise
+  if (inserts === "") {
+    ctx.fillText(text, foot.left, line)
+    return
+  }
+  const [head, tail] = text.split(inserts)
+  const place = foot.left + ctx.measureText(head).width
+  const share = smooth(between(time, insertsAt, insertsAt + 0.5))
+  ctx.fillText(head, foot.left, line)
+  ctx.fillText(tail, place + ctx.measureText(inserts).width * share, line)
+  const shown = settle(between(time, insertsAt + 0.25, insertsAt + 0.6))
+  ctx.globalAlpha = alpha * shown
+  ctx.fillText(inserts, place, line + 30 * (1 - shown))
+}
+
 /** The caption on the left and the keys on the right, over a background that fades upwards. */
 function drawFoot(time, theme) {
   const index = captions.findLastIndex(({ from }) => from <= time)
@@ -380,21 +404,20 @@ function drawFoot(time, theme) {
   ctx.fillStyle = veil
   ctx.fillRect(0, foot.fades[0], width, height - foot.fades[0])
 
-  ctx.textBaseline = "alphabetic"
-  const say = (said, shown, rise) => {
-    ctx.globalAlpha = alpha * shown
-    ctx.textAlign = "left"
-    ctx.font = captionFont
-    ctx.fillStyle = theme.ink
-    ctx.fillText(said.text, foot.left, foot.middle + 36 + rise)
-    drawKeys(said, time, theme, alpha * shown)
-  }
   // The caption before leaves first, so that two are never read together.
-  if (before !== undefined && age < 0.15) {
-    say(before, 1 - age / 0.15, 0)
+  const leaves = before === undefined ? 0 : 1 - between(age, 0, 0.13)
+  const comes = settle(between(age, 0.13, 0.5))
+  if (leaves > 0) {
+    drawKeys(before, time, theme, alpha * leaves)
   }
-  const shown = settle(between(age, 0.12, 0.5))
-  say(caption, shown, 30 * (1 - shown))
+  drawKeys(caption, time, theme, alpha * comes)
+  if (caption.inserts !== undefined) {
+    drawWords(caption, time, theme, alpha, 0)
+  } else if (leaves > 0) {
+    drawWords(before, time, theme, alpha * leaves, 0)
+  } else {
+    drawWords(caption, time, theme, alpha * comes, 30 * (1 - comes))
+  }
   ctx.globalAlpha = alpha
 }
 

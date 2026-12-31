@@ -51,10 +51,16 @@ const dots = [
   ],
 ]
 
+/**
+ * The nearest whole pixel. Two cells that touch compute their edge in two ways: the small number
+ * makes both go to the same side when it is half a pixel, or a line would be seen between them.
+ */
+const pixel = (value) => Math.round(value + 1e-6)
+
 function drawBlock(ctx, code, x, y, w, h) {
   const fill = (fromX, fromY, toX, toY) => {
-    const [left, top] = [Math.round(x + w * fromX), Math.round(y + h * fromY)]
-    ctx.fillRect(left, top, Math.round(x + w * toX) - left, Math.round(y + h * toY) - top)
+    const [left, top] = [pixel(x + w * fromX), pixel(y + h * fromY)]
+    ctx.fillRect(left, top, pixel(x + w * toX) - left, pixel(y + h * toY) - top)
   }
   if (code === 0x2580) {
     fill(0, 0, 1, 0.5)
@@ -125,13 +131,8 @@ export function drawScreen(ctx, recording, screen, { x, y, size, foreground, bac
       const paint = flags.includes("v") ? paintOf(fg, foreground) : paintOf(bg, background)
       if (paint !== background) {
         ctx.fillStyle = paint
-        const [left, up] = [Math.round(x + column * w), Math.round(top)]
-        ctx.fillRect(
-          left,
-          up,
-          Math.round(x + (column + width) * w) - left,
-          Math.round(top + h) - up,
-        )
+        const [left, up] = [pixel(x + column * w), pixel(top)]
+        ctx.fillRect(left, up, pixel(x + (column + width) * w) - left, pixel(top + h) - up)
       }
     }
     for (const [column, text, width, style] of rows[id]) {

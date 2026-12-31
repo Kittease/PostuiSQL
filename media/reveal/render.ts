@@ -18,7 +18,7 @@ const fps = 60
 /** How many pages draw at the same time. Each one takes about 500 MB. */
 const pages = Number(process.env.REVEAL_PAGES ?? 3)
 /** The picture that is shown before the video plays: the logo. */
-const posterTime = 29.8
+const posterTime = duration - 0.2
 
 const types: Record<string, string> = {
   ".html": "text/html",
@@ -122,7 +122,7 @@ async function video(url: string, file: string): Promise<void> {
     "ffmpeg",
     [
       ...["-v", "error", "-y", "-f", "image2pipe", "-c:v", "png", "-r", String(fps), "-i", "-"],
-      ...["-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p"],
+      ...["-c:v", "libx264", "-preset", "slow", "-crf", "19", "-pix_fmt", "yuv420p"],
       ...["-vf", "scale=out_color_matrix=bt709:out_range=tv"],
       ...["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"],
       ...["-movflags", "+faststart", file],
@@ -182,13 +182,18 @@ if (option("--serve") > 0) {
   await video(url, large)
   ffmpeg([
     ...["-i", large, "-vf", "scale=1280:720:flags=lanczos", "-c:v", "libx264", "-preset", "slow"],
-    ...["-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
+    ...["-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
     join(here, "postuisql-reveal-720p.mp4"),
   ])
   ffmpeg(["-ss", String(posterTime), "-i", large, "-frames:v", "1", join(here, "poster.png")])
   // One picture every second, from the video itself.
   ffmpeg([
-    ...["-i", large, "-vf", "fps=1:round=up,scale=640:-1,tile=5x6:padding=8:color=gray"],
+    ...[
+      "-i",
+      large,
+      "-vf",
+      `fps=1:round=up,scale=640:-1,tile=5x${Math.ceil(duration / 5)}:padding=8:color=gray`,
+    ],
     ...["-frames:v", "1", join(here, "review.png")],
   ])
   console.log(`${large}\n${join(here, "poster.png")}\n${join(here, "review.png")}`)
