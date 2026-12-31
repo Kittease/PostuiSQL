@@ -33,7 +33,7 @@ Out of v1 (tickets exist in the Backlog lane): UI-driven DDL, admin screens, SSH
 
 ## Layout
 
-The user decides where each panel is, how large, and whether it is shown. What follows is the target. A paragraph marked **(not built)** is only designed: "Until then", at the end of the section, says what the program does today instead.
+The user decides where each panel is, how large, and whether it is shown.
 
 The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the visual reference of the default layout.
 
@@ -69,11 +69,11 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - At least one panel is shown, and the focus is never on a hidden one.
 - `Ctrl+h/j/k/l` follow the tree: they go to the next part on that side, in the nearest row or column that has one. In a part with several panels, they go to the nearest one along the way, and to the one that had the focus last across it. A count is a number of moves, and stops at the last panel. `Tab` follows the numbers. Both skip hidden panels.
 - The default layout is `1/2/3/4 | 5/6`, made from the `place` of the panel files. It draws exactly what `v0.1.0` draws, at every size.
-- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes: "No room" says what happens otherwise. The state has the layout that the user changed, or null, in `panelSizes.layout`: read it with `chosenLayout` and replace it with `changeLayout` (`src/ui/panel-sizes/arrangement.ts`). The functions that change a layout, such as `withHidden` and `withPanelAtEdge`, are in `src/core/panel-layout-edit.ts`. `isShown`, `showPanel` and `hidePanel` (`src/ui/panel-sizes/arrangement.ts`) are for the code that only knows a panel. `panelBeside` (`src/ui/walk-layout.ts`) finds the panel on one side of another, from `recentPanels` of the state: every panel, in the order in which they had the focus, the last one first.
+- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes: "No room" says what happens otherwise. The state has the name of the layout in `panelSizes.name`, and the layout that the user changed, or null, in `panelSizes.layout`: read the one in use with `chosenLayout`, and replace it with `changeLayout` or `chooseLayout` (`src/ui/panel-sizes/arrangement.ts`). The functions that change a layout, such as `withHidden` and `withPanelAtEdge`, are in `src/core/panel-layout-edit.ts`. `isShown`, `showPanel` and `hidePanel` (`src/ui/panel-sizes/arrangement.ts`) are for the code that only knows a panel. `panelBeside` (`src/ui/walk-layout.ts`) finds the panel on one side of another, from `recentPanels` of the state: every panel, in the order in which they had the focus, the last one first.
 
 ### Writing a layout
 
-`parsePanelLayout` reads the line of a layout and `writePanelLayout` writes it (`src/core/panel-layout.ts`). `state/panels.json` has such a line. The names of `[layout]` and the command `:layout` below are not built.
+A layout is written in the same way in `config.toml`, after `:layout` and in `state/panels.json`. `parsePanelLayout` reads its line and `writePanelLayout` writes it (`src/core/panel-layout.ts`).
 
 A layout is one line. `|` puts parts side by side, `/` puts them one above the other and binds more tightly, and parentheses group. A size follows its part after a colon.
 
@@ -124,18 +124,36 @@ size   = number [ "%" ]            1 to 9999, or 1% to 100%
   | more than 10 parentheses inside one another | |
   | any other character | `sql \| 6` |
 
-- In `config.toml`, each key of `[layout]` is a name, and its value a line. A repository can have some, and wins over the user for the same name.
+### Named layouts
 
-  ```toml
-  [layout]
-  default = "1/2/3/4 | 5/6"    # what PostuiSQL starts with
-  focus = "5 | 6"
-  review = "2/5 | 6"
-  ```
+In `config.toml`, each key of `[layout]` is the name of a layout, and its value a line:
+
+```toml
+[layout]
+default = "1/2/3/4 | 5/6"    # what PostuiSQL starts with
+focus = "5 | 6"
+review = "2/5 | 6"
+```
 
 - Only `default` exists without a file, and a file can change it. A name starts with a letter and has letters, digits, `-` and `_`. `reset` is not a name.
-- `:layout <name>` shows a layout, and `:layout <line>` one that has no name, such as `:layout 2/5 | 6`. `:layout` alone writes the line of the one on the screen, ready for `config.toml`. `:layout reset` forgets what the keys changed. `Ctrl+w Space` goes to the next name, in the order of the files, `default` first.
-- A wrong line is a mistake as any other in `config.toml`: it is reported with its file, its line and its key, and only that name is left out. When it is `default`, the app starts with the built-in one. The mistakes are those above, and their message follows the key.
+- The layouts of a repository are added to those of the user, and win over them for the same name. The order is `default`, then the names of the user, then those that only the repository has.
+- A mistake is reported with its file, its line and its key, and only that name is left out: `/work/shop/.postuisql/config.toml:7: layout.review: Panel 5 is written twice, at characters 1 and 7. Keep only one. It is ignored.` The mistakes are those of "Writing a layout", and also a name that cannot be one and a value that is not text. When a repository is wrong, the line of the user for the same name stays. When no file has a right `default`, it is the built-in one.
+
+| What is typed | What it does |
+| --- | --- |
+| `:layout review` | go to a layout by its name |
+| `:layout 2/5 \| 6` | use a line, which has no name. Quotes around it are accepted, as `config.toml` has them |
+| `:layout reset` | go back to the layout with the name, and forget what was changed |
+| `:layout` | show the layout in use, with its line as `config.toml` has it: `Layout review, changed: "(2/5):75 \| 6"` |
+| `Ctrl+w Space` | go to the next name, and from the last one to `default`. A count is a number of names |
+
+- The user is always on a name, `default` at first. What the keys change, and a line after `:layout`, are changes of that layout. Only going to a name, or `reset`, forgets them. `Ctrl+w Space` can be pressed by mistake, so the message then has what brings them back: `Layout focus. :layout (2/5):75 | 6 brings back the one you had.` It is also in `:messages`.
+- The message with the name of a layout replaces the one before, so that going through several names leaves nothing to wait for.
+- The focus stays where it is, or goes to the panel shown that had it last when the new layout hides its panel. `Ctrl+w s` forgets the lists that it hid in the layout before.
+- While a panel is zoomed, only `:layout` alone answers. The others do nothing and say so.
+- While a report is open, a layout that only shows SQL is refused, since the report hides SQL. `Ctrl+w Space` goes over it.
+- `:set` does not change `[layout]`, and says that `:layout` does.
+- In the code, `settings.layout` has the layouts of the files, already read. `namedLayouts` and `currentLayout` (`src/ui/panel-sizes/arrangement.ts`) add `default`, and `src/ui/panel-sizes/layouts.ts` has the key and the command.
 
 ### Sizes
 
@@ -153,7 +171,7 @@ What was not given a size follows the screen and the content:
 - It stops where one of its two sides has its least size. When it cannot move at all, no size changes: one that the screen has no room for is kept for a larger one.
 - A panel without a neighbour above or below, or in a folded column, gets wider with `+`: larger can only mean that there. So `+` in a list changes its height on a tall terminal and its width on a short one, and a report gets wider.
 - When there is no border to move, a message says why. While a panel is zoomed, these keys do nothing and say so.
-- `Ctrl+w =` makes every size automatic, those of the file included, and moves nothing. `:layout reset`, which is not built, puts back those of the file.
+- `Ctrl+w =` makes every size automatic, those of `config.toml` included, and moves nothing. `:layout reset` puts back those of `config.toml`.
 - `resizeLayout` (`src/ui/resize-layout.ts`) moves the border of any layout.
 
 ### Hiding and showing
@@ -278,20 +296,15 @@ The default layout, and four of these keys in SQL:
 
 ### What is remembered
 
-Once the keys changed the layout, `state/panels.json` has its line, with the sizes and the hidden panels: `{"layout":"(2/5):70 | 6"}`. A layout that is back to the one PostuiSQL starts with counts as no change, and the file is then `{}`.
+Once the keys changed the layout, `state/panels.json` has its line, with the sizes and the hidden panels: `{"layout":"(2/5):70 | 6"}`. A layout that is back to the one with the name counts as no change, and the file is then `{}`.
 
+- `"name"` is the name of the layout, unless it is `default`: `{"name":"review","layout":"(2/5):70 | 6"}`. The line wins over that of `config.toml`, until `:layout reset` or the name of a layout. Without a change there is only the name, so an edit of `config.toml` is followed.
+- A user who copies the line of `:layout` to `config.toml` has no change any more the next time, and that file is followed from then on.
+- A name that no file has counts as `default`. It is kept until the user goes to another one, since another repository can have it.
 - The two sizes of `v0.1.3` are still read when there is no `"layout"`: `"sidebarColumns"` for the lists and `"sqlRows"` for SQL, in the built-in layout. They are no longer written: such a file stays as it is until something changes.
 - A wrong line counts as none, without a message: the program wrote this file, not the user. Any other field is ignored.
 - `"sidebar"` has the numbers of the lists that `Ctrl+w s` shows again, while it hides some: `{"layout":"-2/5 | 6","sidebar":[2]}`. A number that is no hidden list is ignored.
-- When the file hides the panel that has the focus, the focus goes to the one shown that had it last, or else to the first in the order Profiles, Results, Schema, Changes, Queries & reports, SQL.
-- What follows is **(not built)**. The file also has the name of the layout: `{"name":"review","layout":"(2/5):70 | 6"}`. The line wins over the one of `config.toml`, until `:layout reset` or the name of a layout. Without a change there is only the name, so that an edit of `config.toml` is followed. A name that no file has any more counts as `default`.
-
-### Until then
-
-The keys give any layout. What follows was never released: the ticket that builds the names of `[layout]` removes it.
-
-- `:layout side-by-side` and `:layout stacked` put SQL and Results next to each other, from any panel, and `layout.main` is where they start. What the user chose wins, except over a later `:set layout.main`.
-  - In their own row or column, the two keep their sizes. Going from one to the other makes them automatic.
+- When the layout hides the panel that has the focus as PostuiSQL opens, the focus goes to the one shown that had it last, or else to the first in the order Profiles, Results, Schema, Changes, Queries & reports, SQL.
 
 ## Default keys
 
@@ -299,7 +312,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. A
 
 | Context | Keys |
 | --- | --- |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel, and show it · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `c` hide the panel, `s` hide / show the lists, `H` `J` `K` `L` put the panel at the far left / at the bottom / at the top / at the far right, or on that side of the panel of the count, `x` exchange it with the next one or with the panel of the count, `r` `R` rotate its row or column forward / back · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `g<` last messages · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel, and show it · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `c` hide the panel, `s` hide / show the lists, `Space` next named layout, `H` `J` `K` `L` put the panel at the far left / at the bottom / at the top / at the far right, or on that side of the panel of the count, `x` exchange it with the next one or with the panel of the count, `r` `R` rotate its row or column forward / back · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `g<` last messages · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice · select: the keys of lists |
 | Command line | text, edited as in a shell · `Enter` run · `Tab` / `Shift+Tab` complete the name, then the next / previous one · `Up` / `Down` or `Ctrl+p` / `Ctrl+n` earlier / later commands · `Esc`, `Ctrl+c` or `Backspace` on an empty line leave |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button, `j k` scroll · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice, `Enter` starts a line in a text of several lines · select: the keys of lists |
@@ -454,17 +467,18 @@ auto_pairs = true          # close the brackets and the quotes that are typed
 [grid]
 window_size = 200          # rows read at a time
 
-[layout]
-main = "stacked"           # or "side-by-side": SQL and Results, until the user places them
+[layout]                   # names of layouts: "Named layouts" says how
+default = "1/2/3/4 | 5/6"
+# focus = "5 | 6"
 ```
 
 Keys given to an action replace its default ones, in the same modes. Within one context, keys that are those of another action, or the start of them, are a conflict: the line is ignored as a whole and the action keeps its other keys. To take the keys of an action, unbind it or give it others. `docs/keys.md` lists the actions and their default keys.
 
-Repository settings replace the user's key by key. The one exception is `editor.command`, which a repository cannot set, so that a cloned repository cannot choose a program to run. A mistake in `config.toml` is reported as a warning naming the file and the key, and never prevents start-up. The status line gives the number of mistakes; the messages are written to stderr before the interface opens, so they are in the terminal once it closes.
+Repository settings replace the user's key by key. The one exception is `editor.command`, which a repository cannot set, so that a cloned repository cannot choose a program to run. A mistake in `config.toml` is reported as a warning naming the file and the key, and the line too in `[layout]`, and never prevents start-up. The status line gives the number of mistakes; the messages are written to stderr before the interface opens, so they are in the terminal once it closes.
 
 - `--theme` wins over `ui.theme`. The colours of `[theme]` stay with any built-in theme, whether it comes from the file, `--theme` or `:theme`. A wrong colour leaves the one of the built-in theme.
-- `:theme <name>` and `:set <key> <value>` change the settings until the app closes, and no file. The keys of `:set` are those of the file, such as `ui.null_text` or `theme.muted`; `:set <key>` shows the value. `[keys]` cannot be changed this way.
-- `docs/config.md` lists the settings, the theme tokens and their defaults. It is generated from the definitions, and a test checks that it is up to date.
+- `:theme <name>` and `:set <key> <value>` change the settings until the app closes, and no file. The keys of `:set` are those of the file, such as `ui.null_text` or `theme.muted`; `:set <key>` shows the value. `[keys]` and `[layout]` cannot be changed this way.
+- `docs/config.md` lists the settings, the theme tokens and their defaults, and says how to write `[layout]`. It is generated from the definitions, and a test checks that it is up to date.
 
 ```sql
 -- queries/revenue-by-month.sql

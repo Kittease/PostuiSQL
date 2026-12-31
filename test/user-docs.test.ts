@@ -21,10 +21,15 @@ import { commands } from "../src/cli/commands/index.ts"
 import { parse } from "../src/cli/parse.ts"
 import { createConfigService } from "../src/config/service.ts"
 import { createFakeServices } from "../src/core/fakes/index.ts"
-import { defaultSettings } from "../src/core/index.ts"
+import { defaultSettings, parsePanelLayout, writePanelLayout } from "../src/core/index.ts"
 import { createApp } from "../src/ui/app.ts"
 import { argumentProblem, parseCommand } from "../src/ui/command-line/registry.ts"
 import { displayKeys, parseKeys } from "../src/ui/keymap/keys.ts"
+import {
+  parseChosenName,
+  parseHiddenLists,
+  parsePanelsFile,
+} from "../src/ui/panel-sizes/panel-sizes.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const written = [
@@ -211,17 +216,42 @@ describe("the example files of the documents", () => {
       })
       const { profiles, snippets, reports } = config
       const loaded = [await profiles.list(), await snippets.list(), await reports.list()]
+      const settings = await config.settings()
       assert.deepEqual(
-        loaded.flatMap(({ problems }) => problems),
+        [...loaded, settings].flatMap(({ problems }) => problems),
         [],
       )
       const files = new Set(examples.map(({ text }) => text.split("\n")[0]))
       const items = loaded.map(({ value }) => value.length)
-      // The profiles are all in one file.
+      // The profiles are all in one file, and so are the settings.
+      const hasSettings = files.has("# .postuisql/config.toml")
       assert.equal((items[0] ?? 0) > 0, true)
-      assert.equal((items[1] ?? 0) + (items[2] ?? 0), files.size - 1)
+      assert.equal((items[1] ?? 0) + (items[2] ?? 0), files.size - (hasSettings ? 2 : 1))
+      assert.equal(settings.value.layout.length > 0, hasSettings)
     })
   }
+})
+
+describe("the layouts of docs/files.md", () => {
+  const section = read("docs/files.md").split("\n## Layouts\n")[1]?.split("\n## ")[0] ?? ""
+
+  test("are lines that PostuiSQL writes in the same way", () => {
+    const rows = [...section.matchAll(/^\| `(:layout )?([^a-z`]*\d[^`]*)` \|/gm)]
+    const lines = rows.map(([, , line = ""]) => line.replaceAll("\\|", "|"))
+    assert.equal(lines.length, 8)
+    for (const line of lines) {
+      assert.equal(writePanelLayout(parsePanelLayout(line)), line)
+    }
+  })
+
+  test("the example of state/panels.json is read as it says", () => {
+    const text = blocksOf(section).find(({ language }) => language === "json")?.text ?? ""
+    const layout = parsePanelsFile(text)
+    assert.ok(layout)
+    assert.equal(writePanelLayout(layout), "(2/5):70 | 6")
+    assert.equal(parseChosenName(text), "review")
+    assert.deepEqual(parseHiddenLists(text, layout), [1])
+  })
 })
 
 describe("the links of the documents", () => {

@@ -5,7 +5,7 @@ PostuiSQL keeps what you save in plain files, in two directories with the same l
 ```
 .postuisql/
   profiles.toml        connections, without passwords
-  config.toml          settings, colours and keys
+  config.toml          settings, colours, keys and layouts
   queries/**/*.sql     snippets: saved queries
   reports/*.toml       reports: saved dashboards
 ```
@@ -13,9 +13,9 @@ PostuiSQL keeps what you save in plain files, in two directories with the same l
 - `~/.postuisql/` (`%USERPROFILE%\.postuisql` on Windows) is yours: the `user` scope.
 - The nearest `.postuisql/` from the working directory up belongs to the repository: the `repo` scope. Commit it to share it with your team.
 
-When both have a profile, a snippet or a report of the same name, the one of the repository is used. Settings are described in [config.md](config.md), and keys in [keys.md](keys.md).
+When both have a profile, a snippet, a report or a layout of the same name, the one of the repository is used. Settings are described in [config.md](config.md), and keys in [keys.md](keys.md).
 
-The statements you run in the interface are kept in `~/.postuisql/state/history/`, in one file for each profile that only you can read, and never in the repository. `:history` finds them again. There, <kbd>Ctrl+y</kbd> copies a statement, <kbd>Ctrl+x</kbd> deletes it and <kbd>Ctrl+l</kbd> the whole history of the profile. A statement that names a password, such as `ALTER ROLE ada PASSWORD '...'`, is not kept, but one that holds a password without naming it is. `state/session.json` remembers the last profile and the last table, to open them again. `state/panels.json` remembers where the panels are and how large, once you have changed it with keys, and wins over `layout.main` of `config.toml`. It has one line, such as `{"layout":"(1/2/3/4):40 | 5:12/6"}`, with the numbers of the panels: `|` puts panels side by side, `/` puts one above the other, a size in columns or rows follows its panel or its group after `:`, and a panel that is hidden has `-` before it or is left out. While <kbd>Ctrl+w s</kbd> hides panels, `"sidebar"` has their numbers, to show the same ones again. The file of an older version, which has two sizes, is still read.
+The statements you run in the interface are kept in `~/.postuisql/state/history/`, in one file for each profile that only you can read, and never in the repository. `:history` finds them again. There, <kbd>Ctrl+y</kbd> copies a statement, <kbd>Ctrl+x</kbd> deletes it and <kbd>Ctrl+l</kbd> the whole history of the profile. A statement that names a password, such as `ALTER ROLE ada PASSWORD '...'`, is not kept, but one that holds a password without naming it is. `state/session.json` remembers the last profile and the last table, to open them again. `state/panels.json` remembers the [layout of the panels](#layouts).
 
 A mistake in a file never stops PostuiSQL. The line, the block or the profile concerned is left out, and a message says why.
 
@@ -118,6 +118,56 @@ In the interface, the Queries & reports panel lists the snippets (`◇`) and the
 | `dd` | Delete it, after a question |
 
 `:w` saves the snippet that is open, and `:saveas sales/revenue` saves any other query as a snippet, in the repository or in your home directory. If another program changes the file, PostuiSQL reads it again, unless you have changes that are not saved: `:w` then asks what to do. Quitting with `q` or `:q` asks before such changes are lost, and `:q!` does not.
+
+## Layouts
+
+A layout says where the six panels are, how large, and which ones are hidden. It is one line, with the numbers that the panels have in their border. The `[layout]` section of `config.toml` gives names to layouts, for you or for everyone who works on the repository:
+
+```toml
+# .postuisql/config.toml
+[layout]
+default = "1/2/3/4 | 5/6"
+focus = "5 | 6"
+review = "2/5 | 6"
+large = "(1/2/3/4):40 | 5:30%/6"
+```
+
+| In the line | What it does |
+| --- | --- |
+| `5 \| 6` | puts panels side by side |
+| `5/6` | puts one above the other. It groups first: `2/5 \| 6` has 2 above 5 on the left, and 6 on the right |
+| `6/(2 \| 5)` | groups panels: here 6 is above, and 2 and 5 share the row below |
+| `5:12/6` | gives a size to a panel, borders included: rows between `/`, columns between `\|` |
+| `(1/2):40 \| 6` | gives a size to a group |
+| `5:30%/6` | gives a size as a percentage of the height, or of the width between `\|` |
+| `2/-3/5` | hides panel 3, and keeps its place. A panel that is left out is hidden too |
+
+- `default` is the layout that PostuiSQL starts with. Without this line, it is the one of the example. The other names are yours to choose: a letter first, then letters, digits, `-` and `_`. Only `reset` cannot be one.
+- A part without a size follows the size of the terminal and what the panels hold.
+- When the repository and you have a layout of the same name, the one of the repository is used. The other names of both are all there.
+- A line with a mistake is left out, and the message says in which file, on which line and at which character it is. The other layouts still work. If it is `default`, yours is used in place of the one of the repository, or else the built-in one.
+
+In the interface:
+
+| What you type | What it does |
+| --- | --- |
+| `:layout review` | goes to the layout of that name |
+| `:layout 2/5 \| 6` | uses a layout that has no name |
+| `:layout` | shows the line of the layout you have, to copy it into `config.toml` |
+| `:layout reset` | forgets what you changed, and goes back to the layout as `config.toml` has it |
+| <kbd>Ctrl+w Space</kbd> | goes to the next name: `default`, then the others in the order of the files |
+
+`~/.postuisql/state/panels.json` remembers what you have when you quit, for every connection:
+
+```json
+{ "name": "review", "layout": "(2/5):70 | 6", "sidebar": [1] }
+```
+
+- `"name"` is the layout you went to. It is not there for `default`.
+- `"layout"` is there once you change that layout with keys, or use one that has no name. It wins over `config.toml` until you go to a layout by its name or type `:layout reset`. Without it, an edit of `config.toml` is followed the next time PostuiSQL opens.
+- `"sidebar"` has the panels that <kbd>Ctrl+w s</kbd> hides, to show the same ones again.
+
+You do not have to write this file, and removing it brings `default` back. The file of an older version, which has two sizes, is still read.
 
 ## Reports
 

@@ -481,6 +481,11 @@
       "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
     },
     {
+      "name": "test/user-docs.test.ts › the example files of the documents › `${path} shows files without a mistake`",
+      "now": "6a63154af23c",
+      "reason": "TSQL-213: the example of config.toml in docs/files.md is read too, and must have no mistake. The other files are checked as before."
+    },
+    {
       "name": "test/user-docs.test.ts › the links of the documents › a link that leads nowhere is found",
       "now": "91320cac8987",
       "reason": "TSQL-140 and TSQL-135 replaced the generated picture of the README with clips. It concerns the documentation only."
