@@ -2,7 +2,7 @@
 // and the one that creates a report is with those that change it.
 import type { Action } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
-import { createSnippet, deleteEntry, renameEntry } from "./manage.ts"
+import { copySnippet, createSnippet, deleteEntry, renameEntry } from "./manage.ts"
 import { currentEntry } from "./tree.ts"
 
 /** The actions on the snippets, and on the files under the cursor. */
@@ -11,6 +11,7 @@ export function queriesActions(app: App): readonly Action[] {
     const kind = currentEntry(app.state)?.kind
     return kind === "snippet" || kind === "report"
   }
+  const onSnippet = () => currentEntry(app.state)?.kind === "snippet"
   return [
     {
       id: "queries.new-snippet",
@@ -18,6 +19,13 @@ export function queriesActions(app: App): readonly Action[] {
       hint: { label: "new" },
       bindings: [{ context: "panel:queries", keys: "n" }],
       run: () => app.run(() => createSnippet(app)),
+    },
+    {
+      id: "queries.copy",
+      description: "copy the SQL of the snippet",
+      hint: { label: "copy", when: onSnippet },
+      bindings: [{ context: "panel:queries", keys: "y" }],
+      run: () => app.run(() => copySnippet(app)),
     },
     {
       id: "queries.rename",

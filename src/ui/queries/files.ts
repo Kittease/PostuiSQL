@@ -49,6 +49,16 @@ export async function loadQueries(app: App, goTo?: string): Promise<void> {
   }
 }
 
+/** Reads the files again and gives one snippet as it is now. Throws when its file is gone. */
+export async function readSnippet(app: App, { scope, name }: ScopedRef): Promise<Snippet> {
+  await loadQueries(app)
+  const snippet = app.state.queries.snippets.find((one) => one.scope === scope && one.name === name)
+  if (snippet === undefined) {
+    throw new Error(`The file ${visible(name)}.sql is gone or cannot be read.`)
+  }
+  return snippet
+}
+
 /** Shows what was read. Returns whether anything is different on the screen. */
 function showFiles(app: App, files: SavedFiles): boolean {
   const { state, services } = app

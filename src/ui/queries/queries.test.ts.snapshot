@@ -101,7 +101,7 @@ exports[`the tree > at 160x50 2`] = `
 │   ◇ one                        ││                                                                                                                            │
 ╰─────────── hides your snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected
- Enter open · / search · n new · r rename · dd delete · R new report · Tab next panel · + zoom · q quit · ? help
+ Enter open · / search · n new · y copy · r rename · dd delete · R new report · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`the tree > at 80x24 1`] = `
@@ -128,7 +128,7 @@ exports[`the tree > at 80x24 1`] = `
 │ ▦ own                  ││                                                    │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected
- Enter open · / search · n new · R new report · Tab next panel · ? help
+ Enter open · / search · n R new · Tab next panel · + zoom · q quit · ? help
 `;
 
 exports[`the tree > at 80x24 2`] = `
@@ -155,5 +155,5 @@ exports[`the tree > at 80x24 2`] = `
 │ ▦ own                  ││                                                    │
 ╰─── hides your snippet ─╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected
- Enter open · / search · n new · r rename · dd delete · R new report · ? help
+ Enter open · / search · n R new · y copy · r rename · dd delete · ? help
 `;

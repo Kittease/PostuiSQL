@@ -95,7 +95,7 @@ for (const [columns, rows] of [
     const ui = openUiTest({ columns, rows, services: servicesWith() })
     await ui.settle()
     await press(ui, "enter", "g", "4")
-    assert.match(ui.screen(), /R new report/)
+    assert.match(ui.screen(), columns === 80 ? /n R new/ : /R new report/)
     await press(ui, "R")
     ui.terminal.type("numbers")
     t.assert.snapshot(ui.screen(), asText)

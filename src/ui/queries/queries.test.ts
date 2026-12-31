@@ -449,6 +449,28 @@ describe("creating, renaming and deleting", () => {
     assert.ok(!saved(ui).some((text) => text.startsWith("repo/sales/revenue")))
   })
 
+  test("dd names the file and where it is, and n or Escape deletes nothing", async () => {
+    for (const [name, question] of [
+      ["may", "The file queries/sales/2026/may.sql will be deleted from the repository"],
+      ["one", "The file queries/tries/one.sql will be deleted from your home directory"],
+      ["dashboard", "The file reports/dashboard.toml will be deleted from the repository"],
+      ["own", "The file reports/own.toml will be deleted from your home directory"],
+    ] as const) {
+      const ui = await openPanel()
+      const before = rowsOf(ui)
+      for (const key of ["n", "escape"]) {
+        await goTo(ui, name)
+        await press(ui, "d", "d")
+        assert.ok(prose(ui).includes(question), prose(ui))
+        await press(ui, key)
+        assert.deepEqual(ui.app.state.dialogs, [])
+        assert.deepEqual(rowsOf(ui), before)
+        assert.equal(saved(ui).length, files.length)
+        assert.equal(ui.services.config.reports.items.length, reports.length)
+      }
+    }
+  })
+
   test("dd on a name of both scopes gives the one of the user back", async () => {
     const ui = await openPanel()
     await goTo(ui, "pending")
@@ -488,6 +510,84 @@ describe("creating, renaming and deleting", () => {
     await press(ui, "enter")
     assert.ok(rowsOf(ui).includes("costs"))
   })
+})
+
+describe("copying", () => {
+  test("y copies the text of the snippet, as its file is now", async () => {
+    const ui = await openPanel()
+    await goTo(ui, "revenue")
+    writeFile(ui, snippet("repo", "sales/revenue", "\ufeffselect 3;\r\nselect 4;\r\n"))
+    await press(ui, "y")
+    assert.equal(ui.services.clipboard.text, "select 3;\r\nselect 4;")
+    assert.deepEqual(messages(ui), ["Copied the SQL of sales/revenue."])
+    assert.equal(ui.app.state.focus, "queries")
+    assert.equal(ui.app.state.open, null)
+  })
+
+  test("y keeps the header, and leaves out what is not saved", async () => {
+    const ui = await openPanel()
+    await goTo(ui, "revenue")
+    await press(ui, "enter")
+    ui.press("G", "d", "d")
+    await goTo(ui, "revenue")
+    await press(ui, "y")
+    assert.equal(ui.services.clipboard.text, `${header}select 1;\nselect 2;`)
+    assert.deepEqual(messages(ui), ["Copied the SQL of sales/revenue, as it was last saved."])
+  })
+
+  test("y says why nothing is copied", async () => {
+    const ui = await openPanel(80, 40, [...files, snippet("repo", "empty", "")])
+    await press(ui, "g", "g", "y")
+    await goTo(ui, "dashboard")
+    await press(ui, "y")
+    await goTo(ui, "empty")
+    await press(ui, "y")
+    assert.equal(ui.services.clipboard.text, "")
+    assert.deepEqual(messages(ui), [
+      "Only a snippet has SQL to copy. Put the cursor on one.",
+      "empty.sql is empty: there is nothing to copy.",
+    ])
+    ui.services.clipboard.failNext(new Error("There is no xclip."))
+    await goTo(ui, "may")
+    await press(ui, "y")
+    assert.equal(
+      messages(ui)[0],
+      "The SQL of sales/2026/may was not copied. The system clipboard failed: There is no xclip.",
+    )
+  })
+
+  test("the hints show it at 80 columns, with all the others", async () => {
+    const ui = await openPanel()
+    await goTo(ui, "revenue")
+    assert.equal(
+      ui.terminal.screen().at(-1)?.trim(),
+      "Enter open · / search · n R new · y copy · r rename · dd delete · ? help",
+    )
+  })
+})
+
+test("/ finds a snippet, also in a folder that is folded", async () => {
+  const ui = await openPanel()
+  ui.press("g", "g", "enter", "/")
+  assert.ok(!ui.screen().includes("revenue"))
+  ui.terminal.type("reven")
+  await press(ui, "enter", "y")
+  assert.deepEqual(messages(ui), ["Copied the SQL of sales/revenue."])
+})
+
+test("the files can be copied and deleted on a read-only profile", async () => {
+  const ui = await openPanel()
+  ui.update((state) => focusPanel(state, "profiles"))
+  await press(ui, "g", "g", "j", "j", "enter")
+  assert.equal(ui.app.state.profile?.readOnly, true)
+  await goTo(ui, "may")
+  await press(ui, "y")
+  assert.equal(ui.services.clipboard.text, "select 'sales/2026/may';")
+  await press(ui, "d", "d", "y")
+  await goTo(ui, "own")
+  await press(ui, "d", "d", "y")
+  assert.ok(!rowsOf(ui).includes("    may"))
+  assert.ok(!rowsOf(ui).includes("own"))
 })
 
 describe("a file that another program changes", () => {

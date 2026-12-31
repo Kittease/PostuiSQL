@@ -1,16 +1,18 @@
-// Creating, renaming and deleting snippets from the panel, and the last two for reports.
-import { parseSnippet } from "../../config/snippets.ts"
-import { findByName, type Scope, type ScopedRef, visible } from "../../core/index.ts"
+// Creating, copying, renaming and deleting snippets from the panel, and the last two for reports.
+import { reportFiles } from "../../config/reports.ts"
+import { parseSnippet, snippetFiles } from "../../config/snippets.ts"
+import { findByName, type Scope, type ScopedRef, snippetText, visible } from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import { bufferOf, contentOf, forgetSnippet, setOpen } from "../buffers/buffers.ts"
 import { confirm, type FormNote, type FormValues, form } from "../components/dialog.ts"
+import { copyText } from "../copy/text.ts"
 import { isModified } from "../editor/editor.ts"
 import { openSnippet } from "../open-snippet.ts"
 import type { App } from "../panel.ts"
 import { describeScope } from "../profiles/profile-form.ts"
 import { sentence } from "../session.ts"
 import type { AppState } from "../state.ts"
-import { loadQueries } from "./files.ts"
+import { loadQueries, readSnippet } from "./files.ts"
 import type { QueryEntry } from "./queries.state.ts"
 import { acceptsTwin, hasName, usualScope } from "./scopes.ts"
 import { currentEntry, idOf } from "./tree.ts"
@@ -93,6 +95,28 @@ export async function createSnippet(app: App): Promise<void> {
     notify(state, `${visible(name)}.sql is in ${place}. Write its SQL, then :w saves it.`)
     return
   }
+}
+
+/**
+ * Copies the text of the snippet under the cursor, its header included, as its file is now: what is
+ * typed in its buffer and not saved is not in it.
+ */
+export async function copySnippet(app: App): Promise<void> {
+  const { state } = app
+  const entry = currentEntry(state)
+  if (entry?.kind !== "snippet") {
+    notify(state, "Only a snippet has SQL to copy. Put the cursor on one.")
+    return
+  }
+  const { scope, name } = entry
+  const text = snippetText(await readSnippet(app, { scope, name }))
+  if (text === "") {
+    notify(state, `${visible(name)}.sql is empty: there is nothing to copy.`)
+    return
+  }
+  const buffer = bufferOf(state, { kind: "snippet", scope, name })
+  const isTyped = buffer !== null && isModified(contentOf(state, buffer).editor)
+  await copyText(app, `SQL of ${visible(name)}`, text, isTyped ? ", as it was last saved" : "")
 }
 
 /** The names of the reports with a block that shows a snippet. */
@@ -208,7 +232,9 @@ export async function deleteEntry(app: App): Promise<void> {
   const kind = entry.kind === "report" ? "report" : "snippet"
   const buffer = kind === "snippet" ? bufferOf(state, { kind: "snippet", scope, name }) : null
   const place = describeScope(config.directories, scope)
-  const sentences = [`The ${kind} ${visible(name)} will be removed from ${place}.`]
+  const { folder, extension } = kind === "report" ? reportFiles : snippetFiles
+  const file = `${folder}/${visible(name)}${extension}`
+  const sentences = [`The file ${file} will be deleted from ${place}.`]
   if (hidesOther) {
     sentences.push("The one of your home directory will be listed in its place.")
   } else if (kind === "snippet") {

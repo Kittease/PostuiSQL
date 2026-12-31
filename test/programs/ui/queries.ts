@@ -15,7 +15,8 @@ export const expected: readonly string[] = [
   "+yours",
   "pending-orders is now sales/pending.",
   "sales-dashboard still uses pending-orders",
-  "The snippet sales/pending will be removed",
+  "Copied the SQL of sales/pending.",
+  "The file queries/sales/pending.sql",
   "The snippet sales/pending is deleted.",
 ]
 
@@ -68,6 +69,8 @@ export async function run(): Promise<void> {
   await show("g", "4", "g", "g", "j", "j", "r", "ctrl+u")
   ui.terminal.type("sales/pending")
   await show("enter")
+  await show("y")
+  console.log("clipboard", JSON.stringify(services.clipboard.text))
   await show("d", "d")
   await show("y")
   await show("n")

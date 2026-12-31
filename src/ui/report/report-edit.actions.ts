@@ -40,7 +40,7 @@ export function reportEditActions(app: App): readonly Action[] {
     {
       id: "queries.new-report",
       description: "create a report",
-      hint: { label: "new report" },
+      hint: { label: "new report", short: "new" },
       bindings: [{ context: "panel:queries", keys: "R" }],
       run: () => app.run(() => createReport(app)),
     },
