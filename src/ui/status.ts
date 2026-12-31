@@ -7,7 +7,7 @@ import type { Mode } from "./keymap/keymap.ts"
 import { describeProfile } from "./profile-name.ts"
 import { describeConnection } from "./session.ts"
 import type { AppState, Notification } from "./state.ts"
-import type { Theme } from "./theme.ts"
+import { messageColor, type Theme } from "./theme.ts"
 
 /** What is open in the main pane, or null. */
 function openName({ report, open }: AppState): string | null {
@@ -15,7 +15,7 @@ function openName({ report, open }: AppState): string | null {
 }
 
 function colorOf(level: Notification["level"], theme: Theme): Color {
-  return level === "info" ? theme.muted : theme[level]
+  return level === "info" ? theme.muted : messageColor(theme, level, theme.background)
 }
 
 function colorOfMode(mode: Mode, theme: Theme): Color {

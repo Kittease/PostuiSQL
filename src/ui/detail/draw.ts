@@ -1,7 +1,7 @@
 // Draws the whole value of a cell in a box over the panels.
 import { type Color, center, type Rect, widthOf } from "tui"
 import { type Area, drawOverlay, put, putMessage } from "../draw.ts"
-import type { Theme } from "../theme.ts"
+import { messageColor, type Theme } from "../theme.ts"
 import type { Detail } from "./detail.ts"
 import type { Tone } from "./lines.ts"
 import type { ValueRow } from "./rows.ts"
@@ -14,7 +14,7 @@ const frameColumns = 4
 /** The widest box: longer rows are hard to read. */
 const maxColumns = 120
 
-function colorOf(theme: Theme, tone: Tone): Color {
+function colorOf(theme: Theme, tone: Tone, surface: Color): Color {
   switch (tone) {
     case "key":
       return theme.syntax.parameter
@@ -31,7 +31,13 @@ function colorOf(theme: Theme, tone: Tone): Color {
     case "success":
     case "warning":
     case "error":
-      return theme[tone]
+      return messageColor(theme, tone, surface)
+    case "success-mark":
+      return theme.success
+    case "warning-mark":
+      return theme.warning
+    case "error-mark":
+      return theme.error
     default:
       return theme.text
   }
@@ -63,7 +69,7 @@ export function drawRows(area: Area, rows: readonly ValueRow[], background?: Col
   for (const [line, { indent, spans }] of rows.entries()) {
     let column = indent
     for (const { text, tone } of spans) {
-      column = put(area, column, line, text, { fg: colorOf(theme, tone), bg })
+      column = put(area, column, line, text, { fg: colorOf(theme, tone, bg), bg })
     }
   }
 }

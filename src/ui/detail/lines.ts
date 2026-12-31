@@ -14,6 +14,10 @@ export type Tone =
   | "success"
   | "warning"
   | "error"
+  // What shows a level without being a sentence keeps its colour, even a weak one.
+  | "success-mark"
+  | "warning-mark"
+  | "error-mark"
 
 /** A part of a line in one colour. It has no control character. */
 export interface Span {

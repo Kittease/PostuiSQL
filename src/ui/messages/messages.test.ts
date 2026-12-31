@@ -2,9 +2,10 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import { createFakeServices } from "../../core/fakes/index.ts"
-import { ConnectionError, PgError } from "../../core/index.ts"
+import { ConnectionError, PgError, themeNames } from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import { connectToServer } from "../session.ts"
+import { contrast, messageColor, themes } from "../theme.ts"
 import { MessageLog, mostMessages } from "./log.ts"
 
 process.env.TZ = "UTC"
@@ -66,6 +67,46 @@ for (const [columns, rows] of [
     assert.equal(ui.stops(), 0)
   })
 }
+
+const long = "is said in a sentence that does not fit in the status line, whatever the theme is."
+
+for (const name of themeNames) {
+  test(`messages can be read in ${name}, in the status line, above it and in the list`, () => {
+    const theme = themes[name]
+    for (const level of ["info", "success", "warning", "error"] as const) {
+      const ui = openUiTest({ theme: name })
+      const look = (text: string) => {
+        const { x, y } = ui.terminal.find(text) ?? assert.fail(`${text} is not on the screen`)
+        const { fg = "default", bg = "default" } = ui.terminal.cell(x, y)
+        const found = contrast(fg, bg)
+        assert.ok(found === null || found >= 3, `${level}: ${text} is ${found?.toFixed(2)}`)
+        return { fg, bg }
+      }
+      ui.update((state) => notify(state, `A short ${level}.`, level))
+      const color = level === "info" ? theme.muted : messageColor(theme, level, theme.background)
+      assert.deepEqual(look("A short"), { fg: color, bg: theme.background })
+      ui.press("escape")
+      ui.advance(60_000)
+      ui.update((state) => notify(state, `A long ${level} ${long}`, level))
+      assert.deepEqual(look("A long"), { fg: color, bg: theme.background })
+      ui.press("escape")
+      ui.advance(60_000)
+      command(ui, "messages")
+      assert.equal(look("A short").bg, theme.overlay)
+      const { x, y } = ui.terminal.find("A long") ?? { x: 0, y: 0 }
+      const time = ui.terminal.cell(x - 10, y).fg ?? "default"
+      assert.equal(time, level === "info" ? theme.muted : theme[level])
+    }
+  })
+}
+
+test("a level keeps its colour where it can be read", () => {
+  const { onedark_deep: deep, solarized_light: pale, terminal } = themes
+  assert.equal(messageColor(deep, "warning", deep.overlay), deep.warning)
+  assert.equal(messageColor(pale, "error", pale.overlay), pale.error)
+  assert.equal(messageColor(pale, "warning", pale.overlay), pale.text)
+  assert.equal(messageColor(terminal, "warning", terminal.overlay), terminal.warning)
+})
 
 test("the list opens on the newest message, and scrolls to the oldest one", () => {
   const ui = openUiTest()

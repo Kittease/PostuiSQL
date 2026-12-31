@@ -309,6 +309,24 @@ export function contrast(one: Color, other: Color): number | null {
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05)
 }
 
+/** Below this contrast, a sentence is hard to read: WCAG allows no less, even for large text. */
+const leastForSentence = 3
+
+/**
+ * The colour of a message of that level: `text` where the one of the level is too weak for a
+ * sentence, which happens in themes made from a pale palette.
+ *
+ * @param surface what the message is written on.
+ */
+export function messageColor(
+  theme: Theme,
+  level: "success" | "warning" | "error",
+  surface: Color,
+): Color {
+  const color = theme[level]
+  return (contrast(color, surface) ?? leastForSentence) < leastForSentence ? theme.text : color
+}
+
 /** Below this contrast with the cursor, a colour cannot be read on it. */
 const leastOnCursor = 1.5
 

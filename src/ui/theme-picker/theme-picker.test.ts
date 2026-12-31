@@ -3,6 +3,7 @@ import { describe, test } from "node:test"
 import { openUiTest, type UiTest, type UiTestOptions } from "../../../test/helpers/ui.ts"
 import { createFakeServices } from "../../core/fakes/index.ts"
 import { defaultSettings, type ThemeName, themeNames } from "../../core/index.ts"
+import { notify } from "../actions.ts"
 import { openSample } from "../demo.ts"
 import { colorsOf, themes } from "../theme.ts"
 
@@ -192,6 +193,19 @@ for (const [columns, rows] of sizes) {
     })
   })
 }
+
+test("a long message stays visible under the picker, which the mouse still finds", async () => {
+  const ui = await openRows({ theme: themeNames[0] })
+  ui.update((state) =>
+    notify(state, `The server is gone. ${"Connect again. ".repeat(12)}`, "error"),
+  )
+  command(ui, "theme")
+  assert.match(ui.screen(), /The server is gone\./)
+  const { x, y } = placeOf(ui, third)
+  ui.terminal.click(x, y)
+  assert.equal(nameOf(ui), third)
+  assert.match(ui.screen(), new RegExp(`› {3}${third} `))
+})
 
 test("a colour that is ignored is not said to stay", async () => {
   const services = createFakeServices()

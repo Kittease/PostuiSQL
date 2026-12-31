@@ -27,6 +27,20 @@ function toneOf({ level }: LoggedMessage): Tone {
   return level === "info" ? "plain" : level
 }
 
+/** The time has the colour of the level, for the themes where the message itself cannot. */
+function toneOfTime({ level }: LoggedMessage): Tone {
+  switch (level) {
+    case "success":
+      return "success-mark"
+    case "warning":
+      return "warning-mark"
+    case "error":
+      return "error-mark"
+    default:
+      return "faded"
+  }
+}
+
 /** A message as lines: the time is before the first one, and the others start below its text. */
 function linesOf(logged: LoggedMessage): Line[] {
   const { at, message } = logged
@@ -35,7 +49,11 @@ function linesOf(logged: LoggedMessage): Line[] {
   return message.split(/\r?\n/).map((text, index): Line => {
     const written = { text: visible(text.replaceAll("\t", tab)), tone }
     return index === 0
-      ? { indent: 0, hanging: timeColumns, spans: [{ text: time, tone: "faded" }, written] }
+      ? {
+          indent: 0,
+          hanging: timeColumns,
+          spans: [{ text: time, tone: toneOfTime(logged) }, written],
+        }
       : { indent: timeColumns, hanging: timeColumns, spans: [written] }
   })
 }
