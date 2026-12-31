@@ -40,6 +40,7 @@ import { extractTag } from "./tag.ts"
 const tag = "v0.1.0"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
+
 /** The measures that are nearly the same each time, and take long: once in five rounds is enough. */
 const steady = new Set(["size", "rest", "memory"])
 
@@ -161,11 +162,9 @@ async function guard(
     )
   await measure(programs, chosen, rounds, results)
   for (let round = 0; round < rounds * 2; round++) {
-    const worse = new Set(
-      compared()
-        .filter(isWorse)
-        .map(({ id }) => id),
-    )
+    // Noise never doubles a limit: such a measure is not worth the wait.
+    const doubtful = compared().filter((one) => isWorse(one) && one.value <= one.limit * 2)
+    const worse = new Set(doubtful.map(({ id }) => id))
     if (worse.size === 0) {
       break
     }

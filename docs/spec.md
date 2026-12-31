@@ -1014,7 +1014,7 @@ SQLite, MySQL and MariaDB are planned. They must cost nothing to those who use P
 It measures the native executable on the seed, as `npm run bench` does, and fails when a measure is worse than that of `v0.1.0` by more than its tolerance. It names those that are.
 
 - `test/guard/speed.json` holds the values of `v0.1.0` with the machine they were taken on. Times of two machines cannot be compared, so on another one the guard ends with status 2. `npm run guard -- --record` builds `v0.1.0` from its tag, measures it with the scenarios of the checkout, and adds the machine.
-- A value is the best of 5 rounds, and that of a round is its middle one: other programs can only make it longer. What seems worse gets up to 10 more rounds, which what is really slower does not pass either.
+- A value is the best of 5 rounds, and that of a round is its middle one: other programs can only make it longer. What seems worse gets up to 10 more rounds, unless it is beyond twice its limit. What is really slower does not pass them either.
 - A fixed piece of work is timed along with the rest. When it takes longer than on the day of the reference, the limits of the times grow by as much. Those of the memory and the size do not.
 - The tolerances are in `scripts/guard-report.ts`:
 
