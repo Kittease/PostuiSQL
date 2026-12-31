@@ -65,6 +65,7 @@ const invented: Engine = {
   types: inventedTypes,
   dialect: inventedDialect,
   describeServer: ({ version }) => `InventedDB ${version}`,
+  rowSecurity: null,
   buildChanges: (changes, catalog) =>
     buildChangeSet(changes, catalog, inventedDialect, ({ key, original }, typeOf) => {
       const parts = [...key, ...original].map(({ column, value }) => [

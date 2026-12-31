@@ -91,6 +91,11 @@ export interface RowSecurity {
   readonly policies: readonly Policy[]
 }
 
+/** Whether there is something to say of the row security of a table. */
+export function hasRowSecurity({ enabled, policies }: RowSecurity): boolean {
+  return enabled || policies.length > 0
+}
+
 /** A table, a view or a materialized view, with what editing and completion need. */
 export interface Relation extends RelationRef {
   readonly oid: number

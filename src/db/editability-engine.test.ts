@@ -18,6 +18,7 @@ const invented: Engine = {
   types: () => assert.fail("The types are not asked for."),
   dialect: inventedDialect,
   describeServer: ({ version }) => `InventedDB ${version}`,
+  rowSecurity: null,
   buildChanges: () => assert.fail("No change is written."),
   buildComparison: () => assert.fail("No row is compared."),
   readPlan: () => assert.fail("No plan is asked for."),

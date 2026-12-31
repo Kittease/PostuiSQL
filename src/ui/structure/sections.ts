@@ -4,8 +4,10 @@ import { widthOf } from "tui"
 import {
   type Column,
   type Dialect,
+  type Engine,
   type Field,
   type ForeignKey,
+  hasRowSecurity,
   type Index,
   type Relation,
   type RelationDetail,
@@ -15,12 +17,6 @@ import {
   visible,
 } from "../../core/index.ts"
 import type { RelationForeignKeys } from "../../db/catalog.ts"
-import {
-  describeRowSecurity,
-  hasRowSecurity,
-  policyConditions,
-  policyStatement,
-} from "../../db/policies.ts"
 import { relationKey } from "../../db/relations.ts"
 import type { ListItem } from "../components/list.ts"
 import { fieldTypeName, shortTypeName } from "./type-names.ts"
@@ -326,11 +322,12 @@ function triggersSection({ triggers }: RelationDetail, dialect: Dialect): Sectio
 }
 
 /** The row security of a table and its policies. Nothing for a table that does not use them. */
-function policySections({ schema, name, rowSecurity }: Relation, dialect: Dialect): Section[] {
-  if (!hasRowSecurity(rowSecurity)) {
+function policySections({ schema, name, rowSecurity }: Relation, engine: Engine): Section[] {
+  const { dialect, rowSecurity: texts } = engine
+  if (texts === null || !hasRowSecurity(rowSecurity)) {
     return []
   }
-  const state = describeRowSecurity(rowSecurity)
+  const state = texts.state(rowSecurity)
   return [
     {
       id: "row-security",
@@ -353,10 +350,10 @@ function policySections({ schema, name, rowSecurity }: Relation, dialect: Dialec
           policy.permissive ? "permissive" : "restrictive",
           policy.command,
           namesOf(policy.roles, dialect),
-          policyConditions(policy),
+          texts.conditions(policy),
         ],
         target: null,
-        whole: { title: `policy ${policy.name}`, text: policyStatement({ schema, name }, policy) },
+        whole: { title: `policy ${policy.name}`, text: texts.statement({ schema, name }, policy) },
       })),
     },
   ]
@@ -367,8 +364,9 @@ export function relationLayout(
   relation: Relation,
   detail: RelationDetail,
   { outgoing, incoming }: RelationForeignKeys,
-  dialect: Dialect,
+  engine: Engine,
 ): StructureLayout {
+  const { dialect } = engine
   const { schema, kind } = relation
   const sections = [
     columnsSection(relation, outgoing),
@@ -377,7 +375,7 @@ export function relationLayout(
     outgoingSection(schema, outgoing, dialect),
     incomingSection(schema, incoming, dialect),
     triggersSection(detail, dialect),
-    ...policySections(relation, dialect),
+    ...policySections(relation, engine),
   ]
   const isView = kind === "view" || kind === "materialized-view"
   return layOut(isView ? sections.filter(({ entries }) => entries.length > 0) : sections)

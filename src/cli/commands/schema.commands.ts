@@ -8,9 +8,8 @@ import type {
   Column as RelationColumn,
   RowSecurity,
 } from "../../core/index.ts"
-import { relationRef, visible } from "../../core/index.ts"
+import { hasRowSecurity, relationRef, visible } from "../../core/index.ts"
 import { foreignKeysOf, type RelationForeignKeys, withoutSystemSchemas } from "../../db/catalog.ts"
-import { hasRowSecurity } from "../../db/policies.ts"
 import { relationKey } from "../../db/relations.ts"
 import { type Column, ownColumn, type Row } from "../../io/rows.ts"
 import type { CommandContext } from "../context.ts"

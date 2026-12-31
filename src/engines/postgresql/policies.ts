@@ -1,12 +1,7 @@
-// How the row level security of a table is written, for the interface and for the command line.
-import type { Policy, RelationRef, RowSecurity } from "../core/catalog.ts"
-import { quoteIdentifier } from "../core/quote.ts"
-import { relationKey } from "./relations.ts"
-
-/** Whether there is something to say of the row security of a table. */
-export function hasRowSecurity({ enabled, policies }: RowSecurity): boolean {
-  return enabled || policies.length > 0
-}
+// How the row level security of a table is written, for `Engine.rowSecurity`.
+import type { Policy, RelationRef, RowSecurity } from "../../core/catalog.ts"
+import { quoteIdentifier } from "../../core/quote.ts"
+import { postgresqlDialect } from "./dialect.ts"
 
 /** Tells whether the policies of a table are applied, and to whom. */
 export function describeRowSecurity({ enabled, forced }: RowSecurity): string {
@@ -35,7 +30,7 @@ export function policyConditions(policy: Policy): string {
 export function policyStatement(relation: RelationRef, policy: Policy): string {
   const { schema, name } = relation
   const parts = [
-    `CREATE POLICY ${quoteIdentifier(policy.name)} ON ${relationKey({ schema, name })}`,
+    `CREATE POLICY ${quoteIdentifier(policy.name)} ON ${postgresqlDialect.relationName({ schema, name })}`,
     `AS ${policy.permissive ? "PERMISSIVE" : "RESTRICTIVE"}`,
     `FOR ${policy.command}`,
     `TO ${policy.roles.map(quoteIdentifier).join(", ")}`,

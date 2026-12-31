@@ -17,6 +17,7 @@ const invented: Engine = {
   types: (definitions) => defaultEngine().types(definitions),
   dialect: inventedDialect,
   describeServer: ({ version }) => `InventedDB ${version}`,
+  rowSecurity: null,
   buildChanges: (changes) => ({
     statements: changes.map(({ id, kind, relation }) => ({
       kind,
@@ -75,7 +76,7 @@ test("the Structure tab writes names as the dialect does", () => {
   }
   const detail = { indexes: [], checks: [], triggers: [] }
   const keys = { outgoing: [key], incoming: [] }
-  const { rows } = relationLayout(relation, detail, keys, inventedDialect)
+  const { rows } = relationLayout(relation, detail, keys, invented)
   const cells = rows.flatMap((row) => row?.cells ?? [])
   assert.ok(cells.includes("PRIMARY KEY (`id`)"))
   assert.ok(cells.includes("→ `crm`.`people` (`ref`)"))

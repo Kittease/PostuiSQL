@@ -1,3 +1,4 @@
+import type { Policy, RelationRef, RowSecurity } from "./catalog.ts"
 import type {
   Change,
   ChangeCatalog,
@@ -28,6 +29,16 @@ export interface Capabilities {
   readonly explain: "plan" | "measure-reads" | "measure"
 }
 
+/** How an engine tells the row level security of a table. */
+export interface RowSecurityTexts {
+  /** Whether the policies of a table are applied, and to whom, in a few words. */
+  readonly state: (rowSecurity: RowSecurity) => string
+  /** The conditions of a policy on one line, as SQL. Empty when it has none. */
+  readonly conditions: (policy: Policy) => string
+  /** The statement that creates a policy, with a part on each line. */
+  readonly statement: (relation: RelationRef, policy: Policy) => string
+}
+
 /**
  * A database system, as the interface and the CLI know it. They ask it what differs from one system
  * to another, and never compare its id or its name.
@@ -46,6 +57,8 @@ export interface Engine {
   readonly dialect: Dialect
   /** The name and the version of a server, such as `PostgreSQL 18.1`, as the server wrote it. */
   readonly describeServer: (server: ServerInfo) => string
+  /** Null for an engine without policies: its `Relation.rowSecurity` is always empty. */
+  readonly rowSecurity: RowSecurityTexts | null
   /**
    * The statements that write the queued changes, in the order to run them. Throws a `RefusedError`
    * when a change does not say which row it is about.

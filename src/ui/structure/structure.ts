@@ -152,7 +152,7 @@ async function readParts(app: App, connection: Connection, relation: RelationRef
         found,
         detail,
         foreignKeysOf(snapshot, relation),
-        engineOf(connection.target).dialect,
+        engineOf(connection.target),
       )
       const kind = found.kind.replace("-", " ")
       show(structure, layout, `${kind} · ${countColumns(found.columns.length)}`)

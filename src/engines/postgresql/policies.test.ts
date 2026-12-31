@@ -1,12 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { Policy } from "../core/catalog.ts"
-import {
-  describeRowSecurity,
-  hasRowSecurity,
-  policyConditions,
-  policyStatement,
-} from "./policies.ts"
+import { hasRowSecurity, type Policy } from "../../core/catalog.ts"
+import { describeRowSecurity, policyConditions, policyStatement } from "./policies.ts"
 
 const own: Policy = {
   name: "own",
