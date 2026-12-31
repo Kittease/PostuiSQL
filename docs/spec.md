@@ -67,8 +67,9 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - Each of the six panels is in the tree exactly once. A hidden panel keeps its place, so there is always one to show it in. A panel is never there twice, and several panels never share a place as tabs: the buffers and the results already have tabs.
 - Hiding a panel does not change the tree: its neighbours take its room, and give it back.
 - At least one panel is shown, and the focus is never on a hidden one.
+- `Ctrl+h/j/k/l` follow the tree: they go to the next part on that side, in the nearest row or column that has one. In a part with several panels, they go to the nearest one along the way, and to the one that had the focus last across it. A count is a number of moves, and stops at the last panel. `Tab` follows the numbers. Both skip hidden panels.
 - The default layout is `1/2/3/4 | 5/6`, made from the `place` of the panel files. It draws exactly what `v0.1.0` draws, at every size.
-- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes. `layoutFor` (`src/ui/layout.ts`) makes the one of the state.
+- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes. `layoutFor` (`src/ui/layout.ts`) makes the one of the state. `panelBeside` (`src/ui/walk-layout.ts`) finds the panel on one side of another, from `recentPanels` of the state: every panel, in the order in which they had the focus, the last one first.
 
 ### Writing a layout (built, but nothing uses it yet)
 
@@ -178,8 +179,7 @@ The keys are those of vim for its windows, wherever vim has one.
 - The user points at a panel by its number, which its border shows. Vim has the same meaning for the count of `x`, and none for that of `H`, `J`, `K` and `L`.
 - The focus stays on the panel that moves. In vim it stays at the place, but here a panel is known by its number, and the same key again then takes the change back.
 - A panel that moves in its own row or column keeps its size. Elsewhere, its size is automatic.
-- A hidden panel is not a place to move to, like a closed window of vim: `Tab` and `Ctrl+h/j/k/l` skip it, and a count that names it is refused with a message that says how to show it. So is hiding the only panel left.
-- `Ctrl+h/j/k/l` follow the tree: they go to the next part on that side, in the nearest row or column that has one. In a part with several panels, they go to the nearest one along the way, and to the one that had the focus last across it. `Tab` follows the numbers.
+- A hidden panel is not a place to move to, like a closed window of vim: a count that names it is refused with a message that says how to show it. So is hiding the only panel left.
 - What gives the focus to a panel shows it: opening a table shows Results. Running or explaining a statement shows Results too, and leaves the focus where it is.
 - While a panel is zoomed, these keys do nothing and say why.
 
