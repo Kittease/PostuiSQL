@@ -48,7 +48,7 @@ The program goes away, and the background of `onedark_deep` becomes that of the 
 
 | Effect | When |
 | --- | --- |
-| Soft air | The pieces come together, the rows go by, the view changes, the last theme spreads |
+| Soft air | The pieces come together, and the rows go by: nowhere else, not when the camera moves |
 | A dull touch | A key is typed; the faster the keys, the softer |
 | A low hit | The pieces lock, the changes are applied, the elephant and the logo appear |
 

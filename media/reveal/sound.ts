@@ -1,6 +1,7 @@
 // Makes the sound of the video: node sound.ts [--music | --effects] writes out/sound.wav
 // A calm music goes from the first picture to the last, so that no part is silent. The effects over
-// it are few, soft, and of three kinds only: a key, air when the view changes, a low hit.
+// it are few, soft, and of three kinds only: a key, air when
+// the pieces come together and when the rows go by, a low hit.
 // Everything is computed here: there is no sample, so nothing has a licence of its own.
 import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
@@ -223,10 +224,6 @@ function music(): void {
 
 type Clip = (typeof app)[number]
 
-/** The view changes: always the same soft air. */
-const change = (at: number, gain = 1) =>
-  air(at - 0.1, 0.9, [170, 520, 190], 0.42 * gain, { pan: -0.2, to: 0.2 })
-
 /** The drawing has the music alone. Then its pieces come together. */
 function drawing(): void {
   const { together, landed } = assembly
@@ -268,9 +265,6 @@ function program(recorded: Recorded): void {
   for (const clip of app) {
     const place = inVideo(clip)
     const strokes = place(recorded.strokes)
-    if (clip !== app[0]) {
-      change(clip.from)
-    }
     if (clip.mark === "scroll") {
       scrolling(strokes.map(({ at, value }) => ({ at, count: value })))
       continue
@@ -298,16 +292,11 @@ function program(recorded: Recorded): void {
       hold(at, 2.4, note["F#5"], 0.035, -0.3)
       hold(at, 2.4, note.A5, 0.025, 0.3)
     }
-    if (clip.mark === "theme") {
-      change(when("gg"), 1.2)
-    }
   }
 }
 
 /** The times are those of `drawLogo` in the page, from the end of the last clip. */
 function logo(): void {
-  change(endCard + 0.1, 1.1)
-  change(endCard + 1.45, 1.1)
   hit(endCard + 1.4, 0.8)
   hit(endCard + 3.1, 0.9)
 }
