@@ -138,6 +138,43 @@ Full list of commits: https://example.test/log
     )
   })
 
+  test("list the preparation of other engines as maintenance, unless it breaks something", () => {
+    assert.equal(
+      notes(
+        "✨ feat(TSQL-168): add a registry",
+        "♻️ refactor(TSQL-167): name the errors",
+        "📝 docs(TSQL-166): describe the guard",
+        "✅ test(TSQL-148): try a login",
+        "✨ feat(TSQL-168)!: drop a setting",
+        "✨ feat(TSQL-16): add a key",
+      ),
+      `## Breaking changes
+
+- drop a setting (abc4)
+
+## Features
+
+- add a key (abc5)
+
+## Maintenance
+
+- add a registry (abc0)
+- name the errors (abc1)
+- describe the guard (abc2)
+- try a login (abc3)
+
+Full list of commits: https://example.test/log
+`,
+    )
+  })
+
+  test("tell the users of Windows that their files are saved", () => {
+    assert.match(
+      notes("🐛 fix(TSQL-165): read paths with accents right in the Windows executable"),
+      /^## Bug fixes\n\n- on Windows, save your profiles and queries .* C:\\\\Users\\\\José: .* \(abc0\)\n/,
+    )
+  })
+
   test("have a section for every type that CLAUDE.md allows", () => {
     const guide = readFileSync(join(root, "CLAUDE.md"), "utf8")
     const [, list = ""] = /Conventional types: (.*?)\./.exec(guide) ?? []

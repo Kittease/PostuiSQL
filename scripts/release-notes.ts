@@ -116,6 +116,28 @@ function isProgram(file: string): boolean {
   )
 }
 
+/**
+ * The tickets that prepare other engines and change nothing that a user can see. Their commits go
+ * with the maintenance, even when they change the program.
+ */
+const internalTickets = new Set([
+  "TSQL-147",
+  "TSQL-148",
+  "TSQL-166",
+  "TSQL-167",
+  "TSQL-168",
+  "TSQL-169",
+  "TSQL-171",
+])
+
+/** What the notes say instead of a subject written for developers, by the text of the subject. */
+const wordings = new Map([
+  [
+    "read paths with accents right in the Windows executable",
+    "on Windows, save your profiles and queries when a folder has an accent or a non-English letter in its name, such as C:\\Users\\José: versions 0.1.0 to 0.1.2 could save nothing there",
+  ],
+])
+
 /** Whether a commit only changes the pictures and the videos of the README, or their tools. */
 function isMedia({ files }: Commit): boolean {
   return files.length > 0 && files.every((file) => file.startsWith("media/"))
@@ -123,18 +145,23 @@ function isMedia({ files }: Commit): boolean {
 
 /**
  * Finds the section of a commit, and what to write there. An unknown form is kept whole. A feature
- * or a fix of a test or of a tool goes with the maintenance: nobody would find it in the program.
+ * or a fix of a test or of a tool goes with the maintenance: nobody would find it in the program. So
+ * does every commit of an internal ticket.
  */
 function classify({ subject, files }: Commit): { section: string; text: string } {
   // An optional gitmoji, the type, an optional scope, and ! for a breaking change.
-  const match = /^(?:[^\w\s]+ )?(\w+)(?:\([^)]*\))?(!?): (.+)$/u.exec(subject)
-  const [, type = "", mark = "", text = ""] = match ?? []
+  const match = /^(?:[^\w\s]+ )?(\w+)(?:\(([^)]*)\))?(!?): (.+)$/u.exec(subject)
+  const [, type = "", ticket = "", mark = "", title = ""] = match ?? []
+  const text = wordings.get(title) ?? title
   const section = sections.get(type)
   if (section === undefined) {
     return { section: other, text: subject }
   }
   if (mark === "!") {
     return { section: breaking, text }
+  }
+  if (internalTickets.has(ticket)) {
+    return { section: maintenance, text }
   }
   const forUsers = files.length === 0 || files.some(isProgram)
   return { section: /^(feat|fix|perf)$/.test(type) && !forUsers ? maintenance : section, text }
