@@ -69,7 +69,7 @@ const clips = [
     mark: "structure",
     in: 0,
     length: 2.8,
-    caption: "Know your tables inside out",
+    caption: "Inspect your table definitions",
     look: results,
   },
   { mark: "chart", in: 0, length: 2.8, caption: "And visualize your results" },

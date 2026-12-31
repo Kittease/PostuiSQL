@@ -29,7 +29,7 @@ One story on one table, at the speed it was recorded, in `onedark_light`. The ca
 | 15.55 | The camera goes to the Changes panel: two entries | `g3` | Your changes are queued |
 | 18.05 | Review the two statements | `a` | Review the SQL, then apply it |
 | 21.0 | Apply them: nothing is queued any more | `Enter` | |
-| 22.7 | The second tab: columns, indexes, keys | `]` | Know your tables inside out |
+| 22.7 | The second tab: columns, indexes, keys | `]` | Inspect your table definitions |
 | 25.5 | The third tab: the same orders, by status | `]` | And visualize your results |
 | 28.3 | Go through the themes, and keep `onedark_deep` | `:theme` `Enter` `j` `gg` `Enter` | All that from a beautiful TUI |
 
