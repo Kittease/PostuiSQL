@@ -596,6 +596,21 @@ describe("r", () => {
   })
 })
 
+describe("scrolling", () => {
+  test("is asked for in lines, with the count, in every mode", () => {
+    const asked: number[] = []
+    const vim = editorAt("one", at(0, 0), { scroll: (distance) => asked.push(distance) })
+    const [down, up] = ["\x18\x05", "\x19"]
+    press(vim, `${down}${up}`)
+    press(vim, `3${down}12${up}v${down}${esc}i${down}${up}`)
+    assert.deepEqual(asked, [1, -1, 3, -12, 1, 1, -1])
+    assert.deepEqual([vim.buffer.text, vim.mode], ["one", "insert"])
+    // The first key of the sequence alone does not take the text that follows.
+    press(vim, "\x18a")
+    assert.equal(vim.buffer.text, "aone")
+  })
+})
+
 describe("settle", () => {
   for (const [name, keys] of [
     ["insert mode", "i"],

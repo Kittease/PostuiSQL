@@ -115,6 +115,8 @@ export interface VimOptions {
    * default keys.
    */
   bindings?: (mode: VimMode) => readonly ActiveBinding[]
+  /** Scrolls the text by a number of lines, up when it is negative. Without it, nothing scrolls. */
+  scroll?: (distance: number) => void
 }
 
 /**
@@ -248,6 +250,13 @@ export const vimCommands: readonly VimCommand[] = [
     vim.buffer.insert({ line, column: 0 }, "\n")
     vim.buffer.moveTo({ line, column: 0 })
   }),
+  // Vim scrolls down with Ctrl+e, which opens $EDITOR here, or with Ctrl+x Ctrl+e while typing.
+  action("scroll-down", "scroll down a line", "ctrl+x ctrl+e", always, (vim, count) =>
+    vim.scroll(count ?? 1),
+  ),
+  action("scroll-up", "scroll up a line", "ctrl+y", always, (vim, count) =>
+    vim.scroll(-(count ?? 1)),
+  ),
   action("visual", "select characters", "v", moving, (vim) => vim.toggleVisual("character")),
   action("visual-line", "select lines", "V", moving, (vim) => vim.toggleVisual("line")),
   action("leave-visual", "stop selecting", "escape", ["visual"], (vim) => vim.leaveVisual()),
@@ -465,6 +474,24 @@ export class Vim {
     this.buffer.endGroup()
     this.moveTo(position)
     this.buffer.beginGroup()
+  }
+
+  /**
+   * Moves the cursor to another line in any mode without a key, as scrolling does. It goes back to
+   * its column after shorter lines, as with `j` and `k`.
+   */
+  goToLine(line: number): void {
+    const distance = line - this.buffer.cursor.line
+    const move = distance > 0 ? down : up
+    const target = move(this.buffer, { count: Math.abs(distance), goal: this.#currentGoal() })
+    if (target !== undefined) {
+      this.#go(target)
+    }
+  }
+
+  /** Scrolls the text by a number of lines, up when it is negative. */
+  scroll(distance: number): void {
+    this.#options.scroll?.(distance)
   }
 
   /**
@@ -745,6 +772,11 @@ export class Vim {
     if (target === undefined) {
       return
     }
+    this.#go(target)
+  }
+
+  /** Goes to a target in any mode. */
+  #go(target: MotionTarget): void {
     if (this.#mode !== "insert") {
       this.#follow(target)
       return

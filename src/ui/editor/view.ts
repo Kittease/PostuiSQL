@@ -170,6 +170,7 @@ export function drawEditor(area: Area, editor: EditorState, focused: boolean): v
   )
   scroll.top = top
   scroll.left = left
+  editor.rows = rect.rows
 
   for (let row = 0; row < rect.rows && top + row < lines.length; row++) {
     const line = top + row

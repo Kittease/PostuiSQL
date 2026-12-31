@@ -193,6 +193,83 @@ for (const [columns, rows] of [
   [80, 24],
   [160, 50],
 ] as const) {
+  describe(`scrolling by lines at ${columns}x${rows}`, () => {
+    const count = 300
+    const long = Array.from({ length: count }, (_, index) => `SELECT ${index + 1};`).join("\n")
+    const down = ["ctrl+x", "ctrl+e"]
+
+    /** The first line of the text in view, the line of the cursor, and the lines of the view. */
+    function place(ui: UiTest): { top: number; line: number; height: number } {
+      const { scroll, vim } = ui.app.state.editor
+      const drawn = rowsOf(ui)
+      assert.match(drawn[0] ?? "", new RegExp(` SELECT ${scroll.top + 1};$`))
+      return { top: scroll.top, line: vim.buffer.cursor.line, height: drawn.length }
+    }
+
+    test("the cursor stays on its line while it is in view", () => {
+      const ui = openEditor(long, { columns, rows })
+      ui.press("4", "j", ...down)
+      const { height } = place(ui)
+      assert.deepEqual(place(ui), { top: 1, line: 4, height })
+      ui.press("3", ...down)
+      assert.deepEqual(place(ui), { top: 4, line: 4, height })
+      ui.press(...down)
+      assert.deepEqual(place(ui), { top: 5, line: 5, height })
+      ui.press("2", "ctrl+y")
+      assert.deepEqual(place(ui), { top: 3, line: 5, height })
+      ui.press("ctrl+y")
+      assert.deepEqual(place(ui), { top: 2, line: 5, height })
+    })
+
+    test("it stops at both ends of the text", () => {
+      const ui = openEditor(long, { columns, rows })
+      const { height } = place(ui)
+      ui.press("ctrl+y")
+      assert.deepEqual(place(ui), { top: 0, line: 0, height })
+      ui.press("9", "9", "9", ...down)
+      const lowest = count - height
+      assert.deepEqual(place(ui), { top: lowest, line: lowest, height })
+      ui.press(...down)
+      assert.deepEqual(place(ui), { top: lowest, line: lowest, height })
+      ui.press("G", "ctrl+y")
+      assert.deepEqual(place(ui), { top: lowest - 1, line: count - 2, height })
+      ui.press("9", "9", "9", "ctrl+y")
+      assert.deepEqual(place(ui), { top: 0, line: height - 1, height })
+      assert.equal(textOf(ui), long)
+    })
+
+    test("a text that fits in the view does not scroll", () => {
+      const ui = openEditor("one\ntwo", { columns, rows })
+      const before = ui.screen()
+      ui.press("5", ...down, "ctrl+y")
+      assert.equal(ui.screen(), before)
+    })
+  })
+}
+
+test("scrolling keeps the column across shorter lines, the selection and the insertion", () => {
+  const text = Array.from({ length: 60 }, (_, index) => (index % 2 === 0 ? "a long line" : ""))
+  const ui = openEditor(text.join("\n"))
+  const { vim } = ui.app.state.editor
+  ui.press("5", "l", "ctrl+x", "ctrl+e")
+  assert.deepEqual(vim.buffer.cursor, { line: 1, column: 0 })
+  ui.press("ctrl+x", "ctrl+e")
+  assert.deepEqual(vim.buffer.cursor, { line: 2, column: 5 })
+  ui.press("v", "2", "ctrl+x", "ctrl+e")
+  assert.deepEqual(vim.buffer.selection?.start, { line: 2, column: 5 })
+  assert.equal(vim.buffer.cursor.line, 4)
+  ui.press("escape", "i", "x", "ctrl+y", "y")
+  assert.equal(ui.app.state.mode, "insert")
+  assert.equal(vim.buffer.lines[4], "a lonxyg line")
+  // The cursor did not move, so it is one insertion.
+  ui.press("escape", "u")
+  assert.equal(textOf(ui), text.join("\n"))
+})
+
+for (const [columns, rows] of [
+  [80, 24],
+  [160, 50],
+] as const) {
   test(`r replaces characters at ${columns}x${rows}, and one u brings them back`, () => {
     const ui = openEditor("SELECT 1;\nFROM t", { columns, rows })
     const text = textOf(ui)

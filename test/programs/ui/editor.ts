@@ -1,5 +1,5 @@
 // The SQL editor: colours, wide characters, a paste, a selection, a search, undo, a long line,
-// and replaced characters.
+// replaced characters and scrolling.
 import { openUiTest } from "../../helpers/ui.ts"
 
 /** What it must print, whatever else it does. */
@@ -31,7 +31,7 @@ export async function run(): Promise<void> {
     const cells = [30, 34, 41, 45].map((x) => ui.terminal.cell(x, 1))
     console.log(keys, ui.screen(), JSON.stringify([cells, ui.terminal.frame.cursor]))
   }
-  for (const keys of ["g g", "3 r :", "v l l r - u", "r enter"]) {
+  for (const keys of ["g g", "3 r :", "v l l r - u", "r enter", "9 ctrl+x ctrl+e", "2 ctrl+y"]) {
     ui.press(...keys.split(" "))
     console.log(keys, ui.screen(), JSON.stringify(ui.terminal.frame.cursor))
   }

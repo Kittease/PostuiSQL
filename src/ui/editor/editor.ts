@@ -19,6 +19,8 @@ export interface EditorState {
   saved: readonly string[]
   /** Moved by drawing, which is what knows the size of the view, to keep the cursor in it. */
   readonly scroll: EditorScroll
+  /** How many lines the view has room for, as it was last drawn. */
+  rows: number
   readonly highlighter: SyntaxHighlighter
 }
 
@@ -29,13 +31,30 @@ export function createEditor(
   highlighter: SyntaxHighlighter = new Highlighter(),
 ): EditorState {
   const buffer = new TextBuffer(text)
-  return {
-    vim: new Vim(buffer, undefined, options),
+  const editor: EditorState = {
+    vim: new Vim(buffer, undefined, {
+      ...options,
+      scroll: (distance) => scrollEditor(editor, distance, editor.rows),
+    }),
     options,
     saved: buffer.lines,
     scroll: { top: 0, left: 0 },
+    rows: 0,
     highlighter,
   }
+  return editor
+}
+
+/**
+ * Moves the lines in view by `distance`, up when it is negative, not past the ends. The cursor only
+ * moves to stay among the `rows` lines in view.
+ */
+export function scrollEditor({ vim, scroll }: EditorState, distance: number, rows: number): void {
+  const { lines, cursor } = vim.buffer
+  const lowest = Math.max(0, lines.length - rows)
+  const top = Math.max(0, Math.min(scroll.top + distance, lowest))
+  scroll.top = top
+  vim.goToLine(Math.max(top, Math.min(cursor.line, top + Math.max(1, rows) - 1)))
 }
 
 /** Whether the text differs from what was opened or last saved. Undoing every edit makes it equal. */
