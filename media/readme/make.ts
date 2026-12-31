@@ -181,12 +181,12 @@ function reveal(): void {
     "fps=10,scale=800:-1:flags=lanczos,split[a][b];" +
     "[a]palettegen=max_colors=96:stats_mode=full[p];" +
     "[b][p]paletteuse=dither=none:diff_mode=rectangle"
-  ffmpeg(["-i", video, "-filter_complex", filter, join(here, "reveal.gif")])
+  ffmpeg(["-i", video, "-filter_complex", filter, join(here, "postuisql.gif")])
   // The program in its dark theme, near the end of the story.
   const poster = ["-frames:v", "1", "-vf", "scale=1600:-1:flags=lanczos"]
-  ffmpeg(["-ss", "32.3", "-i", video, ...poster, join(here, "reveal.png")])
+  ffmpeg(["-ss", "32.3", "-i", video, ...poster, join(here, "postuisql.png")])
   cpSync(join(media, "reveal", "postuisql-reveal-720p.mp4"), join(here, "postuisql.mp4"))
-  console.log(`reveal.gif: ${(statSync(join(here, "reveal.gif")).size / 1e6).toFixed(2)} MB`)
+  console.log(`postuisql.gif: ${(statSync(join(here, "postuisql.gif")).size / 1e6).toFixed(2)} MB`)
 }
 
 /** Runs the work of a few clips at the same time, and says which ones failed. */
