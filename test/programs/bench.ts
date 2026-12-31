@@ -17,7 +17,7 @@ import { performance } from "node:perf_hooks"
 import { focusPanel, openObject } from "../../src/ui/actions.ts"
 import { closeBuffer } from "../../src/ui/buffers/close.ts"
 import { openTable } from "../../src/ui/open-table.ts"
-import { open, openEvents, pause, type Session, tableRows, turn } from "./bench-session.ts"
+import { awake, open, openEvents, pause, type Session, tableRows, turn } from "./bench-session.ts"
 
 async function scroll(session: Session): Promise<number[]> {
   await openEvents(session)
@@ -80,7 +80,7 @@ async function typing(session: Session, lines: number, sql: string): Promise<num
       if (round >= 2) {
         times.push(time)
       }
-      await pause(1)
+      await awake(1)
     }
     await app.idle()
   }

@@ -1278,6 +1278,7 @@ It measures the native executable on the seed, as `npm run bench` does, and fail
   - For what starts the program (first frame, connection, `postuisql query`), a turn is one start, and the middle one of all the starts is compared. Two builds of `v0.1.0` then differed by up to 6 %, against 13 % when each did a whole round before the other.
   - `postuisql query` changes the most with the machine: more than a third of it is the keychain, asked through a second program (`security` on macOS). The connection is measured with a URL, which needs no keychain.
   - The memory after 1,000,000 rows hardly depends on the load, but one scan says little about a few per cent: scans of one executable differ by up to 5 %, in the buffers that the rows arrive in. So the rows are read in each of the 5 rounds, and the lowest value counts. The size of the executable is hardly in it: only the pages that the program writes to are counted, not its code.
+  - Between two letters, the scenarios of the editor wait without sleeping. When they slept for a millisecond, a quiet machine slowed the processor down: with the same number of cycles, a letter in 5,000 lines took from 1.84 to 3.10 ms from one run to the next, so two equal versions could differ by half. Awake, it takes 0.86 to 0.88 ms.
 - The tolerances are in `scripts/guard-report.ts`:
 
   | What | Tolerance | Why |

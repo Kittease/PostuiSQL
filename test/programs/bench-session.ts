@@ -59,6 +59,18 @@ class Screen implements TerminalOutput {
 export const turn = () => new Promise<void>((resolve) => setImmediate(resolve))
 export const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
+/**
+ * Lets time pass without sleeping. While a program sleeps between two short moments of work, the
+ * system slows its processor down or moves it to a slower one: the same letter, with as many cycles,
+ * then took from 1.5 to 2.7 ms, and that changed from one minute to the next.
+ */
+export async function awake(ms: number): Promise<void> {
+  const end = performance.now() + ms
+  while (performance.now() < end) {
+    await turn()
+  }
+}
+
 /** The interface, connected to a server. */
 export class Session {
   readonly app: AppShell

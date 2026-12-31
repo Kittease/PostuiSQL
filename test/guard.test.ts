@@ -18,6 +18,7 @@ import {
 } from "../scripts/guard-report.ts"
 import { cannotMeasure, measurements } from "../scripts/measures.ts"
 import { withoutTerminal } from "./helpers/terminal.ts"
+import { awake } from "./programs/bench-session.ts"
 
 const reference: Reference = {
   tag: "v0.1.0",
@@ -96,6 +97,17 @@ test("each measure has a tolerance, and each machine recorded has them all", () 
   for (const { values } of machines) {
     assert.deepEqual(Object.keys(values), ids)
   }
+})
+
+test("what waits between two letters without sleeping lets the other work go on", async () => {
+  const start = performance.now()
+  let fired = 0
+  setTimeout(() => {
+    fired = performance.now()
+  }, 1)
+  await awake(20)
+  assert.ok(performance.now() - start >= 20)
+  assert.ok(fired > 0)
 })
 
 describe("the command", { skip: cannotMeasure() ?? withoutTerminal }, () => {
