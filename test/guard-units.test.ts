@@ -155,6 +155,133 @@ describe("a test", () => {
       `changed ${file} › const limit`,
     ])
   })
+
+  test("is found when an import gives its name to something else", () => {
+    const imports =
+      'import { check, refuse } from "./check.ts"\nimport { is } from "node:a/strict"\n'
+    const first = copy("old-imports", { [file]: `${imports}${text}` })
+    const changed = (name: string, lines: string) =>
+      compareTrees(first, copy(name, { [file]: `${lines}${text}` }), reader).map(
+        (finding) => finding.name,
+      )
+    assert.deepEqual(changed("import-path", imports.replace("./", "../../b/")), [])
+    assert.deepEqual(changed("import-alias", imports.replace("check,", "accept as check,")), [
+      `${file} › import check`,
+    ])
+    assert.deepEqual(changed("import-package", imports.replace("/strict", "")), [
+      `${file} › import is`,
+    ])
+    const own = `${imports.replace("check, ", "")}const check = () => {}\n`
+    assert.deepEqual(changed("import-own", own), [`${file} › import check`])
+  })
+})
+
+describe("a file of tests that moves", () => {
+  const file = "src/db/a.test.ts"
+  const place = "src/engines/postgresql/a.test.ts"
+  const text = [
+    'import { test } from "node:test"',
+    'import { read } from "../core/read.ts"',
+    "",
+    "const limit = 3",
+    'const plans = new URL("../../test/plans/", import.meta.url)',
+    "",
+    'test("reads", (t) => {',
+    "  t.assert.snapshot(read(plans, limit))",
+    "})",
+    "",
+  ].join("\n")
+  const screen = "exports[`reads 1`] = `\none row\n`;\n"
+  /** The same file, with the paths of its new place. */
+  const moved = text.replace("../core/", "../../core/").replace("../../test/", "../../../test/")
+  const second = "src/db/b.test.ts"
+  const secondPlace = "src/engines/postgresql/b.test.ts"
+  const secondText = text.replace('"reads"', '"writes"')
+  const gone = { [file]: null, [`${file}.snapshot`]: null, [second]: null }
+  const placed = {
+    [place]: moved,
+    [`${place}.snapshot`]: screen,
+    [secondPlace]: moved.replace('"reads"', '"writes"'),
+  }
+  const old = copy("old-place", {
+    [file]: text,
+    [`${file}.snapshot`]: screen,
+    [second]: secondText,
+  })
+  const found = (name: string, changes: Readonly<Record<string, string | null>>) =>
+    compareTrees(old, copy(name, { ...gone, ...placed, ...changes }), reader).map(
+      (finding) => `${finding.now === "removed" ? "removed" : "changed"} ${finding.name}`,
+    )
+
+  test("is followed with its snapshot and its new import paths", () => {
+    assert.deepEqual(found("place", {}), [])
+    const renamed = "src/engines/postgresql/rows.test.ts"
+    const changes = {
+      [place]: null,
+      [`${place}.snapshot`]: null,
+      [renamed]: moved,
+      [`${renamed}.snapshot`]: screen,
+    }
+    assert.deepEqual(found("place-renamed", changes), [])
+  })
+
+  test("is found when an assertion or the name of a test changes", () => {
+    const weaker = moved.replace("read(plans, limit)", "read(plans, 1)")
+    assert.deepEqual(found("place-assertion", { [place]: weaker }), [`changed ${file} › reads`])
+    const renamed = moved.replace('"reads"', '"reads rows"')
+    assert.deepEqual(found("place-name", { [place]: renamed }), [`removed ${file} › reads`])
+  })
+
+  test("is found when its snapshot changes, stays behind or is gone", () => {
+    const snapshot = `${place}.snapshot`
+    const name = `${file}.snapshot › reads 1`
+    const other = screen.replace("one row", "no row")
+    assert.deepEqual(found("place-screen", { [snapshot]: other }), [`changed ${name}`])
+    // The old one stays where it was, but the test now reads the other one.
+    const behind = { [snapshot]: other, [`${file}.snapshot`]: screen }
+    assert.deepEqual(found("place-behind", behind), [`changed ${name}`])
+    assert.deepEqual(found("place-no-screen", { [snapshot]: null }), [`removed ${name}`])
+  })
+
+  test("is not mistaken for another one that moved", () => {
+    // The other file still has the helper as it was.
+    const changed = moved.replace("limit = 3", "limit = 30")
+    assert.deepEqual(found("place-helper", { [place]: changed }), [`changed ${file} › const limit`])
+    assert.deepEqual(found("place-one-gone", { [secondPlace]: null }), [
+      `removed ${second} › const limit`,
+      `removed ${second} › const plans`,
+      `removed ${second} › writes`,
+    ])
+  })
+
+  test("is found when it reads another file or runs another way", () => {
+    const elsewhere = moved.replace("test/plans/", "test/other/")
+    assert.deepEqual(found("place-fixture", { [place]: elsewhere }), [
+      `changed ${file} › const plans`,
+    ])
+    // npm test does not run the tests that need a server.
+    const server = secondPlace.replace(".test.ts", ".int.test.ts")
+    const changes = { [secondPlace]: null, [server]: moved.replace('"reads"', '"writes"') }
+    assert.equal(found("place-server", changes).length, 3)
+  })
+})
+
+test("nothing is found when all the tests of a folder move", () => {
+  const now = treeOf(root.replace(/[\\/]$/, ""))
+  const from = /^src\/db\//
+  const to = "src/engines/postgresql/"
+  const paths = now.paths.map((path) => path.replace(from, to))
+  assert.ok(paths.filter((path) => path.startsWith(to) && path.endsWith(".test.ts")).length > 10)
+  const moved = {
+    paths,
+    read: (path: string) =>
+      path.startsWith(to)
+        ? now
+            .read(path.replace(to, "src/db/"))
+            .replace(/(from|new URL\()(\s*)"\.\.\//g, '$1$2"../../')
+        : now.read(path),
+  }
+  assert.deepEqual(compareTrees(now, moved, reader), [])
 })
 
 describe("an approval", () => {
