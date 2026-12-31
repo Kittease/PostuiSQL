@@ -1,5 +1,5 @@
-// The two lines at the bottom of the screen.
-import { type Color, clusterAt, clusterEnd, truncate, widthOf } from "tui"
+// The two lines at the bottom of the screen, and the message above them when it is long.
+import { type Color, clusterAt, clusterEnd, truncate, widthOf, wrap } from "tui"
 import { nameOf } from "./buffers/buffers.ts"
 import { isReadOnly } from "./capability.ts"
 import { type Area, put } from "./draw.ts"
@@ -22,26 +22,97 @@ function colorOfMode(mode: Mode, theme: Theme): Color {
   return mode === "insert" ? theme.success : mode === "command" ? theme.warning : theme.focus
 }
 
+/** The texts of the status line before the notification, and the columns they need. */
+interface StatusTexts {
+  /** The column after the mode. */
+  readonly from: number
+  readonly profile: string
+  readonly open: string
+  readonly badge: string
+  readonly queued: string
+  /** The columns of the badge and of the count, which must not be missed. */
+  readonly kept: number
+  /** The columns of everything after the mode. */
+  readonly wanted: number
+}
+
+function textsOf(state: AppState, mode: Mode): StatusTexts {
+  const profile = describeProfile(state) ?? "not connected"
+  const name = openName(state)
+  const open = name === null ? "" : ` › ${name}`
+  const badge = isReadOnly(state) ? " READ-ONLY " : ""
+  const { length } = state.queue.changes
+  const queued = length === 0 ? "" : `${length} queued`
+  const kept = [badge, queued].reduce((sum, part) => sum + (part === "" ? 0 : 2 + widthOf(part)), 0)
+  const from = widthOf(mode) + 3
+  return { from, profile, open, badge, queued, kept, wanted: widthOf(profile + open) + kept }
+}
+
+/** What follows a message: how many others wait behind it. */
+function waitingText({ notifications }: AppState): string {
+  const waiting = notifications.length - 1
+  return waiting <= 0 ? "" : ` +${waiting}`
+}
+
 /**
- * Writes the notification on the right, with how many wait behind it, and returns the columns left
- * for the rest.
+ * The columns of the status line for a message and how many wait behind it. When the names do not
+ * fit next to it, each side gets at least half of the line.
  */
-function drawNotification(
-  area: Area,
-  notification: Notification,
-  waiting: number,
-  from: number,
-  wanted: number,
-): number {
-  const { theme, rect } = area
-  // When both do not fit, each side gets at least half of the line: an error must stay readable.
-  const room = Math.max(rect.columns - from - wanted - 2, (rect.columns - from) >> 1)
-  const more = waiting === 0 ? "" : ` +${waiting}`
-  const message = truncate(notification.message, room - widthOf(more))
-  const column = rect.columns - widthOf(message + more)
-  const end = put(area, column, 0, message, { fg: colorOf(notification.level, theme) })
-  put(area, end, 0, more, { fg: theme.muted })
-  return column - 2
+function roomForMessage(columns: number, { from, wanted }: StatusTexts): number {
+  return Math.max(columns - from - wanted - 2, (columns - from) >> 1)
+}
+
+/** What ends a message that is longer than the most rows it can have. */
+const restOfMessage = "  :messages shows the rest"
+
+/**
+ * The rows of the first notification when it does not fit in the status line, or none when it does.
+ * The keys typed so far do not count: the panels must not move while a sequence is typed.
+ *
+ * @param columns the width of the status line.
+ * @param most how many rows it can have.
+ */
+export function messageLines(
+  state: AppState,
+  mode: Mode,
+  columns: number,
+  most: number,
+): readonly string[] {
+  const message = state.notifications.at(0)?.message
+  if (message === undefined || most <= 0) {
+    return []
+  }
+  const more = widthOf(waitingText(state))
+  const isShort =
+    !message.includes("\n") &&
+    widthOf(message) + more <= roomForMessage(columns, textsOf(state, mode))
+  if (isShort) {
+    return []
+  }
+  const width = Math.max(1, columns - more)
+  const lines = wrap(message, width).map((line) => line.trimEnd())
+  if (lines.length <= most) {
+    return lines
+  }
+  return lines.slice(0, most).map((line, index) => {
+    const start = truncate(`${line}…`, Math.max(1, width - widthOf(restOfMessage)))
+    return index === most - 1 ? start + restOfMessage : line
+  })
+}
+
+/** Draws the rows of `messageLines`, with how many messages wait behind this one. */
+export function drawMessage(area: Area, state: AppState, lines: readonly string[]): void {
+  const { theme } = area
+  const notification = state.notifications.at(0)
+  if (notification === undefined) {
+    return
+  }
+  const fg = colorOf(notification.level, theme)
+  let end = 0
+  for (const [row, line] of lines.entries()) {
+    end = put(area, 0, row, line, { fg })
+  }
+  put(area, end, lines.length - 1, waitingText(state), { fg: theme.muted })
 }
 
 /** Writes the parts of a description that fit in that many columns, the first ones first. */
@@ -58,34 +129,43 @@ function drawDescription(area: Area, column: number, parts: readonly string[], e
 }
 
 /**
- * Draws the status line: the mode, the profile and its database when it is another, what is open, how many changes are queued, the
- * keys typed so far, and the first notification. Where the profile is connected to is only there
- * when there is room left.
+ * Draws the status line: the mode, the profile and its database when it is another, what is open,
+ * how many changes are queued, the keys typed so far, and the first notification. Where the profile
+ * is connected to is only there when there is room left.
+ *
+ * @param isApart whether the notification has rows of its own, which `drawMessage` draws.
  */
-export function drawStatus(area: Area, state: AppState, mode: Mode, pending: string): void {
+export function drawStatus(
+  area: Area,
+  state: AppState,
+  mode: Mode,
+  pending: string,
+  isApart: boolean,
+): void {
   const { theme, rect } = area
-  const from =
-    put(area, 0, 0, ` ${mode.toUpperCase()} `, {
-      fg: theme.onAccent,
-      bg: colorOfMode(mode, theme),
-      bold: true,
-    }) + 1
-
-  const profile = describeProfile(state) ?? "not connected"
-  const name = openName(state)
-  const open = name === null ? "" : ` › ${name}`
-  const badge = isReadOnly(state) ? " READ-ONLY " : ""
-  const { length } = state.queue.changes
-  const queued = length === 0 ? "" : `${length} queued`
-  // The badge and the count are what must not be missed, so the names are the ones to be cut.
-  const kept = [badge, queued].reduce((sum, part) => sum + (part === "" ? 0 : 2 + widthOf(part)), 0)
+  put(area, 0, 0, ` ${mode.toUpperCase()} `, {
+    fg: theme.onAccent,
+    bg: colorOfMode(mode, theme),
+    bold: true,
+  })
+  const texts = textsOf(state, mode)
+  const { from, profile, open, badge, queued, kept } = texts
   const pendingWidth = pending === "" ? 0 : 2 + widthOf(pending)
-  const wanted = widthOf(profile + open) + kept + pendingWidth
   const notification = state.notifications.at(0)
-  const right =
-    notification === undefined
-      ? rect.columns
-      : drawNotification(area, notification, state.notifications.length - 1, from, wanted)
+  let right = rect.columns
+  if (notification !== undefined && !isApart) {
+    // The names give their place to the keys typed so far, not the message. Not the badge and the
+    // count, which must not be missed.
+    const half = (rect.columns - from) >> 1
+    const leftByKeys = Math.max(half, rect.columns - from - kept - pendingWidth - 2)
+    const room = Math.min(roomForMessage(rect.columns, texts), leftByKeys)
+    const more = waitingText(state)
+    const message = truncate(notification.message, room - widthOf(more))
+    const column = rect.columns - widthOf(message + more)
+    const after = put(area, column, 0, message, { fg: colorOf(notification.level, theme) })
+    put(area, after, 0, more, { fg: theme.muted })
+    right = column - 2
+  }
 
   const end = right - pendingWidth
   if (pending !== "") {

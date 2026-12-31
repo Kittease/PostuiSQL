@@ -180,7 +180,7 @@ test("the status line shows the profile, what is open and read-only", async () =
   assert.match(ui.screen(), /NORMAL {2}shop-prod › public\.orders {3}READ-ONLY\n/)
 })
 
-test("a long notification leaves room for the profile and the read-only badge", async () => {
+test("a long notification leaves the profile and the read-only badge as they were", async () => {
   const ui = openUiTest()
   await ui.settle()
   ui.update((state) => {
@@ -188,8 +188,9 @@ test("a long notification leaves room for the profile and the read-only badge", 
     state.profile = state.profiles.items[2] ?? null
     notify(state, "Could not reach db.example.com:5432. Check the host and the network.", "error")
   })
-  const status = ui.terminal.screen()[22] ?? ""
-  assert.match(status, /NORMAL {2}shop-prod.*… {3}READ-ONLY {3}Could not reach db\.example\.com/)
+  const [message, status] = ui.terminal.screen().slice(21)
+  assert.equal(message, " Could not reach db.example.com:5432. Check the host and the network.")
+  assert.match(status ?? "", /NORMAL {2}shop-prod › public\.orders {3}READ-ONLY$/)
   const at = ui.terminal.find("Could not")
   assert.ok(at)
   assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.error)

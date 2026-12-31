@@ -311,9 +311,9 @@ exports[`creating a report, then its first block, at 80x24 2`] = `
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
-│                        ││                                                    │
 ╰─────────────── report ─╯╰────────────────────────────────────────────────────╯
-  NORMAL  shop-local › numbers  numbers is saved in the repository (…/shop/.po…
+ numbers is saved in the repository (…/shop/.postuisql). Add its first block.
+  NORMAL  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1
  a add a block · Tab next panel · + zoom · q quit · Esc close · ? help
 `;
 
@@ -338,9 +338,9 @@ exports[`creating a report, then its first block, at 80x24 3`] = `
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
-│                        ││                                                    │
 ╰─────────────── report ─╯╰────────────────────────────────────────────────────╯
-  NORMAL  shop-local › numbers  numbers is saved in the repository (…/shop/.po…
+ numbers is saved in the repository (…/shop/.postuisql). Add its first block.
+  NORMAL  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1
  Enter open · / search · Esc cancel
 `;
 
@@ -365,9 +365,9 @@ exports[`creating a report, then its first block, at 80x24 4`] = `
 │       │   Decimals  optional: from 0 to 9                            │       │
 │       ╰──────────────────────────────────────────────────────────────╯       │
 │                        ││                                                    │
-│                        ││                                                    │
 ╰─────────────── report ─╯╰────────────────────────────────────────────────────╯
-  INSERT  shop-local › numbers  numbers is saved in the repository (…/shop/.po…
+ numbers is saved in the repository (…/shop/.postuisql). Add its first block.
+  INSERT  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1
  Tab next field · Esc cancel
 `;
 
@@ -392,8 +392,8 @@ exports[`creating a report, then its first block, at 80x24 5`] = `
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
-│                        ││                                                    │
 ╰─────────────── report ─╯╰───────────────────── 1 block · refreshed 12:00:00 ─╯
-  NORMAL  shop-local › numbers  numbers is saved in the repository (…/shop/.po…
+ numbers is saved in the repository (…/shop/.postuisql). Add its first block.
+  NORMAL  shop-local › numbers  postgres@localhost:5432/shop · PostgreSQL 18.1
  h j k l move · Enter open the query · r refresh · Esc close · ? help
 `;

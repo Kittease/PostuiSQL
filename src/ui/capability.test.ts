@@ -60,7 +60,7 @@ for (const [columns, rows] of [
     ui.press("3", "x", "x")
     assert.deepEqual(done, [])
     assert.deepEqual(messages(ui), [readOnlyMessage])
-    assert.match(ui.screen(), /This profile is read-only/)
+    assert.ok(ui.screen().includes(readOnlyMessage))
     ui.press("o")
     assert.deepEqual(done, ["look"])
   })

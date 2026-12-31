@@ -59,6 +59,7 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - Main pane: **5 SQL** above **6 Results**. Results tabs: Results, Structure, Chart, Explain, Relations (Structure only for a table or a query that gave columns, Relations only for a table).
 - Opening a report replaces panels 5 and 6 with a dashboard.
 - Bottom: a status line (mode, profile, open object, read-only badge, queued count, pending keys, notifications) and a hint line (or the `:` command line).
+  - A message that does not fit in the status line is written in full above it, over the whole width. The panels give it the rows, and get them back when it leaves. It has at most 5 rows, and leaves at least 12 to the panels: the end of a longer one is in `:messages`.
 - Grid row marks: `+` new, `~` changed, `-` deleted. Meaning never relies on colour alone.
 
 ## Default keys
@@ -622,6 +623,7 @@ Rules that keep parallel work from colliding:
   - A form can take a pasted text (`onPaste`), or one that was typed when the user leaves its field (`onTyped`), say something below its fields (`note`), run a check without closing (`check`, started by an action that calls `checkForm`), and have keys of its own (`component`). While a check runs, `Esc` and `Ctrl+c` only cancel the check.
 - `inform` shows a message that is too long for the status line, until the user closes it. `confirm` and `inform` can show rows between their message and their buttons, as a `DialogBody`: `j` and `k` scroll them when they do not fit.
 - `notify` queues the messages of the status line. One is shown for 4 seconds, or 8 for a warning, from the moment it is on the screen, whatever its length. An error goes first and stays until `Esc` dismisses it. Other keys do not change how long a message stays.
+  - `messageLines` (`src/ui/status.ts`) tells whether a message needs rows of its own. The keys typed so far do not count, so that the panels do not move while a sequence is typed. The screen that `Feature.draw` and `app.screen()` give does not have these rows, so what is over the panels leaves them visible. A dialog can cover them.
   - `:messages` or `g<` (`src/ui/messages/`) lists the last 200 messages of the session with their time, the newest one last. They are in memory only. A connection that failed is there too, once its dialog is closed. A message never holds a password.
 - Work that can take long runs inside `busy` (`src/ui/busy.ts`): the hint line shows it with the time it takes, and `Ctrl+c` aborts its `AbortSignal`. The work can change what is shown, to tell how far it is. `Ctrl+c` never leaves the interface.
 - Another program that needs the terminal runs inside `app.lendTerminal()`: the interface gives the terminal back, waits, then takes it again and draws everything. `src/ui/terminal.ts` is the only module that starts the app of `tui`. It uses the streams of `standard-streams.ts`, not `process.stdout` itself: the native build copies that object when it is passed on, and the copy never sees the terminal change size.

@@ -155,13 +155,21 @@ test("the keys typed so far are in the status line until they do something", () 
   assert.equal(focused(ui), "6")
 })
 
-test("pending keys and a long notification are shown together", () => {
-  const ui = openUiTest()
-  ui.update((state) =>
-    notify(state, "Could not reach db.example.com:5432. Check the host and the network.", "error"),
-  )
-  ui.press("4", "2", "g")
-  assert.match(ui.screen(), /NORMAL {2}not.* {2}42g {2}Could not reach db\.example\.com/)
+test("pending keys and a notification are shown together, and the panels do not move", () => {
+  // The first one only fits in the status line as long as no key is pending.
+  for (const message of [
+    "The server closed the connection. Connect once again.",
+    "Could not reach db.example.com:5432. Check the host and the network.",
+  ]) {
+    const ui = openUiTest()
+    ui.update((state) => notify(state, message, "error"))
+    const panels = () => ui.terminal.screen().slice(0, -3)
+    const before = panels()
+    ui.press("4", "2", "g")
+    assert.match(ui.screen(), /NORMAL {2}not.* {2}42g/)
+    assert.ok(ui.screen().includes(message))
+    assert.deepEqual(panels(), before)
+  }
 })
 
 test("the status line shows the mode, each in its colour", () => {

@@ -24,7 +24,7 @@ import { hintLine } from "./hints.ts"
 import { type Context, createKeymap, isTyping } from "./keymap/keymap.ts"
 import { typedText } from "./keymap/keys.ts"
 import { applyKeyOverrides } from "./keymap/remap.ts"
-import { drawPanelFrame, drawTooSmall, type Layout, layoutOf } from "./layout.ts"
+import { drawPanelFrame, drawTooSmall, type Layout, layoutOf, mostMessageRows } from "./layout.ts"
 import { endSearch, typeSearch } from "./list.actions.ts"
 import { createPointer } from "./mouse.ts"
 import { createNotificationTimer } from "./notifications.ts"
@@ -33,7 +33,7 @@ import { panels } from "./panels/index.ts"
 import { drawAscii, drawColorless } from "./plain-cells.ts"
 import { StandardInput, StandardOutput } from "./standard-streams.ts"
 import { type AppState, createState } from "./state.ts"
-import { drawHints, drawPrompt, drawStatus } from "./status.ts"
+import { drawHints, drawMessage, drawPrompt, drawStatus, messageLines } from "./status.ts"
 import { openTerminal, type TerminalAppOptions } from "./terminal.ts"
 import { componentTheme } from "./theme.ts"
 import { themeOf } from "./theme-settings.ts"
@@ -111,6 +111,14 @@ function promptOf({ state, commands }: App, features: readonly Feature[]): Promp
   }
 }
 
+/**
+ * The screen without the rows of a long message: what is drawn over the panels leaves the two lines
+ * at the bottom of it visible, and so does not cover the message.
+ */
+function aboveMessage(layout: Layout | null, { x, y, columns, rows }: Rect): Rect {
+  return { x, y, columns, rows: rows - (layout?.message.rows ?? 0) }
+}
+
 /** Draws the whole screen from the state. Returns where it is, or null when it is too small. */
 function drawApp(
   frame: Frame,
@@ -125,11 +133,16 @@ function drawApp(
   frame.mouse = state.settings.ui.mouse
   paint(frame, frame.rect, { bg: theme.background, fg: theme.text })
   const screen: Area = { frame, theme, rect: frame.rect }
+  const focus = focusOf(state, panels, features)
+  const mode = modeOf(state, panels, features)
+  const { columns: width, rows: height } = frame.rect
+  const message = messageLines(state, mode, width - 2, mostMessageRows(height))
   const layout = layoutOf(frame.rect, {
     focus: state.focus,
     expanded: state.lastSidebar,
     zoomed: state.zoomed,
     hidden: hiddenPanels(state),
+    messageRows: message.length,
     contentRows: (id) => panels.find((panel) => panel.id === id)?.contentRows?.(state) ?? 0,
   })
   if (layout === null) {
@@ -155,9 +168,15 @@ function drawApp(
     const area: PanelArea = { frame, theme, rect, state, focused }
     panel.draw(area)
   }
-  const focus = focusOf(state, panels, features)
-  const mode = modeOf(state, panels, features)
-  drawStatus({ frame, theme, rect: layout.status }, state, mode, pendingKeys(app, features))
+  drawMessage({ frame, theme, rect: layout.message }, state, message)
+  const isApart = message.length > 0
+  drawStatus(
+    { frame, theme, rect: layout.status },
+    state,
+    mode,
+    pendingKeys(app, features),
+    isApart,
+  )
   const { columns } = layout.hints
   const now = app.services.clock.now()
   const running = busyLine(state, now, keymap, mode, focus, columns - roomForHints)
@@ -174,9 +193,11 @@ function drawApp(
       prompt.hint,
     )
   }
+  const above = aboveMessage(layout, frame.rect)
   for (const feature of features) {
-    feature.draw?.(screen, app)
+    feature.draw?.({ frame, theme, rect: above }, app)
   }
+  // A question has all the room there is: it goes before a message.
   drawDialog(screen, state, onDialogKey)
   return layout
 }
@@ -333,8 +354,8 @@ export function createApp(
       guards.push(mayQuit)
     },
     view: (frame) => {
-      screen = frame.rect
       layout = drawApp(frame, app, features, takeKey)
+      screen = aboveMessage(layout, frame.rect)
       if (colors === "none") {
         drawColorless(frame, state.theme)
       }

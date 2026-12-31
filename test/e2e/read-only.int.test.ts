@@ -77,6 +77,12 @@ function registeredKeys({ app }: TestInterface): readonly (readonly string[])[] 
 
 const lastMessage = (ui: TestInterface) => ui.app.state.notifications.at(0)?.message
 
+/** Checks that the whole message can be read, in the status line or on the rows above it. */
+function expectReadable(ui: TestInterface): void {
+  const message = lastMessage(ui) ?? assert.fail("There is no message.")
+  assert.ok(ui.screen().replace(/\s+/g, " ").includes(message), ui.screen())
+}
+
 /** Checks that what was just pressed was refused because of the profile, then forgets the message. */
 async function expectRefused(ui: TestInterface, what: string): Promise<void> {
   const { state } = ui.app
@@ -85,7 +91,7 @@ async function expectRefused(ui: TestInterface, what: string): Promise<void> {
     "This profile is read-only. Connect with another one to edit.",
     what,
   )
-  assert.match(statusLine(ui), /This profile is read-only\./)
+  expectReadable(ui)
   assert.deepEqual(
     [state.cellEditor, state.valueEditor, state.review, state.dialogs],
     [null, null, null, []],
@@ -187,7 +193,8 @@ for (const { columns, rows } of screenSizes) {
       await writeSql(ui, "delete from public.orders")
       await runCommand(ui, "explain analyze")
       assert.match(lastMessage(ui) ?? "", /:explain analyze would run this write/)
-      assert.match(statusLine(ui), /This profile is read-only/)
+      assert.match(lastMessage(ui) ?? "", /This profile is read-only/)
+      expectReadable(ui)
       await ui.press("escape")
 
       // A transaction does not help, and can be left.

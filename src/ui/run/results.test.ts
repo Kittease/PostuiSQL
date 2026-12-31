@@ -251,7 +251,7 @@ describe("an error", () => {
     const message = "too long ".repeat(200).trim()
     ui.services.shop.failOn("nope", new PgError({ severity: "ERROR", code: "42P01", message }))
     await run(ui, "select * from nope")
-    assert.match(ui.screen(), /too long.* …/)
+    assert.match(ui.screen(), /too long[ a-z]*… │/)
     assert.match(ui.screen(), /◻ id pk/)
     assert.match(ui.screen(), /◻ +1064 /)
   })

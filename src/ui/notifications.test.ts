@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { widthOf } from "tui"
 import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
 import { notify } from "./actions.ts"
 import { darkTheme } from "./theme.ts"
@@ -104,14 +105,110 @@ test("a message that is already waiting last is not repeated", () => {
   assert.match(status(ui), /Copied\. \+2$/)
 })
 
-describe("a long message", () => {
-  test("is cut before the number of those waiting", () => {
+describe("a message that does not fit in the status line", () => {
+  const long =
+    "top-customers.sql is saved in the repository (…/shop/.postuisql). Commit it to share it with your team."
+  /** The rows between the panels and the status line. */
+  const above = (ui: UiTest) => {
+    const rows = ui.terminal.screen()
+    return rows.slice(rows.findLastIndex((row) => row.includes("╯")) + 1, -2)
+  }
+
+  test("is whole above the status line, in rows that the panels give, then give back", () => {
+    const ui = openUiTest()
+    const before = ui.screen()
+    ui.update((state) => notify(state, long, "warning"))
+    assert.deepEqual(above(ui), [
+      " top-customers.sql is saved in the repository (…/shop/.postuisql). Commit it to",
+      " share it with your team.",
+    ])
+    assert.equal(status(ui).trim(), "NORMAL  not connected")
+    assert.equal(hints(ui), before.split("\n").at(-1))
+    const at = ui.terminal.find("share it")
+    assert.ok(at)
+    assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.warning)
+    // Its time is the one of any warning.
+    ui.advance(7999)
+    assert.equal(above(ui).length, 2)
+    ui.advance(1)
+    assert.equal(ui.screen(), before)
+  })
+
+  test("stays in the status line at 160x50, where it fits", () => {
+    const ui = openUiTest({ columns: 160, rows: 50 })
+    ui.update((state) => notify(state, long))
+    assert.deepEqual(above(ui), [])
+    assert.ok(status(ui).endsWith(`  ${long}`))
+  })
+
+  test("has rows of its own from the first column that is missing", () => {
+    // The mode, the name and the spaces around them take 24 of the 78 columns.
+    for (const [length, rows] of [
+      [54, 0],
+      [55, 1],
+      [78, 1],
+      [79, 2],
+    ] as const) {
+      const ui = openUiTest()
+      ui.update((state) =>
+        notify(
+          state,
+          "word "
+            .repeat(20)
+            .slice(0, length - 1)
+            .concat("."),
+        ),
+      )
+      assert.equal(above(ui).length, rows, String(length))
+    }
+  })
+
+  test("is followed by the number of those waiting", () => {
     const ui = openUiTest()
     ui.update((state) => {
-      notify(state, "漢字 ".repeat(40), "error")
+      notify(state, "漢字 ".repeat(20), "error")
       notify(state, "Copied.")
     })
-    assert.match(status(ui), /not connected {2}漢字.*… \+1$/)
+    assert.equal(above(ui).length, 2)
+    assert.match(above(ui).at(-1) ?? "", /漢字 \+1$/)
+    ui.press("escape")
+    assert.deepEqual(above(ui), [])
+    assert.match(status(ui), / {2}Copied\.$/)
+  })
+
+  test("keeps its own lines", () => {
+    const ui = openUiTest()
+    ui.update((state) => notify(state, "One.\nTwo.", "error"))
+    assert.deepEqual(above(ui), [" One.", " Two."])
+  })
+
+  test("leaves the panels most of the screen, and says where the rest is", () => {
+    for (const [columns, rows, most] of [
+      [160, 50, 5],
+      [80, 24, 5],
+      [60, 16, 2],
+    ] as const) {
+      const ui = openUiTest({ columns, rows })
+      ui.update((state) => notify(state, "too long ".repeat(200), "error"))
+      const shown = above(ui)
+      assert.equal(shown.length, most)
+      assert.match(shown.at(-1) ?? "", /^ .*too long.*… {2}:messages shows the rest$/)
+      assert.ok(shown.every((row) => widthOf(row) < columns))
+      ui.terminal.resize(59, 16)
+      assert.match(ui.screen(), /PostuiSQL needs a terminal/)
+    }
+  })
+
+  test("is not covered by what is over the panels, which still scrolls to its end", () => {
+    const ui = openUiTest()
+    ui.update((state) => notify(state, long, "error"))
+    ui.press("?", "G")
+    const last = / (\d+)-(\d+) of (\d+) /.exec(ui.screen())
+    assert.ok(last)
+    assert.equal(last[2], last[3])
+    assert.equal(above(ui).length, 2)
+    ui.press("k")
+    assert.match(ui.screen(), new RegExp(` ${Number(last[1]) - 1}-${Number(last[2]) - 1} of `))
   })
 })
 

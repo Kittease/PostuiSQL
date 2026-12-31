@@ -15,7 +15,10 @@ export interface App {
   readonly keymap: Keymap
   /** What can be typed after `:`. */
   readonly commands: Commands
-  /** The size of the screen when it was last drawn, for the actions that move by a page. */
+  /**
+   * The size of the screen when it was last drawn, for the actions that move by a page. As for
+   * `Feature.draw`, it does not have the rows of a long message.
+   */
   screen: () => Rect
   /** Draws again. Call it after a change that no key caused, such as one made by a timer. */
   redraw: () => void
@@ -66,7 +69,11 @@ export interface Feature {
   start?: (app: App) => void
   /** Called once when the interface has closed: to stop a timer, for instance. */
   stop?: (app: App) => void
-  /** Draws over the panels, each time the screen is drawn. */
+  /**
+   * Draws over the panels, each time the screen is drawn. The last two rows of `screen` are the status
+   * and hint lines, which should stay visible. A long message has rows of its own, which `screen` does
+   * not have.
+   */
   draw?: (screen: Area, app: App) => void
   /**
    * Takes a click before the panels, while it shows something over them that leaves them the keys.

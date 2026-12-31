@@ -16,6 +16,8 @@ export interface LayoutInput {
   readonly zoomed: boolean
   /** The panels that are not on the screen, whose place the others of the main pane take. */
   readonly hidden?: readonly PanelId[]
+  /** The rows of a message that does not fit in the status line: none unless given. */
+  readonly messageRows?: number
   /** How many rows the content of a panel would fill, or 0 when it does not say. */
   readonly contentRows: (id: PanelId) => number
 }
@@ -30,6 +32,8 @@ export interface PlacedPanel {
 export interface Layout {
   /** The visible panels, in the order of their number. */
   readonly panels: readonly PlacedPanel[]
+  /** Above the status line, for a message that does not fit in it. It can have no rows. */
+  readonly message: Rect
   readonly status: Rect
   readonly hints: Rect
 }
@@ -107,9 +111,23 @@ export function layoutOf(screen: Rect, input: LayoutInput): Layout | null {
   if (screen.columns < minimumSize.columns || screen.rows < minimumSize.rows) {
     return null
   }
-  const [work, bars] = cutRows(screen, screen.rows - 2)
-  const [status, hints] = cutRows({ ...bars, x: screen.x + 1, columns: screen.columns - 2 }, 1)
-  return { panels: placePanels(work, input), status, hints }
+  const { messageRows = 0 } = input
+  const [work, bars] = cutRows(screen, screen.rows - 2 - messageRows)
+  const inside: Rect = { ...bars, x: screen.x + 1, columns: screen.columns - 2 }
+  const [message, lines] = cutRows(inside, messageRows)
+  const [status, hints] = cutRows(lines, 1)
+  return { panels: placePanels(work, input), message, status, hints }
+}
+
+/** The rows that a message leaves to the panels, however long it is: they stay usable. */
+const leastWorkRows = 12
+
+/** The most rows of a message, on any screen: `:messages` shows a longer one. */
+const messageLimit = 5
+
+/** How many rows a message can take on a screen of that many rows. */
+export function mostMessageRows(rows: number): number {
+  return Math.max(0, Math.min(messageLimit, rows - 2 - leastWorkRows))
 }
 
 /** Says that the screen is too small, in the middle of it. */
