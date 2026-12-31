@@ -117,8 +117,8 @@ function isProgram(file: string): boolean {
 }
 
 /**
- * The tickets that prepare other engines and change nothing that a user can see. Their commits go
- * with the maintenance, even when they change the program.
+ * The tickets that prepare other engines, with their guard, and change nothing that a user can see.
+ * Their commits go with the maintenance, even when they change the program.
  */
 const internalTickets = new Set([
   "TSQL-147",
@@ -127,14 +127,71 @@ const internalTickets = new Set([
   "TSQL-167",
   "TSQL-168",
   "TSQL-169",
+  "TSQL-170",
   "TSQL-171",
+  "TSQL-172",
+  "TSQL-173",
+  "TSQL-174",
+  "TSQL-175",
+  "TSQL-176",
+  "TSQL-200",
+  "TSQL-215",
+  "TSQL-218",
 ])
 
-/** What the notes say instead of a subject written for developers, by the text of the subject. */
+/**
+ * The tickets that built the free layout of v0.1.4 step by step. Some steps replace or fix others that
+ * no release ever had, so the notes only have the commits that `wordings` tells to users.
+ */
+const layoutTickets = new Set([
+  "TSQL-202",
+  "TSQL-203",
+  "TSQL-205",
+  "TSQL-206",
+  "TSQL-207",
+  "TSQL-208",
+  "TSQL-209",
+  "TSQL-210",
+  "TSQL-211",
+  "TSQL-212",
+  "TSQL-213",
+  "TSQL-214",
+  "TSQL-216",
+  "TSQL-217",
+])
+
+/**
+ * What the notes say instead of a subject written for developers, in Markdown, by the text of the
+ * subject. In a section, these come first, in this order.
+ */
 const wordings = new Map([
   [
     "read paths with accents right in the Windows executable",
-    "on Windows, save your profiles and queries when a folder has an accent or a non-English letter in its name, such as C:\\Users\\José: versions 0.1.0 to 0.1.2 could save nothing there",
+    "on Windows, save your profiles and queries when a folder has an accent or a non-English letter in its name, such as C:\\\\Users\\\\José: versions 0.1.0 to 0.1.2 could save nothing there",
+  ],
+  [
+    "read and write a layout as a line",
+    "put each panel where you want it, with one line: `:layout 5 | 6` has the query on the left and its results on the right, `:layout 2/5 | 6` adds the schema above the query, and `:layout reset` goes back. The numbers are those in the borders of the panels. [Layout](https://github.com/Kittease/PostuiSQL/blob/v0.1.4/docs/layout.md) explains it with drawings",
+  ],
+  [
+    "move any panel with Ctrl+w H J K L, x, r and R",
+    "move the panel you are in with keys: `Ctrl+w H`, `J`, `K` and `L` put it at the far left, at the bottom, at the top and at the far right, or next to another panel with its number, such as `Ctrl+w 2 L` for the right of panel 2. `Ctrl+w x` exchanges it with the next one, and `Ctrl+w r` and `Ctrl+w R` rotate its row or column",
+  ],
+  [
+    "hide any panel and show it again where it was",
+    "hide the panel you are in with `Ctrl+w c`, and panels 1 to 4 together with `Ctrl+w s`. `g1` to `g6` show a panel again, where it was",
+  ],
+  [
+    "name layouts in the settings and go from one to another",
+    "give names to your layouts in the new `[layout]` section of `config.toml`, for you or for your team. `Ctrl+w Space` goes from one to the next. PostuiSQL remembers the layout you have when you quit",
+  ],
+  [
+    "keep the tree of the layout and resize any border",
+    "resize panels 1 to 4 in height too. **What changes from v0.1.3**: in these panels, `Ctrl+w +` and `Ctrl+w -` changed the width, and now change the height when the terminal is high enough. `Ctrl+w >` and `Ctrl+w <` still change the width. If your `[keys]` give one of the new keys above to another action, such as `Ctrl+w s`, that line is ignored and a message says so: choose other keys for one of the two. Everything else in your files works as before",
+  ],
+  [
+    "take a count typed inside a key sequence",
+    "a number typed after `Ctrl+w` counts, as in vim: `Ctrl+w 10 >` makes the panel 10 columns wider, as `10 Ctrl+w >` does. It did nothing before",
   ],
 ])
 
@@ -146,22 +203,26 @@ function isMedia({ files }: Commit): boolean {
 /**
  * Finds the section of a commit, and what to write there. An unknown form is kept whole. A feature
  * or a fix of a test or of a tool goes with the maintenance: nobody would find it in the program. So
- * does every commit of an internal ticket.
+ * does every commit of an internal ticket. Null for a commit that the notes leave out.
  */
-function classify({ subject, files }: Commit): { section: string; text: string } {
+function classify({ subject, files }: Commit): { section: string; text: string } | null {
   // An optional gitmoji, the type, an optional scope, and ! for a breaking change.
   const match = /^(?:[^\w\s]+ )?(\w+)(?:\(([^)]*)\))?(!?): (.+)$/u.exec(subject)
   const [, type = "", ticket = "", mark = "", title = ""] = match ?? []
-  const text = wordings.get(title) ?? title
+  const wording = wordings.get(title)
+  const text = wording ?? escapeMarkdown(title)
   const section = sections.get(type)
   if (section === undefined) {
-    return { section: other, text: subject }
+    return { section: other, text: escapeMarkdown(subject) }
   }
   if (mark === "!") {
     return { section: breaking, text }
   }
   if (internalTickets.has(ticket)) {
     return { section: maintenance, text }
+  }
+  if (layoutTickets.has(ticket) && wording === undefined) {
+    return null
   }
   const forUsers = files.length === 0 || files.some(isProgram)
   return { section: /^(feat|fix|perf)$/.test(type) && !forUsers ? maintenance : section, text }
@@ -172,21 +233,30 @@ function escapeMarkdown(text: string): string {
   return text.replace(/[\\`*_[\]<~]/g, "\\$&")
 }
 
+/** The place of a commit in its section: that of its wording, or else after all of them. */
+function rankOf({ subject }: Commit): number {
+  const rank = [...wordings.keys()].findIndex((title) => subject.endsWith(`: ${title}`))
+  return rank === -1 ? wordings.size : rank
+}
+
 /** The longest text that GitHub takes for a release. */
 const maximumLength = 125_000
 
 /**
  * Writes the notes of a release in Markdown, with the commits grouped by type, without those that
- * only change `media/`. `changelog` is the address of the full list of commits. Notes too long for
- * GitHub are cut at the end of a line.
+ * only change `media/` or are a step of a feature told as a whole. `changelog` is the address of the
+ * full list of commits. Notes too long for GitHub are cut at the end of a line.
  */
 export function releaseNotes(commits: readonly Commit[], changelog: string): string {
   const groups = new Map<string, string[]>()
-  for (const commit of commits.filter((one) => !isMedia(one))) {
-    const { section, text } = classify(commit)
-    const lines = groups.get(section) ?? []
-    lines.push(`- ${escapeMarkdown(text)} (${commit.hash})`)
-    groups.set(section, lines)
+  const told = commits.filter((one) => !isMedia(one))
+  for (const commit of told.sort((a, b) => rankOf(a) - rankOf(b))) {
+    const place = classify(commit)
+    if (place !== null) {
+      const lines = groups.get(place.section) ?? []
+      lines.push(`- ${place.text} (${commit.hash})`)
+      groups.set(place.section, lines)
+    }
   }
   const list = [breaking, ...sections.values(), other]
     .filter((section) => groups.has(section))

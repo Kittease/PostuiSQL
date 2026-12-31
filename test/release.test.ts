@@ -175,6 +175,41 @@ Full list of commits: https://example.test/log
     )
   })
 
+  test("tell the free layout as a whole, without the steps that no release had", () => {
+    const text = notes(
+      "✨ feat(TSQL-203): put SQL and Results side by side",
+      "✨ feat(TSQL-208): read and write a layout as a line",
+      "✨ feat(TSQL-209): keep the tree of the layout and resize any border",
+      "✨ feat(TSQL-210): hide any panel and show it again where it was",
+      "✨ feat(TSQL-1): add a key",
+      "✨ feat(TSQL-212): move any panel with Ctrl+w H J K L, x, r and R",
+      "✨ feat(TSQL-213): name layouts in the settings and go from one to another",
+      "🐛 fix(TSQL-2): scroll the help",
+      "🐛 fix(TSQL-204): take a count typed inside a key sequence",
+      "🐛 fix(TSQL-216): drop a layout message once the screen makes it untrue",
+      "📝 docs(TSQL-205): design a layout where any panel goes anywhere",
+      "✨ feat(TSQL-214)!: drop a key of the layout",
+    )
+    const order = [...text.matchAll(/^## .*|\(abc\d+\)$/gm)].map(([line]) => line)
+    assert.deepEqual(order, [
+      "## Breaking changes",
+      "(abc11)",
+      "## Features",
+      "(abc1)",
+      "(abc5)",
+      "(abc3)",
+      "(abc6)",
+      "(abc2)",
+      "(abc4)",
+      "## Bug fixes",
+      "(abc8)",
+      "(abc7)",
+    ])
+    // The keys are Markdown code, not escaped as a subject is.
+    assert.match(text, /^- put each panel .* `:layout 5 \| 6` .*\/docs\/layout\.md\)/m)
+    assert.match(text, /^- a number typed after `Ctrl\+w` counts/m)
+  })
+
   test("have a section for every type that CLAUDE.md allows", () => {
     const guide = readFileSync(join(root, "CLAUDE.md"), "utf8")
     const [, list = ""] = /Conventional types: (.*?)\./.exec(guide) ?? []
