@@ -5,7 +5,11 @@ import type { CellEdit, Change, NewValue, OriginalValue } from "../core/change.t
 import { RefusedError } from "../core/errors.ts"
 import { quoteLiteral } from "../core/quote.ts"
 import type { Value } from "../core/result.ts"
-import { buildChangeSet, buildComparison, type ChangeCatalog } from "./changeset.ts"
+import {
+  buildChangeSet,
+  buildComparison,
+  type ChangeCatalog,
+} from "../engines/postgresql/changes.ts"
 
 const oids = {
   bool: 16,

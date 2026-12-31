@@ -1,3 +1,10 @@
+import type {
+  Change,
+  ChangeCatalog,
+  ChangeSet,
+  ChangeStatement,
+  ComparisonQuery,
+} from "./change.ts"
 import type { ServerInfo } from "./connection.ts"
 import type { Dialect } from "./dialect.ts"
 import { RefusedError } from "./errors.ts"
@@ -38,6 +45,17 @@ export interface Engine {
   readonly dialect: Dialect
   /** The name and the version of a server, such as `PostgreSQL 18.1`, as the server wrote it. */
   readonly describeServer: (server: ServerInfo) => string
+  /**
+   * The statements that write the queued changes, in the order to run them. Throws a `RefusedError`
+   * when a change does not say which row it is about.
+   */
+  readonly buildChanges: (changes: readonly Change[], catalog: ChangeCatalog) => ChangeSet
+  /**
+   * The query that explains why a statement of `buildChanges` matched no row. It returns no row when
+   * the key is gone. Otherwise its row has one boolean for each of `statement.original`, in the same
+   * order: whether the column still has that value, compared as the statement does.
+   */
+  readonly buildComparison: (statement: ChangeStatement, catalog: ChangeCatalog) => ComparisonQuery
 }
 
 /** The engine of a target that names none. */

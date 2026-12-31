@@ -18,6 +18,8 @@ const invented: Engine = {
   types: () => assert.fail("The types are not asked for."),
   dialect: inventedDialect,
   describeServer: ({ version }) => `InventedDB ${version}`,
+  buildChanges: () => assert.fail("No change is written."),
+  buildComparison: () => assert.fail("No row is compared."),
 }
 
 test("a table of the system belongs to the engine of the connection", () => {

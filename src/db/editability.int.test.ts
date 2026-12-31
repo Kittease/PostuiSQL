@@ -8,9 +8,9 @@ import { createTestDatabase } from "../../test/helpers/db.ts"
 import type { Change } from "../core/change.ts"
 import type { Connection } from "../core/connection.ts"
 import type { ResultSet } from "../core/result.ts"
+import { buildChangeSet } from "../engines/postgresql/changes.ts"
 import { analyzeEditability } from "../engines/postgresql/editability.ts"
 import { createCatalogService } from "./catalog.ts"
-import { buildChangeSet } from "./changeset.ts"
 import { type Editability, keyOfRow } from "./editability.ts"
 
 const db = createTestDatabase()

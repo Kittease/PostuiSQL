@@ -7,7 +7,11 @@ import type { Column, ForeignKey, Relation, RelationRef } from "../core/catalog.
 import type { Change, OriginalValue } from "../core/change.ts"
 import { quoteIdentifier, quoteLiteral } from "../core/quote.ts"
 import type { Value } from "../core/result.ts"
-import { buildChangeSet, type ChangeCatalog, type ChangeStatement } from "./changeset.ts"
+import {
+  buildChangeSet,
+  type ChangeCatalog,
+  type ChangeStatement,
+} from "../engines/postgresql/changes.ts"
 
 const db = createTestDatabase()
 

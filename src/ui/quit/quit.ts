@@ -1,5 +1,6 @@
 // Leaving the interface without losing work: one question tells everything that quitting would lose.
 import { truncate, widthOf } from "tui"
+import type { TransactionWords } from "../../core/index.ts"
 import { focusPanel } from "../actions.ts"
 import type { BufferContent } from "../buffers/buffers.state.ts"
 import { contentOf, nameOf } from "../buffers/buffers.ts"
@@ -65,7 +66,10 @@ const namesOf = (contents: readonly BufferContent[]) =>
   listNames(contents.map(({ open }) => nameOf(open)))
 
 /** Says what quitting would lose, each kind on lines of its own. */
-function describe({ snippets, texts, changes, transaction }: Unsaved): string {
+function describe(
+  { snippets, texts, changes, transaction }: Unsaved,
+  { commit }: TransactionWords,
+): string {
   const sentences: string[] = []
   if (snippets.length > 0) {
     const count = snippets.length === 1 ? "1 snippet is" : `${snippets.length} snippets are`
@@ -81,7 +85,7 @@ function describe({ snippets, texts, changes, transaction }: Unsaved): string {
   }
   if (transaction) {
     sentences.push(
-      "A transaction is open. Quitting rolls it back: run COMMIT first to keep its changes.",
+      `A transaction is open. Quitting rolls it back: run ${commit} first to keep its changes.`,
     )
   }
   return sentences.join("\n")
@@ -102,12 +106,12 @@ function saveLabel({ snippets, texts, changes }: Unsaved): string {
 type Answer = "save" | "lose" | "stay"
 
 /** The question, when something can be saved or applied. */
-function choicesFor(unsaved: Unsaved): SelectOptions {
+function choicesFor(unsaved: Unsaved, words: TransactionWords): SelectOptions {
   const { snippets, texts } = unsaved
   const isQueueOnly = snippets.length === 0 && texts.length === 0
   return {
     title: "Quit",
-    message: describe(unsaved),
+    message: describe(unsaved, words),
     options: [
       { value: "save", label: saveLabel(unsaved) },
       { value: "lose", label: isQueueOnly ? "Discard them and quit" : "Quit without saving" },
@@ -120,13 +124,14 @@ function choicesFor(unsaved: Unsaved): SelectOptions {
 
 async function ask(app: App, unsaved: Unsaved): Promise<Answer> {
   const { snippets, texts, changes } = unsaved
+  const words = dialectOf(app.state).transaction
   if (snippets.length > 0 || changes > 0) {
-    const answer = await select(app, choicesFor(unsaved))
+    const answer = await select(app, choicesFor(unsaved, words))
     return answer === "save" || answer === "lose" ? answer : "stay"
   }
   const agreed = await confirm(app, {
     title: "Quit",
-    message: describe(unsaved),
+    message: describe(unsaved, words),
     yes: texts.length > 0 ? "Quit without saving" : "Roll back and quit",
     no: "Stay",
     danger: true,
@@ -165,7 +170,7 @@ export async function askBeforeQuitting(app: App, unsaved: Unsaved): Promise<boo
   const { connection } = state.session
   if (connection !== null && hasOpenTransaction(state)) {
     await connection.cancel()
-    await connection.query("ROLLBACK")
+    await connection.query(dialectOf(state).transaction.rollback)
   }
   state.queue.discardAll()
   return true

@@ -2,11 +2,12 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { fakeColumn, fakeTable, inventedDialect } from "../core/fakes/index.ts"
-import type { Engine, ForeignKey } from "../core/index.ts"
+import type { Change, Engine, ForeignKey } from "../core/index.ts"
 import { defaultEngine } from "../engines/index.ts"
 import { postgresqlEngine } from "../engines/postgresql/postgresql.engine.ts"
 import { Highlighter } from "./editor/highlight.ts"
 import { hasPassword } from "./history/entries.ts"
+import { Review } from "./review/review.ts"
 import { relationLayout } from "./structure/sections.ts"
 
 const invented: Engine = {
@@ -16,6 +17,21 @@ const invented: Engine = {
   types: (definitions) => defaultEngine().types(definitions),
   dialect: inventedDialect,
   describeServer: ({ version }) => `InventedDB ${version}`,
+  buildChanges: (changes) => ({
+    statements: changes.map(({ id, kind, relation }) => ({
+      kind,
+      relation,
+      changeIds: [id],
+      sql: "ADD ?",
+      params: ["1"],
+      paramColumns: ["id"],
+      display: 'ADD "1"',
+      key: [],
+      original: [],
+    })),
+    warnings: [],
+  }),
+  buildComparison: () => assert.fail("No row is compared."),
 }
 
 test("the colours of a text follow the engine of the connection when it changes", () => {
@@ -62,4 +78,11 @@ test("the Structure tab writes names as the dialect does", () => {
   const cells = rows.flatMap((row) => row?.cells ?? [])
   assert.ok(cells.includes("PRIMARY KEY (`id`)"))
   assert.ok(cells.includes("→ `crm`.`people` (`ref`)"))
+})
+
+test("the review shows the statements and the transaction of the engine", () => {
+  const relation = { schema: "shop", name: "orders" }
+  const change: Change = { kind: "insert", id: "a", relation, values: [] }
+  const review = new Review([change], { relations: [], foreignKeys: [] }, invented)
+  assert.deepEqual(review.script, ["OPEN;", 'ADD "1";', "KEEP;"])
 })

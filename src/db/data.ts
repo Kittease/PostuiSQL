@@ -2,7 +2,7 @@
 import type { ApplyOptions, ApplyResult, Change } from "../core/change.ts"
 import type { Connection } from "../core/connection.ts"
 import type { DataSource, OpenOptions } from "../core/datasource.ts"
-import type { Dialect } from "../core/dialect.ts"
+import type { Engine } from "../core/engine.ts"
 import { RefusedError } from "../core/errors.ts"
 import type { ImportOptions, ImportResult, RowImport } from "../core/import.ts"
 import type { Value } from "../core/result.ts"
@@ -15,19 +15,19 @@ import { importRows } from "./import.ts"
  * Creates the service that reads and writes rows.
  *
  * @param catalog tells the columns and foreign keys of the tables that change.
- * @param dialect that of the server.
+ * @param engine that of the server.
  */
-export function createDataService(catalog: CatalogService, dialect: Dialect): DataService {
-  return new ServerData(catalog, dialect)
+export function createDataService(catalog: CatalogService, engine: Engine): DataService {
+  return new ServerData(catalog, engine)
 }
 
 class ServerData implements DataService {
   readonly #catalog: CatalogService
-  readonly #dialect: Dialect
+  readonly #engine: Engine
 
-  constructor(catalog: CatalogService, dialect: Dialect) {
+  constructor(catalog: CatalogService, engine: Engine) {
     this.#catalog = catalog
-    this.#dialect = dialect
+    this.#engine = engine
   }
 
   async open(
@@ -36,7 +36,7 @@ class ServerData implements DataService {
     params: readonly Value[] = [],
     options: OpenOptions = {},
   ): Promise<DataSource> {
-    return openDataSource(connection, sql, this.#dialect, params, options)
+    return openDataSource(connection, sql, this.#engine.dialect, params, options)
   }
 
   async apply(
@@ -50,10 +50,13 @@ class ServerData implements DataService {
       throw new RefusedError("This profile is read-only. Nothing was written.")
     }
     if (catalog !== undefined) {
-      return applyChanges(connection, changes, catalog, { signal, timeoutMs })
+      return applyChanges(connection, changes, catalog, this.#engine, { signal, timeoutMs })
     }
     const { relations, foreignKeys } = await this.#catalog.snapshot(connection)
-    return applyChanges(connection, changes, { relations, foreignKeys }, { signal, timeoutMs })
+    return applyChanges(connection, changes, { relations, foreignKeys }, this.#engine, {
+      signal,
+      timeoutMs,
+    })
   }
 
   async importRows(

@@ -1,5 +1,6 @@
 // PostgreSQL, as the interface and the CLI know it. It opens no connection.
 import type { Engine } from "../../core/index.ts"
+import { buildChangeSet, buildComparison } from "./changes.ts"
 import { postgresqlDialect } from "./dialect.ts"
 import { createTypeRegistry } from "./types.ts"
 
@@ -11,4 +12,6 @@ export const postgresqlEngine: Engine = {
   types: (definitions) => createTypeRegistry(definitions),
   dialect: postgresqlDialect,
   describeServer: ({ version }) => `PostgreSQL ${version}`,
+  buildChanges: buildChangeSet,
+  buildComparison,
 }

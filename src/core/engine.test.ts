@@ -12,6 +12,8 @@ function engine(id: string): Engine {
     types: () => assert.fail("The types are not asked for."),
     dialect: inventedDialect,
     describeServer: ({ version }) => `${id} ${version}`,
+    buildChanges: () => assert.fail("No change is written."),
+    buildComparison: () => assert.fail("No row is compared."),
   }
 }
 

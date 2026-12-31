@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createFakeServices, sampleProfiles } from "../core/fakes/index.ts"
 import { type Change, findByName, type Profile, RefusedError } from "../core/index.ts"
-import { applyChanges } from "./apply.ts"
+import { applyChanges } from "../engines/postgresql/data.ts"
 
 test("a read-only session refuses without sending SQL", async () => {
   const services = createFakeServices()

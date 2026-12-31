@@ -5,37 +5,36 @@ import {
   type ApplyResult,
   applyProblemOf,
   type Change,
-} from "../core/change.ts"
-import type { Connection, RequestOptions, Transaction } from "../core/connection.ts"
-import { ConnectionError, PgError, RefusedError } from "../core/errors.ts"
-import {
-  buildChangeSet,
-  buildComparison,
   type ChangeCatalog,
   type ChangeStatement,
-} from "./changeset.ts"
-import { relationKey } from "./relations.ts"
+} from "../core/change.ts"
+import type { Connection, RequestOptions, Transaction } from "../core/connection.ts"
+import type { Engine } from "../core/engine.ts"
+import { ConnectionError, PgError, RefusedError } from "../core/errors.ts"
 
 /**
  * Writes every change in one transaction, or none, as `DataService.apply` describes.
  *
- * It runs the statements `buildChangeSet` gives for the same changes and catalog, so the user can
- * review them before. Each must write exactly one row. The rows in the result are as the server
- * returned them: a later statement of the queue can still change them, through a trigger.
+ * It runs the statements that `Engine.buildChanges` gives for the same changes and catalog, so the
+ * user can review them before. Each must write exactly one row. The rows in the result are as the
+ * server returned them: a later statement of the queue can still change them, through a trigger.
  *
  * A change without anything to write is not in the result. When the connection is lost during
  * `COMMIT`, nobody knows whether the changes were written, and the `ConnectionError` says so.
+ *
+ * @param engine that of the connection.
  */
 export async function applyChanges(
   connection: Connection,
   changes: readonly Change[],
   catalog: ChangeCatalog,
+  engine: Engine,
   options: RequestOptions = {},
 ): Promise<ApplyResult> {
   if (connection.target.readOnly) {
     throw new RefusedError("This profile is read-only. Nothing was written.")
   }
-  const { statements } = buildChangeSet(changes, catalog)
+  const { statements } = engine.buildChanges(changes, catalog)
   if (statements.length === 0) {
     return { ok: true, applied: [] }
   }
@@ -45,7 +44,7 @@ export async function applyChanges(
       async (transaction) => {
         const done: AppliedChange[] = []
         for (const statement of statements) {
-          const row = await runStatement(transaction, statement, changes, catalog, options)
+          const row = await runStatement(transaction, statement, changes, catalog, engine, options)
           for (const changeId of statement.changeIds) {
             done.push({ changeId, row })
           }
@@ -93,6 +92,7 @@ async function runStatement(
   statement: ChangeStatement,
   changes: readonly Change[],
   catalog: ChangeCatalog,
+  engine: Engine,
   options: RequestOptions,
 ): Promise<AppliedChange["row"]> {
   const { kind, relation, sql, params, paramColumns } = statement
@@ -100,8 +100,8 @@ async function runStatement(
     const { fields, rows, rowCount } = await transaction.execute(sql, params, options)
     if (rowCount !== 1) {
       throw rowCount === 0 && kind !== "insert"
-        ? await explainNoRow(transaction, statement, changes, catalog, options)
-        : wrongCount(statement, changes)
+        ? await explainNoRow(transaction, statement, changes, catalog, engine, options)
+        : wrongCount(statement, changes, engine)
     }
     if (kind === "delete") {
       return null
@@ -148,12 +148,13 @@ async function explainNoRow(
   statement: ChangeStatement,
   changes: readonly Change[],
   catalog: ChangeCatalog,
+  engine: Engine,
   options: RequestOptions,
 ): Promise<FailedChange> {
-  const { sql, params } = buildComparison(statement, catalog)
+  const { sql, params } = engine.buildComparison(statement, catalog)
   const { rows } = await transaction.execute(sql, params, options)
   const [same] = rows
-  const row = describeRow(statement)
+  const row = describeRow(statement, engine)
   if (same === undefined) {
     return stopped(
       statement,
@@ -185,11 +186,15 @@ async function explainNoRow(
 }
 
 /** For an insert that added no row, or a statement that wrote several. */
-function wrongCount(statement: ChangeStatement, changes: readonly Change[]): FailedChange {
+function wrongCount(
+  statement: ChangeStatement,
+  changes: readonly Change[],
+  engine: Engine,
+): FailedChange {
   const message =
     statement.kind === "insert"
-      ? `The server did not add exactly one row to ${relationKey(statement.relation)}: a trigger or a rule may be the cause. Nothing was written.`
-      : `${describeRow(statement)} is not the only one with this key: tables that inherit from it may have others. Nothing was written.`
+      ? `The server did not add exactly one row to ${engine.dialect.relationName(statement.relation)}: a trigger or a rule may be the cause. Nothing was written.`
+      : `${describeRow(statement, engine)} is not the only one with this key: tables that inherit from it may have others. Nothing was written.`
   return stopped(statement, changes, "error", null, message)
 }
 
@@ -204,9 +209,9 @@ function stopped(
   return new FailedChange({ ok: false, changeId, problem, message, column, error: null })
 }
 
-function describeRow({ relation, key }: ChangeStatement): string {
+function describeRow({ relation, key }: ChangeStatement, engine: Engine): string {
   const values = key.map(({ column, value }) => `${column} ${value ?? "NULL"}`).join(", ")
-  return `The row of ${relationKey(relation)} with ${values}`
+  return `The row of ${engine.dialect.relationName(relation)} with ${values}`
 }
 
 /** Among the changes a statement writes, the last one about `column`, or else the last one. */

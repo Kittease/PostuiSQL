@@ -60,13 +60,48 @@ export interface DeleteChange {
 /** A modification that waits in the queue until the user applies it. */
 export type Change = InsertChange | UpdateChange | DeleteChange
 
+/** The part of the catalog that tells the types of the columns and the order of the tables. */
+export type ChangeCatalog = Pick<CatalogSnapshot, "relations" | "foreignKeys">
+
+/** One statement of a change set. It must affect exactly one row. */
+export interface ChangeStatement {
+  readonly kind: Change["kind"]
+  readonly relation: RelationRef
+  /** The changes it writes, in the order of the queue: several when they are about one row. */
+  readonly changeIds: readonly string[]
+  /** What to send, with a parameter for each value. No semicolon at the end. */
+  readonly sql: string
+  readonly params: readonly Value[]
+  /** The column each of `params` is written to or compared with. */
+  readonly paramColumns: readonly string[]
+  /** What to show: `sql` with each parameter written as a literal. */
+  readonly display: string
+  /** The primary key of the row, or empty for an insert. */
+  readonly key: readonly OriginalValue[]
+  /** The values it expects in the other columns. No row matches when one of them changed. */
+  readonly original: readonly OriginalValue[]
+}
+
+/** The statements that write a queue, in the order to run them. */
+export interface ChangeSet {
+  readonly statements: readonly ChangeStatement[]
+  /** Sentences for the user, about an order that may not suit the foreign keys. */
+  readonly warnings: readonly string[]
+}
+
+/** A query, with the values of its parameters. */
+export interface ComparisonQuery {
+  readonly sql: string
+  readonly params: readonly Value[]
+}
+
 /** Options of `DataService.apply`. */
 export interface ApplyOptions extends RequestOptions {
   /**
    * The tables and foreign keys the statements are made from. Give those of the review, so that what
    * the user read is what runs. Without them, they are those of the catalog service.
    */
-  readonly catalog?: Pick<CatalogSnapshot, "relations" | "foreignKeys">
+  readonly catalog?: ChangeCatalog
 }
 
 /** A row as the server holds it after its change. */

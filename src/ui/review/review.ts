@@ -5,12 +5,12 @@ import {
   type ApplyOptions,
   type ApplyResult,
   type Change,
+  type ChangeStatement,
   type Connection,
-  type Dialect,
+  type Engine,
   isCancelled,
   visible,
 } from "../../core/index.ts"
-import { buildChangeSet, type ChangeStatement } from "../../db/changeset.ts"
 import { engineOf } from "../../engines/index.ts"
 import { focusPanel, notify } from "../actions.ts"
 import { busy } from "../busy.ts"
@@ -51,7 +51,7 @@ export class Review {
   /** What the SQL was made from: it runs with the same. */
   readonly catalog: Catalog
   readonly statements: readonly ChangeStatement[]
-  /** What is shown: `BEGIN`, each statement, `COMMIT`. */
+  /** What is shown: the start of the transaction, each statement, then its end. */
   readonly script: readonly string[]
   readonly warnings: readonly string[]
   readonly scroll: RowScroll
@@ -61,9 +61,11 @@ export class Review {
   failure: Failure | null = null
 
   /** Throws a `RefusedError` when a change cannot be written as SQL. */
-  constructor(changes: readonly Change[], catalog: Catalog, dialect: Dialect) {
-    const { statements, warnings } = buildChangeSet(changes, catalog)
-    const script = ["BEGIN;", ...statements.map(({ display }) => `${display};`), "COMMIT;"]
+  constructor(changes: readonly Change[], catalog: Catalog, engine: Engine) {
+    const { statements, warnings } = engine.buildChanges(changes, catalog)
+    const { dialect } = engine
+    const { begin, commit } = dialect.transaction
+    const script = [`${begin};`, ...statements.map(({ display }) => `${display};`), `${commit};`]
     this.changes = changes
     this.catalog = catalog
     this.statements = statements
@@ -77,7 +79,7 @@ export class Review {
 
   /** The statement that starts on a line of the script, or null. */
   statementAt(line: number): ChangeStatement | null {
-    // The first line of the script is `BEGIN`.
+    // The first line of the script starts the transaction.
     const index = this.#firstLines.indexOf(line) - 1
     return index < 0 || index >= this.statements.length ? null : (this.statements[index] ?? null)
   }
@@ -129,7 +131,9 @@ export function openReview(app: App): void {
   }
   // A report has transactions of its own: the changes are applied once the query that runs is over.
   if (connection.transactionState !== "idle" && state.report.refreshing === 0) {
-    notify(state, "A transaction is open. Run COMMIT or ROLLBACK before you apply.", "warning")
+    const { commit, rollback } = engineOf(connection.target).dialect.transaction
+    const text = `A transaction is open. Run ${commit} or ${rollback} before you apply.`
+    notify(state, text, "warning")
     return
   }
   app.run(() => showReview(app, connection))
@@ -147,11 +151,7 @@ async function showReview(app: App, connection: Connection): Promise<void> {
     openReview(app)
     return
   }
-  state.review = new Review(
-    changes,
-    { relations, foreignKeys },
-    engineOf(connection.target).dialect,
-  )
+  state.review = new Review(changes, { relations, foreignKeys }, engineOf(connection.target))
 }
 
 /** Runs the statements of the review in one transaction. */
