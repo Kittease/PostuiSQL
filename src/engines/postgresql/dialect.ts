@@ -1,8 +1,10 @@
 // The SQL of PostgreSQL, as `src/sql` needs to know it. The lexical rules are those of its own lexer
 // (src/backend/parser/scan.l), with standard_conforming_strings on.
 import { type Dialect, quoteIdentifier } from "../../core/index.ts"
-import { isKeyword } from "../../sql/keywords.ts"
 import { classify, nesting } from "./classify.ts"
+import { completionWords } from "./completion-words.ts"
+import { formatWords } from "./format-words.ts"
+import { isKeyword, reservedKeywords } from "./keywords.ts"
 import { literal } from "./literal.ts"
 
 /** The dialect of `postgresqlEngine`. */
@@ -20,6 +22,9 @@ export const postgresqlDialect: Dialect = {
   },
   words: {
     precedesPassword: (word) => /passw(?:or)?d"?$/i.test(word),
+    isReserved: (word) => reservedKeywords.has(word),
+    completion: completionWords,
+    format: formatWords,
   },
   classify,
   nesting,
@@ -34,4 +39,7 @@ export const postgresqlDialect: Dialect = {
   placeholder: (index) => `$${index}`,
   repeatsPlaceholders: false,
   ordersNulls: true,
+  // The catalog of a connection has no temporary schema but its own, which is of the user.
+  isSystemSchema: (schema) => schema === "information_schema" || /^pg_(?!temp_)/.test(schema),
+  searchedFirst: ["pg_catalog"],
 }

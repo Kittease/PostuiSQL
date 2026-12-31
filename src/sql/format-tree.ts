@@ -1,7 +1,6 @@
 // What the formatter knows about a statement before it lays it out: its words with their comments,
 // its brackets, its clauses, and where a space goes when everything is on one line.
 import type { Dialect } from "../core/dialect.ts"
-import { reservedKeywords } from "./keywords.ts"
 import { type Token, tokenize } from "./tokenizer.ts"
 
 /** A comment, which belongs to the word that follows it. */
@@ -88,27 +87,6 @@ export interface Script {
 // Groups nested deeper than this are read as plain words, so that no input exhausts the stack.
 const maxDepth = 200
 
-const unaryOperators: ReadonlySet<string> = new Set(["-", "+", "~", "@", "|/", "||/", "!!"])
-/** Keywords that are values: an operator after them has something on its left. */
-const valueKeywords: ReadonlySet<string> = new Set(
-  (
-    "current_catalog current_date current_role current_schema current_time current_timestamp " +
-    "current_user default end false localtime localtimestamp null session_user system_user true user"
-  ).split(" "),
-)
-/** Keywords written like a function: no space before the bracket. */
-const functionKeywords: ReadonlySet<string> = new Set(
-  (
-    "array cast current_time current_timestamp grouping left localtime localtimestamp replace " +
-    "right row"
-  ).split(" "),
-)
-/** Keywords that stay keywords after `AS`. Any other is the name of a column: `AS first`. */
-const keywordsAfterAs: ReadonlySet<string> = new Set(
-  "delete execute function insert materialized merge not on range select table update values with".split(
-    " ",
-  ),
-)
 const operands: ReadonlySet<string> = new Set([
   "identifier",
   "quoted-identifier",
@@ -147,12 +125,12 @@ function bracketsAt(nodes: Node[], index: number): Group | undefined {
 }
 
 /** Tells whether nothing on the left of an operator can be its operand. */
-function expectsOperand(before: Word | undefined): boolean {
+function expectsOperand(before: Word | undefined, { words }: Dialect): boolean {
   if (before === undefined || before.kind === "operator") return true
   if (before.kind === "punctuation") return before.text !== ")" && before.text !== "]"
   const { keyword } = before
-  if (valueKeywords.has(keyword)) return false
-  return reservedKeywords.has(keyword) || keyword === "by" || keyword === "between"
+  if (words.format.values.has(keyword)) return false
+  return words.isReserved(keyword) || keyword === "by" || keyword === "between"
 }
 
 /** Tells whether two texts would be read differently without a space between them. */
@@ -174,11 +152,11 @@ function needsSpace(before: Word, word: Word, dialect: Dialect): boolean {
   const tight =
     (before.unary && word.kind !== "operator") ||
     [left, right].some((text) => text === "." || text === ".." || text === "::") ||
-    (right === "[" && (!expectsOperand(before) || before.keyword === "array")) ||
+    (right === "[" && (!expectsOperand(before, dialect) || before.keyword === "array")) ||
     (right === "(" &&
       (before.kind === "identifier" ||
         before.kind === "quoted-identifier" ||
-        functionKeywords.has(before.keyword)))
+        dialect.words.format.functions.has(before.keyword)))
   if (tight) return word.apart && right !== "(" && right !== "[" && wouldMerge(left, right, dialect)
   // Such as a parameter that ends a slice: `a[1:n]`.
   if (operands.has(before.kind) && operands.has(word.kind)) return word.apart
@@ -187,6 +165,7 @@ function needsSpace(before: Word, word: Word, dialect: Dialect): boolean {
 
 /** Turns tokens into words. The last one is empty and holds the comments that end the text. */
 function readWords(tokens: Token[], dialect: Dialect): Word[] {
+  const { unaryOperators, keywordsAfterAs } = dialect.words.format
   const words: Word[] = []
   let comments: Comment[] = []
   let breaks = 0
@@ -206,7 +185,7 @@ function readWords(tokens: Token[], dialect: Dialect): Word[] {
       breaks,
       apart,
       space: false,
-      unary: kind === "operator" && unaryOperators.has(text) && expectsOperand(before),
+      unary: kind === "operator" && unaryOperators.has(text) && expectsOperand(before, dialect),
       startsLine: kind === "string" && before?.kind === "string" && breaks > 0,
       startsStatement: before === undefined || before.text === ";" || text === "",
     }

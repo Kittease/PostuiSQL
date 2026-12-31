@@ -1,4 +1,5 @@
-// The words completion offers that do not come from the catalog.
+// What the completion offers for PostgreSQL besides the names of the catalog.
+import type { CompletionWords, KnownFunction } from "../../core/index.ts"
 import { keywords } from "./keywords.ts"
 
 function lines(list: string): string[] {
@@ -12,27 +13,23 @@ function phrases(list: string): string[] {
   return list.split(",").map((phrase) => phrase.trim().toUpperCase())
 }
 
-/** What can start a statement. */
-export const statementStarts: readonly string[] = phrases(`
+const statementStarts: readonly string[] = phrases(`
   select, insert into, update, delete from, with, explain, explain analyze, create table,
   create index, create view, alter table, drop table, truncate, begin, commit, rollback, values,
   table, merge into, set, show, vacuum, analyze, refresh materialized view, grant, revoke`)
 
-/** What can start a query, or what `WITH` ends with. */
-export const queryStarts: readonly string[] = phrases(
+const queryStarts: readonly string[] = phrases(
   "select, insert into, update, delete from, values, with, table",
 )
 
-/** What can start an expression. */
-export const expressionStarts: readonly string[] = phrases(`
+const expressionStarts: readonly string[] = phrases(`
   not, exists, case, null, true, false, cast, array, any, current_date, current_timestamp`)
 
 const joins = "join, left join, inner join, right join, full join, cross join"
 const conditions = `and, or, is null, is not null, in, not in, like, ilike, between`
 const queryEnd = "group by, having, order by, limit, offset, union, union all"
 
-/** What usually follows a name or a value, by the clause it is in. The likeliest come first. */
-export const clauseWords: ReadonlyMap<string, readonly string[]> = new Map([
+const clauseWords: ReadonlyMap<string, readonly string[]> = new Map([
   ["select", phrases(`from, as, over, filter, when, then, else, end, ${conditions}`)],
   ["from", phrases(`where, ${joins}, as, using, on, set, ${queryEnd}, returning`)],
   ["join", phrases(`on, using, as, where, ${joins}, ${queryEnd}`)],
@@ -57,8 +54,7 @@ export const clauseWords: ReadonlyMap<string, readonly string[]> = new Map([
   ],
 ])
 
-/** What must follow a keyword, or two, that is not complete alone. */
-export const followingWords: ReadonlyMap<string, readonly string[]> = new Map([
+const followingWords: ReadonlyMap<string, readonly string[]> = new Map([
   ["group", ["BY"]],
   ["order", ["BY"]],
   ["partition", ["BY"]],
@@ -100,17 +96,24 @@ export const followingWords: ReadonlyMap<string, readonly string[]> = new Map([
   ],
 ])
 
-/** Every single keyword, in upper case and sorted. */
-export const allKeywords: readonly string[] = [...keywords].map((word) => word.toUpperCase()).sort()
-
-/** A function of PostgreSQL. */
-export interface KnownFunction {
-  readonly name: string
-  /** Its arguments, in parentheses. */
-  readonly signature: string
-  /** True when it returns rows, so that it can follow `FROM`. */
-  readonly returnsRows: boolean
-}
+const values: ReadonlySet<string> = new Set([
+  "null",
+  "true",
+  "false",
+  "default",
+  "end",
+  "asc",
+  "desc",
+  "nothing",
+  "current_date",
+  "current_time",
+  "current_timestamp",
+  "current_role",
+  "current_user",
+  "session_user",
+  "localtime",
+  "localtimestamp",
+])
 
 function functions(list: string, returnsRows: boolean): KnownFunction[] {
   return lines(list).map((line) => {
@@ -119,8 +122,7 @@ function functions(list: string, returnsRows: boolean): KnownFunction[] {
   })
 }
 
-/** The functions used most, the likeliest first. */
-export const knownFunctions: readonly KnownFunction[] = [
+const knownFunctions: readonly KnownFunction[] = [
   ...functions(
     `count(expression)
     sum(number)
@@ -245,3 +247,17 @@ export const knownFunctions: readonly KnownFunction[] = [
     true,
   ),
 ]
+
+/** The words of `postgresqlDialect` for the completion. */
+export const completionWords: CompletionWords = {
+  statementStarts,
+  queryStarts,
+  expressionStarts,
+  relationStarts: ["LATERAL", "ONLY"],
+  explainOptions: ["ANALYZE", "VERBOSE"],
+  clauses: clauseWords,
+  following: followingWords,
+  values,
+  keywords: [...keywords].map((word) => word.toUpperCase()).sort(),
+  functions: knownFunctions,
+}

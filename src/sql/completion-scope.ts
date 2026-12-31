@@ -1,14 +1,13 @@
 // Finds which relations a place in a statement can use. This is a heuristic for completion, made
 // for text that is being typed: it looks for clauses and never fails on what it cannot read.
-import type { CatalogSnapshot, Relation } from "../core/index.ts"
-import { reservedKeywords } from "./keywords.ts"
+import type { CatalogSnapshot, Dialect, Relation } from "../core/index.ts"
 import type { Token } from "./tokenizer.ts"
 
 /** A token that is not a space or a comment, or everything between two parentheses. */
 export interface Item {
   /** The keyword in lower case or the symbol. Empty for names, values and groups. */
   readonly word: string
-  /** What it names, folded as PostgreSQL does, or null when it cannot be a name. */
+  /** What it names, in lower case unless it is quoted, or null when it cannot be a name. */
   readonly name: string | null
   readonly group: Frame | null
 }
@@ -111,14 +110,26 @@ const beforeOtherUpdates: ReadonlySet<string> = new Set([
   "revoke",
 ])
 
-/** Returns the name that a quoted identifier stands for, even when it is not closed. */
-export function unquote(text: string): string {
-  const inner = text.slice(text.indexOf('"') + 1)
-  // In an unclosed name the last quote, if any, is half of a doubled one.
-  return inner.replace(/^((?:[^"]|"")*)"$/, "$1").replaceAll('""', '"')
+/** The quote that a quoted identifier starts with, after its prefix if it has one. */
+export function openingQuote(text: string, { lexical }: Dialect): string {
+  const { quotedNameStart } = lexical
+  quotedNameStart.lastIndex = 0
+  return quotedNameStart.test(text) ? text.charAt(quotedNameStart.lastIndex - 1) : ""
 }
 
-function itemOf(token: Token): Item | null {
+/** Returns the name that a quoted identifier stands for, even when it is not closed. */
+export function unquote(text: string, dialect: Dialect): string {
+  const quote = openingQuote(text, dialect)
+  if (quote === "") return text
+  const inner = text.slice(text.indexOf(quote) + 1)
+  // In an unclosed name the last quote, if any, is half of a doubled one.
+  let end = inner.length
+  while (end > 0 && inner[end - 1] === quote) end -= 1
+  const isClosed = (inner.length - end) % 2 === 1
+  return (isClosed ? inner.slice(0, -1) : inner).replaceAll(quote + quote, quote)
+}
+
+function itemOf(token: Token, dialect: Dialect): Item | null {
   const lower = token.text.toLowerCase()
   switch (token.kind) {
     case "whitespace":
@@ -126,11 +137,11 @@ function itemOf(token: Token): Item | null {
     case "block-comment":
       return null
     case "keyword":
-      return { word: lower, name: reservedKeywords.has(lower) ? null : lower, group: null }
+      return { word: lower, name: dialect.words.isReserved(lower) ? null : lower, group: null }
     case "identifier":
       return { word: "", name: lower, group: null }
     case "quoted-identifier":
-      return { word: "", name: unquote(token.text), group: null }
+      return { word: "", name: unquote(token.text, dialect), group: null }
     case "operator":
     case "punctuation":
     case "unknown":
@@ -141,7 +152,11 @@ function itemOf(token: Token): Item | null {
 }
 
 /** Reads a statement around the cursor. The word being typed belongs to neither part. */
-export function readPlace(before: readonly Token[], after: readonly Token[]): Place {
+export function readPlace(
+  before: readonly Token[],
+  after: readonly Token[],
+  dialect: Dialect,
+): Place {
   let frame: Frame = { items: [], parent: null, index: 0 }
 
   function read(tokens: readonly Token[]): void {
@@ -153,7 +168,7 @@ export function readPlace(before: readonly Token[], after: readonly Token[]): Pl
       } else if (token.text === ")") {
         if (frame.parent) frame = frame.parent
       } else {
-        const item = itemOf(token)
+        const item = itemOf(token, dialect)
         if (item) frame.items.push(item)
       }
     }
@@ -278,12 +293,11 @@ export class Names {
   private readonly schemas = new Map<string, string>()
   private readonly relations = new Map<string, Relation>()
 
-  constructor(catalog: CatalogSnapshot | null) {
+  constructor(catalog: CatalogSnapshot | null, { searchedFirst }: Dialect) {
     this.catalog = catalog
     if (!catalog) return
-    // PostgreSQL searches its own schema first unless the path says otherwise.
     const { searchPath } = catalog
-    const path = searchPath.includes("pg_catalog") ? searchPath : ["pg_catalog", ...searchPath]
+    const path = [...searchedFirst.filter((schema) => !searchPath.includes(schema)), ...searchPath]
     const ranks = new Map(path.map((schema, rank) => [schema, rank]))
     for (const relation of catalog.relations) {
       this.relations.set(JSON.stringify([relation.schema, relation.name]), relation)

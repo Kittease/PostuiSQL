@@ -35,6 +35,28 @@ export const inventedDialect: Dialect = {
   },
   words: {
     precedesPassword: (word, previous) => word === "BY" && previous === "SECRET",
+    isReserved: (word) => word === "fetch",
+    completion: {
+      statementStarts: ["FETCH", "ERASE"],
+      queryStarts: ["FETCH"],
+      expressionStarts: ["NOTHING"],
+      relationStarts: ["EVERY"],
+      explainOptions: ["SLOWLY"],
+      clauses: new Map([["from", ["KEEPING"]]]),
+      following: new Map([["body", ["OF"]]]),
+      values: new Set(["done"]),
+      keywords: ["BODY", "DONE", "ERASE", "FETCH", "SECRET"],
+      functions: [
+        { name: "tally", signature: "(value)", returnsRows: false },
+        { name: "spread", signature: "(list)", returnsRows: true },
+      ],
+    },
+    format: {
+      unaryOperators: new Set(["!"]),
+      values: new Set(["done"]),
+      functions: new Set(["secret"]),
+      keywordsAfterAs: new Set(["body"]),
+    },
   },
   classify,
   nesting: (words) => {
@@ -54,4 +76,6 @@ export const inventedDialect: Dialect = {
   placeholder: () => "?",
   repeatsPlaceholders: true,
   ordersNulls: false,
+  isSystemSchema: (schema) => schema === "hidden",
+  searchedFirst: ["hidden"],
 }

@@ -1,10 +1,12 @@
 // What `src/sql` takes from the dialect it is given. The rules of PostgreSQL are in the other tests.
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { inventedDialect } from "../core/fakes/index.ts"
+import { createShopDatabase, fakeColumn, fakeTable, inventedDialect } from "../core/fakes/index.ts"
 import type { Dialect } from "../core/index.ts"
 import { postgresqlDialect } from "../engines/postgresql/dialect.ts"
+import { complete, type SuggestionKind } from "./complete.ts"
 import { EditedTokens } from "./edited-tokens.ts"
+import { formatSql } from "./format.ts"
 import {
   bindNamedParameters,
   messageBeforeBinding,
@@ -127,7 +129,10 @@ test("the dialect tells which semicolons end a statement", () => {
   assert.equal(statementAt(sql, 9, inventedDialect)?.text, "body a; b done")
 })
 
-/** The invented dialect with the keywords of PostgreSQL, for the statements that `src/sql` edits. */
+/**
+ * The invented dialect with the keywords of PostgreSQL, for what reads or edits a statement: it looks
+ * for clauses such as `FROM`, which are the same everywhere.
+ */
 const withKeywords: Dialect = {
   lexical: {
     lineComment: inventedDialect.lexical.lineComment,
@@ -138,9 +143,17 @@ const withKeywords: Dialect = {
     quotedNameStart: inventedDialect.lexical.quotedNameStart,
     positionalParameter: inventedDialect.lexical.positionalParameter,
     operatorCharacters: inventedDialect.lexical.operatorCharacters,
-    isKeyword: postgresqlDialect.lexical.isKeyword,
+    isKeyword: (word, previous) =>
+      postgresqlDialect.lexical.isKeyword(word, previous) ||
+      inventedDialect.lexical.isKeyword(word, previous),
   },
-  words: inventedDialect.words,
+  words: {
+    precedesPassword: inventedDialect.words.precedesPassword,
+    // USER can be a name here.
+    isReserved: (word) => word !== "user" && postgresqlDialect.words.isReserved(word),
+    completion: inventedDialect.words.completion,
+    format: inventedDialect.words.format,
+  },
   classify: inventedDialect.classify,
   nesting: inventedDialect.nesting,
   quoteIdentifier: inventedDialect.quoteIdentifier,
@@ -152,6 +165,8 @@ const withKeywords: Dialect = {
   placeholder: inventedDialect.placeholder,
   repeatsPlaceholders: inventedDialect.repeatsPlaceholders,
   ordersNulls: inventedDialect.ordersNulls,
+  isSystemSchema: inventedDialect.isSystemSchema,
+  searchedFirst: inventedDialect.searchedFirst,
 }
 
 test("the relations of a statement are read with the tokens of the dialect", () => {
@@ -237,4 +252,89 @@ describe("a filter and a sort", () => {
       { kind: "raw", sql: "b NULLS FIRST" },
     ])
   })
+})
+
+describe("the completion follows the dialect for", () => {
+  const table = (oid: number, schema: string, name: string, column: string) =>
+    fakeTable({ oid, schema, name, columns: [fakeColumn(column, "text")], rows: [] })
+  const database = createShopDatabase()
+  database.tables.push(
+    table(17000, "hidden", "orders", "secret_id"),
+    table(17001, "pg_catalog", "pg_class", "relname"),
+    table(17002, "public", "a`b", "id"),
+  )
+  const catalog = database.snapshot()
+
+  /** What is suggested at the `|` of the text. */
+  function suggest(marked: string, kind?: SuggestionKind): string[] {
+    const cursor = marked.indexOf("|")
+    return complete(marked.replace("|", ""), cursor, catalog, withKeywords)
+      .suggestions.filter((suggestion) => kind === undefined || suggestion.kind === kind)
+      .map(({ text }) => text)
+  }
+
+  const cases: [name: string, marked: string, kind: SuggestionKind, texts: string[]][] = [
+    ["the start of a statement", "|", "keyword", ["FETCH", "ERASE"]],
+    ["the start of a query", "SELECT * FROM (|", "keyword", ["FETCH"]],
+    ["the options of EXPLAIN", "EXPLAIN |", "keyword", ["FETCH", "SLOWLY"]],
+    ["what follows a value in a clause", "SELECT * FROM a |", "keyword", ["KEEPING"]],
+    ["what follows a keyword", "body |", "keyword", ["OF"]],
+    ["the keywords that are values", "SELECT 1 FROM done |", "keyword", ["KEEPING"]],
+    ["every other keyword", "SELECT era|", "keyword", ["ERASE"]],
+    ["the start of an expression", "SELECT noth|", "keyword", ["NOTHING"]],
+    ["functions", "SELECT tal|", "function", ["tally("]],
+    ["functions that return rows", "SELECT * FROM |", "function", ["spread("]],
+    ["what comes before a relation", "SELECT * FROM |", "keyword", ["EVERY"]],
+    ["the quotes of a name", "SELECT * FROM `a|", "relation", ["`a``b`"]],
+    ["the names that quotes hold", "SELECT `a``b`.| FROM `a``b`", "column", ["id"]],
+  ]
+  for (const [name, marked, kind, texts] of cases) {
+    test(name, () => {
+      const found = suggest(marked, kind)
+      assert.deepEqual(found.slice(0, texts.length), texts)
+      if (kind !== "relation") assert.equal(found.length, texts.length)
+    })
+  }
+
+  test("the schemas of the system", () => {
+    const schemas = suggest("SELECT * FROM |", "schema")
+    assert.ok(schemas.includes("pg_catalog"))
+    assert.ok(!schemas.includes("hidden"))
+    const relations = suggest("SELECT * FROM |", "relation")
+    assert.ok(relations.includes("pg_catalog.pg_class"))
+    assert.ok(!relations.includes("hidden.orders"))
+  })
+
+  test("the schemas that are searched before the others", () => {
+    assert.deepEqual(suggest("SELECT o.| FROM orders o", "column"), ["secret_id"])
+  })
+
+  test("the keywords that cannot be a name", () => {
+    assert.deepEqual(suggest("SELECT fetch.| FROM orders AS fetch", "column"), [])
+    assert.deepEqual(suggest("SELECT user.| FROM orders AS user", "column"), ["secret_id"])
+  })
+})
+
+describe("the formatter follows the dialect for", () => {
+  const cases: [name: string, sql: string, formatted: string][] = [
+    ["the operators without a left side", "select (! a), (~ b)", "SELECT (!a), (~ b)"],
+    ["the keywords that are values", "select done ! a", "SELECT DONE ! a"],
+    ["the keywords written like a function", "select secret (a)", "SELECT SECRET(a)"],
+    [
+      "the keywords that stay so after AS",
+      "select a as body, b as erase",
+      "SELECT a AS BODY, b AS erase",
+    ],
+  ]
+  for (const [name, sql, formatted] of cases) {
+    test(name, () => assert.equal(formatSql(sql, withKeywords), formatted))
+  }
+})
+
+test("a filter reads as a name what the dialect does not reserve", () => {
+  const sql = "SELECT * FROM user"
+  const condition: Condition = { kind: "raw", sql: "a = 1" }
+  assert.equal(addCondition(sql, condition, withKeywords), `${sql}\nWHERE a = 1`)
+  const wrapped = `SELECT * FROM (${sql}) AS q\nWHERE a = 1`
+  assert.equal(addCondition(sql, condition, postgresqlDialect), wrapped)
 })

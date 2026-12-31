@@ -61,6 +61,54 @@ export interface LexicalRules {
   readonly isKeyword: (word: string, previous: string) => boolean
 }
 
+/** A function that the completion offers. */
+export interface KnownFunction {
+  readonly name: string
+  /** Its arguments, in parentheses. */
+  readonly signature: string
+  /** True when it returns rows, so that it can follow `FROM`. */
+  readonly returnsRows: boolean
+}
+
+/**
+ * What the completion offers besides the names of the catalog. What is offered is in upper case,
+ * apart from the functions, and the likeliest comes first. What it is looked up by is in lower case.
+ */
+export interface CompletionWords {
+  /** What can start a statement. */
+  readonly statementStarts: readonly string[]
+  /** What can start a query, or what `WITH` ends with. */
+  readonly queryStarts: readonly string[]
+  /** What can start an expression. */
+  readonly expressionStarts: readonly string[]
+  /** What can come before a relation in `FROM`. */
+  readonly relationStarts: readonly string[]
+  /** What can come between `EXPLAIN` and its statement. */
+  readonly explainOptions: readonly string[]
+  /** What usually follows a name or a value, by the clause it is in. */
+  readonly clauses: ReadonlyMap<string, readonly string[]>
+  /** What must follow a keyword, or two, that is not complete alone. */
+  readonly following: ReadonlyMap<string, readonly string[]>
+  /** The keywords that end an expression, as a value does. */
+  readonly values: ReadonlySet<string>
+  /** Every single keyword, sorted. */
+  readonly keywords: readonly string[]
+  /** The functions used most. */
+  readonly functions: readonly KnownFunction[]
+}
+
+/** The words that the formatter does not write as the others. All are in lower case. */
+export interface FormatWords {
+  /** The operators that can have nothing on their left, as in `-1`. */
+  readonly unaryOperators: ReadonlySet<string>
+  /** The keywords that are values: an operator after them has something on its left. */
+  readonly values: ReadonlySet<string>
+  /** The keywords written like a function: no space before the bracket. */
+  readonly functions: ReadonlySet<string>
+  /** The keywords that stay so after `AS`. Any other is the name of a column: `AS first`. */
+  readonly keywordsAfterAs: ReadonlySet<string>
+}
+
 /** The words of an engine that mean something to PostuiSQL. */
 export interface DialectWords {
   /**
@@ -68,6 +116,10 @@ export interface DialectWords {
    * they were typed, quotes included, and `previous` is empty when `word` is the first one.
    */
   readonly precedesPassword: (word: string, previous: string) => boolean
+  /** Whether a word, in lower case, can never name a table or a column without quotes. */
+  readonly isReserved: (word: string) => boolean
+  readonly completion: CompletionWords
+  readonly format: FormatWords
 }
 
 /** What a literal is written for. `condition` compares it with a column, as in `id = 42`. */
@@ -120,4 +172,11 @@ export interface Dialect {
   readonly repeatsPlaceholders: boolean
   /** Whether a sort can say where nulls go, with `NULLS FIRST` and `NULLS LAST`. */
   readonly ordersNulls: boolean
+  /** Whether a schema is one of the server itself, given its name in the catalog of a connection. */
+  readonly isSystemSchema: (schema: string) => boolean
+  /**
+   * The schemas where the server looks for a name without a schema before those of the search path,
+   * unless the path has them.
+   */
+  readonly searchedFirst: readonly string[]
 }

@@ -1,6 +1,6 @@
 // Suggests what to type next in a statement. It looks at the clause around the cursor instead of
 // parsing the whole statement, so it works on text that is not valid yet.
-import type { CatalogSnapshot, Dialect, Relation } from "../core/index.ts"
+import type { CatalogSnapshot, CompletionWords, Dialect, Relation } from "../core/index.ts"
 import { quoteIdentifier } from "../core/quote.ts"
 import {
   clauseAt,
@@ -8,6 +8,7 @@ import {
   hasFrom,
   Names,
   namedQueriesAt,
+  openingQuote,
   outputNamesAt,
   type Place,
   readPlace,
@@ -18,15 +19,6 @@ import {
   unquote,
   wordAt,
 } from "./completion-scope.ts"
-import {
-  allKeywords,
-  clauseWords,
-  expressionStarts,
-  followingWords,
-  knownFunctions,
-  queryStarts,
-  statementStarts,
-} from "./completion-words.ts"
 import {
   lastSpaceBefore,
   readTokens,
@@ -67,33 +59,13 @@ interface Typed {
   readonly end: number
   /** The beginning of the name, without its quote. */
   readonly prefix: string
-  readonly quoted: boolean
+  /** The quote that the name starts with, or an empty text. */
+  readonly quote: string
   readonly before: readonly Token[]
   readonly after: readonly Token[]
   /** True when a parenthesis already follows. */
   readonly called: boolean
 }
-
-/** Keywords that end an expression, as a value does. */
-const valueWords: ReadonlySet<string> = new Set([
-  "null",
-  "true",
-  "false",
-  "default",
-  "end",
-  "asc",
-  "desc",
-  "nothing",
-  "current_date",
-  "current_time",
-  "current_timestamp",
-  "current_role",
-  "current_user",
-  "session_user",
-  "localtime",
-  "localtimestamp",
-  "]",
-])
 
 /** What comes before a `*` that means every column. Elsewhere it multiplies. */
 const beforeStar: ReadonlySet<string> = new Set([
@@ -134,7 +106,7 @@ function readTyped(
   // Where the text after the cursor starts to count: the rest of the word does not.
   let resume = cursor
   let prefix = ""
-  let quoted = false
+  let quote = ""
   const isInside = token !== undefined && (cursor < token.end || !token.closed)
   switch (token?.kind) {
     case "line-comment":
@@ -161,8 +133,8 @@ function readTyped(
       )
       if (isClosed) end = token.end
       resume = end
-      prefix = unquote(sql.slice(start, cursor))
-      quoted = true
+      prefix = unquote(sql.slice(start, cursor), dialect)
+      quote = openingQuote(token.text, dialect)
       break
     }
   }
@@ -180,7 +152,7 @@ function readTyped(
   }
   const before = tokensBefore(sql, tokens, first, start, dialect)
   const after = tokensFrom(sql, tokens, resume, last, dialect)
-  return { start, end, prefix, quoted, before, after, called: after[0]?.text === "(" }
+  return { start, end, prefix, quote, before, after, called: after[0]?.text === "(" }
 }
 
 // The two sides of the cursor are read apart: in `o. FROM`, FROM would be taken for the name of a
@@ -267,14 +239,16 @@ interface Ranked {
 /** Collects the suggestions that match what is typed. Each group added ranks after the others. */
 class Suggestions {
   readonly prefix: string
-  readonly quoted: boolean
+  private readonly quoteTyped: string
+  private readonly words: CompletionWords
   private readonly found: Ranked[] = []
   private readonly seen = new Set<string>()
   private group = 0
 
-  constructor(typed: Typed) {
+  constructor(typed: Typed, words: CompletionWords) {
     this.prefix = typed.prefix.toLowerCase()
-    this.quoted = typed.quoted
+    this.quoteTyped = typed.quote
+    this.words = words
   }
 
   /** Ranks what is added from now on after what was, when they match equally well. */
@@ -284,7 +258,10 @@ class Suggestions {
 
   /** Writes a name as SQL. Whoever typed a quote gets quotes. */
   quote(name: string): string {
-    return this.quoted ? `"${name.replaceAll('"', '""')}"` : quoteIdentifier(name)
+    const quote = this.quoteTyped
+    return quote === ""
+      ? quoteIdentifier(name)
+      : `${quote}${name.replaceAll(quote, quote + quote)}${quote}`
   }
 
   /** Matches the names of something and returns how well the best one does, or null. */
@@ -306,7 +283,7 @@ class Suggestions {
   }
 
   addKeywords(words: readonly string[]): void {
-    if (this.quoted) return
+    if (this.quoteTyped !== "") return
     for (const word of words) {
       const match = this.match(word)
       // Letters found here and there in a keyword are noise next to names.
@@ -320,10 +297,10 @@ class Suggestions {
    * even the exact word does not come before a name: `to` gives `total` first.
    */
   addAllKeywords(): void {
-    if (this.prefix === "" || this.quoted) return
+    if (this.prefix === "" || this.quoteTyped !== "") return
     this.nextGroup()
     const start = this.prefix.toUpperCase()
-    for (const word of allKeywords) {
+    for (const word of this.words.keywords) {
       if (!word.startsWith(start)) continue
       this.add(startsWith, { kind: "keyword", label: word, text: word, detail: "" })
     }
@@ -344,8 +321,8 @@ class Suggestions {
   }
 
   addFunctions(returnsRows: boolean, called: boolean): void {
-    if (this.quoted) return
-    for (const known of knownFunctions) {
+    if (this.quoteTyped !== "") return
+    for (const known of this.words.functions) {
       if (returnsRows && !known.returnsRows) continue
       const { name, signature } = known
       const text = called ? name : signature === "()" ? `${name}()` : `${name}(`
@@ -370,6 +347,7 @@ interface Context {
   readonly names: Names
   readonly catalog: CatalogSnapshot | null
   readonly called: boolean
+  readonly dialect: Dialect
   readonly out: Suggestions
 }
 
@@ -405,18 +383,15 @@ function addMembers({ place, names, catalog, out }: Context): void {
 }
 
 /** Adds what can follow `FROM`, `JOIN`, `INTO`, `UPDATE`, `TABLE`. */
-function addRelations({ place, names, catalog, called, out }: Context): void {
+function addRelations({ place, names, catalog, called, dialect, out }: Context): void {
   const { frame, at } = place
   const clause = clauseAt(place)
   for (const name of namedQueriesAt(place)) out.addRelation(name, "with query")
   out.nextGroup()
-  const systemSchemas = new Set(
-    catalog?.schemas.filter((schema) => schema.system).map((schema) => schema.name),
-  )
   const others: Relation[] = []
   const ofSystem: Relation[] = []
   for (const relation of names.all()) {
-    if (systemSchemas.has(relation.schema)) ofSystem.push(relation)
+    if (dialect.isSystemSchema(relation.schema)) ofSystem.push(relation)
     else if (names.isVisible(relation)) out.addRelation(relation.name, describeKind(relation))
     else others.push(relation)
   }
@@ -430,8 +405,8 @@ function addRelations({ place, names, catalog, called, out }: Context): void {
   out.nextGroup()
   others.forEach(addQualified)
   out.nextGroup()
-  for (const { name, system } of catalog?.schemas ?? []) {
-    if (system && out.prefix === "") continue
+  for (const { name } of catalog?.schemas ?? []) {
+    if (out.prefix === "" && dialect.isSystemSchema(name)) continue
     const text = out.quote(name)
     out.add(out.match(name), { kind: "schema", label: text, text, detail: "schema" })
   }
@@ -441,7 +416,7 @@ function addRelations({ place, names, catalog, called, out }: Context): void {
   out.nextGroup()
   if (out.prefix !== "") ofSystem.forEach(addQualified)
   out.nextGroup()
-  if (readsRows) out.addKeywords(["LATERAL", "ONLY"])
+  if (readsRows) out.addKeywords(dialect.words.completion.relationStarts)
   else if (clause === "table" || clause === "view") out.addKeywords(["IF EXISTS"])
   if (wordAt(frame, at - 1) === "truncate") out.addKeywords(["TABLE"])
 }
@@ -477,12 +452,9 @@ function addColumnsInScope({ place, names, out }: Context, levels: readonly Sour
 }
 
 /** Adds columns of every visible relation, for a `SELECT` list typed before its `FROM`. */
-function addAnyColumns({ names, catalog, out }: Context): void {
-  const systemSchemas = new Set(
-    catalog?.schemas.filter((schema) => schema.system).map((schema) => schema.name),
-  )
+function addAnyColumns({ names, dialect, out }: Context): void {
   for (const relation of names.all()) {
-    if (systemSchemas.has(relation.schema) || !names.isVisible(relation)) continue
+    if (dialect.isSystemSchema(relation.schema) || !names.isVisible(relation)) continue
     for (const column of relation.columns) {
       out.addColumn({ ...column, typeName: `${column.typeName} · ${relation.name}` })
     }
@@ -491,15 +463,18 @@ function addAnyColumns({ names, catalog, out }: Context): void {
 }
 
 /** Tells whether the item before the place ends a name, a value or an expression. */
-function followsValue({ frame, at }: Place): boolean {
+function followsValue({ frame, at }: Place, { values }: CompletionWords): boolean {
   const previous = frame.items[at - 1]
   if (!previous) return false
   if (previous.word === "*") return beforeStar.has(wordAt(frame, at - 2))
-  return previous.word === "" || valueWords.has(previous.word)
+  return previous.word === "" || previous.word === "]" || values.has(previous.word)
 }
 
 /** Returns the words that can start a query at the place, or null when none is expected. */
-function startsAt({ frame, at }: Place): readonly string[] | null {
+function startsAt(
+  { frame, at }: Place,
+  { statementStarts, queryStarts, explainOptions }: CompletionWords,
+): readonly string[] | null {
   const previous = wordAt(frame, at - 1)
   const first = wordAt(frame, 0)
   if (at === 0) {
@@ -510,7 +485,7 @@ function startsAt({ frame, at }: Place): readonly string[] | null {
   }
   if (previous === "as" && (first === "create" || first === "prepare")) return queryStarts
   if (first === "explain" && (at === 1 || /^(?:analyze|analyse|verbose)$/.test(previous))) {
-    return [...queryStarts, "ANALYZE", "VERBOSE"]
+    return [...queryStarts, ...explainOptions]
   }
   if (first === "explain" && at === 2 && frame.items[1]?.group) return queryStarts
   if (/^(?:all|distinct)$/.test(previous)) {
@@ -554,7 +529,7 @@ function expectsAssignment({ frame, at }: Place): boolean {
 }
 
 function addExpression(context: Context, levels: readonly Source[][]): void {
-  const { place, called, out } = context
+  const { place, called, dialect, out } = context
   const { frame, at } = place
   const clause = clauseAt(place)
   const previous = wordAt(frame, at - 1)
@@ -570,20 +545,21 @@ function addExpression(context: Context, levels: readonly Source[][]): void {
     if (previous === "case") out.addKeywords(["WHEN"])
     if (at === 0) out.addKeywords(["SELECT", "DISTINCT"])
     if (clause === "values" || clause === "set") out.addKeywords(["DEFAULT"])
-    out.addKeywords(expressionStarts)
+    out.addKeywords(dialect.words.completion.expressionStarts)
   }
   out.addAllKeywords()
 }
 
 function addSuggestions(context: Context): void {
-  const { place, names, out } = context
+  const { place, names, dialect, out } = context
+  const words = dialect.words.completion
   const { frame, at } = place
   const previous = wordAt(frame, at - 1)
   if (previous === ".") {
     addMembers(context)
     return
   }
-  const starts = startsAt(place)
+  const starts = startsAt(place, words)
   if (starts) {
     out.addKeywords(starts)
     out.addAllKeywords()
@@ -598,19 +574,19 @@ function addSuggestions(context: Context): void {
   const isQueryInFrom =
     at === 0 && frame.parent !== null && expectsRelation({ frame: frame.parent, at: frame.index })
   if (isQueryInFrom) {
-    out.addKeywords(queryStarts)
+    out.addKeywords(words.queryStarts)
     return
   }
   const two = `${wordAt(frame, at - 2)} ${previous}`
-  const following = followingWords.get(two) ?? followingWords.get(previous)
+  const following = words.following.get(two) ?? words.following.get(previous)
   if (following) {
     out.addKeywords(following)
     out.addAllKeywords()
     return
   }
   const clause = clauseAt(place)
-  if (followsValue(place)) {
-    out.addKeywords(clauseWords.get(clause) ?? ["AS"])
+  if (followsValue(place, words)) {
+    out.addKeywords(words.clauses.get(clause) ?? ["AS"])
     out.addAllKeywords()
     return
   }
@@ -660,8 +636,9 @@ export function complete(
 ): Completion {
   const typed = readTyped(sql, cursor, tokens, dialect)
   if (!typed) return { start: cursor, end: cursor, suggestions: [] }
-  const out = new Suggestions(typed)
-  const place = readPlace(typed.before, typed.after)
-  addSuggestions({ place, names: new Names(catalog), catalog, called: typed.called, out })
+  const out = new Suggestions(typed, dialect.words.completion)
+  const place = readPlace(typed.before, typed.after, dialect)
+  const names = new Names(catalog, dialect)
+  addSuggestions({ place, names, catalog, called: typed.called, dialect, out })
   return { start: typed.start, end: typed.end, suggestions: out.ranked() }
 }

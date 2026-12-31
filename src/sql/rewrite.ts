@@ -7,7 +7,6 @@ import type { Dialect } from "../core/dialect.ts"
 import { RefusedError } from "../core/errors.ts"
 import type { Value } from "../core/result.ts"
 import type { FilterOperator } from "../core/type-registry.ts"
-import { reservedKeywords } from "./keywords.ts"
 import { type Statement, splitStatements } from "./statements.ts"
 import { type Token, tokenize } from "./tokenizer.ts"
 
@@ -169,8 +168,8 @@ function isWord(token: Token | undefined, word: string): boolean {
 }
 
 /** Tells whether the token can name a table or a column. */
-function isName(token: Token | undefined): boolean {
-  if (token?.kind === "keyword") return !reservedKeywords.has(token.text.toLowerCase())
+function isName(token: Token | undefined, dialect: Dialect): boolean {
+  if (token?.kind === "keyword") return !dialect.words.isReserved(token.text.toLowerCase())
   return token?.kind === "identifier" || (token?.kind === "quoted-identifier" && token.closed)
 }
 
@@ -182,9 +181,9 @@ function textOf(sql: string, tokens: readonly Token[]): string {
 }
 
 /** Returns the index after a name such as `public.orders`, or -1. */
-function endOfName(tokens: readonly Token[], from: number): number {
+function endOfName(tokens: readonly Token[], from: number, dialect: Dialect): number {
   let at = from
-  while (isName(tokens[at])) {
+  while (isName(tokens[at], dialect)) {
     if (tokens[at + 1]?.text !== ".") return at + 1
     at += 2
   }
@@ -192,10 +191,10 @@ function endOfName(tokens: readonly Token[], from: number): number {
 }
 
 /** Returns the index after a column of a select list, or -1 if it is not `*`, `o.*` or a name. */
-function endOfSelected(tokens: readonly Token[], from: number): number {
+function endOfSelected(tokens: readonly Token[], from: number, dialect: Dialect): number {
   let at = from
-  while (isName(tokens[at]) && tokens[at + 1]?.text === ".") at += 2
-  return tokens[at]?.text === "*" ? at + 1 : endOfName(tokens, from)
+  while (isName(tokens[at], dialect) && tokens[at + 1]?.text === ".") at += 2
+  return tokens[at]?.text === "*" ? at + 1 : endOfName(tokens, from, dialect)
 }
 
 /** Returns the index of the parenthesis that closes the one at `open`, or -1. */
@@ -332,7 +331,7 @@ function parse(sql: string, statement: Statement, dialect: Dialect): Query | nul
   // may be an aggregate or return several rows.
   let at = 1
   for (;;) {
-    at = endOfSelected(tokens, at)
+    at = endOfSelected(tokens, at, dialect)
     if (at === -1) return null
     if (tokens[at]?.text !== ",") break
     at += 1
@@ -353,12 +352,12 @@ function parse(sql: string, statement: Statement, dialect: Dialect): Query | nul
     at = closeAt + 3
   } else {
     if (isWord(open, "only")) at += 1
-    at = endOfName(tokens, at)
+    at = endOfName(tokens, at, dialect)
     if (at === -1) return null
     if (isWord(tokens[at], "as")) {
-      if (!isName(tokens[at + 1])) return null
+      if (!isName(tokens[at + 1], dialect)) return null
       at += 2
-    } else if (isName(tokens[at])) {
+    } else if (isName(tokens[at], dialect)) {
       at += 1
     }
   }
@@ -624,7 +623,7 @@ function readValue(
 }
 
 function readColumnCondition(tokens: readonly Token[], dialect: Dialect): ColumnCondition | null {
-  const at = endOfName(tokens, 0)
+  const at = endOfName(tokens, 0, dialect)
   const column = at === -1 ? null : readName(tokens[at - 1], dialect)
   if (column === null) return null
 
@@ -662,7 +661,7 @@ function readColumnCondition(tokens: readonly Token[], dialect: Dialect): Column
 
 function readSort(sql: string, tokens: readonly Token[], dialect: Dialect): Sort {
   const raw: RawSort = { kind: "raw", sql: textOf(sql, tokens) }
-  let at = endOfName(tokens, 0)
+  let at = endOfName(tokens, 0, dialect)
   const column = at === -1 ? null : readName(tokens[at - 1], dialect)
   if (column === null) return raw
   const descending = isWord(tokens[at], "desc")

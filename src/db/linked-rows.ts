@@ -62,7 +62,7 @@ function columnOf(field: Field, relation: Relation): string | null {
 
 /** Whether a statement reads a table more than once, as when it is joined to itself. */
 function isReadTwice({ sql, catalog }: ResultShape, { oid }: Relation, dialect: Dialect): boolean {
-  const names = new Names(catalog)
+  const names = new Names(catalog, dialect)
   return relationsRead(sql, dialect).filter((path) => names.find(path)?.oid === oid).length > 1
 }
 

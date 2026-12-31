@@ -114,6 +114,6 @@ export function relationsRead(sql: string, dialect: Dialect): string[][] {
     }
   }
 
-  readFrame(readPlace(tokenize(sql, dialect), []).frame, [], false)
+  readFrame(readPlace(tokenize(sql, dialect), [], dialect).frame, [], false)
   return paths
 }

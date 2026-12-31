@@ -78,7 +78,7 @@ export function analyzeEditability(
   catalog: CatalogSnapshot,
   engine: Engine,
 ): Editability {
-  const names = new Names(catalog)
+  const names = new Names(catalog, engine.dialect)
   const reads = new Map<number, number>()
   for (const path of relationsRead(sql, engine.dialect)) {
     const oid = names.find(path)?.oid
