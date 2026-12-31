@@ -137,6 +137,13 @@ function heightsOf(runs: readonly (readonly Dot[])[], width: number, zero: ZeroL
   return heights
 }
 
+/** Sets a dot of a fill, which has one dot in two. */
+function setFill(canvas: Canvas, x: number, y: number, series: number): void {
+  if ((x + y) % 2 === 0) {
+    canvas.set(x, y, fillDot(series))
+  }
+}
+
 /** Fills between the lines and zero with one dot in two. The lowest series is in front. */
 function drawFills(
   canvas: Canvas,
@@ -147,14 +154,19 @@ function drawFills(
   for (let x = 0; x < canvas.width; x++) {
     const columns = heights
       .map((one, index) => ({ index, height: one[x] ?? 0 }))
-      .sort((a, b) => Math.abs(b.height) - Math.abs(a.height) || b.index - a.index)
+      .sort((a, b) => Math.abs(a.height) - Math.abs(b.height) || a.index - b.index)
+    // Each dot is set once, by the series in front: the others only show above it.
+    let above = 0
+    let below = 0
     for (const { index, height } of columns) {
-      for (let at = 1; at <= Math.abs(height); at++) {
-        const y = height > 0 ? zero.top - at : zero.bottom + at
-        if ((x + y) % 2 === 0) {
-          canvas.set(x, y, fillDot(index))
-        }
+      for (let at = above + 1; at <= height; at++) {
+        setFill(canvas, x, zero.top - at, index)
       }
+      for (let at = below + 1; at <= -height; at++) {
+        setFill(canvas, x, zero.bottom + at, index)
+      }
+      above = Math.max(above, height)
+      below = Math.max(below, -height)
     }
   }
 }

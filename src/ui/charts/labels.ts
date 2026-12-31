@@ -91,7 +91,11 @@ export function placePoints(
 ): readonly PlacedLabel[] {
   const distance = labels.length < 2 ? columns : (columns - 1) / (labels.length - 1)
   for (let every = Math.ceil(2 / distance); every <= Math.max(1, labels.length); every++) {
-    const shown = labels.filter((_, index) => index % every === 0).map(onOneLine)
+    // Goes from one to the next: with thousands of points, passing the others each time is slow.
+    const shown: string[] = []
+    for (let index = 0; index < labels.length; index += every) {
+      shown.push(onOneLine(labels[index] ?? ""))
+    }
     const longest = shown.reduce((most, text) => Math.max(most, widthOf(text)), 0)
     const room = shown.length < 2 ? columns : Math.floor(every * distance) - 1
     if (room < Math.min(shortest, longest)) {
