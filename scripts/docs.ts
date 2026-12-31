@@ -3,13 +3,15 @@
 // Without a path, it is about every document. With --check, writes nothing and fails when a file no
 // longer has the content it would get. The release does it for all of them. No test does it for
 // docs/keys.md and docs/cli.md: every ticket that adds an action or a command would otherwise change
-// them, and conflict with the others. Settings change rarely, so a test does it for docs/config.md.
+// them, and conflict with the others. Settings change rarely, so a test does it for docs/config.md, and another
+// one for the drawings of docs/layout.md.
 import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { commands } from "../src/cli/commands/index.ts"
 import { guideDocument } from "../src/cli/guide.ts"
 import { configDocument } from "./config-doc.ts"
 import { keysDocument, registeredActions, registeredCommands } from "./keys-doc.ts"
+import { layoutDocument, layoutPage } from "./layout-doc.ts"
 
 const fileOf = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url))
 
@@ -24,6 +26,8 @@ export const documents: readonly GeneratedDocument[] = [
   { path: "docs/keys.md", content: () => keysDocument(registeredActions(), registeredCommands()) },
   { path: "docs/config.md", content: configDocument },
   { path: "docs/cli.md", content: cliDocument },
+  // Written by hand, but for its drawings.
+  { path: layoutPage, content: layoutDocument },
 ]
 
 /** The guide for agents, which is also the reference of the command line. */

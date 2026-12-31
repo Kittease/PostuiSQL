@@ -16,15 +16,23 @@ import { basename, dirname, join } from "node:path"
 import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { registeredActions } from "../scripts/keys-doc.ts"
+import { countDrawings, layoutPage, settingsOf, withDrawings } from "../scripts/layout-doc.ts"
 import { mainPackageName } from "../scripts/npm-packages.ts"
 import { commands } from "../src/cli/commands/index.ts"
 import { parse } from "../src/cli/parse.ts"
 import { createConfigService } from "../src/config/service.ts"
 import { createFakeServices } from "../src/core/fakes/index.ts"
-import { defaultSettings, parsePanelLayout, writePanelLayout } from "../src/core/index.ts"
+import {
+  defaultSettings,
+  PanelLayoutError,
+  parsePanelLayout,
+  writePanelLayout,
+} from "../src/core/index.ts"
 import { createApp } from "../src/ui/app.ts"
 import { argumentProblem, parseCommand } from "../src/ui/command-line/registry.ts"
+import { layoutGroup } from "../src/ui/help.ts"
 import { displayKeys, parseKeys } from "../src/ui/keymap/keys.ts"
+import { builtInLayout } from "../src/ui/layout.ts"
 import {
   parseChosenName,
   parseHiddenLists,
@@ -35,6 +43,7 @@ const root = fileURLToPath(new URL("..", import.meta.url))
 const written = [
   "README.md",
   "docs/files.md",
+  "docs/layout.md",
   "docs/faq.md",
   "docs/terminals.md",
   "docs/CONTRIBUTING.md",
@@ -254,6 +263,135 @@ describe("the layouts of docs/files.md", () => {
   })
 })
 
+describe("docs/layout.md", () => {
+  const page = read(layoutPage)
+  const mistakes = page.split("\n## Mistakes in a line\n")[1]?.split("\n## ")[0] ?? ""
+  const plain = (cell: string) => cell.replaceAll("\\|", "|")
+  /** The rows of the table of mistakes: a wrong line, what is said of it, and a right one. */
+  const rows = [...mistakes.matchAll(/^\| `(.*?)` \| (.*) \| `(.*?)` \|$/gm)].map(
+    ([, wrong = "", message = "", right = ""]) => ({
+      wrong: wrong === '""' ? "" : plain(wrong),
+      message: plain(message),
+      right: plain(right),
+    }),
+  )
+
+  /** The mistake that the parser finds in a line, or null. */
+  function mistakeIn(line: string): string | null {
+    try {
+      parsePanelLayout(line)
+      return null
+    } catch (error) {
+      assert.ok(error instanceof PanelLayoutError)
+      return error.message
+    }
+  }
+
+  test("has the drawings and the messages of the app", async () => {
+    assert.equal(blocksOf(page).filter(({ language }) => language === "text").length > 20, true)
+    assert.equal(
+      countDrawings(page),
+      blocksOf(page).filter(({ language }) => language === "text").length,
+      "A drawing needs a comment right before it that says how it is made: see scripts/layout-doc.ts",
+    )
+    assert.equal(await withDrawings(page), page, "Run: npm run docs -- docs/layout.md")
+  })
+
+  test("a drawing that is not what the app draws is found", async () => {
+    const old = "<!-- plans 60x16: :layout 5 | 6; g1 -->\n```text\nold\n```\n"
+    const made = await withDrawings(old)
+    assert.match(made, /^before +g1\n┌─+┬─+┐ /m)
+    assert.match(made, /│ 5 +│ 6\* +│ /)
+    assert.equal(await withDrawings(made), made)
+    await assert.rejects(
+      withDrawings("<!-- messages 60x16: g5; g6 -->\n```text\n```\n"),
+      /must give one message, not 0/,
+    )
+  })
+
+  test("has lines that PostuiSQL writes in the same way", () => {
+    const code = codeOf(page.replace(mistakes, "")).map(plain)
+    const lines = code
+      .map((text) => text.replace(/^:layout /, ""))
+      .filter((text) => /\d/.test(text) && /^[\d|/():%\s-]+$/.test(text))
+    assert.ok(new Set(lines).size > 12)
+    for (const line of lines) {
+      assert.equal(writePanelLayout(parsePanelLayout(line)), line)
+    }
+  })
+
+  test("its example of config.toml has no mistake, and the names of the page", () => {
+    const { value, problems } = settingsOf(page)
+    assert.deepEqual(problems, [])
+    const example = blocksOf(page).find(({ language }) => language === "toml")?.text ?? ""
+    for (const { name, layout } of value.layout) {
+      assert.ok(example.includes(`\n${name} = "${writePanelLayout(layout)}"\n`), name)
+    }
+    const names = value.layout.map(({ name }) => name)
+    assert.deepEqual(names, ["default", "focus", "review"])
+    assert.equal(writePanelLayout(builtInLayout), "1/2/3/4 | 5/6")
+    assert.deepEqual(value.layout[0]?.layout, builtInLayout)
+    // `large` is the example of a name that does not exist.
+    const used = codeOf(page).flatMap((text) => /^:layout ([a-z]+)$/.exec(text)?.[1] ?? [])
+    assert.deepEqual(
+      [...new Set(used)].filter((name) => !names.includes(name)),
+      ["reset", "large"],
+    )
+  })
+
+  test("its example of state/panels.json is read as it says", () => {
+    const text = blocksOf(page).find(({ language }) => language === "json")?.text ?? ""
+    const layout = parsePanelsFile(text)
+    assert.ok(layout)
+    assert.ok(text.includes(`"layout": "${writePanelLayout(layout)}"`))
+    assert.equal(parseChosenName(text), "review")
+    assert.deepEqual(parseHiddenLists(text, layout), [1])
+  })
+
+  test("has every message of the parser, each with a right line", () => {
+    assert.equal(rows.length, mistakes.match(/^\| `/gm)?.length)
+    for (const { wrong, message, right } of rows) {
+      assert.equal(mistakeIn(wrong), message, wrong)
+      assert.equal(mistakeIn(right), null, right)
+      assert.equal(writePanelLayout(parsePanelLayout(right)), right)
+    }
+    // A message without what changes in it: the numbers, and what the line has.
+    const kinds = new Set(rows.map(({ message }) => message.replace(/\d+|^".*?"/g, "…")))
+    const source = read("src/core/panel-layout.ts")
+    assert.equal(kinds.size, source.match(/new PanelLayoutError\(/g)?.length)
+  })
+
+  test("has every key of the group Layout of the help", () => {
+    const keys = [...page.matchAll(/<kbd>(.*?)<\/kbd>/g)].map(([, one = ""]) =>
+      one.replace("&lt;", "<").replace("&gt;", ">"),
+    )
+    const actions = registeredActions().filter(({ group }) => group === layoutGroup)
+    assert.ok(actions.length > 10)
+    for (const { id, bindings } of actions) {
+      assert.ok(
+        bindings.some((binding) => keys.includes(displayKeys(parseKeys(binding.keys)))),
+        `Nothing says what ${id} does`,
+      )
+    }
+  })
+
+  test("writes keys with a number as they are typed", () => {
+    const bound = registeredActions().flatMap(({ bindings }) =>
+      bindings.map(({ keys }) => displayKeys(parseKeys(keys))),
+    )
+    const counted = codeOf(page).filter((text) => /^(\d+ )?Ctrl\+w /.test(text))
+    assert.ok(counted.length > 2)
+    for (const text of counted) {
+      const keys = text
+        .split(" ")
+        .filter((word) => !/^\d+$/.test(word))
+        .join(" ")
+      // The last line of the screen has a key and what it does.
+      assert.ok(bound.includes(keys) || keys === "Ctrl+w s sidebar", text)
+    }
+  })
+})
+
 describe("the links of the documents", () => {
   /** The anchors that GitHub gives to the headings of a document. */
   function anchorsOf(document: string): string[] {
@@ -323,7 +461,16 @@ describe("the links of the documents", () => {
 
   test("the README leads to every document for users", () => {
     const readme = read("README.md")
-    for (const name of ["keys", "config", "files", "cli", "terminals", "faq", "CONTRIBUTING"]) {
+    for (const name of [
+      "keys",
+      "config",
+      "files",
+      "layout",
+      "cli",
+      "terminals",
+      "faq",
+      "CONTRIBUTING",
+    ]) {
       assert.ok(readme.includes(`(docs/${name}.md)`), name)
     }
   })

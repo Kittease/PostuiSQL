@@ -121,7 +121,7 @@ In the interface, the Queries & reports panel lists the snippets (`◇`) and the
 
 ## Layouts
 
-A layout says where the six panels are, how large, and which ones are hidden. It is one line, with the numbers that the panels have in their border. The `[layout]` section of `config.toml` gives names to layouts, for you or for everyone who works on the repository:
+A layout says where the six panels are, how large, and which ones are hidden. It is one line, with the numbers that the panels have in their border. [Layout](layout.md) explains it with drawings, and has the keys and the mistakes. The `[layout]` section of `config.toml` gives names to layouts, for you or for everyone who works on the repository:
 
 ```toml
 # .postuisql/config.toml
@@ -167,7 +167,7 @@ In the interface:
 - `"layout"` is there once you change that layout with keys, or use one that has no name. It wins over `config.toml` until you go to a layout by its name or type `:layout reset`. Without it, an edit of `config.toml` is followed the next time PostuiSQL opens.
 - `"sidebar"` has the panels that <kbd>Ctrl+w s</kbd> hides, to show the same ones again.
 
-You do not have to write this file, and removing it brings `default` back. The file of an older version, which has two sizes, is still read.
+A line in `"layout"` that has a mistake counts as none. You do not have to write this file, and removing it brings `default` back. The file of an older version, which has two sizes, is still read.
 
 ## Reports
 

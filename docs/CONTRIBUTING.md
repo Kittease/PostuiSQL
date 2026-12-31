@@ -55,9 +55,10 @@ CI runs the second one. When you change a test for a good reason, say it: `npm r
 | --- | --- |
 | [keys.md](keys.md) and [cli.md](cli.md) | `npm run docs`, before a release |
 | [config.md](config.md) | `npm run docs -- docs/config.md`, when a setting changes |
-| The [README](../README.md), [files.md](files.md), [faq.md](faq.md), [terminals.md](terminals.md) and this file | Written by hand |
+| The drawings and messages of [layout.md](layout.md) | `npm run docs -- docs/layout.md`, when the interface or the text around them changes |
+| The rest of [layout.md](layout.md), the [README](../README.md), [files.md](files.md), [faq.md](faq.md), [terminals.md](terminals.md) and this file | Written by hand |
 
-`test/user-docs.test.ts` checks the files written by hand: their keys and commands exist, their example files have no mistake, the links between documents lead somewhere, and the pictures of the README have a text for those who cannot see them. Write keys as `<kbd>gg</kbd>`, with the names that the help shows, so that it finds them.
+`test/user-docs.test.ts` checks the files written by hand and the drawings of `layout.md`, which `scripts/layout-doc.ts` makes with the app: their keys and commands exist, their example files have no mistake, the links between documents lead somewhere, and the pictures of the README have a text for those who cannot see them. Write keys as `<kbd>gg</kbd>`, with the names that the help shows, so that it finds them.
 
 ## Development database
 

@@ -188,6 +188,7 @@ What was not given a size follows the screen and the content:
 - What the program does by itself shows nothing: opening the table of the last session reads its rows and leaves Results hidden, and a connection that fails leaves the focus where it is when Profiles is hidden.
 - The only panel shown cannot be hidden, and a message says why. `Ctrl+w s` is refused in the same way when only lists are shown.
 - The first time, a message says which keys show the panel again. Later ones say nothing: hiding three panels must not leave three messages to read. It leaves when the panel is shown again. While no list is shown, the last line has `Ctrl+w s sidebar`.
+- The first time, a message says which keys show the panel again. Later ones say nothing: hiding three panels must not leave three messages to read. The last line of the screen has the keys that show what is hidden: `g3 g5 show`, and `Ctrl+w s sidebar` for the lists while none is shown.
 - `Ctrl+w s` remembers the lists that it hid until they are shown. One that `g2` showed by itself is hidden with the others the next time, and comes back with them. One that the layout leaves out, or that `Ctrl+w c` hid, stays hidden.
 - While a panel is zoomed, `Ctrl+w c` and `Ctrl+w s` do nothing and say so. `g1` to `g6` zoom the panel they go to, and a hidden one is in its place when the zoom ends.
 - A report is in the place of Results, so `Ctrl+w c` hides it as it hides Results, and `g5` or `g6` shows it again. It stays when no other panel is shown, even if closing it would bring SQL back.
@@ -233,6 +234,8 @@ From the default layout, these keys give the layouts that people ask for most:
 | `5 \| 6`: the query on the left, its results on the right | `g6` `Ctrl+w L`, then `Ctrl+w s` |
 | Schema above SQL on the left, Results on the whole right | `g6` `Ctrl+w L`, `g5` `Ctrl+w 2 J`, then `Ctrl+w c` in 1, 3 and 4 |
 | `6/(1/2/3/4 \| 5)`: Results over the whole width, the rest below | `g6` `Ctrl+w K` |
+
+`docs/layout.md` explains layouts to the users, with drawings and messages that the app makes (`scripts/layout-doc.ts`).
 
 This is what each key gives on three layouts, with the focus on 5. In the second one, the lists that the line leaves out are hidden on the far left, and are not written here.
 
@@ -753,7 +756,7 @@ Rules that keep parallel work from colliding:
 - `npm run docs` writes the generated documentation: `docs/keys.md` for the actions and the commands typed after `:`, `docs/config.md` for the settings, and `docs/cli.md` for the command line. Run it before the tag of a release, not in each ticket: the release stops when it is out of date. Only a ticket that changes a setting or a theme token runs `npm run docs -- docs/config.md`.
   - The innermost context wins. An action with `yields` leaves its keys to the contexts around while it has no use for them, as `n` does in a list without a search.
 - A feature exports its actions as a function of the app. An action with a `hint` is in the hint line wherever its keys work. The help lists every action, starting with the contexts of the focus. It answers every key: one that does nothing there, or a click, is named in its border with the key that closes it.
-- A feature exports its actions as a function of the app. An action with a `hint` is in the hint line wherever its keys work. Its `short` label is used when there is no room for every hint. The help lists every action, starting with the contexts of the focus.
+- A feature exports its actions as a function of the app. An action with a `hint` is in the hint line wherever its keys work. Its `short` label is used when there is no room for every hint. The help lists every action, starting with the contexts of the focus. Those that change the layout have a `group` of their own, after the others that work everywhere.
   - Its search (`src/ui/help-search.ts`) leaves only the lines that have every word typed, in their keys, description, id or section. A key is found from its start, as it is shown or as the configuration names it: `gd` does not find `PgDn`, and `pagedown` does.
 - A panel says which of its components has the focus (`component`), so that `component:<name>` bindings apply.
 - Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list.actions.ts` then work on it, and `openItem` receives the item to open.

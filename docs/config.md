@@ -91,7 +91,7 @@ A colour is written between quotes: #rrggbb, a number from 0 to 255, default, or
 
 ## Layouts
 
-The `[layout]` section gives names to layouts, to go from one to another. A layout is one line with the numbers of the panels, which their borders show: `|` puts panels side by side, `/` puts one above the other, and parentheses group:
+The `[layout]` section gives names to layouts, to go from one to another. [layout.md](layout.md) explains layouts with drawings. A layout is one line with the numbers of the panels, which their borders show: `|` puts panels side by side, `/` puts one above the other, and parentheses group:
 
 ```toml
 [layout]

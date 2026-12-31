@@ -48,6 +48,30 @@ The `.postuisql/` directory of your repository: profiles, snippets, reports and 
 
 Yes, in `config.toml`. See [keys.md](keys.md) and [config.md](config.md). In the interface, <kbd>?</kbd> lists the keys in force, and <kbd>/</kbd> searches the list.
 
+## How do I get my panels back?
+
+Type `:layout reset`. It forgets what you moved, resized or hid since you went to the layout you are on. To go to the layout you start with, type `:layout default`.
+
+To show one hidden panel, press <kbd>g1</kbd> to <kbd>g6</kbd>, with its number: the last line of the screen says which ones are hidden. <kbd>Ctrl+w s</kbd> shows those on the left together. When one panel has the whole screen, <kbd>+</kbd> shows the others again. See [Layout](layout.md#go-back-to-the-first-layout).
+
+## How do I share a layout with my team?
+
+Place the panels, type `:layout`, and copy the line that it shows to the `[layout]` section of `.postuisql/config.toml` in your repository, with a name:
+
+```toml
+[layout]
+review = "2/5 | 6"
+```
+
+Commit the file. Everyone who opens PostuiSQL in the repository can then type `:layout review`. With the name `default`, it is the layout they start with, unless they have changed theirs. See [Give names to layouts](layout.md#give-names-to-layouts).
+
+## Why did a panel leave the screen?
+
+- The terminal is too small for every panel of your layout. Those you used the longest ago leave, and come back when it is larger. <kbd>g1</kbd> to <kbd>g6</kbd> show them now. See [The terminal is too small](layout.md#the-terminal-is-too-small).
+- It is hidden: <kbd>Ctrl+w c</kbd> hides the panel you are in, and <kbd>Ctrl+w s</kbd> those on the left. The last line of the screen has the keys that show them.
+- A report is open. It takes the place of the SQL and of the results, until <kbd>Esc</kbd> closes it.
+- Another panel has the whole screen. <kbd>+</kbd> puts the others back.
+
 ## The mouse no longer selects text in my terminal
 
 PostuiSQL takes the mouse while it is open: a click goes to a panel, a row, a cell or a tab, and the wheel scrolls what is under the pointer. Hold Shift to select text as usual, or Option in iTerm2 and in the Terminal of macOS. To leave the mouse to the terminal, write `mouse = false` in the `[ui]` section of `config.toml`.

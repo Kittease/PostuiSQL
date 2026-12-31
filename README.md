@@ -165,7 +165,7 @@ https://github.com/user-attachments/assets/2adaefd5-cd90-4c40-a67a-f314e75c6102
 
 ### Arrange the panels
 
-<kbd>Ctrl+w +</kbd> and <kbd>Ctrl+w -</kbd> make the panel you are in taller or shorter, <kbd>Ctrl+w &gt;</kbd> and <kbd>Ctrl+w &lt;</kbd> make it wider or narrower, and <kbd>Ctrl+w =</kbd> resets the sizes. Where a panel cannot be taller, as in the panels on the left of a short terminal, <kbd>Ctrl+w +</kbd> makes it wider. They take a count, as in vim, typed before Ctrl+w or after it: `10 Ctrl+w >` and `Ctrl+w 10 >` both widen by ten columns. <kbd>Ctrl+w c</kbd> hides the panel you are in, and <kbd>g1</kbd> to <kbd>g6</kbd>, with the number of a panel, show it again where it was. <kbd>Ctrl+w s</kbd> hides the panels on the left together, so that the SQL and the results have the whole width, and pressed again it shows them. Running a statement shows the results if they are hidden. <kbd>Ctrl+w H</kbd>, <kbd>Ctrl+w J</kbd>, <kbd>Ctrl+w K</kbd> and <kbd>Ctrl+w L</kbd> put the panel you are in at the far left, at the bottom, at the top or at the far right: from the results, `Ctrl+w L` then `Ctrl+w s` leave the SQL on the left and its results on the right. With the number of a panel, they put it on that side of that one: `Ctrl+w 2 J` puts it below the schema. <kbd>Ctrl+w x</kbd> exchanges it with the next one, or with the panel of the number, and <kbd>Ctrl+w r</kbd> rotates the panels of its row or column. A whole layout is also one line with the numbers of the panels: `:layout 2/5 | 6` puts the schema above the SQL, and the results on the whole right. Give names to those you like in [`config.toml`](docs/files.md#layouts), for you or for your team, and <kbd>Ctrl+w Space</kbd> goes from one to the next. When the terminal is too small for every panel, those you used the longest ago leave the screen until there is room, and <kbd>g1</kbd> to <kbd>g6</kbd> show them. <kbd>+</kbd> alone shows the SQL, the results or any other panel in full screen, and pressed again it puts the others back. The keys and the settings are yours to change too, in [`config.toml`](docs/config.md).
+Put each panel where you want it. A layout is one line, with the numbers that the panels have in their border: `:layout 5 | 6` puts the query on the left and its results on the right, and `:layout reset` goes back. Keys change it too. <kbd>Ctrl+w H</kbd>, <kbd>Ctrl+w J</kbd>, <kbd>Ctrl+w K</kbd> and <kbd>Ctrl+w L</kbd> move the panel you are in to a side of the screen, <kbd>Ctrl+w &gt;</kbd> makes it wider, <kbd>Ctrl+w c</kbd> hides it, and <kbd>g1</kbd> to <kbd>g6</kbd> show it again. PostuiSQL remembers your layout, and `config.toml` can give names to several, for you or for your team. <kbd>+</kbd> alone shows one panel in full screen. [Layout](docs/layout.md) explains all of it, with drawings.
 
 https://github.com/user-attachments/assets/56aa55ea-ffcb-4698-8050-7b277857ff40
 
@@ -224,24 +224,30 @@ They follow vim, counts included: <kbd>5j</kbd> goes down five rows. The bottom 
 | <kbd>gt</kbd> | go to the next buffer, or to a number |
 | <kbd>+</kbd> | zoom the panel, or put the others back |
 | <kbd>Ctrl+w +</kbd> | make the panel taller, or else wider |
+| <kbd>Ctrl+w &gt;</kbd> | make the panel wider |
+| <kbd>Ctrl+w =</kbd> | make the size of every panel automatic |
+| <kbd>Ctrl+w L</kbd> | put the panel far right, or right of panel N |
+| <kbd>Ctrl+w x</kbd> | exchange the panel with the next, or panel N |
 | <kbd>Ctrl+w c</kbd> | hide the panel, until you go to it |
 | <kbd>Ctrl+w s</kbd> | hide panels 1 to 4, or show them again |
-| <kbd>Ctrl+w L</kbd> | put the panel far right, or right of panel N |
 | <kbd>Ctrl+w Space</kbd> | go to the next layout of config.toml |
 | <kbd>:</kbd> | type a command |
 | <kbd>Ctrl+c</kbd> | cancel what is running |
 | <kbd>q</kbd> | quit |
 
+N is a number that you type before the last key: `Ctrl+w 2 L` puts the panel on the right of panel 2.
+
 [docs/keys.md](docs/keys.md) has the others, and the commands typed after <kbd>:</kbd>.
 
 ## Configuration
 
-Settings, colours, keys and layouts are in `config.toml`, in `~/.postuisql/` for you or in the `.postuisql/` directory of a repository for everyone who works on it. Every key can be changed. See [the settings](docs/config.md) and [how to change the keys](docs/keys.md#change-the-keys).
+Settings, colours, keys and layouts are in `config.toml`, in `~/.postuisql/` for you or in the `.postuisql/` directory of a repository for everyone who works on it. Every key can be changed. See [the settings](docs/config.md), [the layouts](docs/layout.md#give-names-to-layouts) and [how to change the keys](docs/keys.md#change-the-keys).
 
 ## Documentation
 
 - [Keys](docs/keys.md): every action and command, and how to change the keys
 - [Configuration](docs/config.md): settings, themes and colours
+- [Layout](docs/layout.md): where the panels are, how large, and how to change it, with drawings
 - [Profiles, snippets and reports](docs/files.md): the files of `.postuisql/`
 - [Command line](docs/cli.md): every command, for scripts and AI agents
 - [Terminals](docs/terminals.md): what was checked in which one, missing keys, 16 colours and ASCII
@@ -255,6 +261,7 @@ Settings, colours, keys and layouts are in `config.toml`, in `~/.postuisql/` for
 - One connection is open at a time. `:db` goes to another database of the same server.
 - Tables, columns and roles are created and changed in SQL: there is no form for them.
 - There is no SSH tunnel. Open one with `ssh -L`, and give its local port to the profile.
+- Several panels cannot share one place as tabs, and the mouse does not move or resize them: [the keys](docs/layout.md#the-keys) do.
 - The editor does not have the text objects, registers, macros and `.` of vim.
 
 ## Licence
