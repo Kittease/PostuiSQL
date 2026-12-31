@@ -7,11 +7,11 @@ import { addCondition, readFilters } from "../src/sql/rewrite.ts"
 import { openedDialog } from "../src/ui/components/dialog.ts"
 import {
   buildCondition,
-  filterColumns,
   formatValues,
   takesValue,
   valueProblem,
 } from "../src/ui/filter/conditions.ts"
+import { filterColumns } from "../src/ui/filter/testing.ts"
 import { openTable } from "../src/ui/open-table.ts"
 import { createTestDatabase } from "./helpers/db.ts"
 import { createTestProject, type TestInterface } from "./helpers/interface.ts"

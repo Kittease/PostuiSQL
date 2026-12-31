@@ -1,16 +1,20 @@
 // The conditions that can be built on a column without writing SQL: the operators its type has, and
 // how the values that are typed are read.
-import type { Field, TypeDefinition, Value } from "../../core/index.ts"
-import { type Codec, createTypeRegistry, InvalidValueError } from "../../pg/types/index.ts"
+import {
+  type Codec,
+  type Field,
+  type FilterOperator,
+  InvalidValueError,
+  type TypeRegistry,
+  type Value,
+} from "../../core/index.ts"
 import {
   addCondition,
   type ColumnCondition,
   type Condition,
-  type FilterOperator,
   removeCondition,
   replaceCondition,
 } from "../../sql/rewrite.ts"
-import { unorderedTypes } from "./filter.ts"
 
 /** A column that a condition can be about. */
 export interface FilterColumn {
@@ -24,49 +28,16 @@ export interface FilterColumn {
   readonly operators: readonly FilterOperator[]
 }
 
-/** "char", name, text, char and varchar: the types that LIKE takes. */
-const stringTypes: ReadonlySet<number> = new Set([18, 19, 25, 1042, 1043])
-const textType = 25
-
-/** xid, which has no order, then cid and line, which do not have `<>` either. */
-const equalityTypes: ReadonlyMap<number, readonly FilterOperator[]> = new Map([
-  [28, ["=", "<>", "IN"]],
-  [29, ["=", "IN"]],
-  [628, ["=", "IN"]],
-])
-
-const nullChecks: readonly FilterOperator[] = ["IS NULL", "IS NOT NULL"]
-const equalities: readonly FilterOperator[] = ["=", "<>"]
-const orders: readonly FilterOperator[] = ["<", "<=", ">", ">="]
 const patterns: readonly FilterOperator[] = ["LIKE", "ILIKE"]
-
-function operatorsOf(typeOid: number, codec: Codec): readonly FilterOperator[] {
-  if (unorderedTypes.has(typeOid)) {
-    return nullChecks
-  }
-  if (codec.kind === "boolean") {
-    return [...equalities, ...nullChecks]
-  }
-  const known = equalityTypes.get(typeOid)
-  if (known !== undefined) {
-    return [...known, ...nullChecks]
-  }
-  // An extension type has another OID in each database.
-  const isString = stringTypes.has(typeOid) || /^(?:.*\.)?citext$/.test(codec.typeName)
-  return [...equalities, ...orders, ...(isString ? patterns : []), "IN", ...nullChecks]
-}
 
 /**
  * The columns of a result that conditions can name. Those that share a name are left out: the
  * server could not tell which one is meant.
- *
- * @param types those of the connection.
  */
 export function filterColumns(
   fields: readonly Field[],
-  types: readonly TypeDefinition[],
+  types: TypeRegistry,
 ): readonly FilterColumn[] {
-  const registry = createTypeRegistry(types)
   const uses = new Map<string, number>()
   for (const { name } of fields) {
     uses.set(name, (uses.get(name) ?? 0) + 1)
@@ -74,24 +45,20 @@ export function filterColumns(
   return fields
     .filter(({ name }) => uses.get(name) === 1)
     .map(({ name, typeOid }): FilterColumn => {
-      const codec = registry.codec(typeOid)
-      const definition = types.find(({ oid }) => oid === typeOid)
-      const labels = definition?.kind === "enum" ? definition.labels : []
-      return { name, typeOid, codec, labels, operators: operatorsOf(typeOid, codec) }
+      const labels = types.labels(typeOid) ?? []
+      const operators = types.operators(typeOid)
+      return { name, typeOid, codec: types.codec(typeOid), labels, operators }
     })
 }
 
-/** A column that the rows do not have. Every operator is offered, and the server checks the rest. */
-export function unknownColumn(name: string): FilterColumn {
-  const operators: readonly FilterOperator[] = [
-    ...equalities,
-    ...orders,
-    ...patterns,
-    "IN",
-    ...nullChecks,
-  ]
-  const codec = createTypeRegistry().codec(textType)
-  return { name, typeOid: null, codec, labels: [], operators }
+/**
+ * A column that the rows do not have. It is taken for a text, which has every operator, and the
+ * server checks the rest.
+ */
+export function unknownColumn(name: string, types: TypeRegistry): FilterColumn {
+  const text = types.oid("text") ?? 0
+  const operators = types.operators(text)
+  return { name, typeOid: null, codec: types.codec(text), labels: [], operators }
 }
 
 /** Whether an operator is followed by a value. */

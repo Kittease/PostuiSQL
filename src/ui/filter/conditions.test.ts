@@ -7,15 +7,14 @@ import {
   buildCondition,
   type DraftCondition,
   type FilterColumn,
-  filterColumns,
   formatValues,
   needsText,
   parseValues,
-  unknownColumn,
   valueProblem,
   valueText,
   withConditions,
 } from "./conditions.ts"
+import { filterColumns, unknownColumn } from "./testing.ts"
 
 const status: TypeDefinition = {
   kind: "enum",

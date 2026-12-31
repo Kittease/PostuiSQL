@@ -5,9 +5,10 @@ import {
   quoteIdentifier,
   quoteLiteral,
   RefusedError,
+  type TypeRegistry,
   type Value,
 } from "../../core/index.ts"
-import { engineOf } from "../../engines/index.ts"
+import { engineOf, typesOf } from "../../engines/index.ts"
 import {
   addCondition,
   addSort,
@@ -27,15 +28,6 @@ import type { AppState } from "../state.ts"
 
 /** The longest value written in a condition, in characters. A longer one would bury the SQL. */
 export const longestValue = 10_000
-
-/**
- * The types that PostgreSQL cannot sort, and whose `=` does not exist or compares something else,
- * such as the area of a box: json, xml, jsonpath, refcursor, point, path, box, polygon and circle,
- * and the arrays of each.
- */
-export const unorderedTypes: ReadonlySet<number> = new Set([
-  114, 199, 142, 143, 4072, 4073, 1790, 2201, 600, 1017, 602, 1019, 603, 1020, 604, 1027, 718, 719,
-])
 
 /** The first statement of the SQL panel with that text. The one under the cursor comes first. */
 function findStatement({ editor }: AppState, sql: string): Statement | null {
@@ -152,7 +144,7 @@ export function cycleSort(app: App): void {
     return
   }
   const { name, typeOid } = field
-  if (unorderedTypes.has(typeOid)) {
+  if (!typesOf(connection).isOrdered(typeOid)) {
     notify(
       state,
       `${engineOf(connection.target).name} has no order for the type of "${name}".`,
@@ -179,8 +171,8 @@ export function cycleSort(app: App): void {
 }
 
 /** The condition that a column has this value. */
-function conditionOf({ name, typeOid }: Field, value: Value): Condition {
-  return value !== null && unorderedTypes.has(typeOid)
+function conditionOf({ name, typeOid }: Field, value: Value, types: TypeRegistry): Condition {
+  return value !== null && !types.isOrdered(typeOid)
     ? { kind: "raw", sql: `${quoteIdentifier(name)}::text = ${quoteLiteral(value)}` }
     : { kind: "column", column: name, operator: "=", values: [value], typeOid }
 }
@@ -190,7 +182,8 @@ export function filterByValue(app: App): void {
   const { state } = app
   const { grid } = state
   const field = grid === null ? null : fieldOf(state, grid)
-  if (grid === null || field === null || readyConnection(state) === null) {
+  const connection = field === null ? null : readyConnection(state)
+  if (grid === null || field === null || connection === null) {
     return
   }
   if (grid.newRow !== null) {
@@ -215,8 +208,9 @@ export function filterByValue(app: App): void {
   if (statement === null) {
     return
   }
+  const condition = conditionOf(field, value, typesOf(connection))
   const change = (sql: string): string => {
-    const filtered = addCondition(sql, conditionOf(field, value))
+    const filtered = addCondition(sql, condition)
     const added = conditionTexts(filtered).at(-1) ?? ""
     return conditionTexts(sql).includes(added) ? sql : filtered
   }

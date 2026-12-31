@@ -1,7 +1,7 @@
 // The filter builder: the conditions of the statement of the rows, in a list over the panels. They
 // are added, changed and removed there without writing SQL, then applied together.
-import { type Engine, RefusedError, visible } from "../../core/index.ts"
-import { engineOf } from "../../engines/index.ts"
+import { type Engine, RefusedError, type TypeRegistry, visible } from "../../core/index.ts"
+import { engineOf, typesOf } from "../../engines/index.ts"
 import {
   type ColumnCondition,
   type Condition,
@@ -50,6 +50,8 @@ interface Entry extends DraftCondition {
 export interface FilterBuilder {
   /** The engine that the statement runs on. */
   readonly engine: Engine
+  /** The types of its database. */
+  readonly types: TypeRegistry
   /** The columns of the rows, without those that share a name. */
   readonly columns: readonly FilterColumn[]
   /** How many conditions the statement has. */
@@ -101,9 +103,11 @@ export function openBuilder(app: App): void {
     return
   }
   const { conditions } = filters
+  const types = typesOf(connection)
   const builder: FilterBuilder = {
     engine: engineOf(connection.target),
-    columns: filterColumns(state.grid.fields, connection.types),
+    types,
+    columns: filterColumns(state.grid.fields, types),
     count: conditions.length,
     entries: [],
     list: createList(),
@@ -267,12 +271,12 @@ function change(builder: FilterBuilder, { origin, id }: Entry, condition: Condit
 }
 
 /** The column of a condition, when the form can show the whole of the condition. */
-function columnOf({ columns }: FilterBuilder, condition: Condition): FilterColumn | null {
+function columnOf({ columns, types }: FilterBuilder, condition: Condition): FilterColumn | null {
   if (condition.kind === "raw") {
     return null
   }
   const name = condition.column
-  const column = columns.find((one) => one.name === name) ?? unknownColumn(name)
+  const column = columns.find((one) => one.name === name) ?? unknownColumn(name, types)
   return column.operators.includes(condition.operator) ? column : null
 }
 
