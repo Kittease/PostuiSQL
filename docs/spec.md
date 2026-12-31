@@ -51,6 +51,9 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 ```
 
 - Sidebar, top to bottom: **1 Profiles**, **2 Schema**, **3 Changes**, **4 Queries & reports**. On a short terminal the focused sidebar panel expands and the others collapse to one line.
+- The user can change two sizes: the width of the sidebar, and the height of SQL against Results. `Ctrl+w +` makes the focused panel larger: taller in the main pane, and wider in the sidebar, where the heights follow the focus and the content. `Ctrl+w >` makes any panel wider. A count is a number of rows or columns.
+  - The sidebar keeps at least 26 columns, the main pane 34, SQL 5 rows and Results 7. A size that the screen has no room for is reduced on the screen only, and comes back with the room.
+  - The zoom changes no size. A size that was not changed follows the screen and the statement, and `Ctrl+w =` goes back to that.
 - The smallest terminal is 60x16. Below, a single message asks for more room.
 - A terminal can have fewer colours, glyphs and keys than the prototype uses. `docs/terminals.md` says what was checked in which one, and how.
 - Main pane: **5 SQL** above **6 Results**. Results tabs: Results, Structure, Chart, Explain, Relations (Structure and Relations only for a table).
@@ -68,9 +71,9 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 
 | Context | Keys |
 | --- | --- |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer shown before / forward again · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `[` `]` results tabs · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `g<` last messages · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer shown before / forward again · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes · `[` `]` results tabs · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `g<` last messages · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice · select: the keys of lists |
 | Command line | text, edited as in a shell · `Enter` run · `Tab` / `Shift+Tab` complete the name, then the next / previous one · `Up` / `Down` or `Ctrl+p` / `Ctrl+n` earlier / later commands · `Esc`, `Ctrl+c` or `Backspace` on an empty line leave |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button, `j k` scroll · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice, `Enter` starts a line in a text of several lines · select: the keys of lists |
@@ -174,9 +177,12 @@ Two scopes with the same layout. The repository scope is the nearest `.postuisql
   reports/*.toml       # dashboards
 ~/.postuisql/state/    # history, last session (user scope only)
   history/*.jsonl      # one file for each profile, one JSON object for each statement
+  panels.json          # the sizes that the user gave to the panels
 ```
 
 `state/session.json` holds the last profile that was connected to and the table that was open. The table is opened again when that profile is the next one connected to, if it still exists and the SQL panel is empty. Its rows are read too, and the focus stays where it is. A repository profile is remembered with the path of its `.postuisql`. A connection from a URL changes nothing in this file, nor does a table of another database that `:db` went to. A missing or damaged file counts as no last session.
+
+`state/panels.json` holds the sizes of the panels, whatever the connection is. It is written when the interface closes, if they changed, and read when it opens. A missing or damaged file counts as sizes that nobody changed.
 
 ```toml
 # profiles.toml

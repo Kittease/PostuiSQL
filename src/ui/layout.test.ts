@@ -65,3 +65,17 @@ test("the SQL panel grows with the statement, up to two fifths of the height", (
   assert.equal(rowsOf("sql", 160, 50, { contentRows: () => 90 }), 19)
   assert.equal(rowsOf("sql", 60, 16, { contentRows: () => 90 }), 5)
 })
+
+test("the sizes that the user chose leave every panel its least size, at every size", () => {
+  for (let columns = minimumSize.columns; columns <= 200; columns += 7) {
+    for (let rows = minimumSize.rows; rows <= 70; rows += 3) {
+      for (const wanted of [1, 30, 999]) {
+        const sizes = { sidebarColumns: wanted, sqlRows: wanted }
+        for (const { id, rect } of place(columns, rows, { sizes }).panels) {
+          const least = id === "sql" ? 5 : id === "results" ? 7 : 3
+          assert.ok(rect.rows >= least && rect.columns >= 26, `${id} at ${columns}x${rows}`)
+        }
+      }
+    }
+  }
+})

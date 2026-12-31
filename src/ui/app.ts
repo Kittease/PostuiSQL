@@ -29,7 +29,7 @@ import { endSearch, typeSearch } from "./list.actions.ts"
 import { createPointer } from "./mouse.ts"
 import { createNotificationTimer } from "./notifications.ts"
 import type { ActionSet, App, CommandSet, Feature, PanelArea, PanelInput } from "./panel.ts"
-import { panels } from "./panels/index.ts"
+import { contentRowsOf, panels } from "./panels/index.ts"
 import { drawAscii, drawColorless } from "./plain-cells.ts"
 import { StandardInput, StandardOutput } from "./standard-streams.ts"
 import { type AppState, createState } from "./state.ts"
@@ -142,8 +142,9 @@ function drawApp(
     expanded: state.lastSidebar,
     zoomed: state.zoomed,
     hidden: hiddenPanels(state),
+    sizes: state.panelSizes.sizes,
     messageRows: message.length,
-    contentRows: (id) => panels.find((panel) => panel.id === id)?.contentRows?.(state) ?? 0,
+    contentRows: (id) => contentRowsOf(state, id),
   })
   if (layout === null) {
     drawTooSmall(screen)

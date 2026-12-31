@@ -7,6 +7,17 @@ import { mainPanels, type PanelId, type SidebarPanelId, sidebarPanels } from "./
 /** The smallest screen the panels fit in. */
 export const minimumSize = { columns: 60, rows: 16 } as const
 
+/** The sizes that the user gave to the panels. Null for one that follows the screen and the content. */
+export interface PanelSizes {
+  /** The width of the sidebar, borders included. */
+  readonly sidebarColumns: number | null
+  /** The height of the SQL panel, borders included. The Results panel has the rest. */
+  readonly sqlRows: number | null
+}
+
+/** The sizes of someone who resized nothing. */
+export const automaticSizes: PanelSizes = { sidebarColumns: null, sqlRows: null }
+
 /** What the layout depends on, besides the size of the screen. */
 export interface LayoutInput {
   readonly focus: PanelId
@@ -16,6 +27,8 @@ export interface LayoutInput {
   readonly zoomed: boolean
   /** The panels that are not on the screen, whose place the others of the main pane take. */
   readonly hidden?: readonly PanelId[]
+  /** The sizes that the user chose, as far as the screen has room for them. */
+  readonly sizes?: PanelSizes
   /** The rows of a message that does not fit in the status line: none unless given. */
   readonly messageRows?: number
   /** How many rows the content of a panel would fill, or 0 when it does not say. */
@@ -44,8 +57,20 @@ const border = 2
 /** From this height of the work area, the whole sidebar is open. Below, one panel is. */
 const tallWorkArea = 32
 
-function sidebarColumns(columns: number): number {
-  return columns >= 120 ? 34 : columns >= 96 ? 30 : 26
+/** The rows below the panels: the status line and the hint line. */
+const barRows = 2
+
+/** The least of each part, whatever the user asks for: what they have on the smallest screen. */
+const leastSidebarColumns = 26
+const leastMainColumns = minimumSize.columns - leastSidebarColumns
+const leastSqlRows = 5
+const leastResultsRows = 7
+
+/** The width of the sidebar on a screen of that many columns. */
+function sidebarColumns(columns: number, wanted: number | null): number {
+  const automatic = columns >= 120 ? 34 : columns >= 96 ? 30 : leastSidebarColumns
+  const most = columns - leastMainColumns
+  return Math.max(leastSidebarColumns, Math.min(wanted ?? automatic, most))
 }
 
 function sidebarSizes(rows: number, input: LayoutInput): number[] {
@@ -56,9 +81,36 @@ function sidebarSizes(rows: number, input: LayoutInput): number[] {
   return sidebarPanels.map((id) => (id === "profiles" ? profiles : id === "schema" ? -2 : -1))
 }
 
-function sqlRows(rows: number, input: LayoutInput): number {
-  const wanted = Math.max(8, border + input.contentRows("sql"))
-  return Math.max(5, Math.min(wanted, Math.floor(rows * 0.4)))
+/** The height of the SQL panel in a work area of that many rows. */
+function sqlRows(rows: number, wanted: number | null, contentRows: number): number {
+  if (wanted !== null) {
+    return Math.max(leastSqlRows, Math.min(wanted, rows - leastResultsRows))
+  }
+  const automatic = Math.max(8, border + contentRows)
+  return Math.max(leastSqlRows, Math.min(automatic, Math.floor(rows * 0.4)))
+}
+
+/**
+ * Makes the sidebar wider, or narrower when `by` is negative, starting from its width on the screen.
+ * At a limit, the sizes stay as they are: one that this screen has no room for is not lost.
+ */
+export function resizeSidebar(screen: Rect, sizes: PanelSizes, by: number): PanelSizes {
+  const shown = sidebarColumns(screen.columns, sizes.sidebarColumns)
+  const next = sidebarColumns(screen.columns, shown + by)
+  return next === shown ? sizes : { sidebarColumns: next, sqlRows: sizes.sqlRows }
+}
+
+/** Makes the SQL panel taller, or shorter when `by` is negative, as `resizeSidebar` does. */
+export function resizeSql(
+  screen: Rect,
+  sizes: PanelSizes,
+  by: number,
+  contentRows: number,
+): PanelSizes {
+  const rows = screen.rows - barRows
+  const shown = sqlRows(rows, sizes.sqlRows, contentRows)
+  const next = sqlRows(rows, shown + by, contentRows)
+  return next === shown ? sizes : { sidebarColumns: sizes.sidebarColumns, sqlRows: next }
 }
 
 /** Cuts a rect in two: that many rows, and the rows below. */
@@ -81,9 +133,10 @@ function placePanels(work: Rect, input: LayoutInput): PlacedPanel[] {
   if (input.zoomed) {
     return [{ id: input.focus, rect: work }]
   }
-  const [side, main] = cutColumns(work, sidebarColumns(work.columns))
+  const { sizes = automaticSizes } = input
+  const [side, main] = cutColumns(work, sidebarColumns(work.columns, sizes.sidebarColumns))
   const sidebar = split(side, "rows", sidebarSizes(work.rows, input))
-  const sql = sqlRows(main.rows, input)
+  const sql = sqlRows(main.rows, sizes.sqlRows, input.contentRows("sql"))
   const shown = mainPanels.filter((id) => input.hidden?.includes(id) !== true)
   const pane = split(
     main,
@@ -112,7 +165,7 @@ export function layoutOf(screen: Rect, input: LayoutInput): Layout | null {
     return null
   }
   const { messageRows = 0 } = input
-  const [work, bars] = cutRows(screen, screen.rows - 2 - messageRows)
+  const [work, bars] = cutRows(screen, screen.rows - barRows - messageRows)
   const inside: Rect = { ...bars, x: screen.x + 1, columns: screen.columns - 2 }
   const [message, lines] = cutRows(inside, messageRows)
   const [status, hints] = cutRows(lines, 1)
@@ -127,7 +180,7 @@ const messageLimit = 5
 
 /** How many rows a message can take on a screen of that many rows. */
 export function mostMessageRows(rows: number): number {
-  return Math.max(0, Math.min(messageLimit, rows - 2 - leastWorkRows))
+  return Math.max(0, Math.min(messageLimit, rows - barRows - leastWorkRows))
 }
 
 /** Says that the screen is too small, in the middle of it. */
