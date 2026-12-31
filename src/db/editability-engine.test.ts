@@ -20,6 +20,7 @@ const invented: Engine = {
   describeServer: ({ version }) => `InventedDB ${version}`,
   buildChanges: () => assert.fail("No change is written."),
   buildComparison: () => assert.fail("No row is compared."),
+  readPlan: () => assert.fail("No plan is asked for."),
 }
 
 test("a table of the system belongs to the engine of the connection", () => {

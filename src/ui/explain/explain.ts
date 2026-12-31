@@ -2,12 +2,12 @@
 import {
   type Connection,
   isCancelled,
+  type ReadPlan,
   RefusedError,
   ServerError,
   type Value,
   visible,
 } from "../../core/index.ts"
-import { positionInStatement, type ReadPlan, readPlan } from "../../db/explain-run.ts"
 import { engineOf } from "../../engines/index.ts"
 import {
   bindNamedParameters,
@@ -135,7 +135,8 @@ async function explain(
   const { vim } = state.editor
   const before = vim.buffer.text
   const { text } = statement
-  const { dialect } = engineOf(connection.target)
+  const engine = engineOf(connection.target)
+  const { dialect } = engine
   const bound = bindNamedParameters(text, dialect)
   const { sql } = bound
   const params = bound.names.map((name): Value => values[name] ?? "")
@@ -146,7 +147,7 @@ async function explain(
   try {
     read = await busy(app, { label }, async (signal) => {
       try {
-        return await readPlan(connection, sql, { analyze, params, signal }, dialect)
+        return await engine.readPlan(connection, sql, { analyze, params, signal })
       } catch (error) {
         // The server gives the same code to a statement that exceeds its time limit.
         if (signal.aborted && isCancelled(error)) {
@@ -157,11 +158,10 @@ async function explain(
     })
   } catch (error) {
     if (error instanceof ServerError && error.position !== null) {
-      const position = positionInStatement(sql, error.position, analyze, dialect)
       // Unless the user went on with the text meanwhile.
-      if (position !== null && vim.mode === "normal" && vim.buffer.text === before) {
+      if (vim.mode === "normal" && vim.buffer.text === before) {
         // The server counts characters, from 1.
-        const original = positionBeforeBinding(text, position, dialect)
+        const original = positionBeforeBinding(text, error.position, dialect)
         const offset = [...text].slice(0, original - 1).join("").length
         vim.moveTo(vim.buffer.positionAt(from + statement.start + offset))
       }

@@ -1,12 +1,17 @@
 import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import { describe, test } from "node:test"
-import { RefusedError } from "../core/index.ts"
-import { explainCommands } from "../engines/postgresql/explain.ts"
-import { PlanFormatError, type PlanNode, parseExplain, type QueryPlan } from "./explain.ts"
+import { RefusedError } from "../../core/index.ts"
+import {
+  explainCommands,
+  PlanFormatError,
+  type PlanNode,
+  parseExplain,
+  type QueryPlan,
+} from "./explain.ts"
 
 // Real output for the seed on Postgres 18, and for a table like `products` on Postgres 14.
-const fixtures = new URL("../../test/fixtures/explain/", import.meta.url)
+const fixtures = new URL("../../../test/fixtures/explain/", import.meta.url)
 
 function parseOne(text: string): QueryPlan {
   const plans = parseExplain(text)

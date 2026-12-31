@@ -1,6 +1,5 @@
 // The nodes of a plan as rows, and what they say in words. Nothing here draws.
-import { visible } from "../../core/index.ts"
-import type { PlanNode, QueryPlan } from "../../db/explain.ts"
+import { type PlanNode, type QueryPlan, visible } from "../../core/index.ts"
 import { formatCompact, formatNumber, formatShort } from "../charts/numbers.ts"
 import type { ListItem } from "../components/list.ts"
 
@@ -35,52 +34,9 @@ export function writeMs(ms: number): string {
   return ms < 999.95 ? `${ms.toFixed(1)} ms` : `${formatNumber(ms / 1000, 2)} s`
 }
 
-/** What the server says of a node under some name. */
-function detailOf({ details }: PlanNode, name: string): string {
-  return details.find((detail) => detail.name === name)?.value ?? ""
-}
-
-/** The type of a node as `EXPLAIN` writes it in text: `Hash Left Join`, `HashAggregate`. */
-function typeOf(node: PlanNode): string {
-  const { type } = node
-  const join = detailOf(node, "Join Type")
-  if (join !== "" && join !== "Inner") {
-    return type.endsWith(" Join") ? `${type.slice(0, -4)}${join} Join` : `${type} ${join} Join`
-  }
-  if (type === "ModifyTable") {
-    return detailOf(node, "Operation") || type
-  }
-  if (type === "Aggregate") {
-    const strategy = detailOf(node, "Strategy")
-    const mode = detailOf(node, "Partial Mode")
-    const prefix = mode === "Partial" || mode === "Finalize" ? `${mode} ` : ""
-    const kind = strategy === "Hashed" ? "Hash" : strategy === "Sorted" ? "Group" : ""
-    return `${prefix}${strategy === "Mixed" ? "Mixed" : kind}Aggregate`
-  }
-  return type
-}
-
-/** What a node does and to what: `Index Scan using orders_pkey on orders o`. */
-export function labelOf(node: PlanNode): string {
-  const { relation, alias, index, subplan } = node
-  const parts = [typeOf(node)]
-  if (detailOf(node, "Parallel Aware") === "true") {
-    parts.unshift("Parallel")
-  }
-  if (subplan !== null) {
-    parts.unshift(`${subplan}:`)
-  }
-  if (index !== null) {
-    parts.push("using", index)
-  }
-  const target = relation ?? alias
-  if (target !== null) {
-    parts.push("on", target)
-    if (alias !== null && alias !== target) {
-      parts.push(alias)
-    }
-  }
-  return visible(parts.join(" "))
+/** What a node does and to what, as its engine says it, without what would disturb the terminal. */
+export function labelOf({ label }: PlanNode): string {
+  return visible(label)
 }
 
 /**

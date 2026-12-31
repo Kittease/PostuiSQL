@@ -32,6 +32,7 @@ const invented: Engine = {
     warnings: [],
   }),
   buildComparison: () => assert.fail("No row is compared."),
+  readPlan: () => assert.fail("No plan is asked for."),
 }
 
 test("the colours of a text follow the engine of the connection when it changes", () => {

@@ -7,7 +7,7 @@ export interface ShownPlan {
   readonly sql: string
   /** Whether the statement ran to be measured. Otherwise there are only estimates. */
   readonly analyzed: boolean
-  /** The JSON of the server, which is what is copied. */
+  /** The answer of the server, which is what is copied. */
   readonly text: string
   /** The rows of `list`, in the same order. Null for the title of a query. */
   readonly rows: readonly (PlanRow | null)[]

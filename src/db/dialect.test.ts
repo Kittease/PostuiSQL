@@ -77,6 +77,7 @@ const invented: Engine = {
     sql: "COMPARE ?",
     params: original.map((one) => one.value),
   }),
+  readPlan: () => assert.fail("No plan is asked for."),
 }
 
 const { relation: customers } = fakeTable({

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { describe, test } from "node:test"
-import { computedField, createShopDatabase, FakeConnection } from "../core/fakes/index.ts"
-import { isCancelled, PgError, RefusedError } from "../core/index.ts"
-import { positionInStatement, readPlan } from "../engines/postgresql/explain.ts"
+import { computedField, createShopDatabase, FakeConnection } from "../../core/fakes/index.ts"
+import { isCancelled, PgError, RefusedError } from "../../core/index.ts"
 import { PlanFormatError } from "./explain.ts"
+import { positionInStatement, readPlan } from "./explain-run.ts"
 
 const text = readFileSync(
-  new URL("../../test/fixtures/explain/hash-join.json", import.meta.url),
+  new URL("../../../test/fixtures/explain/hash-join.json", import.meta.url),
   "utf8",
 )
 const measured = "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) delete from orders"
@@ -116,6 +116,24 @@ describe("what goes wrong", () => {
       await assert.rejects(reading, PlanFormatError)
     }
   })
+})
+
+test("an error of the server is placed in the statement, whatever was sent before it", async () => {
+  const wrong = "delete from orders"
+  for (const analyze of [false, true]) {
+    const sent = analyze ? measured : planned
+    const places: [sent: number, given: number | null][] = [
+      [sent.length - wrong.length + 13, 13],
+      [2, null],
+    ]
+    for (const [position, given] of places) {
+      const connection = connect()
+      const fields = { severity: "ERROR", code: "42P01", message: "no such table", hint: "Look." }
+      connection.database.failOn(sent, new PgError({ ...fields, position }))
+      const expected = new PgError({ ...fields, position: given })
+      await assert.rejects(readPlan(connection, wrong, { analyze }), expected)
+    }
+  }
 })
 
 test("the position of an error is given in the statement", () => {

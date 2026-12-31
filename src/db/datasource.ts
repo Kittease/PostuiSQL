@@ -6,10 +6,10 @@ import { ConnectionError, cancelledError, PgError, RefusedError } from "../core/
 import { firstPageRows, nextPageRows } from "../core/pages.ts"
 import type { Field, Notice, ResultSet, Row, Value } from "../core/result.ts"
 import { defaultSettings } from "../core/settings.ts"
+import { type PlanNode, parseExplain } from "../engines/postgresql/explain.ts"
 import { movedBy } from "../pg/results.ts"
 import { orAborted, Turns } from "../pg/turns.ts"
 import { type Statement, splitStatements } from "../sql/statements.ts"
-import { type PlanNode, parseExplain } from "./explain.ts"
 import { rowsOf, WindowCache } from "./window-cache.ts"
 
 /** How many rows are kept of a statement that runs once. */

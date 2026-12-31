@@ -14,6 +14,7 @@ function engine(id: string): Engine {
     describeServer: ({ version }) => `${id} ${version}`,
     buildChanges: () => assert.fail("No change is written."),
     buildComparison: () => assert.fail("No row is compared."),
+    readPlan: () => assert.fail("No plan is asked for."),
   }
 }
 

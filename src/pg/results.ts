@@ -123,13 +123,18 @@ export function toPgError(fields: ReportFields): PgError {
 
 /** The same error, for a statement that has `characters` in front of it in the text of the user. */
 export function movedBy(error: PgError, characters: number): PgError {
+  return placedAt(error, error.position === null ? null : error.position + characters)
+}
+
+/** The same error, at this position in the text, or nowhere in it. */
+export function placedAt(error: PgError, position: number | null): PgError {
   return new PgError({
     severity: error.severity,
     code: error.code,
     message: error.message,
     detail: error.detail,
     hint: error.hint,
-    position: error.position === null ? null : error.position + characters,
+    position,
     internalPosition: error.internalPosition,
     internalQuery: error.internalQuery,
     where: error.where,

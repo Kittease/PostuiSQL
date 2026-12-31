@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { describe, test } from "node:test"
-import { parseExplain } from "../../db/explain.ts"
+import { parseExplain } from "../../engines/postgresql/explain.ts"
 import {
   amountOf,
   describeNode,

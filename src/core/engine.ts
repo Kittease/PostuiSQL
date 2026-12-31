@@ -5,9 +5,10 @@ import type {
   ChangeStatement,
   ComparisonQuery,
 } from "./change.ts"
-import type { ServerInfo } from "./connection.ts"
+import type { Connection, ServerInfo } from "./connection.ts"
 import type { Dialect } from "./dialect.ts"
 import { RefusedError } from "./errors.ts"
+import type { ReadPlan, ReadPlanOptions } from "./plan.ts"
 import type { TypeDefinition } from "./type-definition.ts"
 import type { TypeRegistry } from "./type-registry.ts"
 import { visible } from "./visible.ts"
@@ -56,6 +57,19 @@ export interface Engine {
    * order: whether the column still has that value, compared as the statement does.
    */
   readonly buildComparison: (statement: ChangeStatement, catalog: ChangeCatalog) => ComparisonQuery
+  /**
+   * Asks the server how it runs one statement. With `analyze` the statement runs to be measured, and
+   * all it changed is undone, whether it worked, failed or was cancelled. A transaction that the user
+   * opened stays open, with what was done before.
+   *
+   * Rejects with a `RefusedError` when `sql` cannot be explained, and with a `ServerError` when the
+   * server refuses it: its position is the one in `sql`, whatever was sent around it.
+   */
+  readonly readPlan: (
+    connection: Connection,
+    sql: string,
+    options: ReadPlanOptions,
+  ) => Promise<ReadPlan>
 }
 
 /** The engine of a target that names none. */
