@@ -1,0 +1,289 @@
+{
+  "approved": [
+    {
+      "name": "docs/cli.md › schema show › Show the columns, keys, foreign keys and indexes of a table or a view. Usage: `postuisql schema show… (f3bf877169f1)",
+      "now": "removed",
+      "reason": "TSQL-142 adds the row level security policies to what schema show prints: every earlier key is still there."
+    },
+    {
+      "name": "docs/cli.md › schema show › [{\"schema\":\"public\",\"name\":\"order_line_returns\",\"kind\":\"table\",\"estimated_rows\":200,\"columns\":[{\"nam… (bea211cefac1)",
+      "now": "removed",
+      "reason": "TSQL-142 adds the row level security policies to what schema show prints: every earlier key is still there."
+    },
+    {
+      "name": "src/config/paths.test.ts › repository directory › the search stops at the home directory",
+      "now": "836904686ae8",
+      "reason": "TSQL-153 checks one more case."
+    },
+    {
+      "name": "src/config/settings.test.ts › a repository › replaces the user values key by key",
+      "now": "d17bca0fd0a4",
+      "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
+    },
+    {
+      "name": "src/config/settings.test.ts › defaults › the definitions describe every setting and hold its default",
+      "now": "85d548ba1b87",
+      "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
+    },
+    {
+      "name": "src/config/settings.test.ts › reads every section",
+      "now": "2871cac83914",
+      "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
+    },
+    {
+      "name": "src/db/changeset.test.ts › function table",
+      "now": "c0e5525ad0a5",
+      "reason": "TSQL-142 adds the row level security to the details of a table, and the sample tables of the tests need it."
+    },
+    {
+      "name": "src/launch.test.ts › a URL › says where to connect, with its password apart",
+      "now": "9c179418f165",
+      "reason": "TSQL-141 keeps the password of a URL as a secret that no log can print. The tests give and read it as one, and check the same behaviour."
+    },
+    {
+      "name": "src/main.test.ts › an unknown profile ends with 2 and the names there are",
+      "now": "b29fa4becd53",
+      "reason": "TSQL-153 runs the program away from the profiles of the user. What is checked is the same."
+    },
+    {
+      "name": "src/main.test.ts › function run",
+      "now": "c1b6f0575030",
+      "reason": "TSQL-153 runs the program away from the profiles of the user. What is checked is the same."
+    },
+    {
+      "name": "src/ui/database.test.ts › from a URL, keeps its password and options, and is named after the new database",
+      "now": "30cd83bce4c9",
+      "reason": "TSQL-141 keeps the password of a URL as a secret that no log can print. The tests give and read it as one, and check the same behaviour."
+    },
+    {
+      "name": "src/ui/editor/external-editor.actions.test.ts › the command of the settings is given to the editor",
+      "now": "1fe58477fcad",
+      "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
+    },
+    {
+      "name": "src/ui/editor/view.test.ts › keys › the letters of the app are text in insert mode",
+      "now": "63fa8e2f8d73",
+      "reason": "TSQL-143: with editor.auto_pairs, a bracket typed in insert mode also writes the one that closes it. The setting turns it off."
+    },
+    {
+      "name": "src/ui/editor/view.test.ts › typing in 1,000 lines draws a frame quickly",
+      "now": "removed",
+      "reason": "TSQL-143 runs the same test on 1,000 and 5,000 lines, under new titles."
+    },
+    {
+      "name": "src/ui/feature.test.ts › a feature takes what is typed in its own mode, except the keys that are bound",
+      "now": "19fd12a83971",
+      "reason": "TSQL-154 and TSQL-155 add fields to the state of the help, which these tests write by hand."
+    },
+    {
+      "name": "src/ui/focus.test.ts › the help takes the keys, and the panel behind it is still known",
+      "now": "e64735ae3b1b",
+      "reason": "TSQL-154 and TSQL-155 add fields to the state of the help, which these tests write by hand."
+    },
+    {
+      "name": "src/ui/focus.test.ts › the last feature that wants the keys gets them, below a search and the help",
+      "now": "bd07c6bf3430",
+      "reason": "TSQL-154 and TSQL-155 add fields to the state of the help, which these tests write by hand."
+    },
+    {
+      "name": "src/ui/help.test.ts › a resize keeps the help full, and scrolling goes on from what is shown",
+      "now": "88f0fae95131",
+      "reason": "TSQL-155 adds the search to the help: a hint, and rows at its end for the new keys. The earlier keys of the help are the same."
+    },
+    {
+      "name": "src/ui/help.test.ts › helpGroups › an action bound in several contexts is only in the first one, with its keys there",
+      "now": "443839e15672",
+      "reason": "TSQL-155 adds the search to the help: a hint, and rows at its end for the new keys. The earlier keys of the help are the same."
+    },
+    {
+      "name": "src/ui/help.test.ts › helpGroups › an action without keys is still listed",
+      "now": "85b932c42aa6",
+      "reason": "TSQL-155 adds the search to the help: a hint, and rows at its end for the new keys. The earlier keys of the help are the same."
+    },
+    {
+      "name": "src/ui/help.test.ts.snapshot › at 160x50 > ? opens the help over the panels, and Escape, ? or q closes it 1",
+      "now": "876c53e4b70d",
+      "reason": "TSQL-155 adds the search to the help: a hint, and rows at its end for the new keys. The earlier keys of the help are the same."
+    },
+    {
+      "name": "src/ui/help.test.ts.snapshot › at 80x24 > ? opens the help over the panels, and Escape, ? or q closes it 1",
+      "now": "6418a0487315",
+      "reason": "TSQL-155 adds the search to the help: a hint, and rows at its end for the new keys. The earlier keys of the help are the same."
+    },
+    {
+      "name": "src/ui/hints.test.ts › `the hints follow the focused panel at ${columns}x${rows}`",
+      "now": "bcb57f5efb9a",
+      "reason": "TSQL-155 adds the search to the help: a hint, and rows at its end for the new keys. The earlier keys of the help are the same."
+    },
+    {
+      "name": "src/ui/history/history.test.ts › the list › digits and letters are text, and the arrows move",
+      "now": "41aae120b44c",
+      "reason": "TSQL-145 adds keys to the history, and their hints. On a narrow screen the label of Enter is shorter to make room."
+    },
+    {
+      "name": "src/ui/history/history.test.ts › what is recorded › nothing on a connection from a URL, which has no profile",
+      "now": "ca973f3f5adb",
+      "reason": "TSQL-141 keeps the password of a URL as a secret that no log can print. The tests give and read it as one, and check the same behaviour."
+    },
+    {
+      "name": "src/ui/messages/messages.test.ts › a connection that fails › is among the messages once its dialog is closed, without the password",
+      "now": "278b834d6bf4",
+      "reason": "TSQL-141 keeps the password of a URL as a secret that no log can print. The tests give and read it as one, and check the same behaviour."
+    },
+    {
+      "name": "src/ui/mouse.test.ts › what is over the panels › the help, the value of a cell and the command line keep the clicks out",
+      "now": "b203d3b1b1e8",
+      "reason": "TSQL-154: a click in the help says that it does nothing there, so the test ends that message first."
+    },
+    {
+      "name": "src/ui/queries/queries.test.ts.snapshot › the tree > at 160x50 2",
+      "now": "4fb199f6b7ee",
+      "reason": "TSQL-145 adds a key that copies a snippet, and its hint. At 80 columns the hints of n and R share the label new to make room."
+    },
+    {
+      "name": "src/ui/queries/queries.test.ts.snapshot › the tree > at 80x24 1",
+      "now": "8e2c5a9752f1",
+      "reason": "TSQL-145 adds a key that copies a snippet, and its hint. At 80 columns the hints of n and R share the label new to make room."
+    },
+    {
+      "name": "src/ui/queries/queries.test.ts.snapshot › the tree > at 80x24 2",
+      "now": "5b3a74ccb213",
+      "reason": "TSQL-145 adds a key that copies a snippet, and its hint. At 80 columns the hints of n and R share the label new to make room."
+    },
+    {
+      "name": "src/ui/remap.test.ts › `at ${columns}x${rows}` › the help and the hints of the shell show the keys in force",
+      "now": "8d8d439be66d",
+      "reason": "TSQL-155 adds the search to the help: a hint, and rows at its end for the new keys. The earlier keys of the help are the same."
+    },
+    {
+      "name": "src/ui/report/report-edit.test.ts › `creating a report, then its first block, at ${columns}x${rows}`",
+      "now": "1c947d76e6a1",
+      "reason": "TSQL-145 adds a key that copies a snippet, and its hint. At 80 columns the hints of n and R share the label new to make room."
+    },
+    {
+      "name": "src/ui/settings.test.ts › :set › changes a setting until the app closes, and says so",
+      "now": "f70d1f388ef8",
+      "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
+    },
+    {
+      "name": "src/ui/settings.test.ts › :set › refuses what is wrong, says why, and changes nothing",
+      "now": "e95994f67b2d",
+      "reason": "TSQL-143 adds the setting editor.auto_pairs, which is in the list of the settings and in their values."
+    },
+    {
+      "name": "src/ui/start.test.ts › a start that fails › can be tried again with the same password of the URL",
+      "now": "80f4108e6bdd",
+      "reason": "TSQL-141 keeps the password of a URL as a secret that no log can print. The tests give and read it as one, and check the same behaviour."
+    },
+    {
+      "name": "src/ui/start.test.ts › the password of a URL › is used, and kept nowhere: files, keychain, state, screen, agents",
+      "now": "4d857888dbd1",
+      "reason": "TSQL-141 keeps the password of a URL as a secret that no log can print. The tests give and read it as one, and check the same behaviour."
+    },
+    {
+      "name": "src/ui/start.test.ts › the password of a URL › when it is refused, another one is asked and not offered to the keychain",
+      "now": "b6c42b005242",
+      "reason": "TSQL-141 keeps the password of a URL as a secret that no log can print. The tests give and read it as one, and check the same behaviour."
+    },
+    {
+      "name": "test/npm.test.ts › function run",
+      "now": "2b67c29c9db1",
+      "reason": "TSQL-153 keeps the installs of the tests away from the npm cache of the user. What is checked is the same."
+    },
+    {
+      "name": "test/programs/config/file-service.ts › const expected",
+      "now": "fc1453e8a7dd",
+      "reason": "TSQL-145 adds steps for a file that several programs change. The earlier steps are the same."
+    },
+    {
+      "name": "test/programs/config/file-service.ts › function run",
+      "now": "efa24d1b194e",
+      "reason": "TSQL-145 adds steps for a file that several programs change. The earlier steps are the same."
+    },
+    {
+      "name": "test/programs/ui/editor.ts › const expected",
+      "now": "135163666530",
+      "reason": "TSQL-143 adds steps for the new keys of the editor. The earlier steps are the same."
+    },
+    {
+      "name": "test/programs/ui/editor.ts › function run",
+      "now": "eca123667577",
+      "reason": "TSQL-143 adds steps for the new keys of the editor. The earlier steps are the same."
+    },
+    {
+      "name": "test/programs/ui/history.ts › const expected",
+      "now": "d311003f6caf",
+      "reason": "TSQL-145 adds keys to the history, and their hints. On a narrow screen the label of Enter is shorter to make room."
+    },
+    {
+      "name": "test/programs/ui/history.ts › function run",
+      "now": "0fe4bf22494d",
+      "reason": "TSQL-145 adds keys to the history, and their hints. On a narrow screen the label of Enter is shorter to make room."
+    },
+    {
+      "name": "test/programs/ui/queries.ts › const expected",
+      "now": "96ab37324b40",
+      "reason": "TSQL-145: the question before a snippet is deleted names its file, and the program also copies a snippet."
+    },
+    {
+      "name": "test/programs/ui/queries.ts › function run",
+      "now": "8cb5d6a02b22",
+      "reason": "TSQL-145: the question before a snippet is deleted names its file, and the program also copies a snippet."
+    },
+    {
+      "name": "test/programs/ui/shell.ts › const expected",
+      "now": "ccbebc5f2cd8",
+      "reason": "TSQL-155 adds the search to the help: a hint, and rows at its end for the new keys. The earlier keys of the help are the same."
+    },
+    {
+      "name": "test/programs/ui/shell.ts › function run",
+      "now": "508d32d4a84f",
+      "reason": "TSQL-155 adds the search to the help: a hint, and rows at its end for the new keys. The earlier keys of the help are the same."
+    },
+    {
+      "name": "test/programs/ui/structure.ts › const expected",
+      "now": "a8f22084d945",
+      "reason": "TSQL-142 adds the row level security to the details of a table, and the sample tables of the tests need it."
+    },
+    {
+      "name": "test/programs/ui/structure.ts › function run",
+      "now": "a87621bfbba8",
+      "reason": "TSQL-142 adds the row level security to the details of a table, and the sample tables of the tests need it."
+    },
+    {
+      "name": "test/release.test.ts › the release workflow › on npm › function publishOnRegistry",
+      "now": "795af584d8ba",
+      "reason": "TSQL-153 keeps the installs of the tests away from the npm cache of the user. What is checked is the same."
+    },
+    {
+      "name": "test/user-docs.test.ts › the links of the documents › a link that leads nowhere is found",
+      "now": "91320cac8987",
+      "reason": "TSQL-140 and TSQL-135 replaced the generated picture of the README with clips. It concerns the documentation only."
+    },
+    {
+      "name": "test/user-docs.test.ts › the links of the documents › function broken",
+      "now": "8823a66d379f",
+      "reason": "TSQL-140 and TSQL-135 replaced the generated picture of the README with clips. It concerns the documentation only."
+    },
+    {
+      "name": "test/user-docs.test.ts › the picture of the README",
+      "now": "removed",
+      "reason": "TSQL-140 and TSQL-135 replaced the generated picture of the README with clips. It concerns the documentation only."
+    },
+    {
+      "name": "test/user-docs.test.ts › the picture of the README › shows the interface on the sample data",
+      "now": "removed",
+      "reason": "TSQL-140 and TSQL-135 replaced the generated picture of the README with clips. It concerns the documentation only."
+    },
+    {
+      "name": "test/user-docs.test.ts › the picture of the README › takes the place of the one before, and only that",
+      "now": "removed",
+      "reason": "TSQL-140 and TSQL-135 replaced the generated picture of the README with clips. It concerns the documentation only."
+    },
+    {
+      "name": "test/windows-console.int.test.ts › the interface in the console of Windows › `it takes ${title}, draws, and gives the console back`",
+      "now": "81d302aa51bd",
+      "reason": "TSQL-153 runs the program away from the profiles of the user. What is checked is the same."
+    }
+  ]
+}
