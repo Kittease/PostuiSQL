@@ -64,6 +64,10 @@ function drawKeys(time, { background, foreground }) {
       break
     }
     const last = presses.findLast((at) => at <= time) ?? 0
+    // In a shell, what is typed next is on the screen: the key would look like the last one.
+    if (recording.shell && time - last > 2) {
+      break
+    }
     const fresh = age === 0 && time - last < 0.18
     const middle = height - foot / 2 + 1
     ctx.globalAlpha = age === 0 ? 1 : 0.45

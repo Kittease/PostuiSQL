@@ -37,7 +37,7 @@ const images = 20
 /** The colours of `onedark_deep`, which the terminal has around the program. */
 const colours = { background: "#1a212e", foreground: "#93a4c3" }
 const size = { columns: 112, rows: 36 }
-const shellSize = { columns: 104, rows: 30 }
+const shellSize = { columns: 104, rows: 26 }
 
 async function recordClip({ name, shell, role, play }: Clip): Promise<void> {
   // A home of its own, so that the files of the person who records are neither read nor shown.
@@ -74,7 +74,7 @@ async function recordClip({ name, shell, role, play }: Clip): Promise<void> {
   await convert(name, out)
   const file = `${out}${name}.json`
   const content = JSON.parse(readFileSync(file, "utf8"))
-  writeFileSync(file, JSON.stringify({ ...content, colours }))
+  writeFileSync(file, JSON.stringify({ ...content, colours, shell: shell === true }))
 }
 
 const types: Record<string, string> = {

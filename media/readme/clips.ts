@@ -8,6 +8,7 @@ const named: Record<string, string> = {
   Esc: "\x1b",
   Tab: "\t",
   Space: " ",
+  Up: "\x1b[A",
   "Ctrl+d": "\x04",
   "Ctrl+n": "\x0e",
   "Ctrl+o": "\x0f",
@@ -346,16 +347,12 @@ export const clips: readonly Clip[] = [
       await begin(app, 500)
       const lowest = `postuisql query shop "SELECT id, name, stock FROM products ORDER BY stock"`
       await run(app, [`${lowest} --limit 3`], 2200)
-      await run(app, [`${lowest} --limit 3 --format json |`, "jq -r '.[].name'"], 2200)
-      const first = `postuisql query shop "SELECT id FROM products ORDER BY stock" --limit 1`
-      await run(app, [`id=$(${first} --format json |`, "jq '.[0].id')"], 700)
-      const sold = "SELECT sum(quantity) FROM order_items WHERE product_id = :id"
-      await run(app, [`postuisql query shop "${sold}" --param id=$id`], 2400)
+      await press(app, "Up", 900)
+      await run(app, [" --format json |", "jq -r '.[].name'"], 2400)
       const sellers = "postuisql snippets run sales/top-products --profile shop --format csv |"
       await run(app, [sellers, "head -4 | column -t -s,"], 2400)
-      await run(app, [`postuisql query shop "DELETE FROM orders"`], 1500)
-      await run(app, ["echo $?"], 0)
-      await end(app, 2600)
+      await run(app, [`postuisql query shop "DELETE FROM orders"`], 0)
+      await end(app, 3000)
     },
   },
 ]
