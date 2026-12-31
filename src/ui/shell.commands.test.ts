@@ -73,6 +73,6 @@ describe(":theme", () => {
     const message =
       'There is no theme "blue". Choose one of: onedark_deep, onedark_light, dark, light, terminal.'
     assert.equal(ui.app.state.notifications.at(0)?.message, message)
-    assert.equal(ui.app.state.theme.background, themes.dark.background)
+    assert.equal(ui.app.state.theme.background, themes.onedark_deep.background)
   })
 })

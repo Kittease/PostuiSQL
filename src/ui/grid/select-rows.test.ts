@@ -1,12 +1,11 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import { focusPanel, notify } from "../actions.ts"
 import { openSample } from "../demo.ts"
 import { modeOf } from "../focus.ts"
 import type { Feature } from "../panel.ts"
 import { panels } from "../panels/index.ts"
-import { darkTheme } from "../theme.ts"
 import { Grid, type GridOptions, maxRange } from "./grid.ts"
 import { plainColumns, SyntheticSource, valueAt } from "./testing.ts"
 
@@ -387,10 +386,10 @@ test("a selected row is shown with the background of the selection", async () =>
   await go("2 space")
   const at = ui.terminal.find("◼ r1c0")
   assert.ok(at)
-  assert.equal(ui.terminal.cell(at.x, at.y).bg, darkTheme.selection)
-  assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.focus)
-  assert.equal(ui.terminal.cell(at.x + 2, at.y).bg, darkTheme.selection)
-  assert.equal(ui.terminal.cell(at.x, at.y + 1).bg, darkTheme.currentRow)
+  assert.equal(ui.terminal.cell(at.x, at.y).bg, shownTheme.selection)
+  assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.focus)
+  assert.equal(ui.terminal.cell(at.x + 2, at.y).bg, shownTheme.selection)
+  assert.equal(ui.terminal.cell(at.x, at.y + 1).bg, shownTheme.currentRow)
 })
 
 test("reading the rows again keeps the cursor, and selects nothing", async () => {

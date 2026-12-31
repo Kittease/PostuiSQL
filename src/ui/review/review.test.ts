@@ -1,13 +1,12 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import { createFakeServices, type FakeServices } from "../../core/fakes/index.ts"
 import { ConnectionError, PgError, type RelationRef } from "../../core/index.ts"
 import { focusPanel, openObject } from "../actions.ts"
 import { openSample } from "../demo.ts"
 import type { StoredRowRef } from "../queue/model.ts"
 import { disconnect } from "../session.ts"
-import { darkTheme } from "../theme.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/review/review.test.ts
 const asText = { serializers: [(value: string) => value] }
@@ -113,7 +112,7 @@ for (const [columns, rows] of sizes) {
       assert.deepEqual(ui.services.data.applied, [])
       const at = ui.terminal.find("! UPDATE")
       assert.ok(at)
-      assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.error)
+      assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.error)
     })
   })
 }

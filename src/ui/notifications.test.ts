@@ -1,9 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { widthOf } from "tui"
-import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../test/helpers/ui.ts"
 import { notify } from "./actions.ts"
-import { darkTheme } from "./theme.ts"
 
 const lines = (ui: UiTest) => ui.terminal.screen().slice(-2)
 const status = (ui: UiTest) => lines(ui)[0] ?? ""
@@ -31,9 +30,9 @@ for (const [columns, rows] of [
 
 test("each level has its colour and its duration", () => {
   for (const [level, color, duration] of [
-    ["info", darkTheme.muted, 4000],
-    ["success", darkTheme.success, 4000],
-    ["warning", darkTheme.warning, 8000],
+    ["info", shownTheme.muted, 4000],
+    ["success", shownTheme.success, 4000],
+    ["warning", shownTheme.warning, 8000],
   ] as const) {
     const ui = openUiTest()
     ui.update((state) => notify(state, "Look here.", level))
@@ -126,7 +125,7 @@ describe("a message that does not fit in the status line", () => {
     assert.equal(hints(ui), before.split("\n").at(-1))
     const at = ui.terminal.find("share it")
     assert.ok(at)
-    assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.warning)
+    assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.warning)
     // Its time is the one of any warning.
     ui.advance(7999)
     assert.equal(above(ui).length, 2)

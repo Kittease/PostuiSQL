@@ -199,7 +199,7 @@ read_only = false
 # config.toml, with the defaults
 [ui]
 mouse = true
-theme = "dark"
+theme = "onedark_deep"
 glyphs = "unicode"         # or "ascii"
 null_text = "NULL"
 
@@ -630,7 +630,9 @@ Rules that keep parallel work from colliding:
   - The native executable on Windows does not read the console through scriptc 0.6.0, with which arrows, `Esc`, the mouse and `é` do not arrive and a new size of the window is not noticed. `src/ui/windows-console.ts` calls `kernel32.dll` itself, without ever waiting. With Node, and on other systems, it does nothing.
 - `Ctrl+e` gives the text of the SQL panel, or the value being edited, to `Services.externalEditor`, in a temporary file (`.sql`, `.json` or `.txt`) that only the user can read and that is removed afterwards. The command goes through the shell, so it can have arguments. What comes back is one undo step. When the editor fails (`:cq` in vim), the text stays as it was. An editor with a window of its own has to be told to wait, as `code --wait`.
 - Components draw with theme tokens, never literal colours. `src/ui/theme.ts` is the only module that names colours, and a test enforces it.
-- There are three built-in themes: `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
+- There are five built-in themes: `onedark_deep`, the default, and `onedark_light`, with the colours of [onedark.nvim](https://github.com/navarasu/onedark.nvim), then `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
+  - The themes made from the palette of another project only use its colours, for the roles they have there. Being faithful to it comes before contrast: `theme.test.ts` has the least contrasts that each palette allows, below those of `dark` and `light`.
+  - Under the cursor, a status colour that cannot be read becomes `on_cursor` (`cursorTheme`).
 - `src/ui/color-depth.ts` finds the colours of the terminal. With 16 or none, the app starts in `terminal`, unless `--theme` names another theme.
 - What a terminal cannot draw is replaced in the cells of the finished frame, by `src/ui/plain-cells.ts`: no panel has to know. With `ui.glyphs = "ascii"`, each glyph becomes an ASCII character, and a test fails for a new glyph without one. Without colours, the backgrounds that mean something become reverse or underlined text.
 - `StandardInput` gives Backspace for the byte of `Ctrl+H` (`08`) where a text is typed: some terminals send it for both keys, and so does the console of Windows to a program that does not ask it for sequences.

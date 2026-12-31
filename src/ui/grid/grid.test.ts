@@ -3,10 +3,10 @@ import { globSync, readFileSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
 import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import type { Value } from "../../core/index.ts"
 import { focusPanel, toggleZoom } from "../actions.ts"
-import { darkTheme, themes } from "../theme.ts"
+import { themes } from "../theme.ts"
 import { type CellRenderer, cellRenderer } from "./cells.ts"
 import { columnOf, type GridColumn } from "./columns.ts"
 import { fitRows, Grid, type GridOptions } from "./grid.ts"
@@ -60,7 +60,7 @@ function cursorText({ terminal }: UiTest): string | null {
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < columns; x++) {
       const cell = terminal.cell(x, y)
-      text += cell.bg === darkTheme.cursor ? cell.text : ""
+      text += cell.bg === shownTheme.cursor ? cell.text : ""
     }
   }
   return text === "" ? null : text.trim()
@@ -314,11 +314,11 @@ describe("the header", () => {
     await go("l")
     const at = ui.terminal.find("customer fk")
     assert.ok(at)
-    assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.focus)
+    assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.focus)
     ui.update((state) => focusPanel(state, "sql"))
-    assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.text)
+    assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.text)
     assert.equal(cursorText(ui), null)
-    assert.equal(ui.terminal.cell(at.x, at.y + 1).bg, darkTheme.selection)
+    assert.equal(ui.terminal.cell(at.x, at.y + 1).bg, shownTheme.selection)
   })
 })
 
@@ -352,9 +352,9 @@ test("the gutter shows marks that differ without colour, and selected rows", asy
   ui.press("j", "space", "g", "g")
   for (const [row, line, color] of [
     // Without a box: a new row cannot be selected.
-    [0, "+   r0c0", darkTheme.added],
-    [1, "~ ◼ r1c0", darkTheme.changed],
-    [2, "- ◻ r2c0", darkTheme.removed],
+    [0, "+   r0c0", shownTheme.added],
+    [1, "~ ◼ r1c0", shownTheme.changed],
+    [2, "- ◻ r2c0", shownTheme.removed],
     [3, "  ◻ r3c0", null],
   ] as const) {
     const at = ui.terminal.find(line)
@@ -363,7 +363,7 @@ test("the gutter shows marks that differ without colour, and selected rows", asy
       assert.equal(ui.terminal.cell(at.x, at.y).fg, color, line)
     }
     const { bg } = ui.terminal.cell(at.x + 1, at.y)
-    const expected = [darkTheme.currentRow, darkTheme.selection][row] ?? darkTheme.background
+    const expected = [shownTheme.currentRow, shownTheme.selection][row] ?? shownTheme.background
     assert.equal(bg, expected, line)
   }
 })
@@ -395,9 +395,9 @@ test("a queued value is drawn in place of the one that was read, bold and in its
     const at = ui.terminal.find(line)
     assert.ok(at, line)
     const { terminal } = ui
-    const color = line.startsWith("~") ? darkTheme.changed : darkTheme.text
+    const color = line.startsWith("~") ? shownTheme.changed : shownTheme.text
     assert.equal(terminal.cell(at.x + 10, at.y).fg, color, line)
-    assert.equal(terminal.cell(at.x + 32, at.y).fg, darkTheme.text, line)
+    assert.equal(terminal.cell(at.x + 32, at.y).fg, shownTheme.text, line)
   }
   assert.doesNotMatch(ui.screen(), /r[012]c1/)
 })

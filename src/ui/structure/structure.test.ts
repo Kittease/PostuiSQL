@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import {
   computedField,
   createFakeServices,
@@ -15,7 +15,6 @@ import { countDelayMs } from "../grid/rows.ts"
 import { openSnippet } from "../open-snippet.ts"
 import { openTable } from "../open-table.ts"
 import { openReport } from "../report/report.ts"
-import { darkTheme } from "../theme.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/structure/structure.test.ts
 const asText = { serializers: [(value: string) => value] }
@@ -183,9 +182,9 @@ test("the DDL has the colours of the editor", async () => {
     assert.ok(at, text)
     return ui.terminal.cell(at.x, at.y).fg
   }
-  assert.equal(colorOf("CREATE TABLE"), darkTheme.syntax.keyword)
-  assert.equal(colorOf("public.orders ("), darkTheme.text)
-  assert.equal(colorOf("'pending'"), darkTheme.syntax.string)
+  assert.equal(colorOf("CREATE TABLE"), shownTheme.syntax.keyword)
+  assert.equal(colorOf("public.orders ("), shownTheme.text)
+  assert.equal(colorOf("'pending'"), shownTheme.syntax.string)
 })
 
 describe("y", () => {
@@ -227,7 +226,7 @@ test("a match is found and highlighted in any cell", async () => {
   assert.match(current(ui) ?? "", /^currency /)
   const at = ui.terminal.find("'EUR'")
   assert.ok(at)
-  assert.equal(ui.terminal.cell(at.x, at.y).bg, darkTheme.match)
+  assert.equal(ui.terminal.cell(at.x, at.y).bg, shownTheme.match)
 })
 
 test("a view has its columns, and its DDL", async () => {

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import type { RelationRef } from "../../core/index.ts"
 import type { ChangeQueue, StoredRowRef } from "../queue/model.ts"
-import { darkTheme } from "../theme.ts"
+import { cursorTheme } from "../theme.ts"
 
 const orders: RelationRef = { schema: "public", name: "orders" }
 const customers: RelationRef = { schema: "public", name: "customers" }
@@ -73,9 +73,10 @@ for (const [columns, rows] of [
         "+ new row name: Ada",
       ])
       for (const [text, color] of [
-        ["~ #1042", darkTheme.changed],
-        ["- #1041", darkTheme.removed],
-        ["+ new row", darkTheme.added],
+        // Under the cursor.
+        ["~ #1042", cursorTheme(shownTheme).changed],
+        ["- #1041", shownTheme.removed],
+        ["+ new row", shownTheme.added],
       ] as const) {
         const at = ui.terminal.find(text)
         assert.ok(at)

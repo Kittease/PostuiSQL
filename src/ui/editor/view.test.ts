@@ -2,13 +2,18 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import type { Color } from "tui"
 import { timeLimit } from "../../../test/helpers/speed.ts"
-import { openUiTest, type UiTest, type UiTestOptions } from "../../../test/helpers/ui.ts"
+import {
+  openUiTest,
+  shownTheme,
+  type UiTest,
+  type UiTestOptions,
+} from "../../../test/helpers/ui.ts"
 import { createFakeServices } from "../../core/fakes/index.ts"
 import { themeNames } from "../../core/index.ts"
 import { focusPanel, openObject, toggleZoom } from "../actions.ts"
 import { modeOf } from "../focus.ts"
 import { panels } from "../panels/index.ts"
-import { darkTheme, themes } from "../theme.ts"
+import { themes } from "../theme.ts"
 import { isModified } from "./editor.ts"
 import { gutterColumns, scrolledTo } from "./view.ts"
 
@@ -214,13 +219,13 @@ describe("the cursor", () => {
 
   test("its line is marked only with the focus", () => {
     const ui = openEditor("one\ntwo")
-    assert.equal(textCell(ui, 0, 20).bg, darkTheme.currentRow)
-    assert.equal(textCell(ui, 1, 20).bg, darkTheme.background)
+    assert.equal(textCell(ui, 0, 20).bg, shownTheme.currentRow)
+    assert.equal(textCell(ui, 1, 20).bg, shownTheme.background)
     ui.press("j")
-    assert.equal(textCell(ui, 0, 20).bg, darkTheme.background)
-    assert.equal(textCell(ui, 1, 20).bg, darkTheme.currentRow)
+    assert.equal(textCell(ui, 0, 20).bg, shownTheme.background)
+    assert.equal(textCell(ui, 1, 20).bg, shownTheme.currentRow)
     ui.press("g", "1")
-    assert.equal(textCell(ui, 1, 20).bg, darkTheme.background)
+    assert.equal(textCell(ui, 1, 20).bg, shownTheme.background)
   })
 })
 

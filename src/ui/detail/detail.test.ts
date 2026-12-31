@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import type { Value } from "../../core/index.ts"
 import type { ValueKind } from "../../pg/types/index.ts"
 import { focusPanel, notify, setTheme } from "../actions.ts"
@@ -8,7 +8,6 @@ import { confirm } from "../components/dialog.ts"
 import { columnOf } from "../grid/columns.ts"
 import { Grid } from "../grid/grid.ts"
 import { SyntheticSource } from "../grid/testing.ts"
-import { darkTheme } from "../theme.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/detail/detail.test.ts
 const asText = { serializers: [(value: string) => value] }
@@ -261,7 +260,7 @@ test("values that would look like nothing are described", async () => {
 test("JSON has the colours of the theme", async () => {
   const ui = await openValues([["json", '{"key":"text","n":12,"w":true}']])
   ui.press("K")
-  const { syntax, muted, overlay } = darkTheme
+  const { syntax, muted, overlay } = shownTheme
   for (const [text, color] of [
     ['"key"', syntax.parameter],
     ['"text"', syntax.string],

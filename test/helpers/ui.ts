@@ -1,11 +1,15 @@
 import { type ColorDepth, createTestApp } from "tui"
 import { createFakeServices, type FakeServices } from "../../src/core/fakes/index.ts"
-import type { ThemeName } from "../../src/core/index.ts"
+import { defaultSettings, type ThemeName } from "../../src/core/index.ts"
 import { actionSets } from "../../src/ui/action-sets.ts"
 import { type AppShell, createApp } from "../../src/ui/app.ts"
 import { commandSets } from "../../src/ui/command-sets.ts"
 import type { ActionSet, CommandSet, Feature } from "../../src/ui/panel.ts"
 import type { AppState } from "../../src/ui/state.ts"
+import { type Theme, themes } from "../../src/ui/theme.ts"
+
+/** The theme of the app when neither the settings nor the test name one. */
+export const shownTheme: Theme = themes[defaultSettings.ui.theme]
 
 /** What a test can choose about the app it opens. */
 export interface UiTestOptions {

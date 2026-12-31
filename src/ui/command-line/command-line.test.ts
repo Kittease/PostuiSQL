@@ -1,10 +1,9 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import { notify } from "../actions.ts"
 import { confirm } from "../components/dialog.ts"
 import { shellCommands } from "../shell.commands.ts"
-import { darkTheme } from "../theme.ts"
 
 /** The last line and the column of the cursor in it, after the margin of one column. */
 const bottom = (ui: UiTest) => (ui.terminal.screen().at(-1) ?? "").slice(1).trimEnd()
@@ -115,7 +114,7 @@ test("what a command needs is shown after its name, until it is typed", () => {
   ui.press("backspace")
   const at = ui.terminal.find("<name>")
   assert.ok(at)
-  assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.muted)
+  assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.muted)
   assert.equal(cursor(ui), at.x - 1)
 })
 
@@ -159,7 +158,7 @@ describe("editing", () => {
     ui.terminal.input("\x1b[200~theme\r\nlight\n\x1b[201~")
     assert.equal(bottom(ui), ":theme light")
     ui.press("enter")
-    assert.notEqual(ui.app.state.theme.background, darkTheme.background)
+    assert.notEqual(ui.app.state.theme.background, shownTheme.background)
   })
 
   test("the cursor stays in view in a line longer than the screen", () => {
@@ -205,7 +204,7 @@ describe("history", () => {
     run(ui, "thme light")
     ui.press(":", "x", "escape", ":", "up", "home", "right", "right", "e", "enter")
     assert.deepEqual(ui.app.state.commandLine.history, ["thme light", "theme light"])
-    assert.notEqual(ui.app.state.theme.background, darkTheme.background)
+    assert.notEqual(ui.app.state.theme.background, shownTheme.background)
   })
 })
 

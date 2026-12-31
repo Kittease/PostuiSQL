@@ -1,11 +1,10 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import type { Change } from "../../core/index.ts"
 import { focusPanel, openObject } from "../actions.ts"
 import { searchDelayMs } from "../cell-editor/referenced-rows.ts"
 import { openSample } from "../demo.ts"
-import { darkTheme } from "../theme.ts"
 
 const sizes = [
   [80, 24],
@@ -141,7 +140,7 @@ for (const [columns, rows] of sizes) {
       const at = ui.terminal.find("1063")
       assert.ok(at)
       const { fg, strikethrough } = ui.terminal.cell(at.x, at.y)
-      assert.deepEqual([fg, strikethrough], [darkTheme.removed, true])
+      assert.deepEqual([fg, strikethrough], [shownTheme.removed, true])
     })
 
     test("o adds a row above the cursor, whose cells are edited as any other", async () => {
@@ -166,7 +165,7 @@ for (const [columns, rows] of sizes) {
       ui.press("k")
       const at = ui.terminal.find("shipped  ")
       assert.ok(at)
-      assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.added)
+      assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.added)
     })
 
     test("yyp queues a copy below, without what the server numbers", async () => {

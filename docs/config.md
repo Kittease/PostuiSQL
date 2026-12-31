@@ -16,7 +16,7 @@ These are the defaults:
 ```toml
 [ui]
 mouse = true
-theme = "dark"
+theme = "onedark_deep"
 glyphs = "unicode"
 null_text = "NULL"
 
@@ -30,7 +30,7 @@ window_size = 200
 | Setting | Default | Values | What it does |
 | --- | --- | --- | --- |
 | `ui.mouse` | `true` | true or false | Whether PostuiSQL takes the mouse. When it does not, the terminal selects text as usual. |
-| `ui.theme` | `"dark"` | onedark_deep, onedark_light, dark, light or terminal | The built-in theme. `--theme` wins over it. `terminal` only uses the 16 colours of the terminal. |
+| `ui.theme` | `"onedark_deep"` | onedark_deep, onedark_light, dark, light or terminal | The built-in theme. `--theme` wins over it. `terminal` only uses the 16 colours of the terminal. |
 | `ui.glyphs` | `"unicode"` | unicode or ascii | What lines, marks and bars are drawn with. `ascii` is for a font or a terminal that does not have the others. |
 | `ui.null_text` | `"NULL"` | text | What the grid shows for NULL. |
 | `editor.command` | not set | a command | The external editor, with its arguments. Without it, `$VISUAL` then `$EDITOR` are followed. A repository cannot set it. |

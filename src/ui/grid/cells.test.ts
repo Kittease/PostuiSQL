@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { typeSampleKinds, typeSampleRows } from "../../../test/fixtures/type-samples.ts"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import type { Value } from "../../core/index.ts"
 import type { ValueKind } from "../../pg/types/index.ts"
 import { focusPanel, toggleZoom } from "../actions.ts"
@@ -283,8 +283,8 @@ describe("on the screen", () => {
     const columns = [columnOf("customer_id", "number", foreign)]
     const ui = await openRows(columns, [["17"], ["18"], [null]])
     for (const [text, color, marker] of [
-      ["17 →", darkTheme.onCursor, darkTheme.onCursor],
-      ["18 →", darkTheme.text, darkTheme.muted],
+      ["17 →", shownTheme.onCursor, shownTheme.onCursor],
+      ["18 →", shownTheme.text, shownTheme.muted],
     ] as const) {
       const at = ui.terminal.find(text)
       assert.ok(at, text)

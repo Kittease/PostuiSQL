@@ -1,10 +1,9 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import type { NewValue } from "../../core/index.ts"
 import { focusPanel, openObject } from "../actions.ts"
 import { openSample } from "../demo.ts"
-import { darkTheme } from "../theme.ts"
 
 const value = (text: string | null): NewValue => ({ kind: "value", value: text })
 
@@ -93,7 +92,7 @@ for (const [columns, rows] of [
         const at = ui.terminal.find("refunded")
         assert.ok(at)
         const { fg } = ui.terminal.cell(at.x, at.y)
-        assert.equal(fg, darkTheme.changed)
+        assert.equal(fg, shownTheme.changed)
       }
     })
 

@@ -1,9 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../test/helpers/ui.ts"
 import { focusPanel, notify, openObject } from "./actions.ts"
 import type { PanelId } from "./state.ts"
-import { darkTheme } from "./theme.ts"
 
 const orders = { kind: "table", relation: { schema: "public", name: "orders" } } as const
 
@@ -11,7 +10,7 @@ const orders = { kind: "table", relation: { schema: "public", name: "orders" } }
 function focused(ui: UiTest): string {
   const numbers = ["1", "2", "3", "4", "5", "6"].filter((number) => {
     const at = ui.terminal.find(`─ ${number} `)
-    return at !== null && ui.terminal.cell(at.x + 2, at.y).fg === darkTheme.focus
+    return at !== null && ui.terminal.cell(at.x + 2, at.y).fg === shownTheme.focus
   })
   return numbers.join(",")
 }
@@ -100,7 +99,7 @@ for (const [columns, rows] of [
         const active = ["Results", "Structure", "Chart", "Explain", "Relations"].filter((title) => {
           const at = ui.terminal.find(` ${title} `)
           const { bg } = ui.terminal.cell(at?.x ?? 0, at?.y ?? 0)
-          return at !== null && (bg === darkTheme.focus || bg === darkTheme.muted)
+          return at !== null && (bg === shownTheme.focus || bg === shownTheme.muted)
         })
         return active.join(",")
       }
@@ -175,10 +174,10 @@ test("pending keys and a notification are shown together, and the panels do not 
 test("the status line shows the mode, each in its colour", () => {
   const ui = openUiTest()
   for (const [mode, color] of [
-    ["normal", darkTheme.focus],
-    ["visual", darkTheme.focus],
-    ["insert", darkTheme.success],
-    ["command", darkTheme.warning],
+    ["normal", shownTheme.focus],
+    ["visual", shownTheme.focus],
+    ["insert", shownTheme.success],
+    ["command", shownTheme.warning],
   ] as const) {
     ui.update((state) => {
       state.mode = mode

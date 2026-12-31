@@ -2,8 +2,7 @@
 // `components/list.test.ts`.
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
-import { darkTheme } from "./theme.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../test/helpers/ui.ts"
 
 /** The background of the row of a profile, which is the same from the first column to the last. */
 function background(ui: UiTest, name: string) {
@@ -28,7 +27,7 @@ for (const [columns, rows] of [
     test("the cursor moves in the panel with the focus, and stays visible without it", async () => {
       const ui = openUiTest({ columns, rows })
       await ui.settle()
-      const { cursor, selection, background: plain } = darkTheme
+      const { cursor, selection, background: plain } = shownTheme
       assert.equal(background(ui, "shop-local"), cursor)
       ui.press("j")
       assert.equal(background(ui, "shop-local"), plain)
@@ -56,8 +55,8 @@ for (const [columns, rows] of [
       assert.doesNotMatch(ui.screen(), /\/pr/)
       const match = ui.terminal.find("prod")
       assert.ok(match)
-      assert.equal(ui.terminal.cell(match.x, match.y).bg, darkTheme.match)
-      assert.equal(ui.terminal.cell(match.x + 2, match.y).bg, darkTheme.cursor)
+      assert.equal(ui.terminal.cell(match.x, match.y).bg, shownTheme.match)
+      assert.equal(ui.terminal.cell(match.x + 2, match.y).bg, shownTheme.cursor)
       ui.press("/", "z", "z")
       assert.match(ui.screen(), /\/zz +no match │/)
       ui.press("enter")
@@ -75,7 +74,7 @@ for (const [columns, rows] of [
         [columns, rows],
       ] as const) {
         ui.terminal.resize(width, height)
-        assert.equal(background(ui, "shop-prod"), darkTheme.cursor, `${width}x${height}`)
+        assert.equal(background(ui, "shop-prod"), shownTheme.cursor, `${width}x${height}`)
       }
     })
   })

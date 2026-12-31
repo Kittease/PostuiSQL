@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../test/helpers/ui.ts"
 import { openObject } from "./actions.ts"
 import { openSample } from "./demo.ts"
 import { Grid } from "./grid/grid.ts"
@@ -9,7 +9,6 @@ import type { StoredRowRef } from "./queue/model.ts"
 import { storedRow } from "./queue/projection.ts"
 import { showApplied } from "./queued-rows.ts"
 import type { AppState } from "./state.ts"
-import { darkTheme } from "./theme.ts"
 
 /** Opens `public.orders` in the grid, with the focus on it. */
 async function openOrders(columns: number, rows: number): Promise<UiTest> {
@@ -98,7 +97,7 @@ for (const [columns, rows] of [
       assert.equal(state.grid?.row, 40)
       const at = ui.terminal.find("◻  1024")
       assert.ok(at)
-      assert.equal(ui.terminal.cell(at.x + 3, at.y).bg, darkTheme.cursor)
+      assert.equal(ui.terminal.cell(at.x + 3, at.y).bg, shownTheme.cursor)
     })
 
     test("Enter opens the table of the change when another one is on the screen", async () => {

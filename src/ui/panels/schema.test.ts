@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import {
   createFakeServices,
   type FakeServices,
@@ -10,7 +10,6 @@ import {
 import { PgError, type RelationKind } from "../../core/index.ts"
 import { currentItem } from "../components/list.ts"
 import { openSample } from "../demo.ts"
-import { darkTheme } from "../theme.ts"
 
 /** A relation with one column. */
 function relation(oid: number, schema: string, name: string, kind: RelationKind = "table") {
@@ -116,7 +115,7 @@ for (const [columns, rows] of [
       const at = ui.terminal.find("t events")
       assert.ok(at)
       const { fg, bold } = ui.terminal.cell(at.x + 2, at.y)
-      assert.deepEqual({ fg, bold }, { fg: darkTheme.focus, bold: true })
+      assert.deepEqual({ fg, bold }, { fg: shownTheme.focus, bold: true })
     })
 
     test("a search finds a table by a part of its name, in every schema", async () => {

@@ -1,11 +1,10 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import { createFakeServices } from "../../core/fakes/index.ts"
 import { ConnectionError, PgError } from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import { connectToServer } from "../session.ts"
-import { darkTheme } from "../theme.ts"
 import { MessageLog, mostMessages } from "./log.ts"
 
 process.env.TZ = "UTC"
@@ -50,9 +49,9 @@ for (const [columns, rows] of [
       assert.ok(prose(ui).includes(message), message)
     }
     for (const [text, color] of [
-      ["top-customers", darkTheme.success],
-      ["syntax", darkTheme.error],
-      ["This profile", darkTheme.warning],
+      ["top-customers", shownTheme.success],
+      ["syntax", shownTheme.error],
+      ["This profile", shownTheme.warning],
     ] as const) {
       const at = ui.terminal.find(text)
       assert.ok(at, text)

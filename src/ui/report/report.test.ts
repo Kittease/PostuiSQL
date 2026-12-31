@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { join } from "node:path"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import { computedField, createFakeServices, type FakeServices } from "../../core/fakes/index.ts"
 import {
   type ChartSpec,
@@ -14,7 +14,6 @@ import {
 import { focusPanel, notify, openObject } from "../actions.ts"
 import { countDelayMs } from "../grid/rows.ts"
 import { openTable } from "../open-table.ts"
-import { darkTheme } from "../theme.ts"
 import { rowLimit } from "./query.ts"
 import { openReport } from "./report.ts"
 
@@ -176,7 +175,7 @@ describe("moving", () => {
     )
     const at = ui.terminal.find("┏━ Orders per day")
     assert.ok(at)
-    assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.focus)
+    assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.focus)
     ui.press("tab")
     assert.equal(ui.terminal.find("┏"), null)
   })

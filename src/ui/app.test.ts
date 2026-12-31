@@ -1,11 +1,10 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../test/helpers/ui.ts"
 import { createFakeServices } from "../core/fakes/index.ts"
 import { cancelledError } from "../core/index.ts"
 import { focusPanel, notify, openObject, showTab, toggleZoom } from "./actions.ts"
 import { type AppState, mainPanels, type PanelId, sidebarPanels } from "./state.ts"
-import { darkTheme } from "./theme.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/app.test.ts
 const asText = { serializers: [(value: string) => value] }
@@ -86,13 +85,13 @@ for (const [columns, rows] of [
         for (const id of order) {
           const { corner, number, title } = look(ui, id)
           const on = id === focused
-          assert.equal(corner.fg, on ? darkTheme.focus : darkTheme.border, `${id}: border`)
-          assert.equal(number.fg, on ? darkTheme.focus : darkTheme.muted, `${id}: number`)
+          assert.equal(corner.fg, on ? shownTheme.focus : shownTheme.border, `${id}: border`)
+          assert.equal(number.fg, on ? shownTheme.focus : shownTheme.muted, `${id}: number`)
           assert.equal(number.bold, on, `${id}: number`)
           if (id === "results") {
-            assert.equal(title.bg, on ? darkTheme.focus : darkTheme.muted)
+            assert.equal(title.bg, on ? shownTheme.focus : shownTheme.muted)
           } else {
-            assert.equal(title.fg, on ? darkTheme.text : darkTheme.muted, `${id}: title`)
+            assert.equal(title.fg, on ? shownTheme.text : shownTheme.muted, `${id}: title`)
             assert.equal(title.bold, on, `${id}: title`)
           }
         }
@@ -193,7 +192,7 @@ test("a long notification leaves the profile and the read-only badge as they wer
   assert.match(status ?? "", /NORMAL {2}shop-prod › public\.orders {3}READ-ONLY$/)
   const at = ui.terminal.find("Could not")
   assert.ok(at)
-  assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.error)
+  assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.error)
 })
 
 describe("effects", () => {

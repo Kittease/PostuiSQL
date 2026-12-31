@@ -5,10 +5,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, type TestContext, test } from "node:test"
 import { fakeTerminal } from "../../test/helpers/fake-terminal.ts"
-import { openUiTest, type UiTest, type UiTestOptions } from "../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest, type UiTestOptions } from "../../test/helpers/ui.ts"
 import { loadSettings, settingsFileName } from "../config/settings.ts"
 import { createFakeServices } from "../core/fakes/index.ts"
-import { settingDefinitions } from "../core/index.ts"
+import { settingDefinitions, themeNames } from "../core/index.ts"
 import { notify } from "./actions.ts"
 import { terminalOptions } from "./app.ts"
 import { openSample } from "./demo.ts"
@@ -81,7 +81,7 @@ for (const [columns, rows] of [
     test("a wrong colour is reported and the token keeps its colour", (t) => {
       const toml = '[theme]\nborder = "mauve"\nbordr = "red"\nfocus = "red"\n'
       const { ui, userFile } = openWith(t, toml, { columns, rows })
-      assert.equal(cellAt(ui, "╭─ 2 ").fg, themes.dark.border)
+      assert.equal(cellAt(ui, "╭─ 2 ").fg, shownTheme.border)
       assert.equal(cellAt(ui, "╭").fg, 1)
       assert.match(status(ui), /2 problems in config\.toml\. Quit to read them\.$/)
       assert.deepEqual(ui.app.problems, [
@@ -124,6 +124,22 @@ test("[ui] theme is the theme at start, unless --theme names another one", (t) =
   assert.equal(cellAt(chosen, "╭").fg, 1)
 })
 
+test("every built-in theme can be named in config.toml, with --theme, :theme and :set", (t) => {
+  const plain = openUiTest()
+  assert.deepEqual(plain.app.state.theme, themes.onedark_deep)
+  for (const name of themeNames) {
+    const { ui } = openWith(t, `[ui]\ntheme = "${name}"\n`)
+    assert.deepEqual(ui.app.problems, [])
+    const { app } = openUiTest({ theme: name })
+    assert.deepEqual([ui.app.state.theme, app.state.theme], [themes[name], themes[name]])
+    for (const line of [`theme ${name}`, `set ui.theme ${name}`]) {
+      const changed = openUiTest({ theme: name === "light" ? "dark" : "light" })
+      run(changed, line)
+      assert.deepEqual(changed.app.state.theme, themes[name], line)
+    }
+  }
+})
+
 test("a repository replaces the colours of the user one by one", (t) => {
   const user = '[theme]\nfocus = "red"\nborder = "green"\n'
   const { ui } = openWith(t, user, {}, '[theme]\nborder = "blue"\n')
@@ -137,7 +153,7 @@ test(":theme shows another theme with the colours of [theme], and saves nothing"
   assert.equal(ui.terminal.cell(0, 23).bg, themes.light.background)
   assert.equal(cellAt(ui, "╭").fg, 1)
   assert.equal(ui.app.state.settings.ui.theme, "light")
-  assert.equal(saved.ui.theme, "dark")
+  assert.equal(saved.ui.theme, "onedark_deep")
 })
 
 test("window_size is how many rows are read at a time", async (t) => {
@@ -232,7 +248,7 @@ describe(":set", () => {
       grid: { windowSize: 50 },
     })
     assert.equal(ui.terminal.cell(0, 23).bg, themes.light.background)
-    assert.equal(ui.services.config.loadedSettings.value.ui.theme, "dark")
+    assert.equal(ui.services.config.loadedSettings.value.ui.theme, "onedark_deep")
   })
 
   test("changes one colour, which stays with another theme", () => {
@@ -251,7 +267,7 @@ describe(":set", () => {
     for (const [key, said] of [
       ["ui.mouse", "ui.mouse is true. Type :set ui.mouse <value> to change it."],
       ["editor.command", "editor.command is not set. Type :set editor.command <value>"],
-      ["theme.muted", "theme.muted is #6c7189. Type :set theme.muted <colour> to change it."],
+      ["theme.muted", "theme.muted is #6c7d9c. Type :set theme.muted <colour> to change it."],
     ] as const) {
       run(ui, `set ${key}`)
       assert.ok(message(ui)?.message.startsWith(said), message(ui)?.message)

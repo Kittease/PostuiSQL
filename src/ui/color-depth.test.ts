@@ -106,7 +106,7 @@ describe("16 colours", () => {
       openUiTest({ colors, ...(theme === undefined ? {} : { theme }) }).app.state.theme.background
     assert.equal(background("16"), themes.terminal.background)
     assert.equal(background("none"), themes.terminal.background)
-    assert.equal(background("256"), themes.dark.background)
+    assert.equal(background("256"), themes.onedark_deep.background)
     assert.equal(background("16", "light"), themes.light.background)
   })
 })
@@ -150,7 +150,7 @@ describe("what is written to the terminal", () => {
   })
 
   test("the exact colours of the theme are written when the terminal has them", async () => {
-    assert.ok((await stylesWritten("truecolor")).some((style) => style.includes("48;2;59;111;196")))
+    assert.ok((await stylesWritten("truecolor")).some((style) => style.includes("48;2;84;176;253")))
   })
 })
 

@@ -1,12 +1,11 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { createAgent } from "tui/agent"
-import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../test/helpers/ui.ts"
 import { createFakeServices, type FakeServices } from "../core/fakes/index.ts"
 import { ConnectionError, PgError } from "../core/index.ts"
 import { openObject } from "./actions.ts"
 import { openSample } from "./demo.ts"
-import { darkTheme } from "./theme.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/session.test.ts
 const asText = { serializers: [(value: string) => value] }
@@ -543,7 +542,7 @@ test("the status line drops what it says of the server before anything else", as
   assert.equal(status(ui), full)
   const at = ui.terminal.find("postgres@")
   assert.ok(at)
-  assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.muted)
+  assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.muted)
   ui.terminal.resize(60, 16)
   assert.equal(status(ui), "NORMAL  shop-local  postgres@localhost:5432/shop")
   ui.update((state) =>

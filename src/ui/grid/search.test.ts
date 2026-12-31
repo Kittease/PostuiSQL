@@ -2,11 +2,11 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { timeLimit } from "../../../test/helpers/speed.ts"
-import { openUiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme } from "../../../test/helpers/ui.ts"
 import type { Row } from "../../core/index.ts"
 import { focusPanel, notify } from "../actions.ts"
 import { confirm } from "../components/dialog.ts"
-import { darkTheme, themes } from "../theme.ts"
+import { themes } from "../theme.ts"
 import { columnOf } from "./columns.ts"
 import { Grid, type GridOptions } from "./grid.ts"
 import { plainColumns, SyntheticSource } from "./testing.ts"
@@ -92,7 +92,7 @@ for (const [columns, rows] of [
       assert.deepEqual(cursor(), [901, 57])
       const at = ui.terminal.find("r901c57")
       assert.ok(at)
-      assert.equal(ui.terminal.cell(at.x, at.y).bg, darkTheme.cursor)
+      assert.equal(ui.terminal.cell(at.x, at.y).bg, shownTheme.cursor)
       await go("escape")
       assert.deepEqual(cursor(), [0, 0])
       assert.ok(ui.terminal.find("r0c0"))
@@ -204,14 +204,14 @@ test("a capital letter makes the case matter, and NULL is not text", async () =>
 test("the matches are highlighted, and the one under the cursor is underlined", async () => {
   const { go, look } = await open(people())
   await go("/ s h o p enter")
-  assert.equal(look("shop.test").bg, darkTheme.cursor)
+  assert.equal(look("shop.test").bg, shownTheme.cursor)
   assert.equal(look("shop.test").underline, true)
   assert.notEqual(look("ann@").underline, true)
   await go("n")
-  assert.equal(look("shop.test").bg, darkTheme.match)
-  assert.equal(look("shop.test").fg, darkTheme.onAccent)
-  assert.equal(look("ann@").bg, darkTheme.background)
-  assert.equal(look("zed@").bg, darkTheme.background)
+  assert.equal(look("shop.test").bg, shownTheme.match)
+  assert.equal(look("shop.test").fg, shownTheme.onAccent)
+  assert.equal(look("ann@").bg, shownTheme.background)
+  assert.equal(look("zed@").bg, shownTheme.background)
 })
 
 test("a match that the cell does not show highlights all that it shows", async () => {
@@ -219,7 +219,7 @@ test("a match that the cell does not show highlights all that it shows", async (
   await go("/ n e e d l e enter")
   assert.equal(look("long long").underline, true)
   await go("k")
-  assert.equal(look("long long").bg, darkTheme.match)
+  assert.equal(look("long long").bg, shownTheme.match)
 })
 
 test("the matches can be read in any theme, with and without the focus", async () => {
@@ -249,18 +249,18 @@ test("Escape clears the highlights, while typing and after", async () => {
   const { ui, go, cursor, look, message } = await open(people())
   const plain = ui.screen()
   await go("j / s h o p")
-  assert.equal(look("shop.test").bg, darkTheme.match)
+  assert.equal(look("shop.test").bg, shownTheme.match)
   await go("escape")
   assert.deepEqual(cursor(), [1, 0])
-  assert.equal(look("shop.test").bg, darkTheme.background)
+  assert.equal(look("shop.test").bg, shownTheme.background)
   assert.equal(ui.app.state.mode, "normal")
 
   await go("/ s h o p enter")
-  assert.equal(look("ann@shop.test").bg, darkTheme.background)
-  assert.equal(look("shop.test").bg, darkTheme.match)
+  assert.equal(look("ann@shop.test").bg, shownTheme.background)
+  assert.equal(look("shop.test").bg, shownTheme.match)
   await go("escape")
   assert.deepEqual(cursor(), [2, 1])
-  assert.equal(look("shop.test").bg, darkTheme.background)
+  assert.equal(look("shop.test").bg, shownTheme.background)
   assert.doesNotMatch(ui.screen(), /match/)
   await go("n")
   assert.deepEqual(cursor(), [2, 1])
@@ -342,8 +342,8 @@ test("cells drawn by type: booleans are found by their word, and what follows a 
   assert.deepEqual(cursor(), [1, 0])
   assert.equal(look("true").underline, true)
   await go("/ + 0 7 enter k")
-  assert.equal(look("+07").bg, darkTheme.match)
-  assert.equal(look("11:00").bg, darkTheme.background)
+  assert.equal(look("+07").bg, shownTheme.match)
+  assert.equal(look("11:00").bg, shownTheme.background)
 })
 
 describe("rows that are not loaded", () => {

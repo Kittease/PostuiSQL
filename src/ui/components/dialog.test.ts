@@ -1,13 +1,13 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { createAgent } from "tui/agent"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import { cancelledError, themeNames } from "../../core/index.ts"
 import { focusPanel, notify } from "../actions.ts"
 import { openSample } from "../demo.ts"
 import { put } from "../draw.ts"
 import { mainPanels, type PanelId, sidebarPanels } from "../state.ts"
-import { darkTheme, themes } from "../theme.ts"
+import { themes } from "../theme.ts"
 import {
   acceptDialog,
   checkForm,
@@ -248,7 +248,7 @@ describe("confirm", () => {
     ask(ui, () => confirm(ui.app, { title: "Drop", message: "Drop it?", danger: true }))
     const at = ui.terminal.find("╭─ Drop")
     assert.ok(at)
-    assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.error)
+    assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.error)
   })
 
   test("a long message wraps, and is cut when it does not fit", () => {
@@ -507,7 +507,7 @@ describe("prompt", () => {
     await ui.settle()
     const at = ui.terminal.find("Remove the slash.")
     assert.ok(at)
-    assert.equal(ui.terminal.cell(at.x, at.y).fg, darkTheme.error)
+    assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.error)
     ui.press("backspace")
     assert.equal(ui.terminal.find("Remove the slash."), null)
     ui.press("enter")

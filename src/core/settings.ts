@@ -65,7 +65,7 @@ export interface Settings {
 
 /** The settings used when no file changes them. */
 export const defaultSettings: Settings = {
-  ui: { mouse: true, theme: "dark", glyphs: "unicode", nullText: "NULL" },
+  ui: { mouse: true, theme: "onedark_deep", glyphs: "unicode", nullText: "NULL" },
   theme: [],
   keys: [],
   editor: { command: null },

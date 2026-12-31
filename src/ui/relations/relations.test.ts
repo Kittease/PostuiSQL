@@ -1,10 +1,9 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import { createFakeServices, type FakeServices } from "../../core/fakes/index.ts"
 import { openObject, showTab } from "../actions.ts"
 import { openSample } from "../demo.ts"
-import { darkTheme } from "../theme.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/relations/relations.test.ts
 const asText = { serializers: [(value: string) => value] }
@@ -124,9 +123,9 @@ test("the lines of the table with the focus stand out", async () => {
     return ui.terminal.cell(row.indexOf("◀", 40), at.y).fg
   }
   await go(ui, "l")
-  assert.equal(colorOfArrow("customer_id"), darkTheme.muted)
+  assert.equal(colorOfArrow("customer_id"), shownTheme.muted)
   await go(ui, "2 h")
-  assert.equal(colorOfArrow("customer_id"), darkTheme.focus)
+  assert.equal(colorOfArrow("customer_id"), shownTheme.focus)
 })
 
 test("Enter puts the table in the centre, and keeps the tab and what is open", async () => {

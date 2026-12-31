@@ -1,11 +1,10 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import { createFakeServices } from "../../core/fakes/index.ts"
 import { fakeColumn, fakeTable } from "../../core/fakes/shop.ts"
 import type { NewValue } from "../../core/index.ts"
 import { focusPanel, openObject } from "../actions.ts"
-import { darkTheme } from "../theme.ts"
 
 const value = (text: string | null): NewValue => ({ kind: "value", value: text })
 
@@ -113,8 +112,8 @@ for (const [columns, rows] of [
       assert.match(screen, /Ctrl\+s queue · Ctrl\+e \$EDITOR · .*Ctrl\+c cancel/)
       const name = ui.terminal.find('"qty"')
       assert.ok(name)
-      assert.equal(ui.terminal.cell(name.x, name.y).fg, darkTheme.syntax.parameter)
-      assert.equal(ui.terminal.cell(name.x, name.y).bg, darkTheme.overlay)
+      assert.equal(ui.terminal.cell(name.x, name.y).fg, shownTheme.syntax.parameter)
+      assert.equal(ui.terminal.cell(name.x, name.y).bg, shownTheme.overlay)
     })
 
     test("invalid JSON is not queued, and the cursor goes to the mistake", async () => {
@@ -125,7 +124,7 @@ for (const [columns, rows] of [
       const text = "Line 3, column 3: A comma or } is needed here."
       const problem = ui.terminal.find(text)
       assert.ok(problem, ui.screen())
-      assert.equal(ui.terminal.cell(problem.x, problem.y).fg, darkTheme.error)
+      assert.equal(ui.terminal.cell(problem.x, problem.y).fg, shownTheme.error)
       const { cursor } = ui.terminal.frame
       const mistake = ui.terminal.find('"tags"')
       assert.deepEqual([cursor?.x, cursor?.y], [mistake?.x, mistake?.y])
