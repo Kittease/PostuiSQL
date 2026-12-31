@@ -88,6 +88,11 @@ export function isShown(state: AppState, id: PanelId): boolean {
   return shownIn(chosenLayout(state), hiddenPanels(state)).includes(id)
 }
 
+/** Whether a panel is the only one that is shown. */
+export function isAlone(state: AppState, id: PanelId): boolean {
+  return shownIn(chosenLayout(state), hiddenPanels(state)).every((one) => one === id)
+}
+
 /** The numbers of the lists that are shown, wherever they are. */
 function shownLists(state: AppState): number[] {
   return shownIn(chosenLayout(state), [])

@@ -14,14 +14,14 @@ import {
   withoutSizes,
   writePanelLayout,
 } from "../../core/index.ts"
-import { focusPanel, notify } from "../actions.ts"
+import { focusPanel } from "../actions.ts"
 import { displayKeys } from "../keymap/keys.ts"
 import { workOf } from "../layout.ts"
 import type { App } from "../panel.ts"
 import { contentRowsOf } from "../panels/index.ts"
 import { numberOf } from "../place-layout.ts"
 import { type Resized, resizeLayout } from "../resize-layout.ts"
-import { mainPanels, type PanelId, sidebarPanels } from "../state.ts"
+import { type AppState, mainPanels, type PanelId, sidebarPanels } from "../state.ts"
 import {
   bringPanels,
   changeLayout,
@@ -30,11 +30,13 @@ import {
   hiddenPanels,
   hideLists,
   hidePanel,
+  isAlone,
   isShown,
   isSidebarHidden,
   panelsOut,
   showLists,
 } from "./arrangement.ts"
+import { say } from "./say.ts"
 
 /** The id of the action that hides the sidebar and shows it again. */
 export const toggleSidebarAction = "panel.toggle-sidebar"
@@ -189,7 +191,7 @@ export async function savePanelSizes({ state, services }: App): Promise<void> {
 function canResize(app: App): boolean {
   const { state } = app
   if (state.zoomed) {
-    notify(state, "A zoomed panel has all the room. Leave the zoom to resize it.")
+    say(state, "A zoomed panel has all the room. Leave the zoom to resize it.", () => state.zoomed)
     return false
   }
   return true
@@ -212,6 +214,11 @@ function bringLists({ state, screen }: App): void {
   )
 }
 
+/** Whether SQL or Results is shown. */
+function isMainShown(state: AppState): boolean {
+  return mainPanels.some((id) => isShown(state, id))
+}
+
 /**
  * Hides the lists that are shown, wherever they are, or shows those again with the sizes they had,
  * in place of other panels when there is no room for all. Says why when it cannot.
@@ -219,17 +226,25 @@ function bringLists({ state, screen }: App): void {
 export function toggleSidebar(app: App): void {
   const { state } = app
   if (state.zoomed) {
-    notify(state, "A zoomed panel has all the room. Leave the zoom to hide or show the sidebar.")
+    say(
+      state,
+      "A zoomed panel has all the room. Leave the zoom to hide or show the sidebar.",
+      () => state.zoomed,
+    )
   } else if (isSidebarHidden(state)) {
     showLists(state)
     bringLists(app)
   } else if (isSidebarOut(app)) {
     bringLists(app)
-  } else if (mainPanels.some((id) => isShown(state, id))) {
+  } else if (isMainShown(state)) {
     hideLists(state)
     leaveHiddenPanel(app)
   } else {
-    notify(state, "Only the sidebar is shown. Show SQL with g5 or Results with g6 to hide it.")
+    say(
+      state,
+      "Only the sidebar is shown. Show SQL with g5 or Results with g6 to hide it.",
+      () => !isMainShown(state),
+    )
   }
 }
 
@@ -252,26 +267,38 @@ export function hideFocusedPanel(app: App): void {
   const { state } = app
   const { focus, panelSizes } = state
   if (state.zoomed) {
-    notify(state, "A zoomed panel has all the room. Leave the zoom to hide it.")
+    say(state, "A zoomed panel has all the room. Leave the zoom to hide it.", () => state.zoomed)
     return
   }
   if (!hidePanel(state, focus)) {
-    notify(state, "This is the only panel shown, so it stays. Show another one to hide it.")
+    say(state, "This is the only panel shown, so it stays. Show another one to hide it.", () =>
+      isAlone(state, focus),
+    )
     return
   }
   leaveHiddenPanel(app)
   const keys = keysOf(app, `panel.${focus}`)
   if (!panelSizes.toldHidden && keys !== null) {
     panelSizes.toldHidden = true
-    notify(state, `Panel ${numberOf(focus)} is hidden. ${keys} shows it again.`)
+    say(
+      state,
+      `Panel ${numberOf(focus)} is hidden. ${keys} shows it again.`,
+      () => !isShown(state, focus),
+      () => {
+        panelSizes.toldHidden = false
+      },
+    )
   }
 }
 
-/** Moves a border of the focused panel, if it has one along a row or a column, and keeps the layout. */
-function moveBorder(app: App, along: "row" | "column", by: number): Resized["border"] {
-  const { state } = app
-  const screen = app.screen()
-  const { border, layout } = resizeLayout(
+/** The layout with a border of the focused panel moved, if it has one along a row or a column. */
+function withBorderMoved(
+  state: AppState,
+  screen: Rect,
+  along: "row" | "column",
+  by: number,
+): Resized {
+  return resizeLayout(
     chosenLayout(state),
     workOf(screen),
     {
@@ -281,6 +308,12 @@ function moveBorder(app: App, along: "row" | "column", by: number): Resized["bor
     },
     { panel: state.focus, along, by },
   )
+}
+
+/** Moves a border of the focused panel, if it has one along a row or a column, and keeps the layout. */
+function moveBorder(app: App, along: "row" | "column", by: number): Resized["border"] {
+  const { state } = app
+  const { border, layout } = withBorderMoved(state, app.screen(), along, by)
   if (border === "found") {
     changeLayout(state, layout)
   }
@@ -289,12 +322,22 @@ function moveBorder(app: App, along: "row" | "column", by: number): Resized["bor
 
 /** Says that the width of the focused panel cannot change, and how to get a neighbour back. */
 function tellNoNeighbour(app: App): void {
-  notify(
-    app.state,
-    isSidebarHidden(app.state)
-      ? `The sidebar is hidden, so no width can change. ${toggleKeys(app)} shows it again.`
-      : "No panel is on the left or the right of this one, so its width cannot change.",
-  )
+  const { state } = app
+  const { focus } = state
+  const isStuck = (screen: Rect) => withBorderMoved(state, screen, "row", 0).border !== "found"
+  if (isSidebarHidden(state)) {
+    say(
+      state,
+      `The sidebar is hidden, so no width can change. ${toggleKeys(app)} shows it again.`,
+      (screen) => isSidebarHidden(state) && isStuck(screen),
+    )
+  } else {
+    say(
+      state,
+      "No panel is on the left or the right of this one, so its width cannot change.",
+      (screen) => state.focus === focus && isStuck(screen),
+    )
+  }
 }
 
 /** Makes the focused panel wider, or narrower when `by` is negative. */
@@ -326,13 +369,18 @@ export function resetPanelSizes({ state }: App): void {
 /** Says that some panels left the screen, and how to go to them. */
 function tellNoRoom(app: App): void {
   const { state } = app
-  state.panelSizes.toldNoRoom = true
+  const { panelSizes } = state
+  panelSizes.toldNoRoom = true
   const [first, last] = [keysOf(app, "panel.profiles"), keysOf(app, "panel.results")]
-  notify(
+  say(
     state,
     first === null || last === null
       ? "No room for every panel: going to one of the others shows it."
       : `No room for every panel: ${first} to ${last} show the others.`,
+    (screen) => panelsOut(state, screen).length > 0,
+    () => {
+      panelSizes.toldNoRoom = false
+    },
   )
 }
 

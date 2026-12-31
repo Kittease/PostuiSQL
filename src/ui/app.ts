@@ -369,6 +369,9 @@ export function createApp(
       guards.push(mayQuit)
     },
     view: (frame) => {
+      for (const feature of features) {
+        feature.prepare?.(frame.rect, app)
+      }
       layout = drawApp(frame, app, features, takeKey)
       screen = aboveMessage(layout, frame.rect)
       if (colors === "none") {

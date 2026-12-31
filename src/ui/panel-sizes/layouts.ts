@@ -1,6 +1,7 @@
 // The layouts with a name, from `[layout]` in `config.toml`: the key and the command that go to one.
 import {
   isLayoutName,
+  isSameLayout,
   type PanelLayout,
   PanelLayoutError,
   parsePanelLayout,
@@ -20,6 +21,7 @@ import {
   namedLayouts,
 } from "./arrangement.ts"
 import { leaveHiddenPanel } from "./panel-sizes.ts"
+import { type LayoutMessage, say } from "./say.ts"
 
 /** Whether a layout would show a panel: a report hides SQL, which can be the only one. */
 function showsPanel(state: AppState, layout: PanelLayout): boolean {
@@ -30,17 +32,21 @@ function showsPanel(state: AppState, layout: PanelLayout): boolean {
  * Says something about the layout, in place of what was said before: going through several layouts
  * must not leave their names to wait for one another.
  */
-function tell(state: AppState, message: string): void {
+function tell(state: AppState, message: string, isTrue: LayoutMessage["isTrue"]): void {
   const { panelSizes } = state
   state.notifications = state.notifications.filter(({ id }) => id !== panelSizes.toldLayout)
-  notify(state, message)
+  say(state, message, isTrue)
   panelSizes.toldLayout = state.notified
 }
 
 /** Whether the layout can change now. Says why when it cannot. */
 function canChange({ state }: App): boolean {
   if (state.zoomed) {
-    notify(state, "A zoomed panel has all the room. Leave the zoom to change the layout.")
+    say(
+      state,
+      "A zoomed panel has all the room. Leave the zoom to change the layout.",
+      () => state.zoomed,
+    )
   }
   return !state.zoomed
 }
@@ -50,7 +56,11 @@ function canUse({ state }: App, layout: PanelLayout): boolean {
   if (showsPanel(state, layout)) {
     return true
   }
-  notify(state, "This layout only shows SQL, which the report hides. Close the report to use it.")
+  say(
+    state,
+    "This layout only shows SQL, which the report hides. Close the report to use it.",
+    () => !showsPanel(state, layout),
+  )
   return false
 }
 
@@ -60,12 +70,23 @@ function goTo(app: App, name: string): void {
   const changed = state.panelSizes.layout
   chooseLayout(state, name)
   leaveHiddenPanel(app)
+  if (changed === null || isSameLayout(changed, chosenLayout(state))) {
+    tell(state, `Layout ${name}.`, () => currentLayout(state).name === name)
+    return
+  }
   tell(
     state,
-    changed === null
-      ? `Layout ${name}.`
-      : `Layout ${name}. :layout ${writePanelLayout(changed)} brings back the one you had.`,
+    `Layout ${name}. :layout ${writePanelLayout(changed)} brings back the one you had.`,
+    () => currentLayout(state).name === name && !isSameLayout(changed, chosenLayout(state)),
   )
+}
+
+/** The names that can be gone to now, and the one that is used. */
+function namesToUse(state: AppState): readonly string[] {
+  const { name: current } = currentLayout(state)
+  return namedLayouts(state)
+    .filter(({ name, layout }) => name === current || showsPanel(state, layout))
+    .map(({ name }) => name)
 }
 
 /** Goes to the next named layout, or further with a count, and from the last one to the first. */
@@ -75,22 +96,30 @@ export function nextLayout(app: App, count: number): void {
     return
   }
   const { name: current } = currentLayout(state)
-  const names = namedLayouts(state)
-    .filter(({ name, layout }) => name === current || showsPanel(state, layout))
-    .map(({ name }) => name)
+  const names = namesToUse(state)
   const next = names[(names.indexOf(current) + count) % names.length] ?? current
   if (names.length > 1) {
     goTo(app, next)
   } else {
-    tell(state, "There is no other layout. Add some to [layout] in config.toml.")
+    tell(
+      state,
+      "There is no other layout. Add some to [layout] in config.toml.",
+      () => namesToUse(state).length < 2,
+    )
   }
 }
 
-/** Says which layout is used, with its line as `config.toml` has it. */
-function tellCurrent({ state }: App): void {
+/** Which layout is used, with its line as `config.toml` has it. */
+function describeCurrent(state: AppState): string {
   const { name } = currentLayout(state)
   const changed = state.panelSizes.layout === null ? "" : ", changed"
-  tell(state, `Layout ${name}${changed}: "${writePanelLayout(chosenLayout(state))}"`)
+  return `Layout ${name}${changed}: "${writePanelLayout(chosenLayout(state))}"`
+}
+
+/** Says which layout is used, until it changes. */
+function tellCurrent({ state }: App): void {
+  const message = describeCurrent(state)
+  tell(state, message, () => describeCurrent(state) === message)
 }
 
 function useName(app: App, name: string): void {

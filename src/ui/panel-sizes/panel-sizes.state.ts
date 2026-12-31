@@ -1,4 +1,5 @@
 import { defaultLayoutName, type PanelLayout } from "../../core/index.ts"
+import type { LayoutMessage } from "./say.ts"
 
 /** Where the panels are and how large, and what their file holds. */
 export interface PanelSizesState {
@@ -24,6 +25,8 @@ export interface PanelSizesState {
   toldHidden: boolean
   /** The id of the last message about a layout, which the next one replaces. 0 before the first. */
   toldLayout: number
+  /** The messages about the layout that can still be in the status line. */
+  said: readonly LayoutMessage[]
 }
 
 /** The layout before its file is read. */
@@ -37,5 +40,6 @@ export function createPanelSizesState(): PanelSizesState {
     toldNoRoom: false,
     toldHidden: false,
     toldLayout: 0,
+    said: [],
   }
 }

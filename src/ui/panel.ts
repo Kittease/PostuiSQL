@@ -70,6 +70,11 @@ export interface Feature {
   /** Called once when the interface has closed: to stop a timer, for instance. */
   stop?: (app: App) => void
   /**
+   * Called before each frame, with the whole screen: to take away what is no longer true, so that no
+   * frame shows it. Only what must be right in that same frame belongs here.
+   */
+  prepare?: (screen: Rect, app: App) => void
+  /**
    * Draws over the panels, each time the screen is drawn. The last two rows of `screen` are the status
    * and hint lines, which should stay visible. A long message has rows of its own, which `screen` does
    * not have.

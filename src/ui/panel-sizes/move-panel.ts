@@ -13,25 +13,38 @@ import { notify } from "../actions.ts"
 import type { Invocation } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
 import { panelIds } from "../panel-ids.ts"
-import { numberOf, shownIn } from "../place-layout.ts"
+import { numberOf } from "../place-layout.ts"
 import type { PanelId } from "../state.ts"
-import { bringPanels, changeLayout, chosenLayout, hiddenPanels, isShown } from "./arrangement.ts"
+import {
+  bringPanels,
+  changeLayout,
+  chosenLayout,
+  hiddenPanels,
+  isAlone,
+  isShown,
+} from "./arrangement.ts"
 import { keysOf } from "./panel-sizes.ts"
+import { say } from "./say.ts"
 
 /** The count of a key, which is the number of a panel here. */
 type Count = Pick<Invocation, "count" | "counted">
 
 /** Whether the focused panel can move. Says why when it cannot. */
 function canMove({ state }: App): boolean {
-  const refusal = state.zoomed
-    ? "A zoomed panel has all the room. Leave the zoom to move it."
-    : shownIn(chosenLayout(state), hiddenPanels(state)).length < 2
-      ? "This is the only panel shown, so it cannot move. Show another one to move it."
-      : null
-  if (refusal !== null) {
-    notify(state, refusal)
+  const { focus } = state
+  if (state.zoomed) {
+    say(state, "A zoomed panel has all the room. Leave the zoom to move it.", () => state.zoomed)
+    return false
   }
-  return refusal === null
+  if (isAlone(state, focus)) {
+    say(
+      state,
+      "This is the only panel shown, so it cannot move. Show another one to move it.",
+      () => isAlone(state, focus),
+    )
+    return false
+  }
+  return true
 }
 
 /** The panel that a count names, to move the focused one next to it. Says why when it cannot be. */
@@ -43,20 +56,29 @@ function targetOf(app: App, count: number): PanelId | null {
     return null
   }
   if (target === state.focus) {
-    notify(state, `Panel ${count} is this one. Type the number of another panel.`)
+    say(
+      state,
+      `Panel ${count} is this one. Type the number of another panel.`,
+      () => state.focus === target,
+    )
     return null
   }
   if (isShown(state, target)) {
     return target
   }
+  if (hiddenPanels(state).includes(target)) {
+    say(state, `The report hides panel ${count}. Close it to move a panel there.`, () =>
+      hiddenPanels(state).includes(target),
+    )
+    return null
+  }
   const keys = keysOf(app, `panel.${target}`)
-  notify(
+  say(
     state,
-    hiddenPanels(state).includes(target)
-      ? `The report hides panel ${count}. Close it to move a panel there.`
-      : keys === null
-        ? `Panel ${count} is hidden. Show it to move a panel there.`
-        : `Panel ${count} is hidden. ${keys} shows it again.`,
+    keys === null
+      ? `Panel ${count} is hidden. Show it to move a panel there.`
+      : `Panel ${count} is hidden. ${keys} shows it again.`,
+    () => !isShown(state, target),
   )
   return null
 }
