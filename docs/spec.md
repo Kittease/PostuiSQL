@@ -687,7 +687,7 @@ test/            helpers and end-to-end scenarios
 ```
 
 Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `config` also uses the tokenizer of `sql`, to find the header of a snippet, and `pg` uses its splitter and tokenizer, to guard read-only sessions. `db` imports `core`, `pg`, `sql`. An engine of `engines` imports those and `io`, and nothing below imports an engine: functions receive theirs as an argument. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
-Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `config` also uses `sql`, to find where a comment in the header of a snippet ends, and `pg` uses its splitter and tokenizer, to guard read-only sessions, with the dialect of `src/engines/postgresql`, whose client it is. `db` imports `core`, `pg`, `sql`. An engine of `engines` imports those, and nothing else below imports an engine: functions receive theirs, or its dialect, as an argument. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
+Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `config` also uses `sql`, to find where a comment in the header of a snippet ends, and `pg` uses its splitter and tokenizer, to guard read-only sessions, with the dialect of `src/engines/postgresql`, whose client it is. `db` imports `core`, `pg`, `sql`. An engine of `engines` imports those, and nothing else below imports an engine: functions receive theirs, or its dialect, as an argument. `createConfigService` receives all of them, for the profiles. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
 
 Contracts that every module relies on (`src/core/index.ts`):
 
@@ -1020,7 +1020,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 ## Engines
 
-PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types`, `dialect`, `describeServer`, `rowSecurity`, `buildChanges`, `buildComparison` and `readPlan`, its registry, and PostgreSQL in it; `EngineDriver` without `findPassword`, its registry, and the driver of PostgreSQL; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema`, `searchedFirst`, and what the change queue, the import and the export write, from `transaction` to `defaultRow`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. Until the ticket of a move is merged, the rest of this document says how things are.
+PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `profile`, `types`, `dialect`, `describeServer`, `rowSecurity`, `buildChanges`, `buildComparison` and `readPlan`, its registry, and PostgreSQL in it; `EngineDriver`, its registry, and the driver of PostgreSQL; the profiles, their form, the URLs and the passwords, which follow `ProfileRules`; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema`, `searchedFirst`, and what the change queue, the import and the export write, from `transaction` to `defaultRow`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. Until the ticket of a move is merged, the rest of this document says how things are.
 
 PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
 
@@ -1035,7 +1035,7 @@ An engine has two parts, in `src/engines/<name>/`:
 | File | Exports | Used by |
 | --- | --- | --- |
 | `<name>.engine.ts` | `<name>Engine`, an `Engine`: names, capabilities, dialect, types, SQL of the queue, plans. Opens no connection by itself | the UI and the CLI |
-| `<name>.driver.ts` | `create<Name>Driver()`, an `EngineDriver`: the three services | `src/services.ts` only |
+| `<name>.driver.ts` | `create<Name>Driver({ warn })`, an `EngineDriver`: the three services, and where a password can be | `src/services.ts` only |
 
 `src/pg` stays where it is, as the client of the PostgreSQL protocol. What is only PostgreSQL in `src/db` and `src/sql` moves to `src/engines/postgresql/`.
 
@@ -1075,10 +1075,11 @@ interface Capabilities {
 }
 
 interface ProfileRules {
-  readonly fields: readonly ProfileField[] // host, port, database, user, password, sslMode, path
+  readonly fields: readonly ProfileField[] // host, port, database, user, password, sslMode; path comes with SQLite
   readonly defaultPort: number | null
-  readonly urlSchemes: readonly string[]
-  readonly readUrl: (url: string) => UnsavedServer
+  readonly urlSchemes: readonly string[] // "postgres", "postgresql"
+  readonly readUrl: (url: string, system?: System) => UnsavedServer // to connect: PG* variables included
+  readonly readUrlFields: (url: string, user: string) => UrlFields // to fill the form: only what the URL says
   readonly passwordHelp: string // what the CLI says when it has no password
 }
 
@@ -1187,11 +1188,13 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
 
 - PostuiSQL never writes `engine` for PostgreSQL, and `ConnectionTarget.engine` is then absent in memory too. A file of today loads and is saved without a change.
 - `v0.1.0` refuses a profile with a key it does not know and loads the others. So a team can share a file that has profiles of other engines: older versions only miss those.
-- An engine that this version does not know refuses that profile only, with the file and the line. So does a key that its engine does not have, such as `path` for PostgreSQL.
+- An engine that this version does not know refuses that profile only, with the file and the line. So does a key that its engine does not have, such as `path` for PostgreSQL. Nothing is said of the other keys of an unknown engine, except of a password.
+- `engine = "postgresql"`, written by hand, is accepted and kept in the file, and is absent in memory.
+- Whatever copies a profile or a target copies its `engine`: without it, the server would be taken for one of PostgreSQL and be offered `PGPASSWORD`. `src/core/profile.ts` has the usual copies.
 - URL schemes: `postgres`, `postgresql`; `mysql`; `mariadb`; `sqlite`, as in `sqlite:notes.db`. `postuisql <word>` looks for a profile first, then for an existing SQLite file.
 - `DATABASE_URL` of another system counts as none, as today, until its engine is there.
-- `PG*`, `PGPASSWORD` and pgpass belong to PostgreSQL, and are never sent to another server. The keychain serves every engine, under the same names.
-- The form of a new profile is that of PostgreSQL, as today, without a field for the engine. A URL pasted in it changes the form to the fields of its engine (`ProfileRules.fields`), and an action of its own, in the Profiles panel, creates a profile of another engine. SQLite has a path, `read_only`, and no password.
+- `PG*`, `PGPASSWORD` and pgpass belong to PostgreSQL, and are never sent to another server: `SecretService.find` looks in the keychain, then calls `findPassword` of the driver of the target, and of no other. The keychain serves every engine, under the same names.
+- The form of a new profile is that of PostgreSQL, as today, without a field for the engine. A URL pasted in it gives its engine to the profile, and changes the form to the fields of its engine (`ProfileRules.fields`): this change of the fields comes with the first engine that is added, and so does an action of its own, in the Profiles panel, that creates a profile of another engine. SQLite has a path, `read_only`, and no password.
 - CLI: the commands do not change. `profiles list` and `profiles show` get a last key, `engine`, with the first engine that is added and not before. A profile without a host has `null` in the keys it does not have.
 
 ### In the native binary
