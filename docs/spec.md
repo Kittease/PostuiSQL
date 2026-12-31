@@ -61,13 +61,14 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - A terminal can have fewer colours, glyphs and keys than the prototype uses. `docs/terminals.md` says what was checked in which one, and how.
 - Grid row marks: `+` new, `~` changed, `-` deleted. Meaning never relies on colour alone.
 
-### The tree (not built)
+### The tree (built, but only "Until then" changes it)
 
 - A layout is a tree. A leaf is a panel. A node is a row, whose parts are side by side, or a column, whose parts are one above the other. The parts are panels, or nodes of the other kind: a row in a row is one row, and a node with one part is that part.
 - Each of the six panels is in the tree exactly once. A hidden panel keeps its place, so there is always one to show it in. A panel is never there twice, and several panels never share a place as tabs: the buffers and the results already have tabs.
 - Hiding a panel does not change the tree: its neighbours take its room, and give it back.
 - At least one panel is shown, and the focus is never on a hidden one.
 - The default layout is `1/2/3/4 | 5/6`, made from the `place` of the panel files. It draws exactly what `v0.1.0` draws, at every size.
+- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes. `layoutFor` (`src/ui/layout.ts`) makes the one of the state.
 
 ### Writing a layout (not built)
 
@@ -96,14 +97,14 @@ A layout is one line. `|` puts parts side by side, `/` puts them one above the o
 - `:layout <name>` shows a layout, and `:layout <line>` one that has no name, such as `:layout 2/5 | 6`. `:layout` alone writes the line of the one on the screen, ready for `config.toml`. `:layout reset` forgets what the keys changed. `Ctrl+w Space` goes to the next name, in the order of the files, `default` first.
 - A wrong line is a mistake as any other in `config.toml`: it is reported with its file, its line and its key, and only that name is left out. When it is `default`, the app starts with the built-in one. A panel written twice, a number that is no panel, a parenthesis that is not closed and a size of 0 are mistakes.
 
-### Sizes (not built, except for the default layout)
+### Sizes (the keys are not built)
 
 What was not given a size follows the screen and the content:
 
-- In a row that has SQL or Results, a part with only lists has 34 columns from 120 columns, 30 from 96, and otherwise 26. The other parts share the rest equally.
-- In a column, SQL above or below Results has the height of its statement, from 8 rows to two fifths of the column. Profiles has the height of its content, up to a quarter. The other parts share the rest: Changes and Queries & reports have one share each, and any other part two.
+- In a row that has SQL or Results, a part with only lists has 34 columns when the row has at least 120, 30 from 96, and otherwise 26. The other parts share the rest equally.
+- In a column, SQL above or below Results has the height of its statement, from 8 rows to two fifths of the column. Profiles has the height of its content, up to a quarter. The other parts share the rest: Changes and Queries & reports have one share each, and any other part two. The cells that rounding leaves go to Results, or else to the last part.
 - One part of each row and column takes what the others leave, and is never given a size by the keys: the one that shows Results, or else SQL, Schema, Queries & reports, Changes, Profiles. Parts without a size go first. Hidden panels do not count.
-- A column with at least two lists and less than 8 rows for each of its parts is *folded*: the list that had the focus last is open, and the other lists have 3 rows. This holds for every column, and is what a short terminal does to the default layout below 32 rows.
+- A column with at least two lists and less than 8 rows for each of its parts is *folded*: the list that had the focus last is open, or the first one when that list is elsewhere, and the other lists have 3 rows, whatever their sizes. This holds for every column, and is what a short terminal does to the default layout below 32 rows.
 - A panel has at least 26 columns, and 34 for Results. It has at least 3 rows, 5 for SQL and 7 for Results: what the smallest terminal gives them in the default layout. A size that the screen has no room for is reduced on the screen only, and comes back with the room.
 
 `Ctrl+w >` and `<` move the border on the right of the panel, or on its left when it is the last one. `Ctrl+w +` and `-` do it for the border below, or above. The border is that of the nearest row, or column, where the panel has a neighbour. A count is a number of columns or rows.
