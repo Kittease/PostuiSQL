@@ -174,6 +174,68 @@ for (const [columns, rows] of [
   })
 }
 
+/** A condition that no screen shows on one row, which ends with `last_word`. */
+const longCondition = `((customer_id = current_customer()) AND ${"(status <> 'cancelled'::order_status) AND ".repeat(8)}(EXISTS ( SELECT 1\n   FROM memberships\n  WHERE (memberships.team = last_word))))`
+
+const securedOrders = fakeTable({
+  oid: 16520,
+  name: "orders",
+  columns: [fakeColumn("id", "bigint"), fakeColumn("customer_id", "bigint")],
+  rows: [],
+  rowSecurity: {
+    enabled: true,
+    forced: true,
+    policies: [
+      {
+        name: "own_orders",
+        permissive: true,
+        roles: ["public"],
+        command: "ALL",
+        using: longCondition,
+        check: null,
+      },
+      {
+        name: "recent",
+        permissive: false,
+        roles: ["readonly"],
+        command: "SELECT",
+        using: "(id > 10)",
+        check: null,
+      },
+    ],
+  },
+})
+
+for (const [columns, rows] of [
+  [80, 24],
+  [160, 50],
+] as const) {
+  test(`policies are cut, and Enter shows all of one, at ${columns}x${rows}`, async (t) => {
+    const services = createFakeServices()
+    const at = services.shop.tables.findIndex(({ relation }) => relation.name === "orders")
+    services.shop.tables[at] = securedOrders
+    const ui = await openStructure(orders, { columns, rows, services })
+    ui.press("G")
+    assert.match(current(ui) ?? "", /^recent {2}restrictive {2}SELECT {2}readonly {2}USING/)
+    assert.match(ui.screen(), /enabled, forced on the owner too/)
+    assert.match(ui.screen(), /own_orders {2}permissive .*…/)
+    assert.doesNotMatch(ui.screen(), /last_word/)
+    t.assert.snapshot(ui.screen(), asText)
+
+    await press(ui, "k", "enter")
+    assert.match(ui.screen(), /policy own_orders/)
+    assert.match(ui.screen(), /last_word/)
+    t.assert.snapshot(ui.screen(), asText)
+    await press(ui, "y")
+    assert.equal(
+      ui.services.clipboard.text,
+      `CREATE POLICY own_orders ON public.orders\n  AS PERMISSIVE\n  FOR ALL\n  TO public\n  USING (${longCondition});`,
+    )
+    await press(ui, "escape")
+    assert.match(current(ui) ?? "", /^own_orders /)
+  })
+}
+
 test("the DDL has the colours of the editor", async () => {
   const ui = await openStructure()
   await press(ui, "D")

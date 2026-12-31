@@ -1,5 +1,10 @@
-// The Structure tab: the parts of a table, its DDL, the way along a foreign key, and a query.
-import { computedField, createFakeServices } from "../../../src/core/fakes/index.ts"
+// The Structure tab: the parts of a table, its DDL, the way along a foreign key, a policy, and a query.
+import {
+  computedField,
+  createFakeServices,
+  fakeColumn,
+  fakeTable,
+} from "../../../src/core/fakes/index.ts"
 import { focusPanel, openObject, showTab } from "../../../src/ui/actions.ts"
 import { closeResults } from "../../../src/ui/run/run.ts"
 import { openUiTest, type UiTest } from "../../helpers/ui.ts"
@@ -11,6 +16,10 @@ export const expected: readonly string[] = [
   "CREATE TABLE public.orders (",
   "Copied the DDL of orders",
   "email       unique  citext",
+  "enabled, forced on the owner too",
+  "own_notes  permissive  SELECT   public  USING",
+  "CREATE POLICY own_notes ON public.notes",
+  "(EXISTS ( SELECT 1",
   "revenue  numeric(10,2)",
   "result · 2 columns",
   "The structure could not be read. The server is starting up.",
@@ -40,6 +49,28 @@ export async function run(): Promise<void> {
     ],
     rows: [["Jan", "1.00"]],
   })
+  services.shop.tables.push(
+    fakeTable({
+      oid: 17000,
+      name: "notes",
+      columns: [fakeColumn("id", "bigint")],
+      rows: [],
+      rowSecurity: {
+        enabled: true,
+        forced: true,
+        policies: [
+          {
+            name: "own_notes",
+            permissive: true,
+            roles: ["public"],
+            command: "SELECT",
+            using: "(EXISTS ( SELECT 1\n   FROM members\n  WHERE (members.id = notes.id)))",
+            check: null,
+          },
+        ],
+      },
+    }),
+  )
   const ui = openUiTest({ services })
   await ui.settle()
   ui.press("enter")
@@ -83,6 +114,16 @@ export async function run(): Promise<void> {
   ui.press("+")
   await showStructure(ui)
   ui.press("+")
+
+  ui.update((state) =>
+    openObject(state, { kind: "table", relation: { schema: "public", name: "notes" } }),
+  )
+  await showStructure(ui)
+  for (const key of ["G", "enter", "escape"]) {
+    ui.press(key)
+    await ui.settle()
+    console.log(key, ui.screen())
+  }
 
   ui.update((state) => {
     openObject(state, { kind: "query", title: "scratch" }, "select 1")

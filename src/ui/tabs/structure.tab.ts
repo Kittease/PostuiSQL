@@ -1,8 +1,10 @@
 import { notify } from "../actions.ts"
 import type { ListItem } from "../components/list.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
+import { Detail } from "../detail/detail.ts"
 import { drawRows } from "../detail/draw.ts"
 import { putMessage } from "../draw.ts"
+import { columnOf } from "../grid/columns.ts"
 import { openTable } from "../open-table.ts"
 import type { App, PanelArea, PanelMouse, ResultsTab } from "../panel.ts"
 import type { AppState } from "../state.ts"
@@ -70,11 +72,18 @@ function footer(state: AppState): string {
   return position === "" ? "DDL" : `DDL · ${position}`
 }
 
-/** Opens the table at the other end of the foreign key under the cursor. */
+/** Opens the table at the other end of the foreign key under the cursor, or all of the policy. */
 function openItem(app: App, { id }: ListItem): void {
   const { state } = app
   const { list, rows } = state.structure
-  const target = rows[list.items.findIndex((item) => item.id === id)]?.target ?? null
+  const row = rows[list.items.findIndex((item) => item.id === id)] ?? null
+  const whole = row?.whole ?? null
+  if (whole !== null) {
+    const column = columnOf(whole.title, "text", { primary: false, foreign: false })
+    state.detail = new Detail(column, whole.text)
+    return
+  }
+  const target = row?.target ?? null
   if (target === null) {
     notify(state, "Only a foreign key leads to another table.")
     return

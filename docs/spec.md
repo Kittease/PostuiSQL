@@ -93,7 +93,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Queries & reports | `Enter` open · `n` new snippet · `R` new report · `r` rename · `dd` delete, after a question. While the list has a search, `n` goes to the next match |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Review of the changes | `Enter` apply · the scrolling keys of the cell detail · `Esc` or `q` close · while it applies, `Esc` or `Ctrl+c` cancel · after a failure, `Enter` go to the change that failed, `a` apply again |
-| Structure | the keys of lists · `Enter` on a foreign key open the other table · `D` show the DDL, or the parts again · `y` copy the DDL · `R` read the structure again · in the DDL, `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` |
+| Structure | the keys of lists · `Enter` on a foreign key open the other table, on a policy show all of it · `D` show the DDL, or the parts again · `y` copy the DDL · `R` read the structure again · in the DDL, `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
 | Relations | `h j k l` go to the table on that side, with counts · `Enter` put it in the centre · `gd` open it · `]d` / `[d` raise / lower the depth · `[[` `]]` results tabs, since `[` and `]` start other keys here |
 | Chart tab | `c` choose the type and the columns of the chart |
@@ -517,6 +517,7 @@ Rules that keep parallel work from colliding:
   - The names are those of the catalog of the connection. It is read when the first suggestion is needed, without blocking the editor, and the list is completed when it arrives. The catalog service is asked again each time the list opens, so a `refresh` is followed. Without a connection, keywords and functions are suggested.
 - A results tab can have a `footer`, written in the border of the panel, a `component`, or a `list` with its `openItem`, as a panel does. With both, the keys of lists win over those of the component.
 - The Structure tab (`src/ui/structure/`, `state.structure`) lists the columns, indexes, constraints, foreign keys in both directions and triggers of the open table, each part with its own titles. A view only has the parts that are not empty.
+  - When a table has policies, or its row security is enabled, it also has whether they are applied, to the owner too or not, and the policies. A row is cut at the edge of the panel: `Enter` on a policy opens its `CREATE POLICY` statement in the overlay of the cell detail, which scrolls and copies it.
   - It reads when it is drawn, once for each table, and again after the Schema panel has read the catalog. What it shows is from the last read: `R` reads again. The count of the rows behind it is given up first, as it would keep the connection.
   - When no column of the last result comes from the open table, that result is another query: the tab lists its columns and their types. So it does for a query without a table.
   - It reads when it is drawn, once for each table, and again after the Schema panel has read the catalog. What it shows is from the last read: `R` reads again. The count of the rows behind it is given up first, as it would keep the connection.

@@ -14,6 +14,12 @@ import {
   visible,
 } from "../../core/index.ts"
 import type { RelationForeignKeys } from "../../db/catalog.ts"
+import {
+  describeRowSecurity,
+  hasRowSecurity,
+  policyConditions,
+  policyStatement,
+} from "../../db/policies.ts"
 import { relationKey } from "../../db/relations.ts"
 import type { TypeRegistry } from "../../pg/types/index.ts"
 import type { ListItem } from "../components/list.ts"
@@ -29,6 +35,12 @@ export interface SectionColumn {
   readonly width: number
 }
 
+/** A text that needs more than a row. */
+export interface WholeText {
+  readonly title: string
+  readonly text: string
+}
+
 /** A row of a section. */
 export interface StructureRow {
   /** As they are drawn, one for each column. */
@@ -36,6 +48,8 @@ export interface StructureRow {
   readonly columns: readonly SectionColumn[]
   /** The table at the other end of a foreign key, or null for anything else. */
   readonly target: RelationRef | null
+  /** All there is to read when the cells do not say it, or null. */
+  readonly whole: WholeText | null
 }
 
 /** The content of the list. */
@@ -57,6 +71,7 @@ interface Entry {
   readonly id: string
   readonly cells: readonly string[]
   readonly target: RelationRef | null
+  readonly whole: WholeText | null
 }
 
 interface Section {
@@ -89,12 +104,20 @@ function layOut(sections: readonly Section[]): StructureLayout {
   for (const { id, headings, entries } of sections) {
     const lines =
       entries.length > 0
-        ? entries.map(({ id: entry, cells, target }) => ({
+        ? entries.map(({ id: entry, cells, target, whole }) => ({
             id: entry,
             cells: cells.map(visible),
             target,
+            whole,
           }))
-        : [{ id: "none", cells: ["none", ...headings.slice(1).map(() => "")], target: null }]
+        : [
+            {
+              id: "none",
+              cells: ["none", ...headings.slice(1).map(() => "")],
+              target: null,
+              whole: null,
+            },
+          ]
     // A column that is empty in every row only takes room.
     const used = headings
       .map((_, index) => index)
@@ -113,12 +136,12 @@ function layOut(sections: readonly Section[]): StructureLayout {
     )
     items.push({ id, label: titles.join("").trimEnd(), kind: "header", depth: 0 })
     rows.push(null)
-    for (const { id: entry, cells, target } of lines) {
+    for (const { id: entry, cells, target, whole } of lines) {
       const shown = used.map((index) => cells[index] ?? "")
       // The search looks in the whole row.
       const label = shown.filter((cell) => cell !== "").join("  ")
       items.push({ id: `${id}:${entry}`, label, kind: "item", depth: 1 })
-      rows.push({ cells: shown, columns, target })
+      rows.push({ cells: shown, columns, target, whole })
     }
   }
   return { items, rows }
@@ -162,6 +185,7 @@ function columnsSection(relation: Relation, outgoing: readonly ForeignKey[]): Se
         defaultOf(column),
       ],
       target: null,
+      whole: null,
     })),
   }
 }
@@ -185,6 +209,7 @@ function indexesSection({ indexes }: RelationDetail): Section {
         indexDefinition(index),
       ],
       target: null,
+      whole: null,
     })),
   }
 }
@@ -195,6 +220,7 @@ function constraintsSection(relation: Relation, { checks }: RelationDetail): Sec
     id: name,
     cells: [name, definition],
     target: null,
+    whole: null,
   })
   return {
     id: "constraints",
@@ -239,6 +265,7 @@ function outgoingSection(schema: string, keys: readonly ForeignKey[]): Section {
         key.name,
       ],
       target: { schema: key.to.schema, name: key.to.name },
+      whole: null,
     })),
   }
 }
@@ -262,6 +289,7 @@ function incomingSection(schema: string, keys: readonly ForeignKey[]): Section {
         key.name,
       ],
       target: { schema: key.from.schema, name: key.from.name },
+      whole: null,
     })),
   }
 }
@@ -281,8 +309,46 @@ function triggersSection({ triggers }: RelationDetail): Section {
       id: trigger.name,
       cells: [trigger.name, trigger.enabled ? "enabled" : "disabled", triggerDefinition(trigger)],
       target: null,
+      whole: null,
     })),
   }
+}
+
+/** The row security of a table and its policies. Nothing for a table that does not use them. */
+function policySections({ schema, name, rowSecurity }: Relation): Section[] {
+  if (!hasRowSecurity(rowSecurity)) {
+    return []
+  }
+  const state = describeRowSecurity(rowSecurity)
+  return [
+    {
+      id: "row-security",
+      headings: [heading("Row security")],
+      entries: [{ id: "state", cells: [state], target: null, whole: null }],
+    },
+    {
+      id: "policies",
+      headings: [
+        heading("Policy"),
+        heading("Kind", "focus"),
+        heading("Command", "muted"),
+        heading("Roles", "muted"),
+        heading("Definition", "muted"),
+      ],
+      entries: rowSecurity.policies.map((policy) => ({
+        id: policy.name,
+        cells: [
+          policy.name,
+          policy.permissive ? "permissive" : "restrictive",
+          policy.command,
+          namesOf(policy.roles),
+          policyConditions(policy),
+        ],
+        target: null,
+        whole: { title: `policy ${policy.name}`, text: policyStatement({ schema, name }, policy) },
+      })),
+    },
+  ]
 }
 
 /** Lists how a table is made. For a view, what it does not have is left out. */
@@ -299,6 +365,7 @@ export function relationLayout(
     outgoingSection(schema, outgoing),
     incomingSection(schema, incoming),
     triggersSection(detail),
+    ...policySections(relation),
   ]
   const isView = kind === "view" || kind === "materialized-view"
   return layOut(isView ? sections.filter(({ entries }) => entries.length > 0) : sections)
@@ -314,6 +381,7 @@ export function resultLayout(fields: readonly Field[], types: TypeRegistry): Str
         id: String(index),
         cells: [field.name, fieldTypeName(field, types)],
         target: null,
+        whole: null,
       })),
     },
   ])

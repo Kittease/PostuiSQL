@@ -103,6 +103,32 @@ test("the DDL is the text of the catalog", async (t) => {
   }
 })
 
+test("Enter on a policy shows a statement that the server takes back", async (t) => {
+  db.psql(`
+    CREATE TABLE notes (id integer PRIMARY KEY, team integer);
+    CREATE POLICY "Own team" ON notes AS RESTRICTIVE FOR UPDATE TO public
+      USING (EXISTS (SELECT FROM orders WHERE orders.id = team)) WITH CHECK (team > 0);
+    ALTER TABLE notes ENABLE ROW LEVEL SECURITY;`)
+  const ui = await openStructure({ schema: "public", name: "notes" })
+  t.after(ui.finish)
+  const shown = cells(ui)
+  assert.deepEqual(shown.slice(-4, -1), [
+    "Row security",
+    "enabled, except for the owner",
+    "Policy  Kind  Command  Roles  Definition",
+  ])
+  assert.match(
+    shown.at(-1) ?? "",
+    /^Own team {2}restrictive {2}UPDATE {2}public {2}USING \(\(EXISTS/,
+  )
+  await ui.press("G", "enter")
+  const statement = ui.app.state.detail?.value ?? ""
+  const policies = "SELECT * FROM pg_policies WHERE tablename = 'notes'"
+  const before = db.psql(policies)
+  db.psql(`DROP POLICY "Own team" ON notes; ${statement}`)
+  assert.equal(db.psql(policies), before)
+})
+
 test("a composite foreign key leads to its table, and back", async (t) => {
   const ui = await openStructure({ schema: "public", name: "order_line_returns" })
   t.after(ui.finish)

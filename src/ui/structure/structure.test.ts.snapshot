@@ -157,3 +157,163 @@ exports[`at 80x24 > the tab shows how the open table is made 2`] = `
   NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
  D DDL · y copy DDL · j k scroll · [ ] tabs · Tab next panel · + zoom · ? help
 `;
+
+exports[`policies are cut, and Enter shows all of one, at 160x50 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                     ││ Column         Key  Type    Null                                                                                           │
+│   t products                 8 ││   id                bigint  no                                                                                             │
+│   v v_monthly_revenue          ││   customer_id  fk   bigint  no                                                                                             │
+│ ▾ audit                        ││ Index                                                                                                                      │
+│   t events               48.0M ││   none                                                                                                                     │
+│                                ││ Constraint                                                                                                                 │
+│                                ││   none                                                                                                                     │
+│                                ││ Foreign key    References        Name                                                                                      │
+│                                ││   customer_id  → customers (id)  orders_customer_id_fkey                                                                   │
+│                                ││ Referenced by               Column  Rule             Name                                                                  │
+│                                ││   ← order_items (order_id)  id      delete: cascade  order_items_order_id_fkey                                             │
+│                                ││ Trigger                                                                                                                    │
+│                                ││   none                                                                                                                     │
+│                                ││ Row security                                                                                                               │
+│                                ││   enabled, forced on the owner too                                                                                         │
+│                                ││ Policy        Kind         Command  Roles     Definition                                                                   │
+╰────────────────────────────────╯│   own_orders  permissive   ALL      public    USING (((customer_id = current_customer()) AND (status <> 'cancelled'::orde… │
+╭─ 3 Changes ────────────────────╮│   recent      restrictive  SELECT   readonly  USING ((id > 10))                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────── snippet ─╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────── table · 2 columns ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter open · / search · D DDL · y copy DDL · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`policies are cut, and Enter shows all of one, at 160x50 2`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                     ││ Column         Key  Type    Null                                                                                           │
+│   t products                 8 ││   id                bigint  no                                                                                             │
+│   v v_monthly_revenue          ││   customer_id  fk   bigint  no                                                                                             │
+│ ▾ audit                        ││ Index                                                                                                                      │
+│   t events               48.0M ││   none                                                                                                                     │
+│                                ││ Constraint                                                                                                                 │
+│                                ││   none                                                                                                                     │
+│                                ││ Foreign key    References        Name                                                                                      │
+│                                ││   customer_id  → customers (id)  orders_customer_id_fkey                                                                   │
+│                   ╭─ policy own_orders ──────────────────────────────────────────────────────────────────────────────────────────────────╮                   │
+│                   │ CREATE POLICY own_orders ON public.orders                                                                            │                   │
+│                   │   AS PERMISSIVE                                                                                                      │                   │
+│                   │   FOR ALL                                                                                                            │                   │
+│                   │   TO public                                                                                                          │                   │
+│                   │   USING (((customer_id = current_customer()) AND (status <> 'cancelled'::order_status) AND (status <>                │                   │
+│                   │ 'cancelled'::order_status) AND (status <> 'cancelled'::order_status) AND (status <> 'cancelled'::order_status) AND   │                   │
+╰───────────────────│ (status <> 'cancelled'::order_status) AND (status <> 'cancelled'::order_status) AND (status <>                       │'cancelled'::orde… │
+╭─ 3 Changes ───────│ 'cancelled'::order_status) AND (status <> 'cancelled'::order_status) AND (EXISTS ( SELECT 1                          │                   │
+│ Nothing queued    │    FROM memberships                                                                                                  │                   │
+│                   │   WHERE (memberships.team = last_word)))));                                                                          │                   │
+│                   ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯                   │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────── snippet ─╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────── table · 2 columns ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ j k scroll · y copy · Esc close
+`;
+
+exports[`policies are cut, and Enter shows all of one, at 80x24 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│                        ││   none                                             │
+│                        ││ Foreign key    References        Name              │
+│                        ││   customer_id  → customers (id)  orders_customer_… │
+╰────────────────────────╯│ Referenced by               Column  Rule         … │
+╭─ 2 Schema ─────────────╮│   ← order_items (order_id)  id      delete: casca… │
+│ ▾ public               ││ Trigger                                            │
+╰────────────────────────╯│   none                                             │
+╭─ 3 Changes ────────────╮│ Row security                                       │
+│ Nothing queued         ││   enabled, forced on the owner too                 │
+╰────────────────────────╯│ Policy        Kind         Command  Roles     Def… │
+╭─ 4 Queries & reports ──╮│   own_orders  permissive   ALL      public    USI… │
+│ ◇ pending-orders       ││   recent      restrictive  SELECT   readonly  USI… │
+╰────────────── snippet ─╯╰──────────────────────────────── table · 2 columns ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ Enter open · / search · D DDL · y copy DDL · [ ] tabs · ? help
+`;
+
+exports[`policies are cut, and Enter shows all of one, at 80x24 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│╭─ policy own_orders ────────────────────────────────────────────────────────╮│
+││ CREATE POLICY own_orders ON public.orders                                  ││
+││   AS PERMISSIVE                                                            ││
+││   FOR ALL                                                                  ││
+││   TO public                                                                │╯
+││   USING (((customer_id = current_customer()) AND (status <>                │╮
+││ 'cancelled'::order_status) AND (status <> 'cancelled'::order_status) AND   ││
+││ (status <> 'cancelled'::order_status) AND (status <>                       ││
+││ 'cancelled'::order_status) AND (status <> 'cancelled'::order_status) AND   ││
+╰│ (status <> 'cancelled'::order_status) AND (status <>                       ││
+╭│ 'cancelled'::order_status) AND (status <> 'cancelled'::order_status) AND   ││
+││ (EXISTS ( SELECT 1                                                         ││
+╰│    FROM memberships                                                        ││
+╭│   WHERE (memberships.team = last_word)))));                                ││
+│╰────────────────────────────────────────────────────────────────────────────╯│
+╰────────────────────────╯│ Policy        Kind         Command  Roles     Def… │
+╭─ 4 Queries & reports ──╮│   own_orders  permissive   ALL      public    USI… │
+│ ◇ pending-orders       ││   recent      restrictive  SELECT   readonly  USI… │
+╰────────────── snippet ─╯╰──────────────────────────────── table · 2 columns ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ j k scroll · y copy · Esc close
+`;

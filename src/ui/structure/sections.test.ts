@@ -1,7 +1,13 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { computedField, fakeColumn, fakeTable } from "../../core/fakes/index.ts"
-import type { ForeignKey, Relation, RelationDetail, RelationKind } from "../../core/index.ts"
+import type {
+  ForeignKey,
+  Relation,
+  RelationDetail,
+  RelationKind,
+  RowSecurity,
+} from "../../core/index.ts"
 import { createTypeRegistry } from "../../pg/types/index.ts"
 import { relationLayout, resultLayout, type StructureLayout } from "./sections.ts"
 
@@ -176,6 +182,69 @@ describe("foreign keys", () => {
         { schema: "audit", name: "child" },
       ],
     )
+  })
+})
+
+describe("row security", () => {
+  const secured = (rowSecurity: RowSecurity) =>
+    fakeTable({
+      oid: 1,
+      name: "t",
+      columns: [fakeColumn("id", "bigint")],
+      rows: [],
+      rowSecurity,
+    }).relation
+
+  test("a table that does not use it has no section for it", () => {
+    const text = textOf(relationLayout(relation(), nothing, none)).join("\n")
+    assert.doesNotMatch(text, /Policy|Row security/)
+  })
+
+  test("the policies come last, after whether they are applied", () => {
+    const table = secured({
+      enabled: true,
+      forced: true,
+      policies: [
+        {
+          name: "own rows",
+          permissive: true,
+          roles: ["App", "readonly"],
+          command: "UPDATE",
+          using: "(EXISTS ( SELECT 1\n   FROM other))",
+          check: "true",
+        },
+        {
+          name: "recent",
+          permissive: false,
+          roles: ["public"],
+          command: "SELECT",
+          using: "(id > 10)",
+          check: null,
+        },
+      ],
+    })
+    const layout = relationLayout(table, nothing, none)
+    assert.deepEqual(textOf(layout).slice(-5), [
+      "Row security",
+      "- enabled, forced on the owner too",
+      "Policy  Kind  Command  Roles  Definition",
+      '- own rows | permissive | UPDATE | "App", readonly | USING ((EXISTS ( SELECT 1 FROM other))) WITH CHECK (true)',
+      "- recent | restrictive | SELECT | public | USING ((id > 10))",
+    ])
+    assert.deepEqual(layout.rows.at(-1)?.whole, {
+      title: "policy recent",
+      text: "CREATE POLICY recent ON public.t\n  AS RESTRICTIVE\n  FOR SELECT\n  TO public\n  USING ((id > 10));",
+    })
+  })
+
+  test("enabled without a policy, the section says that there is none", () => {
+    const table = secured({ enabled: true, forced: false, policies: [] })
+    assert.deepEqual(textOf(relationLayout(table, nothing, none)).slice(-4), [
+      "Row security",
+      "- enabled, except for the owner",
+      "Policy",
+      "- none",
+    ])
   })
 })
 
