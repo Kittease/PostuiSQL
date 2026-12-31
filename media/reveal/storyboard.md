@@ -41,18 +41,15 @@ The program goes away, and the background of `onedark_deep` becomes that of the 
 
 ## 5. The sound
 
-There is no music: each sound belongs to something that is seen, at the same time. All that has a pitch is in D major.
+**A calm music carries the whole video, and the effects stay under it.** It is as loud in each part, so that none is silent and none is crowded: less than 4 LU between the quietest part and the loudest.
 
-| What is seen | What is heard |
+- **The music** is soft held chords, in D major, with a quiet pulse twice per beat. The chord changes when the story goes to its next part. The last chord is the only one at rest: it comes with the finished logo and fades with it.
+- **The effects** are of three kinds only. Nothing has a tune, and nothing marks each letter, row or bar.
+
+| Effect | When |
 | --- | --- |
-| The pen | Paper, louder when the pen is faster, on the side of the panel |
-| The pieces come together | Air, then one low hit and a note for each piece as it locks |
-| Keys | A keyboard, a stroke for each key that was recorded; `Enter` is deeper |
-| The scroll | The teeth of a wheel and air, which follow the speed of the rows |
-| The camera moves, a tab changes | A soft breath of air |
-| A panel opens or closes, a change is queued | A short pop, up or down; two notes |
-| "them" becomes "anything" | Four small notes that go up |
-| The changes are applied | The four notes of the chord, the only sound that says "done" |
-| The chart | A note for each bar, as high as the bar |
-| The themes | A chord for each, and the home chord for `onedark_deep` |
-| The logo | A hit for the elephant, a note for each letter, and a last chord that fades with the picture |
+| Soft air | The pieces come together, the rows go by, the view changes, the last theme spreads |
+| A dull touch | A key is typed; the faster the keys, the softer |
+| A low hit | The pieces lock, the changes are applied, the elephant and the logo appear |
+
+One more thing is heard once: a high, held light when the changes are applied.

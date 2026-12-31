@@ -27,7 +27,7 @@ They are not in git, nor is `out/`, which holds the recordings. Build the progra
 2. `record/screens.ts` has xterm.js read these bytes, and keeps each screen as cells with their colours.
 3. `drawings/draw.ts` plots the sheets in `drawings/*.svg` from these screens: the border of each panel, at the scale of the cells, and nothing in it. The sheets follow the [Plotter skill](https://github.com/pasqualevitiello/plotter).
 4. `page/main.js` draws the picture of a given time, and reads no clock: the same time always gives the same picture. The text is set again for each picture, so it is sharp when the camera is close.
-5. `sound.ts` computes every sound, with no sample: the pen, the keys, the wheel of the scroll, the notes. Their times come from `page/timeline.js` and from the keys that were recorded, so they follow a change of either.
+5. `sound.ts` computes every sound, with no sample: a calm music, and a few effects over it. The times of the effects come from `page/timeline.js` and from the keys that were recorded, so they follow a change of either.
 6. `render.ts` asks Chrome for every picture and gives them to `ffmpeg` with the sound. It first checks that each pixel of the frames in the drawings is on a frame of the program.
 
 Nothing here is a dependency of PostuiSQL, and `npm run verify` needs none of it.
@@ -38,7 +38,7 @@ Nothing here is a dependency of PostuiSQL, and `npm run verify` needs none of it
 | --- | --- | --- |
 | What is typed | `record/keys.ts` | `node reveal.ts` |
 | Times, captions, zooms | `page/timeline.js` | `node render.ts` |
-| The sounds | `sound.ts` | `node sound.ts` to hear `out/sound.wav`, then `node render.ts` |
+| The sounds | `sound.ts` | `node sound.ts` to hear `out/sound.wav` (`--music` or `--effects` for one of the two), then `node render.ts --sound` |
 | The look of the sheets | `drawings/draw.ts` | `node drawings/draw.ts`, then `node render.ts` |
 | Settings of the program | `home/.postuisql/config.toml` | `node reveal.ts` |
 | The logo | `wordmark.svg`, a copy of `assets/logo/wordmark-dark.svg` | `node render.ts` |
