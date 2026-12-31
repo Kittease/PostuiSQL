@@ -269,7 +269,8 @@ describe("a file of tests that moves", () => {
 test("nothing is found when all the tests of a folder move", () => {
   const now = treeOf(root.replace(/[\\/]$/, ""))
   const from = /^src\/db\//
-  const to = "src/engines/postgresql/"
+  // A folder that does not exist, as deep as that of an engine: the tests of a real one would mix in.
+  const to = "src/engines/moved/"
   const paths = now.paths.map((path) => path.replace(from, to))
   assert.ok(paths.filter((path) => path.startsWith(to) && path.endsWith(".test.ts")).length > 10)
   const moved = {
