@@ -25,7 +25,7 @@ They are not in git, nor is `out/`, which holds the recordings. Build the progra
 
 1. `record/record.ts` runs the real program in a terminal of 132x36, on a copy of the seed that it drops afterwards, and types the keys of `record/keys.ts`. Each byte is kept with its time in `out/app.cast`, which `asciinema play` reads too.
 2. `record/screens.ts` has xterm.js read these bytes, and keeps each screen as cells with their colours.
-3. `drawings/draw.ts` plots the sheets in `drawings/*.svg` from these screens: a stroke for each word, a frame for each panel, at the scale of the cells, and no label. The sheets follow the [Plotter skill](https://github.com/pasqualevitiello/plotter).
+3. `drawings/draw.ts` plots the sheets in `drawings/*.svg` from these screens: a frame for each panel and a few strokes for its words, at the scale of the cells, and no label. The sheets follow the [Plotter skill](https://github.com/pasqualevitiello/plotter).
 4. `page/main.js` draws the picture of a given time, and reads no clock: the same time always gives the same picture. The text is set again for each picture, so it is sharp when the camera is close.
 5. `render.ts` asks Chrome for every picture and gives them to `ffmpeg`. It first checks that each pixel of the frames in the drawings is on a frame of the program.
 
