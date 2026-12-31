@@ -334,8 +334,9 @@ for (const clip of app.slice(1)) {
   if (clip.caption === undefined) {
     captions.at(-1).keys.push(...keysOf(clip))
   } else {
-    const { caption: said, from, inserts, insertsAt } = clip
-    captions.push({ text: said, from, keys: keysOf(clip), inserts, insertsAt: from + insertsAt })
+    const { caption: said, from, replaces, inserts } = clip
+    const insertsAt = from + clip.insertsAt
+    captions.push({ text: said, from, keys: keysOf(clip), replaces, inserts, insertsAt })
   }
 }
 
@@ -365,26 +366,33 @@ function drawKeys({ keys }, time, theme, alpha) {
   }
 }
 
-/** The caption. Words that are inserted push those after them to the right. */
-function drawWords({ text, inserts = "", insertsAt }, time, theme, alpha, rise) {
+/** The caption. A word can become another: its letters come one by one, and the rest makes room. */
+function drawWords({ text, replaces, inserts, insertsAt }, time, theme, alpha, rise) {
   ctx.textAlign = "left"
   ctx.textBaseline = "alphabetic"
   ctx.font = captionFont
   ctx.fillStyle = theme.ink
   ctx.globalAlpha = alpha
   const line = foot.middle + 36 + rise
-  if (inserts === "") {
+  if (inserts === undefined) {
     ctx.fillText(text, foot.left, line)
     return
   }
   const [head, tail] = text.split(inserts)
-  const place = foot.left + ctx.measureText(head).width
+  const wide = (words) => ctx.measureText(words).width
   const share = smooth(between(time, insertsAt, insertsAt + 0.5))
   ctx.fillText(head, foot.left, line)
-  ctx.fillText(tail, place + ctx.measureText(inserts).width * share, line)
-  const shown = settle(between(time, insertsAt + 0.25, insertsAt + 0.6))
-  ctx.globalAlpha = alpha * shown
-  ctx.fillText(inserts, place, line + 30 * (1 - shown))
+  ctx.fillText(tail, foot.left + mix(wide(head + replaces), wide(head + inserts), share), line)
+  const letters = (word, from, draw) => {
+    for (const [index, letter] of [...word].entries()) {
+      const moved = settle(between(time, from + index * 0.03, from + index * 0.03 + 0.25))
+      const { shown, y } = draw(moved)
+      ctx.globalAlpha = alpha * shown
+      ctx.fillText(letter, foot.left + wide(head + word.slice(0, index)), line + y)
+    }
+  }
+  letters(replaces, insertsAt, (moved) => ({ shown: 1 - moved, y: -56 * moved }))
+  letters(inserts, insertsAt + 0.14, (moved) => ({ shown: moved, y: 56 * (1 - moved) }))
 }
 
 /** The caption on the left and the keys on the right, over a background that fades upwards. */

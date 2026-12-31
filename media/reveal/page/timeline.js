@@ -27,7 +27,8 @@ const results = { column: 78, row: 21, zoom: 1.22 }
  * The parts of the recording, one after the other, at the speed they were recorded. `in` is counted
  * from the mark, and `length` says how long it lasts. The camera looks at a cell, or at the whole.
  * A clip without a caption continues the one before, and shows its keys beside the others. A clip
- * that `inserts` words in the caption before says when, counted from its start.
+ * that `inserts` a word in the caption before, where one that it `replaces` was, says when, counted
+ * from its start.
  */
 const clips = [
   { mark: "start", in: 0, length: 0.9, look: whole },
@@ -36,7 +37,7 @@ const clips = [
     mark: "edit",
     in: 0,
     length: 2.55,
-    caption: "Edit in place",
+    caption: "Edit them in place",
     look: { column: 72, row: 20, zoom: 1.45 },
   },
   {
@@ -44,7 +45,8 @@ const clips = [
     in: 0,
     length: 1.2,
     caption: "Edit anything in place",
-    inserts: "anything ",
+    replaces: "them",
+    inserts: "anything",
     insertsAt: 0.84,
     // The whole program, so that the editor is seen as it opens.
     look: framed,
@@ -84,7 +86,7 @@ export const app = clips.map((clip) => {
   return placed
 })
 
-/** The logo starts when the last clip ends. It has the last five seconds. */
+/** The logo starts when the last clip ends. It is complete after five seconds, and stays. */
 export const endCard = at
 
 /** The length of the video. */
