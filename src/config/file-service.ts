@@ -1,7 +1,8 @@
 // The files the user names, and those that keep the state of the app, on the disk.
-import { lstatSync, readdirSync, rmSync, statSync } from "node:fs"
+import { lstatSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import type { FileEntry, FileService, FileWriter } from "../core/index.ts"
+import { removeFile } from "./disk.ts"
 import { lockFile } from "./file-lock.ts"
 import { addToFile, directoryMode, FileReplacement, notSaved, replaceFile } from "./files.ts"
 import { expandHome, type PathEnvironment } from "./paths.ts"
@@ -50,7 +51,7 @@ export function createFileService(environment: PathEnvironment): FileService {
     remove: async (path) => {
       const file = place(path)
       try {
-        rmSync(file, { force: true })
+        removeFile(file)
       } catch (error) {
         throw failure("delete", file, error)
       }

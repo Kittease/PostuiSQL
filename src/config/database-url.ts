@@ -1,6 +1,7 @@
 // Finds the connection that a project gives its programs: the `DATABASE_URL` variable, or the one of
 // the nearest `.env` file.
-import { existsSync, statSync } from "node:fs"
+import { statSync } from "node:fs"
+import { exists } from "./disk.ts"
 import { readEnvVariable } from "./env-file.ts"
 import { directoriesUp, entryOf, type PathEnvironment } from "./paths.ts"
 import { createTextFiles } from "./text-files.ts"
@@ -37,7 +38,7 @@ export function systemEnvFiles(): EnvFiles {
         return false
       }
     },
-    exists: (path) => existsSync(path),
+    exists: (path) => exists(path),
     readText: (path) => texts.readText(path),
   }
 }

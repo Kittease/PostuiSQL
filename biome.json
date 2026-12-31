@@ -28,5 +28,40 @@
     "rules": {
       "preset": "recommended"
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/**", "!**/*.test.ts", "!src/config/disk.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:fs": {
+                    "allowImportNames": [
+                      "closeSync",
+                      "fsyncSync",
+                      "lstatSync",
+                      "readdirSync",
+                      "readFileSync",
+                      "realpathSync",
+                      "renameSync",
+                      "statSync",
+                      "writeSync"
+                    ],
+                    "message": "On Windows, scriptc misreads the paths given to the others. Use src/config/disk.ts."
+                  },
+                  "node:fs/promises": "On Windows, scriptc misreads paths. Use src/config/disk.ts.",
+                  "fs": "Import node:fs, or src/config/disk.ts to create and remove files.",
+                  "fs/promises": "On Windows, scriptc misreads paths. Use src/config/disk.ts."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

@@ -1,17 +1,10 @@
 // The files of one kind, such as snippets, in the configuration directory of each scope. An item is
 // named by the path of its file below its folder, without the extension.
-import {
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  statSync,
-} from "node:fs"
+import { readdirSync, readFileSync, realpathSync, renameSync, statSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type { ConfigDirectories, ConfigProblem, Scope } from "../core/index.ts"
-import { writeConfigFile } from "./files.ts"
+import { makeFolder, removeFile } from "./disk.ts"
+import { directoryMode, writeConfigFile } from "./files.ts"
 import type { ConfigLocations } from "./paths.ts"
 
 /** What tells one kind of files from another. */
@@ -179,7 +172,7 @@ export function createScopedFiles(locations: ConfigLocations, kind: FileKind): S
       }
       const file = fileOf(root, name)
       try {
-        mkdirSync(dirname(file), { recursive: true, mode: scope === "user" ? 0o700 : 0o777 })
+        makeFolder(dirname(file), directoryMode(scope === "user"))
         renameSync(fileOf(root, oldName), file)
       } catch (error) {
         throw new Error(`Could not rename ${oldName} to ${name}: ${reasonOf(error)}`, {
@@ -194,7 +187,7 @@ export function createScopedFiles(locations: ConfigLocations, kind: FileKind): S
         return
       }
       try {
-        rmSync(fileOf(root, name), { force: true })
+        removeFile(fileOf(root, name))
       } catch (error) {
         throw new Error(`Could not remove ${name}: ${reasonOf(error)}`, { cause: error })
       }

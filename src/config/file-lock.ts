@@ -1,6 +1,7 @@
 // Lets one program at a time change a file that several PostuiSQL write to, such as a history.
-import { closeSync, mkdirSync, openSync, rmSync, statSync } from "node:fs"
+import { closeSync, statSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
+import { makeFolder, openNewFile, removeFile } from "./disk.ts"
 
 /** How long the same lock can stay before it is taken for one that a crash left, in milliseconds. */
 export const lockPatienceMs = 1000
@@ -21,9 +22,9 @@ export function lockOf(path: string): string {
  */
 export async function lockFile(path: string, directoryMode: number): Promise<() => void> {
   const lock = lockOf(path)
-  mkdirSync(dirname(path), { recursive: true, mode: directoryMode })
+  makeFolder(dirname(path), directoryMode)
   await take(lock)
-  return () => rmSync(lock, { force: true })
+  return () => removeFile(lock)
 }
 
 async function take(lock: string): Promise<void> {
@@ -33,7 +34,7 @@ async function take(lock: string): Promise<void> {
   for (;;) {
     let code = ""
     try {
-      closeSync(openSync(lock, "wx", 0o600))
+      closeSync(openNewFile(lock, 0o600))
       return
     } catch (error) {
       code = (error as NodeJS.ErrnoException).code ?? ""
@@ -48,7 +49,7 @@ async function take(lock: string): Promise<void> {
         if (code !== "EEXIST") {
           throw error
         }
-        rmSync(lock, { force: true })
+        removeFile(lock)
         since = Date.now()
       }
     }

@@ -109,8 +109,8 @@ describe("typecheck", { concurrency }, () => {
 })
 
 describe("lint", { concurrency }, () => {
-  function lint(source: string) {
-    const directory = fixture({ "a.ts": source })
+  function lint(source: string, file = "a.ts") {
+    const directory = fixture({ [file]: source })
     copyFileSync(join(root, "biome.json"), join(directory, "biome.json"))
     return node(directory, [biome, "check", "--error-on-warnings", "."])
   }
@@ -127,6 +127,35 @@ describe("lint", { concurrency }, () => {
     )
     assert.notEqual(status, 0)
     assert.match(output, /noNonNullAssertion/)
+  })
+
+  // On Windows, scriptc gives them the wrong name: see src/config/disk.ts.
+  const creating = 'import { rmSync } from "node:fs"\n\nrmSync("a")\n'
+  const refused = {
+    "a function that removes files": creating,
+    "all of node:fs": 'import * as files from "node:fs"\n\nfiles.mkdirSync("a")\n',
+    "node:fs/promises": 'import { rm } from "node:fs/promises"\n\nawait rm("a")\n',
+  }
+  for (const [name, source] of Object.entries(refused)) {
+    test(`refuses ${name} in src`, async () => {
+      const { status, output } = await lint(source, "src/ui/a.ts")
+      assert.notEqual(status, 0)
+      assert.match(output, /noRestrictedImports/)
+      assert.match(output, /src\/config\/disk\.ts/)
+    })
+  }
+
+  test("accepts reading in src, and any function in disk.ts and in tests", async () => {
+    const reading = 'import { readFileSync } from "node:fs"\n\nreadFileSync("a")\n'
+    const all = await Promise.all([
+      lint(reading, "src/a.ts"),
+      lint(creating, "src/config/disk.ts"),
+      lint(creating, "src/ui/a.test.ts"),
+      lint(creating, "test/a.ts"),
+    ])
+    for (const { status, output } of all) {
+      assert.equal(status, 0, output)
+    }
   })
 
   test("accepts formatted code", async () => {

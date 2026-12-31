@@ -1,9 +1,10 @@
 // Edits a text in the editor the user chose, through a temporary file.
 import { spawn } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { EditedText, ExternalEditor, TextLanguage } from "../core/index.ts"
+import { makeTemporaryFolder, removeFolder, writeNewFile } from "./disk.ts"
 
 /** How a program ended: with a status, or stopped by a signal. */
 export type ProgramEnd = {
@@ -99,11 +100,11 @@ export function createExternalEditor(options: ExternalEditorOptions): ExternalEd
   ): Promise<EditedText> {
     const choice = chooseEditor(chosen, options)
     // A folder of its own, that only the user can open: some editors write copies beside the file.
-    const folder = mkdtempSync(join(directory, "postuisql-"))
+    const folder = makeTemporaryFolder(join(directory, "postuisql-"))
     try {
       const file = join(folder, fileNameOf(language))
       // Editors end the last line of a file, so it has a line break that the text does not have.
-      writeFileSync(file, `${text}\n`, { mode: 0o600 })
+      writeNewFile(file, `${text}\n`, 0o600)
       const failure = failureOf(await run(choice.command, file), choice)
       if (failure !== null) {
         return { saved: false, reason: failure }
@@ -111,7 +112,7 @@ export function createExternalEditor(options: ExternalEditorOptions): ExternalEd
       const edited = readFileSync(file, "utf8")
       return { saved: true, text: edited.replace(/^\uFEFF/, "").replace(/\r?\n$/, "") }
     } finally {
-      rmSync(folder, { recursive: true, force: true })
+      removeFolder(folder)
     }
   }
 

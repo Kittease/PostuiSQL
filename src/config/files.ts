@@ -1,18 +1,15 @@
 import { randomBytes } from "node:crypto"
-import {
-  chmodSync,
-  closeSync,
-  fsyncSync,
-  mkdirSync,
-  openSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs"
+import { closeSync, fsyncSync, realpathSync, renameSync, statSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
 import type { Scope } from "../core/index.ts"
+import {
+  makeFolder,
+  openNewFile,
+  openToAppend,
+  removeFile,
+  setPermissions,
+  writeText,
+} from "./disk.ts"
 
 /**
  * Replaces a configuration file as `replaceFile` does. In the user scope it is readable by its owner
@@ -58,12 +55,12 @@ export class FileReplacement {
   constructor(path: string, ownerOnly: boolean) {
     this.#path = path
     try {
-      mkdirSync(dirname(path), { recursive: true, mode: directoryMode(ownerOnly) })
+      makeFolder(dirname(path), directoryMode(ownerOnly))
       this.#target = resolveLink(path)
       this.#mode = ownerOnly ? 0o600 : permissions(this.#target)
       const suffix = randomBytes(6).toString("hex")
       this.#temporary = join(dirname(this.#target), `.${basename(this.#target)}.${suffix}.tmp`)
-      this.#file = openSync(this.#temporary, "wx", this.#mode ?? 0o666)
+      this.#file = openNewFile(this.#temporary, this.#mode ?? 0o666)
     } catch (error) {
       throw notSaved(path, error)
     }
@@ -75,7 +72,7 @@ export class FileReplacement {
       if (this.#file === null) {
         throw new Error("it is already closed.")
       }
-      writeFileSync(this.#file, content)
+      writeText(this.#file, content)
     } catch (error) {
       throw notSaved(this.#path, error)
     }
@@ -90,7 +87,7 @@ export class FileReplacement {
       this.#close()
       if (this.#mode !== undefined) {
         // The process umask applies to a new file, and may have removed some of the permissions.
-        chmodSync(this.#temporary, this.#mode)
+        setPermissions(this.#temporary, this.#mode)
       }
       renameSync(this.#temporary, this.#target)
       this.#isOver = true
@@ -108,7 +105,7 @@ export class FileReplacement {
     try {
       this.#close()
     } finally {
-      rmSync(this.#temporary, { force: true })
+      removeFile(this.#temporary)
     }
   }
 
@@ -128,13 +125,13 @@ export class FileReplacement {
  */
 export function addToFile(path: string, content: string, ownerOnly: boolean): void {
   try {
-    mkdirSync(dirname(path), { recursive: true, mode: directoryMode(ownerOnly) })
-    const file = openSync(path, "a", ownerOnly ? 0o600 : 0o666)
+    makeFolder(dirname(path), directoryMode(ownerOnly))
+    const file = openToAppend(path, ownerOnly ? 0o600 : 0o666)
     try {
       if (ownerOnly) {
-        chmodSync(path, 0o600)
+        setPermissions(path, 0o600)
       }
-      writeFileSync(file, content)
+      writeText(file, content)
     } finally {
       closeSync(file)
     }

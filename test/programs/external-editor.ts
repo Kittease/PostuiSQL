@@ -1,14 +1,16 @@
 // Edits texts with the external editor, and prints what comes out. `TEST_EDITOR` is a command line
 // that runs a script, given the name of what the script should do.
 // `test/external-editor-native.test.ts` runs it with Node and as a native executable.
-import { mkdirSync, readdirSync } from "node:fs"
+import { readdirSync } from "node:fs"
 import { join } from "node:path"
+import { makeFolder } from "../../src/config/disk.ts"
 import { createExternalEditor } from "../../src/config/external-editor.ts"
 import "../helpers/whole-runtime.ts"
 
 const program = process.env.TEST_EDITOR ?? ""
-const directory = join(process.cwd(), "temporary")
-mkdirSync(directory, { recursive: true })
+// As for a user whose name is not ASCII: the temporary files of Windows are in the home directory.
+const directory = join(process.cwd(), "José 漢", "temporary")
+makeFolder(directory, 0o700)
 
 for (const [text, action] of [
   ["select 'é漢'", "upper"],
