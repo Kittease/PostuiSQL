@@ -8,10 +8,10 @@ import type {
   Field,
   Relation,
   RelationRef,
+  TypeRegistry,
 } from "../../core/index.ts"
 import { analyzeEditability, type KeyField, rowKeyOf } from "../../db/editability.ts"
-import { engineOf } from "../../engines/index.ts"
-import { createTypeRegistry, type TypeRegistry } from "../../pg/types/index.ts"
+import { engineOf, typesOf } from "../../engines/index.ts"
 import { type Filters, readFilters, type Sort } from "../../sql/rewrite.ts"
 import { parkedContent, setRows } from "../buffers/buffers.ts"
 import { chipsOf } from "../filter/chips.ts"
@@ -55,7 +55,7 @@ export function showRows(
 ): void {
   const { state, services } = app
   const { fields, sql } = source
-  const types = createTypeRegistry(connection.types)
+  const types = typesOf(connection)
   const engine = engineOf(connection.target)
   const filters: Filters = readFilters(statement) ?? { conditions: [], sorts: [] }
   const { sorts } = filters

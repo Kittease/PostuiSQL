@@ -1,6 +1,14 @@
 // Which cells of the grid can be edited, and what is known of each one: the table and the row its
 // value is written to, its type, and what the queue already holds for it.
-import type { CatalogSnapshot, Column, NewValue, RelationRef, Value } from "../../core/index.ts"
+import type {
+  CatalogSnapshot,
+  Codec,
+  Column,
+  NewValue,
+  RelationRef,
+  TypeRegistry,
+  Value,
+} from "../../core/index.ts"
 import {
   analyzeEditability,
   type Editability,
@@ -8,8 +16,7 @@ import {
   keyOfRow,
   type Locked,
 } from "../../db/editability.ts"
-import { engineOf } from "../../engines/index.ts"
-import { type Codec, createTypeRegistry, type TypeRegistry } from "../../pg/types/index.ts"
+import { engineOf, typesOf } from "../../engines/index.ts"
 import type { Grid } from "../grid/grid.ts"
 import type { ChangeQueue, NewRowRef, RowRef, StoredRowRef } from "../queue/model.ts"
 import type { AppState } from "../state.ts"
@@ -31,6 +38,8 @@ export interface CellTarget {
   /** The column of the table, which the query may have named otherwise. */
   readonly column: Column
   readonly codec: Codec
+  /** The labels of its enum, or null when its type is another one. */
+  readonly labels: readonly string[] | null
   /** The value that was read. Null in a new row. */
   readonly original: Value
   /** What the cell will hold once the queue is applied. */
@@ -50,7 +59,7 @@ export function targetsOf(state: AppState, { fields, source }: Grid): GridTarget
   return {
     editability: analyzeEditability(fields, source.sql, snapshot, engineOf(connection.target)),
     snapshot,
-    types: createTypeRegistry(connection.types),
+    types: typesOf(connection),
   }
 }
 
@@ -64,6 +73,7 @@ interface WrittenColumn {
   readonly target: EditTarget
   readonly column: Column
   readonly codec: Codec
+  readonly labels: readonly string[] | null
 }
 
 /** Finds the column that the values of a field are written to, or why they cannot be. */
@@ -87,7 +97,15 @@ function columnAt(
   if (column === undefined) {
     return locked("This column is not in the schema that was read: refresh the schema")
   }
-  return { kind: "column", target, column, codec: types.codec(field.typeOid) }
+  // The type of the field and not of the column: under a domain, it is the enum itself.
+  const { typeOid } = field
+  return {
+    kind: "column",
+    target,
+    column,
+    codec: types.codec(typeOid),
+    labels: types.labels(typeOid),
+  }
 }
 
 /**
@@ -109,12 +127,12 @@ export function cellTarget(
   if (found.kind === "locked") {
     return found
   }
-  const { target, column, codec } = found
+  const { target, column, codec, labels } = found
   const { relation } = target
   if (newRow !== null || row === undefined) {
     const current = newRow?.overlay.get(index) ?? { kind: "default" }
     const added: NewRowRef = { kind: "new", id: newRow?.row.id ?? "" }
-    return { kind: "cell", row: added, relation, column, codec, original: null, current }
+    return { kind: "cell", row: added, relation, column, codec, labels, original: null, current }
   }
   const key = keyOfRow(target.key, row)
   if (key === null) {
@@ -134,6 +152,7 @@ export function cellTarget(
     relation,
     column,
     codec,
+    labels,
     original,
     current: edit?.to ?? { kind: "value", value: original },
   }

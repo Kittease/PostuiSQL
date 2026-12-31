@@ -1,8 +1,13 @@
 // Asks for the values of the `:name` parameters of statements before they run. The `-- @param`
 // lines at the top of the text give their types and defaults.
 import { parseSnippetHeader } from "../../config/snippet-header.ts"
-import type { Connection, SnippetParam, TypeDefinition } from "../../core/index.ts"
-import { createTypeRegistry, InvalidValueError, type TypeRegistry } from "../../pg/types/index.ts"
+import {
+  type Connection,
+  InvalidValueError,
+  type SnippetParam,
+  type TypeRegistry,
+} from "../../core/index.ts"
+import { typesOf } from "../../engines/index.ts"
 import { namedParameters } from "../../sql/parameters.ts"
 import type { Statement } from "../../sql/statements.ts"
 import {
@@ -41,7 +46,7 @@ export async function askParameters(
     (name): SnippetParam =>
       declared.find((param) => param.name === name) ?? { name, type: null, defaultValue: null },
   )
-  const registry = createTypeRegistry(connection.types)
+  const types = typesOf(connection)
   const left = concerned.length - 1
   const values = await form(app, {
     title: params.length === 1 ? "Parameter" : "Parameters",
@@ -49,12 +54,7 @@ export async function askParameters(
       excerptOf(concerned.at(0)?.text ?? "") +
       (left === 0 ? "" : `\nAnd ${left} more ${left === 1 ? "statement" : "statements"}.`),
     fields: params.map((param) =>
-      fieldOf(
-        param,
-        parameters.values.get(keyOf(param)) ?? param.defaultValue ?? "",
-        registry,
-        connection.types,
-      ),
+      fieldOf(param, parameters.values.get(keyOf(param)) ?? param.defaultValue ?? "", types),
     ),
   })
   if (values !== null) {
@@ -82,20 +82,17 @@ const booleans: readonly Option[] = [
 function fieldOf(
   { name, type, defaultValue }: SnippetParam,
   start: string,
-  registry: TypeRegistry,
-  types: readonly TypeDefinition[],
+  types: TypeRegistry,
 ): FormField {
   const label = type === null ? name : `${name} (${type})`
   // The server checks a type that is not known here.
-  const oid = type === null ? null : registry.oid(type)
-  const codec = oid === null ? null : registry.codec(oid)
-  const definition = types.find((candidate) => candidate.oid === oid)
+  const oid = type === null ? null : types.oid(type)
+  const codec = oid === null ? null : types.codec(oid)
+  const labels = oid === null ? null : types.labels(oid)
   const options =
     codec?.kind === "boolean"
       ? booleans
-      : definition?.kind === "enum"
-        ? definition.labels.map((value): Option => ({ value, label: value }))
-        : []
+      : (labels ?? []).map((value): Option => ({ value, label: value }))
   // Another start would be replaced by the first option without a word.
   if (options.length > 0 && (start === "" || options.some(({ value }) => value === start))) {
     return { name, label, kind: "choice", options, value: start }

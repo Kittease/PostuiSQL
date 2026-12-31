@@ -1,5 +1,5 @@
 // The text of a PostgreSQL array, laid out for editing with one element on each line.
-import type { Codec } from "../../pg/types/index.ts"
+import type { Codec } from "../../core/index.ts"
 
 /** The most columns that the levels move to the right. */
 const maxIndent = 80

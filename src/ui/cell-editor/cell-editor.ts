@@ -1,8 +1,13 @@
 // Editing a cell of the grid in its place. Nothing is written to the database: a value that is
 // confirmed goes into the queue of changes.
 import { createTextEditing, type Key } from "tui"
-import { type NewValue, type Value, visible } from "../../core/index.ts"
-import { type Codec, InvalidValueError } from "../../pg/types/index.ts"
+import {
+  type Codec,
+  InvalidValueError,
+  type NewValue,
+  type Value,
+  visible,
+} from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import { mayEdit } from "../capability.ts"
 import type { Grid } from "../grid/grid.ts"

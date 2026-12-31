@@ -2,6 +2,7 @@
 // match what is typed, and the one that would be accepted.
 import {
   type CatalogSnapshot,
+  type Codec,
   type Column,
   type TypeDefinition,
   visible,
@@ -12,7 +13,6 @@ import {
   type ReferencedRow,
   referenceOf,
 } from "../../db/referenced-rows.ts"
-import type { Codec } from "../../pg/types/index.ts"
 import { wrapIndex } from "../actions.ts"
 import type { CellTarget } from "./target.ts"
 
@@ -33,25 +33,15 @@ export interface CellSuggestion {
   readonly detail: string
 }
 
-/** The labels of the enum a type is, itself or through domains, or null when it is none. */
-function enumLabels(typeOid: number, types: readonly TypeDefinition[]): readonly string[] | null {
-  const type = types.find(({ oid }) => oid === typeOid)
-  return type?.kind === "enum"
-    ? type.labels
-    : type?.kind === "domain"
-      ? enumLabels(type.baseOid, types)
-      : null
-}
-
 function suggestionOf(text: string): CellSuggestion {
   return { kind: "value", label: text, text, detail: "" }
 }
 
 /** The values a column can only have, when its type says so. */
-function choicesOf(column: Column, codec: Codec, types: readonly TypeDefinition[]) {
+function choicesOf({ codec, labels }: CellTarget): CellSuggestion[] {
   return codec.kind === "boolean"
     ? [suggestionOf("true"), suggestionOf("false")]
-    : (enumLabels(column.typeOid, types) ?? []).map(suggestionOf)
+    : (labels ?? []).map(suggestionOf)
 }
 
 /** What stands for a value without being one. */
@@ -110,7 +100,7 @@ export class CellSuggestions {
     this.codec = codec
     this.reference = referenceOf(relation, column.name, snapshot, types)
     // The rows that exist say more than the labels of the type.
-    this.choices = this.reference === null ? choicesOf(column, codec, types) : []
+    this.choices = this.reference === null ? choicesOf(target) : []
     this.words = wordsOf(column, codec)
     if (this.choices.length > 0) {
       this.items = [...this.choices, ...this.words]

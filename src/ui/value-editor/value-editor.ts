@@ -1,8 +1,13 @@
 // Editing a value over the panels, on as many lines as it needs. As in its cell, nothing is written
 // to the database: a value that is confirmed goes into the queue of changes.
 import type { Key } from "tui"
-import { type NewValue, type TextLanguage, type Value, visible } from "../../core/index.ts"
-import type { Codec } from "../../pg/types/index.ts"
+import {
+  type Codec,
+  type NewValue,
+  type TextLanguage,
+  type Value,
+  visible,
+} from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import {
   cellToEdit,

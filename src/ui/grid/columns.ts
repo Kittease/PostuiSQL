@@ -1,6 +1,6 @@
 // The columns of the grid, and which of them fit on the screen.
 import { widthOf } from "tui"
-import type { ValueKind } from "../../pg/types/index.ts"
+import type { ValueKind } from "../value-kind.ts"
 
 /** What the header and the cells of a column need to know about it. */
 export interface GridColumn {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createTypeRegistry } from "../../pg/types/index.ts"
+import { createTypeRegistry } from "../../engines/postgresql/types.ts"
 import { prettyArray, sameArray } from "./array.ts"
 
 const types = createTypeRegistry()
