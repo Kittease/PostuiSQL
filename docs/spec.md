@@ -69,7 +69,7 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - At least one panel is shown, and the focus is never on a hidden one.
 - `Ctrl+h/j/k/l` follow the tree: they go to the next part on that side, in the nearest row or column that has one. In a part with several panels, they go to the nearest one along the way, and to the one that had the focus last across it. A count is a number of moves, and stops at the last panel. `Tab` follows the numbers. Both skip hidden panels.
 - The default layout is `1/2/3/4 | 5/6`, made from the `place` of the panel files. It draws exactly what `v0.1.0` draws, at every size.
-- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes. The state has the layout that the user changed, or null, in `panelSizes.layout`: read it with `chosenLayout` and replace it with `changeLayout` (`src/ui/panel-sizes/arrangement.ts`). The functions that change a layout, such as `withHidden` and `withPanelBeside`, are in `src/core/panel-layout-edit.ts`. `panelBeside` (`src/ui/walk-layout.ts`) finds the panel on one side of another, from `recentPanels` of the state: every panel, in the order in which they had the focus, the last one first.
+- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes. The state has the layout that the user changed, or null, in `panelSizes.layout`: read it with `chosenLayout` and replace it with `changeLayout` (`src/ui/panel-sizes/arrangement.ts`). The functions that change a layout, such as `withHidden` and `withPanelBeside`, are in `src/core/panel-layout-edit.ts`. `isShown`, `showPanel` and `hidePanel` (`src/ui/panel-sizes/arrangement.ts`) are for the code that only knows a panel. `panelBeside` (`src/ui/walk-layout.ts`) finds the panel on one side of another, from `recentPanels` of the state: every panel, in the order in which they had the focus, the last one first.
 
 ### Writing a layout
 
@@ -156,6 +156,24 @@ What was not given a size follows the screen and the content:
 - `Ctrl+w =` makes every size automatic, those of the file included, and moves nothing. `:layout reset`, which is not built, puts back those of the file.
 - `resizeLayout` (`src/ui/resize-layout.ts`) moves the border of any layout.
 
+### Hiding and showing
+
+| Keys | What they do |
+| --- | --- |
+| `Ctrl+w c` | hide the panel. The focus goes to the panel shown that had it before |
+| `g1` to `g6` | go to a panel, and show it when it is hidden |
+| `Ctrl+w s`, `:sidebar` | hide the lists that are shown, wherever they are. When none is, show those that it hid, or else all four |
+
+- A panel comes back where the layout has it, with the size it had, also after a restart.
+- What gives the focus to a panel shows it, and only it: opening a table shows Results, and `g2` shows Schema without the other lists.
+- Running or explaining a statement shows Results too, and leaves the focus where it is, or else nothing would seem to happen. It is shown when the statements start, after the questions, or when the plan is there. What cannot run, or is given up in a question, shows nothing.
+- What the program does by itself shows nothing: opening the table of the last session reads its rows and leaves Results hidden, and a connection that fails leaves the focus where it is when Profiles is hidden.
+- The only panel shown cannot be hidden, and a message says why. `Ctrl+w s` is refused in the same way when only lists are shown.
+- The first time, a message says which keys show the panel again. Later ones say nothing: hiding three panels must not leave three messages to read. While no list is shown, the last line has `Ctrl+w s sidebar`.
+- `Ctrl+w s` remembers the lists that it hid until they are shown. One that `g2` showed by itself is hidden with the others the next time, and comes back with them. One that the layout leaves out, or that `Ctrl+w c` hid, stays hidden.
+- While a panel is zoomed, `Ctrl+w c` and `Ctrl+w s` do nothing and say so. `g1` to `g6` zoom the panel they go to, and a hidden one is in its place when the zoom ends.
+- A report is in the place of Results, so `Ctrl+w c` hides it as it hides Results, and `g5` or `g6` shows it again. It stays when no other panel is shown, even if closing it would bring SQL back.
+
 ### No room (not built)
 
 - When a row lacks the columns for the least widths of its parts, or a column the rows, the part that had the focus the longest ago leaves the screen, then the next one, until the others fit. The part with the focus always stays, and one panel fits on every screen.
@@ -174,16 +192,12 @@ The keys are those of vim for its windows, wherever vim has one.
 | `Ctrl+w x` | exchange it with the next part of its row or column, or with the one before when it is the last |
 | `Ctrl+w 3 x` | exchange it with panel 3, wherever that one is |
 | `Ctrl+w r` `R` | rotate the parts of its row or column forward, or back. A count is a number of times |
-| `Ctrl+w c` | hide it. The focus goes to the panel that had it before |
-| `Ctrl+w s`, `:sidebar` | hide the lists that are shown, wherever they are. When none is, show those that it hid, or else all four |
 | `Ctrl+w Space` | go to the next named layout |
-| `g1` to `g6` | go to a panel, and show it when it is hidden |
 
 - The user points at a panel by its number, which its border shows. Vim has the same meaning for the count of `x`, and none for that of `H`, `J`, `K` and `L`.
 - The focus stays on the panel that moves. In vim it stays at the place, but here a panel is known by its number, and the same key again then takes the change back.
 - A panel that moves in its own row or column keeps its size. Elsewhere, its size is automatic.
-- A hidden panel is not a place to move to, like a closed window of vim: a count that names it is refused with a message that says how to show it. So is hiding the only panel left.
-- What gives the focus to a panel shows it: opening a table shows Results. Running or explaining a statement shows Results too, and leaves the focus where it is.
+- A hidden panel is not a place to move to, like a closed window of vim: a count that names it is refused with a message that says how to show it.
 - While a panel is zoomed, these keys do nothing and say why.
 
 ### Zoom and reports
@@ -199,16 +213,14 @@ Once the keys changed the layout, `state/panels.json` has its line, with the siz
 
 - The two sizes of `v0.1.3` are still read when there is no `"layout"`: `"sidebarColumns"` for the lists and `"sqlRows"` for SQL, in the built-in layout. They are no longer written: such a file stays as it is until something changes.
 - A wrong line counts as none, without a message: the program wrote this file, not the user. Any other field is ignored.
+- `"sidebar"` has the numbers of the lists that `Ctrl+w s` shows again, while it hides some: `{"layout":"-2/5 | 6","sidebar":[2]}`. A number that is no hidden list is ignored.
 - When the file hides the panel that has the focus, the focus goes to the one shown that had it last, or else to the first in the order Profiles, Results, Schema, Changes, Queries & reports, SQL.
 - What follows is **(not built)**. The file also has the name of the layout: `{"name":"review","layout":"(2/5):70 | 6"}`. The line wins over the one of `config.toml`, until `:layout reset` or the name of a layout. Without a change there is only the name, so that an edit of `config.toml` is followed. A name that no file has any more counts as `default`.
-  - `"sidebar"` has the lists that `Ctrl+w s` shows again, while it hides some.
 
 ### Until then
 
-The state holds any tree, but the keys only change its sizes, hide the lists, and place SQL and Results. Another tree can only come from `state/panels.json`. The model replaces what follows, which was never released, and a ticket that builds a part above removes what it replaces here.
+The state holds any tree, but the keys only change its sizes, hide and show its panels, and place SQL and Results. Another tree can only come from `state/panels.json`. The model replaces what follows, which was never released, and a ticket that builds a part above removes what it replaces here.
 
-- `Ctrl+w s` or `:sidebar` hides the four lists together, and shows all four again with the width they had. The focus then goes to the panel shown that had it last. It is the same the next time, even when the connection fails or no profile was given. It is refused when no other panel is shown. It becomes the key of the table above.
-- Giving the focus to a hidden panel shows it, and the four lists when none was shown.
 - `Ctrl+w H`, `L`, `K` and `J` put SQL or Results on the left, on the right, above or below the other one, next to it. In a list they only say so. `:layout side-by-side` and `:layout stacked` do it from any panel, and `layout.main` is where they start. What the user chose wins, except over a later `:set layout.main`. All of this goes away: the same keys move any panel, and the setting is replaced by the names of `[layout]`.
   - In their own row or column, the two keep their sizes. Going from one to the other makes them automatic.
 - A layout that the screen has no room for is not changed, but it is not what the screen shows: SQL and Results are stacked there, and when that is not enough, the built-in layout is shown. A message says so once, and the sizes cannot be changed until there is room. "No room" replaces this.
@@ -219,9 +231,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. A
 
 | Context | Keys |
 | --- | --- |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `s` hide / show the sidebar, `H` `L` `K` `J` put SQL or Results on the left / on the right / above / below the other · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer shown before / forward again · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `s` hide / show the sidebar, `H` `L` `K` `J` put SQL or Results on the left / on the right / above / below the other · `[` `]` results tabs · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `s` hide / show the sidebar, `H` `L` `K` `J` put SQL or Results on the left / on the right / above / below the other · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `g<` last messages · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel, and show it · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `c` hide the panel, `s` hide / show the lists, `H` `L` `K` `J` put SQL or Results on the left / on the right / above / below the other · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `g<` last messages · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice · select: the keys of lists |
 | Command line | text, edited as in a shell · `Enter` run · `Tab` / `Shift+Tab` complete the name, then the next / previous one · `Up` / `Down` or `Ctrl+p` / `Ctrl+n` earlier / later commands · `Esc`, `Ctrl+c` or `Backspace` on an empty line leave |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button, `j k` scroll · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice, `Enter` starts a line in a text of several lines · select: the keys of lists |
