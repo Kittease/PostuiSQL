@@ -123,6 +123,9 @@ export const clips: readonly Clip[] = [
     writes: true,
     play: async (app) => {
       await connect(app, "orders")
+      // Sorted by its key: the row that is edited keeps its place when the rows are read again.
+      await quietly(app, "s", 300)
+      await app.see(/ORDER BY id/)
       await quietly(app, "j j l l")
       await begin(app)
       await press(app, "i", 450)
