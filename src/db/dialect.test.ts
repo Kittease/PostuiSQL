@@ -7,6 +7,7 @@ import {
   fakeColumn,
   fakeTable,
   inventedDialect,
+  inventedProfile,
   sampleProfiles,
 } from "../core/fakes/index.ts"
 import {
@@ -64,6 +65,7 @@ const invented: Engine = {
   id: "invented",
   name: "InventedDB",
   capabilities: { schemas: true, databases: false, readOnly: true, explain: "plan" },
+  profile: inventedProfile,
   types: inventedTypes,
   dialect: inventedDialect,
   describeServer: ({ version }) => `InventedDB ${version}`,

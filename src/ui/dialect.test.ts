@@ -1,7 +1,7 @@
 // What the interface takes from the dialect of the engine of the connection.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { fakeColumn, fakeTable, inventedDialect } from "../core/fakes/index.ts"
+import { fakeColumn, fakeTable, inventedDialect, inventedProfile } from "../core/fakes/index.ts"
 import type { Change, Engine, ForeignKey } from "../core/index.ts"
 import { defaultEngine } from "../engines/index.ts"
 import { postgresqlEngine } from "../engines/postgresql/postgresql.engine.ts"
@@ -14,6 +14,7 @@ const invented: Engine = {
   id: "invented",
   name: "InventedDB",
   capabilities: { schemas: true, databases: false, readOnly: true, explain: "plan" },
+  profile: inventedProfile,
   types: (definitions) => defaultEngine().types(definitions),
   dialect: inventedDialect,
   describeServer: ({ version }) => `InventedDB ${version}`,

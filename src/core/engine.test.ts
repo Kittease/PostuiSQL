@@ -2,13 +2,14 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { defaultEngineId, type Engine, findEngine } from "./engine.ts"
 import { RefusedError } from "./errors.ts"
-import { inventedDialect } from "./fakes/index.ts"
+import { inventedDialect, inventedProfile } from "./fakes/index.ts"
 
 function engine(id: string): Engine {
   return {
     id,
     name: id.toUpperCase(),
     capabilities: { schemas: false, databases: false, readOnly: false, explain: "plan" },
+    profile: inventedProfile,
     types: () => assert.fail("The types are not asked for."),
     dialect: inventedDialect,
     describeServer: ({ version }) => `${id} ${version}`,

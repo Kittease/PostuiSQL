@@ -7,6 +7,7 @@ import {
   fakeColumn,
   fakeTable,
   inventedDialect,
+  inventedProfile,
 } from "../core/fakes/index.ts"
 import type { Engine } from "../core/index.ts"
 import { analyzeEditability } from "./editability.ts"
@@ -15,6 +16,7 @@ const invented: Engine = {
   id: "invented",
   name: "InventedDB",
   capabilities: { schemas: true, databases: false, readOnly: true, explain: "plan" },
+  profile: inventedProfile,
   types: () => assert.fail("The types are not asked for."),
   dialect: inventedDialect,
   describeServer: ({ version }) => `InventedDB ${version}`,

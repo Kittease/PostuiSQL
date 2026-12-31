@@ -1,5 +1,13 @@
 // Creating, editing, duplicating and deleting profiles: the questions, the file, then the keychain.
-import { activeProfile, type Profile, type Scope, type ScopedRef } from "../../core/index.ts"
+import {
+  type ActiveProfile,
+  activeProfile,
+  type Profile,
+  profileWithName,
+  type Scope,
+  type ScopedRef,
+} from "../../core/index.ts"
+import { defaultEngine } from "../../engines/index.ts"
 import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { confirm, type FormNote } from "../components/dialog.ts"
@@ -27,7 +35,7 @@ export async function createProfile(app: App): Promise<void> {
     scope: scopeOfNew(app),
     name: "",
     host: "localhost",
-    port: 5432,
+    port: defaultEngine().profile.defaultPort ?? 0,
     database: "",
     user: "",
     sslMode: "prefer",
@@ -233,15 +241,18 @@ async function write(app: App, profile: Profile, from: ScopedRef | null): Promis
     return
   }
   // The name last: until it changes, the password is still the one of the profile in the file.
-  await profiles.save(withName(profile, from.name))
+  await profiles.save(profileWithName(profile, from.name))
   if (from.name !== profile.name) {
     await profiles.rename(from, profile.name)
   }
 }
 
-function withName(profile: Profile, name: string): Profile {
-  const { scope, host, port, database, user, sslMode, sslRootCert, readOnly } = profile
-  return { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+/** What the app is connected to, under the name and the scope that its profile now has. */
+function renamed(profile: ActiveProfile, { scope, name }: ScopedRef): ActiveProfile {
+  const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = profile
+  return engine === undefined
+    ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+    : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
 }
 
 /** Shows the profile that was saved, then takes care of its password. */
@@ -258,19 +269,7 @@ async function finish(
   const place = describeScope(services.config.directories, scope)
   if (saved !== null && isConnectedTo(state, saved)) {
     // The connection is still the one that was opened: only what it is called changes.
-    const { host, port, database, user, sslMode, sslRootCert, readOnly } =
-      state.profile ?? activeProfile(saved)
-    state.profile = {
-      scope,
-      name,
-      host,
-      port,
-      database,
-      user,
-      sslMode,
-      sslRootCert,
-      readOnly,
-    }
+    state.profile = renamed(state.profile ?? activeProfile(saved), ref)
     notify(state, `${name} is saved. Connect again to use its new settings.`, "success")
   } else {
     notify(state, `${name} is saved in ${place}.`, "success")

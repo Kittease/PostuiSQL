@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { writeConfigFile } from "../../../src/config/files.ts"
 import { configLocations, systemEnvironment } from "../../../src/config/paths.ts"
-import { createProfileStore } from "../../../src/config/profiles.ts"
+import { createProfileStore } from "../../../src/config/testing.ts"
 
 /** What it must print, whatever else it does. */
 export const expected: readonly string[] = ["my replica"]

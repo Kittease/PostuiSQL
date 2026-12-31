@@ -13,6 +13,7 @@ export {
   type FakeTable,
 } from "./database.ts"
 export { inventedDialect } from "./dialect.ts"
+export { inventedProfile } from "./profile-rules.ts"
 export { createFakeServices, type FakeServices } from "./services.ts"
 export {
   createShopDatabase,

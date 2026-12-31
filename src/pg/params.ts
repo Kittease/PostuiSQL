@@ -1,5 +1,7 @@
 import { homedir, userInfo } from "node:os"
-import { type ConnectionTarget, isSslMode, Secret, sslModes } from "../core/index.ts"
+import { type ConnectionTarget, isSslMode, Secret, type System, sslModes } from "../core/index.ts"
+
+export type { System }
 
 /** The parts of a `ConnectionTarget` that a source may leave out. */
 type PartialTarget = {
@@ -30,15 +32,6 @@ export interface ConnectionParams extends ConnectionTarget {
   readonly connectTimeout: number | undefined
   /** Command-line options for the server session, such as `-c search_path=sales`. */
   readonly options: string | undefined
-}
-
-/** The facts about the machine that parameters depend on, so that tests can replace them. */
-export interface System {
-  platform: NodeJS.Platform
-  env: Record<string, string | undefined>
-  homeDirectory: string
-  /** The name of the OS user, when the system knows it. */
-  userName?: string | undefined
 }
 
 /** Connection parameters that cannot be used. The message never contains a password. */

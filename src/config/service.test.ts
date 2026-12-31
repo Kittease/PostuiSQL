@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type TestContext, test } from "node:test"
 import { findByName, type Profile } from "../core/index.ts"
-import { createConfigService } from "./service.ts"
+import { createConfigService } from "./testing.ts"
 
 function directories(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "postuisql-"))

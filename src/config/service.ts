@@ -1,19 +1,26 @@
 // Everything PostuiSQL reads from and writes to `.postuisql/`, as the rest of the program sees it.
 import { join } from "node:path"
-import type { ConfigService, Profile, SavedProfiles } from "../core/index.ts"
+import type { ConfigService, Engine, Profile, SavedProfiles } from "../core/index.ts"
 import type { ConfigLocations } from "./paths.ts"
 import { createProfileStore, type ProfileDirectories, type ProfileDraft } from "./profiles.ts"
 import { createReportStore } from "./reports.ts"
 import { loadSettings } from "./settings.ts"
 import { createSnippetStore } from "./snippets.ts"
 
-/** Opens the configuration of both scopes. The directories may not exist yet. */
-export function createConfigService(locations: ConfigLocations): ConfigService {
+/**
+ * Opens the configuration of both scopes. The directories may not exist yet.
+ *
+ * @param engines those that a profile can be of.
+ */
+export function createConfigService(
+  locations: ConfigLocations,
+  engines: readonly Engine[],
+): ConfigService {
   const { user } = locations
   const repo = locations.repo ?? null
   return {
     directories: { user, repo, state: join(user, "state") },
-    profiles: savedProfiles({ user, repo }),
+    profiles: savedProfiles({ user, repo }, engines),
     snippets: createSnippetStore(locations),
     reports: createReportStore(locations),
     settings: async () => loadSettings(locations),
@@ -21,8 +28,8 @@ export function createConfigService(locations: ConfigLocations): ConfigService {
 }
 
 /** The profile store without what only it can tell: the password it left out of the file. */
-function savedProfiles(directories: ProfileDirectories): SavedProfiles {
-  const store = createProfileStore(directories)
+function savedProfiles(directories: ProfileDirectories, engines: readonly Engine[]): SavedProfiles {
+  const store = createProfileStore(directories, engines)
   return {
     list: async () => {
       const { value, problems } = await store.list()
@@ -41,6 +48,9 @@ function savedProfiles(directories: ProfileDirectories): SavedProfiles {
 
 /** The native build copies an object that changes type, and this makes the copy explicit. */
 function draftOf(profile: Profile): ProfileDraft {
-  const { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly } = profile
-  return { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+  const { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine } =
+    profile
+  return engine === undefined
+    ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+    : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
 }

@@ -1,10 +1,10 @@
 // What the interface does first when it is opened on a profile or on a server.
-import type { Profile } from "../core/index.ts"
+import type { Profile, UnsavedServer } from "../core/index.ts"
 import { focusPanel } from "./actions.ts"
 import { loadLastSession } from "./last-session.ts"
 import type { App } from "./panel.ts"
 import { isShown } from "./panel-sizes/arrangement.ts"
-import { connectTo, connectToServer, type UnsavedServer } from "./session.ts"
+import { connectTo, connectToServer } from "./session.ts"
 
 /** What the interface is opened on. */
 export type Start =

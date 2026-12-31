@@ -1,6 +1,8 @@
 // The form of a profile: its fields, what is wrong in them, and the profile they make.
 import {
   type ConfigDirectories,
+  defaultEngineId,
+  type Engine,
   hasControlCharacter,
   isProfileHost,
   isSslMode,
@@ -11,6 +13,7 @@ import {
   sslModes,
   targetOf,
 } from "../../core/index.ts"
+import { engineWithId } from "../../engines/index.ts"
 import { type FormField, type FormNote, type FormValues, form } from "../components/dialog.ts"
 import type { App } from "../panel.ts"
 import { testConnection } from "../session.ts"
@@ -25,6 +28,8 @@ export interface ProfileDraft {
   readonly values: FormValues
   /** The `sslrootcert` of the profile, which has no field. */
   readonly certificate: string | null
+  /** The id of the engine of the profile, which has no field. */
+  readonly engine: string
 }
 
 /** What to ask with the form. */
@@ -49,26 +54,28 @@ export function draftOf(profile: Profile, name: string = profile.name): ProfileD
   values.sslMode = profile.sslMode
   values.readOnly = String(profile.readOnly)
   values.scope = profile.scope
-  return { values, certificate: profile.sslRootCert }
+  return {
+    values,
+    certificate: profile.sslRootCert,
+    engine: profile.engine ?? defaultEngineId,
+  }
 }
 
 /** The profile that the fields make. Their values must be valid. */
-export function profileOfDraft({ values, certificate }: ProfileDraft): Profile {
+export function profileOfDraft({ values, certificate, engine }: ProfileDraft): Profile {
   const text = (name: string) => (values[name] ?? "").trim()
   const mode = text("sslMode")
   const sslMode = isSslMode(mode) ? mode : "prefer"
-  return {
-    scope: text("scope") === "repo" ? "repo" : "user",
-    name: text("name"),
-    host: text("host"),
-    port: text("port") === "" ? 5432 : Number(text("port")),
-    database: text("database"),
-    user: text("user"),
-    sslMode,
-    // The authorities of the system are only accepted with a full check.
-    sslRootCert: certificate === "system" && sslMode !== "verify-full" ? null : certificate,
-    readOnly: text("readOnly") === "true",
-  }
+  const scope: Scope = text("scope") === "repo" ? "repo" : "user"
+  const [name, host, database, user] = [text("name"), text("host"), text("database"), text("user")]
+  const port =
+    text("port") === "" ? (engineWithId(engine).profile.defaultPort ?? 0) : Number(text("port"))
+  // The authorities of the system are only accepted with a full check.
+  const sslRootCert = certificate === "system" && sslMode !== "verify-full" ? null : certificate
+  const readOnly = text("readOnly") === "true"
+  return engine === defaultEngineId
+    ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+    : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
 }
 
 /** The end of a path, which is what tells two projects apart in a narrow place. */
@@ -84,7 +91,12 @@ export function describeScope({ user, repo }: ConfigDirectories, scope: Scope): 
     : `your home directory (${endOf(user)})`
 }
 
-function fieldsOf(app: App, { draft, saved }: ProfileFormOptions): FormField[] {
+/** The fields of the form: those of every profile, and those that the rules of the engine have. */
+function fieldsOf(
+  app: App,
+  { draft, saved }: ProfileFormOptions,
+  { profile: rules }: Engine,
+): FormField[] {
   const { directories } = app.services.config
   const { values } = draft
   const scopes: readonly Scope[] = directories.repo === null ? ["user"] : ["repo", "user"]
@@ -105,7 +117,7 @@ function fieldsOf(app: App, { draft, saved }: ProfileFormOptions): FormField[] {
     return isTaken ? "This name is already used there." : null
   }
 
-  return [
+  const fields: FormField[] = [
     {
       name: "name",
       label: "Name",
@@ -126,7 +138,7 @@ function fieldsOf(app: App, { draft, saved }: ProfileFormOptions): FormField[] {
       label: "Port",
       kind: "integer",
       value: values.port ?? "",
-      placeholder: "5432",
+      placeholder: String(rules.defaultPort ?? ""),
       validate: (value) => {
         const port = Number(value)
         return port >= 1 && port <= 65535 ? null : "Use a number from 1 to 65535."
@@ -169,6 +181,8 @@ function fieldsOf(app: App, { draft, saved }: ProfileFormOptions): FormField[] {
       options: scopes.map((scope) => ({ value: scope, label: describeScope(directories, scope) })),
     },
   ]
+  const shown: readonly string[] = ["name", ...rules.fields, "readOnly", "scope"]
+  return fields.filter(({ name }) => shown.includes(name))
 }
 
 /** Asks to fill in a profile. Gives null when the user cancels. */
@@ -177,7 +191,8 @@ export async function askProfile(
   options: ProfileFormOptions,
 ): Promise<ProfileDraft | null> {
   const { title, draft, saved, note } = options
-  let { certificate } = draft
+  let { certificate, engine } = draft
+  const { profile: rules } = engineWithId(engine)
   const checked =
     certificate === null
       ? ""
@@ -185,13 +200,14 @@ export async function askProfile(
   const take = (pasted: PastedUrl | null) => {
     if (pasted?.valid === true) {
       certificate = pasted.certificate
+      engine = pasted.engine
     }
     return pasted?.fields ?? null
   }
   const values = await form(app, {
     title,
-    message: `Paste a postgres:// URL to fill the form.${checked}`,
-    fields: fieldsOf(app, options),
+    message: `Paste a ${rules.urlSchemes[0] ?? ""}:// URL to fill the form.${checked}`,
+    fields: fieldsOf(app, options, engineWithId(engine)),
     note,
     component: profileFormComponent,
     onPaste: (text, current) => take(readPastedUrl(text, current)),
@@ -199,13 +215,13 @@ export async function askProfile(
     onTyped: (current) => take(readTypedUrl(current, draft.values.name ?? "")),
     check: {
       label: "Testing the connection",
-      needs: ["host", "port", "database", "user"],
+      needs: rules.fields.filter((field) => field !== "password" && field !== "sslMode"),
       run: (current, signal) => {
-        const target = targetOf(profileOfDraft({ values: current, certificate }))
+        const target = targetOf(profileOfDraft({ values: current, certificate, engine }))
         const password = current.password ?? ""
         return testConnection(app, target, saved, password === "" ? null : password, signal)
       },
     },
   })
-  return values === null ? null : { values, certificate }
+  return values === null ? null : { values, certificate, engine }
 }

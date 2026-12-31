@@ -20,7 +20,7 @@ import { countDrawings, layoutPage, settingsOf, withDrawings } from "../scripts/
 import { mainPackageName } from "../scripts/npm-packages.ts"
 import { commands } from "../src/cli/commands/index.ts"
 import { parse } from "../src/cli/parse.ts"
-import { createConfigService } from "../src/config/service.ts"
+import { createConfigService } from "../src/config/testing.ts"
 import { createFakeServices } from "../src/core/fakes/index.ts"
 import {
   defaultSettings,

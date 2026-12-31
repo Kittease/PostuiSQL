@@ -1,9 +1,15 @@
-// The store of passwords on those of PostgreSQL, for the tests that are not about engines.
-import type { ConnectionTarget, SecretService } from "../core/index.ts"
+// The stores of this folder on the engines of PostuiSQL and the passwords of PostgreSQL, for the
+// tests that are about neither.
+import type { ConfigService, ConnectionTarget, SecretService } from "../core/index.ts"
+import { engines } from "../engines/index.ts"
 import { findPassword } from "../engines/postgresql/passwords.ts"
+import type { ConfigLocations } from "./paths.ts"
+import * as profiles from "./profiles.ts"
 import type { ToolRunner } from "./run-tool.ts"
 import * as secrets from "./secrets.ts"
+import * as service from "./service.ts"
 
+export type { ProfileStore, ResolvedProfile } from "./profiles.ts"
 export { SecretStoreError } from "./secrets.ts"
 
 /** Settings of `createSecretStore`, with where the passwords of PostgreSQL are. */
@@ -27,4 +33,16 @@ export function createSecretStore(options: PostgresqlSecretStoreOptions): Secret
     platform,
     run,
   })
+}
+
+/** `createProfileStore` with the engines of PostuiSQL. */
+export function createProfileStore(
+  directories: profiles.ProfileDirectories,
+): profiles.ProfileStore {
+  return profiles.createProfileStore(directories, engines)
+}
+
+/** `createConfigService` with the engines of PostuiSQL. */
+export function createConfigService(locations: ConfigLocations): ConfigService {
+  return service.createConfigService(locations, engines)
 }

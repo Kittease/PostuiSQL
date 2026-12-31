@@ -1,7 +1,7 @@
 // Fills the form of a profile from a connection URL.
 import { isAbsolute } from "node:path"
-import { profileNameRule } from "../../core/index.ts"
-import { parseConnectionString } from "../../pg/params.ts"
+import { profileNameRule, type UrlFields } from "../../core/index.ts"
+import { engineOfUrl } from "../../engines/index.ts"
 import type { FormNote, FormValues, PastedFields } from "../components/dialog.ts"
 
 /** What a pasted URL says, for a form that holds a profile. */
@@ -11,36 +11,36 @@ export interface PastedUrl {
   readonly fields: PastedFields
   /** The `sslrootcert` of the URL, which has no field. Null when there is none to keep. */
   readonly certificate: string | null
+  /** The id of the engine of the URL. */
+  readonly engine: string
 }
 
-const connectionUrl = /^\s*postgres(ql)?:\/\//i
-
 /**
- * Reads a pasted `postgres://` URL. Gives null for any other text. As for libpq, what the URL leaves
- * out has its default value, except the user name, which stays the one of the form.
+ * Reads a pasted URL of one of the engines, such as `postgres://`. Gives null for any other text.
+ * What the URL leaves out has the default value of its engine, except the user name, which stays the
+ * one of the form.
  *
  * A URL with a mistake changes no field: its text, which can have a password, is not shown.
  */
 export function readPastedUrl(text: string, current: FormValues): PastedUrl | null {
-  if (!connectionUrl.test(text)) {
+  const url = text.trim()
+  const engine = engineOfUrl(url)
+  if (engine === null) {
     return null
   }
   try {
-    const { options, warnings } = parseConnectionString(text.trim())
-    const user = options.user ?? current.user ?? ""
-    const database = options.database ?? user
+    const read: UrlFields = engine.profile.readUrlFields(url, current.user ?? "")
+    const { database, sslRootCert: certificate, left, warnings } = read
     const name = current.name ?? ""
     const values: Record<string, string> = {}
     // A name to start from, which the user can change.
     values.name = name === "" && profileNameRule(database) === null ? database : name
-    values.host = options.host ?? "localhost"
-    values.port = String(options.port ?? 5432)
+    values.host = read.host
+    values.port = String(read.port)
     values.database = database
-    values.user = user
-    values.password = options.password?.reveal() ?? ""
-    values.sslMode =
-      options.sslMode ?? (options.sslRootCert === "system" ? "verify-full" : "prefer")
-    const certificate = options.sslRootCert ?? null
+    values.user = read.user
+    values.password = read.password?.reveal() ?? ""
+    values.sslMode = read.sslMode
     // From where would a relative path start? The URL does not say it.
     const isKept = certificate === "system" || (certificate !== null && isAbsolute(certificate))
     const notes = ["Filled from the URL."]
@@ -49,11 +49,6 @@ export function readPastedUrl(text: string, current: FormValues): PastedUrl | nu
     } else if (certificate !== null) {
       notes.push("Its sslrootcert was left out: write the whole path.")
     }
-    const left = [
-      options.applicationName === undefined ? "" : "application_name",
-      options.connectTimeout === undefined ? "" : "connect_timeout",
-      options.options === undefined ? "" : "options",
-    ].filter((option) => option !== "")
     if (left.length > 0) {
       notes.push(`A profile cannot keep ${left.join(", ")}.`)
     }
@@ -66,17 +61,19 @@ export function readPastedUrl(text: string, current: FormValues): PastedUrl | nu
       valid: true,
       fields: { values, note, focus: "name" },
       certificate: isKept ? certificate : null,
+      engine: engine.id,
     }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     const note: FormNote = { level: "error", text: reason }
-    return { valid: false, fields: { values: {}, note, focus: null }, certificate: null }
+    const fields: PastedFields = { values: {}, note, focus: null }
+    return { valid: false, fields, certificate: null, engine: engine.id }
   }
 }
 
 /**
- * Reads a `postgres://` URL that was typed as the name of the profile, as if it was pasted. `name` is
- * the one that the form started with, which the URL took the place of.
+ * Reads a URL such as `postgres://` that was typed as the name of the profile, as if it was pasted.
+ * `name` is the one that the form started with, which the URL took the place of.
  */
 export function readTypedUrl(current: FormValues, name: string): PastedUrl | null {
   const values: Record<string, string> = {}

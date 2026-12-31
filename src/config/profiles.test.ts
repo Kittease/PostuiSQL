@@ -12,7 +12,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, test } from "node:test"
 import { findByName, type Profile, type ScopedStore } from "../core/index.ts"
-import { createProfileStore, type ProfileStore, type ResolvedProfile } from "./profiles.ts"
+import { createProfileStore, type ProfileStore, type ResolvedProfile } from "./testing.ts"
 
 let root = ""
 let directories = { user: "", repo: "" }

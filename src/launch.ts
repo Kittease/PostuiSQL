@@ -4,10 +4,9 @@ import { usageError } from "./cli/errors.ts"
 import { chooseProfile, readProfiles } from "./cli/profile.ts"
 import { databaseUrlVariable, type EnvFiles, findDatabaseUrl } from "./config/database-url.ts"
 import type { PathEnvironment } from "./config/paths.ts"
-import { type ConfigService, visible } from "./core/index.ts"
-import { parseConnectionString, resolveParams, type System } from "./pg/params.ts"
+import { type ConfigService, type System, type UnsavedServer, visible } from "./core/index.ts"
+import { defaultEngine, engineOfUrl, urlRule } from "./engines/index.ts"
 import type { Offer } from "./ui/profiles/temporary.ts"
-import type { UnsavedServer } from "./ui/session.ts"
 import type { Start } from "./ui/start.ts"
 
 /**
@@ -27,14 +26,16 @@ export async function startOf(
   return { kind: "profile", profile: chooseProfile(await readProfiles(config, note), target) }
 }
 
-const postgresUrl = /^postgres(ql)?:\/\//i
-/** The URL of another system, such as `mysql://`, `file:./dev.db` or `prisma+postgres://`. */
+/**
+ * The URL of a system that has no engine here, such as `mysql://`, `file:./dev.db` or
+ * `prisma+postgres://`. One that starts almost as those of PostgreSQL is a mistake instead.
+ */
 const foreignUrl = /^(?!postg)([a-z][a-z0-9+.-]*:\/\/|(file|sqlite|jdbc):)/i
 
 /**
  * Finds the connection to offer when the command line names none: that of `DATABASE_URL`, or of a
  * `.env` file. Never throws: what is wrong is a sentence of the offer, without the value. The URL of
- * another database system is not a mistake, and counts as none.
+ * another database system is not a mistake, and counts as none until its engine is there.
  *
  * @param start where to look for `.env`, in place of the working directory.
  */
@@ -45,7 +46,7 @@ export async function offerOf(
   system?: System,
 ): Promise<Offer> {
   const found = await findDatabaseUrl(environment, files, start)
-  if (found === null || foreignUrl.test(found.url)) {
+  if (found === null || (engineOfUrl(found.url) === null && foreignUrl.test(found.url))) {
     return { temporary: null, problem: null }
   }
   const { name, url } = found
@@ -53,8 +54,8 @@ export async function offerOf(
   if (problem === null) {
     try {
       // Checked here: any other text could be shown in the message, and have a password.
-      if (!postgresUrl.test(url)) {
-        throw usageError("A connection URL must start with postgres:// or postgresql://.")
+      if (engineOfUrl(url) === null) {
+        throw usageError(urlRule())
       }
       return { temporary: { name, server: serverOf(url, system) }, problem: null }
     } catch (error) {
@@ -67,25 +68,17 @@ export async function offerOf(
 }
 
 /**
- * Reads the URL of a server. What it leaves out comes from the `PG*` variables, as with `psql`,
- * except the password: `SecretService.find` looks for it, and tells where it was.
+ * Reads the URL of a server, by the rules of its engine: `ProfileRules.readUrl` tells what it does
+ * with what the URL leaves out. The password that it does not have is left to `SecretService.find`.
  */
 export function serverOf(url: string, system?: System): UnsavedServer {
+  const engine = engineOfUrl(url.trimStart())
+  if (engine === null && /^\s*[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
+    throw usageError(urlRule())
+  }
   try {
-    const { options, warnings } = parseConnectionString(url)
-    const params = resolveParams({ explicit: options }, system)
-    const { host, port, database, user, sslMode, sslRootCert, readOnly } = params
-    const { connectTimeout, applicationName, options: serverOptions } = params
-    return {
-      target: { host, port, database, user, sslMode, sslRootCert, readOnly },
-      password: options.password ?? null,
-      options: {
-        timeoutMs: connectTimeout === undefined ? undefined : connectTimeout * 1000,
-        applicationName,
-        serverOptions,
-      },
-      warnings,
-    }
+    // A text that starts with no scheme can still be one of libpq, such as `host=db dbname=shop`.
+    return (engine ?? defaultEngine()).profile.readUrl(url, system)
   } catch (error) {
     throw usageError(error instanceof Error ? error.message : String(error))
   }

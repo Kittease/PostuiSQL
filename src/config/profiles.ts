@@ -3,12 +3,15 @@ import { readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import {
   type ConfigProblem,
+  defaultEngineId,
+  type Engine,
   endWithLineBreak,
   hasControlCharacter,
   isProfileHost,
   isSslMode,
   type Loaded,
   type Profile,
+  type ProfileField,
   profileNameRule,
   type Scope,
   type ScopedRef,
@@ -100,14 +103,35 @@ interface Fault {
   message: string
 }
 
-const profileKeys = ["host", "port", "database", "user", "sslmode", "sslrootcert", "read_only"]
+/** The keys of what a profile can say about its server. A password has none: it is never in a file. */
+const keysOfField: Readonly<Record<ProfileField, readonly string[]>> = {
+  host: ["host"],
+  port: ["port"],
+  database: ["database"],
+  user: ["user"],
+  password: [],
+  sslMode: ["sslmode", "sslrootcert"],
+}
+
+/** The keys of a profile of an engine, without `engine`, which PostgreSQL does without. */
+function keysOf({ profile }: Engine): readonly string[] {
+  return [...profile.fields.flatMap((field) => keysOfField[field]), "read_only"]
+}
+
 const passwordKey = /^(pg)?pass(word|wd)?$|^pwd$/i
 const passwordLine = /(^|[^A-Za-z0-9_-])((pg)?pass(word|wd)?|pwd)["']?\s*=/i
 const passwordRule =
   "is not allowed, because passwords are never kept in a file. Remove it: PostuiSQL asks for the password and can save it in the system keychain."
 
-/** Opens the profiles of both scopes. The files are read again by every operation. */
-export function createProfileStore(directories: ProfileDirectories): ProfileStore {
+/**
+ * Opens the profiles of both scopes. The files are read again by every operation.
+ *
+ * @param engines those that a profile can be of. One of another engine is refused.
+ */
+export function createProfileStore(
+  directories: ProfileDirectories,
+  engines: readonly Engine[],
+): ProfileStore {
   function directoryOf(scope: Scope): string {
     const directory = scope === "repo" ? directories.repo : directories.user
     if (directory === null) {
@@ -135,9 +159,9 @@ export function createProfileStore(directories: ProfileDirectories): ProfileStor
     if (isNew && current !== undefined) {
       throw new Error(`${file} already has a profile named ${name}. Choose another name.`)
     }
-    const table = toTable(draft, isTable(current) ? current : null, directory)
+    const table = toTable(draft, isTable(current) ? current : null, directory, engines)
     const faults: Fault[] = []
-    const profile = readProfile({ scope, name }, table, directory, faults)
+    const profile = readProfile({ scope, name }, table, directory, engines, faults)
     if (profile === null) {
       throw new Error(faults.map((fault) => fault.message).join("\n"))
     }
@@ -150,8 +174,9 @@ export function createProfileStore(directories: ProfileDirectories): ProfileStor
 
   return {
     async list() {
-      const repo = directories.repo === null ? emptyScope() : readScope("repo", directories.repo)
-      const user = readScope("user", directories.user)
+      const repo =
+        directories.repo === null ? emptyScope() : readScope("repo", directories.repo, engines)
+      const user = readScope("user", directories.user, engines)
       const refused = repo.names.filter((name) => findIn(repo.profiles, name) === null)
       const profiles = user.profiles.filter((profile) => !refused.includes(profile.name))
       const resolved: ResolvedProfile[] = repo.profiles.map((profile) => ({
@@ -222,7 +247,7 @@ function findIn(profiles: Profile[], name: string): Profile | null {
 }
 
 /** Reads the profiles of one scope. Whatever is wrong becomes a problem. */
-function readScope(scope: Scope, directory: string): ScopeContent {
+function readScope(scope: Scope, directory: string, engines: readonly Engine[]): ScopeContent {
   const content = emptyScope()
   const file = join(directory, "profiles.toml")
   let text: string
@@ -250,7 +275,7 @@ function readScope(scope: Scope, directory: string): ScopeContent {
   const { profiles } = values
   if (isTable(profiles)) {
     for (const [name, value] of Object.entries(profiles)) {
-      const profile = readProfile({ scope, name }, value, directory, faults)
+      const profile = readProfile({ scope, name }, value, directory, engines, faults)
       content.names.push(name)
       if (profile !== null) {
         content.profiles.push(profile)
@@ -276,6 +301,7 @@ function readProfile(
   { scope, name }: ScopedRef,
   value: TomlValue,
   directory: string,
+  engines: readonly Engine[],
   faults: Fault[],
 ): Profile | null {
   const count = faults.length
@@ -296,14 +322,6 @@ function readProfile(
   if (rule !== null) {
     refuse(path, rule)
   }
-  // An ignored typo in `read_only` or `sslmode` would silently make a connection less safe.
-  for (const key of Object.keys(value)) {
-    if (!profileKeys.includes(key)) {
-      const unknown = `is not a key of a profile. Use ${profileKeys.join(", ")}.`
-      refuse([...path, key], passwordKey.test(key) ? passwordRule : unknown)
-    }
-  }
-
   const text = (key: string, isRequired: boolean): string | null => {
     const field = value[key]
     if (field === undefined) {
@@ -319,6 +337,29 @@ function readProfile(
     return field
   }
 
+  // The rest of a profile means nothing without its engine: only a password is still refused.
+  const id = value.engine === undefined ? defaultEngineId : text("engine", false)
+  const engine = engines.find((one) => one.id === id)
+  if (engine === undefined && id !== null) {
+    const known = engines.map((one) => one.id).sort()
+    refuse(
+      [...path, "engine"],
+      `is not an engine that this version of PostuiSQL knows. Use one of these: ${known.join(", ")}.`,
+    )
+  }
+  // An ignored typo in `read_only` or `sslmode` would silently make a connection less safe.
+  const keys = engine === undefined ? null : keysOf(engine)
+  for (const key of Object.keys(value)) {
+    if (passwordKey.test(key)) {
+      refuse([...path, key], passwordRule)
+    } else if (keys !== null && key !== "engine" && !keys.includes(key)) {
+      refuse([...path, key], `is not a key of a profile. Use ${keys.join(", ")}.`)
+    }
+  }
+  if (engine === undefined) {
+    return null
+  }
+
   const host = text("host", true)
   if (host !== null && !isProfileHost(host)) {
     refuse(
@@ -329,7 +370,7 @@ function readProfile(
   const database = text("database", true)
   const user = text("user", true)
 
-  const port = value.port ?? 5432
+  const port = value.port ?? engine.profile.defaultPort
   if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535) {
     refuse([...path, "port"], "must be a whole number from 1 to 65535, without quotes.")
   }
@@ -359,15 +400,30 @@ function readProfile(
     return null
   }
   const sslRootCert = certificate === null ? null : certificatePath(certificate, directory)
-  return { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+  return engine.id === defaultEngineId
+    ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+    : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine: engine.id }
 }
 
 /** Returns the lines to write for a profile. `current` is what the file already says about it. */
-function toTable(profile: Profile, current: TomlTable | null, directory: string): TomlTable {
+function toTable(
+  profile: Profile,
+  current: TomlTable | null,
+  directory: string,
+  engines: readonly Engine[],
+): TomlTable {
   const table: TomlTable = {}
+  const engine = profile.engine ?? defaultEngineId
+  // Never added for PostgreSQL, and kept when the file already says it.
+  if (engine !== defaultEngineId || current?.engine === engine) {
+    table.engine = engine
+  }
+  const known = engines.find(({ id }) => id === engine)
+  const keys = known === undefined ? null : keysOf(known)
   // A default is written in a new profile, but not added to one that does without it.
   const add = (key: string, value: TomlValue, byDefault: TomlValue | null) => {
-    if (current === null || Object.hasOwn(current, key) || value !== byDefault) {
+    const isKept = current === null || Object.hasOwn(current, key) || value !== byDefault
+    if (isKept && (keys === null || keys.includes(key))) {
       table[key] = value
     }
   }
@@ -378,12 +434,12 @@ function toTable(profile: Profile, current: TomlTable | null, directory: string)
     directory,
   )
   add("host", profile.host, null)
-  add("port", profile.port, 5432)
+  add("port", profile.port, known?.profile.defaultPort ?? null)
   add("database", profile.database, null)
   add("user", profile.user, null)
   add("sslmode", profile.sslMode, defaultSslMode(certificate))
   if (certificate !== null) {
-    table.sslrootcert = certificate
+    add("sslrootcert", certificate, null)
   }
   add("read_only", profile.readOnly, false)
   return table

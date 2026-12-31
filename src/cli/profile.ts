@@ -113,7 +113,7 @@ function connectionFailure(
 ): CliError {
   if (error instanceof ConnectionError && error.problem === "password-missing") {
     return new CliError(
-      `The server asks for a password, and none was found for the profile "${profile.name}". PostuiSQL looks in the system keychain, in PGPASSWORD, then in the pgpass file. Set PGPASSWORD, or add a line host:port:database:user:password to the pgpass file.`,
+      `The server asks for a password, and none was found for the profile "${profile.name}". ${engineOf(targetOf(profile)).profile.passwordHelp}`,
       exitCodes.connection,
     )
   }

@@ -4,6 +4,7 @@ import { buildChangeSet, buildComparison } from "./changes.ts"
 import { postgresqlDialect } from "./dialect.ts"
 import { readPlan } from "./explain-run.ts"
 import { describeRowSecurity, policyConditions, policyStatement } from "./policies.ts"
+import { postgresqlProfile } from "./profile-rules.ts"
 import { createTypeRegistry } from "./types.ts"
 
 /** The engine of every target that names none. */
@@ -11,6 +12,7 @@ export const postgresqlEngine: Engine = {
   id: "postgresql",
   name: "PostgreSQL",
   capabilities: { schemas: true, databases: true, readOnly: true, explain: "measure" },
+  profile: postgresqlProfile,
   types: (definitions) => createTypeRegistry(definitions),
   dialect: postgresqlDialect,
   describeServer: ({ version }) => `PostgreSQL ${version}`,

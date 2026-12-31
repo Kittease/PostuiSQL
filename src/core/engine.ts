@@ -10,6 +10,7 @@ import type { Connection, ConnectionTarget, ServerInfo } from "./connection.ts"
 import type { Dialect } from "./dialect.ts"
 import { RefusedError } from "./errors.ts"
 import type { ReadPlan, ReadPlanOptions } from "./plan.ts"
+import type { ProfileRules } from "./profile-rules.ts"
 import type { CatalogService, ConnectionService, DataService, FoundPassword } from "./services.ts"
 import type { TypeDefinition } from "./type-definition.ts"
 import type { TypeRegistry } from "./type-registry.ts"
@@ -52,6 +53,8 @@ export interface Engine {
   /** For messages, such as `PostgreSQL`. */
   readonly name: string
   readonly capabilities: Capabilities
+  /** How its servers are described: in a profile, in its form and in a URL. */
+  readonly profile: ProfileRules
   /** The types of a database: the built-in ones, and those of `Connection.types`. */
   readonly types: (definitions: readonly TypeDefinition[]) => TypeRegistry
   /** How its SQL is written. */

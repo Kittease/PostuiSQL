@@ -1,6 +1,6 @@
 // The connection that the environment or a `.env` file gives, offered after the saved profiles.
 import { isAbsolute } from "node:path"
-import { profileNameRule, type Scope, visible } from "../../core/index.ts"
+import { type Profile, profileNameRule, type Scope, visible } from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import type { FormNote } from "../components/dialog.ts"
 import { goToItem } from "../components/list.ts"
@@ -90,11 +90,12 @@ export function draftOfTemporary(
   scope: Scope,
 ): { readonly draft: ProfileDraft; readonly note: FormNote | null } {
   const { target, options } = server
-  const { host, port, database, user, sslMode, sslRootCert, readOnly } = target
+  const { host, port, database, user, sslMode, readOnly, engine } = target
   const isFree = profiles.items.every(({ name }) => name !== database)
   const name = isFree && profileNameRule(database) === null ? database : ""
   // A relative path starts from another directory in a profile.
-  const isKept = sslRootCert === null || sslRootCert === "system" || isAbsolute(sslRootCert)
+  const certificate = target.sslRootCert
+  const isKept = certificate === null || certificate === "system" || isAbsolute(certificate)
   const notes = isKept ? [] : ["Its sslrootcert was left out: write the whole path."]
   const left = [
     options.timeoutMs === undefined ? "" : "connect_timeout",
@@ -103,18 +104,13 @@ export function draftOfTemporary(
   if (left.length > 0) {
     notes.push(`A profile cannot keep ${left.join(", ")}.`)
   }
+  const sslRootCert = isKept ? certificate : null
+  const profile: Profile =
+    engine === undefined
+      ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+      : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
   return {
-    draft: draftOf({
-      scope,
-      name,
-      host,
-      port,
-      database,
-      user,
-      sslMode,
-      sslRootCert: isKept ? sslRootCert : null,
-      readOnly,
-    }),
+    draft: draftOf(profile),
     note: notes.length === 0 ? null : { level: "warning", text: notes.join(" ") },
   }
 }

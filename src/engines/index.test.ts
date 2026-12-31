@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createFakeServices } from "../core/fakes/index.ts"
 import type { ConnectionTarget } from "../core/index.ts"
-import { engineOf, engines, typesOf } from "./index.ts"
+import { engineOf, engineOfUrl, engines, engineWithId, typesOf, urlRule } from "./index.ts"
 
 const target: ConnectionTarget = {
   host: "localhost",
@@ -53,4 +53,22 @@ test("the types of a connection are those of its engine and those of its databas
   assert.equal(types.codec(23).typeName, "integer")
   assert.equal(engineOf(target).types([]).labels(status.oid), null)
   await connection.close()
+})
+
+test("each URL scheme belongs to one engine, and a URL finds it whatever its case", () => {
+  const schemes = engines.flatMap(({ profile }) => profile.urlSchemes)
+  assert.equal(new Set(schemes).size, schemes.length)
+  assert.ok(schemes.every((scheme) => scheme === scheme.toLowerCase()))
+  for (const url of ["postgres://db/shop", "PostgreSQL://ada@db"]) {
+    assert.equal(engineOfUrl(url)?.id, "postgresql", url)
+  }
+  for (const text of ["", "shop", "postgres:db", "postgresql+asyncpg://db", " postgres://db"]) {
+    assert.equal(engineOfUrl(text), null, text)
+  }
+  assert.equal(urlRule(), "A connection URL must start with postgres:// or postgresql://.")
+})
+
+test("an id that is absent is the one of PostgreSQL, and an unknown one is refused", () => {
+  assert.equal(engineWithId(undefined).id, "postgresql")
+  assert.throws(() => engineWithId("oracle"), /does not know the engine "oracle"/)
 })

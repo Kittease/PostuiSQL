@@ -15,6 +15,8 @@ import {
   ServerError,
   type SessionOptions,
   targetOf,
+  targetOnDatabase,
+  type UnsavedServer,
   visible,
 } from "../core/index.ts"
 import { engineOf } from "../engines/index.ts"
@@ -31,16 +33,6 @@ import type { AppState } from "./state.ts"
 /** Whether the app is connected to that profile. */
 export function isConnectedTo(state: AppState, profile: Profile): boolean {
   return state.profile?.scope === profile.scope && state.profile.name === profile.name
-}
-
-/** A server to connect to that is not a saved profile, as a URL describes it. */
-export interface UnsavedServer {
-  readonly target: ConnectionTarget
-  /** The password that came with it, or null. */
-  readonly password: Secret | null
-  readonly options: SessionOptions
-  /** What the user should know about the way it was given, as sentences. */
-  readonly warnings: readonly string[]
 }
 
 /** What to connect to, saved or not, in place of the current connection. */
@@ -95,9 +87,11 @@ export async function connectTo(app: App, profile: Profile): Promise<void> {
 
 /** A server that is not saved, as what the app is connected to. */
 function unsavedProfile(target: ConnectionTarget): ActiveProfile {
-  const { host, port, database, user, sslMode, sslRootCert, readOnly } = target
+  const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = target
   const name = visible(`${host}/${database}`)
-  return { scope: null, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+  return engine === undefined
+    ? { scope: null, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+    : { scope: null, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
 }
 
 /**
@@ -138,8 +132,7 @@ export async function switchDatabase(app: App, database: string): Promise<void> 
     notify(state, `Already on the database ${name}.`)
     return
   }
-  const { host, port, user, sslMode, sslRootCert, readOnly } = connection.target
-  const target: ConnectionTarget = { host, port, database, user, sslMode, sslRootCert, readOnly }
+  const target = targetOnDatabase(connection.target, database)
   // Without a saved profile, the name says which database it is.
   const profile = current.scope === null ? unsavedProfile(target) : current
   await connectWith(app, { name, profile, target, password, options, from: connection })

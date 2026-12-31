@@ -8,8 +8,8 @@ import { createExternalEditor } from "../../../src/config/external-editor.ts"
 import { lockFile } from "../../../src/config/file-lock.ts"
 import { createFileService } from "../../../src/config/file-service.ts"
 import { configLocations, systemEnvironment } from "../../../src/config/paths.ts"
-import { createProfileStore } from "../../../src/config/profiles.ts"
 import { createSnippetStore, parseSnippet } from "../../../src/config/snippets.ts"
+import { createProfileStore } from "../../../src/config/testing.ts"
 
 /** What it must print, whatever else it does. */
 export const expected: readonly string[] = [

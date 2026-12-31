@@ -1,6 +1,5 @@
-import type { Profile, ScopedRef } from "../../core/index.ts"
+import type { Profile, ScopedRef, UnsavedServer } from "../../core/index.ts"
 import { createList, type ListState } from "../components/list.ts"
-import type { UnsavedServer } from "../session.ts"
 
 /** A connection that the environment or a `.env` file gives. It is in no file of PostuiSQL. */
 export interface TemporaryProfile {
