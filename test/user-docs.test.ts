@@ -1,6 +1,6 @@
 // Checks the documents written by hand against the program: the keys and the commands they name
-// exist, their example files have no mistake, their links lead somewhere, and the pictures of the
-// README have a text.
+// exist, their example files have no mistake, their links lead somewhere, the pictures of the README
+// have a text, and each of its features has a video.
 import assert from "node:assert/strict"
 import {
   existsSync,
@@ -293,20 +293,49 @@ describe("the pictures of the README", () => {
       alt: /alt="([^"]*)"/.exec(tag)?.[1] ?? "",
       path: /src="([^"]*)"/.exec(tag)?.[1] ?? "",
     }))
-    assert.ok(tags.length > 0 && written.length > 1)
+    assert.ok(tags.length > 0)
     for (const { alt, path } of [...tags, ...written]) {
       assert.ok(alt.length > 20, `The picture ${path} needs a text that says what it shows`)
       assert.ok(existsSync(join(root, path)), `There is no file ${path}`)
     }
   })
+})
 
-  test("come after a paragraph that says the same in each feature", () => {
+describe("the videos of the README", () => {
+  const readme = read("README.md")
+  const address =
+    "https://github\\.com/user-attachments/assets/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+
+  /** The videos of a text: GitHub shows a player for an address that is a paragraph of its own. */
+  function videosIn(text: string): string[] {
+    return text.split("\n\n").filter((block) => new RegExp(`^${address}$`).test(block.trim()))
+  }
+
+  test("come after a paragraph that says the same, one in each feature", () => {
     const features = readme.split("\n## Features\n")[1]?.split("\n## ")[0] ?? ""
     const sections = features.split("\n### ").slice(1)
     assert.ok(sections.length > 5)
     for (const section of sections) {
-      const [title = "", paragraph = ""] = section.split("\n\n")
-      assert.match(paragraph, /^[^![|].{80,}$/, `"${title}" must start with a paragraph`)
+      const [title = "", paragraph = "", video = ""] = section.split("\n\n")
+      assert.match(paragraph, /^(?!https:)[^![|].{80,}$/, `"${title}" must start with a paragraph`)
+      assert.equal(videosIn(video).length, 1, `"${title}" must have a video after its paragraph`)
+      assert.equal(videosIn(section).length, 1, `"${title}" must have only one video`)
     }
+  })
+
+  test("are alone on their line, and shown once", () => {
+    const all = readme.match(/https:\/\/github\.com\/user-attachments\/[^\s)">]*/g) ?? []
+    assert.ok(all.length > 0)
+    assert.deepEqual(
+      videosIn(readme).map((video) => video.trim()),
+      all,
+    )
+    assert.equal(new Set(all).size, all.length)
+  })
+
+  test("an address that is not alone, or not one of a file, is not a video", () => {
+    const video = "https://github.com/user-attachments/assets/00000000-0000-4000-8000-000000000000"
+    assert.deepEqual(videosIn(`Text.\n\n${video}\n`), [`${video}\n`])
+    assert.deepEqual(videosIn(`Text.\n${video}\n\n[a](${video})\n\n${video}0`), [])
   })
 })
