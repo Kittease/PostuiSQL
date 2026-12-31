@@ -1,5 +1,5 @@
 // Creating, editing, duplicating and deleting profiles: the questions, the file, then the keychain.
-import { activeProfile, type Profile, type ScopedRef } from "../../core/index.ts"
+import { activeProfile, type Profile, type Scope, type ScopedRef } from "../../core/index.ts"
 import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { confirm, type FormNote } from "../components/dialog.ts"
@@ -12,14 +12,19 @@ import {
   type ProfileDraft,
   profileOfDraft,
 } from "./profile-form.ts"
-import { currentProfile, loadProfiles } from "./saved.ts"
+import { currentProfile, currentTemporary, loadProfiles } from "./saved.ts"
+import { draftOfTemporary, refuseTemporary } from "./temporary.ts"
+
+/** Where a new profile is saved, unless the user chooses another place. */
+function scopeOfNew({ state }: App): Scope {
+  // A repository that has no profile yet is not a reason to create a directory in it.
+  return state.profiles.items.some((profile) => profile.scope === "repo") ? "repo" : "user"
+}
 
 /** Asks for a new profile and saves it. */
 export async function createProfile(app: App): Promise<void> {
-  // A repository that has no profile yet is not a reason to create a directory in it.
-  const isShared = app.state.profiles.items.some((profile) => profile.scope === "repo")
   const draft = draftOf({
-    scope: isShared ? "repo" : "user",
+    scope: scopeOfNew(app),
     name: "",
     host: "localhost",
     port: 5432,
@@ -34,15 +39,27 @@ export async function createProfile(app: App): Promise<void> {
 
 /** Asks what to change in the profile under the cursor, and saves it. */
 export async function editProfile(app: App): Promise<void> {
+  if (refuseTemporary(app)) {
+    return
+  }
   const profile = currentProfile(app.state)
   if (profile !== null && !isConnecting(app, profile)) {
     await askAndSave(app, `Edit ${profile.name}`, draftOf(profile), profile)
   }
 }
 
-/** Asks for a new profile that starts as a copy of the one under the cursor. */
+/**
+ * Asks for a new profile that starts as a copy of the one under the cursor. It is also how the
+ * temporary one is saved.
+ */
 export async function duplicateProfile(app: App): Promise<void> {
   const { state } = app
+  const temporary = currentTemporary(state)
+  if (temporary !== null) {
+    const { draft, note } = draftOfTemporary(state, temporary, scopeOfNew(app))
+    await askAndSave(app, `Save ${temporary.name}`, draft, null, note)
+    return
+  }
   const profile = currentProfile(state)
   if (profile === null) {
     return
@@ -57,6 +74,9 @@ export async function duplicateProfile(app: App): Promise<void> {
 
 /** Deletes the profile under the cursor and, if the user agrees, its password. Asks first. */
 export async function deleteProfile(app: App): Promise<void> {
+  if (refuseTemporary(app)) {
+    return
+  }
   const { state, services } = app
   const profile = currentProfile(state)
   if (profile === null || isConnecting(app, profile)) {
@@ -128,16 +148,18 @@ async function offerToForget(app: App, ref: ScopedRef): Promise<void> {
  * typed when the user declines a warning or when the profile cannot be saved.
  *
  * @param saved the profile being edited, or null for a new one.
+ * @param firstNote what to say above the fields the first time, or null.
  */
 async function askAndSave(
   app: App,
   title: string,
   start: ProfileDraft,
   saved: Profile | null,
+  firstNote: FormNote | null = null,
 ): Promise<void> {
   const from: ScopedRef | null = saved === null ? null : { scope: saved.scope, name: saved.name }
   let draft = start
-  let note: FormNote | null = null
+  let note = firstNote
   for (;;) {
     const answer = await askProfile(app, { title, draft, saved: from, note })
     if (answer === null) {

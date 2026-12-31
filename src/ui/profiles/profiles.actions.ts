@@ -4,7 +4,7 @@ import type { Action, Mode } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
 import { createProfile, deleteProfile, duplicateProfile, editProfile } from "./manage.ts"
 import { profileFormComponent } from "./profile-form.ts"
-import { currentProfile } from "./saved.ts"
+import { currentProfile, currentTemporary } from "./saved.ts"
 
 /** Also while typing in a field. */
 const always: readonly Mode[] = ["normal", "insert"]
@@ -33,7 +33,10 @@ export function profilesActions(app: App): readonly Action[] {
     {
       id: "profiles.duplicate",
       description: "duplicate the profile",
-      hint: { label: "duplicate", when: hasProfile },
+      hint: {
+        label: "duplicate",
+        when: () => hasProfile() || currentTemporary(app.state) !== null,
+      },
       bindings: [{ context: "panel:profiles", keys: "y" }],
       run: () => app.run(() => duplicateProfile(app)),
     },

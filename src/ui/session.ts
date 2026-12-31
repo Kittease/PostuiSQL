@@ -612,7 +612,7 @@ export async function offerToSave(app: App, key: ScopedRef, password: string): P
 }
 
 /** Where a connection goes, as in `ada@localhost:5432/shop`. */
-function describeTarget({ user, host, port, database }: ConnectionTarget): string {
+export function describeTarget({ user, host, port, database }: ConnectionTarget): string {
   return `${user}@${host.includes(":") ? `[${host}]` : host}:${port}/${database}`
 }
 
