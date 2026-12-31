@@ -152,7 +152,7 @@ function openRows(app: App, relation: RelationRef, sql: string): void {
     rememberActive(state)
   }
   // `X` gives the whole table back.
-  state.filter.originals.set(sql, wholeTableSql(relation))
+  state.filter.originals.set(sql, wholeTableSql(relation, dialectOf(state)))
   replaceRows(app, { text, values: {}, row: 0, column: 0 })
 }
 

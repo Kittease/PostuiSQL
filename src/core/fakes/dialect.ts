@@ -13,6 +13,10 @@ function classify(words: string[]): Classification {
   }
 }
 
+function quoted(name: string): string {
+  return `\`${name.replaceAll("`", "``")}\``
+}
+
 /**
  * A dialect that no engine has, and that differs from PostgreSQL in each of its rules. A test that
  * gives it finds the code that does not follow the dialect it receives.
@@ -37,4 +41,17 @@ export const inventedDialect: Dialect = {
     const last = words.at(-1)
     return last === "body" ? 1 : last === "done" ? -1 : 0
   },
+  quoteIdentifier: quoted,
+  foldIdentifier: (name) => name,
+  relationName: ({ schema, name }) => `${quoted(schema)}.${quoted(name)}`,
+  literal: (value) =>
+    value === null ? "NULL" : `"${value.replaceAll("\\", "\\\\").replaceAll('"', '""')}"`,
+  asText: (expression, longest) => {
+    const text = `CAST(${expression} AS CHAR)`
+    return longest === null ? text : `LEFT(${text}, ${longest})`
+  },
+  matches: (expression, placeholder) => `UPPER(${expression}) LIKE UPPER(${placeholder})`,
+  placeholder: () => "?",
+  repeatsPlaceholders: true,
+  ordersNulls: false,
 }

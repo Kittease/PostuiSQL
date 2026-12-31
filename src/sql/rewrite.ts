@@ -5,7 +5,6 @@
 // as one with GROUP BY or LIMIT, becomes `SELECT * FROM (<query>) AS q`, and that one is edited.
 import type { Dialect } from "../core/dialect.ts"
 import { RefusedError } from "../core/errors.ts"
-import { quoteIdentifier, quoteLiteral } from "../core/quote.ts"
 import type { Value } from "../core/result.ts"
 import type { FilterOperator } from "../core/type-registry.ts"
 import { reservedKeywords } from "./keywords.ts"
@@ -45,7 +44,10 @@ export interface ColumnSort {
   readonly kind: "column"
   readonly column: string
   readonly descending: boolean
-  /** Where nulls go when the query says it. By default they are last, or first when descending. */
+  /**
+   * Where nulls go when the query says it. Otherwise the engine decides: for PostgreSQL they are
+   * last, or first when descending. Refused when the dialect cannot say it (`ordersNulls`).
+   */
   readonly nulls?: "first" | "last"
 }
 
@@ -138,12 +140,6 @@ const afterQuery: ReadonlySet<string> = new Set([
   "union",
 ])
 
-const booleanType = 16
-/**
- * int8, int2, int4, float8 and numeric. Not float4: `0.1` is a float8 beside it, and no float4 is
- * equal to that, while `'0.1'` is read as a float4.
- */
-const bareNumberTypes: ReadonlySet<number> = new Set([20, 21, 23, 701, 1700])
 const plainNumber = /^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i
 
 const comparisons: ReadonlyMap<string, FilterOperator> = new Map([
@@ -418,28 +414,14 @@ function startOfGap(sql: string, offset: number, dialect: Dialect): number {
   return before[before.length - 2]?.kind === "line-comment" ? offset : space.start
 }
 
-function columnType(typeOid: number | undefined): "boolean" | "number" | "other" {
-  if (typeOid === booleanType) return "boolean"
-  return typeOid !== undefined && bareNumberTypes.has(typeOid) ? "number" : "other"
-}
-
-function writeValue(value: string, typeOid: number | undefined): string {
-  const type = columnType(typeOid)
-  if (type === "boolean" && (value === "t" || value === "true")) return "true"
-  if (type === "boolean" && (value === "f" || value === "false")) return "false"
-  const digits = value.startsWith("-") ? value.slice(1) : value
-  if (type === "number" && plainNumber.test(digits)) return value
-  return quoteLiteral(value)
-}
-
-function writeColumnCondition(condition: ColumnCondition): string {
+function writeColumnCondition(condition: ColumnCondition, dialect: Dialect): string {
   const { operator, values } = condition
   // A pattern is text, whatever the column is.
-  const typeOid = operator === "LIKE" || operator === "ILIKE" ? undefined : condition.typeOid
-  const column = quoteIdentifier(condition.column)
+  const typeOid = operator === "LIKE" || operator === "ILIKE" ? 0 : (condition.typeOid ?? 0)
+  const column = dialect.quoteIdentifier(condition.column)
   const literals: string[] = []
   for (const value of values) {
-    if (value !== null) literals.push(writeValue(value, typeOid))
+    if (value !== null) literals.push(dialect.literal(value, typeOid, "condition"))
   }
   const hasNull = literals.length < values.length
 
@@ -480,7 +462,7 @@ function writeRaw(sql: string, name: ClauseName, dialect: Dialect): string[] {
 
 function writeCondition(condition: Condition, dialect: Dialect): string[] {
   return writeRaw(
-    condition.kind === "raw" ? condition.sql : writeColumnCondition(condition),
+    condition.kind === "raw" ? condition.sql : writeColumnCondition(condition, dialect),
     "conditions",
     dialect,
   )
@@ -488,9 +470,12 @@ function writeCondition(condition: Condition, dialect: Dialect): string[] {
 
 function writeSort(sort: Sort, dialect: Dialect): string[] {
   if (sort.kind === "raw") return writeRaw(sort.sql, "sorts", dialect)
+  if (sort.nulls !== undefined && !dialect.ordersNulls) {
+    throw new RefusedError("This database cannot sort NULL first or last. Sort without it.")
+  }
   const direction = sort.descending ? " DESC" : ""
   const nulls = sort.nulls === undefined ? "" : ` NULLS ${sort.nulls.toUpperCase()}`
-  return [`${quoteIdentifier(sort.column)}${direction}${nulls}`]
+  return [`${dialect.quoteIdentifier(sort.column)}${direction}${nulls}`]
 }
 
 /** Returns the statement of a text whose rows can be filtered, or refuses. */
@@ -577,32 +562,56 @@ function remove(sql: string, name: ClauseName, index: number, dialect: Dialect):
   return splice(removed, alone.start, alone.end, ungrouped(removed, alone.tokens))
 }
 
-/** Returns the name a token stands for, or null for the `U&"..."` form. */
-function readName(token: Token | undefined): string | null {
+/** Returns the name a token stands for, or null for one with a prefix, such as `U&"..."`. */
+function readName(token: Token | undefined, dialect: Dialect): string | null {
   if (!token) return null
-  if (token.kind !== "quoted-identifier") {
-    return token.text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())
-  }
-  return token.text.startsWith('"') ? token.text.slice(1, -1).replaceAll('""', '"') : null
+  const { kind, text } = token
+  if (kind !== "quoted-identifier") return dialect.foldIdentifier(text)
+  const quote = text.slice(-1)
+  return text.startsWith(quote) ? text.slice(1, -1).replaceAll(quote + quote, quote) : null
 }
 
-/** Reads a string whose value is certain: `'a'`, or `E'a'` with only escaped `\` and `'`. */
-function readString(text: string): string | null {
-  if (text.startsWith("'")) return text.slice(1, -1).replaceAll("''", "'")
-  if (!/^[Ee]'/.test(text)) return null
-  const content = text.slice(2, -1)
-  if (/\\[^\\']/.test(content.replaceAll("\\\\", ""))) return null
-  return content.replace(/\\\\|\\'|''/g, (escaped) => escaped.slice(1))
+/**
+ * Reads a string whose value is certain: `'a'`, or one with backslashes, such as `E'a'`, when they
+ * only escape a backslash or the quote.
+ */
+function readString(text: string, dialect: Dialect): string | null {
+  const { stringStart, hasEscapes } = dialect.lexical
+  stringStart.lastIndex = 0
+  if (!stringStart.test(text)) return null
+  const opening = text.slice(0, stringStart.lastIndex)
+  const quote = opening.slice(-1)
+  const content = text.slice(opening.length, -1)
+  if (!hasEscapes(opening)) {
+    // A prefix gives the text another meaning, as in `B'101'`.
+    return opening === quote ? content.replaceAll(quote + quote, quote) : null
+  }
+  let value = ""
+  for (let at = 0; at < content.length; at += 1) {
+    const character = content.charAt(at)
+    if (character === "\\" || character === quote) {
+      // What it escapes: a quote is doubled, or it would end the string.
+      at += 1
+      const escaped = content.charAt(at)
+      if (escaped !== "\\" && escaped !== quote) return null
+    }
+    value += content.charAt(at)
+  }
+  return value
 }
 
 /** Reads a constant at `at`. Returns null for anything else, NULL included. */
-function readValue(tokens: readonly Token[], at: number): { value: string; next: number } | null {
+function readValue(
+  tokens: readonly Token[],
+  at: number,
+  dialect: Dialect,
+): { value: string; next: number } | null {
   const token = tokens[at]
   if (!token) return null
   if (isWord(token, "true")) return { value: "t", next: at + 1 }
   if (isWord(token, "false")) return { value: "f", next: at + 1 }
   if (token.kind === "string") {
-    const value = readString(token.text)
+    const value = readString(token.text, dialect)
     return value === null ? null : { value, next: at + 1 }
   }
   const isNegative = token.text === "-"
@@ -614,9 +623,9 @@ function readValue(tokens: readonly Token[], at: number): { value: string; next:
   }
 }
 
-function readColumnCondition(tokens: readonly Token[]): ColumnCondition | null {
+function readColumnCondition(tokens: readonly Token[], dialect: Dialect): ColumnCondition | null {
   const at = endOfName(tokens, 0)
-  const column = at === -1 ? null : readName(tokens[at - 1])
+  const column = at === -1 ? null : readName(tokens[at - 1], dialect)
   if (column === null) return null
 
   function condition(operator: FilterOperator, values: readonly Value[]): ColumnCondition {
@@ -635,7 +644,7 @@ function readColumnCondition(tokens: readonly Token[]): ColumnCondition | null {
     const values: Value[] = []
     let next = at + 2
     for (;;) {
-      const found = readValue(tokens, next)
+      const found = readValue(tokens, next, dialect)
       if (!found) return null
       values.push(found.value)
       next = found.next + 1
@@ -646,19 +655,20 @@ function readColumnCondition(tokens: readonly Token[]): ColumnCondition | null {
   }
 
   const operator = comparisons.get(tokens[at]?.text.toLowerCase() ?? "")
-  const found = readValue(tokens, at + 1)
+  const found = readValue(tokens, at + 1, dialect)
   if (operator === undefined || found?.next !== tokens.length) return null
   return condition(operator, [found.value])
 }
 
-function readSort(sql: string, tokens: readonly Token[]): Sort {
+function readSort(sql: string, tokens: readonly Token[], dialect: Dialect): Sort {
   const raw: RawSort = { kind: "raw", sql: textOf(sql, tokens) }
   let at = endOfName(tokens, 0)
-  const column = at === -1 ? null : readName(tokens[at - 1])
+  const column = at === -1 ? null : readName(tokens[at - 1], dialect)
   if (column === null) return raw
   const descending = isWord(tokens[at], "desc")
   if (descending || isWord(tokens[at], "asc")) at += 1
   if (at === tokens.length) return { kind: "column", column, descending }
+  if (!dialect.ordersNulls) return raw
   const isFirst = isWord(tokens[at + 1], "first")
   if (!isWord(tokens[at], "nulls") || !(isFirst || isWord(tokens[at + 1], "last"))) return raw
   if (at + 2 !== tokens.length) return raw
@@ -685,12 +695,12 @@ export function readFilters(sql: string, dialect: Dialect): Filters | null {
   return {
     conditions: query.conditions.map(
       ({ tokens }) =>
-        readColumnCondition(tokens) ?? {
+        readColumnCondition(tokens, dialect) ?? {
           kind: "raw",
           sql: textOf(sql, !isAlone && isGroup(tokens) ? tokens.slice(1, -1) : tokens),
         },
     ),
-    sorts: query.sorts.map(({ tokens }) => readSort(sql, tokens)),
+    sorts: query.sorts.map(({ tokens }) => readSort(sql, tokens, dialect)),
   }
 }
 

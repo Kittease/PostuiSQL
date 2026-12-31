@@ -3,6 +3,7 @@
 // is cancelled.
 import { isCancelled, RefusedError, visible } from "../../core/index.ts"
 import { findReferencedRows, type Reference } from "../../db/referenced-rows.ts"
+import { engineOf } from "../../engines/index.ts"
 import { notify } from "../actions.ts"
 import type { App } from "../panel.ts"
 import type { CellEditor } from "./cell-editor.ts"
@@ -51,7 +52,8 @@ async function search(
   const wanted = text.trim()
   const name = visible(reference.relation.name)
   try {
-    const rows = await findReferencedRows(connection, reference, wanted, {
+    const { dialect } = engineOf(connection.target)
+    const rows = await findReferencedRows(connection, reference, wanted, dialect, {
       signal,
       timeoutMs: searchLimitMs,
     })

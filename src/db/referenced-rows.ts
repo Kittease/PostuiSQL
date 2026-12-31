@@ -3,11 +3,11 @@ import type {
   CatalogSnapshot,
   Column,
   Connection,
+  Dialect,
   ForeignKey,
   RelationRef,
   TypeDefinition,
 } from "../core/index.ts"
-import { quoteIdentifier } from "../core/quote.ts"
 
 /** What a column with a foreign key points to. */
 export interface Reference {
@@ -36,6 +36,9 @@ export interface ReferencedRowsOptions {
 
 /** The most rows that are read. */
 export const maxReferencedRows = 50
+
+/** The longest label that is read, in characters. */
+const longestLabel = 200
 
 const plainText: ReadonlySet<number> = new Set([25, 1043])
 const paddedText = 1042
@@ -98,17 +101,22 @@ export function referenceOf(
   }
 }
 
-/** The statement that looks for rows. `$1` is the pattern of the key, and `$2` that of the label. */
-export function referencedRowsSql({ relation, key, label }: Reference): string {
+/**
+ * The statement that looks for rows. Its first parameter is the pattern of the key, and the second
+ * that of the label.
+ */
+export function referencedRowsSql({ relation, key, label }: Reference, dialect: Dialect): string {
   // With the name of the table: a bare name in ORDER BY would be that of a column of the result.
-  const keyColumn = `r.${quoteIdentifier(key)}`
-  const labelColumn = label === null ? null : `r.${quoteIdentifier(label)}`
-  const shown = labelColumn === null ? "NULL" : `${labelColumn}::varchar(200)`
-  const inLabel = labelColumn === null ? "" : ` OR ${labelColumn}::text ILIKE $2`
+  const keyColumn = `r.${dialect.quoteIdentifier(key)}`
+  const labelColumn = label === null ? null : `r.${dialect.quoteIdentifier(label)}`
+  const shown = labelColumn === null ? "NULL" : dialect.asText(labelColumn, longestLabel)
+  const inKey = dialect.matches(keyColumn, dialect.placeholder(1))
+  const inLabel =
+    labelColumn === null ? "" : ` OR ${dialect.matches(labelColumn, dialect.placeholder(2))}`
   return [
-    `SELECT ${keyColumn}::text, ${shown}`,
-    `FROM ${quoteIdentifier(relation.schema)}.${quoteIdentifier(relation.name)} AS r`,
-    `WHERE ${keyColumn}::text ILIKE $1${inLabel}`,
+    `SELECT ${dialect.asText(keyColumn, null)}, ${shown}`,
+    `FROM ${dialect.relationName(relation)} AS r`,
+    `WHERE ${inKey}${inLabel}`,
     `ORDER BY ${keyColumn}`,
     `LIMIT ${maxReferencedRows}`,
   ].join("\n")
@@ -135,6 +143,7 @@ export async function findReferencedRows(
   connection: Connection,
   reference: Reference,
   text: string,
+  dialect: Dialect,
   options: ReferencedRowsOptions = {},
 ): Promise<readonly ReferencedRow[]> {
   const { signal, timeoutMs = 0 } = options
@@ -142,7 +151,7 @@ export async function findReferencedRows(
   const patterns = reference.label === null ? [`${escaped}%`] : [`${escaped}%`, `%${escaped}%`]
   const request = signal === undefined ? { timeoutMs } : { signal, timeoutMs }
   const { rows } = await connection.transaction(
-    (transaction) => transaction.execute(referencedRowsSql(reference), patterns, request),
+    (transaction) => transaction.execute(referencedRowsSql(reference, dialect), patterns, request),
     signal === undefined ? { readOnly: true } : { signal, readOnly: true },
   )
   const seen = new Set<string>()

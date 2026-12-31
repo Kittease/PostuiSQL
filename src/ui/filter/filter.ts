@@ -1,9 +1,8 @@
 // Filters and sorts the rows of the Results tab. The statement they come from is edited in the SQL
 // panel, as one undo step, then runs again.
 import {
+  type Dialect,
   type Field,
-  quoteIdentifier,
-  quoteLiteral,
   RefusedError,
   type TypeRegistry,
   type Value,
@@ -170,10 +169,18 @@ export function cycleSort(app: App): void {
 }
 
 /** The condition that a column has this value. */
-function conditionOf({ name, typeOid }: Field, value: Value, types: TypeRegistry): Condition {
-  return value !== null && !types.isOrdered(typeOid)
-    ? { kind: "raw", sql: `${quoteIdentifier(name)}::text = ${quoteLiteral(value)}` }
-    : { kind: "column", column: name, operator: "=", values: [value], typeOid }
+function conditionOf(
+  { name, typeOid }: Field,
+  value: Value,
+  types: TypeRegistry,
+  dialect: Dialect,
+): Condition {
+  if (value === null || types.isOrdered(typeOid)) {
+    return { kind: "column", column: name, operator: "=", values: [value], typeOid }
+  }
+  // The type of the column would write the value as something else than a text.
+  const text = dialect.asText(dialect.quoteIdentifier(name), null)
+  return { kind: "raw", sql: `${text} = ${dialect.literal(value, 0, "condition")}` }
 }
 
 /** Keeps only the rows that have the value under the cursor in its column. */
@@ -208,7 +215,7 @@ export function filterByValue(app: App): void {
     return
   }
   const { dialect } = engineOf(connection.target)
-  const condition = conditionOf(field, value, typesOf(connection))
+  const condition = conditionOf(field, value, typesOf(connection), dialect)
   const change = (sql: string): string => {
     const filtered = addCondition(sql, condition, dialect)
     const added = conditionTexts(filtered, dialect).at(-1) ?? ""

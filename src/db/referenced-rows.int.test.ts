@@ -6,13 +6,9 @@ import { connectionsTo, errorOf, readValue } from "../../test/helpers/connection
 import { createTestDatabase } from "../../test/helpers/db.ts"
 import type { Connection } from "../core/connection.ts"
 import { isCancelled, RefusedError } from "../core/errors.ts"
+import { findReferencedRows } from "../engines/postgresql/referenced-rows.ts"
 import { createCatalogService } from "./catalog.ts"
-import {
-  findReferencedRows,
-  maxReferencedRows,
-  type Reference,
-  referenceOf,
-} from "./referenced-rows.ts"
+import { maxReferencedRows, type Reference, referenceOf } from "./referenced-rows.ts"
 
 const db = createTestDatabase()
 db.psql(`

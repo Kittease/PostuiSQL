@@ -35,7 +35,7 @@ export function problemOfSql(sql: string, dialect: Dialect): string | null {
     return `This block has ${length} statements, and only one can run. Remove the others.`
   }
   return positional > 0
-    ? `The parameter $${positional} cannot be given a value. Write it as :name.`
+    ? `The parameter ${dialect.placeholder(positional)} cannot be given a value. Write it as :name.`
     : null
 }
 

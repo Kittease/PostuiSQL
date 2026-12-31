@@ -91,9 +91,10 @@ export function explainStatement(app: App, analyze: boolean): void {
     return
   }
   const { text, writes } = target.statement
-  const { positional } = bindNamedParameters(text, engineOf(connection.target).dialect)
+  const { dialect } = engineOf(connection.target)
+  const { positional } = bindNamedParameters(text, dialect)
   if (positional > 0) {
-    const message = `$${positional} cannot be given a value. Write it as :name instead.`
+    const message = `${dialect.placeholder(positional)} cannot be given a value. Write it as :name instead.`
     notify(state, message, "warning")
     return
   }
@@ -166,7 +167,10 @@ async function explain(
       }
     }
     // On one line, without what would disturb the terminal.
-    const reason = messageBeforeBinding(explainError(state, error), bound).replace(/\s*\n\s*/g, " ")
+    const reason = messageBeforeBinding(explainError(state, error), bound, dialect).replace(
+      /\s*\n\s*/g,
+      " ",
+    )
     throw error instanceof RefusedError ? error : new Error(visible(reason))
   }
   if (read === null) {

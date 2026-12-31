@@ -3,6 +3,7 @@
 import { type Settings, type ThemeName, withThemeName } from "../core/index.ts"
 import { wholeTableSql } from "../db/linked-rows.ts"
 import { openBuffer } from "./buffers/buffers.ts"
+import { dialectOf } from "./engine.ts"
 import {
   type AppState,
   mainPanels,
@@ -119,8 +120,8 @@ export function showTab(state: AppState, id: TabId): void {
 }
 
 /** The statement that shows the rows of what is open. */
-function statementOf(open: OpenObject): string {
-  return open.kind === "table" ? `${wholeTableSql(open.relation)};` : ""
+function statementOf(state: AppState, open: OpenObject): string {
+  return open.kind === "table" ? `${wholeTableSql(open.relation, dialectOf(state))};` : ""
 }
 
 /**
@@ -131,7 +132,11 @@ function statementOf(open: OpenObject): string {
  *
  * Returns whether the buffer is new, which means that nothing ran in it yet.
  */
-export function openObject(state: AppState, open: OpenObject, sql = statementOf(open)): boolean {
+export function openObject(
+  state: AppState,
+  open: OpenObject,
+  sql = statementOf(state, open),
+): boolean {
   return openBuffer(state, open, sql)
 }
 

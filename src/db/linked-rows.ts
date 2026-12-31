@@ -10,7 +10,7 @@ import type {
   RelationRef,
   Value,
 } from "../core/index.ts"
-import { ConnectionError, quoteIdentifier } from "../core/index.ts"
+import { ConnectionError } from "../core/index.ts"
 import { Names } from "../sql/completion-scope.ts"
 import { relationsRead } from "../sql/relations-read.ts"
 import { addCondition, type Condition } from "../sql/rewrite.ts"
@@ -164,8 +164,8 @@ export function linksTo(shape: ResultShape, at: number, dialect: Dialect): Refer
 }
 
 /** The statement that reads every row of a table, without a final semicolon. */
-export function wholeTableSql({ schema, name }: RelationRef): string {
-  return `SELECT * FROM ${quoteIdentifier(schema)}.${quoteIdentifier(name)}`
+export function wholeTableSql(relation: RelationRef, dialect: Dialect): string {
+  return `SELECT * FROM ${dialect.relationName(relation)}`
 }
 
 /**
@@ -179,7 +179,7 @@ export function linkedRowsSql(
   values: readonly Value[],
   dialect: Dialect,
 ): string {
-  let sql = wholeTableSql(relation)
+  let sql = wholeTableSql(relation, dialect)
   for (const [index, { column, typeOid }] of pairs.entries()) {
     // The type is that of the value: `5.00` is a number for an integer column, but not as a text.
     const value = values[index] ?? null

@@ -3,10 +3,10 @@
 import { widthOf } from "tui"
 import {
   type Column,
+  type Dialect,
   type Field,
   type ForeignKey,
   type Index,
-  quoteIdentifier,
   type Relation,
   type RelationDetail,
   type RelationRef,
@@ -93,8 +93,8 @@ function heading(title: string, tone: CellTone = "text"): Heading {
   return { title, tone }
 }
 
-function namesOf(columns: readonly string[]): string {
-  return columns.map(quoteIdentifier).join(", ")
+function namesOf(columns: readonly string[], dialect: Dialect): string {
+  return columns.map((name) => dialect.quoteIdentifier(name)).join(", ")
 }
 
 /** Lays out sections one below the other. One without entries says so. */
@@ -191,13 +191,13 @@ function columnsSection(relation: Relation, outgoing: readonly ForeignKey[]): Se
 }
 
 /** What follows `USING` in the statement of an index: its method, its keys and its condition. */
-function indexDefinition({ definition, method, keys }: Index): string {
-  const start = `${quoteIdentifier(method)} (`
+function indexDefinition({ definition, method, keys }: Index, dialect: Dialect): string {
+  const start = `${dialect.quoteIdentifier(method)} (`
   const at = definition.indexOf(` USING ${start}`)
   return at < 0 ? `${start}${keys.join(", ")})` : definition.slice(at + " USING ".length)
 }
 
-function indexesSection({ indexes }: RelationDetail): Section {
+function indexesSection({ indexes }: RelationDetail, dialect: Dialect): Section {
   return {
     id: "indexes",
     headings: [heading("Index"), heading("Kind", "focus"), heading("Definition", "muted")],
@@ -206,7 +206,7 @@ function indexesSection({ indexes }: RelationDetail): Section {
       cells: [
         index.name,
         index.primary ? "primary" : index.unique ? "unique" : "",
-        indexDefinition(index),
+        indexDefinition(index, dialect),
       ],
       target: null,
       whole: null,
@@ -214,7 +214,11 @@ function indexesSection({ indexes }: RelationDetail): Section {
   }
 }
 
-function constraintsSection(relation: Relation, { checks }: RelationDetail): Section {
+function constraintsSection(
+  relation: Relation,
+  { checks }: RelationDetail,
+  dialect: Dialect,
+): Section {
   const { primaryKey, uniqueKeys } = relation
   const entry = (name: string, definition: string): Entry => ({
     id: name,
@@ -228,16 +232,19 @@ function constraintsSection(relation: Relation, { checks }: RelationDetail): Sec
     entries: [
       ...(primaryKey === null
         ? []
-        : [entry(primaryKey.name, `PRIMARY KEY (${namesOf(primaryKey.columns)})`)]),
-      ...uniqueKeys.map(({ name, columns }) => entry(name, `UNIQUE (${namesOf(columns)})`)),
+        : [entry(primaryKey.name, `PRIMARY KEY (${namesOf(primaryKey.columns, dialect)})`)]),
+      ...uniqueKeys.map(({ name, columns }) =>
+        entry(name, `UNIQUE (${namesOf(columns, dialect)})`),
+      ),
       ...checks.map(({ name, definition }) => entry(name, definition)),
     ],
   }
 }
 
 /** Names the table at the other end of a foreign key, without its schema when it is the same. */
-function tableName({ schema, name }: RelationRef, from: string): string {
-  return schema === from ? quoteIdentifier(name) : relationKey({ schema, name })
+function tableName(relation: RelationRef, from: string, dialect: Dialect): string {
+  const { schema, name } = relation
+  return schema === from ? dialect.quoteIdentifier(name) : dialect.relationName({ schema, name })
 }
 
 function changesOf({ onDelete, onUpdate }: ForeignKey): string {
@@ -247,7 +254,7 @@ function changesOf({ onDelete, onUpdate }: ForeignKey): string {
   ].join(", ")
 }
 
-function outgoingSection(schema: string, keys: readonly ForeignKey[]): Section {
+function outgoingSection(schema: string, keys: readonly ForeignKey[], dialect: Dialect): Section {
   return {
     id: "foreign-keys",
     headings: [
@@ -259,8 +266,8 @@ function outgoingSection(schema: string, keys: readonly ForeignKey[]): Section {
     entries: keys.map((key) => ({
       id: key.name,
       cells: [
-        namesOf(key.columns),
-        `→ ${tableName(key.to, schema)} (${namesOf(key.referencedColumns)})`,
+        namesOf(key.columns, dialect),
+        `→ ${tableName(key.to, schema, dialect)} (${namesOf(key.referencedColumns, dialect)})`,
         changesOf(key),
         key.name,
       ],
@@ -270,7 +277,7 @@ function outgoingSection(schema: string, keys: readonly ForeignKey[]): Section {
   }
 }
 
-function incomingSection(schema: string, keys: readonly ForeignKey[]): Section {
+function incomingSection(schema: string, keys: readonly ForeignKey[], dialect: Dialect): Section {
   return {
     id: "referenced-by",
     headings: [
@@ -283,8 +290,8 @@ function incomingSection(schema: string, keys: readonly ForeignKey[]): Section {
       // The name of a constraint is only unique in its table.
       id: `${relationKey({ schema: key.from.schema, name: key.from.name })}:${key.name}`,
       cells: [
-        `← ${tableName(key.from, schema)} (${namesOf(key.columns)})`,
-        namesOf(key.referencedColumns),
+        `← ${tableName(key.from, schema, dialect)} (${namesOf(key.columns, dialect)})`,
+        namesOf(key.referencedColumns, dialect),
         changesOf(key),
         key.name,
       ],
@@ -295,19 +302,23 @@ function incomingSection(schema: string, keys: readonly ForeignKey[]): Section {
 }
 
 /** What follows the name in the statement of a trigger: when it runs, and what. */
-function triggerDefinition({ name, definition }: Trigger): string {
-  const start = `TRIGGER ${quoteIdentifier(name)} `
+function triggerDefinition({ name, definition }: Trigger, dialect: Dialect): string {
+  const start = `TRIGGER ${dialect.quoteIdentifier(name)} `
   const at = definition.indexOf(start)
   return at < 0 ? definition : definition.slice(at + start.length)
 }
 
-function triggersSection({ triggers }: RelationDetail): Section {
+function triggersSection({ triggers }: RelationDetail, dialect: Dialect): Section {
   return {
     id: "triggers",
     headings: [heading("Trigger"), heading("State", "muted"), heading("Definition", "muted")],
     entries: triggers.map((trigger) => ({
       id: trigger.name,
-      cells: [trigger.name, trigger.enabled ? "enabled" : "disabled", triggerDefinition(trigger)],
+      cells: [
+        trigger.name,
+        trigger.enabled ? "enabled" : "disabled",
+        triggerDefinition(trigger, dialect),
+      ],
       target: null,
       whole: null,
     })),
@@ -315,7 +326,7 @@ function triggersSection({ triggers }: RelationDetail): Section {
 }
 
 /** The row security of a table and its policies. Nothing for a table that does not use them. */
-function policySections({ schema, name, rowSecurity }: Relation): Section[] {
+function policySections({ schema, name, rowSecurity }: Relation, dialect: Dialect): Section[] {
   if (!hasRowSecurity(rowSecurity)) {
     return []
   }
@@ -341,7 +352,7 @@ function policySections({ schema, name, rowSecurity }: Relation): Section[] {
           policy.name,
           policy.permissive ? "permissive" : "restrictive",
           policy.command,
-          namesOf(policy.roles),
+          namesOf(policy.roles, dialect),
           policyConditions(policy),
         ],
         target: null,
@@ -356,16 +367,17 @@ export function relationLayout(
   relation: Relation,
   detail: RelationDetail,
   { outgoing, incoming }: RelationForeignKeys,
+  dialect: Dialect,
 ): StructureLayout {
   const { schema, kind } = relation
   const sections = [
     columnsSection(relation, outgoing),
-    indexesSection(detail),
-    constraintsSection(relation, detail),
-    outgoingSection(schema, outgoing),
-    incomingSection(schema, incoming),
-    triggersSection(detail),
-    ...policySections(relation),
+    indexesSection(detail, dialect),
+    constraintsSection(relation, detail, dialect),
+    outgoingSection(schema, outgoing, dialect),
+    incomingSection(schema, incoming, dialect),
+    triggersSection(detail, dialect),
+    ...policySections(relation, dialect),
   ]
   const isView = kind === "view" || kind === "materialized-view"
   return layOut(isView ? sections.filter(({ entries }) => entries.length > 0) : sections)

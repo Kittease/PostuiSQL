@@ -72,7 +72,7 @@ export interface QueryRequest {
 /** What is sent to the server. */
 interface Prepared {
   readonly sql: string
-  /** The value of `$1`, `$2`... */
+  /** The value of each parameter, in order. */
   readonly values: readonly string[]
   /** The parameter that each value belongs to. */
   readonly names: readonly string[]
@@ -169,11 +169,12 @@ function prepare(request: QueryRequest, profile: Profile): Prepared {
   const bound = bindNamedParameters(sql, dialect)
   if (bound.positional > 0) {
     throw usageError(
-      `The SQL has the parameter $${bound.positional}, which cannot be given a value. Write it as :name. ${wording.addParam("name")}`,
+      `The SQL has the parameter ${dialect.placeholder(bound.positional)}, which cannot be given a value. Write it as :name. ${wording.addParam("name")}`,
     )
   }
   const given = readParams(params, bound.names)
-  const missing = bound.names.filter((name) => !given.has(name))
+  // Each once: a dialect can bind a name as many times as it is written.
+  const missing = [...new Set(bound.names)].filter((name) => !given.has(name))
   if (missing.length > 0) {
     const names = missing.map((name) => `:${name}`).join(", ")
     throw usageError(`The SQL needs a value for ${names}. ${wording.addParam(missing[0] ?? "")}`)

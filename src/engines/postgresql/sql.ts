@@ -47,6 +47,14 @@ export function positionBeforeBinding(sql: string, position: number): number {
   return parameters.positionBeforeBinding(sql, position, postgresqlDialect)
 }
 
+/** `messageBeforeBinding` of `src/sql`, for PostgreSQL. */
+export function messageBeforeBinding(
+  message: string,
+  bound: Pick<parameters.BoundSql, "names" | "positional">,
+): string {
+  return parameters.messageBeforeBinding(message, bound, postgresqlDialect)
+}
+
 /** `namedParameters` of `src/sql`, for PostgreSQL. */
 export function namedParameters(sql: string): string[] {
   return parameters.namedParameters(sql, postgresqlDialect)

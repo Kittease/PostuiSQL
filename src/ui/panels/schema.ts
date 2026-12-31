@@ -1,11 +1,6 @@
 // The tree of the schema panel: reading the catalog of the connection, and laying it out.
-import {
-  type CatalogSnapshot,
-  quoteIdentifier,
-  type Relation,
-  type Schema,
-  visible,
-} from "../../core/index.ts"
+import { type CatalogSnapshot, type Relation, type Schema, visible } from "../../core/index.ts"
+import { relationKey } from "../../db/relations.ts"
 import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { createList, type ListItem, setItems } from "../components/list.ts"
@@ -14,14 +9,14 @@ import { sentence } from "../session.ts"
 import type { AppState } from "../state.ts"
 import type { SchemaState } from "./schema.state.ts"
 
-/** Quoted, so that no schema can have the id of a relation, whose dot is outside the quotes. */
+/** No relation can have it: a name with a space is between quotes in its key. */
 function schemaId(name: string): string {
-  return quoteIdentifier(name)
+  return `schema ${name}`
 }
 
 /** The same after the relation is dropped and created again, unlike its OID. */
 function relationId({ schema, name }: Relation): string {
-  return `${quoteIdentifier(schema)}.${quoteIdentifier(name)}`
+  return relationKey({ schema, name })
 }
 
 /** The schemas to list: those of the search path first, since they are the ones in daily use. */

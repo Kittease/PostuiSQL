@@ -148,7 +148,12 @@ async function readParts(app: App, connection: Connection, relation: RelationRef
       throw new Error("It is newer than the tables that were read")
     }
     if (isCurrent()) {
-      const layout = relationLayout(found, detail, foreignKeysOf(snapshot, relation))
+      const layout = relationLayout(
+        found,
+        detail,
+        foreignKeysOf(snapshot, relation),
+        engineOf(connection.target).dialect,
+      )
       const kind = found.kind.replace("-", " ")
       show(structure, layout, `${kind} · ${countColumns(found.columns.length)}`)
     }

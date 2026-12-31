@@ -1,4 +1,6 @@
 // How an engine writes its SQL, as `src/sql` needs to know it.
+import type { RelationRef } from "./catalog.ts"
+import type { Value } from "./result.ts"
 
 /**
  * What a statement is.
@@ -68,6 +70,9 @@ export interface DialectWords {
   readonly precedesPassword: (word: string, previous: string) => boolean
 }
 
+/** What a literal is written for. `condition` compares it with a column, as in `id = 42`. */
+export type LiteralUse = "condition"
+
 /**
  * The SQL of an engine. The functions that read or write SQL receive one, and never have a default:
  * with the rules of another engine, they would miss a risk or a write.
@@ -87,4 +92,32 @@ export interface Dialect {
    * end it, such as the body of a function, or does neither (0). `depth` is how many are open.
    */
   readonly nesting: (words: string[], depth: number) => number
+  /** Writes the name of a column, a table or a schema, with quotes when it needs them. */
+  readonly quoteIdentifier: (name: string) => string
+  /** The name that a word without quotes stands for: PostgreSQL reads `Orders` as `orders`. */
+  readonly foldIdentifier: (name: string) => string
+  /** Writes the name of a relation, with its schema when the engine has schemas. */
+  readonly relationName: (relation: RelationRef) => string
+  /**
+   * Writes a value, as `Row` has it. A type only makes it nicer to read: without quotes for a number,
+   * for example. `typeOid` is 0 when the type is not known.
+   */
+  readonly literal: (value: Value, typeOid: number, use: LiteralUse) => string
+  /** Converts an expression to text, cut after `longest` characters unless it is null. */
+  readonly asText: (expression: string, longest: number | null) => string
+  /**
+   * Compares the text of an expression with the pattern that a parameter holds, whatever the case.
+   * In the pattern, `%` is any text, `_` any character, and a backslash comes before one of these
+   * that is only itself.
+   */
+  readonly matches: (expression: string, placeholder: string) => string
+  /** The parameter that takes the value of that number, from 1: `$1`, or `?` for each of them. */
+  readonly placeholder: (index: number) => string
+  /**
+   * Whether a parameter has no number, as `?`: the values are then sent in the order of the text, and
+   * one that is used twice is sent twice.
+   */
+  readonly repeatsPlaceholders: boolean
+  /** Whether a sort can say where nulls go, with `NULLS FIRST` and `NULLS LAST`. */
+  readonly ordersNulls: boolean
 }

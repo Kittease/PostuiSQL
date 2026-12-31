@@ -339,7 +339,11 @@ function startRun(app: App, statements: readonly Statement[], options: RunOption
     0,
   )
   if (highest > 0) {
-    notify(state, `$${highest} cannot be given a value. Write it as :name instead.`, "warning")
+    notify(
+      state,
+      `${dialect.placeholder(highest)} cannot be given a value. Write it as :name instead.`,
+      "warning",
+    )
     return
   }
   run.running = true
@@ -442,8 +446,8 @@ async function runAll(
       if (asked.wasMade && isCancelled(error)) {
         await record("cancelled", "", durationMs)
       } else {
-        failure = failureOf(state, error, statement.text, bound, number, count)
-        await record("failed", reasonToKeep(error, bound, params), durationMs)
+        failure = failureOf(state, error, statement.text, bound, dialect, number, count)
+        await record("failed", reasonToKeep(error, bound, params, dialect), durationMs)
         if (from !== null && error instanceof ServerError && error.position !== null) {
           const position = positionBeforeBinding(statement.text, error.position, dialect)
           const offset = from + statement.start + offsetOf(statement.text, position)
@@ -535,10 +539,11 @@ function failureOf(
   error: unknown,
   sql: string,
   bound: BoundSql,
+  dialect: Dialect,
   number: number,
   count: number,
 ): RunFailure {
-  const reason = messageBeforeBinding(explainError(state, error), bound)
+  const reason = messageBeforeBinding(explainError(state, error), bound, dialect)
   const place = count === 1 ? "" : `Statement ${number} of ${count}: `
   const known = error instanceof ServerError ? error : null
   const detail = known?.detail ?? null
@@ -556,11 +561,16 @@ function failureOf(
  * The message of an error for the history, as the server wrote it. Empty when it quotes the value of
  * a parameter, which must not be written to the disk: it can be a password.
  */
-function reasonToKeep(error: unknown, bound: BoundSql, params: readonly string[]): string {
+function reasonToKeep(
+  error: unknown,
+  bound: BoundSql,
+  params: readonly string[],
+  dialect: Dialect,
+): string {
   const message = error instanceof Error ? error.message : String(error)
   return params.some((value) => value !== "" && message.includes(value))
     ? ""
-    : oneLine(messageBeforeBinding(message, bound))
+    : oneLine(messageBeforeBinding(message, bound, dialect))
 }
 
 /** A text of the server on one line, without what would disturb the terminal. */

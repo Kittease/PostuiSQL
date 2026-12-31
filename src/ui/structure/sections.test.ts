@@ -9,7 +9,8 @@ import type {
   RowSecurity,
 } from "../../core/index.ts"
 import { createTypeRegistry } from "../../engines/postgresql/types.ts"
-import { relationLayout, resultLayout, type StructureLayout } from "./sections.ts"
+import { resultLayout, type StructureLayout } from "./sections.ts"
+import { relationLayout } from "./testing.ts"
 
 /** Each item as text: the titles of a section, or the cells of a row between bars. */
 function textOf({ items, rows }: StructureLayout): string[] {
