@@ -220,7 +220,10 @@ export const clips: readonly Clip[] = [
       await press(app, "G", 500)
       await press(app, "Enter", 1800)
       await press(app, "l l j", 600)
-      await end(app, 2000)
+      await press(app, "z", 2200)
+      await press(app, "p", 2200)
+      await press(app, "z", 100)
+      await end(app, 1800)
     },
   },
   {

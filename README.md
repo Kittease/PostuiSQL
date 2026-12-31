@@ -109,9 +109,9 @@ The Chart tab draws the rows of a query as bars, stacked bars, lines, areas or o
 
 ### Share snippets and reports
 
-`:saveas <name>` saves the query on the screen as a snippet, a `.sql` file with its title, parameters and chart in comments. A report is a `.toml` file that lays out several queries as a dashboard: <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> move between its blocks, and <kbd>r</kbd> runs its queries again. Both are listed in the Queries & reports panel, where <kbd>Enter</kbd> opens them. Commit them in the `.postuisql/` directory of your repository, and your team has them too.
+`:saveas <name>` saves the query on the screen as a snippet, a `.sql` file with its title, parameters and chart in comments. A report is a `.toml` file that lays out several queries as a dashboard: <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> move between its blocks, <kbd>z</kbd> shows one of them in full screen, where <kbd>n</kbd> and <kbd>p</kbd> go to the others, and <kbd>r</kbd> runs its queries again. Both are listed in the Queries & reports panel, where <kbd>Enter</kbd> opens them. Commit them in the `.postuisql/` directory of your repository, and your team has them too.
 
-![Opening a sales report with five blocks: the number of orders, the revenue, the share of each status, an area chart and a bar chart](media/readme/reports.gif)
+![Opening a sales report with five blocks: the number of orders, the revenue, the share of each status, an area chart and a bar chart, then showing each of the two charts in full screen and coming back](media/readme/reports.gif)
 
 ```sql
 -- .postuisql/queries/sales/revenue.sql
