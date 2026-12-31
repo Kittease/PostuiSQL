@@ -23,15 +23,15 @@ One story on one table, at the speed it was recorded, in `onedark_light`. The ca
 
 | Time | Beat | Keys | Caption |
 | --- | --- | --- | --- |
-| 4.9 | The rows go by, faster and faster | `j` `Ctrl+f` | Scroll through endless results |
+| 4.9 | Three thousand rows go by in one move, at least one for each picture | `j` | Scroll through endless results |
 | 8.8 | Change the status of an order | `i` `shipped` `Enter` | Edit in place |
 | 11.35 | Open the JSON of the next one, and add a gift and a coupon | `E` `true` `NEWYEAR27` `:w` | Edit **anything** in place: the word comes in as the editor opens |
 | 15.55 | The camera goes to the Changes panel: two entries | `g3` | Your changes are queued |
 | 18.05 | Review the two statements | `a` | Review the SQL, then apply it |
 | 21.0 | Apply them: nothing is queued any more | `Enter` | |
-| 22.7 | The second tab: columns, indexes, keys | `]` | Check the structure of your data |
+| 22.7 | The second tab: columns, indexes, keys | `]` | Know your tables inside out |
 | 25.5 | The third tab: the same orders, by status | `]` | And visualize your results |
-| 28.3 | Go through the themes, and keep `onedark_deep` | `:theme` `Enter` `j` `gg` `Enter` | Personalize your experience |
+| 28.3 | Go through the themes, and keep `onedark_deep` | `:theme` `Enter` `j` `gg` `Enter` | All that from a beautiful TUI |
 
 The colours of each theme spread from the list over those of the one before.
 

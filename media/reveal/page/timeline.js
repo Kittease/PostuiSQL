@@ -69,11 +69,11 @@ const clips = [
     mark: "structure",
     in: 0,
     length: 2.8,
-    caption: "Check the structure of your data",
+    caption: "Know your tables inside out",
     look: results,
   },
   { mark: "chart", in: 0, length: 2.8, caption: "And visualize your results" },
-  { mark: "theme", in: 0, length: 4.6, caption: "Personalize your experience", look: framed },
+  { mark: "theme", in: 0, length: 4.6, caption: "All that from a beautiful TUI", look: framed },
 ]
 
 let at = assembly.landed
