@@ -1016,8 +1016,11 @@ SQLite, MySQL and MariaDB are planned. They must cost nothing to those who use P
 It measures the native executable on the seed, as `npm run bench` does, and fails when a measure is worse than that of `v0.1.0` by more than its tolerance. It names those that are.
 
 - `test/guard/speed.json` holds the values of `v0.1.0` with the machine they were taken on. Times of two machines cannot be compared, so on another one the guard ends with status 2. `npm run guard -- --record` builds `v0.1.0` from its tag, measures it with the scenarios of the checkout, and adds the machine.
-- A value is the best of 5 rounds, and that of a round is its middle one. Within its tolerance of the recorded one, it passes.
-- What seems worse is measured again in turns with `v0.1.0` itself, 3 to 10 times each, and then compared with the higher of its recorded value and the one of that moment. The same executable can take twice as long on another day: when the machine is busy, and also when it rests, since its processor slows down between two keys. The executables of `v0.1.0` are built once, in `dist/guard/`.
+- A value is the best of 5 rounds, and that of a round is its middle one. Up to 10 % above the recorded one, it passes.
+- What is further above, even within its tolerance, is measured again in turns with `v0.1.0` itself, 5 to 10 rounds each, and then compared with the higher of its recorded value and the one of that moment. The executables of `v0.1.0` are built once, in `dist/guard/`.
+  - The recorded value alone says little about a few per cent. The same executable can take twice as long on another day: when the machine is busy, and also when it rests, since its processor slows down between two keys. So a low load is not worth waiting for: `postuisql query` was slower and less steady at rest than with 12 busy processors.
+  - For what starts the program (first frame, connection, `postuisql query`), a turn is one start, and the middle one of all the starts is compared. Two builds of `v0.1.0` then differed by up to 6 %, against 13 % when each did a whole round before the other.
+  - `postuisql query` changes the most with the machine: more than a third of it is the keychain, asked through a second program (`security` on macOS). The connection is measured with a URL, which needs no keychain.
 - The tolerances are in `scripts/guard-report.ts`:
 
   | What | Tolerance | Why |

@@ -75,6 +75,18 @@ export function isWorse({ value, limit }: Comparison): boolean {
   return !(value <= limit)
 }
 
+/** How much more than the reference is worth another look, as a share of it. */
+const doubt = 0.1
+
+/**
+ * Whether a value must be measured again, in turns with v0.1.0: it is worse, or it is within its
+ * tolerance but so far from the recorded one that the machine or a change of ours can explain it.
+ */
+export function isDoubtful(comparison: Comparison): boolean {
+  const { id, value, reference } = comparison
+  return isWorse(comparison) || (tolerances[id] !== "budget" && value > reference * (1 + doubt))
+}
+
 /** Writes the comparisons as a Markdown table, to paste in a ticket. */
 export function comparisonTable(comparisons: readonly Comparison[], tag: string): string {
   const rows = comparisons.map((comparison) => {

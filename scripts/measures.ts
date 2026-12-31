@@ -46,6 +46,11 @@ export interface Measurement {
   readonly added?: true
   /** One round: values that are close to each other, unless the machine was busy. */
   readonly run: (stage: Stage) => Promise<readonly number[]>
+  /**
+   * One value of the round, for what starts a program each time. `npm run guard` takes turns with
+   * v0.1.0 at each value then, so that both meet the same moments of the machine.
+   */
+  readonly once?: (stage: Stage) => Promise<number>
 }
 
 /** Why this system cannot run the measures, or null. */
@@ -210,7 +215,16 @@ async function repeat(count: number, once: () => Promise<number>): Promise<numbe
   return values
 }
 
-/** Runs a query as a script does, and returns the milliseconds from its start to its end. */
+/** A round of ten values, each of which starts the program. */
+function tenTimes(once: (stage: Stage) => Promise<number>): Pick<Measurement, "run" | "once"> {
+  return { run: (stage) => repeat(10, () => once(stage)), once }
+}
+
+/**
+ * Runs a query as a script does, and returns the milliseconds from its start to its end. More than a
+ * third of them are the keychain, which is asked first through a program of the system: no other
+ * measure waits for a second program to start, so none changes as much with what the machine does.
+ */
 function runQuery(stage: Stage): Promise<number> {
   const sql = "SELECT * FROM orders ORDER BY id LIMIT 1000"
   return new Promise((done, fail) => {
@@ -249,20 +263,19 @@ export const measurements: readonly Measurement[] = [
     id: "start",
     name: "Start to first frame",
     budget: startBudget,
-    run: (stage) => repeat(10, () => show(stage, [], frame, ({ ms }) => ms)),
+    ...tenTimes((stage) => show(stage, [], frame, ({ ms }) => ms)),
   },
   {
     id: "connect",
     name: "Start to the tables of the server",
     budget: connectBudget,
-    run: (stage) =>
-      repeat(10, () => show(stage, [databaseUrl("shop", "readonly")], catalog, ({ ms }) => ms)),
+    ...tenTimes((stage) => show(stage, [databaseUrl("shop", "readonly")], catalog, ({ ms }) => ms)),
   },
   {
     id: "query",
     name: "`postuisql query`, from start to end",
     budget: queryBudget,
-    run: (stage) => repeat(10, () => runQuery(stage)),
+    ...tenTimes(runQuery),
   },
   {
     id: "last-row",

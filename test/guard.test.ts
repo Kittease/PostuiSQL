@@ -11,6 +11,7 @@ import { machineName } from "../scripts/guard.ts"
 import {
   compare,
   comparisonTable,
+  isDoubtful,
   isWorse,
   type Reference,
   tolerances,
@@ -40,6 +41,16 @@ describe("a measure", () => {
     assert.ok(isWorse(compare(typing, worst("typing") * 2 + 0.01, reference, 4)))
     // The recorded value stays the limit when the machine is faster than on that day.
     assert.ok(!isWorse(compare(typing, worst("typing"), reference, 1)))
+  })
+
+  test("is taken again in turns from 10 % above the reference, though its tolerance is larger", () => {
+    assert.ok(!isDoubtful(compare(typing, 2.19, reference)))
+    const above = compare(typing, 2.21, reference)
+    assert.ok(isDoubtful(above) && !isWorse(above))
+    assert.ok(isDoubtful(compare(typing, Number.NaN, reference)))
+    // The size does not depend on the moment.
+    const size = { id: "size", name: "Size", budget: sizeBudget }
+    assert.ok(!isDoubtful(compare(size, 23, reference)))
   })
 
   test("of the size is only limited by its budget", () => {
@@ -82,12 +93,18 @@ describe("the command", { skip: cannotMeasure() ?? withoutTerminal }, () => {
   const directory = mkdtempSync(join(tmpdir(), "postuisql-"))
   after(() => rmSync(directory, { recursive: true, force: true }))
 
-  /** Writes an executable that draws its first frame after some time. */
+  const log = join(directory, "starts")
+
+  /** Writes an executable that notes its name, and draws its first frame after some time. */
   function program(name: string, seconds: number): string {
     const path = join(directory, name)
-    writeFileSync(path, `#!/bin/sh\nsleep ${seconds}\nprintf '\\033[?2026l'\nsleep 60\n`, {
-      mode: 0o755,
-    })
+    writeFileSync(
+      path,
+      `#!/bin/sh\necho ${name} >> '${log}'\nsleep ${seconds}\nprintf '\\033[?2026l'\nsleep 60\n`,
+      {
+        mode: 0o755,
+      },
+    )
     return path
   }
 
@@ -104,6 +121,7 @@ describe("the command", { skip: cannotMeasure() ?? withoutTerminal }, () => {
 
   const quick = program("quick", 0.01)
   const slow = program("slow", 0.32)
+  const old = program("old", 0.32)
 
   test("accepts a program, and refuses a copy whose start is slower", () => {
     const { status, stdout, stderr } = guard(quick, quick)
@@ -114,9 +132,15 @@ describe("the command", { skip: cannotMeasure() ?? withoutTerminal }, () => {
   })
 
   test("accepts it when the machine makes the reference as slow at that moment", () => {
-    const { status, stdout, stderr } = guard(slow, slow)
+    rmSync(log, { force: true })
+    const { status, stdout, stderr } = guard(slow, old)
     assert.equal(status, 0, stdout + stderr)
     assert.match(stdout, /Measured again in turns with v0\.1\.0: Start to first frame\./)
+    // A round alone, then one start of each in turn: both meet the same moments of the machine.
+    const starts = readFileSync(log, "utf8").trim().split("\n")
+    assert.deepEqual(starts.slice(0, 10), Array(10).fill("slow"))
+    assert.deepEqual(starts.slice(10, 14), ["old", "slow", "slow", "old"])
+    assert.equal(starts.filter((name) => name === "old").length, starts.length / 2 - 5)
   })
 
   test("does not compare the times of two machines", () => {

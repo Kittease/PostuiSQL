@@ -6,7 +6,8 @@
 //   --old-app <path>         the same two executables for v0.1.0, instead of building them
 //   --old-bench <path>
 //   --only <id>[,<id>]       only these measures
-//   --rounds <n>             measure n times, and up to 2 n times more what seems worse: 5 unless given
+//   --rounds <n>             measure n times: 5 unless given. What is more than 10 % above the
+//                            reference is measured n to 2 n times more, in turns with v0.1.0
 //   --reference <path>       read or write the reference there, instead of in test/guard/speed.json
 //   --record                 build v0.1.0, measure it, and write it as the reference of this machine
 //
@@ -34,6 +35,7 @@ import {
   type Comparison,
   compare,
   comparisonTable,
+  isDoubtful,
   isWorse,
   type Reference,
 } from "./guard-report.ts"
@@ -42,6 +44,7 @@ import {
   type Measurement,
   measurements,
   type Programs,
+  type Stage,
   withStage,
 } from "./measures.ts"
 import { benchBinaryPath, binaryPath } from "./paths.ts"
@@ -70,8 +73,8 @@ async function measure(
   programs: Programs,
   chosen: readonly Measurement[],
   rounds: number,
-  results: Results = new Map(),
 ): Promise<Results> {
+  const results: Results = new Map()
   await withStage(programs, async (stage) => {
     for (let round = 0; round < rounds; round++) {
       for (const { id, run } of chosen) {
@@ -156,8 +159,41 @@ async function record(file: string, rounds: number): Promise<number> {
   return 0
 }
 
+/** The values of a measure for v0.1.0 and for the executable to judge, taken in turns. */
+interface Turns {
+  readonly before: number[]
+  readonly now: number[]
+}
+
 /**
- * Measures what seems worse again, in turns with v0.1.0: the same machine gives other times when it
+ * One round of a measure for both. What starts a program changes places at each value: a round of
+ * ten for one, then ten for the other, gave 13 % between two builds of one version.
+ */
+async function takeTurns({ run, once }: Measurement, old: Stage, stage: Stage, turns: Turns) {
+  if (once === undefined) {
+    turns.before.push(quantile(await run(old), 0.5))
+    turns.now.push(quantile(await run(stage), 0.5))
+    return
+  }
+  for (let turn = 0; turn < 10; turn++) {
+    // Who goes first changes too: the second one finds a machine that has just worked.
+    if (turn % 2 === 0) {
+      turns.before.push(await once(old))
+      turns.now.push(await once(stage))
+    } else {
+      turns.now.push(await once(stage))
+      turns.before.push(await once(old))
+    }
+  }
+}
+
+/** What stands for the values of a measure: the middle one of many starts, or the best round. */
+function typical({ once }: Measurement, values: readonly number[]): number {
+  return quantile(values, once === undefined ? 0 : 0.5)
+}
+
+/**
+ * Measures what is doubtful again, in turns with v0.1.0: the same machine gives other times when it
  * is busy, and also when it rests. Returns the comparisons that changed.
  */
 async function measureInTurns(
@@ -167,26 +203,28 @@ async function measureInTurns(
   doubtful: readonly Measurement[],
   rounds: number,
 ): Promise<Comparison[]> {
-  const comparisons = new Map<string, Comparison>()
-  const now: Results = new Map()
-  const before: Results = new Map()
-  let left = doubtful
-  for (let round = 1; round <= rounds * 2 && left.length > 0; round++) {
-    await measure(old, left, 1, before)
-    await measure(programs, left, 1, now)
-    if (round < Math.min(3, rounds)) {
-      // One slow moment of v0.1.0 must not excuse the other.
-      continue
-    }
-    left = left.filter((measurement) => {
-      const { id } = measurement
-      const comparison = compare(measurement, now.get(id) ?? Number.NaN, reference, before.get(id))
-      comparisons.set(id, comparison)
-      // Noise never doubles a limit that was just measured: such a one is not worth the wait.
-      return isWorse(comparison) && comparison.value <= comparison.limit * 2
-    })
-  }
-  return [...comparisons.values()]
+  return withStage(old, (oldStage) =>
+    withStage(programs, async (stage) => {
+      const comparisons: Comparison[] = []
+      for (const measurement of doubtful) {
+        const turns: Turns = { before: [], now: [] }
+        let comparison: Comparison
+        let round = 0
+        do {
+          await takeTurns(measurement, oldStage, stage, turns)
+          round++
+          const before = typical(measurement, turns.before)
+          comparison = compare(measurement, typical(measurement, turns.now), reference, before)
+          // Noise never doubles a limit that was just measured: such a one is not worth the wait.
+        } while (
+          round < rounds ||
+          (round < rounds * 2 && isWorse(comparison) && comparison.value <= comparison.limit * 2)
+        )
+        comparisons.push(comparison)
+      }
+      return comparisons
+    }),
+  )
 }
 
 async function guard(
@@ -200,8 +238,8 @@ async function guard(
   const first = chosen.map((measurement) =>
     compare(measurement, results.get(measurement.id) ?? Number.NaN, reference),
   )
-  const seemWorse = new Set(first.filter(isWorse).map(({ id }) => id))
-  const doubtful = chosen.filter(({ id }) => seemWorse.has(id))
+  const doubts = new Set(first.filter(isDoubtful).map(({ id }) => id))
+  const doubtful = chosen.filter(({ id }) => doubts.has(id))
   const again =
     doubtful.length === 0 ? [] : await measureInTurns(reference, programs, old(), doubtful, rounds)
   const comparisons = first.map((one) => again.find(({ id }) => id === one.id) ?? one)
