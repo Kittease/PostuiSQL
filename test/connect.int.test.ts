@@ -58,6 +58,11 @@ test("connects to the seed with a typed password and shows it, then disconnects"
   }
   assert.match(ui.screen(), /● seed +RO/)
   assert.match(ui.screen(), /NORMAL {2}seed {3}READ-ONLY/)
+  // The refusal is in the last messages, without the password that was typed.
+  await ui.press("g", "<")
+  assert.match(ui.screen(), /Could not connect to seed\. The server refused this password/)
+  assert.doesNotMatch(ui.screen(), /wr0ng/)
+  await ui.press("q")
   ui.terminal.resize(160, 50)
   assert.ok(
     ui.screen().includes(`readonly@${hostname}:${port}/${db.name} · PostgreSQL 18.`),
@@ -79,6 +84,8 @@ test("explains that the server does not answer", async (t) => {
   await ui.press("j", "enter")
   assert.match(ui.screen(), /Could not connect to down/)
   assert.match(ui.screen(), /refused the connection\./)
+  await ui.press("escape", "g", "<")
+  assert.match(ui.screen(), /\d\d:\d\d:\d\d {2}Could not connect to down\. /)
 })
 
 test("connects with the password of the pgpass file, and leaves nothing open", async () => {

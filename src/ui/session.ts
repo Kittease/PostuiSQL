@@ -369,6 +369,7 @@ interface Login {
 /** Tries to connect until it works. Gives null when the user gives up. */
 async function logIn(app: App, destination: Destination): Promise<Login | null> {
   const { name, profile, target, password: first, options, from } = destination
+  const { state } = app
   const label = `Connecting to ${name}`
   const given: GivenPassword | null =
     first === null ? null : { password: first, source: from === null ? "url" : "connection" }
@@ -383,6 +384,9 @@ async function logIn(app: App, destination: Destination): Promise<Login | null> 
     }
     const { error, source } = attempt
     if (needsPassword(error)) {
+      if (error instanceof PgError) {
+        logFailure(state, name, refusedMessage(error, source))
+      }
       typed = await prompt(app, {
         title: `Password for ${profile.name}`,
         message: passwordMessage(target, error, source),
@@ -392,9 +396,11 @@ async function logIn(app: App, destination: Destination): Promise<Login | null> 
         return null
       }
     } else {
+      const message = failureMessage(error)
+      logFailure(state, name, message)
       const again = await confirm(app, {
         title: `Could not connect to ${name}`,
-        message: failureMessage(error),
+        message,
         yes: "Try again",
         no: "Close",
       })
@@ -403,6 +409,11 @@ async function logIn(app: App, destination: Destination): Promise<Login | null> 
       }
     }
   }
+}
+
+/** Keeps why a connection failed among the messages: its dialog is gone once it is answered. */
+function logFailure({ messages }: AppState, name: string, reason: string): void {
+  messages.log.add(`Could not connect to ${name}. ${reason}`, "error")
 }
 
 /** Where a password that nobody typed came from. */

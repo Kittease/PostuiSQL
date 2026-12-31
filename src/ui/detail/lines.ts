@@ -3,7 +3,17 @@
 import { visible } from "../../core/index.ts"
 
 /** What a part of a value is, which decides its colour. */
-export type Tone = "plain" | "key" | "string" | "number" | "word" | "function" | "faded"
+export type Tone =
+  | "plain"
+  | "key"
+  | "string"
+  | "number"
+  | "word"
+  | "function"
+  | "faded"
+  | "success"
+  | "warning"
+  | "error"
 
 /** A part of a line in one colour. It has no control character. */
 export interface Span {
@@ -26,7 +36,7 @@ export interface LineReader {
 }
 
 /** A tab is always that wide: it separates, but does not align. */
-const tab = "    "
+export const tab = "    "
 
 /** Reads the lines of a text. Control characters other than line ends and tabs are escapes. */
 export class TextLines implements LineReader {

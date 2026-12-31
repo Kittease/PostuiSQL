@@ -127,7 +127,7 @@ export function setTheme(state: AppState, name: ThemeName): void {
 /**
  * Shows a message in the status line, after those already waiting. An error goes before the other
  * messages, and stays until the user dismisses it; the others stay a few seconds. A message that
- * would come just after the same one is not repeated.
+ * would come just after the same one is not repeated. `:messages` shows it again later.
  */
 export function notify(
   state: AppState,
@@ -140,6 +140,7 @@ export function notify(
   if (last !== undefined && last.message === message && last.level === level) {
     return
   }
+  state.messages.log.add(message, level)
   state.notified++
   const added: Notification = { id: state.notified, message, level }
   state.notifications =

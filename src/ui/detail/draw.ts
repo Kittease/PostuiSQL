@@ -28,6 +28,10 @@ function colorOf(theme: Theme, tone: Tone): Color {
       return theme.syntax.function
     case "faded":
       return theme.muted
+    case "success":
+    case "warning":
+    case "error":
+      return theme[tone]
     default:
       return theme.text
   }

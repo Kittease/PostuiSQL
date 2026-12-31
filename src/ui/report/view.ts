@@ -3,22 +3,13 @@ import { drawBox, truncate, widthOf } from "tui"
 import { drawChart } from "../charts/index.ts"
 import { formatNumber } from "../charts/numbers.ts"
 import { type Area, put, putMessage } from "../draw.ts"
+import { writeTime } from "../duration.ts"
 import { type BlockLine, lineOf, linesOf, visibleLines } from "./layout.ts"
 import { rowLimit } from "./query.ts"
 import type { BlockState, OpenedReport } from "./report.state.ts"
 
 /** The name of the dashboard in the contexts of the keymap. */
 export const reportComponent = "report"
-
-function twoDigits(value: number): string {
-  return String(value).padStart(2, "0")
-}
-
-/** The time of the day where the user is, such as `14:05:09`. */
-function timeOf(ms: number): string {
-  const date = new Date(ms)
-  return [date.getHours(), date.getMinutes(), date.getSeconds()].map(twoDigits).join(":")
-}
 
 function writeInterval(seconds: number): string {
   if (seconds % 3600 === 0) {
@@ -40,7 +31,7 @@ export function dashboardFooter({ blocks, refreshedAt, refreshSeconds }: OpenedR
   const failed = blocks.filter(({ error }) => error !== null).length
   const count = length === 1 ? "1 block" : `${length} blocks`
   const parts = [failed === 0 ? count : `${failed} of ${count} failed`]
-  parts.push(refreshedAt === null ? "not refreshed" : `refreshed ${timeOf(refreshedAt)}`)
+  parts.push(refreshedAt === null ? "not refreshed" : `refreshed ${writeTime(refreshedAt)}`)
   if (refreshSeconds !== null) {
     parts.push(`every ${writeInterval(refreshSeconds)}`)
   }
