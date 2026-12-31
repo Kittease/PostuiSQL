@@ -44,6 +44,14 @@ describe("a measure", () => {
     assert.ok(!isWorse(compare(typing, worst("typing"), reference, 1)))
   })
 
+  test("that is taken beside the reference is compared with that moment alone", () => {
+    const beside = { ...typing, beside: true } as const
+    assert.ok(!isWorse(compare(beside, 1.5, reference, 1)))
+    assert.ok(isWorse(compare(beside, 1.51, reference, 1)))
+    // Not measured yet.
+    assert.ok(isDoubtful(compare(beside, Number.NaN, reference)))
+  })
+
   test("is taken again in turns from 10 % above the reference, though its tolerance is larger", () => {
     assert.ok(!isDoubtful(compare(typing, 2.19, reference)))
     const above = compare(typing, 2.21, reference)
@@ -136,7 +144,7 @@ describe("the command", { skip: cannotMeasure() ?? withoutTerminal }, () => {
 
   function run(options: readonly string[], machine = machineName()) {
     const file = join(directory, "speed.json")
-    const recorded = { ...reference, machine, values: { start: 100, memory: 1000 } }
+    const recorded = { ...reference, machine, values: { start: 100, typing: 1000, memory: 1000 } }
     writeFileSync(file, JSON.stringify({ machines: [recorded] }))
     const command = fileURLToPath(new URL("../scripts/guard.ts", import.meta.url))
     const args = [command, ...options, "--reference", file]
@@ -176,6 +184,31 @@ describe("the command", { skip: cannotMeasure() ?? withoutTerminal }, () => {
     const { status, stdout, stderr } = run(options)
     assert.equal(status, 0, stdout + stderr)
     assert.equal(readFileSync(scans, "utf8"), "scan\nscan\nscan\n")
+  })
+
+  test("compares a letter with v0.1.0 at that moment, however far below its record both are", () => {
+    const order = join(directory, "letters")
+    const letters = (name: string, ms: number) => {
+      const path = join(directory, name)
+      const lines = ["#!/bin/sh", `echo ${name} >> '${order}'`, `echo '{"times":[${ms}]}'`, "cat"]
+      writeFileSync(path, `${lines.join("\n")}\n`, { mode: 0o755 })
+      return path
+    }
+    const before = letters("before", 1)
+    const judge = (bench: string) => {
+      const programs = ["--app", quick, "--bench", bench, "--old-app", quick, "--old-bench", before]
+      return run([...programs, "--only", "typing", "--rounds", "2"])
+    }
+    const same = judge(letters("same", 1.4))
+    assert.equal(same.status, 0, same.stdout + same.stderr)
+    assert.match(
+      same.stdout,
+      /Only measured in turns with v0\.1\.0: A letter in 5,000 lines of SQL\./,
+    )
+    assert.equal(readFileSync(order, "utf8"), "before\nsame\nbefore\nsame\n")
+    const slower = judge(letters("slower", 1.6))
+    assert.equal(slower.status, 1, slower.stdout + slower.stderr)
+    assert.match(slower.stderr, /Worse than v0\.1\.0 .*: A letter in 5,000 lines of SQL\./)
   })
 
   test("does not compare the times of two machines", () => {

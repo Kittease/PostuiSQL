@@ -44,6 +44,11 @@ export interface Measurement {
   readonly budget: Budget
   /** Whether v0.1.0 did not have it, so that there is nothing to compare it with. */
   readonly added?: true
+  /**
+   * Whether `npm run guard` always takes it in turns with v0.1.0, and compares it with that alone: its
+   * scenario takes less time than when v0.1.0 was recorded, so the record would let a rise pass.
+   */
+  readonly beside?: true
   /** One round: values that are close to each other, unless the machine was busy. */
   readonly run: (stage: Stage) => Promise<readonly number[]>
   /**
@@ -305,12 +310,14 @@ export const measurements: readonly Measurement[] = [
     id: "typing",
     name: "A letter in 5,000 lines of SQL",
     budget: frameBudget,
+    beside: true,
     run: async (stage) => (await scenario(stage, "typing", 5000)).times,
   },
   {
     id: "insert",
     name: "A letter in a statement of 2,000 lines",
     budget: frameBudget,
+    beside: true,
     run: async (stage) => (await scenario(stage, "insert")).times,
   },
   {

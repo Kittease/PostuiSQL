@@ -8,7 +8,8 @@
 //   --only <id>[,<id>]       only these measures
 //   --rounds <n>             measure n times: 5 unless given. What is more than 10 % above the
 //                            reference (3 % for the memory after 1,000,000 rows) is measured n to
-//                            2 n times more, in turns with v0.1.0
+//                            2 n times more, in turns with v0.1.0. The letters typed in the editor
+//                            are only measured that way
 //   --reference <path>       read or write the reference there, instead of in test/guard/speed.json
 //   --record                 build v0.1.0, measure it, and write it as the reference of this machine
 //
@@ -235,7 +236,9 @@ async function guard(
   chosen: readonly Measurement[],
   rounds: number,
 ): Promise<number> {
-  const results = await measure(programs, chosen, rounds)
+  // What is `beside` has no value yet, which is doubtful: it is only measured in turns.
+  const alone = chosen.filter(({ beside }) => beside !== true)
+  const results = await measure(programs, alone, rounds)
   const first = chosen.map((measurement) =>
     compare(measurement, results.get(measurement.id) ?? Number.NaN, reference),
   )
@@ -247,14 +250,19 @@ async function guard(
   console.log(comparisonTable(comparisons, tag))
   const load = (loadavg()[0] ?? 0).toFixed(0)
   console.log(`\nLoad ${load} on ${availableParallelism()} processors.`)
-  if (again.length > 0) {
-    const names = again.map(({ name }) => name).join(", ")
-    console.log(`Measured again in turns with ${tag}: ${names}.`)
+  const names = (measured: readonly Measurement[]) => measured.map(({ name }) => name).join(", ")
+  const repeated = doubtful.filter(({ beside }) => beside !== true)
+  if (repeated.length > 0) {
+    console.log(`Measured again in turns with ${tag}: ${names(repeated)}.`)
+  }
+  const besides = doubtful.filter(({ beside }) => beside === true)
+  if (besides.length > 0) {
+    console.log(`Only measured in turns with ${tag}: ${names(besides)}.`)
   }
   const worse = comparisons.filter(isWorse)
   if (worse.length > 0) {
-    const names = worse.map(({ name }) => name).join(", ")
-    console.error(`\nWorse than ${tag} for PostgreSQL users: ${names}.`)
+    const list = worse.map(({ name }) => name).join(", ")
+    console.error(`\nWorse than ${tag} for PostgreSQL users: ${list}.`)
     console.error('docs/spec.md, "Other engines", says what to do.')
     return 1
   }

@@ -52,10 +52,11 @@ export interface Comparison {
  * Compares a value with the reference.
  *
  * @param today what the version of reference takes on this machine at this moment, once it was
- * measured. When it takes more than when it was recorded, so may the other.
+ * measured. When it takes more than when it was recorded, so may the other. For a measure that is
+ * `beside`, it is the only reference.
  */
 export function compare(
-  { id, name, budget }: { id: string; name: string; budget: Budget },
+  { id, name, budget, beside }: { id: string; name: string; budget: Budget; beside?: true },
   value: number,
   recorded: Reference,
   today = 0,
@@ -65,7 +66,7 @@ export function compare(
   if (before === undefined || tolerance === undefined) {
     throw new Error(`The reference has no "${id}". Record it again: npm run guard -- --record`)
   }
-  const reference = Math.max(before, today)
+  const reference = beside === true && today > 0 ? today : Math.max(before, today)
   const limit = tolerance === "budget" ? budget.limit : reference * (1 + tolerance)
   return { id, name, unit: budget.unit, reference, value, limit }
 }
