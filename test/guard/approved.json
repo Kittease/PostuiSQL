@@ -251,6 +251,16 @@
       "reason": "TSQL-142 adds the row level security to the details of a table, and the sample tables of the tests need it."
     },
     {
+      "name": "test/release.test.ts › release notes › function notes",
+      "now": "ebf7016bb7dc",
+      "reason": "TSQL-156 reads which files a commit changes, to sort the notes of a release. It concerns the tools of the repository only."
+    },
+    {
+      "name": "test/release.test.ts › the release script › refuses a wrong tag, a missing one and an incomplete history",
+      "now": "b0298eb25968",
+      "reason": "TSQL-156 reads which files a commit changes, to sort the notes of a release. It concerns the tools of the repository only."
+    },
+    {
       "name": "test/release.test.ts › the release workflow › on npm › function publishOnRegistry",
       "now": "795af584d8ba",
       "reason": "TSQL-153 keeps the installs of the tests away from the npm cache of the user. What is checked is the same."
