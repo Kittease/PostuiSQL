@@ -12,6 +12,7 @@ const named: Record<string, string> = {
   "Ctrl+n": "\x0e",
   "Ctrl+o": "\x0f",
   "Ctrl+u": "\x15",
+  "Ctrl+w": "\x17",
 }
 
 export interface Clip {
@@ -47,6 +48,15 @@ async function write(app: Recording, text: string, each = 70, shown?: string): P
   for (const [index, character] of [...text].entries()) {
     app.type(character, index === 0 ? shown : undefined)
     await app.sleep(each)
+  }
+}
+
+/** Changes the size of a panel a few times: a count, `Ctrl+w` and a key, shown as one. */
+async function resize(app: Recording, key: string, times = 1, count = 1): Promise<void> {
+  for (let done = 0; done < times; done += 1) {
+    const before = count === 1 ? "" : String(count)
+    app.type(`${before}${named["Ctrl+w"]}${key}`, `${before} Ctrl+w ${key}`.trim())
+    await app.sleep(count === 1 ? 130 : 260)
   }
 }
 
@@ -256,6 +266,50 @@ export const clips: readonly Clip[] = [
       await press(app, "gg", 900)
       await press(app, "Enter", 100)
       await end(app, 1000)
+    },
+  },
+  {
+    name: "customize",
+    play: async (app) => {
+      await connect(app)
+      await quietly(app, "g5 i")
+      const lines = [
+        "SELECT o.id, c.name, c.country, o.status, o.total, o.currency,",
+        "o.details->>'channel' AS channel, o.created_at, o.shipped_at, c.email",
+        "FROM orders o JOIN customers c ON c.id = o.customer_id",
+        "WHERE o.status <> 'cancelled' AND o.total > 500",
+        "ORDER BY o.id;",
+      ]
+      for (const line of lines) {
+        await write(app, line, 8)
+        await quietly(app, "Enter")
+      }
+      await quietly(app, "Esc Esc", 150)
+      await quietly(app, "gg=G gg Enter", 150)
+      await app.see(/row 1 of/)
+      await quietly(app, "g6")
+      await app.quiet(500)
+      await begin(app, 900)
+      await resize(app, "+", 4)
+      await app.sleep(700)
+      await resize(app, "-", 7)
+      await app.sleep(800)
+      await press(app, "g2", 500)
+      await resize(app, ">", 3, 5)
+      await app.sleep(700)
+      await resize(app, "<", 4, 5)
+      await app.sleep(700)
+      await resize(app, "=")
+      await app.sleep(1100)
+      await press(app, "g5", 600)
+      await press(app, "+", 1900)
+      await press(app, "+", 700)
+      await press(app, "g6", 600)
+      await press(app, "+", 1200)
+      await press(app, "Ctrl+d", 500)
+      await app.sleep(700)
+      await press(app, "+", 100)
+      await end(app, 1600)
     },
   },
   {

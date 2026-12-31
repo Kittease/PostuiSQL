@@ -67,6 +67,7 @@ curl -fsSL https://raw.githubusercontent.com/Kittease/PostuiSQL/main/install.sh 
 - [Explain a query](#explain-a-query)
 - [Export and import](#export-and-import)
 - [Change the theme](#change-the-theme)
+- [Arrange the panels](#arrange-the-panels)
 - [Protect a database with a read-only profile](#protect-a-database-with-a-read-only-profile)
 - [Use it from scripts and AI agents](#use-it-from-scripts-and-ai-agents)
 
@@ -140,6 +141,12 @@ ORDER BY month;
 `:theme` lists the fifteen built-in themes, among them One Dark, Catppuccin, Gruvbox, Nord and Tokyo Night, and one that uses the colours of your terminal. The whole interface changes as you move with <kbd>j</kbd> and <kbd>k</kbd>. <kbd>Enter</kbd> keeps the theme until you quit, and <kbd>Esc</kbd> goes back to the one before. To keep it for good, write its name in [the configuration](docs/config.md), where you can also change each colour.
 
 ![Moving down the list of themes while the whole interface takes the colours of each one, then coming back to One Dark Deep](media/readme/themes.gif)
+
+### Arrange the panels
+
+<kbd>Ctrl+w +</kbd> and <kbd>Ctrl+w -</kbd> make the panel you are in larger or smaller, <kbd>Ctrl+w &gt;</kbd> and <kbd>Ctrl+w &lt;</kbd> make it wider or narrower, and <kbd>Ctrl+w =</kbd> resets the sizes. They take a count, as in vim. <kbd>+</kbd> alone shows the SQL, the results or any other panel in full screen, and pressed again it puts the others back. The keys and the settings are yours to change too, in [`config.toml`](docs/config.md).
+
+![Making the results taller then shorter and the sidebar wider then narrower, resetting the sizes, then showing the SQL and the results in full screen, one after the other](media/readme/customize.gif)
 
 ### Protect a database with a read-only profile
 
