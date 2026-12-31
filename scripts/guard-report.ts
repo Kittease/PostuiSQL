@@ -79,12 +79,19 @@ export function isWorse({ value, limit }: Comparison): boolean {
 const doubt = 0.1
 
 /**
+ * The same for the memory after 1,000,000 rows. It hardly depends on the load, so the best of five
+ * scans says more than that of a time: a smaller share already means something.
+ */
+const memoryDoubt = 0.03
+
+/**
  * Whether a value must be measured again, in turns with v0.1.0: it is worse, or it is within its
  * tolerance but so far from the recorded one that the machine or a change of ours can explain it.
  */
 export function isDoubtful(comparison: Comparison): boolean {
   const { id, value, reference } = comparison
-  return isWorse(comparison) || (tolerances[id] !== "budget" && value > reference * (1 + doubt))
+  const share = id === "memory" ? memoryDoubt : doubt
+  return isWorse(comparison) || (tolerances[id] !== "budget" && value > reference * (1 + share))
 }
 
 /** Writes the comparisons as a Markdown table, to paste in a ticket. */

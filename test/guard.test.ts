@@ -23,7 +23,7 @@ const reference: Reference = {
   tag: "v0.1.0",
   machine: "a machine",
   date: "2026-12-31",
-  values: { size: 17, typing: 2, rest: 8 },
+  values: { size: 17, typing: 2, rest: 8, memory: 100 },
 }
 const typing = { id: "typing", name: "A letter", budget: frameBudget }
 const rest = { id: "rest", name: "Memory", budget: memoryBudget }
@@ -51,6 +51,15 @@ describe("a measure", () => {
     // The size does not depend on the moment.
     const size = { id: "size", name: "Size", budget: sizeBudget }
     assert.ok(!isDoubtful(compare(size, 23, reference)))
+  })
+
+  test("of the memory after many rows is taken again in turns from 3 %", () => {
+    const memory = { id: "memory", name: "Memory", budget: memoryBudget }
+    assert.ok(!isDoubtful(compare(memory, 102.9, reference)))
+    const above = compare(memory, 103.1, reference)
+    assert.ok(isDoubtful(above) && !isWorse(above))
+    // At rest, it is compared as the times are.
+    assert.ok(!isDoubtful(compare(rest, 8.7, reference)))
   })
 
   test("of the size is only limited by its budget", () => {
@@ -110,13 +119,16 @@ describe("the command", { skip: cannotMeasure() ?? withoutTerminal }, () => {
 
   /** Runs the guard on a program, with `old` in place of v0.1.0, whose start took 100 ms. */
   function guard(app: string, old: string, machine = machineName()) {
+    return run(["--app", app, "--old-app", old, "--only", "start", "--rounds", "1"], machine)
+  }
+
+  function run(options: readonly string[], machine = machineName()) {
     const file = join(directory, "speed.json")
-    const recorded = { ...reference, machine, values: { start: 100 } }
+    const recorded = { ...reference, machine, values: { start: 100, memory: 1000 } }
     writeFileSync(file, JSON.stringify({ machines: [recorded] }))
     const command = fileURLToPath(new URL("../scripts/guard.ts", import.meta.url))
-    const programs = ["--app", app, "--old-app", old]
-    const options = ["--only", "start", "--rounds", "1", "--reference", file]
-    return spawnSync(process.execPath, [command, ...programs, ...options], { encoding: "utf8" })
+    const args = [command, ...options, "--reference", file]
+    return spawnSync(process.execPath, args, { encoding: "utf8" })
   }
 
   const quick = program("quick", 0.01)
@@ -141,6 +153,17 @@ describe("the command", { skip: cannotMeasure() ?? withoutTerminal }, () => {
     assert.deepEqual(starts.slice(0, 10), Array(10).fill("slow"))
     assert.deepEqual(starts.slice(10, 14), ["old", "slow", "slow", "old"])
     assert.equal(starts.filter((name) => name === "old").length, starts.length / 2 - 5)
+  })
+
+  test("reads the rows once in each round for the memory, which one scan does not tell", () => {
+    const scans = join(directory, "scans")
+    const bench = join(directory, "bench")
+    const lines = ["#!/bin/sh", `echo "$1" >> '${scans}'`, `echo '{"times":[1]}'`, "cat"]
+    writeFileSync(bench, `${lines.join("\n")}\n`, { mode: 0o755 })
+    const options = ["--app", quick, "--bench", bench, "--only", "memory", "--rounds", "3"]
+    const { status, stdout, stderr } = run(options)
+    assert.equal(status, 0, stdout + stderr)
+    assert.equal(readFileSync(scans, "utf8"), "scan\nscan\nscan\n")
   })
 
   test("does not compare the times of two machines", () => {

@@ -7,7 +7,8 @@
 //   --old-bench <path>
 //   --only <id>[,<id>]       only these measures
 //   --rounds <n>             measure n times: 5 unless given. What is more than 10 % above the
-//                            reference is measured n to 2 n times more, in turns with v0.1.0
+//                            reference (3 % for the memory after 1,000,000 rows) is measured n to
+//                            2 n times more, in turns with v0.1.0
 //   --reference <path>       read or write the reference there, instead of in test/guard/speed.json
 //   --record                 build v0.1.0, measure it, and write it as the reference of this machine
 //
@@ -56,7 +57,7 @@ const tag = "v0.1.0"
 const root = fileURLToPath(new URL("..", import.meta.url))
 
 /** The measures that are nearly the same each time, and take long: once in five rounds is enough. */
-const steady = new Set(["size", "rest", "memory"])
+const steady = new Set(["size", "rest"])
 /** What v0.1.0 has too. */
 const guarded = measurements.filter(({ added }) => added !== true)
 
