@@ -4,7 +4,7 @@ import type { Connection, Field, RelationRef } from "../../core/index.ts"
 import { visible } from "../../core/index.ts"
 import { foreignKeysOf } from "../../db/catalog.ts"
 import { relationKey } from "../../db/relations.ts"
-import { createTypeRegistry } from "../../pg/types/index.ts"
+import { typesOf } from "../../engines/index.ts"
 import { notify } from "../actions.ts"
 import { explainError } from "../capability.ts"
 import { createList, setItems } from "../components/list.ts"
@@ -108,10 +108,10 @@ export function followStructure(app: App): void {
   const subject = subjectOf(state)
   if ((subject?.id ?? "") !== structure.subject) {
     clear(state, subject)
-    if (subject !== null && subject.relation === null) {
-      const types = createTypeRegistry(connection?.types ?? [])
+    if (subject !== null && subject.relation === null && connection !== null) {
       const { fields } = subject
-      show(structure, resultLayout(fields, types), `result · ${countColumns(fields.length)}`)
+      const layout = resultLayout(fields, typesOf(connection))
+      show(structure, layout, `result · ${countColumns(fields.length)}`)
     }
     app.redraw()
   }

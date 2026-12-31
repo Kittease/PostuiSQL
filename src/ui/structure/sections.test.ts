@@ -8,7 +8,7 @@ import type {
   RelationKind,
   RowSecurity,
 } from "../../core/index.ts"
-import { createTypeRegistry } from "../../pg/types/index.ts"
+import { createTypeRegistry } from "../../engines/postgresql/types.ts"
 import { relationLayout, resultLayout, type StructureLayout } from "./sections.ts"
 
 /** Each item as text: the titles of a section, or the cells of a row between bars. */

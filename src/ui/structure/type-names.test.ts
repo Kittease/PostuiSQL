@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createTypeRegistry } from "../../pg/types/index.ts"
+import { createTypeRegistry } from "../../engines/postgresql/types.ts"
 import { fieldTypeName, shortTypeName } from "./type-names.ts"
 
 test("the long names of the standard are shortened, with their size and their brackets", () => {

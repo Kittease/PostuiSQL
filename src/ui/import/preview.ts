@@ -1,8 +1,13 @@
 // The first rows of a file as the table would receive them, with what is wrong in each cell.
 import { truncate, widthOf } from "tui"
-import { type Column, defaultSettings, type Row, visible } from "../../core/index.ts"
+import {
+  type Column,
+  defaultSettings,
+  type Row,
+  type TypeRegistry,
+  visible,
+} from "../../core/index.ts"
 import type { CellCheck } from "../../db/import-check.ts"
-import type { TypeRegistry } from "../../pg/types/index.ts"
 import type { DialogBody } from "../components/dialog.ts"
 import { type Area, put } from "../draw.ts"
 import { cellRenderer, cellWidth, fitCell } from "../grid/cells.ts"

@@ -11,6 +11,7 @@ import {
   type RelationDetail,
   type RelationRef,
   type Trigger,
+  type TypeRegistry,
   visible,
 } from "../../core/index.ts"
 import type { RelationForeignKeys } from "../../db/catalog.ts"
@@ -21,7 +22,6 @@ import {
   policyStatement,
 } from "../../db/policies.ts"
 import { relationKey } from "../../db/relations.ts"
-import type { TypeRegistry } from "../../pg/types/index.ts"
 import type { ListItem } from "../components/list.ts"
 import { fieldTypeName, shortTypeName } from "./type-names.ts"
 

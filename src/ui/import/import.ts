@@ -15,9 +15,8 @@ import {
   type Row,
 } from "../../core/index.ts"
 import { cellChecks, findUnevenRow, matchHeader } from "../../db/import-check.ts"
-import { engineOf } from "../../engines/index.ts"
+import { engineOf, typesOf } from "../../engines/index.ts"
 import { CsvParser } from "../../io/csv.ts"
-import { createTypeRegistry } from "../../pg/types/index.ts"
 import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { formatNumber } from "../charts/numbers.ts"
@@ -87,13 +86,7 @@ async function runImport(
   const checks = cellChecks(columns, connection.types, catalog.enums)
   const problems = problemsIn(values, columns, checks)
   const title = `Import into ${table}`
-  const body = previewBody(
-    values,
-    columns,
-    problems,
-    createTypeRegistry(connection.types),
-    state.theme,
-  )
+  const body = previewBody(values, columns, problems, typesOf(connection), state.theme)
   const [problem] = problems
   if (problem !== undefined) {
     const message = `${problemSentence(problem, problems.length)} Correct ${file}, then import it again. Nothing was written.`
