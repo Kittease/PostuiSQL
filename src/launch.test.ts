@@ -47,20 +47,25 @@ describe("a URL", () => {
   test("says where to connect, with its password apart", () => {
     const url =
       "postgres://eve:pa%40ss@db:5433/shop?sslmode=require&connect_timeout=5&application_name=job&options=-c%20geqo%3Doff&keepalives=1"
-    assert.deepEqual(serverOf(url, system({ PGPASSWORD: "other" })), {
-      target: {
-        host: "db",
-        port: 5433,
-        database: "shop",
-        user: "eve",
-        sslMode: "require",
-        sslRootCert: null,
-        readOnly: false,
+    const server = serverOf(url, system({ PGPASSWORD: "other" }))
+    assert.equal(server.password?.reveal(), "pa@ss")
+    assert.deepEqual(
+      { ...server, password: null },
+      {
+        target: {
+          host: "db",
+          port: 5433,
+          database: "shop",
+          user: "eve",
+          sslMode: "require",
+          sslRootCert: null,
+          readOnly: false,
+        },
+        password: null,
+        options: { timeoutMs: 5000, applicationName: "job", serverOptions: "-c geqo=off" },
+        warnings: ['The connection option "keepalives" is not supported and was ignored.'],
       },
-      password: "pa@ss",
-      options: { timeoutMs: 5000, applicationName: "job", serverOptions: "-c geqo=off" },
-      warnings: ['The connection option "keepalives" is not supported and was ignored.'],
-    })
+    )
   })
 
   test("is completed by the environment, whose password is left to who looks for it", () => {

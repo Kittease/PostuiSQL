@@ -35,8 +35,8 @@ export function isConnectedTo(state: AppState, profile: Profile): boolean {
 /** A server to connect to that is not a saved profile, as a URL describes it. */
 export interface UnsavedServer {
   readonly target: ConnectionTarget
-  /** The password that came with it, or null. Never log, print or save it. */
-  readonly password: string | null
+  /** The password that came with it, or null. */
+  readonly password: Secret | null
   readonly options: SessionOptions
   /** What the user should know about the way it was given, as sentences. */
   readonly warnings: readonly string[]
@@ -112,9 +112,8 @@ export async function connectToServer(app: App, server: UnsavedServer): Promise<
     return
   }
   const profile = unsavedProfile(target)
-  const given = password === null ? null : new Secret(password)
   const { name } = profile
-  await connectWith(app, { name, profile, target, password: given, options, from: null })
+  await connectWith(app, { name, profile, target, password, options, from: null })
 }
 
 /**

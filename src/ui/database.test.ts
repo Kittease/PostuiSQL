@@ -9,6 +9,7 @@ import {
   fakeTable,
 } from "../core/fakes/index.ts"
 import { ConnectionError, PgError } from "../core/index.ts"
+import { Secret } from "../pg/secret.ts"
 import { openObject } from "./actions.ts"
 import { openSample } from "./demo.ts"
 import { shownPopup } from "./editor/completion.ts"
@@ -403,7 +404,7 @@ test("from a URL, keeps its password and options, and is named after the new dat
         sslRootCert: null,
         readOnly: true,
       },
-      password: secret,
+      password: new Secret(secret),
       options: { applicationName: "job", serverOptions: "-c geqo=off" },
       warnings: [],
     }),

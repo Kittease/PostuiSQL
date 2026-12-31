@@ -8,6 +8,7 @@ import { createFileService } from "../../config/file-service.ts"
 import { systemEnvironment } from "../../config/paths.ts"
 import { createFakeServices, type FakeServices } from "../../core/fakes/index.ts"
 import { themeNames } from "../../core/index.ts"
+import { Secret } from "../../pg/secret.ts"
 import { focusPanel, openObject } from "../actions.ts"
 import { confirm } from "../components/dialog.ts"
 import { openSample } from "../demo.ts"
@@ -271,7 +272,12 @@ describe("what is recorded", () => {
       readOnly: false,
     } as const
     ui.app.run(() =>
-      connectToServer(ui.app, { target, password: "hunter2", options: {}, warnings: [] }),
+      connectToServer(ui.app, {
+        target,
+        password: new Secret("hunter2"),
+        options: {},
+        warnings: [],
+      }),
     )
     await ui.settle()
     await runAll(ui, "select 1")

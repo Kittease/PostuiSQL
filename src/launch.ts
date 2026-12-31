@@ -35,7 +35,7 @@ export function serverOf(url: string, system?: System): UnsavedServer {
     const { connectTimeout, applicationName, options: serverOptions } = params
     return {
       target: { host, port, database, user, sslMode, sslRootCert, readOnly },
-      password: options.password === undefined ? null : options.password.reveal(),
+      password: options.password ?? null,
       options: {
         timeoutMs: connectTimeout === undefined ? undefined : connectTimeout * 1000,
         applicationName,

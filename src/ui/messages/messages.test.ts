@@ -3,6 +3,7 @@ import { describe, test } from "node:test"
 import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import { createFakeServices } from "../../core/fakes/index.ts"
 import { ConnectionError, PgError, themeNames } from "../../core/index.ts"
+import { Secret } from "../../pg/secret.ts"
 import { notify } from "../actions.ts"
 import { connectToServer } from "../session.ts"
 import { contrast, messageColor, themes } from "../theme.ts"
@@ -176,7 +177,14 @@ describe("a connection that fails", () => {
     services.connections.password = "another"
     const ui = openUiTest({ services })
     await ui.settle()
-    ui.app.run(() => connectToServer(ui.app, { target, password, options: {}, warnings: [] }))
+    ui.app.run(() =>
+      connectToServer(ui.app, {
+        target,
+        password: new Secret(password),
+        options: {},
+        warnings: [],
+      }),
+    )
     await ui.settle()
     // The one of the URL is refused, then the one that is typed, then the server is gone.
     services.connections.failNext(

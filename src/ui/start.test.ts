@@ -4,6 +4,7 @@ import { createAgent } from "tui/agent"
 import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
 import { createFakeServices, type FakeServices, sampleProfiles } from "../core/fakes/index.ts"
 import { ConnectionError } from "../core/index.ts"
+import { Secret } from "../pg/secret.ts"
 import { currentItem } from "./components/list.ts"
 import type { UnsavedServer } from "./session.ts"
 import { openStart, type Start } from "./start.ts"
@@ -118,7 +119,7 @@ describe("a start that fails", () => {
     const services = createFakeServices()
     services.connections.password = secret
     services.connections.failNext(refused())
-    const ui = openOn(server({ password: secret }), services)
+    const ui = openOn(server({ password: new Secret(secret) }), services)
     await ui.settle()
     ui.press("enter")
     await ui.settle()
@@ -130,7 +131,7 @@ describe("the password of a URL", () => {
   test("is used, and kept nowhere: files, keychain, state, screen, agents", async () => {
     const services = createFakeServices()
     services.connections.password = secret
-    const ui = openOn(server({ password: secret }), services)
+    const ui = openOn(server({ password: new Secret(secret) }), services)
     await ui.settle()
     assert.equal(ui.app.state.profile?.name, "db.internal/shop")
     assert.deepEqual(ui.app.state.dialogs, [])
@@ -151,7 +152,7 @@ describe("the password of a URL", () => {
   test("when it is refused, another one is asked and not offered to the keychain", async () => {
     const services = createFakeServices()
     services.connections.password = secret
-    const ui = openOn(server({ password: "wrong" }), services)
+    const ui = openOn(server({ password: new Secret("wrong") }), services)
     await ui.settle()
     assert.match(prose(ui), /The server refused the password of the URL: password authentication/)
     ui.terminal.type(secret)
