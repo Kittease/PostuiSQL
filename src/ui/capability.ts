@@ -1,5 +1,5 @@
 // Whether data can be edited: the one check that everything that edits goes through.
-import { PgError } from "../core/index.ts"
+import { ServerError } from "../core/index.ts"
 import { notify } from "./actions.ts"
 import type { Action } from "./keymap/keymap.ts"
 import type { AppState } from "./state.ts"
@@ -66,16 +66,13 @@ export function guardEdits(state: AppState, action: Action): Action {
   return guarded
 }
 
-/** What the server answers to a write in a transaction that can only read. */
-const readOnlyTransaction = "25006"
-
 /**
  * The message of an error, for the status line. The server refuses a write on a read-only profile
  * because of a transaction the user did not open: the message then starts with the real reason.
  */
 export function explainError(state: AppState, error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
-  return isReadOnly(state) && error instanceof PgError && error.code === readOnlyTransaction
+  return isReadOnly(state) && error instanceof ServerError && error.problem === "read-only"
     ? `This profile is read-only: ${message}.`
     : message
 }

@@ -6,11 +6,11 @@ import {
   firstPageRows,
   type Notice,
   nextPageRows,
-  PgError,
   type Portal,
   type PortalOptions,
   type Profile,
   RefusedError,
+  ServerError,
   type TypeDefinition,
 } from "../core/index.ts"
 import { resultColumns } from "../io/result-columns.ts"
@@ -76,8 +76,6 @@ interface Prepared {
   /** The parameter that each value belongs to. */
   readonly names: readonly string[]
 }
-
-const readOnlyTransaction = "25006"
 
 /**
  * Runs a statement and prints its rows on stdout as they come, a page at a time. Notices go to
@@ -336,10 +334,10 @@ function explain(
     const name = number === undefined ? undefined : names[Number(number) - 1]
     return name === undefined ? error : usageError(`${wording.param(name)}: ${reason}`)
   }
-  if (!(error instanceof PgError)) {
+  if (!(error instanceof ServerError)) {
     return error
   }
-  if (error.code === readOnlyTransaction && !write) {
+  if (error.problem === "read-only" && !write) {
     return writeRefused(`The server refused to write (${error.message})`, profile, wording)
   }
   const position = error.position === null ? null : positionBeforeBinding(sql, error.position)

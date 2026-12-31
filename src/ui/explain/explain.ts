@@ -2,8 +2,8 @@
 import {
   type Connection,
   isCancelled,
-  PgError,
   RefusedError,
+  ServerError,
   type Value,
   visible,
 } from "../../core/index.ts"
@@ -152,7 +152,7 @@ async function explain(
       }
     })
   } catch (error) {
-    if (error instanceof PgError && error.position !== null) {
+    if (error instanceof ServerError && error.position !== null) {
       const position = positionInStatement(sql, error.position, analyze)
       // Unless the user went on with the text meanwhile.
       if (position !== null && vim.mode === "normal" && vim.buffer.text === before) {

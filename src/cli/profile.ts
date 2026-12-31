@@ -6,8 +6,8 @@ import {
   type FoundPassword,
   findByName,
   isCancelled,
-  PgError,
   type Profile,
+  ServerError,
   targetOf,
 } from "../core/index.ts"
 import type { CommandContext } from "./context.ts"
@@ -111,10 +111,10 @@ function connectionFailure(
     )
   }
   const message = error instanceof Error ? error.message : String(error)
-  if (!(error instanceof PgError)) {
+  if (!(error instanceof ServerError)) {
     return new CliError(message, exitCodes.connection)
   }
-  const isWrongPassword = error.code === "28P01" && found !== null
+  const isWrongPassword = error.problem === "wrong-password" && found !== null
   const origin = isWrongPassword ? ` The password came from ${sources[found.source]}.` : ""
   return new CliError(
     `The server refused the connection: ${message}.${origin}`,

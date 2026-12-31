@@ -9,9 +9,9 @@ import {
   cancelledError,
   type FoundPassword,
   isCancelled,
-  PgError,
   type Profile,
   type ScopedRef,
+  ServerError,
   type SessionOptions,
   targetOf,
   visible,
@@ -383,7 +383,7 @@ async function logIn(app: App, destination: Destination): Promise<Login | null> 
     }
     const { error, source } = attempt
     if (needsPassword(error)) {
-      if (error instanceof PgError) {
+      if (error instanceof ServerError) {
         logFailure(state, name, refusedMessage(error, source))
       }
       typed = await prompt(app, {
@@ -496,7 +496,7 @@ export function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promi
 function needsPassword(error: unknown): boolean {
   return error instanceof ConnectionError
     ? error.problem === "password-missing"
-    : error instanceof PgError && error.code === "28P01"
+    : error instanceof ServerError && error.problem === "wrong-password"
 }
 
 const sources: Readonly<Record<PasswordSource, string>> = {
@@ -512,17 +512,17 @@ function passwordMessage(
   error: unknown,
   source: PasswordSource | null,
 ): string {
-  return error instanceof PgError
+  return error instanceof ServerError
     ? refusedMessage(error, source)
     : `${visible(describeTarget(target))} asks for a password.`
 }
 
-function refusedMessage(error: PgError, source: PasswordSource | null): string {
+function refusedMessage(error: ServerError, source: PasswordSource | null): string {
   return `The server refused ${source === null ? "this password" : sources[source]}: ${sentence(error)}`
 }
 
 function failureMessage(error: unknown): string {
-  return error instanceof PgError
+  return error instanceof ServerError
     ? `The server refused the connection: ${sentence(error)}`
     : sentence(error)
 }
@@ -570,7 +570,7 @@ export async function testConnection(
   if (!needsPassword(error)) {
     return { level: "error", text: failureMessage(error) }
   }
-  return error instanceof PgError
+  return error instanceof ServerError
     ? { level: "error", text: refusedMessage(error, source) }
     : { level: "warning", text: "The server asks for a password. Type it above to test it." }
 }

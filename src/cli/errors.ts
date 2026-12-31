@@ -1,4 +1,4 @@
-import { ConnectionError, PgError, RefusedError } from "../core/errors.ts"
+import { ConnectionError, RefusedError, ServerError } from "../core/errors.ts"
 
 /** The exit codes of the command line, documented in `docs/spec.md`. */
 export const exitCodes = {
@@ -50,7 +50,8 @@ export function exitCodeOf(error: unknown): ExitCode {
   if (error instanceof RefusedError) {
     return exitCodes.refused
   }
-  // Class 28 is a login the server refuses, such as a wrong password.
-  const isLogin = error instanceof PgError && error.code.startsWith("28")
+  const isLogin =
+    error instanceof ServerError &&
+    (error.problem === "login" || error.problem === "wrong-password")
   return isLogin || error instanceof ConnectionError ? exitCodes.connection : exitCodes.failure
 }

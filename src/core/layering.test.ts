@@ -27,3 +27,22 @@ test("src/core imports nothing of ours from outside its folder", () => {
   }
   assert.deepEqual(outside, [])
 })
+
+test("the interface and the command line read the problem of an error, not its SQLSTATE", () => {
+  const source = resolve(core, "..")
+  const files = globSync(["ui/**/*.ts", "cli/**/*.ts"], { cwd: source }).filter(
+    (file) => !file.endsWith(".test.ts") && !file.endsWith("testing.ts"),
+  )
+  assert.ok(files.length > 100)
+  const found: string[] = []
+  for (const file of files) {
+    const text = readFileSync(resolve(source, file), "utf8")
+    // Five digits and capitals with at least one digit, or a test on the class of a code.
+    for (const [match] of text.matchAll(
+      /(["'`])(?=[A-Z]*\d)[0-9A-Z]{5}\1|\bcode\??\.(?:startsWith|slice)\(/g,
+    )) {
+      found.push(`${file.split(sep).join("/")} has ${match}`)
+    }
+  }
+  assert.deepEqual(found, [])
+})

@@ -4,7 +4,7 @@ import {
   type Connection,
   type DataSource,
   isCancelled,
-  PgError,
+  ServerError,
   visible,
 } from "../../core/index.ts"
 import {
@@ -424,7 +424,7 @@ async function runAll(
       } else {
         failure = failureOf(state, error, statement.text, bound, number, count)
         await record("failed", reasonToKeep(error, bound, params), durationMs)
-        if (from !== null && error instanceof PgError && error.position !== null) {
+        if (from !== null && error instanceof ServerError && error.position !== null) {
           const position = positionBeforeBinding(statement.text, error.position)
           const offset = from + statement.start + offsetOf(statement.text, position)
           goToError(editor, text, offset)
@@ -520,7 +520,7 @@ function failureOf(
 ): RunFailure {
   const reason = messageBeforeBinding(explainError(state, error), bound)
   const place = count === 1 ? "" : `Statement ${number} of ${count}: `
-  const known = error instanceof PgError ? error : null
+  const known = error instanceof ServerError ? error : null
   const detail = known?.detail ?? null
   const hint = known?.hint ?? null
   return {

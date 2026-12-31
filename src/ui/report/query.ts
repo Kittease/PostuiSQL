@@ -3,9 +3,9 @@ import {
   type Connection,
   type Field,
   isCancelled,
-  PgError,
   RefusedError,
   type Row,
+  ServerError,
 } from "../../core/index.ts"
 import { bindNamedParameters } from "../../sql/parameters.ts"
 import { splitStatements } from "../../sql/statements.ts"
@@ -21,9 +21,6 @@ export interface BlockRows {
   /** Whether there were more rows than `rowLimit`. */
   readonly cut: boolean
 }
-
-/** What the server answers to a write in a transaction that can only read. */
-const readOnlyTransaction = "25006"
 
 /** What is wrong with the SQL of a block before it is sent, or null. */
 export function problemOfSql(sql: string): string | null {
@@ -78,9 +75,9 @@ export async function readBlock(
 
 /** Says an error in the terms of the report: the names of its parameters, and that it only reads. */
 function explain(error: unknown, names: readonly string[]): string {
-  if (error instanceof PgError) {
+  if (error instanceof ServerError) {
     const hint = error.hint === null ? "" : ` Hint: ${sentence(error.hint)}`
-    return error.code === readOnlyTransaction
+    return error.problem === "read-only"
       ? `A report can only read: ${sentence(error)}`
       : `${sentence(error)}${hint}`
   }

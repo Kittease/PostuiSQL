@@ -2,10 +2,10 @@
 import {
   type Connection,
   ConnectionError,
-  PgError,
   type Profile,
   RefusedError,
   type ReportBlock,
+  ServerError,
   visible,
 } from "../core/index.ts"
 import type { Row } from "../io/rows.ts"
@@ -101,7 +101,7 @@ async function runBlock(
     // Anything else, such as a reader of stdout that left, also stops the other blocks.
     if (
       error instanceof CliError ||
-      error instanceof PgError ||
+      error instanceof ServerError ||
       error instanceof RefusedError ||
       error instanceof ConnectionError
     ) {
