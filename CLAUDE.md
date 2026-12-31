@@ -115,10 +115,11 @@ If the orchestrator sends you review feedback, address it with new commits on th
   | `src/ui/**/<name>.commands.ts` | `<name>Commands`, a function of the app: the commands typed after `:` |
   | `src/cli/commands/<name>.commands.ts` | `<name>Commands`, a list |
   | `src/engines/<name>/<name>.engine.ts` | `<name>Engine`, an `Engine`. Found by its id, never by its place in the list |
+  | `src/engines/<name>/<name>.driver.ts` | `create<Name>Driver`, a function that gives an `EngineDriver`. Only `src/services.ts` uses it |
 
   A name such as `row-detail` is `rowDetail` in code. Files are sorted by path. Only when the place on the screen or in the help matters, add `export const order = <number>`: without it, it is 100.
 - Do not add a field to `AppState` or a call to `createApp` for one feature: use a state and a feature file.
-- A native comparison is a file of its own in `test/programs/ui/` or `test/programs/config/`, which exports `run` and `expected`. Every integration test of `src/pg` and `src/db` also runs natively, unless a line `// Not run natively: <reason>` excludes it.
+- A native comparison is a file of its own in `test/programs/ui/` or `test/programs/config/`, which exports `run` and `expected`. Every integration test of `src/pg`, `src/db` and `src/engines/postgresql` also runs natively, unless a line `// Not run natively: <reason>` excludes it.
 - The machine is shared: a test that compares a time uses `timeLimit` of `test/helpers/speed.ts`, never a bare number. Windows does not tell its load, so its limits are always the long ones. Wait for the event itself rather than for a number of milliseconds, and give a limit that only catches a hang at least a minute.
 - A command needs an example with its answer in its definition: `npm run test:int` runs those of the guide on the seed. The guide has at most 400 lines.
 - Do not write a test or a snapshot that lists every action, panel or command: give the app fixed ones, as `src/ui/help.test.ts` does.
