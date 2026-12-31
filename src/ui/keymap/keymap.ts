@@ -61,6 +61,8 @@ export interface Action {
   id: string
   /** What it does, in a few words, for the help and the hints. */
   description: string
+  /** The title that the help gives it, apart from the other actions that work everywhere. */
+  group?: string
   /** For the most useful actions of a context. The others are only in the help. */
   hint?: Hint
   /** The default bindings. `Keymap.bindings` gives the ones in force. */

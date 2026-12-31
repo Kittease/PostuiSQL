@@ -10,7 +10,7 @@ export function panelSizesCommands(app: App): readonly Command[] {
   return [
     {
       name: "sidebar",
-      description: "hide or show the panels on the left",
+      description: "hide or show panels 1 to 4",
       run: () => toggleSidebar(app),
     },
   ]

@@ -82,17 +82,26 @@ export function keysDocument(actions: readonly Action[], commands: readonly Comm
         .flatMap(({ modes = ["normal"] }) => modes)
     const inPlace = actions.flatMap(modesOf)
     const rows: [string, string, string][] = []
+    // Those that the help lists apart, by the title they have there.
+    const apart = new Map<string, [string, string, string][]>()
     for (const action of actions) {
-      const { id, description, bindings } = action
+      const { id, description, bindings, group } = action
       const own = bindings.filter((binding) => binding.context === context)
       if (own.length > 0) {
         const keys = own.map((binding) => code(formatKeys(parseKeys(binding.keys)))).join(" or ")
         const note = modeNote(modesOf(action), inPlace)
-        rows.push([keys, `\`${id}\``, description + note])
+        const among = group === undefined ? rows : (apart.get(group) ?? [])
+        if (group !== undefined) {
+          apart.set(group, among)
+        }
+        among.push([keys, `\`${id}\``, description + note])
       }
     }
     if (rows.length > 0) {
       sections.push(`## ${titleOf(context)}\n\nContext: \`${context}\`\n\n${table(rows)}\n`)
+    }
+    for (const [title, own] of apart) {
+      sections.push(`### ${title}\n\n${table(own)}\n`)
     }
     if (context === "global" && commands.length > 0) {
       sections.push(commandsSection(commands))

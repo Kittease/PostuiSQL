@@ -400,6 +400,29 @@ test("the hidden lists of a file that is wrong count as none", () => {
   assert.deepEqual(parseHiddenLists("{", layout), [])
 })
 
+test("the help has the keys that change the layout in a group of their own", async () => {
+  for (const [columns, rows] of sizes) {
+    const ui = await open(null, { columns, rows })
+    ui.press("?", "/")
+    ui.terminal.type("layout ctrl+w")
+    assert.match(ui.screen(), /│ Layout +│/)
+    assert.match(ui.screen(), /Ctrl\+w \+ +make the panel taller/)
+    assert.doesNotMatch(ui.screen(), /Everywhere/)
+  }
+})
+
+test("no description of the group Layout is cut at 80x24", async () => {
+  const ui = await open(null, { columns: 80, rows: 24 })
+  ui.press("?", "/")
+  ui.terminal.type("layout")
+  ui.press("enter")
+  const seen = ui.screen()
+  ui.press("G")
+  for (const { group, description } of ui.app.keymap.actions()) {
+    assert.ok(group === undefined || `${seen}\n${ui.screen()}`.includes(description), description)
+  }
+})
+
 test("the help lists the key", async () => {
   const ui = await open(null)
   ui.press("?", "/")

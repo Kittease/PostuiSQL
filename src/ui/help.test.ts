@@ -301,6 +301,27 @@ describe("helpGroups", () => {
     ])
   })
 
+  test("those that work everywhere and have a group are right after the others", () => {
+    const keymap = createKeymap()
+    for (const [id, context, keys, group] of [
+      ["panel.widen", "global", ">", "Layout"],
+      ["app.quit", "global", "q", undefined],
+      ["panel.hide", "global", "c", "Layout"],
+      ["list.down", "component:list", "j", undefined],
+    ] as const) {
+      const bindings = [{ context, keys }]
+      keymap.register({ id, description: `do ${id}`, group, bindings, run: () => {} })
+    }
+    assert.deepEqual(
+      helpGroups(keymap, {}).map(({ title, entries }) => [title, entries.map((one) => one.action)]),
+      [
+        ["Everywhere", ["app.quit"]],
+        ["Layout", ["panel.widen", "panel.hide"]],
+        ["List", ["list.down"]],
+      ],
+    )
+  })
+
   test("an action without keys is still listed", () => {
     const keymap = keymapOf(["quit", { context: "global", keys: "q" }])
     keymap.unbind("quit")

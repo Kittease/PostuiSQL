@@ -39,6 +39,9 @@ export interface HelpGroup {
   readonly entries: readonly HelpEntry[]
 }
 
+/** The group of the actions that change the layout, after the others that work everywhere. */
+export const layoutGroup = "Layout"
+
 /** What a context is called, for the user. */
 export function titleOf(context: Context): string {
   if (context === "global") {
@@ -63,7 +66,8 @@ export function modeNote(modes: readonly Mode[], inPlace: readonly Mode[]): stri
 
 /**
  * Every action once, grouped by context: those of the focus first, from the innermost out, then
- * those of the other places. An action bound in several contexts is in the first of them.
+ * those of the other places. An action bound in several contexts is in the first of them. Those that
+ * work everywhere and have a group of their own come right after the others.
  */
 export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
   // The bindings of each place, by action, in one pass: the help is made again for each frame, and
@@ -86,6 +90,7 @@ export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
   const groups: HelpGroup[] = []
   for (const [context, place] of places) {
     const entries: HelpEntry[] = []
+    const apart = new Map<string, HelpEntry[]>()
     const inPlace = [...place.values()].flat().flatMap((binding) => binding.modes)
     // The bindings are in the order of their actions, and so are the entries.
     for (const [id, own] of place) {
@@ -98,7 +103,12 @@ export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
           inPlace,
         )
         const description = action.description + note
-        entries.push({
+        const group = context === "global" ? action.group : undefined
+        const among = group === undefined ? entries : (apart.get(group) ?? [])
+        if (group !== undefined) {
+          apart.set(group, among)
+        }
+        among.push({
           action: id,
           keys,
           description,
@@ -109,6 +119,9 @@ export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
     }
     if (entries.length > 0) {
       groups.push({ title: titleOf(context), entries })
+    }
+    for (const [title, own] of apart) {
+      groups.push({ title, entries: own })
     }
   }
   if (left.size > 0) {
@@ -137,7 +150,8 @@ function groupsOf({ state, keymap, commands }: App): HelpGroup[] {
   if (entries.length === 0) {
     return groups
   }
-  const after = groups.findIndex(({ title }) => title === titleOf("global")) + 1
+  const everywhere = [titleOf("global"), layoutGroup]
+  const after = groups.findLastIndex(({ title }) => everywhere.includes(title)) + 1
   groups.splice(after, 0, { title: "Commands", entries })
   return groups
 }

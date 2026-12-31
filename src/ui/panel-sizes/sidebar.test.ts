@@ -333,11 +333,11 @@ test("a click goes to the panel that has the columns of the sidebar", async () =
 test("the help lists the key and the command", async () => {
   const ui = await open(160, 50)
   ui.press("?", "/")
-  ui.terminal.type("hide the sidebar")
-  assert.match(ui.screen(), /Ctrl\+w s +hide the sidebar, or show it again/)
+  ui.terminal.type("sidebar")
+  assert.match(ui.screen(), /Ctrl\+w s +hide panels 1 to 4, or show them again/)
   ui.press("escape", "/")
   ui.terminal.type(":sidebar")
-  assert.match(ui.screen(), /:sidebar +hide or show the panels on the left/)
+  assert.match(ui.screen(), /:sidebar +hide or show panels 1 to 4/)
 })
 
 test("a profile opens with the sidebar as it was left", async () => {

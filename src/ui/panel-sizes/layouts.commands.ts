@@ -11,7 +11,7 @@ export function layoutsCommands(app: App): readonly Command[] {
     {
       name: "layout",
       argument: "[name]",
-      description: "use a layout or a line, reset it, or show it",
+      description: "go to a layout, reset it, or show its line",
       run: (argument) => layoutCommand(app, argument),
     },
   ]

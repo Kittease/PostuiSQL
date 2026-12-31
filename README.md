@@ -223,10 +223,10 @@ They follow vim, counts included: <kbd>5j</kbd> goes down five rows. The bottom 
 | <kbd>]</kbd> | show the next tab of the results |
 | <kbd>gt</kbd> | go to the next buffer, or to a number |
 | <kbd>+</kbd> | zoom the panel, or put the others back |
-| <kbd>Ctrl+w +</kbd> | make the panel larger |
-| <kbd>Ctrl+w c</kbd> | hide the panel |
-| <kbd>Ctrl+w s</kbd> | hide the sidebar, or show it again |
-| <kbd>Ctrl+w L</kbd> | put the panel far right, or right of another |
+| <kbd>Ctrl+w +</kbd> | make the panel taller, or else wider |
+| <kbd>Ctrl+w c</kbd> | hide the panel, until you go to it |
+| <kbd>Ctrl+w s</kbd> | hide panels 1 to 4, or show them again |
+| <kbd>Ctrl+w L</kbd> | put the panel far right, or right of panel N |
 | <kbd>Ctrl+w Space</kbd> | go to the next layout of config.toml |
 | <kbd>:</kbd> | type a command |
 | <kbd>Ctrl+c</kbd> | cancel what is running |

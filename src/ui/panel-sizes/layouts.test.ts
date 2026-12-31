@@ -425,5 +425,5 @@ test("the help lists the key and the command", async () => {
   assert.match(ui.screen(), /Ctrl\+w Space +go to the next layout of config\.toml/)
   ui.press("escape", "/")
   ui.terminal.type(":layout")
-  assert.match(ui.screen(), /:layout \[name\] +use a layout or a line, reset it, or show it /)
+  assert.match(ui.screen(), /:layout \[name\] +go to a layout, reset it, or show its line /)
 })

@@ -343,12 +343,12 @@ test("the help lists the keys", async () => {
   ] as const) {
     const ui = await open(null, { columns, rows })
     for (const [search, expected] of [
-      ["far left", /Ctrl\+w H +put the panel far left, or left of another/],
-      ["bottom,", /Ctrl\+w J +put the panel at the bottom, or below another/],
-      ["at the top,", /Ctrl\+w K +put the panel at the top, or above another/],
-      ["far right", /Ctrl\+w L +put the panel far right, or right of another/],
-      ["exchange", /Ctrl\+w x +exchange the panel with the next, or a number/],
-      ["column back", /Ctrl\+w R +rotate the panels of the row or column back/],
+      ["far left", /Ctrl\+w H +put the panel far left, or left of panel N/],
+      ["bottom,", /Ctrl\+w J +put the panel at the bottom, or below panel N/],
+      ["at the top,", /Ctrl\+w K +put the panel at the top, or above panel N/],
+      ["far right", /Ctrl\+w L +put the panel far right, or right of panel N/],
+      ["exchange", /Ctrl\+w x +exchange the panel with the next, or panel N/],
+      ["panel back", /Ctrl\+w R +rotate the row or column of the panel back/],
     ] as const) {
       ui.press("?", "/")
       ui.terminal.type(search)

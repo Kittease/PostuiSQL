@@ -18,7 +18,15 @@ export async function run(): Promise<void> {
   }
   ui.press("?", "3", "j", "/")
   show("open")
-  for (const text of ["row del", "Ctrl+D", "gd", ":theme", "grid.delete-row", "漢字 é🎉"]) {
+  for (const text of [
+    "row del",
+    "Ctrl+D",
+    "gd",
+    ":theme",
+    "grid.delete-row",
+    "layout",
+    "漢字 é🎉",
+  ]) {
     ui.terminal.type(text)
     show(text)
     const at = ui.terminal.find("delete")
