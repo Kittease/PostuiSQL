@@ -74,6 +74,17 @@ export function readPastedUrl(text: string, current: FormValues): PastedUrl | nu
   }
 }
 
+/**
+ * Reads a `postgres://` URL that was typed as the name of the profile, as if it was pasted. `name` is
+ * the one that the form started with, which the URL took the place of.
+ */
+export function readTypedUrl(current: FormValues, name: string): PastedUrl | null {
+  const values: Record<string, string> = {}
+  values.name = name
+  values.user = current.user ?? ""
+  return readPastedUrl(current.name ?? "", values)
+}
+
 /** Names what a server certificate is checked against. */
 export function describeCertificate(certificate: string): string {
   return certificate === "system" ? "the authorities of the system" : certificate

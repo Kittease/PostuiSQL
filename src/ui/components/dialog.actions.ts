@@ -9,6 +9,7 @@ import {
   changeField,
   focusedField,
   isInLines,
+  moveField,
   openedDialog,
   rowsBelow,
   scrollBody,
@@ -61,10 +62,10 @@ export function dialogActions({ state }: App): readonly Action[] {
     return dialog?.kind === "confirm" && (dialog.view.first > 0 || rowsBelow(dialog) > 0)
   }
 
-  function moveField(step: number): void {
+  function goToField(step: number): void {
     const dialog = openedDialog(state)
     if (dialog?.kind === "form") {
-      dialog.focused = wrapIndex(dialog.focused + step, dialog.fields.length)
+      moveField(dialog, step)
     }
   }
 
@@ -144,13 +145,13 @@ export function dialogActions({ state }: App): readonly Action[] {
       description: "go to the next field",
       hint: { label: "next field", when: severalFields },
       bindings: [...inForm(always, "tab", "down"), ...inForm(["normal"], "j")],
-      run: ({ count }) => moveField(count),
+      run: ({ count }) => goToField(count),
     },
     {
       id: "form.previous-field",
       description: "go to the previous field",
       bindings: [...inForm(always, "shift+tab", "up"), ...inForm(["normal"], "k")],
-      run: ({ count }) => moveField(-count),
+      run: ({ count }) => goToField(-count),
     },
     {
       id: "dialog.accept",

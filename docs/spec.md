@@ -192,7 +192,7 @@ read_only = false
 - A user profile is not used in place of a refused repository profile of the same name.
 - A profile name cannot contain a slash, which would make the names of keychain entries ambiguous.
 - A name that is taken in the same scope is refused, also when the profile that has it is refused for a mistake. A name of the other scope can be used after a warning.
-- A pasted `postgres://` URL fills the form of a profile. What it leaves out gets the default of libpq, except the user. Its password only goes to the offer to save it in the keychain. What a profile cannot keep, such as `connect_timeout`, is named and left out.
+- A pasted `postgres://` URL fills the form of a profile. So does one that is typed as its name, as when the terminal does not mark a paste, once the user leaves the field, accepts the form or tests the connection. Accepting it then only fills the form. What it leaves out gets the default of libpq, except the user. Its password only goes to the offer to save it in the keychain. What a profile cannot keep, such as `connect_timeout`, is named and left out.
 
 ```toml
 # config.toml, with the defaults
@@ -619,7 +619,7 @@ Rules that keep parallel work from colliding:
 - Leaving the interface goes through `app.quit()`, which asks the guards added with `app.guardQuit()`. A guard that returns false keeps the interface open and says why. `app.close()` leaves without asking.
   - `src/ui/quit/` is the guard of the app. `unsavedOf` finds everything that would be lost, so that there is one question: add to it rather than adding another guard that asks.
 - An effect asks the user with `confirm`, `prompt`, `select` and `form` (`src/ui/components/dialog.ts`), which give a promise of the answer: null, or false for `confirm`, when the user cancels. One dialog is shown at a time, the next ones wait. It takes every key, and leaves the focus and the mode of the panels as they were, except that it ends a search being typed. `select` shows a list like any other. In a `danger` confirmation, `Enter` says no unless the user moves to the other button.
-  - A form can take a pasted text (`onPaste`), say something below its fields (`note`), run a check without closing (`check`, started by an action that calls `checkForm`), and have keys of its own (`component`). While a check runs, `Esc` and `Ctrl+c` only cancel the check.
+  - A form can take a pasted text (`onPaste`), or one that was typed when the user leaves its field (`onTyped`), say something below its fields (`note`), run a check without closing (`check`, started by an action that calls `checkForm`), and have keys of its own (`component`). While a check runs, `Esc` and `Ctrl+c` only cancel the check.
 - `inform` shows a message that is too long for the status line, until the user closes it. `confirm` and `inform` can show rows between their message and their buttons, as a `DialogBody`: `j` and `k` scroll them when they do not fit.
 - `notify` queues the messages of the status line. Each one is shown for a few seconds. An error goes first and stays until `Esc` dismisses it.
 - Work that can take long runs inside `busy` (`src/ui/busy.ts`): the hint line shows it with the time it takes, and `Ctrl+c` aborts its `AbortSignal`. The work can change what is shown, to tell how far it is. `Ctrl+c` never leaves the interface.

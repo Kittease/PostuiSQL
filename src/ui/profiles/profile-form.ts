@@ -14,7 +14,7 @@ import {
 import { type FormField, type FormNote, type FormValues, form } from "../components/dialog.ts"
 import type { App } from "../panel.ts"
 import { testConnection } from "../session.ts"
-import { describeCertificate, readPastedUrl } from "./pasted-url.ts"
+import { describeCertificate, type PastedUrl, readPastedUrl, readTypedUrl } from "./pasted-url.ts"
 
 /** The component of the form, for the keys that only work there. */
 export const profileFormComponent = "profile-form"
@@ -182,19 +182,21 @@ export async function askProfile(
     certificate === null
       ? ""
       : ` The server is checked against ${describeCertificate(certificate)}.`
+  const take = (pasted: PastedUrl | null) => {
+    if (pasted?.valid === true) {
+      certificate = pasted.certificate
+    }
+    return pasted?.fields ?? null
+  }
   const values = await form(app, {
     title,
     message: `Paste a postgres:// URL to fill the form.${checked}`,
     fields: fieldsOf(app, options),
     note,
     component: profileFormComponent,
-    onPaste: (text, current) => {
-      const pasted = readPastedUrl(text, current)
-      if (pasted?.valid === true) {
-        certificate = pasted.certificate
-      }
-      return pasted?.fields ?? null
-    },
+    onPaste: (text, current) => take(readPastedUrl(text, current)),
+    // Not every terminal marks a paste: the URL is then typed in the first field.
+    onTyped: (current) => take(readTypedUrl(current, draft.values.name ?? "")),
     check: {
       label: "Testing the connection",
       needs: ["host", "port", "database", "user"],

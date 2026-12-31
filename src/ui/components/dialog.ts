@@ -8,6 +8,7 @@
 //
 // One dialog is shown at a time: the next one opens when the user has answered the first.
 import { isCancelled } from "../../core/index.ts"
+import { wrapIndex } from "../actions.ts"
 import { busy } from "../busy.ts"
 import type { Area } from "../draw.ts"
 import type { App } from "../panel.ts"
@@ -103,7 +104,7 @@ export interface FormNote {
   readonly text: string
 }
 
-/** What a form takes from a pasted text. */
+/** What a form takes from a text that is pasted or typed. */
 export interface PastedFields {
   /** The new values, by the name of their field. The other fields keep theirs. */
   readonly values: FormValues
@@ -132,6 +133,7 @@ export interface FormDialog {
   /** The component whose keys work in this form beside those of every form, or an empty string. */
   readonly component: string
   readonly paste: (text: string, values: FormValues) => PastedFields | null
+  readonly typed: (values: FormValues) => PastedFields | null
   readonly check: FormCheck | null
   /** The index of the field with the cursor. */
   focused: number
@@ -139,7 +141,7 @@ export interface FormDialog {
   note: FormNote | null
   /** Stops the check that is running, or null when there is none. */
   stop: (() => void) | null
-  /** How many times a paste has filled the form: the cursors of its fields then start again. */
+  /** How many times a text has filled the form: the cursors of its fields then start again. */
   filled: number
   readonly answer: (values: FormValues | null) => void
 }
@@ -275,6 +277,12 @@ export interface FormOptions {
   readonly component?: string
   /** Fills fields from a pasted text, or gives null to paste it in the field with the cursor. */
   readonly onPaste?: (text: string, values: FormValues) => PastedFields | null
+  /**
+   * Does the same for what was typed, before the user goes to another field, accepts the form or
+   * checks it. Null when there is nothing to take. A form that is filled is not accepted at once:
+   * the user sees the values first.
+   */
+  readonly onTyped?: (values: FormValues) => PastedFields | null
   /** What `checkForm` runs. An action has to call it. */
   readonly check?: FormCheck
 }
@@ -307,7 +315,7 @@ function openField(field: FormField): FieldState {
  */
 export function form(app: App, options: FormOptions): Promise<FormValues | null> {
   const { title, message = "", fields, focus, note = null, component = "" } = options
-  const { onPaste = () => null, check = null } = options
+  const { onPaste = () => null, onTyped = () => null, check = null } = options
   if (fields.length === 0) {
     return Promise.resolve({})
   }
@@ -320,6 +328,7 @@ export function form(app: App, options: FormOptions): Promise<FormValues | null>
       fields: fields.map(openField),
       component,
       paste: onPaste,
+      typed: onTyped,
       check,
       focused: Math.max(
         0,
@@ -416,6 +425,12 @@ export function pasteInForm(state: AppState, text: string): boolean {
   if (pasted === null) {
     return false
   }
+  fillForm(dialog, pasted)
+  return true
+}
+
+/** Puts what a text says in the fields. */
+function fillForm(dialog: FormDialog, pasted: PastedFields): void {
   valuesChanged(dialog)
   for (const field of dialog.fields) {
     const value = pasted.values[field.name]
@@ -428,7 +443,30 @@ export function pasteInForm(state: AppState, text: string): boolean {
   dialog.focused = focused < 0 ? dialog.focused : focused
   dialog.note = pasted.note
   dialog.filled++
+}
+
+/**
+ * Fills the form from what was typed in it, when that is a text such as a URL. Returns whether it
+ * did: one with a mistake changes no value, and the form only says what is wrong.
+ */
+function takeTyped(dialog: FormDialog): boolean {
+  const typed = dialog.typed(valuesOf(dialog))
+  if (typed === null) {
+    return false
+  }
+  if (Object.keys(typed.values).length === 0) {
+    dialog.note = typed.note
+    return false
+  }
+  fillForm(dialog, typed)
   return true
+}
+
+/** Goes to another field, as many further as `step`, unless what was typed fills the form. */
+export function moveField(dialog: FormDialog, step: number): void {
+  if (!takeTyped(dialog)) {
+    dialog.focused = wrapIndex(dialog.focused + step, dialog.fields.length)
+  }
 }
 
 /** Takes the dialog off the screen. The next one takes its place. */
@@ -523,6 +561,9 @@ function validate(dialog: FormDialog, values: FormValues, names?: readonly strin
 
 /** Checks the form, then closes it with its values or goes to the first field that is wrong. */
 function submitForm(state: AppState, dialog: FormDialog): void {
+  if (takeTyped(dialog)) {
+    return
+  }
   const values = valuesOf(dialog)
   if (validate(dialog, values)) {
     closeDialog(state)
@@ -540,6 +581,7 @@ export async function checkForm(app: App): Promise<void> {
     return
   }
   const { label, needs, run } = dialog.check
+  takeTyped(dialog)
   valuesChanged(dialog)
   const values = valuesOf(dialog)
   if (!validate(dialog, values, needs)) {

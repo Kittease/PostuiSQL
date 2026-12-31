@@ -390,6 +390,78 @@ describe("a pasted URL", () => {
   })
 })
 
+describe("a URL that is typed as the name", () => {
+  for (const [columns, rows] of sizes) {
+    for (const key of ["tab", "shift+tab", "down", "enter"]) {
+      test(`fills the form on ${key} at ${columns}x${rows}`, async () => {
+        const ui = await open({ columns, rows })
+        await press(ui, "n")
+        ui.terminal.type(url)
+        assert.match(ui.screen(), /Host +localhost/)
+        await press(ui, key)
+        assert.match(ui.screen(), /› Name +sales/)
+        assert.match(ui.screen(), /Host +db\.example\.com/)
+        assert.match(ui.screen(), /Port +5433/)
+        assert.match(ui.screen(), /Database +sales/)
+        assert.match(ui.screen(), /User +ada/)
+        assert.match(ui.screen(), /Password +•{9}/)
+        assert.match(ui.screen(), /SSL mode +‹ require ›/)
+        assert.match(prose(ui), /Filled from the URL\./)
+        assert.doesNotMatch(ui.screen(), /s3cr|postgres:\/\/ada/)
+        // Nothing is saved before the user has seen the values.
+        assert.ok(!saved(ui).includes("repo/sales"))
+        await press(ui, "enter")
+        await press(ui, "n")
+        assert.equal(find(ui, "repo", "sales").host, "db.example.com")
+        assert.equal(find(ui, "repo", "sales").port, 5433)
+      })
+    }
+  }
+
+  test("is used by the test of the connection", async () => {
+    const ui = await open()
+    await press(ui, "n")
+    ui.terminal.type(url.replace("/sales", "/shop"))
+    ui.press("ctrl+t")
+    await tick(ui)
+    assert.match(prose(ui), /The connection works/)
+    assert.match(ui.screen(), /Host +db\.example\.com/)
+  })
+
+  test("keeps the name of a profile that is edited", async () => {
+    const ui = await open()
+    await press(ui, "e")
+    fill(ui, { name: url })
+    await press(ui, "tab")
+    assert.match(ui.screen(), /› Name +shop-local/)
+    await press(ui, "enter")
+    await press(ui, "n")
+    assert.equal(find(ui, "repo", "shop-local").host, "db.example.com")
+  })
+
+  test("with a mistake is explained, is not saved, and can be left", async () => {
+    const ui = await open()
+    await press(ui, "n")
+    ui.terminal.type("postgres://ada@db:99999/sales")
+    await press(ui, "tab")
+    assert.match(prose(ui), /The port in the connection URL must be a whole number/)
+    assert.match(ui.screen(), /› Host +localhost/)
+    await press(ui, "enter")
+    assert.match(ui.screen(), /› Name +postgres:\/\/ada@db:99999\/sales/)
+    assert.match(prose(ui), /The port in the connection URL must be a whole number/)
+    assert.equal(ui.app.state.dialogs.length, 1)
+  })
+
+  test("a name that is no URL is left as it is", async () => {
+    const ui = await open()
+    await press(ui, "n")
+    ui.terminal.type("postgres")
+    await press(ui, "tab")
+    assert.match(ui.screen(), /› Host +localhost/)
+    assert.match(ui.screen(), /Name +postgres/)
+  })
+})
+
 describe("the test of the connection", () => {
   const ref = { scope: "repo", name: "shop-local" } as const
 

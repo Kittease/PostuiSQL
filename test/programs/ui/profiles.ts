@@ -46,7 +46,8 @@ export async function run(): Promise<void> {
   await show("y")
   await show("y")
   await show("n")
-  paste("postgres://ada@db/shop")
+  // A terminal that does not mark a paste types it.
+  await show(..."postgres://ada@db/shop", "tab")
   await show("enter")
   console.log(JSON.stringify(profiles.items))
   console.log(profiles.items.map(({ scope, name }) => `${scope}/${name}`).join(" "))

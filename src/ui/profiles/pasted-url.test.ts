@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import type { FormValues } from "../components/dialog.ts"
-import { readPastedUrl } from "./pasted-url.ts"
+import { readPastedUrl, readTypedUrl } from "./pasted-url.ts"
 
 const empty: FormValues = {
   name: "",
@@ -105,6 +105,14 @@ test("a URL with a mistake changes nothing, and its password is not in the messa
     assert.equal(fields.note?.level, "error")
     assert.doesNotMatch(fields.note?.text ?? "", /hunter2/)
   }
+})
+
+test("a URL typed as the name gives way to the earlier name, or to the database", () => {
+  const typed: FormValues = { ...empty, name: "postgres://db/sales", user: "ada" }
+  assert.equal(readTypedUrl(typed, "")?.fields.values.name, "sales")
+  assert.equal(readTypedUrl(typed, "mine")?.fields.values.name, "mine")
+  assert.equal(readTypedUrl(typed, "")?.fields.values.user, "ada")
+  assert.equal(readTypedUrl({ ...empty, name: "sales" }, ""), null)
 })
 
 test("any other text is not for the form", () => {
