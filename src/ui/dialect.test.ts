@@ -1,12 +1,13 @@
 // What the interface takes from the dialect of the engine of the connection.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { inventedDialect } from "../core/fakes/index.ts"
-import type { Engine } from "../core/index.ts"
+import { fakeColumn, fakeTable, inventedDialect } from "../core/fakes/index.ts"
+import type { Engine, ForeignKey } from "../core/index.ts"
 import { defaultEngine } from "../engines/index.ts"
 import { postgresqlEngine } from "../engines/postgresql/postgresql.engine.ts"
 import { Highlighter } from "./editor/highlight.ts"
 import { hasPassword } from "./history/entries.ts"
+import { relationLayout } from "./structure/sections.ts"
 
 const invented: Engine = {
   id: "invented",
@@ -35,4 +36,30 @@ test("the dialect tells which words come before a password", () => {
   assert.equal(hasPassword("alter role ada password 'x'", inventedDialect), false)
   // A connection string has one in every dialect.
   assert.equal(hasPassword('copy "db://ada:x@host"', inventedDialect), true)
+})
+
+test("the Structure tab writes names as the dialect does", () => {
+  const { relation } = fakeTable({
+    oid: 1,
+    schema: "shop",
+    name: "orders",
+    columns: [fakeColumn("id", "bigint")],
+    primaryKey: ["id"],
+    rows: [],
+  })
+  const key: ForeignKey = {
+    name: "orders_fkey",
+    from: { schema: "shop", name: "orders" },
+    columns: ["id"],
+    to: { schema: "crm", name: "people" },
+    referencedColumns: ["ref"],
+    onUpdate: "no-action",
+    onDelete: "no-action",
+  }
+  const detail = { indexes: [], checks: [], triggers: [] }
+  const keys = { outgoing: [key], incoming: [] }
+  const { rows } = relationLayout(relation, detail, keys, inventedDialect)
+  const cells = rows.flatMap((row) => row?.cells ?? [])
+  assert.ok(cells.includes("PRIMARY KEY (`id`)"))
+  assert.ok(cells.includes("→ `crm`.`people` (`ref`)"))
 })

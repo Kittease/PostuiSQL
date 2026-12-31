@@ -90,3 +90,17 @@ test("the dialect of PostgreSQL is only named by its engine, its client and the 
   )
   assert.deepEqual(naming, [])
 })
+
+test("names and values are quoted by the dialect, not by the rules of PostgreSQL", () => {
+  const source = resolve(core, "..")
+  const files = globSync(["ui/**/*.ts", "cli/**/*.ts", "sql/**/*.ts"], { cwd: source })
+    .map((file) => file.split(sep).join("/"))
+    // The completion still quotes by itself.
+    .filter((file) => !/test(?:ing)?\.ts$/.test(file) && file !== "sql/complete.ts")
+  assert.ok(files.length > 200)
+  for (const file of [...files, "db/linked-rows.ts", "db/referenced-rows.ts"]) {
+    const text = readFileSync(resolve(source, file), "utf8")
+    // `dialect.quoteIdentifier` is not an import.
+    assert.doesNotMatch(text, /import \{[^}]*\bquote(?:Identifier|Literal)\b/, file)
+  }
+})
