@@ -952,7 +952,7 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
 
 ### Tests of the engines
 
-- **The tests of `v0.1.0` are the proof.** They change in their import lines only. When a function gains a dialect, `src/engines/postgresql/` exports the version bound to PostgreSQL, with the old name and arguments, and its tests import that one. `guard:tests` must therefore ignore the paths of imports and follow files that move.
+- **The tests of `v0.1.0` are the proof.** They change in their import lines only. When a function gains a dialect, `src/engines/postgresql/` exports the version bound to PostgreSQL, with the old name and arguments, and its tests import that one. `guard:tests` ignores the paths of imports and follows files that move.
 - The fakes of `src/core/fakes` stay PostgreSQL, and so does `--demo`.
 - Each engine has the same `shop` data, as far as its types go: `seed/*.sql` for PostgreSQL, where they are, `seed/mysql/` for MySQL and MariaDB, `seed/sqlite/`. A table that only makes sense for one engine is only there.
 - `docker-compose.yml` has one service per server, behind a profile so that `npm run db:up` still starts PostgreSQL alone: 54329 PostgreSQL, 54330 MySQL, 54331 MariaDB. SQLite is a file in a temporary directory.
@@ -1031,7 +1031,12 @@ It measures the native executable on the seed, as `npm run bench` does, and fail
 
 It fails when a test, a snapshot, or a line of `docs/keys.md` or `docs/cli.md` of `v0.1.0` changed or is gone. Those documents are generated for the comparison, so an old one on the disk does not matter. CI runs it on every push.
 
-- Adding is free. A file of tests may move, and its imports may change, as long as each test stays the same. The helpers and the loops of a file of tests count as tests, and so do the native comparisons of `test/programs/`.
+- Adding is free. A file of tests may move, and the paths of its imports may change, as long as each test stays the same.
+  - It moves as a whole to one new file, with its snapshots next to it. It is compared with that file only, so that a change cannot hide behind the same helper in another one. Its tests cannot be split between files, or join those of a file that `v0.1.0` had.
+  - It must still run the same way: a unit test cannot become an integration test.
+  - A path given to `new URL(..., import.meta.url)` may change when it leads to the same file from the new place.
+  - An import may come from another module of ours, but a name must stand for the same export: `accept as check` instead of `check` is a change, and so is another package.
+- The helpers and the loops of a file of tests count as tests, and so do the native comparisons of `test/programs/`.
 - A change that is right for PostgreSQL users is approved with `npm run guard:tests -- --approve "<reason>" "<part of its name>"`, which writes it in `test/guard/approved.json`. The approval is for that text only: the next change needs another one.
 
 ## Testing
