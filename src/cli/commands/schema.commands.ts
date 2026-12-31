@@ -3,11 +3,14 @@ import type {
   ForeignKey,
   Index,
   Key,
+  Policy,
   Relation,
   Column as RelationColumn,
+  RowSecurity,
 } from "../../core/index.ts"
 import { relationRef, visible } from "../../core/index.ts"
 import { foreignKeysOf, type RelationForeignKeys, withoutSystemSchemas } from "../../db/catalog.ts"
+import { hasRowSecurity } from "../../db/policies.ts"
 import { relationKey } from "../../db/relations.ts"
 import type { Column, Row } from "../../io/rows.ts"
 import type { CommandContext } from "../context.ts"
@@ -103,7 +106,7 @@ interface Description {
 /** `postuisql schema show`: what is needed to query a table and to join it with others. */
 const schemaShowCommand: Command = {
   name: "schema show",
-  summary: "Show the columns, keys, foreign keys and indexes of a table or a view",
+  summary: "Show the columns, keys, foreign keys, indexes and policies of a table or a view",
   arguments: [
     profileArgument,
     {
@@ -134,12 +137,22 @@ const schemaShowCommand: Command = {
       name: "indexes",
       description: "List of: name, keys, unique, primary, method, definition",
     },
+    {
+      name: "row_security",
+      description:
+        "enabled, forced. The policies are only applied when enabled, and to the owner of the table when forced too",
+    },
+    {
+      name: "policies",
+      description:
+        "The row level security policies. List of: name, command, permissive, roles, using, with_check",
+    },
   ],
   examples: [
     {
       command: "postuisql schema show shop order_line_returns --format json",
       stdout:
-        '[{"schema":"public","name":"order_line_returns","kind":"table","estimated_rows":200,"columns":[{"name":"id","type":"bigint","nullable":false,"default":null,"identity":"by-default","generated":false},{"name":"order_id","type":"bigint","nullable":false,"default":null,"identity":null,"generated":false},{"name":"line_number","type":"integer","nullable":false,"default":null,"identity":null,"generated":false},{"name":"reason","type":"text","nullable":true,"default":null,"identity":null,"generated":false},{"name":"returned_at","type":"timestamp with time zone","nullable":false,"default":null,"identity":null,"generated":false}],"primary_key":{"name":"order_line_returns_pkey","columns":["id"]},"unique_keys":[],"foreign_keys":[{"name":"order_line_returns_order_id_line_number_fkey","columns":["order_id","line_number"],"to_schema":"public","to_table":"order_lines","to_columns":["order_id","line_number"],"on_update":"no-action","on_delete":"no-action"}],"referenced_by":[],"indexes":[{"name":"order_line_returns_pkey","keys":["id"],"unique":true,"primary":true,"method":"btree","definition":"CREATE UNIQUE INDEX order_line_returns_pkey ON public.order_line_returns USING btree (id)"}]}]',
+        '[{"schema":"public","name":"order_line_returns","kind":"table","estimated_rows":200,"columns":[{"name":"id","type":"bigint","nullable":false,"default":null,"identity":"by-default","generated":false},{"name":"order_id","type":"bigint","nullable":false,"default":null,"identity":null,"generated":false},{"name":"line_number","type":"integer","nullable":false,"default":null,"identity":null,"generated":false},{"name":"reason","type":"text","nullable":true,"default":null,"identity":null,"generated":false},{"name":"returned_at","type":"timestamp with time zone","nullable":false,"default":null,"identity":null,"generated":false}],"primary_key":{"name":"order_line_returns_pkey","columns":["id"]},"unique_keys":[],"foreign_keys":[{"name":"order_line_returns_order_id_line_number_fkey","columns":["order_id","line_number"],"to_schema":"public","to_table":"order_lines","to_columns":["order_id","line_number"],"on_update":"no-action","on_delete":"no-action"}],"referenced_by":[],"indexes":[{"name":"order_line_returns_pkey","keys":["id"],"unique":true,"primary":true,"method":"btree","definition":"CREATE UNIQUE INDEX order_line_returns_pkey ON public.order_line_returns USING btree (id)"}],"row_security":{"enabled":false,"forced":false},"policies":[]}]',
     },
   ],
   run: async (context) => {
@@ -171,6 +184,8 @@ async function printRow(context: CommandContext, description: Description): Prom
     "foreign_keys",
     "referenced_by",
     "indexes",
+    "row_security",
+    "policies",
   ]
   const rows = context.rows([
     ...relationColumns,
@@ -184,6 +199,8 @@ async function printRow(context: CommandContext, description: Description): Prom
     jsonList(foreignKeys.outgoing.map(outgoingJson)),
     jsonList(foreignKeys.incoming.map(incomingJson)),
     jsonList(indexes.map(indexJson)),
+    rowSecurityJson(relation.rowSecurity),
+    jsonList(relation.rowSecurity.policies.map(policyJson)),
   ])
   await rows.end()
 }
@@ -242,10 +259,25 @@ function indexJson(index: Index): string {
   })
 }
 
+function rowSecurityJson({ enabled, forced }: RowSecurity): string {
+  return JSON.stringify({ enabled, forced })
+}
+
+function policyJson(policy: Policy): string {
+  return JSON.stringify({
+    name: policy.name,
+    command: policy.command,
+    permissive: policy.permissive,
+    roles: policy.roles,
+    using: policy.using,
+    with_check: policy.check,
+  })
+}
+
 /** Prints a heading, then a small table for each kind of thing that the relation has. */
 async function printSections(context: CommandContext, description: Description): Promise<void> {
   const { relation, foreignKeys, indexes } = description
-  const { primaryKey, estimatedRows } = relation
+  const { primaryKey, estimatedRows, rowSecurity } = relation
   const size = estimatedRows === null ? "" : `, about ${estimatedRows} rows`
   await context.print(visible(`${relationKey(relationRef(relation))} (${relation.kind}${size})`))
   await context.print("\n")
@@ -302,6 +334,24 @@ async function printSections(context: CommandContext, description: Description):
     "Indexes",
     ["name", "unique", "definition"],
     indexes.map((index): Row => [index.name, yesOrNo(index.unique), index.definition]),
+  )
+  const state: Row = [yesOrNo(rowSecurity.enabled), yesOrNo(rowSecurity.forced)]
+  const states = hasRowSecurity(rowSecurity) ? [state] : []
+  await printSection(context, "Row security", ["enabled", "forced on the owner"], states)
+  await printSection(
+    context,
+    "Policies",
+    ["name", "command", "kind", "roles", "using", "with check"],
+    rowSecurity.policies.map(
+      (policy): Row => [
+        policy.name,
+        policy.command,
+        policy.permissive ? "permissive" : "restrictive",
+        policy.roles.join(", "),
+        policy.using ?? "",
+        policy.check ?? "",
+      ],
+    ),
   )
 }
 

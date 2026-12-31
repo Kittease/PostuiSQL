@@ -133,6 +133,70 @@ describe("schema show", () => {
     }
   })
 
+  describe("row level security", () => {
+    const services = () =>
+      createFakeServices(
+        new FakeDatabase({
+          name: "shop",
+          tables: [
+            fakeTable({
+              oid: 1,
+              name: "notes",
+              columns: [fakeColumn("id", "bigint")],
+              rows: [],
+              rowSecurity: {
+                enabled: true,
+                forced: false,
+                policies: [
+                  {
+                    name: "own",
+                    permissive: false,
+                    roles: ["app", "readonly"],
+                    command: "UPDATE",
+                    using: "(id > 0)",
+                    check: null,
+                  },
+                ],
+              },
+            }),
+          ],
+          foreignKeys: [],
+          enums: [],
+        }),
+      )
+
+    test("is in the JSON, with the documented keys", async () => {
+      const argv = ["schema", "show", "shop-local", "notes", "--format=json"]
+      const [notes] = JSON.parse((await run(argv, services())).stdout)
+      assert.deepEqual(Object.keys(notes), documented("schema show"))
+      assert.deepEqual(notes.row_security, { enabled: true, forced: false })
+      assert.deepEqual(notes.policies, [
+        {
+          name: "own",
+          command: "UPDATE",
+          permissive: false,
+          roles: ["app", "readonly"],
+          using: "(id > 0)",
+          with_check: null,
+        },
+      ])
+      const output = commands.find((command) => command.name === "schema show")?.output ?? []
+      const description = output.find(({ name }) => name === "policies")?.description ?? ""
+      assert.ok(description.includes(Object.keys(notes.policies[0]).join(", ")), description)
+    })
+
+    test("has its sections, which another table does not have", async () => {
+      const notes = await run(["schema", "show", "shop-local", "notes"], services())
+      assert.match(
+        notes.stdout,
+        /\n\nRow security:\nenabled +forced on the owner\n[- ]+\nyes +no\n/,
+      )
+      assert.match(notes.stdout, /\nown +UPDATE +restrictive +app, readonly +\(id > 0\)\n/)
+      const orders = await run(["schema", "show", "shop-local", "orders"])
+      assert.doesNotMatch(orders.stdout, /Row security|Policies/)
+    })
+  })
+
   test("lays a table out in sections, without the empty ones", async () => {
     const orders = await run(["schema", "show", "shop-local", "public.orders"])
     assert.match(orders.stdout, /^public\.orders \(table, about 1000000 rows\)\n/)

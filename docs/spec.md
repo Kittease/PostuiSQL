@@ -387,7 +387,7 @@ postuisql --version
   - It prints a title and a table per block. JSON has one object per block, with its `rows` and its `error`, null when it worked. CSV has one line per value: `block`, `title`, `row`, `column`, `value`.
   - A block that fails is marked and the others still run; the exit code is then `1`, whatever the cause. The rows read before the error stay in the output. Stderr has a line per block with its count and time, and the whole error.
   - A block left out because of a mistake in the file is only a warning.
-- `schema show` gives one row, whose `columns`, keys, `foreign_keys`, `referenced_by` and `indexes` are JSON lists. As a table, it is laid out in sections instead. Without a schema, a table is found through the search path, as in a query.
+- `schema show` gives one row, whose `columns`, keys, `foreign_keys`, `referenced_by`, `indexes` and `policies` are JSON lists, and `row_security` a JSON object. As a table, it is laid out in sections instead. Without a schema, a table is found through the search path, as in a query.
 - `schema list` leaves out the schemas of PostgreSQL, unless `--schema` names one.
 - A command that takes a `<profile>` takes the name of a saved one, not a URL. It looks for the password in the keychain, in `PGPASSWORD`, then in the pgpass file, and never asks for it. Mistakes in `profiles.toml` are warnings on stderr.
 - A profile, a schema or a table that does not exist is a usage error (`2`) that names what exists. Whatever prevents connecting ends with `3`, a database that does not exist included.
