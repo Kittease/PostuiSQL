@@ -1,11 +1,12 @@
 // Runs every example of the guide, as `postuisql agent-guide` prints it, on a copy of the seed.
 import assert from "node:assert/strict"
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { delimiter, dirname, join } from "node:path"
 import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { type CliResult, createCliProject } from "./helpers/cli.ts"
 import { createTestDatabase } from "./helpers/db.ts"
+import { runInTerminal, withoutTerminal } from "./helpers/terminal.ts"
 
 const db = createTestDatabase()
 const cli = createCliProject("")
@@ -83,14 +84,34 @@ writeFileSync(join(bin, "postuisql"), `#!/bin/sh\nexec "${process.execPath}" "${
   mode: 0o755,
 })
 
-function run(command: string): CliResult {
+const env = {
+  PATH: `${bin}${delimiter}${process.env.PATH}`,
+  PGPASSWORD: "postuisql",
+  NO_COLOR: "1",
+}
+
+function writeProfilesFor(command: string): void {
   // These only read the file, so they can print it as it is in the guide.
   const isLocal = command.startsWith("postuisql profiles ")
   writeProjectFile(profilesPath, isLocal ? shownProfiles : realProfiles)
-  return cli.runWith("sh", ["-c", `cd "${project}" || exit\n${command}`], {
-    PATH: `${bin}${delimiter}${process.env.PATH}`,
-    PGPASSWORD: "postuisql",
+}
+
+/** Runs a command line as a script does: its output goes to a pipe. */
+function runInPipe(command: string): CliResult {
+  writeProfilesFor(command)
+  return cli.runWith("sh", ["-c", `cd "${project}" || exit\n${command}`], env)
+}
+
+/** Runs a command line as a person does: its output goes to a terminal. */
+async function runOnTerminal(command: string): Promise<CliResult> {
+  writeProfilesFor(command)
+  const errors = join(cli.directory, "stderr")
+  const program = runInTerminal(["sh", "-c", `{ ${command}\n} 2>"${errors}"`], {
+    cwd: project,
+    env: cli.environment(env),
   })
+  const status = await program.ended
+  return { status, stdout: program.printed(), stderr: readFileSync(errors, "utf8") }
 }
 
 /** Writes an answer as in the guide: its directory, its user, and always the same time. */
@@ -115,8 +136,14 @@ describe("each example of the guide answers what the guide says", () => {
   })
 
   for (const { command, status, stdout, stderr } of examples) {
-    test(command, () => {
-      assert.deepEqual(asShown(run(command)), { status, stdout, stderr })
+    test(command, { skip: withoutTerminal }, async () => {
+      assert.deepEqual(asShown(await runOnTerminal(command)), { status, stdout, stderr })
+    })
+
+    test(`in a pipe: ${command}`, () => {
+      // Only the count and the time are for a terminal.
+      const told = command.includes(" --summary") ? stderr : stderr.replace(/^.* in 12 ms\n/gm, "")
+      assert.deepEqual(asShown(runInPipe(command)), { status, stdout, stderr: told })
     })
   }
 })

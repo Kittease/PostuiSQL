@@ -92,6 +92,7 @@ async function runBlock(
         format: context.format,
         rows: printer.rows,
         note: (line) => context.note(`${label}: ${line}`),
+        summary: (line) => context.summary(`${label}: ${line}`),
         clock: context.services.clock,
       },
     )

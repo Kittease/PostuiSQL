@@ -118,7 +118,7 @@ describe("reports", () => {
     assert.equal(String(pending.rows.length), count)
     assert.deepEqual(Object.keys(revenue.rows[0]), ["month", "orders", "revenue"])
     assert.ok(days.rows.length > 0)
-    assert.match(stderr, /^Block 1 \(Revenue this month\): 1 row in \d+ ms\n/)
+    assert.equal(stderr, "")
   })
 
   test("run marks a block that fails and still runs the others", () => {

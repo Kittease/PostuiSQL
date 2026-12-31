@@ -5,7 +5,7 @@ import { computedField, createFakeServices, type FakeServices } from "../../core
 import { ConnectionError, PgError, type Report, type ReportBlock } from "../../core/index.ts"
 import { CsvParser } from "../../io/csv.ts"
 import { OutputClosed } from "../io.ts"
-import { runInMemory, type TestProcess } from "../testing.ts"
+import { destinations, runInMemory, type TestProcess } from "../testing.ts"
 import { commands } from "./index.ts"
 
 const integer = 23
@@ -68,6 +68,8 @@ const failing = [
   sqlBlock("", "select nope"),
   sqlBlock("3", "select n"),
 ]
+/** What a block that runs `select nope` tells. */
+const unknownColumn = 'column "nope" does not exist\ncode: 42703\nposition: 8 (line 1, column 8)'
 const rows = [
   { n: 1, t: "a" },
   { n: 2, t: null },
@@ -160,7 +162,7 @@ describe("reports run", () => {
     for (const { title, rows: found } of blocks) {
       assert.ok(found.length > 0, title)
     }
-    assert.match(stderr, /^Block 1 \(Revenue this month\): 1 row in 0 ms\nBlock 2 /)
+    assert.equal(stderr, "")
     assert.equal(services.connections.opened.length, 1)
     assert.equal(services.connections.current, null, "the connection is left open")
   })
@@ -169,15 +171,16 @@ describe("reports run", () => {
     const services = withReport(failing)
     const { status, stdout, stderr } = await run([...runR, "--format=json"], { services })
     assert.equal(status, 1)
-    const message = 'column "nope" does not exist\ncode: 42703\nposition: 8 (line 1, column 8)'
     const common = { snippet: null, type: "table" }
     assert.deepEqual(JSON.parse(stdout), [
       { block: 1, title: "One", ...common, rows, error: null },
-      { block: 2, title: null, ...common, rows: [], error: message },
+      { block: 2, title: null, ...common, rows: [], error: unknownColumn },
       { block: 3, title: "3", ...common, rows, error: null },
     ])
-    assert.ok(stderr.includes(`\nBlock 2: error: ${message}\n`), stderr)
-    assert.match(stderr, /\nerror: 1 of 3 blocks failed: Block 2\.\n$/)
+    assert.equal(
+      stderr,
+      `Block 2: error: ${unknownColumn}\nerror: 1 of 3 blocks failed: Block 2.\n`,
+    )
     assert.deepEqual(
       Object.keys(JSON.parse(stdout)[0]),
       commands
@@ -186,6 +189,34 @@ describe("reports run", () => {
         .slice(0, 6),
     )
   })
+
+  for (const { name, process, isSummarized } of destinations) {
+    const told = isSummarized ? "the count and time of each block" : "only the errors"
+    test(`to ${name}, tells ${told}`, async () => {
+      for (const format of ["table", "json", "csv"]) {
+        const args = [...runR, "--format", format]
+        const worked = await run(args, {
+          services: withReport([sqlBlock("One", "select n"), sqlBlock("", "select n")]),
+          ...process,
+        })
+        assert.equal(worked.status, 0)
+        const counts = "Block 1 (One): 2 rows in 0 ms\nBlock 2: 2 rows in 0 ms\n"
+        assert.equal(worked.stderr, isSummarized ? counts : "")
+
+        const failed = await run(args, {
+          services: withReport([sqlBlock("One", "select n"), sqlBlock("", "select nope")]),
+          ...process,
+          env: { NO_COLOR: "1" },
+        })
+        assert.equal(failed.status, 1)
+        const count = isSummarized ? "Block 1 (One): 2 rows in 0 ms\n" : ""
+        assert.equal(
+          failed.stderr,
+          `${count}Block 2: error: ${unknownColumn}\nerror: 1 of 2 blocks failed: Block 2.\n`,
+        )
+      }
+    })
+  }
 
   test("prints a table per block", async () => {
     const { status, stdout } = await run(runR, { services: withReport(failing) })

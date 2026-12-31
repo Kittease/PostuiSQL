@@ -46,7 +46,10 @@ export type CommandExample = {
   command: string
   /** What it prints on stdout, without the last line break. Empty when it prints nothing. */
   stdout: string
-  /** What it prints on stderr, written like `stdout`. The test accepts any duration. */
+  /**
+   * What it prints on stderr when stdout is a terminal, written like `stdout`. The test accepts any
+   * duration.
+   */
   stderr?: string
   /** The exit code, when it is not 0. */
   status?: ExitCode

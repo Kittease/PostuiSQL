@@ -5,8 +5,10 @@ import { runCli, type UiRequest } from "./run.ts"
 /** What a test changes in the process a command line runs in. */
 export type TestProcess = {
   commands: readonly Command[]
-  /** The width of the terminal on stdout. Leave it out when stdout is a pipe. */
+  /** The width of the terminal on stdout and stderr. Leave it out when they are pipes or files. */
   terminal?: number
+  /** Whether stderr is a terminal, when stdout is not one (default: `false`). */
+  stderrTerminal?: boolean
   /** Whether stdin is a terminal (default: `false`). */
   stdinTerminal?: boolean
   /** What is sent to stdin. */
@@ -19,6 +21,17 @@ export type TestProcess = {
   /** Replaces the writes to stdout. */
   write?: (text: string) => Promise<void>
 }
+
+/** Where stdout and stderr can go, and whether the count of rows and the time are then written. */
+export const destinations: readonly {
+  readonly name: string
+  readonly process: Pick<TestProcess, "terminal" | "stderrTerminal" | "env">
+  readonly isSummarized: boolean
+}[] = [
+  { name: "a terminal", process: { terminal: 120, env: { NO_COLOR: "1" } }, isSummarized: true },
+  { name: "a pipe, in a terminal", process: { stderrTerminal: true }, isSummarized: false },
+  { name: "a file, without a terminal", process: {}, isSummarized: false },
+]
 
 /** Runs a command line in memory and returns what it printed. */
 export async function runInMemory(argv: readonly string[], options: TestProcess) {
@@ -56,7 +69,7 @@ export async function runInMemory(argv: readonly string[], options: TestProcess)
         write: async (text) => {
           stderr += text
         },
-        terminal,
+        terminal: terminal || options.stderrTerminal === true,
         columns: options.terminal,
       },
       stdinTerminal: options.stdinTerminal ?? false,

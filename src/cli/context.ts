@@ -42,8 +42,13 @@ export type CommandContext = {
   rows: (columns: readonly Column[]) => RowPrinter
   /** Writes text that is the result itself, such as a document, on stdout. */
   print: (text: string) => Promise<void>
-  /** Writes a line that is not data, such as a notice or a duration, on stderr. */
+  /** Writes a line that is not data, such as a notice or a warning, on stderr. */
   note: (line: string) => Promise<void>
+  /**
+   * Writes what a command that worked did, such as its count of rows and its time, on stderr. Only
+   * when stdout is a terminal: in a pipe or a file, the data is the whole answer.
+   */
+  summary: (line: string) => Promise<void>
   /** Every registered command. */
   commands: readonly CommandDefinition[]
 }

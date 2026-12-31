@@ -4,7 +4,7 @@ import { describe, test } from "node:test"
 import { computedField, createFakeServices, type FakeServices } from "../../core/fakes/index.ts"
 import { type Notice, PgError, type PgErrorFields } from "../../core/index.ts"
 import { OutputClosed } from "../io.ts"
-import { runInMemory, type TestProcess } from "../testing.ts"
+import { destinations, runInMemory, type TestProcess } from "../testing.ts"
 import { commands } from "./index.ts"
 
 const integer = 23
@@ -34,10 +34,7 @@ describe("what is printed", () => {
   test("JSON has the types of the columns, and stdout has nothing else", async () => {
     const services = counting("select 1 as n", 1)
     const result = await run(["shop-local", "select 1 as n", "--format", "json"], { services })
-    assert.deepEqual(
-      [result.status, result.stdout, result.stderr],
-      [0, '[{"n":1}]\n', "1 row in 0 ms\n"],
-    )
+    assert.deepEqual([result.status, result.stdout, result.stderr], [0, '[{"n":1}]\n', ""])
     assert.equal(services.connections.current, null, "the connection is left open")
   })
 
@@ -80,7 +77,10 @@ describe("what is printed", () => {
       ["insert into orders default values", "csv", "", "INSERT: 1 row in 0 ms\n"],
       ["create table t ()", "table", "", "CREATE TABLE in 0 ms\n"],
     ] as const) {
-      const result = await run(["shop-local", sql, "--write", "--format", format], { services })
+      const result = await run(["shop-local", sql, "--write", "--format", format], {
+        services,
+        terminal: 80,
+      })
       assert.deepEqual([result.status, result.stdout, result.stderr], [0, stdout, stderr])
     }
   })
@@ -97,13 +97,13 @@ describe("what is printed", () => {
     services.shop.respond("do 'x'", { command: "DO", notices: [notice] })
     const { status, stdout, stderr } = await run(["shop-local", "do 'x'"], { services })
     assert.deepEqual([status, stdout], [0, ""])
-    assert.equal(stderr, "warning: careful\\x1b[31m\ndetail: Some detail.\nDO in 0 ms\n")
+    assert.equal(stderr, "warning: careful\\x1b[31m\ndetail: Some detail.\n")
   })
 
   test("rows are written before the next ones are read", async () => {
     const services = counting("select n", 60_000)
     let written = 0
-    const { stderr } = await run(["shop-local", "select n", "--format=csv"], {
+    await run(["shop-local", "select n", "--format=csv"], {
       services,
       write: async (text) => {
         written += text.length
@@ -114,9 +114,46 @@ describe("what is printed", () => {
         }
       },
     })
-    assert.match(stderr, /^60000 rows in/)
     assert.ok(written > 300_000)
   })
+})
+
+describe("the count of rows and the time", () => {
+  for (const { name, process, isSummarized } of destinations) {
+    test(`to ${name}`, async () => {
+      for (const format of ["table", "json", "csv"]) {
+        const args = ["shop-local", "select n", "--format", format]
+        const all = await run(args, { services: counting("select n", 100), ...process })
+        assert.equal(all.status, 0)
+        assert.match(all.stdout, /\b100\b/, "a row is missing without --limit")
+        assert.equal(all.stderr, isSummarized ? "100 rows in 0 ms\n" : "")
+
+        const services = counting("select n", 100)
+        const cut = await run([...args, "--limit=3"], { services, ...process })
+        assert.equal(cut.status, 0)
+        assert.doesNotMatch(cut.stdout, /\b4\b/)
+        const line = "3 rows (stopped by --limit, there may be more) in 0 ms\n"
+        assert.equal(cut.stderr, isSummarized ? line : "")
+
+        services.shop.failOn("nope", serverError({ code: "42703", message: "No nope." }))
+        const failed = await run(["shop-local", "select nope", "--format", format], {
+          services,
+          ...process,
+          env: { NO_COLOR: "1" },
+        })
+        assert.deepEqual([failed.status, failed.stdout], [1, ""])
+        assert.equal(failed.stderr, "error: No nope.\ncode: 42703\n")
+      }
+    })
+
+    test(`to ${name}, with --summary`, async () => {
+      const services = createFakeServices()
+      services.shop.respond("delete from orders", { command: "DELETE 64" })
+      const args = ["shop-local", "delete from orders", "--write", "--summary"]
+      const { status, stdout, stderr } = await run(args, { services, ...process })
+      assert.deepEqual([status, stdout, stderr], [0, "", "DELETE: 64 rows in 0 ms\n"])
+    })
+  }
 })
 
 describe("--limit", () => {
@@ -129,7 +166,7 @@ describe("--limit", () => {
   ] as const) {
     test(`${limit} of 100 rows`, async () => {
       const services = counting("select n", 100)
-      const args = ["shop-local", "select n", "--format=json", `--limit=${limit}`]
+      const args = ["shop-local", "select n", "--format=json", `--limit=${limit}`, "--summary"]
       const { status, stdout, stderr } = await run(args, { services })
       assert.equal(status, 0)
       assert.equal(JSON.parse(stdout).length, printed)
@@ -170,7 +207,7 @@ describe("writing", () => {
     const services = createFakeServices()
     services.shop.respond(wipe, { command: "DELETE 64" })
     const { status, stderr } = await run(["shop-local", wipe, "--write"], { services })
-    assert.deepEqual([status, stderr], [0, "DELETE: 64 rows in 0 ms\n"])
+    assert.deepEqual([status, stderr], [0, ""])
     assert.deepEqual(sent(services), [wipe])
   })
 

@@ -3,14 +3,18 @@ import { join } from "node:path"
 import { describe, test } from "node:test"
 import { parseSnippet, snippetFiles } from "../../config/snippets.ts"
 import { computedField, createFakeServices, type FakeServices } from "../../core/fakes/index.ts"
-import type { ConfigProblem, Scope, Snippet } from "../../core/index.ts"
-import { runInMemory } from "../testing.ts"
+import { type ConfigProblem, PgError, type Scope, type Snippet } from "../../core/index.ts"
+import { destinations, runInMemory, type TestProcess } from "../testing.ts"
 import { commands } from "./index.ts"
 
 const text = 25
 
-function run(args: readonly string[], services: FakeServices = createFakeServices()) {
-  return runInMemory(["snippets", ...args], { commands, services })
+function run(
+  args: readonly string[],
+  services: FakeServices = createFakeServices(),
+  process: Partial<TestProcess> = {},
+) {
+  return runInMemory(["snippets", ...args], { commands, services, ...process })
 }
 
 function fileOf(scope: Scope, name: string): string {
@@ -170,6 +174,25 @@ describe("snippets run", () => {
     await run([...args, "--param", "since=2020-02-02"], services)
     assert.deepEqual(bound, [["2026-01-01"], ["2020-02-02"]])
   })
+
+  for (const { name, process, isSummarized } of destinations) {
+    test(`to ${name}, ${isSummarized ? "tells" : "does not tell"} the count and the time`, async () => {
+      for (const format of ["table", "json", "csv"]) {
+        const args = ["run", "sales/since", "--profile=shop-local", "--format", format]
+        const { services } = recording(since)
+        const worked = await run(args, services, process)
+        assert.equal(worked.status, 0)
+        assert.match(worked.stdout, /1/)
+        assert.equal(worked.stderr, isSummarized ? "1 row in 0 ms\n" : "")
+
+        const fields = { severity: "ERROR", code: "XX000", message: "It broke." }
+        services.shop.failOn("select 1", new PgError(fields))
+        const failed = await run(args, services, { ...process, env: { NO_COLOR: "1" } })
+        assert.deepEqual([failed.status, failed.stdout], [1, ""])
+        assert.equal(failed.stderr, "error: It broke.\ncode: XX000\n")
+      }
+    })
+  }
 
   test("a parameter without a value ends with 2, without connecting", async () => {
     const services = withSnippets(

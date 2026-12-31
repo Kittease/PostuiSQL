@@ -1,7 +1,7 @@
 // Runs the command line on a copy of the seed, with Node and as a native executable.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -10,6 +10,7 @@ import type { ScopedRef } from "../src/core/index.ts"
 import { type CliResult, cliProfile, createCliProject, type Env } from "./helpers/cli.ts"
 import { createTestDatabase } from "./helpers/db.ts"
 import { closedPort } from "./helpers/servers.ts"
+import { runInTerminal, withoutTerminal } from "./helpers/terminal.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const db = createTestDatabase()
@@ -30,7 +31,7 @@ function run(
   return cli.run(args, env, input)
 }
 
-/** A query takes more or less time. */
+/** A query takes more or less time, which --summary tells. */
 function withoutTime({ status, stdout, stderr }: CliResult): CliResult {
   return { status, stdout, stderr: stderr.replace(/ in \d+ ms$/gm, "") }
 }
@@ -178,13 +179,50 @@ describe("the password", () => {
   })
 })
 
-test("the native executable prints the same as Node", () => {
-  const executable = join(directory, "postuisql.exe")
+/** The app as its users run it, built by the first test that needs it. */
+const executable = join(directory, "postuisql.exe")
+
+function buildExecutable(): void {
+  if (existsSync(executable)) {
+    return
+  }
   const build = spawnSync(process.execPath, ["scripts/build.ts", "src/main.ts", executable], {
     cwd: root,
     encoding: "utf8",
   })
   assert.equal(build.status, 0, build.stdout + build.stderr)
+}
+
+test("the native executable gives the count and the time to a terminal, not to a pipe", {
+  skip: withoutTerminal,
+}, async () => {
+  buildExecutable()
+  const errors = join(directory, "stderr")
+  const query = `"${executable}" query seed "SELECT id FROM orders ORDER BY id" --limit 3 --format csv`
+  /** Runs a command line in a terminal, where only `stdout` and `stderr` say where they go. */
+  const inTerminal = async (line: string): Promise<string> => {
+    const env = cli.environment({ PGPASSWORD: "readonly" })
+    const program = runInTerminal(["sh", "-c", line], { cwd: cli.cwd, env })
+    assert.equal(await program.ended, 0, program.output())
+    return program.printed()
+  }
+  const rows = "id\n1\n2\n3\n"
+  const summary = /^3 rows \(stopped by --limit, there may be more\) in \d+ ms\n$/
+
+  const shown = await inTerminal(query)
+  assert.ok(shown.startsWith(rows), shown)
+  assert.match(shown.slice(rows.length), summary)
+  // stderr still is the terminal here, as in the command line of a person.
+  assert.equal(await inTerminal(`${query} | cat`), rows)
+  assert.equal(await inTerminal(`${query} >"${errors}.out"`), "")
+  assert.equal(readFileSync(`${errors}.out`, "utf8"), rows)
+
+  await inTerminal(`${query} --summary 2>"${errors}" | cat`)
+  assert.match(readFileSync(errors, "utf8"), summary)
+})
+
+test("the native executable prints the same as Node", () => {
+  buildExecutable()
   writeFileSync(join(cli.cwd, "q.sql"), "\uFEFFSELECT 1 AS n;\n")
   for (const folder of ["queries", "reports"]) {
     mkdirSync(join(cli.cwd, folder))
@@ -206,6 +244,7 @@ test("the native executable prints the same as Node", () => {
     [0, ["query", "seed", "SELECT :a::int[] AS a", "--param=a={1,2}", "--format=json"]],
     [0, ["query", "seed", "-", "--format=csv"], undefined, "SELECT 'é🐘' AS text"],
     [0, ["query", "seed", "--file=q.sql"]],
+    [0, ["query", "seed", "--file=q.sql", "--summary"]],
     [0, ["query", "seed", "DO $$ BEGIN RAISE NOTICE 'Hello'; END $$", "--format=json"]],
     [1, ["query", "seed", "SELECT :a, nope", "--param=a=1"]],
     [1, ["query", "writable", "CREATE TABLE public.t ()", "--write"]],

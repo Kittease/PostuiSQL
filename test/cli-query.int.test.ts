@@ -27,10 +27,10 @@ function query(args: readonly string[], input?: string) {
 }
 
 describe("what is printed", () => {
-  test("select 1 as n is [{n: 1}] in JSON, with the time on stderr", () => {
+  test("select 1 as n is [{n: 1}] in JSON, and nothing else is written to a pipe", () => {
     const { status, stdout, stderr } = query(["seed", "select 1 as n", "--format", "json"])
     assert.deepEqual([status, stdout], [0, '[{"n":1}]\n'])
-    assert.match(stderr, /^1 row in \d+ ms\n$/)
+    assert.equal(stderr, "")
   })
 
   test("the values of the types of the database", () => {
@@ -79,7 +79,7 @@ describe("writing", () => {
     }
     assert.equal(count(), "0")
 
-    const written = query(["seed", insert, "--write"])
+    const written = query(["seed", insert, "--write", "--summary"])
     assert.equal(written.status, 0, written.stderr)
     assert.match(written.stderr, /^INSERT: 1 row in /)
     assert.equal(count(), "1")
@@ -200,7 +200,7 @@ test("a million rows need less than 64 MB of memory", () => {
       },
     )
     assert.equal(status, 0, stderr)
-    assert.match(stderr, /^1000000 rows in /)
+    assert.equal(stderr, "", "nothing is told when the rows go to a file")
   } finally {
     closeSync(file)
   }

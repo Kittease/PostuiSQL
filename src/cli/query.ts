@@ -47,8 +47,10 @@ export interface QueryOutput {
   readonly format: Format
   /** Starts the rows. */
   readonly rows: (columns: readonly Column[]) => RowPrinter
-  /** Receives the notices, then the count of rows and the time. */
+  /** Receives the notices. */
   readonly note: (line: string) => Promise<void>
+  /** Receives the count of rows and the time, once the statement is over. */
+  readonly summary: (line: string) => Promise<void>
   /** Measures the time. */
   readonly clock: Clock
 }
@@ -78,21 +80,26 @@ interface Prepared {
 const readOnlyTransaction = "25006"
 
 /**
- * Runs a statement and prints its rows on stdout as they come, a page at a time. Notices, the count
- * of rows and the time go to stderr. What is wrong in the request is told before connecting.
+ * Runs a statement and prints its rows on stdout as they come, a page at a time. Notices go to
+ * stderr, and so do the count of rows and the time when stdout is a terminal. What is wrong in the
+ * request is told before connecting.
  *
  * With `write` the statement is committed as soon as it is over, and also when nobody reads the
  * output to its end: a write must not be undone without an error.
+ *
+ * @param summary receives the count of rows and the time, instead of `context.summary`.
  */
 export async function runQuery(
   context: CommandContext,
   profile: Profile,
   request: QueryRequest,
+  summary: QueryOutput["summary"] = context.summary,
 ): Promise<void> {
   const prepared = prepare(request, profile)
   const { format, rows, note, services } = context
+  const { clock } = services
   await withConnection(context, profile, (connection) =>
-    execute(connection, profile, request, prepared, { format, rows, note, clock: services.clock }),
+    execute(connection, profile, request, prepared, { format, rows, note, summary, clock }),
   )
 }
 
@@ -224,7 +231,7 @@ async function printResult(
     // Before an error, which is about what came after them.
     await noted
   }
-  await output.note(`${summary} in ${duration(clock.now() - start)}`)
+  await output.summary(`${summary} in ${duration(clock.now() - start)}`)
 }
 
 /** Prints the rows of a portal, closes it, and returns what it did in a few words. */

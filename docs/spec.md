@@ -365,7 +365,7 @@ postuisql ... --theme <name>              open the UI in this theme, not in the 
 postuisql profiles list | show <name>
 postuisql schema list <profile> [--schema <s>]
 postuisql schema show <profile> <[schema.]table>
-postuisql query <profile> [sql] [--file <path> | -] [--param k=v]... [--limit n] [--write]
+postuisql query <profile> [sql] [--file <path> | -] [--param k=v]... [--limit n] [--write] [--summary]
 postuisql snippets list | show <name> | run <name> --profile <p> [--param k=v]...
 postuisql reports  list | show <name> | run <name> --profile <p>
 postuisql commands                        list every command
@@ -397,7 +397,9 @@ postuisql --version
   - With `--write` the statement is not in a transaction of ours, so `VACUUM` works. It is committed when it is over, even when the reader of stdout left before: the exit code is then `0`, and a write must not be undone in silence.
   - `--limit` stops reading and leaves the SQL as it is. An `INSERT ... RETURNING` still writes all its rows. Without `ORDER BY`, a table is read from its start.
   - Rows are read in pages of about 1 MB. When an error comes after the first rows, stdout holds a part of the result: only the exit code tells that it is not complete.
-  - The last line of stderr gives the count and the time: `3 rows in 12 ms`, `UPDATE: 5 rows in 4 ms`. An error of the server gives its message, then lines such as `code: 42P01`, `position: 15 (line 1, column 15)` and `hint: ...`. The position is that in the SQL as it was written.
+  - When stdout is a terminal, the last line of stderr gives the count and the time: `3 rows in 12 ms`, `UPDATE: 5 rows in 4 ms`. In a pipe or a file, a command that worked does not write it: the data is the whole answer. This holds for `snippets run` and `reports run` too. `query --summary` always writes it, for a script that needs the count of a write.
+  - Only `--limit` leaves rows out. That line says so. In a pipe or a file nothing else does, as the user chose the limit.
+  - An error of the server gives its message, then lines such as `code: 42P01`, `position: 15 (line 1, column 15)` and `hint: ...`. The position is that in the SQL as it was written.
   - A statement that returns no rows prints `[]` in JSON, and nothing in the other formats.
   - A file and stdin must be UTF-8. The value of a parameter is always text: it cannot be NULL.
 - `snippets` and `reports` take the names of the files, the repository first: a copy of the user with the same name is not listed. An unknown name is a usage error (`2`). `list` tells every mistake of the files on stderr, the others only those of the files they use.
@@ -405,7 +407,7 @@ postuisql --version
   - `snippets run` works as `query`, but can only read. `--param` comes before the default of the `-- @param` line.
   - `reports run` runs the blocks one by one, each in its own read-only transaction. A parameter has the value of `[params]`, or else the default of the snippet.
   - It prints a title and a table per block. JSON has one object per block, with its `rows` and its `error`, null when it worked. CSV has one line per value: `block`, `title`, `row`, `column`, `value`.
-  - A block that fails is marked and the others still run; the exit code is then `1`, whatever the cause. The rows read before the error stay in the output. Stderr has a line per block with its count and time, and the whole error.
+  - A block that fails is marked and the others still run; the exit code is then `1`, whatever the cause. The rows read before the error stay in the output. Stderr has the whole error and, when stdout is a terminal, a line per block with its count and time.
   - A block left out because of a mistake in the file is only a warning.
 - `schema show` gives one row, whose `columns`, keys, `foreign_keys`, `referenced_by`, `indexes` and `policies` are JSON lists, and `row_security` a JSON object. As a table, it is laid out in sections instead. Without a schema, a table is found through the search path, as in a query.
 - `schema list` leaves out the schemas of PostgreSQL, unless `--schema` names one.
@@ -413,7 +415,7 @@ postuisql --version
 - A profile, a schema or a table that does not exist is a usage error (`2`) that names what exists. Whatever prevents connecting ends with `3`, a database that does not exist included.
 - Never prompts, and does not open the UI, unless stdin and stdout are both terminals. The UI does not open with `TERM=dumb` either.
 - Exit codes: `0` ok, `1` query or runtime error, `2` usage, `3` connection or authentication, `4` refused.
-- Data goes to stdout; notices, timing and errors go to stderr.
+- Data goes to stdout; notices and errors go to stderr, and so does the timing when stdout is a terminal.
 
 ## Architecture
 

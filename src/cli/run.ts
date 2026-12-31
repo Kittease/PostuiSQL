@@ -71,6 +71,7 @@ function openServices(projectDir: string | undefined, { services }: CliOptions):
 
 function createContext(input: Input, options: GlobalOptions, cli: CliOptions): CommandContext {
   const { io, commands } = cli
+  const note = (line: string) => io.stderr.write(`${plain(line)}\n`)
   return {
     input,
     services: openServices(options.projectDir, cli),
@@ -85,7 +86,12 @@ function createContext(input: Input, options: GlobalOptions, cli: CliOptions): C
         color: usesColor(io.stdout, io, options.color),
       }),
     print: io.stdout.write,
-    note: (line) => io.stderr.write(`${plain(line)}\n`),
+    note,
+    summary: async (line) => {
+      if (io.stdout.terminal) {
+        await note(line)
+      }
+    },
     commands,
   }
 }

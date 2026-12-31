@@ -13,6 +13,8 @@ export const withoutTerminal =
 export interface TerminalProgram {
   /** Everything it wrote since it started, without the escape sequences: not a screen. */
   output: () => string
+  /** The lines of a program that only prints, once it has ended, as a pipe would give them. */
+  printed: () => string
   /** Waits until what it wrote matches. Rejects when it ends before, or after a minute. */
   waitFor: (pattern: RegExp) => Promise<void>
   type: (text: string) => void
@@ -75,6 +77,11 @@ export function runInTerminal(
   })
   return {
     output: written,
+    // After the end come the exit code, and what the terminal echoes when its input closes.
+    printed: () =>
+      written()
+        .replaceAll("\r\n", "\n")
+        .replace(/\[ended \d+\][\s\S]*$/, ""),
     waitFor: async (pattern) => {
       const limit = Date.now() + 60_000
       while (!pattern.test(written())) {

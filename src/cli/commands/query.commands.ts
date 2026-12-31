@@ -3,7 +3,7 @@ import type { CommandContext } from "../context.ts"
 import type { Command } from "../definition.ts"
 import { usageError } from "../errors.ts"
 import { findProfile } from "../profile.ts"
-import { flagWording, runQuery } from "../query.ts"
+import { flagWording, type QueryRequest, runQuery } from "../query.ts"
 
 /** Stands for stdin, as an argument or as the value of `--file`. */
 const stdin = "-"
@@ -42,6 +42,11 @@ const queryCommand: Command = {
       name: "write",
       description: "Let the statement write, and commit it. Refused on a read-only profile",
     },
+    {
+      name: "summary",
+      description:
+        "Give the count of rows and the time on stderr even when stdout is not a terminal",
+    },
   ],
   examples: [
     {
@@ -75,7 +80,7 @@ const queryCommand: Command = {
     },
     {
       command:
-        'postuisql query shop "UPDATE products SET stock = :stock WHERE id = :id RETURNING id, stock" --param id=7 --param stock=370 --write --format json',
+        'postuisql query shop "UPDATE products SET stock = :stock WHERE id = :id RETURNING id, stock" --param id=7 --param stock=370 --write --summary --format json',
       stdout: '[{"id":7,"stock":370}]',
       stderr: "UPDATE: 1 row in 12 ms",
     },
@@ -83,13 +88,14 @@ const queryCommand: Command = {
   run: async (context) => {
     const { input } = context
     const profile = await findProfile(context, input.required("profile"))
-    await runQuery(context, profile, {
+    const request: QueryRequest = {
       sql: await readSql(context),
       params: input.list("param"),
       limit: input.integer("limit"),
       write: input.has("write"),
       wording: flagWording("queries can only read by default. Add --write to run it."),
-    })
+    }
+    await runQuery(context, profile, request, input.has("summary") ? context.note : context.summary)
   },
 }
 
