@@ -49,11 +49,6 @@ Context: `global`
 | `g6` | `panel.results` | go to Results |
 | `+` | `panel.zoom` | zoom the panel, or put the others back |
 | `q` | `app.quit` | quit |
-| `ctrl+w +` | `panel.grow` | make the panel larger |
-| `ctrl+w -` | `panel.shrink` | make the panel smaller |
-| `ctrl+w >` | `panel.widen` | make the panel wider |
-| `ctrl+w <` | `panel.narrow` | make the panel narrower |
-| `ctrl+w =` | `panel.reset-sizes` | reset the sizes of the panels |
 | `escape` | `notification.dismiss` | dismiss the message of the status line |
 | `g<` | `messages.open` | show the last messages |
 | `:` | `command.open` | type a command |
@@ -63,6 +58,26 @@ Context: `global`
 | `ctrl+i` or `gi` | `buffer.forward` | go forward again, after going back |
 | `ctrl+c` | `busy.cancel` | cancel what is running |
 | `?` | `app.help` | show the keys |
+
+### Layout
+
+| Keys | Action | What it does |
+| --- | --- | --- |
+| `ctrl+w +` | `panel.grow` | make the panel taller, or else wider |
+| `ctrl+w -` | `panel.shrink` | make the panel shorter, or else narrower |
+| `ctrl+w >` | `panel.widen` | make the panel wider |
+| `ctrl+w <` | `panel.narrow` | make the panel narrower |
+| `ctrl+w =` | `panel.reset-sizes` | make the size of every panel automatic |
+| `ctrl+w H` | `panel.place-left` | put the panel far left, or left of panel N |
+| `ctrl+w L` | `panel.place-right` | put the panel far right, or right of panel N |
+| `ctrl+w K` | `panel.place-above` | put the panel at the top, or above panel N |
+| `ctrl+w J` | `panel.place-below` | put the panel at the bottom, or below panel N |
+| `ctrl+w x` | `panel.exchange` | exchange the panel with the next, or panel N |
+| `ctrl+w r` | `panel.rotate` | rotate the row or column of the panel |
+| `ctrl+w R` | `panel.rotate-back` | rotate the row or column of the panel back |
+| `ctrl+w c` | `panel.hide` | hide the panel, until you go to it |
+| `ctrl+w s` | `panel.toggle-sidebar` | hide panels 1 to 4, or show them again |
+| `ctrl+w space` | `panel.next-layout` | go to the next layout of config.toml |
 
 ## Commands
 
@@ -74,6 +89,8 @@ Type `:`, then a command. `<name>` stands for something to give, and `[name]` fo
 | `:q! or :quit!` | leave PostuiSQL and lose what is not saved |
 | `:help or :h` | show the keys and the commands |
 | `:theme [name]` | change the theme, or choose one |
+| `:sidebar` | hide or show panels 1 to 4 |
+| `:layout [name]` | go to a layout, reset it, or show its line |
 | `:w or :write` | save the snippet, or review the queued changes and apply them |
 | `:run` | run every statement of the SQL text |
 | `:set <key> <value>` | change a setting until you quit, or show it |
