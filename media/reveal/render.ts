@@ -1,10 +1,11 @@
-// Renders the pictures of the page and joins them: node render.ts [--still <seconds>,... | --check | --serve]
+// Renders the pictures of the page and joins them: node render.ts [--still <seconds>,... | --check | --sound | --serve]
 //   (nothing)           the video at 2560x1440 and at 1280x720, the poster and the contact sheet
 //   --still 1,2.5       pictures of these times only, in out/stills
 //   --check             whether the frames of the drawing are on those of the program
+//   --sound             the sound again, in the videos that are there: no picture is drawn
 //   --serve             the page in a browser, with a slider: no picture is written
 import { type ChildProcess, spawn, spawnSync } from "node:child_process"
-import { createReadStream, existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { createReadStream, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { extname, join, normalize } from "node:path"
@@ -176,6 +177,18 @@ if (option("--serve") > 0) {
   const times = (process.argv[option("--still") + 1] ?? "0").split(",").map(Number)
   const files = await stills(await serve(), times, join(out, "stills"))
   console.log(files.join("\n"))
+  process.exit(0)
+} else if (option("--sound") > 0) {
+  const sound = makeSound()
+  for (const name of ["postuisql-reveal", "postuisql-reveal-720p"]) {
+    const [file, next] = [join(here, `${name}.mp4`), join(out, `${name}.mp4`)]
+    ffmpeg([
+      ...["-i", file, "-i", sound, "-map", "0:v", "-map", "1:a", "-c:v", "copy"],
+      ...["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", next],
+    ])
+    renameSync(next, file)
+    console.log(file)
+  }
   process.exit(0)
 } else {
   const url = await serve()
