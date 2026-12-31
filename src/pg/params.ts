@@ -147,13 +147,14 @@ const environmentVariables: [variable: string, keyword: Keyword][] = [
 ]
 
 /**
- * libpq keywords that hosting providers put in their URLs and that do not change which server is
+ * Keywords that hosting providers and Prisma put in their URLs and that do not change which server is
  * reached or as whom. They are ignored with a warning; any other unknown keyword is an error, so
  * that a typo in `sslmode` cannot silently weaken a connection.
  */
 const ignoredKeywords = new Set([
   "channel_binding",
   "client_encoding",
+  "connection_limit",
   "fallback_application_name",
   "gssencmode",
   "keepalives",
@@ -161,9 +162,14 @@ const ignoredKeywords = new Set([
   "keepalives_idle",
   "keepalives_interval",
   "load_balance_hosts",
+  "pgbouncer",
+  "pool_timeout",
+  "schema",
+  "socket_timeout",
   "sslcompression",
   "sslnegotiation",
   "sslsni",
+  "statement_cache_size",
   "target_session_attrs",
   "tcp_user_timeout",
 ])

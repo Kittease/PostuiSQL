@@ -163,6 +163,16 @@ describe("connection strings", () => {
       'The connection option "channel_binding" is not supported and was ignored.',
     ])
   })
+
+  test("ignores the options of Prisma with a warning, but not those about encryption", () => {
+    const parsed = parseConnectionString("postgres://db/shop?schema=public&pgbouncer=true")
+    assert.deepEqual(plain(parsed.options), { host: "db", database: "shop" })
+    assert.deepEqual(parsed.warnings, [
+      'The connection option "schema" is not supported and was ignored.',
+      'The connection option "pgbouncer" is not supported and was ignored.',
+    ])
+    assert.match(errorOf("postgres://db/shop?sslaccept=strict"), /"sslaccept" is not supported/)
+  })
 })
 
 describe("resolved parameters", () => {
