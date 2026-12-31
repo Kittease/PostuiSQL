@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { computedField } from "../core/fakes/index.ts"
+import { computedField, inventedDialect } from "../core/fakes/index.ts"
 import type { TypeRegistry, ValueOutput } from "../core/index.ts"
 import { createTypeRegistry } from "../engines/postgresql/types.ts"
 import { jsonLinesWriter } from "./json.ts"
@@ -33,10 +33,18 @@ test("a column says what its engine makes of its values, whatever the numbers", 
   )
 })
 
-test("the literals of an INSERT follow the engine too", () => {
-  const columns = [1, 2, 16, 23].map((typeOid) => ({ name: `t${typeOid}`, typeOid }))
+test("an INSERT is written in the dialect it is given", () => {
+  const columns = [
+    { name: "id", typeOid: 1, identityAlways: true },
+    { name: "note", typeOid: 2 },
+  ]
   assert.equal(
-    writeAll(insertWriter(columns, { table: "t" }, invented), [["t", "1.50", "t", "7"]]),
-    "INSERT INTO t (t1, t2, t16, t23) VALUES\n  (true, 1.50, 't', '7');\n",
+    writeAll(insertWriter(columns, { schema: "shop", table: "t" }, inventedDialect), [["7", null]]),
+    'INSERT INTO `shop`.`t` (`id`, `note`) FORCING IDS VALUES\n  ("7", NULL);\n',
+  )
+  const computed = [{ name: "total", typeOid: 1, generated: true }]
+  assert.equal(
+    writeAll(insertWriter(computed, { table: "t" }, inventedDialect), [["7"]]),
+    "INSERT INTO `t` () VALUES ();\n",
   )
 })

@@ -42,4 +42,7 @@ export const postgresqlDialect: Dialect = {
   // The catalog of a connection has no temporary schema but its own, which is of the user.
   isSystemSchema: (schema) => schema === "information_schema" || /^pg_(?!temp_)/.test(schema),
   searchedFirst: ["pg_catalog"],
+  transaction: { begin: "BEGIN", commit: "COMMIT", rollback: "ROLLBACK" },
+  identityOverride: "OVERRIDING SYSTEM VALUE",
+  defaultRow: "DEFAULT VALUES",
 }

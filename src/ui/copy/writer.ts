@@ -1,6 +1,6 @@
 // What writes the rows of a grid as text, to copy them or to save them in a file.
 import type { Connection, Field } from "../../core/index.ts"
-import { typesOf } from "../../engines/index.ts"
+import { engineOf, typesOf } from "../../engines/index.ts"
 import { csvWriter } from "../../io/csv.ts"
 import { jsonWriter } from "../../io/json.ts"
 import { resultColumns } from "../../io/result-columns.ts"
@@ -56,7 +56,7 @@ export async function writerOf(
     : insertWriter(
         target.columns,
         { schema: target.schema, table: target.table },
-        typesOf(connection),
+        engineOf(connection.target).dialect,
       )
 }
 

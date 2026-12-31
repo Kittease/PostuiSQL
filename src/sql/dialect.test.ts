@@ -167,6 +167,9 @@ const withKeywords: Dialect = {
   ordersNulls: inventedDialect.ordersNulls,
   isSystemSchema: inventedDialect.isSystemSchema,
   searchedFirst: inventedDialect.searchedFirst,
+  transaction: inventedDialect.transaction,
+  identityOverride: inventedDialect.identityOverride,
+  defaultRow: inventedDialect.defaultRow,
 }
 
 test("the relations of a statement are read with the tokens of the dialect", () => {

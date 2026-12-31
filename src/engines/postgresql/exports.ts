@@ -4,6 +4,8 @@ import * as csv from "../../io/csv.ts"
 import * as json from "../../io/json.ts"
 import type * as neutral from "../../io/rows.ts"
 import * as sql from "../../io/sql.ts"
+import { postgresqlDialect } from "./dialect.ts"
+import { literal } from "./literal.ts"
 import { createTypeRegistry } from "./types.ts"
 
 const types = createTypeRegistry()
@@ -64,10 +66,10 @@ export function insertWriter(
   columns: readonly sql.InsertColumn[],
   options: sql.InsertWriterOptions,
 ): neutral.RowWriter {
-  return sql.insertWriter(columns, options, types)
+  return sql.insertWriter(columns, options, postgresqlDialect)
 }
 
-/** `sqlLiteral` of `src/io`, for a value of the type with this OID. */
+/** A value of the type with this OID, as an export writes it in an `INSERT`. */
 export function sqlLiteral(value: string | null, typeOid: number): string {
-  return sql.sqlLiteral(value, types.output(typeOid))
+  return literal(value, typeOid, "export")
 }

@@ -78,4 +78,7 @@ export const inventedDialect: Dialect = {
   ordersNulls: false,
   isSystemSchema: (schema) => schema === "hidden",
   searchedFirst: ["hidden"],
+  transaction: { begin: "OPEN", commit: "KEEP", rollback: "DROP IT" },
+  identityOverride: "FORCING IDS",
+  defaultRow: "() VALUES ()",
 }

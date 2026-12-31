@@ -122,8 +122,21 @@ export interface DialectWords {
   readonly format: FormatWords
 }
 
-/** What a literal is written for. `condition` compares it with a column, as in `id = 42`. */
-export type LiteralUse = "condition"
+/**
+ * What a literal is written for:
+ *
+ * - `condition`: to compare it with a column, in a filter that the user reads and edits.
+ * - `change`: in a statement of the change queue, where it must mean what the parameter means.
+ * - `export`: in an `INSERT` of an export, to assign it to a column of its type.
+ */
+export type LiteralUse = "condition" | "change" | "export"
+
+/** The statements around those that are written together, without a semicolon. */
+export interface TransactionWords {
+  readonly begin: string
+  readonly commit: string
+  readonly rollback: string
+}
 
 /**
  * The SQL of an engine. The functions that read or write SQL receive one, and never have a default:
@@ -179,4 +192,12 @@ export interface Dialect {
    * unless the path has them.
    */
   readonly searchedFirst: readonly string[]
+  readonly transaction: TransactionWords
+  /**
+   * What an `INSERT` needs between its columns and `VALUES` to write in an identity column that the
+   * server always numbers itself, or an empty text when it needs nothing.
+   */
+  readonly identityOverride: string
+  /** What follows the table in an `INSERT` that gives every column its default. */
+  readonly defaultRow: string
 }

@@ -1,6 +1,4 @@
-import { quoteIdentifier, quoteLiteral } from "../core/quote.ts"
-import type { TypeRegistry, ValueOutput } from "../core/type-registry.ts"
-import { isNumber, isNumberText } from "./numbers.ts"
+import type { Dialect } from "../core/dialect.ts"
 import type { RowWriter } from "./rows.ts"
 
 /** A column of the table that `insertWriter` writes to. */
@@ -25,33 +23,34 @@ export type InsertWriterOptions = {
 /**
  * Writes `INSERT` statements that recreate the rows. NULL is `NULL`.
  *
- * @param types those of the database that the table is in.
+ * @param dialect that of the database that the table is in.
  */
 export function insertWriter(
   columns: readonly InsertColumn[],
   options: InsertWriterOptions,
-  types: TypeRegistry,
+  dialect: Dialect,
 ): RowWriter {
   const { schema, table, rowsPerStatement = 500 } = options
-  const target = (schema === undefined ? [table] : [schema, table]).map(quoteIdentifier).join(".")
+  const { quoteIdentifier, identityOverride } = dialect
+  const target =
+    schema === undefined ? quoteIdentifier(table) : dialect.relationName({ schema, name: table })
   const names = columns.filter((column) => !column.generated).map(({ name }) => name)
-  const overriding = columns.some((column) => column.identityAlways && !column.generated)
-    ? " OVERRIDING SYSTEM VALUE"
-    : ""
-  const head = `INSERT INTO ${target} (${names.map(quoteIdentifier).join(", ")})${overriding} VALUES\n`
-  const outputs = columns.map(({ typeOid }) => types.output(typeOid))
+  const isOverriding =
+    identityOverride !== "" && columns.some((column) => column.identityAlways && !column.generated)
+  const override = isOverriding ? ` ${identityOverride}` : ""
+  const head = `INSERT INTO ${target} (${names.map(quoteIdentifier).join(", ")})${override} VALUES\n`
   let count = 0
 
   return {
     begin: () => "",
     row(values) {
       if (names.length === 0) {
-        return `INSERT INTO ${target} DEFAULT VALUES;\n`
+        return `INSERT INTO ${target} ${dialect.defaultRow};\n`
       }
       const literals: string[] = []
       for (const [index, column] of columns.entries()) {
         if (!column.generated) {
-          literals.push(sqlLiteral(values[index] ?? null, outputs[index] ?? "text"))
+          literals.push(dialect.literal(values[index] ?? null, column.typeOid, "export"))
         }
       }
       const starts = count % rowsPerStatement === 0
@@ -61,22 +60,4 @@ export function insertWriter(
     },
     end: () => (count === 0 ? "" : ";\n"),
   }
-}
-
-/**
- * Writes a value in PostgreSQL text format as an SQL literal to assign to a column of its type.
- * Numbers and booleans are bare. Any other value is a string, which takes the type of the column.
- */
-export function sqlLiteral(value: string | null, output: ValueOutput): string {
-  if (value === null) {
-    return "NULL"
-  }
-  if (output === "boolean") {
-    return value === "t" || value === "true" ? "true" : "false"
-  }
-  // A bare -0 is the integer 0, so a float would lose its sign.
-  if (isNumber(output) && isNumberText(value) && !/^-[0.]+$/.test(value)) {
-    return value
-  }
-  return quoteLiteral(value)
 }
