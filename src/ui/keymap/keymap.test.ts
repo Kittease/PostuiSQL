@@ -109,6 +109,113 @@ describe("counts", () => {
   })
 })
 
+describe("counts inside a sequence", () => {
+  beforeEach(() => {
+    add("panel.widen", on("global", "ctrl+w >"))
+    add("top", on("global", "gg"))
+    add("profiles", on("global", "g1"))
+  })
+
+  test("ctrl+w 10 > runs the action once with a count of 10", () => {
+    assert.deepEqual(press(`${ctrlW}10>`), [
+      { type: "pending" },
+      { type: "pending" },
+      { type: "pending" },
+      { type: "handled", action: "panel.widen" },
+    ])
+    press(`${ctrlW}>`)
+    assert.deepEqual(ran, ["panel.widen 10", "panel.widen"])
+  })
+
+  test("it multiplies the count typed before, under the same maximum", () => {
+    press(`2${ctrlW}5>`)
+    press(`999999999${ctrlW}999999999>`)
+    press(`${ctrlW}${"9".repeat(400)}>`)
+    assert.deepEqual(ran, ["panel.widen 10", "panel.widen 999999999", "panel.widen 999999999"])
+  })
+
+  test("a digit that a binding goes on with is a key", () => {
+    press("g1")
+    press("3g1")
+    press("g2g")
+    assert.deepEqual(ran, ["profiles", "profiles 3", "top 2"])
+  })
+
+  test("such a digit is a part of a count that is started", () => {
+    press("g21g")
+    assert.deepEqual(ran, ["top 21"])
+  })
+
+  test("a digit is a key too when the binding is in a context around", () => {
+    add("list.top", on("panel:schema", "gg"))
+    focus = { panel: "schema" }
+    press("g1g2g")
+    assert.deepEqual(ran, ["profiles", "list.top 2"])
+  })
+
+  test("a digit is a key too when its binding does not work here", () => {
+    add("close", on("component:dialog", "q"))
+    add("dialog.top", on("component:dialog", "gg"))
+    focus = { component: "dialog", modal: true }
+    assert.deepEqual(press("g1q"), [
+      { type: "pending" },
+      { type: "unhandled", keys: "g1" },
+      { type: "handled", action: "close" },
+    ])
+    assert.deepEqual(ran, ["close"])
+  })
+
+  test("0 starts no count: it is a key, bound or not", () => {
+    assert.deepEqual(press(`${ctrlW}0`), [
+      { type: "pending" },
+      { type: "unhandled", keys: "ctrl+w 0" },
+    ])
+    assert.deepEqual(press(`2${ctrlW}0`).at(-1), { type: "unhandled", keys: "2 ctrl+w 0" })
+    assert.equal(keymap.pending(), "")
+    add("reset", on("global", "ctrl+w 0"))
+    press(`${ctrlW}0${ctrlW}20>`)
+    assert.deepEqual(ran, ["reset", "panel.widen 20"])
+  })
+
+  test("the pending keys are shown in the order typed", () => {
+    const shown = ["2", ctrlW, "1", "0", ">", "2", "g", "5", "z"].map((bytes) => {
+      press(bytes)
+      return keymap.pending()
+    })
+    assert.deepEqual(shown, [
+      "2",
+      "2 ctrl+w",
+      "2 ctrl+w 1",
+      "2 ctrl+w 10",
+      "",
+      "2",
+      "2g",
+      "2g5",
+      "",
+    ])
+    press(`${ctrlW}10`)
+    assert.equal(keymap.pending(), "ctrl+w 10")
+  })
+
+  test("Escape and an unknown key drop everything", () => {
+    assert.deepEqual(types(`${ctrlW}1`), ["pending", "pending"])
+    assert.deepEqual(types(esc), ["cancelled"])
+    assert.equal(keymap.pending(), "")
+    assert.deepEqual(press(`${ctrlW}10z`).at(-1), { type: "unhandled", keys: "ctrl+w 10 z" })
+    press(`${ctrlW}>`)
+    assert.deepEqual(ran, ["panel.widen"])
+  })
+
+  test("a digit is no count in insert and command modes", () => {
+    add("complete", on("global", "ctrl+w n", "insert", "command"))
+    for (const typing of ["insert", "command"] as const) {
+      mode = typing
+      assert.deepEqual(press(`${ctrlW}1`).at(-1), { type: "unhandled", keys: "ctrl+w 1" })
+      assert.deepEqual(types("1"), ["passthrough"])
+    }
+  })
+})
+
 describe("sequences", () => {
   beforeEach(() => {
     add("top", on("global", "gg"))

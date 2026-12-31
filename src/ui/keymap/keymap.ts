@@ -32,7 +32,7 @@ export interface Binding {
 
 /** What an action is told when its keys are pressed. */
 export interface Invocation {
-  /** The count typed before the keys, or 1. */
+  /** The count typed before or among the keys, or 1. Two counts multiply: `2 ctrl+w 5 >` is 10. */
   count: number
   /** Whether a count was typed: `G` goes to the last row, `1G` to the first. */
   counted: boolean
@@ -126,7 +126,7 @@ export interface Keymap {
    * global ones. Pending keys are dropped when the mode or the focus is no longer the same.
    */
   handle: (key: Key, mode: Mode, focus: Focus) => KeyResult
-  /** The count and keys typed so far, such as `5g`, or an empty string. */
+  /** The counts and keys typed so far, in that order: `5g`, `ctrl+w 10`, or an empty string. */
   pending: () => string
   /** Drops the pending keys. Call it when the mode or the focus changes without a key. */
   reset: () => void
@@ -215,8 +215,9 @@ function refuseConflict(binding: ActiveBinding, others: readonly ActiveBinding[]
 export function createKeymap(): Keymap {
   const actions: Action[] = []
   let bindings: ActiveBinding[] = []
-  let count = ""
   let chords: string[] = []
+  /** The digits typed before each of the chords, then those after the last one. Empty: no count. */
+  let counts: string[] = [""]
   let place = ""
 
   function find(id: string): Action {
@@ -289,15 +290,35 @@ export function createKeymap(): Keymap {
     return found
   }
 
+  /**
+   * Whether a chord is a digit of a count. A count that is started takes every digit. Another one
+   * starts with 1 to 9, unless a binding goes on with that digit, as `g1` does after `g`. That
+   * holds where the binding does not work too, so that `g1` in a dialog leaves no count behind.
+   */
+  function isCounted(chord: string, mode: Mode): boolean {
+    if (isTyping(mode) || !/^[0-9]$/.test(chord)) {
+      return false
+    }
+    const next = [...chords, chord]
+    return (
+      (counts.at(-1) ?? "") !== "" ||
+      (chord !== "0" && !bindings.some((binding) => startsWith(binding.chords, next)))
+    )
+  }
+
   function pending(): string {
-    const keys = formatKeys(chords)
-    const apart = count !== "" && chords.length > 0 && !isPrintable(chords[0] ?? "")
-    return apart ? `${count} ${keys}` : count + keys
+    const typed: string[] = []
+    for (const [index, digits] of counts.entries()) {
+      typed.push(digits, chords[index] ?? "")
+    }
+    const together =
+      chords.every((chord) => [...chord].length === 1) && formatKeys(chords) === chords.join("")
+    return typed.filter((part) => part !== "").join(together ? "" : " ")
   }
 
   function reset(): void {
-    count = ""
     chords = []
+    counts = [""]
   }
 
   function handle(key: Key, mode: Mode, focus: Focus): KeyResult {
@@ -312,22 +333,21 @@ export function createKeymap(): Keymap {
       place = nextPlace
     }
 
-    if (chord === "escape" && (count !== "" || chords.length > 0)) {
+    if (chord === "escape" && pending() !== "") {
       reset()
       return { type: "cancelled" }
     }
-    if (chords.length === 0) {
-      if (isTyping(mode)) {
-        if (isPrintable(chord)) {
-          return { type: "passthrough" }
-        }
-      } else if (/^[1-9]$/.test(chord) || (chord === "0" && count !== "")) {
-        count = String(Math.min(Number(count + chord), maxCount))
-        return { type: "pending" }
-      }
+    if (chords.length === 0 && isTyping(mode) && isPrintable(chord)) {
+      return { type: "passthrough" }
+    }
+    if (isCounted(chord, mode)) {
+      const digits = (counts.at(-1) ?? "") + chord
+      counts = [...counts.slice(0, -1), String(Math.min(Number(digits), maxCount))]
+      return { type: "pending" }
     }
 
     chords.push(chord)
+    counts.push("")
     for (const [index, context] of contexts.entries()) {
       const matches = bindings.filter(
         (binding) =>
@@ -344,10 +364,10 @@ export function createKeymap(): Keymap {
       if (!match) {
         return { type: "pending" }
       }
-      const counted = count !== ""
-      const times = counted ? Number(count) : 1
+      const typed = counts.filter((digits) => digits !== "")
+      const count = typed.reduce((times, digits) => Math.min(times * Number(digits), maxCount), 1)
       reset()
-      find(match.action).run({ count: times, counted, mode, context })
+      find(match.action).run({ count, counted: typed.length > 0, mode, context })
       return { type: "handled", action: match.action }
     }
 
