@@ -10,10 +10,12 @@ export interface Release {
   readonly prerelease: boolean
 }
 
-/** A commit, with its short hash and the first line of its message. */
+/** A commit, with its short hash, the first line of its message and the files it changes. */
 export interface Commit {
   readonly hash: string
   readonly subject: string
+  /** Paths from the root of the repository. */
+  readonly files: readonly string[]
 }
 
 const number = "(?:0|[1-9]\\d*)"
@@ -70,22 +72,26 @@ export function commitsOf(release: Release, previous: string | null, directory: 
   }
   const end = `refs/tags/${release.tag}`
   const range = previous === null ? end : `refs/tags/${previous}..${end}`
+  // Each commit starts with a character that no message has, and its files follow, one on each line.
+  const format = ["--no-merges", "--no-renames", "--name-only", "--format=%x01%h %s"]
   const log = git(
     directory,
-    ["log", "--reverse", "--no-merges", "--format=%h %s", range, "--"],
+    ["-c", "core.quotePath=false", "log", "--reverse", ...format, range, "--"],
     false,
   )
   return (log ?? "")
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => {
-      const space = line.indexOf(" ")
-      return { hash: line.slice(0, space), subject: line.slice(space + 1) }
+    .split("\u0001")
+    .slice(1)
+    .map((entry) => {
+      const [title = "", ...files] = entry.split("\n").filter((line) => line !== "")
+      const space = title.indexOf(" ")
+      return { hash: title.slice(0, space), subject: title.slice(space + 1), files }
     })
 }
 
 const breaking = "Breaking changes"
 const other = "Other changes"
+const maintenance = "Maintenance"
 
 /** The section of each type of commit, in the order of the notes. */
 const sections = new Map([
@@ -97,11 +103,27 @@ const sections = new Map([
   ["test", "Tests"],
   ["build", "Build"],
   ["ci", "Continuous integration"],
-  ["chore", "Maintenance"],
+  ["chore", maintenance],
 ])
 
-/** Finds the section of a commit, and what to write there. An unknown form is kept whole. */
-function classify(subject: string): { section: string; text: string } {
+/** Whether a file is a part of what people install. Its tests are not. */
+function isProgram(file: string): boolean {
+  return (
+    /^(src|npm)\/|^install\.(sh|ps1)$|^package(-lock)?\.json$/.test(file) &&
+    !file.endsWith(".test.ts")
+  )
+}
+
+/** Whether a commit only changes the pictures and the videos of the README, or their tools. */
+function isMedia({ files }: Commit): boolean {
+  return files.length > 0 && files.every((file) => file.startsWith("media/"))
+}
+
+/**
+ * Finds the section of a commit, and what to write there. An unknown form is kept whole. A feature
+ * or a fix of a test or of a tool goes with the maintenance: nobody would find it in the program.
+ */
+function classify({ subject, files }: Commit): { section: string; text: string } {
   // An optional gitmoji, the type, an optional scope, and ! for a breaking change.
   const match = /^(?:[^\w\s]+ )?(\w+)(?:\([^)]*\))?(!?): (.+)$/u.exec(subject)
   const [, type = "", mark = "", text = ""] = match ?? []
@@ -109,7 +131,11 @@ function classify(subject: string): { section: string; text: string } {
   if (section === undefined) {
     return { section: other, text: subject }
   }
-  return { section: mark === "!" ? breaking : section, text }
+  if (mark === "!") {
+    return { section: breaking, text }
+  }
+  const forUsers = files.length === 0 || files.some(isProgram)
+  return { section: /^(feat|fix|perf)$/.test(type) && !forUsers ? maintenance : section, text }
 }
 
 /** Makes Markdown show a text as it is written. */
@@ -121,15 +147,16 @@ function escapeMarkdown(text: string): string {
 const maximumLength = 125_000
 
 /**
- * Writes the notes of a release in Markdown, with the commits grouped by type. `changelog` is the
- * address of the full list of commits. Notes too long for GitHub are cut at the end of a line.
+ * Writes the notes of a release in Markdown, with the commits grouped by type, without those that
+ * only change `media/`. `changelog` is the address of the full list of commits. Notes too long for
+ * GitHub are cut at the end of a line.
  */
 export function releaseNotes(commits: readonly Commit[], changelog: string): string {
   const groups = new Map<string, string[]>()
-  for (const { hash, subject } of commits) {
-    const { section, text } = classify(subject)
+  for (const commit of commits.filter((one) => !isMedia(one))) {
+    const { section, text } = classify(commit)
     const lines = groups.get(section) ?? []
-    lines.push(`- ${escapeMarkdown(text)} (${hash})`)
+    lines.push(`- ${escapeMarkdown(text)} (${commit.hash})`)
     groups.set(section, lines)
   }
   const list = [breaking, ...sections.values(), other]

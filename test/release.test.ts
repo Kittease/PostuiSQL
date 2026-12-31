@@ -1,11 +1,19 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
-import { basename, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import { text } from "node:stream/consumers"
 import { after, before, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -36,7 +44,14 @@ describe("a release tag", () => {
 
 describe("release notes", () => {
   function notes(...subjects: string[]): string {
-    const commits = subjects.map((subject, index): Commit => ({ hash: `abc${index}`, subject }))
+    return notesOf(...subjects.map((subject): [string, string[]] => [subject, ["src/main.ts"]]))
+  }
+
+  /** The notes of commits given with the files they change. */
+  function notesOf(...changes: [subject: string, files: string[]][]): string {
+    const commits = changes.map(
+      ([subject, files], index): Commit => ({ hash: `abc${index}`, subject, files }),
+    )
     return releaseNotes(commits, "https://example.test/log")
   }
 
@@ -75,6 +90,44 @@ describe("release notes", () => {
 ## Other changes
 
 - Revert a change (abc6)
+
+Full list of commits: https://example.test/log
+`,
+    )
+  })
+
+  test("announce only what changes the program as a feature or a fix", () => {
+    assert.equal(
+      notesOf(
+        ["feat: add a clip", ["media/readme/clips.ts", "biome.json"]],
+        ["fix: wait in a test", ["src/ui/help.test.ts", "test/pty.ts", "docs/spec.md"]],
+        ["feat: hold the logo", ["media/reveal/film.ts"]],
+        ["docs: describe the video", ["media/reveal/README.md", "media/readme/README.md"]],
+        ["fix: scroll the help", ["src/ui/help.ts", "src/ui/help.test.ts", "media/a.gif"]],
+        ["perf: start the npm package faster", ["npm/postuisql.ts"]],
+        ["docs: describe the keys", ["README.md"]],
+        ["feat!: drop a script", ["scripts/old.ts"]],
+      ),
+      `## Breaking changes
+
+- drop a script (abc7)
+
+## Bug fixes
+
+- scroll the help (abc4)
+
+## Performance
+
+- start the npm package faster (abc5)
+
+## Documentation
+
+- describe the keys (abc6)
+
+## Maintenance
+
+- add a clip (abc0)
+- wait in a test (abc1)
 
 Full list of commits: https://example.test/log
 `,
@@ -177,6 +230,27 @@ describe("the release script", () => {
     assert.doesNotMatch(notes(), /- (one|five) /)
   })
 
+  test("reads which files each commit changes", () => {
+    const work = repository("feat: one", "v0.1.0")
+    for (const [subject, path] of [
+      ["feat: draw a clip", "media/été.ts"],
+      ["feat: add a key", "src/key.ts"],
+      ["fix: a test", "test/key.test.ts"],
+    ] as const) {
+      mkdirSync(dirname(join(work, path)), { recursive: true })
+      writeFileSync(join(work, path), "")
+      git(work, "add", path)
+      git(work, "commit", "--quiet", "-m", subject)
+    }
+    git(work, "tag", "v0.1.1")
+    const { status, stderr, notes } = release(work, "v0.1.1")
+    assert.equal(status, 0, stderr)
+    assert.match(
+      notes(),
+      /^## Features\n\n- add a key \(\w+\)\n\n## Maintenance\n\n- a test \(\w+\)\n\nFull list/,
+    )
+  })
+
   test("puts every commit in the notes of the first release", () => {
     const first = release(repository("feat: one", "fix: two", "v0.0.1-rc.1"), "v0.0.1-rc.1")
     assert.equal(first.status, 0, first.stderr)
@@ -196,7 +270,7 @@ describe("the release script", () => {
     }
     refused(work, [], /Give the tag of the release/)
     refused(work, ["vnext"], /vnext is not a release tag/)
-    refused(work, ["v0.2.0"], /git log .* failed/)
+    refused(work, ["v0.2.0"], /git .*log .* failed/)
 
     const shallow = join(work, "shallow")
     const url = new URL(`file://${work.replaceAll("\\", "/").replace(/^(?!\/)/, "/")}`).href
