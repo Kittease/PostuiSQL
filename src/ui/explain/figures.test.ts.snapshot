@@ -1,0 +1,79 @@
+exports[`a plan without a figure has no column but the nodes, at 160x50 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ○ shop-local              repo ││ 1                                                                                                                          │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ No tables yet                  ││                                                                                                                            │
+│                                │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│                                │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                ││ Only planned · select o.id from orders o order by o.total                                                                  │
+│                                ││ Node                                                                                                                       │
+│                                ││ QUERY PLAN                                                                                                                 │
+│                                ││   SCAN orders                                                                                                              │
+│                                ││   USE TEMP B-TREE FOR ORDER BY                                                                                             │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  not connected
+ Enter open · / search · y copy the plan · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`a plan without a figure has no column but the nodes, at 80x24 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
+│ ○ shop-local      repo ││ 1                                                  │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Chart  Explain ───────────────────────╮
+│                        ││ Only planned · select o.id from orders o order by… │
+│                        ││ Node                                               │
+│                        ││ QUERY PLAN                                         │
+╰────────────────────────╯│   SCAN orders                                      │
+╭─ 2 Schema ─────────────╮│   USE TEMP B-TREE FOR ORDER BY                     │
+│ No tables yet          ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
+  NORMAL  not connected
+ Enter open · / search · y copy the plan · [ ] tabs · Tab next panel · ? help
+`;

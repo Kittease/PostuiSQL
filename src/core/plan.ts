@@ -13,7 +13,10 @@ export interface PlanDetail {
  */
 export type Misestimate = "under" | "over"
 
-/** One step of a plan. What was measured is null when the statement was only planned. */
+/**
+ * One step of a plan. What was measured is null when the statement was only planned, and what the
+ * engine does not tell is null too: SQLite gives no cost, for example.
+ */
 export interface PlanNode {
   /** The position in the plan, read from top to bottom. The root is 0. */
   readonly id: number
@@ -32,10 +35,10 @@ export interface PlanNode {
   /** Set on the top node of a sub-query, such as `CTE paid`, `InitPlan 1` or `SubPlan 2`. */
   readonly subplan: string | null
   /** In the unit of the planner, for the first row and for all of them, children included. */
-  readonly startupCost: number
-  readonly totalCost: number
+  readonly startupCost: number | null
+  readonly totalCost: number | null
   /** For one loop, and for one process in the parallel part of a plan. */
-  readonly estimatedRows: number
+  readonly estimatedRows: number | null
   /** The average of all loops, to compare with `estimatedRows`. */
   readonly actualRows: number | null
   /** How many times it ran, in all processes together. 0 means it was never needed. */

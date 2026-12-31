@@ -1,5 +1,6 @@
 // Plans for the tests of the Explain tab.
 import { computedField, createFakeServices, type FakeServices } from "../../core/fakes/index.ts"
+import type { PlanNode, QueryPlan, ReadPlan } from "../../core/index.ts"
 
 /** A node as the server writes it, measured unless `loops` is null. */
 export interface SampleNode {
@@ -55,4 +56,44 @@ export function servicesWithPlan(sql: string, text: string): FakeServices {
     })
   }
   return services
+}
+
+/** What an engine that is not PostgreSQL may tell of a node. What is left out is not known. */
+export interface BareNode {
+  readonly label: string
+  readonly cost?: number
+  readonly expected?: number
+  readonly rows?: number
+  readonly ms?: number
+  readonly below?: readonly BareNode[]
+}
+
+/** The plan of an engine that tells no more than what is given. */
+export function barePlan(root: BareNode): ReadPlan {
+  let id = 0
+  const nodeOf = (bare: BareNode): PlanNode => {
+    const { label, cost = null, expected = null, rows = null, ms = null, below = [] } = bare
+    return {
+      id: id++,
+      label,
+      type: label,
+      relation: null,
+      alias: null,
+      index: null,
+      subplan: null,
+      startupCost: null,
+      totalCost: cost,
+      estimatedRows: expected,
+      actualRows: rows,
+      loops: rows === null && ms === null ? null : 1,
+      inclusiveMs: ms,
+      exclusiveMs: ms,
+      slowest: false,
+      misestimate: null,
+      details: [],
+      children: below.map(nodeOf),
+    }
+  }
+  const plan: QueryPlan = { root: nodeOf(root), planningMs: null, executionMs: null, details: [] }
+  return { text: "the plan as the server wrote it", plans: [plan] }
 }

@@ -189,7 +189,7 @@ async function explain(
  * Puts a plan in the Explain tab of a buffer, and gives its rows. The cursor stays on its node when
  * the statement is the same.
  */
-function showPlan(
+export function showPlan(
   state: AppState,
   id: number,
   sql: string,

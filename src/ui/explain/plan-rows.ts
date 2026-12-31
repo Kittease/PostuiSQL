@@ -23,6 +23,25 @@ export interface PlanRows {
   readonly rows: readonly (PlanRow | null)[]
 }
 
+/** What the nodes of some plans have, and so which columns are worth their room. */
+export interface PlanFigures {
+  /** What the bars and their column show: the time once anything was measured, else the cost. */
+  readonly amount: "time" | "cost" | null
+  /** Whether a node has rows, expected or read. */
+  readonly counts: boolean
+}
+
+/** Tells what the nodes have: a figure that none of them has is left out. */
+export function figuresOf(rows: readonly (PlanRow | null)[]): PlanFigures {
+  const nodes = rows.flatMap((row) => (row === null ? [] : [row.node]))
+  const hasCosts = nodes.some(({ totalCost }) => totalCost !== null)
+  const isTimed = nodes.some(({ inclusiveMs }) => inclusiveMs !== null)
+  return {
+    amount: isTimed ? "time" : hasCosts ? "cost" : null,
+    counts: nodes.some((node) => node.estimatedRows !== null || node.actualRows !== null),
+  }
+}
+
 /** Writes milliseconds with the digits that matter: `0.004 ms`, `2.42 ms`, `12.3 ms`, `1.25 s`. */
 export function writeMs(ms: number): string {
   if (ms > 0 && ms < 0.0995) {
@@ -39,19 +58,31 @@ export function labelOf({ label }: PlanNode): string {
   return visible(label)
 }
 
+function hasTime({ inclusiveMs, children }: PlanNode): boolean {
+  return inclusiveMs !== null || children.some(hasTime)
+}
+
 /**
  * Adds a node and those below, in the order they are read. `all` and `own` are not on the scale of
- * the bars yet: they are milliseconds, or the cost when nothing was measured.
+ * the bars yet: they are milliseconds, or the cost when no node has a time. Never both: they have no
+ * scale in common.
  */
-function measure(plan: QueryPlan, node: PlanNode, depth: number, into: PlanRow[]): void {
+function measure(
+  plan: QueryPlan,
+  node: PlanNode,
+  depth: number,
+  isTimed: boolean,
+  into: PlanRow[],
+): void {
   const { children, inclusiveMs, exclusiveMs, totalCost } = node
   // A node can cost less than what is below, as a LIMIT does.
-  const below = children.reduce((sum, child) => sum + child.totalCost, 0)
-  const all = inclusiveMs ?? totalCost
-  const own = exclusiveMs ?? Math.max(0, totalCost - below)
+  const below = children.reduce((sum, child) => sum + (child.totalCost ?? 0), 0)
+  const cost = isTimed ? 0 : (totalCost ?? 0)
+  const all = inclusiveMs ?? cost
+  const own = exclusiveMs ?? Math.max(0, cost - below)
   into.push({ node, depth, plan, all, own })
   for (const child of children) {
-    measure(plan, child, depth + 1, into)
+    measure(plan, child, depth + 1, isTimed, into)
   }
 }
 
@@ -59,9 +90,10 @@ function measure(plan: QueryPlan, node: PlanNode, depth: number, into: PlanRow[]
 export function rowsOf(plans: readonly QueryPlan[]): PlanRows {
   const items: ListItem[] = []
   const rows: (PlanRow | null)[] = []
+  const isTimed = plans.some(({ root }) => hasTime(root))
   const measured = plans.map((plan) => {
     const measures: PlanRow[] = []
-    measure(plan, plan.root, 0, measures)
+    measure(plan, plan.root, 0, isTimed, measures)
     return measures
   })
   const largest = measured.flat().reduce((most, { all }) => Math.max(most, all), 0)
@@ -92,23 +124,48 @@ export function totalMs(rows: readonly (PlanRow | null)[]): number | null {
   return total
 }
 
+/** The cost of the plans together, or null when no plan has one. */
+export function totalCostOf(rows: readonly (PlanRow | null)[]): number | null {
+  let total: number | null = null
+  for (const row of rows) {
+    if (row !== null && row.depth === 0 && row.node.totalCost !== null) {
+      total = (total ?? 0) + row.node.totalCost
+    }
+  }
+  return total
+}
+
+/** The time that planning took for every plan together, or null when no plan tells it. */
+export function totalPlanningMs(rows: readonly (PlanRow | null)[]): number | null {
+  let total: number | null = null
+  for (const row of rows) {
+    if (row !== null && row.depth === 0 && row.plan.planningMs !== null) {
+      total = (total ?? 0) + row.plan.planningMs
+    }
+  }
+  return total
+}
+
 /** The time or the cost of a node with those below it, as its column shows it. */
 export function amountOf({ inclusiveMs, totalCost, loops }: PlanNode): string {
   if (loops === 0) {
     return "never ran"
   }
-  return inclusiveMs === null ? formatCompact(totalCost) : writeMs(inclusiveMs)
+  if (inclusiveMs !== null) {
+    return writeMs(inclusiveMs)
+  }
+  return totalCost === null ? "" : formatCompact(totalCost)
 }
 
 /** The rows the planner expected, then those there were: `7.1k→7.0k`. */
 export function rowCountsOf({ estimatedRows, actualRows, loops }: PlanNode): string {
-  const expected = formatCompact(estimatedRows)
+  const expected = estimatedRows === null ? "" : formatCompact(estimatedRows)
   return actualRows === null || loops === 0 ? expected : `${expected}→${formatCompact(actualRows)}`
 }
 
 /** How far the planner was from the rows of a node, or null when it was close: `70× more rows...`. */
 function misestimateOf({ misestimate, estimatedRows, actualRows }: PlanNode): string | null {
-  if (misestimate === null) {
+  if (misestimate === null || estimatedRows === null) {
     return null
   }
   const expected = Math.max(1, estimatedRows)
@@ -116,6 +173,12 @@ function misestimateOf({ misestimate, estimatedRows, actualRows }: PlanNode): st
   return misestimate === "under"
     ? `${formatCompact(actual / expected)}× more rows than expected`
     : `${formatCompact(expected / actual)}× fewer rows than expected`
+}
+
+/** The cost of a node, for the first row and for all of them: `0.00..12.50`. */
+function costRangeOf({ startupCost, totalCost }: PlanNode): string {
+  const total = totalCost === null ? "" : formatNumber(totalCost, 2)
+  return startupCost === null ? total : `${formatNumber(startupCost, 2)}..${total}`
 }
 
 /** The time of a node without those below it, and its part of the total. */
@@ -129,14 +192,17 @@ function ownTimeOf({ node, plan }: PlanRow): string {
 /** What matters about a node, on one line, for the border of the panel. */
 export function summaryOf(row: PlanRow): string {
   const { node } = row
-  const { loops, slowest, startupCost, totalCost } = node
+  const { loops, slowest, totalCost, exclusiveMs } = node
   if (loops === null) {
-    return `cost ${formatNumber(startupCost, 2)}..${formatNumber(totalCost, 2)}`
+    return totalCost === null ? "" : `cost ${costRangeOf(node)}`
   }
   if (loops === 0) {
     return "this node was never needed"
   }
-  const parts = [`${slowest ? "slowest node: " : ""}${ownTimeOf(row)} of its own`]
+  const parts: string[] = []
+  if (exclusiveMs !== null) {
+    parts.push(`${slowest ? "slowest node: " : ""}${ownTimeOf(row)} of its own`)
+  }
   const wrong = misestimateOf(node)
   if (wrong !== null) {
     parts.push(wrong)
@@ -157,20 +223,25 @@ export function describeNode(row: PlanRow): string {
   } else if (inclusiveMs !== null) {
     facts.push(["Time", `${writeMs(inclusiveMs)}, ${ownTimeOf(row)} of its own`])
   }
-  const expected = `${formatNumber(estimatedRows, 0)} expected`
+  const expected = estimatedRows === null ? "" : `${formatNumber(estimatedRows, 0)} expected`
   if (actualRows === null || loops === null || loops === 0) {
-    facts.push(["Rows", expected])
+    if (expected !== "") {
+      facts.push(["Rows", expected])
+    }
   } else {
     const wrong = misestimateOf(node)
     const average = loops > 1 ? " on average in each loop" : ""
-    const actual = `${expected}, ${formatShort(actualRows)} read${average}`
+    const read = `${formatShort(actualRows)} read${average}`
+    const actual = expected === "" ? read : `${expected}, ${read}`
     facts.push(["Rows", wrong === null ? actual : `${actual}: ${wrong}`])
     facts.push(["Loops", formatNumber(loops, 0)])
   }
-  facts.push([
-    "Cost",
-    `${formatNumber(totalCost, 2)}, ${formatNumber(startupCost, 2)} before the first row`,
-  ])
+  if (totalCost !== null) {
+    const total = formatNumber(totalCost, 2)
+    const first =
+      startupCost === null ? "" : `, ${formatNumber(startupCost, 2)} before the first row`
+    facts.push(["Cost", `${total}${first}`])
+  }
   for (const { name, value } of node.details) {
     facts.push([name, value])
   }
@@ -188,5 +259,5 @@ export function describeNode(row: PlanRow): string {
       lines.push("", "The whole query", ...about)
     }
   }
-  return lines.join("\n")
+  return lines.length === 0 ? "Nothing more is known of this node." : lines.join("\n")
 }

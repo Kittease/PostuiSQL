@@ -6,16 +6,26 @@ import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put, putMessage } from "../draw.ts"
 import type { PanelArea } from "../panel.ts"
 import type { ShownPlan } from "./explain.state.ts"
-import { amountOf, type PlanRow, rowCountsOf, totalMs, writeMs } from "./plan-rows.ts"
+import {
+  amountOf,
+  figuresOf,
+  type PlanFigures,
+  type PlanRow,
+  rowCountsOf,
+  totalCostOf,
+  totalMs,
+  totalPlanningMs,
+  writeMs,
+} from "./plan-rows.ts"
 
-/** Where the columns are. A column without room has no width. */
+/** Where the columns are. A column without room, or that no node has anything for, has no width. */
 interface Columns {
   readonly label: number
   readonly bar: number
   readonly barWidth: number
-  /** The column after the time or the cost. */
+  /** The column after the time or the cost, or 0 without them. */
   readonly amountEnd: number
-  /** The column after the rows. */
+  /** The column after the rows, or 0 without them. */
   readonly rowsEnd: number
 }
 
@@ -32,20 +42,21 @@ const minLabel = 16
 const slowestMark = "*"
 const misestimateMark = "!"
 
-function columnsOf(width: number): Columns {
+function columnsOf(width: number, figures: PlanFigures): Columns {
+  const hasAmount = figures.amount !== null
   const counts = gap + countsWidth
-  const amount = gap + amountWidth
+  const amount = hasAmount ? gap + amountWidth : 0
   const barWidth = Math.max(6, Math.min(24, Math.floor(width / 8)))
-  const showsCounts = width >= minLabel + amount + counts
+  const showsCounts = figures.counts && width >= minLabel + amount + counts
   const amountEnd = showsCounts ? width - counts : width
   const barEnd = amountEnd - amount
-  const showsBar = barEnd >= minLabel + gap + barWidth
+  const showsBar = hasAmount && barEnd >= minLabel + gap + barWidth
   const bar = showsBar ? barEnd - barWidth : barEnd
   return {
     label: Math.max(0, showsBar ? bar - gap : barEnd),
     bar,
     barWidth: showsBar ? barWidth : 0,
-    amountEnd,
+    amountEnd: hasAmount ? amountEnd : 0,
     rowsEnd: showsCounts ? width : 0,
   }
 }
@@ -108,9 +119,9 @@ function indentOf(depth: number, room: number): string {
   return wanted <= most ? " ".repeat(wanted) : `${depth}› `.padStart(most)
 }
 
-function drawNode(row: RowArea, { node, depth, all, own }: PlanRow): void {
+function drawNode(row: RowArea, { node, depth, all, own }: PlanRow, figures: PlanFigures): void {
   const { theme, rect } = row
-  const { label, bar, barWidth, amountEnd, rowsEnd } = columnsOf(rect.columns)
+  const { label, bar, barWidth, amountEnd, rowsEnd } = columnsOf(rect.columns, figures)
   const { slowest, misestimate, loops } = node
   const never = loops === 0
   const indent = indentOf(depth, label)
@@ -122,8 +133,12 @@ function drawNode(row: RowArea, { node, depth, all, own }: PlanRow): void {
     const full = Math.min(cells, cellsOf(own, barWidth))
     putBelow(row, putOwn(row, bar, 0, full, slowest), 0, cells - full)
   }
-  const amount = `${slowest ? slowestMark : ""}${amountOf(node)}`
-  putRight(row, amountEnd, 0, amount, never ? { fg: theme.muted } : strong)
+  if (amountEnd > 0) {
+    // A cost has no place in a column of times.
+    const isUnknown = figures.amount === "time" && node.inclusiveMs === null && !never
+    const amount = `${slowest ? slowestMark : ""}${isUnknown ? "" : amountOf(node)}`
+    putRight(row, amountEnd, 0, amount, never ? { fg: theme.muted } : strong)
+  }
   if (rowsEnd > 0) {
     const wrong = misestimate !== null
     const counts = `${wrong ? misestimateMark : ""}${rowCountsOf(node)}`
@@ -132,15 +147,29 @@ function drawNode(row: RowArea, { node, depth, all, own }: PlanRow): void {
 }
 
 /** What the plan is about, then what the columns are. */
-function drawHeading(area: PanelArea, { sql, analyzed, rows }: ShownPlan): void {
+function drawHeading(
+  area: PanelArea,
+  { sql, analyzed, rows }: ShownPlan,
+  figures: PlanFigures,
+): void {
   const { theme, rect } = area
-  const roots = rows.filter((row) => row?.depth === 0)
-  const total = totalMs(rows)
-  const planning = roots.reduce((sum, row) => sum + (row?.plan.planningMs ?? 0), 0)
-  const cost = roots.reduce((sum, row) => sum + (row?.node.totalCost ?? 0), 0)
-  const figures = total === null ? `Total cost ${formatNumber(cost, 2)}` : `Total ${writeMs(total)}`
-  let column = put(area, 0, 0, figures, { bold: true })
-  const more = analyzed ? ` · planning ${writeMs(planning)}` : " · only planned"
+  const time = totalMs(rows)
+  const cost = totalCostOf(rows)
+  const planning = totalPlanningMs(rows)
+  const how = analyzed ? "Measured" : "Only planned"
+  const total =
+    time !== null
+      ? `Total ${writeMs(time)}`
+      : cost !== null
+        ? `Total cost ${formatNumber(cost, 2)}`
+        : null
+  let column = put(area, 0, 0, total ?? how, { bold: true })
+  let more = ""
+  if (!analyzed) {
+    more = total === null ? "" : " · only planned"
+  } else if (planning !== null) {
+    more = ` · planning ${writeMs(planning)}`
+  }
   column = put(area, column, 0, truncate(more, Math.max(0, rect.columns - column)), {
     fg: theme.muted,
   })
@@ -149,7 +178,7 @@ function drawHeading(area: PanelArea, { sql, analyzed, rows }: ShownPlan): void 
   if (room > 0) {
     put(area, column, 0, ` · ${truncate(statement, room)}`, { fg: theme.muted })
   }
-  const { label, barWidth, amountEnd, rowsEnd } = columnsOf(rect.columns)
+  const { label, barWidth, amountEnd, rowsEnd } = columnsOf(rect.columns, figures)
   const muted = { fg: theme.muted }
   put(area, 0, 1, nodeTitle, muted)
   // Beside the bars: above them, its cells touch those of the first one and look like a part of it.
@@ -157,7 +186,9 @@ function drawHeading(area: PanelArea, { sql, analyzed, rows }: ShownPlan): void 
   if (barWidth > 0 && legend >= widthOf(nodeTitle) + legendGap) {
     drawLegend(area, legend, 1)
   }
-  putRight(area, amountEnd, 1, analyzed ? "Time" : "Cost", muted)
+  if (amountEnd > 0) {
+    putRight(area, amountEnd, 1, figures.amount === "time" ? "Time" : "Cost", muted)
+  }
   if (rowsEnd > 0) {
     putRight(area, rowsEnd, 1, analyzed ? "plan→actual" : "Rows", muted)
   }
@@ -182,7 +213,8 @@ export function drawExplain(area: PanelArea): void {
     putMessage(area, "There is no plan: a rule of the database replaces this statement by nothing.")
     return
   }
-  drawHeading(area, shown)
+  const figures = figuresOf(shown.rows)
+  drawHeading(area, shown, figures)
   const { x, y, columns, rows } = rect
   const below: Rect = {
     x,
@@ -196,7 +228,7 @@ export function drawExplain(area: PanelArea): void {
     drawRow: (row) => {
       const node = shown.rows.at(row.index) ?? null
       if (node !== null) {
-        drawNode(row, node)
+        drawNode(row, node, figures)
       }
     },
   })
