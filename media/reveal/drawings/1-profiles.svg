@@ -7,10 +7,7 @@
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M106.182 175.08L220.364 175.08"/>
 <path data-part="text" data-plotter-role="primary" opacity="1" fill="currentColor" d="M60.706 205.027a8.385 8.385 0 1 1 16.77 0a8.385 8.385 0 1 1 -16.77 0Z"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 205.027L147.636 205.027"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M440.727 205.027L496.727 205.027"/>
 <path data-part="text" data-plotter-role="primary" opacity="1" d="M60.706 234.973a8.385 8.385 0 1 1 16.77 0a8.385 8.385 0 1 1 -16.77 0Z"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 234.973L264 234.973"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M397.091 234.973L424 234.973"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M440.727 234.973L496.727 234.973"/>
 </g>
 </svg>

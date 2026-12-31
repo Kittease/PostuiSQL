@@ -1,47 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" data-cells="0 4 34 15" data-left="73.918" data-top="40" data-scale="0.7346938775510204" role="img" color="#383a42">
 <title>Schema</title>
-<desc>Tables hang from their schema, and their row counts end on one line.</desc>
+<desc>Tables hang from their schema.</desc>
 <g fill="none" stroke="currentColor" stroke-width="1">
 <path data-part="frame" data-plotter-role="primary" opacity="1" d="M217.184 40H480.204a5.878 5.878 0 0 1 5.878 5.878V394.122a5.878 5.878 0 0 1 -5.878 5.878H466.98M379.551 400H79.796a5.878 5.878 0 0 1 -5.878 -5.878V45.878a5.878 5.878 0 0 1 5.878 -5.878H92.286"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M105.767 40L116.384 40"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M130.747 40L203.812 40"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M393.033 400L453.608 400"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" d="M94.49 63.51h8.816L98.898 70.122Z"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 65.714L191.322 65.714"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 91.429L128.873 91.429"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M143.237 91.429L178.833 91.429"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M193.196 91.429L253.771 91.429"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M455.482 91.429L466.098 91.429"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 117.143L128.873 117.143"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M143.237 117.143L253.771 117.143"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M418.012 117.143L466.098 117.143"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 142.857L128.873 142.857"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M143.237 142.857L341.2 142.857"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M442.992 142.857L466.098 142.857"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 168.571L128.873 168.571"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M143.237 168.571L366.18 168.571"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M430.502 168.571L466.098 168.571"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 194.286L128.873 194.286"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M143.237 194.286L278.751 194.286"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M405.522 194.286L466.098 194.286"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 220L128.873 220"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M143.237 220L366.18 220"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M430.502 220L466.098 220"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 245.714L128.873 245.714"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M143.237 245.714L278.751 245.714"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M418.012 245.714L466.098 245.714"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 271.429L128.873 271.429"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M143.237 271.429L216.302 271.429"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M405.522 271.429L466.098 271.429"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 297.143L128.873 297.143"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M143.237 297.143L241.282 297.143"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M442.992 297.143L466.098 297.143"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 322.857L128.873 322.857"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M143.237 322.857L291.241 322.857"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M455.482 322.857L466.098 322.857"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 348.571L128.873 348.571"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M143.237 348.571L353.69 348.571"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" d="M94.49 372.082h8.816L98.898 378.694Z"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 117.143L253.771 117.143"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 168.571L353.69 168.571"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 220L353.69 220"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 271.429L216.302 271.429"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 322.857L291.241 322.857"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M118.257 374.286L178.833 374.286"/>
 </g>
 </svg>

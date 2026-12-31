@@ -1,6 +1,7 @@
 // Plots the six panels from what the program drew: node drawings/draw.ts
 // Each sheet is an SVG of 560x440 that follows the drafting standard of the Plotter skill.
 // A sheet holds what is in the panel and no label: the video shows them without a word.
+// It is a skeleton: a few strokes for each panel, so that the pen is done with it quickly.
 // The order of the marks in a file is the order in which the pen draws them.
 import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
@@ -215,9 +216,9 @@ function profiles(): void {
   const r = sheet.size(cell.height * 0.28)
   const axis = sheet.find(1, /●/)
   sheet.circle("primary", "text", sheet.x(axis), sheet.y(1), r, true)
-  sheet.words(1, axis + 1)
+  sheet.words(1, axis + 1, 20)
   sheet.circle("primary", "text", sheet.x(axis), sheet.y(2), r)
-  sheet.words(2, axis + 1)
+  sheet.words(2, axis + 1, 20)
   sheet.save(
     "1-profiles",
     "Profiles",
@@ -225,64 +226,33 @@ function profiles(): void {
   )
 }
 
-/** Sheet 2. Tables hang from their schema, and their row counts end on one line. */
+/** Sheet 2. Tables hang from their schema. Every second one is enough to see it. */
 function schema(): void {
   const panel = panelOf(2, "start")
   const sheet = new Sheet(panel)
   sheet.frame()
-  const last = panel.rows - 2
-  for (let row = 1; row <= last; row += 1) {
-    const fold = sheet.find(row, /▾/)
-    if (fold >= 0) {
-      const [x, y] = [sheet.x(fold), sheet.y(row)]
-      const s = sheet.size(6)
-      sheet.path(
-        "primary",
-        "text",
-        `M${round(x - s)} ${round(y - s / 2)}h${2 * s}L${x} ${round(y + s)}Z`,
-      )
-      sheet.words(row, fold + 1)
-    } else {
-      sheet.words(row)
-    }
+  for (let row = 1; row <= panel.rows - 2; row += 2) {
+    // The counts on the right are left out.
+    sheet.words(row, 1, 22, 2)
   }
-  sheet.save(
-    "2-schema",
-    "Schema",
-    "Tables hang from their schema, and their row counts end on one line.",
-  )
+  sheet.save("2-schema", "Schema", "Tables hang from their schema.")
 }
 
-/** Sheet 3. Three kinds of change share one axis. */
+/** Sheet 3. The changes that wait share one axis. */
 function changes(): void {
   const panel = panelOf(3, "review")
   const sheet = new Sheet(panel)
   sheet.frame()
   const s = sheet.size(8)
-  const axis = sheet.x(2)
   for (let row = 1; row <= panel.rows - 2; row += 1) {
-    const text = panel.screen[panel.row + row]?.[panel.column + 2] ?? " "
-    const y = sheet.y(row)
-    if (!"~+-".includes(text)) {
-      sheet.words(row)
-      continue
-    }
-    if (text === "~") {
+    if (sheet.find(row, /~/) === 2) {
       const q = round(s / 2)
-      sheet.path("primary", "text", `M${round(axis - s)} ${y}q${q} ${-s} ${s} 0t${s} 0`)
-    } else {
-      sheet.line("primary", "text", axis - s, y, axis + s, y)
+      const start = `M${round(sheet.x(2) - s)} ${sheet.y(row)}`
+      sheet.path("primary", "text", `${start}q${q} ${-s} ${s} 0t${s} 0`)
+      sheet.words(row, 3, panel.columns - 2, 2)
     }
-    if (text === "+") {
-      sheet.line("primary", "text", axis, y - s, axis, y + s)
-    }
-    sheet.words(row, 3)
   }
-  sheet.save(
-    "3-changes",
-    "Changes",
-    "A changed, a new and a deleted row have their mark on one axis.",
-  )
+  sheet.save("3-changes", "Changes", "Two changed rows have their mark on one axis.")
 }
 
 /** Sheet 4. The queries are inside their folder, and the report stands beside it. */
@@ -293,26 +263,19 @@ function queries(): void {
   const s = sheet.size(8)
   for (let row = 1; row <= panel.rows - 2; row += 1) {
     const y = sheet.y(row)
-    const fold = sheet.find(row, /▾/)
     const query = sheet.find(row, /◇/)
     const report = sheet.find(row, /▦/)
-    if (fold >= 0) {
-      const x = sheet.x(fold)
-      sheet.path(
-        "primary",
-        "text",
-        `M${round(x - s)} ${round(y - s / 2)}h${2 * s}L${x} ${round(y + s)}Z`,
-      )
-    } else if (query >= 0) {
+    if (query >= 0) {
       const x = sheet.x(query)
       sheet.path("primary", "text", `M${x} ${round(y - s)}l${s} ${s}l${-s} ${s}l${-s} ${-s}Z`)
     } else if (report >= 0) {
       const x = sheet.x(report)
       const side = 2 * s
       sheet.path("primary", "text", `M${round(x - s)} ${round(y - s)}h${side}v${side}h${-side}Z`)
-      sheet.path("secondary", "text", `M${x} ${round(y - s)}v${side}M${round(x - s)} ${y}h${side}`)
     }
-    sheet.words(row, Math.max(fold, query, report, 0) + 1)
+    if (query >= 0 || report >= 0) {
+      sheet.words(row, Math.max(query, report) + 1)
+    }
   }
   sheet.save(
     "4-queries",
@@ -321,33 +284,28 @@ function queries(): void {
   )
 }
 
-/** Sheet 5. The line of the cursor has its own number, and the others count from it. */
+/** Sheet 5. One stroke for each line of the statement. */
 function sql(): void {
   const panel = panelOf(5, "start")
   const sheet = new Sheet(panel)
   sheet.frame()
   for (let row = 1; row <= panel.rows - 2; row += 1) {
-    sheet.words(row)
+    // The numbers of the lines are left out.
+    sheet.words(row, 6, panel.columns - 2, 2)
   }
-  sheet.save("5-sql", "SQL", "The numbers of the lines count from the line of the cursor.")
+  sheet.save("5-sql", "SQL", "One stroke for each line of the statement.")
 }
 
-/** Sheet 6. Five tabs over one grid, whose columns hold every row. */
+/** Sheet 6. The names of the columns, and a few rows under them: enough to see a grid. */
 function results(): void {
   const panel = panelOf(6, "start")
   const sheet = new Sheet(panel)
   sheet.frame()
-  const s = sheet.size(7)
-  for (let row = 1; row <= panel.rows - 2; row += 1) {
-    const box = sheet.find(row, /◻/)
-    if (box >= 0) {
-      const [x, y] = [sheet.x(box), sheet.y(row)]
-      const side = round(2 * s)
-      sheet.path("secondary", "text", `M${round(x - s)} ${round(y - s)}h${side}v${side}h${-side}Z`)
-    }
-    sheet.words(row, box + 1, panel.columns - 2, 2)
+  const names = 2
+  for (let row = names; row <= panel.rows - 2; row += 5) {
+    sheet.words(row, sheet.find(row, /◻/) + 1, panel.columns - 2, 2)
   }
-  sheet.save("6-results", "Results", "Five tabs over one grid, whose columns hold every row.")
+  sheet.save("6-results", "Results", "A few rows under the names of their columns.")
 }
 
 profiles()

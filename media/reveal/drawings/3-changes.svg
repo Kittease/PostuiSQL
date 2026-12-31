@@ -1,20 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" data-cells="0 19 34 7" data-left="40" data-top="130.16" data-scale="0.8556149732620321" role="img" color="#383a42">
 <title>Changes</title>
-<desc>A changed, a new and a deleted row have their mark on one axis.</desc>
+<desc>Two changed rows have their mark on one axis.</desc>
 <g fill="none" stroke="currentColor" stroke-width="1">
 <path data-part="frame" data-plotter-role="primary" opacity="1" d="M279.572 130.16H513.155a6.845 6.845 0 0 1 6.845 6.845V302.995a6.845 6.845 0 0 1 -6.845 6.845H46.845a6.845 6.845 0 0 1 -6.845 -6.845V137.005a6.845 6.845 0 0 1 6.845 -6.845H61.39"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M77.091 130.16L89.455 130.16"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M106.182 130.16L205.818 130.16"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M222.545 130.16L264 130.16"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M62.545 160.107L249.455 160.107"/>
 <path data-part="text" data-plotter-role="primary" opacity="1" d="M62.246 190.053q3.422 -6.845 6.845 0t6.845 0"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 190.053L176.727 190.053"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M193.455 190.053L293.091 190.053"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M309.818 190.053L409.455 190.053"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 190.053L409.455 190.053"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M455.273 190.053L496.727 190.053"/>
 <path data-part="text" data-plotter-role="primary" opacity="1" d="M62.246 220q3.422 -6.845 6.845 0t6.845 0"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 220L176.727 220"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M193.455 220L351.273 220"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M368 220L496.727 220"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 220L496.727 220"/>
 </g>
 </svg>
