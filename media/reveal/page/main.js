@@ -3,7 +3,7 @@
 import { cell, line, middle, origin, stage } from "../cells.js"
 import { drawnOf, penAt, readDrawing } from "./pen.js"
 import { drawScreen, screenAt } from "./terminal.js"
-import { app, assembly, duration, endCard, sheets, travel } from "./timeline.js"
+import { app, assembly, duration, endCard, sheets } from "./timeline.js"
 
 const canvas = document.querySelector("canvas")
 const { width, height } = canvas
@@ -15,8 +15,8 @@ const layer = new OffscreenCanvas(width, height).getContext("2d")
 /** The sheets are on the paper of One Light. */
 const oneLight = { paper: "#fafafa", ink: "#383a42" }
 /** The colours of the built-in themes of the program, for what is around it. */
-const light = { paper: "#fbfcfe", ink: "#2a2f3f", border: "#c0c6d8", accent: "#1f63c4" }
-const dark = { paper: "#10121a", ink: "#c5c9d6", border: "#343950", accent: "#5b9cf5" }
+const light = { paper: "#fbfcfe", ink: "#2a2f3f", accent: "#1f63c4", onAccent: "#ffffff" }
+const dark = { paper: "#10121a", ink: "#c5c9d6", accent: "#5b9cf5", onAccent: "#10121a" }
 
 const clamp = (value) => Math.max(0, Math.min(1, value))
 const mix = (from, to, share) => from + (to - from) * share
@@ -47,17 +47,8 @@ const center = {
 /** How far the eye is from the picture, in pixels. */
 const eye = 2600
 
-/** How deep each sheet floats, and how it is turned, in degrees. */
-const poses = [
-  { depth: -360, across: 9, along: -6 },
-  { depth: 260, across: -8, along: 5 },
-  { depth: -90, across: 7, along: 7 },
-  { depth: 260, across: -9, along: -5 },
-  { depth: 340, across: -6, along: -8 },
-  { depth: -40, across: 6, along: 5 },
-]
-/** How much further apart the sheets are than the panels. */
-const apart = { x: 1.42, y: 1.5 }
+/** How much further apart the pieces are than the panels, from the middle of the program. */
+const apart = { x: 1.13, y: 1.3 }
 
 const placed = drawings.map((drawing, index) => {
   const [column, row, columns, rows] = drawing.cells
@@ -67,81 +58,82 @@ const placed = drawings.map((drawing, index) => {
   }
   const size = { x: (columns - 1) * cell.width, y: (rows - 1) * cell.height }
   return {
-    ...{ drawing, at, size, pose: poses[index], timing: sheets[index] },
+    ...{ drawing, at, size, timing: sheets[index] },
     middle: { x: at.x + size.x / 2, y: at.y + size.y / 2 },
   }
 })
 
-/** The place of the camera when it looks at a sheet: the panel fills most of the picture. */
-const views = placed.map(({ size, middle: { x, y }, pose }) => {
-  const zoom = Math.min(1700 / size.x, 1000 / size.y)
-  return {
-    x: x * apart.x,
-    // The program is a little above the middle of the picture, and a sheet that is alone is not.
-    y: y * apart.y - (height / 2 - center.y) / zoom,
-    z: pose.depth,
-    back: eye / zoom - eye,
-    across: -pose.across * 0.8,
-    along: -pose.along * 0.8,
-  }
-})
-const farView = { x: -60, y: -40, z: 0, back: 1650, across: 20, along: -12 }
-const faceView = { x: 0, y: 0, z: 0, back: 0, across: 0, along: 0 }
+/** The camera is turned a little, always the same way, until the pieces come together. */
+const turned = { across: 11, along: -7 }
+const distance = (zoom) => Math.log(eye / zoom)
 
-function mixView(from, to, share) {
+/** Where the camera is, and when: it stays from `from` to `to`, and goes straight to the next. */
+const stops = [
+  ...placed.map(({ size, middle: { x, y }, timing }) => {
+    // The panels of the sidebar have one size, and those on the right another.
+    const zoom = size.x < 1000 ? 1.95 : 1.22
+    return {
+      ...{ from: timing.seen[0], to: timing.seen[1], x: x * apart.x, ...turned },
+      // The program is a little above the middle of the picture, and a sheet that is alone is not.
+      ...{ y: y * apart.y - (height / 2 - center.y) / zoom, z: timing.depth },
+      distance: distance(zoom),
+    }
+  }),
+  {
+    ...{ from: assembly.far[0], to: assembly.far[1], x: 0, y: -80, z: 0, ...turned },
+    distance: distance(0.74),
+  },
+  {
+    ...{ from: assembly.landed - 0.45, to: Number.POSITIVE_INFINITY, x: 0, y: 0, z: 0 },
+    ...{ across: 0, along: 0, distance: distance(1) },
+  },
+]
+
+function stopAt(time) {
+  const next = stops.findIndex((stop) => stop.from > time)
+  if (next <= 0) {
+    return stops.at(next)
+  }
+  const [from, to] = [stops[next - 1], stops[next]]
+  const share = between(time, from.to, to.from)
   const view = {}
-  for (const key of Object.keys(faceView)) {
+  for (const key of ["x", "y", "z", "across", "along", "distance"]) {
     view[key] = mix(from[key], to[key], share)
   }
-  // The distance is mixed as a zoom, so that it looks steady.
-  view.back = (eye + from.back) ** (1 - share) * (eye + to.back) ** share - eye
   return view
 }
 
+/** The camera never stops short: its place is the mean of where it is a moment before and after. */
 function cameraAt(time) {
-  if (time >= assembly.together) {
-    const share = smooth(between(time, assembly.together, assembly.landed))
-    return mixView(farView, faceView, share)
-  }
-  if (time >= assembly.back) {
-    const share = smooth(between(time, assembly.back, assembly.together + 0.1))
-    return mixView(views.at(-1), farView, share)
-  }
-  let view = views[0]
-  for (const [index, sheet] of sheets.entries()) {
-    if (index > 0) {
-      view = mixView(view, views[index], smooth(between(time, sheet.from - travel, sheet.from)))
+  const view = { x: 0, y: 0, z: 0, across: 0, along: 0, distance: 0 }
+  const count = 48
+  for (let index = 0; index < count; index += 1) {
+    const share = (index + 0.5) / count
+    const weight = (1 - Math.cos(2 * Math.PI * share)) / count
+    const stop = stopAt(time + mix(-0.45, 0.45, share))
+    for (const key of Object.keys(view)) {
+      view[key] += stop[key] * weight
     }
   }
   return view
 }
 
 /** Gives the place on the picture of a point of a sheet, in pixels from the corner of its panel. */
-function projection(sheet, camera, spread) {
+function projection({ middle: own, at, timing }, camera, spread) {
   const radians = (degrees) => (degrees * Math.PI) / 180
-  const [a, b] = [radians(sheet.pose.across * spread), radians(sheet.pose.along * spread)]
-  const [c, d] = [radians(camera.across), radians(camera.along)]
-  const turn = (x, y, z, across, along) => {
-    const x1 = x * Math.cos(across) + z * Math.sin(across)
-    const z1 = z * Math.cos(across) - x * Math.sin(across)
-    return [
-      x1,
-      y * Math.cos(along) - z1 * Math.sin(along),
-      y * Math.sin(along) + z1 * Math.cos(along),
-    ]
+  const [a, b] = [radians(camera.across), radians(camera.along)]
+  const offset = {
+    x: at.x + own.x * (apart.x - 1) * spread - camera.x,
+    y: at.y + own.y * (apart.y - 1) * spread - camera.y,
   }
-  const { middle: own, at } = sheet
+  const z = timing.depth * spread - camera.z
   return (px, py) => {
-    const [x, y, z] = turn(at.x + px - own.x, at.y + py - own.y, 0, a, b)
-    const [vx, vy, vz] = turn(
-      x + own.x * mix(1, apart.x, spread) - camera.x,
-      y + own.y * mix(1, apart.y, spread) - camera.y,
-      z + sheet.pose.depth * spread - camera.z,
-      c,
-      d,
-    )
-    const scale = eye / Math.max(200, eye + camera.back - vz)
-    return [center.x + vx * scale, center.y + vy * scale]
+    const [x, y] = [px + offset.x, py + offset.y]
+    const turnedX = x * Math.cos(a) + z * Math.sin(a)
+    const deep = z * Math.cos(a) - x * Math.sin(a)
+    const turnedY = y * Math.cos(b) - deep * Math.sin(b)
+    const scale = eye / (Math.exp(camera.distance) - y * Math.sin(b) - deep * Math.cos(b))
+    return [center.x + turnedX * scale, center.y + turnedY * scale]
   }
 }
 
@@ -158,42 +150,28 @@ function strokeAll(points, place) {
 }
 
 /** The pen, and the rail that carries it. */
-function drawPen(place, [x, y], bounds) {
-  ctx.globalAlpha = 0.14
-  strokeAll(
-    [
-      [x, bounds.top],
-      [x, y - 9],
-    ],
-    place,
-  )
-  ctx.stroke()
-  strokeAll(
-    [
-      [x, y + 9],
-      [x, bounds.bottom],
-    ],
-    place,
-  )
-  ctx.stroke()
-  ctx.globalAlpha = 1
-  const [px, py] = place(x, y)
+function drawPen([x, y], alpha) {
+  ctx.lineWidth = 3
+  ctx.globalAlpha = 0.14 * alpha
   ctx.beginPath()
-  ctx.arc(px, py, 13, 0, 7)
+  ctx.moveTo(x, 0)
+  ctx.lineTo(x, y - 13)
+  ctx.moveTo(x, y + 13)
+  ctx.lineTo(x, height)
+  ctx.stroke()
+  ctx.globalAlpha = alpha
+  ctx.beginPath()
+  ctx.arc(x, y, 13, 0, 7)
   ctx.stroke()
   ctx.beginPath()
-  ctx.arc(px, py, 4, 0, 7)
+  ctx.arc(x, y, 4, 0, 7)
   ctx.fill()
 }
 
-/** How much of a sheet is seen: each one is alone while it is drawn, then all come back. */
-function presence(index, time) {
-  const next = sheets[index + 1]
-  if (next === undefined) {
-    return 1
-  }
-  const gone = between(time, next.from - travel * 0.9, next.from - travel * 0.35)
-  return Math.max(1 - gone, between(time, assembly.back + 0.15, assembly.together - 0.1))
+/** Each piece slides straight to its place, one just after the other. */
+function spreadOf(index, time) {
+  const from = assembly.together + index * 0.07
+  return 1 - smooth(between(time, from, assembly.landed - 0.8 + index * 0.07))
 }
 
 function drawSheets(time, framesOnly = false) {
@@ -202,40 +180,58 @@ function drawSheets(time, framesOnly = false) {
   ctx.fillStyle = oneLight.ink
   ctx.lineCap = "butt"
   ctx.lineJoin = "round"
-  ctx.lineWidth = mix(3.5, line, between(time, assembly.together, assembly.landed))
-  // The far sheets first.
-  const order = placed.map((_, index) => index).sort((a, b) => poses[a].depth - poses[b].depth)
+  const places = placed.map((sheet, index) => {
+    const project = projection(sheet, camera, spreadOf(index, time))
+    const { left, top, scale } = sheet.drawing
+    return (x, y) => project((x - left) / scale, (y - top) / scale)
+  })
+  // The far pieces first.
+  const order = placed.map((_, index) => index).sort((a, b) => sheets[a].depth - sheets[b].depth)
   for (const index of order) {
     const { drawing, timing } = placed[index]
-    const seen = presence(index, time)
-    if (time < timing.from || seen <= 0) {
-      continue
+    const place = places[index]
+    ctx.lineWidth = mix(3.5, line, between(time, assembly.together, assembly.landed))
+    // The place of a piece is there before it is drawn: the camera goes from one to the next.
+    if (time < timing.to) {
+      ctx.globalAlpha = 0.16 * between(time, 0, 0.5)
+      for (const mark of drawing.marks.filter(({ part }) => part === "frame")) {
+        strokeAll(mark.points, place)
+        ctx.stroke()
+      }
     }
-    // The near sheets leave a little after the far ones: it is what makes the depth felt.
-    const late = ((poses[index].depth + 360) / 840) * 0.22
-    const spread =
-      1 - smooth(between(time, assembly.together + late, assembly.landed - 0.22 + late))
-    const project = projection(placed[index], camera, spread)
-    const place = (x, y) =>
-      project((x - drawing.left) / drawing.scale, (y - drawing.top) / drawing.scale)
     const pen = drawing.length * gentle(between(time, timing.from, timing.to))
-    for (const mark of drawing.marks) {
+    for (const mark of time < timing.from ? [] : drawing.marks) {
       if (mark.start > pen) {
         break
       }
       if (framesOnly && mark.part !== "frame") {
         continue
       }
-      ctx.globalAlpha = mark.opacity * seen
+      ctx.globalAlpha = mark.opacity
       strokeAll(drawnOf(mark, pen), place)
       ctx.stroke()
       if (mark.filled && pen >= mark.start + mark.length) {
         ctx.fill()
       }
     }
-    if (time < timing.to) {
-      drawPen(place, penAt(drawing, pen), { top: -400, bottom: 840 })
-    }
+  }
+  // One pen for all: between two pieces, it goes from the end of one to the start of the other.
+  const last = sheets.at(-1).to
+  const current = Math.max(
+    0,
+    sheets.findLastIndex(({ from }) => from <= time),
+  )
+  const { drawing, timing } = placed[current]
+  const share = gentle(between(time, timing.from, timing.to))
+  let at = places[current](...penAt(drawing, drawing.length * share))
+  if (time > timing.to && current < sheets.length - 1) {
+    const next = places[current + 1](...penAt(placed[current + 1].drawing, 0))
+    const moved = smooth(between(time, timing.to, sheets[current + 1].from))
+    at = at.map((value, axis) => mix(value, next[axis], moved))
+  }
+  const shown = between(time, 0, 0.15) * (1 - between(time, last, last + 0.3))
+  if (shown > 0) {
+    drawPen(at, shown)
   }
   ctx.globalAlpha = 1
 }
@@ -253,16 +249,27 @@ const darkFrom = (() => {
   return clip.from + screen.at - recordedAt(clip, clip.from)
 })()
 
-/** Where the camera looks in the program: it takes 0.7 s to go from one place to the next. */
+/** The place of the first cell, and the zoom, when the camera looks at a cell or at the whole. */
+function placeOf({ column, row, zoom }) {
+  if (column !== undefined) {
+    // The cell is in the middle of what the caption leaves free.
+    return { x: width / 2 - column * cell.width * zoom, y: 625 - row * cell.height * zoom, zoom }
+  }
+  return zoom === 1
+    ? { ...origin, zoom }
+    : { x: (width - recording.columns * cell.width * zoom) / 2, y: 24, zoom }
+}
+
+/** Where the program is in the picture: it takes 0.7 s to go from one place to the next. */
 function lookAt(time) {
-  let look = app[0].look
+  let look = placeOf(app[0].look)
   for (const clip of app) {
     if (clip.look !== undefined && clip.from <= time) {
       const share = smooth(between(time, clip.from, clip.from + 0.7))
-      const from = look
+      const [from, to] = [look, placeOf(clip.look)]
       look = {}
-      for (const key of ["column", "row", "zoom"]) {
-        look[key] = mix(from[key], clip.look[key], share)
+      for (const key of ["x", "y", "zoom"]) {
+        look[key] = mix(from[key], to[key], share)
       }
     }
   }
@@ -270,62 +277,110 @@ function lookAt(time) {
 }
 
 function drawProgram(time, theme) {
-  const { column, row, zoom } = lookAt(time)
-  // At rest the first cell is at `origin`. Zoomed, the cell that is looked at is in the middle.
-  const share = clamp((zoom - 1) / 0.3)
+  const { x, y, zoom } = lookAt(time)
   drawScreen(ctx, recording, screenAt(recording, recordedAt(clipAt(time), time)), {
-    x: mix(origin.x, stage.width / 2 - column * cell.width * zoom, share),
-    y: mix(origin.y, stage.height / 2 - row * cell.height * zoom, share),
-    size: zoom,
-    foreground: theme.ink,
-    background: theme.paper,
+    ...{ x, y, size: zoom, foreground: theme.ink, background: theme.paper },
   })
 }
 
-/** The caption, and the keys pressed since it is there, the last one on the right. */
-function drawCaption(time, theme) {
-  const clip = clipAt(time)
-  ctx.fillStyle = theme.paper
-  ctx.fillRect(0, stage.height, width, height - stage.height)
-  const zoomed = clamp((lookAt(time).zoom - 1) / 0.2)
-  ctx.globalAlpha = zoomed
-  ctx.fillStyle = theme.border
-  ctx.fillRect(0, stage.height, width, 2)
+const captionFont = '78px "Cal Sans"'
+const keyFont = '700 46px "JetBrains Mono"'
+
+/** The keys that are pressed in a clip, with the time of each and how wide it is. */
+function keysOf(clip) {
+  const from = recordedAt(clip, clip.from)
+  ctx.font = keyFont
+  return recording.keys
+    .filter(([at]) => at >= from && at < from + clip.length)
+    .map(([at, key]) => {
+      return { key, at: clip.from + at - from, wide: Math.max(84, ctx.measureText(key).width + 48) }
+    })
+}
+
+/** What the caption of each clip says. A clip without one continues the clip before. */
+const captions = []
+for (const clip of app.slice(1)) {
+  const keys = keysOf(clip)
   if (clip.caption === undefined) {
-    ctx.globalAlpha = 1
+    captions.at(-1).keys.push(...keys)
+  } else {
+    ctx.font = captionFont
+    const said = ctx.measureText(clip.caption).width
+    captions.push({ text: clip.caption, from: clip.from, said, keys })
+  }
+}
+for (const caption of captions) {
+  const keys = caption.keys.reduce((sum, { wide }) => sum + wide + 16, 0)
+  caption.wide = 64 + caption.said + 40 + keys + 24
+}
+
+/** The caption and the keys, in one place: large, in the middle, and in the colour of the focus. */
+function drawCaption(time, theme) {
+  const index = captions.findLastIndex(({ from }) => from <= time)
+  if (index < 0) {
     return
   }
-  const shown = settle(between(time, clip.from, clip.from + 0.35))
-  const y = 1392
-  ctx.globalAlpha = shown
-  ctx.fillStyle = theme.ink
-  ctx.font = '48px "Cal Sans"'
-  ctx.textAlign = "left"
-  ctx.textBaseline = "alphabetic"
-  ctx.fillText(clip.caption, origin.x + mix(-18, 0, shown), y)
+  const caption = captions[index]
+  const before = captions[index - 1]
+  const age = time - caption.from
+  const isNew = before?.text !== caption.text
+  const enters = before === undefined ? settle(between(age, 0, 0.45)) : 1
+  const wide = mix(before?.wide ?? caption.wide, caption.wide, smooth(between(age, 0, 0.35)))
+  // It swells a little when it says something else, so that the eye goes to it.
+  const swell = isNew ? 1 + 0.07 * Math.sin(Math.PI * between(age, 0, 0.45)) : 1
+  const tall = 142
+  ctx.save()
+  ctx.globalAlpha *= enters
+  ctx.translate(width / 2, 1322 + 90 * (1 - enters))
+  ctx.scale(swell, swell)
+  ctx.save()
+  ctx.shadowColor = "#0005"
+  ctx.shadowBlur = 40
+  ctx.shadowOffsetY = 12
+  ctx.fillStyle = theme.accent
+  ctx.beginPath()
+  ctx.roundRect(-wide / 2, -tall / 2, wide, tall, 36)
+  ctx.fill()
+  ctx.restore()
+  ctx.beginPath()
+  ctx.roundRect(-wide / 2, -tall / 2, wide, tall, 36)
+  ctx.clip()
 
-  const from = recordedAt(clip, clip.from)
-  const keys = recording.keys
-    .filter(([at]) => at >= from && at <= recordedAt(clip, time))
-    .map(([at, key]) => ({ key, at: clip.from + at - from }))
-  ctx.font = '32px "JetBrains Mono"'
+  const alpha = ctx.globalAlpha
+  const said = isNew && before !== undefined ? settle(between(age, 0.05, 0.35)) : 1
+  ctx.textBaseline = "alphabetic"
+  ctx.textAlign = "left"
+  ctx.fillStyle = theme.onAccent
+  ctx.font = captionFont
+  ctx.globalAlpha = alpha * said
+  ctx.fillText(caption.text, -wide / 2 + 64, 27 + 40 * (1 - said))
+  // The keys wait in outline, and fill up when they are pressed.
+  let left = -wide / 2 + 64 + caption.said + 40
+  ctx.font = keyFont
   ctx.textAlign = "center"
-  ctx.lineWidth = 2
-  let right = origin.x + recording.columns * cell.width
-  for (const { key, at } of keys.toReversed()) {
-    const born = settle(between(time, at, at + 0.12))
-    const wide = Math.max(58, ctx.measureText(key).width + 34)
-    const fresh = 1 - between(time, at + 0.25, at + 0.7)
-    ctx.globalAlpha = born ** 4 * mix(0.55, 1, fresh)
-    ctx.strokeStyle = fresh > 0 ? theme.accent : theme.ink
-    ctx.fillStyle = ctx.strokeStyle
+  ctx.lineWidth = 3
+  const come = before === undefined ? 1 : between(age, 0.1, 0.35)
+  for (const { key, at, wide: own } of caption.keys) {
+    const pressed = settle(between(time, at, at + 0.12))
+    const push = 1 + 0.12 * Math.sin(Math.PI * between(time, at, at + 0.25))
+    ctx.save()
+    ctx.translate(left + own / 2, 0)
+    ctx.scale(push, push)
     ctx.beginPath()
-    ctx.roundRect(right - wide, y - 43, wide, 58, 10)
+    ctx.roundRect(-own / 2, -42, own, 84, 16)
+    ctx.strokeStyle = theme.onAccent
+    ctx.globalAlpha = alpha * come * 0.5
     ctx.stroke()
-    ctx.fillText(key, right - wide / 2, y - 3)
-    right -= (wide + 14) * born
+    ctx.globalAlpha = alpha * come * pressed
+    ctx.fillStyle = theme.onAccent
+    ctx.fill()
+    ctx.globalAlpha = alpha * come * mix(0.65, 1, pressed)
+    ctx.fillStyle = pressed > 0.5 ? theme.accent : theme.onAccent
+    ctx.fillText(key, 0, 16)
+    ctx.restore()
+    left += own + 16
   }
-  ctx.globalAlpha = 1
+  ctx.restore()
 }
 
 function paper(theme) {
@@ -349,7 +404,8 @@ function drawApp(time) {
     return
   }
   drawMoment(darkFrom - 0.001)
-  const from = { x: origin.x + 6 * cell.width, y: origin.y + 35.5 * cell.height }
+  const { x, y, zoom } = lookAt(time)
+  const from = { x: x + 6 * cell.width * zoom, y: y + 35.5 * cell.height * zoom }
   ctx.save()
   ctx.beginPath()
   ctx.arc(from.x, from.y, Math.hypot(width, height) * gentle(spread), 0, 7)
@@ -461,14 +517,19 @@ function drawLogo(time) {
   drawShape(logo.head, { x, alpha: between(at, 1.35, 1.6), from: [64, 49], grow: [size, size] })
   drawShape(logo.prompt, { x, alpha: settle(between(at, 0.7, 1)) })
   // The cursor of the prompt blinks: once alone, and once when all is there.
-  const isOff = (at > 1.12 && at < 1.3) || (at > 4 && at < 4.3)
+  const isOff = (at > 1.12 && at < 1.3) || (at > 4.25 && at < 4.55)
   drawShape(logo.cursor, { x, alpha: isOff ? 0 : settle(between(at, 0.8, 1)) })
   for (const [index, letter] of logo.letters.entries()) {
     const shown = settle(between(at, 2.62 + index * 0.06, 3.12 + index * 0.06))
     drawShape(letter, { alpha: shown, x: -14 * (1 - shown) })
   }
-  ctx.globalAlpha = gentle(between(at, 3.2, 3.7))
-  ctx.fillStyle = dark.ink
+  // The line of text is uncovered from left to right.
+  const [start, end] = [500, 2060]
+  const edge = mix(start - 160, end, gentle(between(at, 3.2, 4.1)))
+  const cover = ctx.createLinearGradient(edge, 0, edge + 160, 0)
+  cover.addColorStop(0, dark.ink)
+  cover.addColorStop(1, `${dark.ink}00`)
+  ctx.fillStyle = cover
   ctx.font = '68px Menlo, "JetBrains Mono"'
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
