@@ -1,4 +1,5 @@
 // The keys of the shell: moving between panels and tabs, zooming, and leaving.
+import type { PanelLayout } from "../core/index.ts"
 import {
   cyclePanel,
   type Direction,
@@ -10,7 +11,7 @@ import {
 } from "./actions.ts"
 import type { Action, Hint } from "./keymap/keymap.ts"
 import type { App } from "./panel.ts"
-import { isSideBySide } from "./panel-sizes/arrangement.ts"
+import { layoutOfState } from "./panel-sizes/arrangement.ts"
 import { panels } from "./panels/index.ts"
 import type { AppState } from "./state.ts"
 import { activeTab, availableTabs } from "./tabs/index.ts"
@@ -34,6 +35,11 @@ export function cycleTab(state: AppState, step: number): void {
   }
 }
 
+/** The layout that the keys follow: a zoomed panel still has the others around it. */
+function layoutNow({ state, screen }: App): PanelLayout {
+  return layoutOfState(state, screen().columns)
+}
+
 function moveAction(app: App, direction: Direction, name: string, where: string): Action {
   const { state } = app
   return {
@@ -43,8 +49,7 @@ function moveAction(app: App, direction: Direction, name: string, where: string)
       { context: "global", keys: `ctrl+${direction}` },
       { context: "global", keys: `ctrl+w ${direction}` },
     ],
-    run: ({ count }) =>
-      movePanel(state, direction, count, isSideBySide(state, app.screen().columns)),
+    run: ({ count }) => movePanel(state, layoutNow(app), direction, count),
   }
 }
 
@@ -87,7 +92,7 @@ export function shellActions(app: App): readonly Action[] {
         { context: "global", keys: "tab" },
         { context: "global", keys: "ctrl+w w" },
       ],
-      run: ({ count }) => cyclePanel(state, count),
+      run: ({ count }) => cyclePanel(state, layoutNow(app), count),
     },
     {
       id: "panel.previous",
@@ -96,7 +101,7 @@ export function shellActions(app: App): readonly Action[] {
         { context: "global", keys: "shift+tab" },
         { context: "global", keys: "ctrl+w W" },
       ],
-      run: ({ count }) => cyclePanel(state, -count),
+      run: ({ count }) => cyclePanel(state, layoutNow(app), -count),
     },
     moveAction(app, "h", "left", "on the left"),
     moveAction(app, "j", "down", "below"),

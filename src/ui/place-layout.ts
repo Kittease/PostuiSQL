@@ -1,7 +1,8 @@
 // Places the panels of a layout on the screen, by the rules of "Sizes" in docs/spec.md.
 import type { Rect } from "tui"
 import type { PanelLayout, PartSize } from "../core/index.ts"
-import { mainPanels, type PanelId, type SidebarPanelId, sidebarPanels } from "./state.ts"
+import { panelIds } from "./panel-ids.ts"
+import type { PanelId, SidebarPanelId } from "./state.ts"
 
 /** A panel on the screen, border included. */
 export interface PlacedPanel {
@@ -21,12 +22,6 @@ export interface PlaceInput {
 
 /** The rows a border takes, above and below the content. */
 export const border = 2
-
-/** Every panel, in the order of the numbers. */
-const panelIds: readonly PanelId[] = [
-  ...sidebarPanels.map((id): PanelId => id),
-  ...mainPanels.map((id): PanelId => id),
-]
 
 /** The number of a panel, which its border shows. */
 export function numberOf(id: PanelId): number {
@@ -61,8 +56,8 @@ function isList(id: PanelId): boolean {
   return id !== "sql" && id !== "results"
 }
 
-/** The panels of a part that are on the screen. */
-function shownIn(layout: PanelLayout, hidden: readonly PanelId[]): PanelId[] {
+/** The panels of a part that are on the screen, in the order of the layout. */
+export function shownIn(layout: PanelLayout, hidden: readonly PanelId[]): PanelId[] {
   if (layout.kind !== "panel") {
     return layout.parts.flatMap((part) => shownIn(part, hidden))
   }

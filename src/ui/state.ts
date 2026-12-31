@@ -14,6 +14,7 @@ import type { VimOptions } from "./editor/vim.ts"
 import { engineOfSession } from "./engine.ts"
 import type { Grid } from "./grid/grid.ts"
 import type { Mode } from "./keymap/keymap.ts"
+import { panelIds } from "./panel-ids.ts"
 import type { Theme } from "./theme.ts"
 import { themeOf } from "./theme-settings.ts"
 
@@ -22,6 +23,9 @@ export { mainPanels, sidebarPanels }
 export type SidebarPanelId = (typeof sidebarPanels)[number]
 export type MainPanelId = (typeof mainPanels)[number]
 export type PanelId = SidebarPanelId | MainPanelId
+
+/** The panel with the focus when the app starts, and the one on its right. */
+const firstPanels: readonly PanelId[] = ["profiles", "results"]
 
 /** The tabs of the results panel. */
 export type TabId = (typeof tabIds)[number]
@@ -102,8 +106,11 @@ export interface AppState extends FeatureStates {
   focus: PanelId
   /** The sidebar panel that had the focus last: it is the one expanded on a short terminal. */
   lastSidebar: SidebarPanelId
-  /** The main panel that had the focus last: moving right from the sidebar goes back to it. */
-  lastMain: MainPanelId
+  /**
+   * Every panel, from the one that had the focus last to the one that had it the longest ago: moving
+   * into a part of the layout goes back to the one that comes first here.
+   */
+  recentPanels: readonly PanelId[]
   /** Whether the focused panel fills the work area. */
   zoomed: boolean
   /** The tab the user chose. `activeTab` tells which one is shown. */
@@ -151,7 +158,7 @@ export function createState(
     mode: "normal",
     focus: "profiles",
     lastSidebar: "profiles",
-    lastMain: "results",
+    recentPanels: [...firstPanels, ...panelIds.filter((id) => !firstPanels.includes(id))],
     zoomed: false,
     tab: "results",
     profile: null,

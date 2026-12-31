@@ -1,12 +1,11 @@
 // The changes of the shell's own state. They take the state and do nothing else, so that keys,
 // commands and tests share them.
-import { type Settings, type ThemeName, withThemeName } from "../core/index.ts"
+import { type PanelLayout, type Settings, type ThemeName, withThemeName } from "../core/index.ts"
 import { wholeTableSql } from "../db/linked-rows.ts"
 import { openBuffer } from "./buffers/buffers.ts"
 import { dialectOf } from "./engine.ts"
 import {
   type AppState,
-  mainPanels,
   type Notification,
   type OpenObject,
   type PanelId,
@@ -14,20 +13,11 @@ import {
   type TabId,
 } from "./state.ts"
 import { themeOf } from "./theme-settings.ts"
-
-// Copies, because the native build refuses to pass the tuples themselves as lists of any panel.
-const sidebarColumn = sidebarPanels.map((id): PanelId => id)
-const mainColumn = mainPanels.map((id): PanelId => id)
+import { panelBeside, panelsByNumber } from "./walk-layout.ts"
 
 /** The panels that are not on the screen: a report takes the place of the SQL panel too. */
 export function hiddenPanels({ report }: AppState): readonly PanelId[] {
   return report.opened === null ? [] : ["sql"]
-}
-
-/** The panels of a column that are on the screen. */
-function shownIn(state: AppState, column: readonly PanelId[]): readonly PanelId[] {
-  const hidden = hiddenPanels(state)
-  return column.filter((id) => !hidden.includes(id))
 }
 
 /**
@@ -47,16 +37,12 @@ export function focusPanel(state: AppState, panel: PanelId): void {
     state.lastSidebar = sidebar
     state.panelSizes.sidebarHidden = false
   }
-  const main = mainPanels.find((one) => one === id)
-  if (main !== undefined) {
-    state.lastMain = main
-  }
+  state.recentPanels = [id, ...state.recentPanels.filter((one) => one !== id)]
 }
 
-/** Moves the focus along the numbers of the panels, around both ends. Skips a hidden sidebar. */
-export function cyclePanel(state: AppState, step: number): void {
-  const sidebar = state.panelSizes.sidebarHidden ? [] : sidebarColumn
-  const order = [...sidebar, ...shownIn(state, mainColumn)]
+/** Moves the focus along the numbers of the panels, around both ends. Skips those that are hidden. */
+export function cyclePanel(state: AppState, layout: PanelLayout, step: number): void {
+  const order = panelsByNumber(layout, hiddenPanels(state))
   const next = wrapIndex(order.indexOf(state.focus) + step, order.length)
   focusPanel(state, order[next] ?? state.focus)
 }
@@ -69,44 +55,26 @@ export function wrapIndex(index: number, length: number): number {
 /** A direction on the screen, as the vim key that means it. */
 export type Direction = "h" | "j" | "k" | "l"
 
-/** Moves the focus that many places further in a line of panels, and nowhere past its ends. */
-function moveAlong(state: AppState, line: readonly PanelId[], step: number): void {
-  const wanted = Math.max(0, Math.min(line.indexOf(state.focus) + step, line.length - 1))
-  focusPanel(state, line[wanted] ?? state.focus)
-}
-
 /**
- * Moves the focus to the panel on that side, and nowhere past the last one. Between the sidebar
- * and the main pane, it goes back to the panel that had the focus there last. There is nothing on
- * the left of the main pane while the sidebar is hidden.
- *
- * @param sideBySide whether SQL and Results are next to each other on the screen. They are then two
- * steps to the right of the sidebar.
+ * Moves the focus that many panels further on that side of a layout, and nowhere past the last one.
+ * Where several panels are on that side, it goes back to the one that had the focus last.
  */
 export function movePanel(
   state: AppState,
+  layout: PanelLayout,
   direction: Direction,
   count = 1,
-  sideBySide = false,
 ): void {
-  const inSidebar = sidebarColumn.includes(state.focus)
-  const shown = shownIn(state, mainColumn)
-  const main = state.panelSizes.resultsFirst ? shown.toReversed() : shown
-  if (sideBySide && (direction === "h" || direction === "l")) {
-    const sidebar: readonly PanelId[] = state.panelSizes.sidebarHidden ? [] : [state.lastSidebar]
-    moveAlong(state, [...sidebar, ...main], direction === "l" ? count : -count)
-    return
-  }
-  if (direction === "h" || direction === "l") {
-    const isThere = inSidebar || !state.panelSizes.sidebarHidden
-    if (isThere && inSidebar === (direction === "l")) {
-      focusPanel(state, inSidebar ? state.lastMain : state.lastSidebar)
+  const input = { hidden: hiddenPanels(state), recent: state.recentPanels }
+  let id = state.focus
+  for (let step = 0; step < count; step++) {
+    const next = panelBeside(layout, id, direction, input)
+    if (next === null) {
+      break
     }
-    return
+    id = next
   }
-  if (inSidebar || !sideBySide) {
-    moveAlong(state, inSidebar ? sidebarColumn : main, direction === "j" ? count : -count)
-  }
+  focusPanel(state, id)
 }
 
 /** Makes the focused panel fill the work area, or puts every panel back. */

@@ -14,7 +14,7 @@ import {
 } from "../layout.ts"
 import type { App } from "../panel.ts"
 import { contentRowsOf } from "../panels/index.ts"
-import { sidebarPanels } from "../state.ts"
+import { mainPanels, sidebarPanels } from "../state.ts"
 import { isSideBySide, lacksRoom } from "./arrangement.ts"
 import type { PanelSizesState } from "./panel-sizes.state.ts"
 
@@ -107,7 +107,8 @@ function hideSidebar(app: App): void {
   const { state } = app
   state.panelSizes.sidebarHidden = true
   if (isInSidebar(app)) {
-    focusPanel(state, state.lastMain)
+    const main = state.recentPanels.find((id) => mainPanels.some((one) => one === id))
+    focusPanel(state, main ?? "results")
   }
 }
 
