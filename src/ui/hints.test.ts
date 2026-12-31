@@ -116,6 +116,18 @@ describe("hintLine", () => {
     assert.equal(hintLine(keymap, "insert", {}, 80), "Esc normal mode")
   })
 
+  test("short labels are used, and shared, only when there is no room for the others", () => {
+    const keymap = keymapOf(
+      ["snippet", { label: "new" }, [global("n")]],
+      ["drop", { label: "drop" }, [global("x")]],
+      ["report", { label: "new report", short: "new" }, [global("R")]],
+    )
+    const whole = "n new · x drop · R new report"
+    assert.equal(hintLine(keymap, "normal", {}, whole.length), whole)
+    assert.equal(hintLine(keymap, "normal", {}, whole.length - 1), "n R new · x drop")
+    assert.equal(hintLine(keymap, "normal", {}, 7), "n R new")
+  })
+
   test("the line fits in any width that has room for the pinned hints", () => {
     const keymap = keymapOf(
       ["help", { label: "help", pinned: true }, [global("?")]],

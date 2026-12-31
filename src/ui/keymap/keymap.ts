@@ -45,6 +45,8 @@ export interface Invocation {
 export interface Hint {
   /** What the action does, in a word or two. Actions with the same label share one hint. */
   label: string
+  /** The label to use instead when there is no room for every hint. It is shared in the same way. */
+  short?: string
   /** The only panel whose hints show it. Unset, it is shown wherever its keys work. */
   panel?: string
   /** Whether it stays when there is no room for every hint. It is then the last one. */
