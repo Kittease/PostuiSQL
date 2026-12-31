@@ -87,7 +87,10 @@ export interface Feature {
   mouse?: FeatureMouse
   /** What takes the keys in place of the focused panel, or null when the feature does not. */
   focus?: (state: AppState) => Focus | null
-  /** The mode its keys are read in, while it takes them. Without it, that of the app. */
+  /**
+   * The mode its keys are read in, while it takes them. Without it, normal mode when it takes all of
+   * them, and otherwise that of the app.
+   */
   mode?: (state: AppState) => Mode | null
   /**
    * Takes what is typed while the feature has the keys: those that no binding wants, in a mode where

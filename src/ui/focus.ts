@@ -72,25 +72,31 @@ export function featureInFront(state: AppState, features: readonly Feature[]): F
 }
 
 /**
- * The mode the next key is read in. A search, the command line and a dialog have their own, and so
- * do some components of the panels. `state.mode` is the one of the other panels, which waits behind
- * them.
+ * The mode the next key is read in, for the same thing as `focusOf`. A search, the command line and a
+ * dialog have their own, and so do some components of the panels. `state.mode` is the one of the other
+ * panels, which waits behind them: what takes all the keys must not read them in it, or none of its
+ * keys works when the editor behind is selecting.
  */
 export function modeOf(
   state: AppState,
   panels: readonly Panel[],
   features: readonly Feature[] = [],
 ): Mode {
+  const dialog = openedDialog(state)
+  if (dialog === null && state.help !== null) {
+    return "normal"
+  }
   if (state.searching !== null || isTypingCommand(state)) {
     return "command"
   }
-  const dialog = openedDialog(state)
   if (dialog === null) {
-    // The help or a feature can be over the panel, whose component does not get the key.
     const feature = featureInFront(state, features)
-    const covered = state.help !== null || feature !== null
+    if (feature !== null) {
+      const isModal = feature.focus?.(state)?.modal === true
+      return feature.mode?.(state) ?? (isModal ? "normal" : state.mode)
+    }
     const panel = panels.find((candidate) => candidate.id === state.focus)
-    return (covered ? feature?.mode?.(state) : panel?.mode?.(state)) ?? state.mode
+    return panel?.mode?.(state) ?? state.mode
   }
   const field = focusedField(dialog)
   return field !== null && isTyped(field) ? "insert" : "normal"

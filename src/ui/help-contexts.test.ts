@@ -1,0 +1,296 @@
+// The help over everything that can hold the keys: it always answers, and gives the keys back.
+import assert from "node:assert/strict"
+import { describe, test } from "node:test"
+import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
+import { prompt } from "./components/dialog.ts"
+import { openSample } from "./demo.ts"
+import { shownPopup } from "./editor/completion.ts"
+import { openHelp } from "./help.ts"
+
+const sizes = [
+  [80, 24],
+  [160, 50],
+] as const
+
+type Size = (typeof sizes)[number]
+
+/** The app with the rows of a table, and the focus on them. */
+async function openRows([columns, rows]: Size = sizes[0]): Promise<UiTest> {
+  const ui = openUiTest({ columns, rows })
+  ui.app.run(() => openSample(ui.app))
+  await ui.settle()
+  assert.equal(ui.app.state.focus, "results")
+  return ui
+}
+
+async function go(ui: UiTest, ...keys: string[]): Promise<void> {
+  ui.press(...keys)
+  await ui.settle()
+}
+
+async function command(ui: UiTest, line: string): Promise<void> {
+  ui.press(":")
+  ui.terminal.type(line)
+  await go(ui, "enter")
+}
+
+const sqlOf = (ui: UiTest) => ui.app.state.editor.vim.buffer.text
+
+/** Something that has the keys, and what shows that the next one reaches it. */
+interface Place {
+  readonly name: string
+  readonly reach: (ui: UiTest) => Promise<void>
+  /** Presses one key, and fails unless it did what it does there. */
+  readonly next: (ui: UiTest) => void
+  /** Whether `?` opens the help there. Otherwise it is text, or not a key of what is in front. */
+  readonly opens?: boolean
+}
+
+const places: readonly Place[] = [
+  {
+    name: "the grid",
+    opens: true,
+    reach: async () => {},
+    next: (ui) => {
+      ui.press("j")
+      assert.equal(ui.app.state.grid?.row, 1)
+    },
+  },
+  {
+    name: "a count",
+    opens: true,
+    reach: (ui) => go(ui, "5"),
+    next: (ui) => {
+      // The count is dropped with the help, and does not come back.
+      ui.press("j")
+      assert.equal(ui.app.state.grid?.row, 1)
+    },
+  },
+  {
+    name: "a range of rows",
+    reach: (ui) => go(ui, "V"),
+    next: (ui) => {
+      ui.press("j")
+      assert.equal(ui.app.state.grid?.row, 1)
+      assert.equal(ui.app.state.grid?.isSelectingRange, true)
+    },
+  },
+  {
+    name: "the search of the grid",
+    reach: (ui) => go(ui, "/"),
+    next: (ui) => {
+      ui.press("x")
+      assert.equal(ui.app.state.searching?.pattern(), "x")
+    },
+  },
+  {
+    name: "a list",
+    opens: true,
+    reach: (ui) => go(ui, "g", "1"),
+    next: (ui) => {
+      const before = ui.app.state.profiles.list.cursor
+      ui.press("j")
+      assert.notEqual(ui.app.state.profiles.list.cursor, before)
+    },
+  },
+  {
+    name: "the editor in normal mode",
+    opens: true,
+    reach: (ui) => go(ui, "g", "5"),
+    next: (ui) => {
+      ui.press("l")
+      assert.equal(ui.app.state.editor.vim.buffer.cursor.column, 1)
+    },
+  },
+  {
+    name: "the editor in insert mode",
+    reach: (ui) => go(ui, "g", "5", "i"),
+    next: (ui) => {
+      ui.press("x")
+      assert.match(sqlOf(ui), /^xSELECT/)
+    },
+  },
+  {
+    name: "the editor in visual mode",
+    reach: (ui) => go(ui, "g", "5", "v"),
+    next: (ui) => {
+      ui.press("d")
+      assert.match(sqlOf(ui), /^ELECT/)
+    },
+  },
+  {
+    name: "the suggestions of the editor",
+    reach: async (ui) => {
+      ui.press("g", "5", "O")
+      ui.terminal.type("sel")
+      await ui.settle()
+      assert.notEqual(shownPopup(ui.app.state), null)
+    },
+    next: (ui) => {
+      ui.press("tab")
+      assert.match(sqlOf(ui), /^SELECT\s*\n/i)
+    },
+  },
+  {
+    name: "the command line",
+    reach: (ui) => go(ui, ":"),
+    next: (ui) => {
+      ui.press("w")
+      assert.equal(ui.app.state.commandLine.typed?.text, "w")
+    },
+  },
+  {
+    name: "the editor of a cell",
+    reach: async (ui) => {
+      await go(ui, "l", "l", "i")
+      assert.notEqual(ui.app.state.cellEditor, null)
+    },
+    next: (ui) => {
+      ui.press("escape")
+      assert.equal(ui.app.state.cellEditor, null)
+    },
+  },
+  {
+    name: "the value of a cell",
+    reach: (ui) => go(ui, "K"),
+    next: (ui) => {
+      ui.press("escape")
+      assert.equal(ui.app.state.detail, null)
+    },
+  },
+  {
+    name: "the theme picker",
+    reach: (ui) => command(ui, "theme"),
+    next: (ui) => {
+      ui.press("escape")
+      assert.equal(ui.app.state.themePicker, null)
+    },
+  },
+  {
+    name: "the last messages",
+    reach: (ui) => command(ui, "messages"),
+    next: (ui) => {
+      ui.press("escape")
+      assert.equal(ui.app.state.messages.opened, null)
+    },
+  },
+  {
+    name: "the review",
+    reach: async (ui) => {
+      ui.update(({ queue }) => {
+        const relation = { schema: "public", name: "orders" }
+        const key = [{ column: "id", value: "1064" }]
+        const to = { kind: "value", value: "void" } as const
+        queue.update({ kind: "stored", relation, key }, { column: "status", from: "paid", to })
+      })
+      await go(ui, "g", "3", "a")
+      assert.notEqual(ui.app.state.review, null)
+    },
+    next: (ui) => {
+      ui.press("escape")
+      assert.equal(ui.app.state.review, null)
+    },
+  },
+  {
+    name: "a statement that runs",
+    opens: true,
+    reach: async (ui) => {
+      ui.update((state) => {
+        state.busy = [{ id: 1, label: "Running", since: 0, cancel: null, cancelling: false }]
+      })
+    },
+    next: (ui) => {
+      ui.press("j")
+      assert.equal(ui.app.state.grid?.row, 1)
+    },
+  },
+]
+
+for (const size of sizes) {
+  describe(`at ${size.join("x")}`, () => {
+    for (const { name, reach, next, opens = false } of places) {
+      test(`over ${name}, the help answers its keys and gives them back`, async () => {
+        const ui = await openRows(size)
+        await reach(ui)
+        const before = ui.screen()
+        for (const close of ["escape", "q", "?"]) {
+          // As from the command line, or when something opens below the help.
+          openHelp(ui.app)
+          ui.app.redraw()
+          ui.terminal.settle()
+          ui.press("j")
+          assert.equal(ui.app.state.help?.offset, 1, "The help does not scroll")
+          ui.press(close)
+          assert.equal(ui.app.state.help, null, `${close} does not close the help`)
+          assert.equal(ui.stops(), 0)
+        }
+        if (!opens) {
+          assert.equal(ui.screen(), before)
+        } else {
+          ui.press("?")
+          assert.notEqual(ui.app.state.help, null)
+          ui.press("escape")
+        }
+        next(ui)
+      })
+    }
+  })
+}
+
+for (const line of ["help", "messages"]) {
+  test(`:${line} typed while the editor selects closes with Escape`, async () => {
+    const ui = await openRows()
+    await go(ui, "g", "5", "v")
+    const before = ui.app.state.mode
+    await command(ui, line)
+    const opened = () => ui.app.state.help ?? ui.app.state.messages.opened
+    assert.notEqual(opened(), null)
+    ui.press("escape")
+    assert.equal(opened(), null)
+    assert.equal(ui.app.state.mode, before)
+  })
+}
+
+test("the keys of a sequence are dropped by ?, and the next ? opens the help", async () => {
+  const ui = await openRows()
+  for (const start of ["g", "ctrl+w"]) {
+    ui.press(start, "?")
+    assert.equal(ui.app.state.help, null)
+    ui.press("?")
+    assert.notEqual(ui.app.state.help, null)
+    ui.press("escape")
+  }
+})
+
+test("the history that arrives below the help waits for it", async () => {
+  const ui = await openRows()
+  ui.press(":")
+  ui.terminal.type("history")
+  // Before the file of the history is read.
+  ui.press("enter", "?")
+  assert.notEqual(ui.app.state.help, null)
+  await ui.settle()
+  assert.notEqual(ui.app.state.searching, null)
+  ui.press("j", "escape")
+  assert.equal(ui.app.state.help, null)
+  ui.press("x")
+  assert.equal(ui.app.state.searching?.pattern(), "x")
+})
+
+test("a password asked over the help takes the keys, then the help has them again", async () => {
+  const ui = await openRows()
+  ui.press("?")
+  let password: string | null = null
+  ui.app.run(async () => {
+    password = await prompt(ui.app, { title: "Password for shop", kind: "password" })
+  })
+  await ui.settle()
+  ui.terminal.type("q?j")
+  await go(ui, "enter")
+  assert.equal(password, "q?j")
+  assert.equal(ui.app.state.help?.offset, 0)
+  ui.press("j")
+  assert.equal(ui.app.state.help?.offset, 1)
+  ui.press("escape", "j")
+  assert.equal(ui.app.state.grid?.row, 1)
+})
