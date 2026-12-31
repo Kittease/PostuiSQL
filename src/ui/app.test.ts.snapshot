@@ -8,7 +8,6 @@ exports[`at 160x50 > the screen has the structure of the prototype 1`] = `
 │ No tables yet                  ││                                                                                                                            │
 │                                │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 │                                │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
-│                                ││ The rows will appear here.                                                                                                 │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
@@ -24,11 +23,12 @@ exports[`at 160x50 > the screen has the structure of the prototype 1`] = `
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-╰────────────────────────────────╯│                                                                                                                            │
-╭─ 3 Changes ────────────────────╮│                                                                                                                            │
-│ Nothing queued                 ││                                                                                                                            │
 │                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                        ▄██▄████▄██▄                                                        │
+╭─ 3 Changes ────────────────────╮│                                                        ███▄▀███████                                                        │
+│ Nothing queued                 ││                                                        ▀█▀▄██▄▄▄▀█▀                                                        │
+│                                ││                                                          ▀ ████ ▀                                                          │
+│                                ││                                                            ▀██▄█▀                                                          │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
@@ -53,7 +53,6 @@ exports[`at 160x50 > the screen has the structure of the prototype 1`] = `
 
 exports[`at 160x50 > zoom fills the work area with the focused panel, and restores 1`] = `
 ╭─ 6  Results  Structure  Chart  Explain  Relations ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ The rows will appear here.                                                                                                                                   │
 │                                                                                                                                                              │
 │                                                                                                                                                              │
 │                                                                                                                                                              │
@@ -74,10 +73,11 @@ exports[`at 160x50 > zoom fills the work area with the focused panel, and restor
 │                                                                                                                                                              │
 │                                                                                                                                                              │
 │                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
+│                                                                         ▄██▄████▄██▄                                                                         │
+│                                                                         ███▄▀███████                                                                         │
+│                                                                         ▀█▀▄██▄▄▄▀█▀                                                                         │
+│                                                                           ▀ ████ ▀                                                                           │
+│                                                                             ▀██▄█▀                                                                           │
 │                                                                                                                                                              │
 │                                                                                                                                                              │
 │                                                                                                                                                              │
@@ -114,14 +114,14 @@ exports[`at 80x24 > the screen has the structure of the prototype 1`] = `
 │                        ││                                                    │
 │                        │╰────────────────────────────────────────────────────╯
 │                        │╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
-│                        ││ The rows will appear here.                         │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
-│                        ││                                                    │
-│                        ││                                                    │
-╰────────────────────────╯│                                                    │
-╭─ 3 Changes ────────────╮│                                                    │
+│                        ││                    ▄██▄████▄██▄                    │
+│                        ││                    ███▄▀███████                    │
+│                        ││                    ▀█▀▄██▄▄▄▀█▀                    │
+╰────────────────────────╯│                      ▀ ████ ▀                      │
+╭─ 3 Changes ────────────╮│                        ▀██▄█▀                      │
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
@@ -133,7 +133,6 @@ exports[`at 80x24 > the screen has the structure of the prototype 1`] = `
 
 exports[`at 80x24 > zoom fills the work area with the focused panel, and restores 1`] = `
 ╭─ 6  Results  Structure  Chart  Explain  Relations ───────────────────────────╮
-│ The rows will appear here.                                                   │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -141,10 +140,11 @@ exports[`at 80x24 > zoom fills the work area with the focused panel, and restore
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│                                 ▄██▄████▄██▄                                 │
+│                                 ███▄▀███████                                 │
+│                                 ▀█▀▄██▄▄▄▀█▀                                 │
+│                                   ▀ ████ ▀                                   │
+│                                     ▀██▄█▀                                   │
 │                                                                              │
 │                                                                              │
 │                                                                              │

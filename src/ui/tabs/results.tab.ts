@@ -4,6 +4,7 @@ import { drawChips } from "../filter/chips.ts"
 import { drawGrid, gridPosition } from "../grid/draw.ts"
 import { gridComponent } from "../grid/grid.actions.ts"
 import { gridMouse } from "../grid/mouse.ts"
+import { drawLogo } from "../logo.ts"
 import type { PanelArea, PanelMouse, ResultsTab } from "../panel.ts"
 import { linesAboveRows, type ReportLine, reportOf } from "../run/report.ts"
 import type { AppState } from "../state.ts"
@@ -65,7 +66,10 @@ function drawReport(area: PanelArea): void {
   }
   const lines = reportOf(state.run, transactionOf(state))
   if (lines.length === 0) {
-    putMessage(area, "The rows will appear here.")
+    // Blocks turned into ASCII characters would not look like anything.
+    if (state.settings.ui.glyphs === "ascii" || !drawLogo(area)) {
+      putMessage(area, "The rows will appear here.")
+    }
     return
   }
   drawLines(area, fitLines(lines, rect.columns, rect.rows))

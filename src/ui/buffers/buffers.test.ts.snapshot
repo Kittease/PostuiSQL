@@ -8,7 +8,7 @@ exports[`at 160x50 > the strip and the list of the buffers 1`] = `
 │ ▾ public                       ││                                                                                                                            │
 │   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 │   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
-│   t orders                1.0M ││ The rows will appear here.                                                                                                 │
+│   t orders                1.0M ││                                                                                                                            │
 │   t products                 8 ││                                                                                                                            │
 │   v v_monthly_revenue          ││                                                                                                                            │
 │ ▾ audit                        ││                                                                                                                            │
@@ -24,11 +24,11 @@ exports[`at 160x50 > the strip and the list of the buffers 1`] = `
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
-╰────────────────────────────────╯│                                                                                                                            │
-╭─ 3 Changes ────────────────────╮│                                                                                                                            │
-│ Nothing queued                 ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                        ▄██▄████▄██▄                                                        │
+╭─ 3 Changes ────────────────────╮│                                                        ███▄▀███████                                                        │
+│ Nothing queued                 ││                                                        ▀█▀▄██▄▄▄▀█▀                                                        │
+│                                ││                                                          ▀ ████ ▀                                                          │
+│                                ││                                                            ▀██▄█▀                                                          │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
@@ -61,7 +61,7 @@ exports[`at 160x50 > the strip and the list of the buffers 2`] = `
 │ ▾ public                       ││                                                                                                                            │
 │   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 │   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
-│   t orders                1.0M ││ The rows will appear here.                                                                                                 │
+│   t orders                1.0M ││                                                                                                                            │
 │   t products                 8 ││                                                                                                                            │
 │   v v_monthly_revenue          ││                                                                                                                            │
 │ ▾ audit                        ││                                                                                                                            │
@@ -78,10 +78,10 @@ exports[`at 160x50 > the strip and the list of the buffers 2`] = `
 │                                ││                 │   public.customers · SELECT * FROM public.customers; │                                                   │
 │                                ││                 │ › scratch [+] · elect 1; select 2;                   │                                                   │
 ╰────────────────────────────────╯│                 ╰──────────────────────────────────────────────────────╯                                                   │
-╭─ 3 Changes ────────────────────╮│                                                                                                                            │
-│ Nothing queued                 ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                        ███▄▀███████                                                        │
+│ Nothing queued                 ││                                                        ▀█▀▄██▄▄▄▀█▀                                                        │
+│                                ││                                                          ▀ ████ ▀                                                          │
+│                                ││                                                            ▀██▄█▀                                                          │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
@@ -114,14 +114,14 @@ exports[`at 80x24 > the strip and the list of the buffers 1`] = `
 │                        ││                                                    │
 │                        │╰────────────────────────────────────────────────────╯
 │                        │╭─ 6  Results  Chart  Explain ───────────────────────╮
-│                        ││ The rows will appear here.                         │
 │                        ││                                                    │
 │                        ││                                                    │
-╰────────────────────────╯│                                                    │
-╭─ 2 Schema ─────────────╮│                                                    │
-│ ▾ public               ││                                                    │
-╰────────────────────────╯│                                                    │
-╭─ 3 Changes ────────────╮│                                                    │
+│                        ││                                                    │
+╰────────────────────────╯│                    ▄██▄████▄██▄                    │
+╭─ 2 Schema ─────────────╮│                    ███▄▀███████                    │
+│ ▾ public               ││                    ▀█▀▄██▄▄▄▀█▀                    │
+╰────────────────────────╯│                      ▀ ████ ▀                      │
+╭─ 3 Changes ────────────╮│                        ▀██▄█▀                      │
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │
@@ -145,10 +145,10 @@ exports[`at 80x24 > the strip and the list of the buffers 2`] = `
 │           │   public.customers · SELECT * FROM public.customers; │           │
 │           │ › scratch [+] · elect 1; select 2;                   │           │
 ╰───────────╰──────────────────────────────────────────────────────╯           │
-╭─ 2 Schema ─────────────╮│                                                    │
-│ ▾ public               ││                                                    │
-╰────────────────────────╯│                                                    │
-╭─ 3 Changes ────────────╮│                                                    │
+╭─ 2 Schema ─────────────╮│                    ███▄▀███████                    │
+│ ▾ public               ││                    ▀█▀▄██▄▄▄▀█▀                    │
+╰────────────────────────╯│                      ▀ ████ ▀                      │
+╭─ 3 Changes ────────────╮│                        ▀██▄█▀                      │
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │

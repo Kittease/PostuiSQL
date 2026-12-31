@@ -8,7 +8,7 @@ exports[`:messages shows the last messages in full at 160x50 1`] = `
 │ ▾ public                       ││                                                                                                                            │
 │   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 │   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
-│   t orders                1.0M ││ The rows will appear here.                                                                                                 │
+│   t orders                1.0M ││                                                                                                                            │
 │   t products                 8 ││                                                                                                                            │
 │   v v_monthly_revenue          ││                                                                                                                            │
 │ ▾ audit                        ││                                                                                                                            │
@@ -26,9 +26,9 @@ exports[`:messages shows the last messages in full at 160x50 1`] = `
 │                   │ 12:01:05  syntax error at or near                                                                                    │                   │
 ╰───────────────────│               \\x1b[31mSELEC                                                                                          │                   │
 ╭─ 3 Changes ───────╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯                   │
-│ Nothing queued                 ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
+│ Nothing queued                 ││                                                        ▀█▀▄██▄▄▄▀█▀                                                        │
+│                                ││                                                          ▀ ████ ▀                                                          │
+│                                ││                                                            ▀██▄█▀                                                          │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
@@ -66,9 +66,9 @@ exports[`:messages shows the last messages in full at 80x24 1`] = `
 ││ 12:01:05  syntax error at or near                                          ││
 ╰│               \\x1b[31mSELEC                                                ││
 ╭╰────────────────────────────────────────────────────────────────────────────╯│
-│ ▾ public               ││                                                    │
-╰────────────────────────╯│                                                    │
-╭─ 3 Changes ────────────╮│                                                    │
+│ ▾ public               ││                    ▀█▀▄██▄▄▄▀█▀                    │
+╰────────────────────────╯│                      ▀ ████ ▀                      │
+╭─ 3 Changes ────────────╮│                        ▀██▄█▀                      │
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │

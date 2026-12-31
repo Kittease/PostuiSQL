@@ -8,7 +8,7 @@ exports[`:db lists the databases and goes to the one picked, at 160x50 1`] = `
 │ ▾ public                       ││                                                                                                                            │
 │   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 │   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
-│   t orders                1.0M ││ The rows will appear here.                                                                                                 │
+│   t orders                1.0M ││                                                                                                                            │
 │   t products                 8 ││                                                                                                                            │
 │   v v_monthly_revenue          ││                                                                                                                            │
 │ ▾ audit                        ││                                                                                                                            │
@@ -24,11 +24,11 @@ exports[`:db lists the databases and goes to the one picked, at 160x50 1`] = `
 │                                ││                         │ The databases of localhost:5432.     │                                                           │
 │                                ││                         │                                      │                                                           │
 │                                ││                         │   postgres                           │                                                           │
-╰────────────────────────────────╯│                         │ › shop (current)                     │                                                           │
-╭─ 3 Changes ────────────────────╮│                         ╰──────────────────────────────────────╯                                                           │
-│ Nothing queued                 ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                         │ › shop (current)                     │██▄                                                        │
+╭─ 3 Changes ────────────────────╮│                         ╰──────────────────────────────────────╯███                                                        │
+│ Nothing queued                 ││                                                        ▀█▀▄██▄▄▄▀█▀                                                        │
+│                                ││                                                          ▀ ████ ▀                                                          │
+│                                ││                                                            ▀██▄█▀                                                          │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
@@ -66,9 +66,9 @@ exports[`:db lists the databases and goes to the one picked, at 80x24 1`] = `
 │                   │   postgres                           │                   │
 ╰───────────────────│ › shop (current)                     │                   │
 ╭─ 2 Schema ────────╰──────────────────────────────────────╯                   │
-│ ▾ public               ││                                                    │
-╰────────────────────────╯│                                                    │
-╭─ 3 Changes ────────────╮│                                                    │
+│ ▾ public               ││                    ▀█▀▄██▄▄▄▀█▀                    │
+╰────────────────────────╯│                      ▀ ████ ▀                      │
+╭─ 3 Changes ────────────╮│                        ▀██▄█▀                      │
 │ Nothing queued         ││                                                    │
 ╰────────────────────────╯│                                                    │
 ╭─ 4 Queries & reports ──╮│                                                    │

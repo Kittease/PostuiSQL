@@ -26,7 +26,7 @@ const hints = (ui: UiTest) => ui.terminal.screen().at(-1)?.trim() ?? ""
 const status = (ui: UiTest) => ui.terminal.screen().at(-2)?.trim() ?? ""
 const messages = (ui: UiTest) => ui.app.state.notifications.map(({ message }) => message)
 /** The screen as one line, without the borders, to find a sentence that was wrapped. */
-const prose = (ui: UiTest) => ui.screen().replace(/[│╭╮╰╯─\s]+/g, " ")
+const prose = (ui: UiTest) => ui.screen().replace(/[│╭╮╰╯─▀▄█\s]+/g, " ")
 const databaseOf = (ui: UiTest) => ui.app.state.session.connection?.target.database
 const denied = () =>
   new PgError({

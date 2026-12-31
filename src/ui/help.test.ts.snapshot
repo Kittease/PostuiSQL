@@ -8,7 +8,7 @@ exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes
 │ No tables yet                  ││        │   d                do list.d                                           │                                          │
 │                                │╰────────│   e                do list.e                                           │──────────────────────────────────────────╯
 │                                │╭─ 6  Res│   f                do list.f                                           │──────────────────────────────────────────╮
-│                                ││ The row│                                                                        │                                          │
+│                                ││        │                                                                        │                                          │
 │                                ││        │ Everywhere                                                             │                                          │
 │                                ││        │   Tab or Ctrl+w w  go to the next panel                                │                                          │
 │                                ││        │   g6               go to Results                                       │                                          │

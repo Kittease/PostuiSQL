@@ -165,7 +165,7 @@ test("Structure and Relations are only there for a table", async () => {
     state.open = { kind: "query", title: "scratch" }
   })
   assert.match(ui.screen(), /5 SQL · scratch/)
-  assert.match(ui.screen(), /The rows will appear here/)
+  assert.match(ui.screen(), /▄██▄████▄██▄/)
 })
 
 test("the status line shows the profile, what is open and read-only", async () => {

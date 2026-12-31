@@ -8,7 +8,7 @@ exports[`creating a report, then its first block, at 160x50 1`] = `
 │ ▾ public                       ││                                                                                                                            │
 │   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 │   t order_items           3.2M │╭─ 6  Results  Chart  Explain ───────────────────────────────────────────────────────────────────────────────────────────────╮
-│   t orders                1.0M ││ The rows will appear here.                                                                                                 │
+│   t orders                1.0M ││                                                                                                                            │
 │   t products                 8 ││                                                                                                                            │
 │   v v_monthly_revenue          ││                                                                                                                            │
 │ ▾ audit                        ││                                                                                                                            │
@@ -25,10 +25,10 @@ exports[`creating a report, then its first block, at 160x50 1`] = `
 │                                ││             │ › Name     numbers                                           │                                               │
 │                                ││             │   Save in  ‹ the repository (…/shop/.postuisql) ›            │                                               │
 ╰────────────────────────────────╯│             ╰──────────────────────────────────────────────────────────────╯                                               │
-╭─ 3 Changes ────────────────────╮│                                                                                                                            │
-│ Nothing queued                 ││                                                                                                                            │
-│                                ││                                                                                                                            │
-│                                ││                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                        ███▄▀███████                                                        │
+│ Nothing queued                 ││                                                        ▀█▀▄██▄▄▄▀█▀                                                        │
+│                                ││                                                          ▀ ████ ▀                                                          │
+│                                ││                                                            ▀██▄█▀                                                          │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
 │                                ││                                                                                                                            │
@@ -277,10 +277,10 @@ exports[`creating a report, then its first block, at 80x24 1`] = `
 │ repo  │ › Name     numbers                                           │       │
 │ ◇ pend│   Save in  ‹ the repository (…/shop/.postuisql) ›            │       │
 │ ◇ reve╰──────────────────────────────────────────────────────────────╯       │
-│ user  ~/.postuisql     ││                                                    │
-│ ◇ scratch              ││                                                    │
-│                        ││                                                    │
-│                        ││                                                    │
+│ user  ~/.postuisql     ││                    ███▄▀███████                    │
+│ ◇ scratch              ││                    ▀█▀▄██▄▄▄▀█▀                    │
+│                        ││                      ▀ ████ ▀                      │
+│                        ││                        ▀██▄█▀                      │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │

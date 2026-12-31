@@ -189,6 +189,44 @@ export const themes: Readonly<Record<ThemeName, Theme>> = {
   terminal: terminalTheme,
 }
 
+/** The colours of the logo. They are its own, so the settings do not change them. */
+export interface LogoColors {
+  readonly ears: Color
+  readonly head: Color
+  readonly eyes: Color
+}
+
+/** The red, green and blue of `#rrggbb`. */
+function channelsOf(color: string): number[] {
+  return [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16))
+}
+
+/** The colour that far from one `#rrggbb` to another: 0 is the first, and 1 the second. */
+function between(from: string, to: string, share: number): Color {
+  const ends = channelsOf(to)
+  const mixed = channelsOf(from).map((start, index) => {
+    const value = Math.round(start + ((ends[index] ?? start) - start) * share)
+    return value.toString(16).padStart(2, "0")
+  })
+  return `#${mixed.join("")}`
+}
+
+/** How much of its own colours the logo keeps, the rest being the background: it must stay discreet. */
+const logoOpacity = 0.5
+
+/**
+ * The colours of the logo in a theme, faded into its background. They cannot be when the background
+ * is not `#rrggbb`: a theme that leaves the terminal its own only has 16 colours.
+ */
+export function logoColors({ background }: Theme): LogoColors {
+  if (background === "default") {
+    return { ears: 4, head: 12, eyes: 15 }
+  }
+  const fade = (color: string): Color =>
+    typeof background === "string" ? between(background, color, logoOpacity) : `#${color.slice(1)}`
+  return { ears: fade("#3a49a8"), head: fade("#6478f0"), eyes: fade("#ffffff") }
+}
+
 /** The names of the 16 colours of a terminal, by their number. */
 const paletteNames: readonly string[] = [
   "black",

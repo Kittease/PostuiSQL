@@ -407,6 +407,7 @@ src/
   generated/     registries, written by scripts/generate.ts and not tracked
   ui/            app shell, keymap, theme, components, editor, grid, queue, charts, panels
   cli/           argument parsing and commands
+assets/logo/     the logo, its exports, and how to make them again
 npm/             command and README of the npm package
 scripts/         build, smoke test and packaging of the native executable, limits of a shared machine
 seed/            SQL for the development database
@@ -642,6 +643,9 @@ Rules that keep parallel work from colliding:
   - It lists the built-in themes, each with a few of its colours on its own background, and marks the one there was. It is at the bottom right and has a third of the rows at most, so that the app can be seen: the list scrolls.
   - The whole app is drawn in the theme under the cursor. `Enter` keeps it until the app closes, and says what to write in `config.toml`. No file is written.
   - The samples have the colours of `[theme]`, as the app would. When there are some, a line says that they stay.
+- Components draw with theme tokens, never literal colours. `src/ui/theme.ts` is the only module that names colours, and a test enforces it.
+- There are three built-in themes: `dark` (the prototype), `light`, and `terminal`, which uses the 16 colours of the terminal and does not paint its background. In `terminal`, `overlay` and `currentRow` look like the background, so a dialog needs its border and the current row needs a cursor or a mark.
+- While there are no rows, the Results panel shows the logo in half blocks (`src/ui/logo.ts`), faded into the background of the theme and without animation. Without room for it, or with ASCII glyphs, a sentence takes its place.
 - `src/ui/color-depth.ts` finds the colours of the terminal. With 16 or none, the app starts in `terminal`, unless `--theme` names another theme.
 - What a terminal cannot draw is replaced in the cells of the finished frame, by `src/ui/plain-cells.ts`: no panel has to know. With `ui.glyphs = "ascii"`, each glyph becomes an ASCII character, and a test fails for a new glyph without one. Without colours, the backgrounds that mean something become reverse or underlined text.
 - `StandardInput` gives Backspace for the byte of `Ctrl+H` (`08`) where a text is typed: some terminals send it for both keys, and so does the console of Windows to a program that does not ask it for sequences.

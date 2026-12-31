@@ -76,7 +76,7 @@ const queued = (ui: UiTest) => ui.app.state.queue.changes.length
 const textOf = (ui: UiTest) => ui.app.state.editor.vim.buffer.text
 const fileOf = ({ services }: UiTest, name: string) =>
   services.config.snippets.items.find((item) => item.name === name)?.text
-const prose = (ui: UiTest) => ui.screen().replace(/[│╭╮╰╯─\s]+/g, " ")
+const prose = (ui: UiTest) => ui.screen().replace(/[│╭╮╰╯─▀▄█\s]+/g, " ")
 const messages = (ui: UiTest) => ui.app.state.notifications.map(({ message }) => message)
 const asks = (ui: UiTest) => ui.app.state.dialogs.length
 

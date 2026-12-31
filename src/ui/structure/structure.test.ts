@@ -470,7 +470,7 @@ test("leaving the connection empties the tab", async () => {
   await press(ui, "g", "1", "x")
   assert.doesNotMatch(ui.screen(), /Structure/)
   assert.equal(ui.app.state.tab, "structure")
-  assert.match(ui.screen(), /The rows will appear here/)
+  assert.match(ui.screen(), /▄██▄████▄██▄/)
 })
 
 for (const [columns, rows] of [
