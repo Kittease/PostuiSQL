@@ -6,7 +6,6 @@ import type { Recording } from "./terminal.ts"
 const named: Record<string, string> = {
   Enter: "\r",
   Esc: "\x1b",
-  "Ctrl+f": "\x06",
   "Ctrl+u": "\x15",
 }
 
@@ -23,6 +22,29 @@ async function text(app: Recording, typed: string, each: number, shown?: string)
   for (const [index, character] of [...typed].entries()) {
     app.type(character, index === 0 ? shown : undefined)
     await app.sleep(each)
+  }
+}
+
+/** The pictures of the scroll, at the rate of the video, and the rows it goes down in all. */
+const scrolled = { pictures: 180, rows: 3088 }
+
+/**
+ * Goes down in one move that gets faster, then slower, from a time of `performance.now()`. There is
+ * one step for each picture of the video, and each step has a row or more, so that no picture is
+ * the same as the one before. It starts 0.635 s after its mark: the pictures of the video then fall
+ * 15 ms after each step. The program has drawn it after 3 to 10 ms, and the next one comes later.
+ */
+async function scroll(app: Recording, from: number): Promise<void> {
+  const { pictures, rows } = scrolled
+  let done = 0
+  for (let step = 1; step <= pictures; step += 1) {
+    const share = step / pictures
+    const eased = share * share * (3 - 2 * share)
+    const row = Math.round(step + (rows - pictures) * eased)
+    const wait = from + ((step - 1) * 1000) / 60 - performance.now()
+    await app.sleep(Math.max(0, wait))
+    app.type("j".repeat(row - done), step === 1 ? "j" : undefined)
+    done = row
   }
 }
 
@@ -73,20 +95,8 @@ export async function visit(app: Recording): Promise<void> {
   app.mark("start")
   await app.sleep(1200)
 
-  // `j` is held, then the pages go by faster and faster. The last page has an order to edit in its
-  // middle: another number of pages may not.
   app.mark("scroll")
-  await app.sleep(650)
-  app.type("j", "j")
-  for (let count = 0; count < 65; count += 1) {
-    app.type("j")
-    await app.sleep(15)
-  }
-  app.type(named["Ctrl+f"] ?? "", "Ctrl+f")
-  for (let count = 0; count < 76; count += 1) {
-    app.type(named["Ctrl+f"] ?? "")
-    await app.sleep(Math.max(17, 80 - 5 * count))
-  }
+  await scroll(app, performance.now() + 635)
   await app.quiet(350)
 
   // The order to edit is in the middle of the screen, so that its suggestions have room.
