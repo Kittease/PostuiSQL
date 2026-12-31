@@ -5,6 +5,7 @@ import {
   type CatalogSnapshot,
   type Column,
   type Connection,
+  type Engine,
   type ImportFailure,
   type ImportProgress,
   isCancelled,
@@ -14,6 +15,7 @@ import {
   type Row,
 } from "../../core/index.ts"
 import { cellChecks, findUnevenRow, matchHeader } from "../../db/import-check.ts"
+import { engineOf } from "../../engines/index.ts"
 import { CsvParser } from "../../io/csv.ts"
 import { createTypeRegistry } from "../../pg/types/index.ts"
 import { notify } from "../actions.ts"
@@ -67,7 +69,7 @@ async function runImport(
   const catalog = await busy(app, { label: "Reading the table", cancellable: false }, () =>
     services.catalog.refresh(connection),
   )
-  const relation = tableIn(catalog, ref)
+  const relation = tableIn(catalog, ref, engineOf(connection.target))
   const table = `${relation.schema}.${relation.name}`
   const { matched, unknown, computed, missing } = matchHeader(header, relation)
   const uneven = findUnevenRow(header, rows)
@@ -155,7 +157,11 @@ async function readCsv({ services }: App, path: string): Promise<readonly [Row, 
 }
 
 /** Finds the table to write to, and refuses what is not one. */
-function tableIn({ relations, schemas }: CatalogSnapshot, ref: RelationRef): Relation {
+function tableIn(
+  { relations, schemas }: CatalogSnapshot,
+  ref: RelationRef,
+  engine: Engine,
+): Relation {
   const table = `${ref.schema}.${ref.name}`
   const relation = relations.find(({ schema, name }) => schema === ref.schema && name === ref.name)
   if (relation === undefined) {
@@ -165,7 +171,7 @@ function tableIn({ relations, schemas }: CatalogSnapshot, ref: RelationRef): Rel
     throw new RefusedError(`${table} is a view. Open the table to import into, then try again.`)
   }
   if (schemas.some(({ name, system }) => system && name === ref.schema)) {
-    throw new RefusedError(`${table} belongs to PostgreSQL itself. Nothing was imported.`)
+    throw new RefusedError(`${table} belongs to ${engine.name} itself. Nothing was imported.`)
   }
   return relation
 }

@@ -1,6 +1,7 @@
 // Adding and deleting rows of the grid. Nothing is written to the database: a new row and a deletion
 // go into the queue of changes.
 import type { Assignment, OriginalValue, Relation, Row } from "../../core/index.ts"
+import { engineOf } from "../../engines/index.ts"
 import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { mayEdit } from "../capability.ts"
@@ -34,7 +35,12 @@ function targetOf(state: AppState): Target | null {
     notify(state, explainNoCatalog(state), "warning")
     return null
   }
-  const { source, table, lock } = rowTargetOf(grid.fields, grid.source.sql, schema.snapshot)
+  const { source, table, lock } = rowTargetOf(
+    grid.fields,
+    grid.source.sql,
+    schema.snapshot,
+    engineOf(session.connection.target),
+  )
   if (!mayEdit(state, lock) || source === null || table === null) {
     return null
   }

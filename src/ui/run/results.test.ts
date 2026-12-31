@@ -4,10 +4,10 @@ import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { computedField, createFakeServices } from "../../core/fakes/index.ts"
 import { type Notice, PgError } from "../../core/index.ts"
+import { rowKeyOf } from "../../engines/postgresql/editability.ts"
 import { focusPanel, openObject } from "../actions.ts"
 import { countDelayMs } from "../grid/rows.ts"
 import { openTable } from "../open-table.ts"
-import { rowKeyOf } from "./rows.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/run/results.test.ts
 const asText = { serializers: [(value: string) => value] }

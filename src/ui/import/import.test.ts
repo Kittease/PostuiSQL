@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { resolve } from "node:path"
 import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
+import { fakeColumn, fakeTable } from "../../core/fakes/index.ts"
 import { ConnectionError, type RelationRef } from "../../core/index.ts"
 import { openSample } from "../demo.ts"
 import { importCsv } from "./import.ts"
@@ -200,6 +201,32 @@ test("a read-only profile is refused before the file is read", async () => {
   ui.services.files.failNext(new Error("It was read."))
   await ui.settle()
   assert.match(dialogText(ui), /This profile is read-only, so nothing can be imported\./)
+})
+
+test("a table of the system is refused with the name of the engine", async () => {
+  const ui = openUiTest({ columns: 160, rows: 50 })
+  await ui.settle()
+  ui.app.run(() => openSample(ui.app))
+  await ui.settle()
+  const { current } = ui.services.connections
+  assert.ok(current !== null)
+  const schema = "pg_catalog"
+  ui.services.shop.tables.push(
+    fakeTable({
+      oid: 1249,
+      schema,
+      name: "pg_class",
+      columns: [fakeColumn("oid", "bigint")],
+      rows: [],
+    }),
+  )
+  ui.services.files.contents.set(resolve("people.csv"), "oid\n1")
+  ui.app.run(() => importCsv(ui.app, current, { schema, name: "pg_class" }, "people.csv"))
+  await ui.settle()
+  assert.match(
+    dialogText(ui),
+    /pg_catalog\.pg_class belongs to PostgreSQL itself\. Nothing was imported\./,
+  )
 })
 
 test("a file or a table that cannot be used is refused with the reason", async () => {

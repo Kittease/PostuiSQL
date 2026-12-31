@@ -1,6 +1,7 @@
 // The filter builder: the conditions of the statement of the rows, in a list over the panels. They
 // are added, changed and removed there without writing SQL, then applied together.
-import { RefusedError, visible } from "../../core/index.ts"
+import { type Engine, RefusedError, visible } from "../../core/index.ts"
+import { engineOf } from "../../engines/index.ts"
 import {
   type ColumnCondition,
   type Condition,
@@ -47,6 +48,8 @@ interface Entry extends DraftCondition {
 
 /** The list of the conditions, open over the panels. */
 export interface FilterBuilder {
+  /** The engine that the statement runs on. */
+  readonly engine: Engine
   /** The columns of the rows, without those that share a name. */
   readonly columns: readonly FilterColumn[]
   /** How many conditions the statement has. */
@@ -99,6 +102,7 @@ export function openBuilder(app: App): void {
   }
   const { conditions } = filters
   const builder: FilterBuilder = {
+    engine: engineOf(connection.target),
     columns: filterColumns(state.grid.fields, connection.types),
     count: conditions.length,
     entries: [],
@@ -161,14 +165,14 @@ const booleans: readonly Option[] = [
 ]
 
 /** What the form says about the values that a column takes. */
-function describeValues({ codec, labels, operators }: FilterColumn): string {
+function describeValues({ codec, labels, operators }: FilterColumn, engine: Engine): string {
   if (labels.length > 0) {
     const listed = labels.slice(0, 10).map((label) => visible(label))
     return `One of: ${listed.join(", ")}${labels.length > 10 ? ", …" : ""}`
   }
   return operators.includes("=")
     ? `Type: ${visible(codec.typeName)}`
-    : `PostgreSQL cannot compare the type ${visible(codec.typeName)}. Write other conditions with :where.`
+    : `${engine.name} cannot compare the type ${visible(codec.typeName)}. Write other conditions with :where.`
 }
 
 /**
@@ -179,6 +183,7 @@ function describeValues({ codec, labels, operators }: FilterColumn): string {
  */
 async function askCondition(
   app: App,
+  { engine }: FilterBuilder,
   column: FilterColumn,
   start: ColumnCondition | null,
 ): Promise<ColumnCondition | null> {
@@ -208,7 +213,7 @@ async function askCondition(
   }
   const values = await form(app, {
     title: `Filter by ${visible(column.name)}`,
-    message: describeValues(column),
+    message: describeValues(column, engine),
     fields,
     focus: kept !== undefined && value !== "" ? "value" : "operator",
   })
@@ -242,7 +247,7 @@ export function askInBuilder(
 export async function addToBuilder(app: App, builder: FilterBuilder): Promise<void> {
   const { grid } = app.state
   const column = await askColumn(app, builder, grid?.fields[grid.column]?.name ?? null)
-  const condition = column === null ? null : await askCondition(app, column, null)
+  const condition = column === null ? null : await askCondition(app, builder, column, null)
   if (condition === null) {
     return
   }
@@ -295,7 +300,7 @@ export async function editInBuilder(app: App, builder: FilterBuilder): Promise<v
   const { condition } = entry
   const column = columnOf(builder, condition)
   if (condition.kind === "column" && column !== null) {
-    const next = await askCondition(app, column, condition)
+    const next = await askCondition(app, builder, column, condition)
     if (next !== null) {
       change(builder, entry, next)
     }
@@ -323,7 +328,7 @@ export async function changeColumnInBuilder(app: App, builder: FilterBuilder): P
     return
   }
   const column = await askColumn(app, builder, condition.column)
-  const next = column === null ? null : await askCondition(app, column, condition)
+  const next = column === null ? null : await askCondition(app, builder, column, condition)
   if (next !== null) {
     change(builder, entry, next)
   }

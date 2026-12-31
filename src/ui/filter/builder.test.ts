@@ -188,6 +188,19 @@ describe("the form", () => {
     await press(ui, "enter")
     assert.deepEqual(listed(ui), ["ok = false"])
   })
+
+  test("names the engine that cannot compare a type", async () => {
+    const ui = await connect(160, 50)
+    ui.services.shop.respond("select j", { fields: [computedField("j", 114)], rows: [["{}"]] })
+    await run(ui, "select j")
+    await press(ui, "F", "a")
+    await pick(ui, "j")
+    const text = ui.screen().replace(/[│\s]+/g, " ")
+    assert.match(
+      text,
+      /PostgreSQL cannot compare the type json\. Write other conditions with :where\./,
+    )
+  })
 })
 
 describe("a condition of the statement", () => {

@@ -1,0 +1,30 @@
+// What `editability.ts` takes from the engine. The rest is in `editability.test.ts`.
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { columnField, createShopDatabase, fakeColumn, fakeTable } from "../core/fakes/index.ts"
+import type { Engine } from "../core/index.ts"
+import { analyzeEditability } from "./editability.ts"
+
+const invented: Engine = {
+  id: "invented",
+  name: "InventedDB",
+  capabilities: { schemas: true, databases: false, readOnly: true, explain: "plan" },
+  describeServer: ({ version }) => `InventedDB ${version}`,
+}
+
+test("a table of the system belongs to the engine of the connection", () => {
+  const shop = createShopDatabase()
+  const table = fakeTable({
+    oid: 20_000,
+    schema: "pg_catalog",
+    name: "settings",
+    columns: [fakeColumn("id", "bigint")],
+    primaryKey: ["id"],
+    rows: [],
+  })
+  shop.tables.push(table)
+  const fields = table.relation.columns.map((column) => columnField(table.relation, column))
+  const sql = "SELECT * FROM pg_catalog.settings"
+  const { rows } = analyzeEditability(fields, sql, shop.snapshot(), invented)
+  assert.deepEqual(rows, { kind: "locked", reason: "settings belongs to InventedDB itself" })
+})

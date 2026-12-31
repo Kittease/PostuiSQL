@@ -16,6 +16,7 @@ import {
   targetOf,
   visible,
 } from "../core/index.ts"
+import { engineOf } from "../engines/index.ts"
 import { Secret } from "../pg/secret.ts"
 import { notify } from "./actions.ts"
 import { leaveTables } from "./buffers/buffers.ts"
@@ -558,10 +559,10 @@ export async function testConnection(
   const server: Server = { key, target, given: null, options: {} }
   const { connection, error, source } = await open(app, server, typed, signal)
   if (connection !== null) {
-    const { version, encrypted } = connection.server
-    const { warnings } = connection
+    const { server: opened, warnings } = connection
+    const described = visible(engineOf(connection.target).describeServer(opened))
     await connection.close()
-    const worked = `The connection works: PostgreSQL ${visible(version)}, ${encrypted ? "encrypted" : "not encrypted"}.`
+    const worked = `The connection works: ${described}, ${opened.encrypted ? "encrypted" : "not encrypted"}.`
     return {
       level: warnings.length === 0 ? "success" : "warning",
       text: [worked, ...warnings.map(visible)].join(" "),
@@ -625,7 +626,7 @@ export function describeConnection({ profile, session }: AppState): readonly str
   if (profile === null || connection === null) {
     return []
   }
-  const { version, encrypted } = connection.server
-  const parts = [describeTarget(connection.target), `PostgreSQL ${version}`]
-  return (encrypted ? [...parts, "TLS"] : parts).map(visible)
+  const { server, target } = connection
+  const parts = [describeTarget(target), engineOf(target).describeServer(server)]
+  return (server.encrypted ? [...parts, "TLS"] : parts).map(visible)
 }

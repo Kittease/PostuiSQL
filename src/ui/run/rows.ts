@@ -4,13 +4,14 @@ import type {
   CatalogSnapshot,
   Connection,
   DataSource,
+  Engine,
   Field,
   Relation,
   RelationRef,
 } from "../../core/index.ts"
-import { analyzeEditability, type KeyField } from "../../db/editability.ts"
+import { analyzeEditability, type KeyField, rowKeyOf } from "../../db/editability.ts"
+import { engineOf } from "../../engines/index.ts"
 import { createTypeRegistry, type TypeRegistry } from "../../pg/types/index.ts"
-import { relationsRead } from "../../sql/relations-read.ts"
 import { type Filters, readFilters, type Sort } from "../../sql/rewrite.ts"
 import { parkedContent, setRows } from "../buffers/buffers.ts"
 import { chipsOf } from "../filter/chips.ts"
@@ -55,6 +56,7 @@ export function showRows(
   const { state, services } = app
   const { fields, sql } = source
   const types = createTypeRegistry(connection.types)
+  const engine = engineOf(connection.target)
   const filters: Filters = readFilters(statement) ?? { conditions: [], sorts: [] }
   const { sorts } = filters
   const filter = parkedContent(state, buffer)?.filter ?? state.filter
@@ -95,10 +97,13 @@ export function showRows(
     app.run(async () => {
       const catalog = await services.catalog.snapshot(connection)
       if (!grid.isClosed) {
-        grid.describe(columnsOf(fields, types, catalog, sorts), rowKeyOf(fields, sql, catalog))
+        grid.describe(
+          columnsOf(fields, types, catalog, sorts),
+          rowKeyOf(fields, sql, catalog, engine),
+        )
         // The user may have gone to another buffer meanwhile.
-        setRows(state, buffer, grid, sourcesOf(fields, sql, catalog))
-        insertable = rowTargetOf(fields, sql, catalog).source
+        setRows(state, buffer, grid, sourcesOf(fields, sql, catalog, engine))
+        insertable = rowTargetOf(fields, sql, catalog, engine).source
       }
     })
   }
@@ -146,21 +151,6 @@ function columnName({ columnNumber }: Field, relation: Relation | undefined): st
   return relation?.columns.find(({ number }) => number === columnNumber)?.name ?? null
 }
 
-/**
- * Where the primary key is in the rows of a result, when it names each of them: a join can give the
- * same row of a table more than once.
- */
-export function rowKeyOf(
-  fields: readonly Field[],
-  sql: string,
-  catalog: CatalogSnapshot,
-): number[] {
-  const { rows } = analyzeEditability(fields, sql, catalog)
-  return rows.kind === "editable" && relationsRead(sql).length === 1
-    ? rows.key.map(({ field }) => field)
-    : []
-}
-
 /** Where the rows of a result can be added and deleted. */
 export interface RowsTarget {
   /** Where the columns of the table are in the result, or null when `lock` is set. */
@@ -175,8 +165,9 @@ export function rowTargetOf(
   fields: readonly Field[],
   sql: string,
   catalog: CatalogSnapshot,
+  engine: Engine,
 ): RowsTarget {
-  const { rows } = analyzeEditability(fields, sql, catalog)
+  const { rows } = analyzeEditability(fields, sql, catalog, engine)
   if (rows.kind === "locked") {
     return { source: null, table: null, lock: rows.reason }
   }
@@ -190,9 +181,10 @@ export function sourcesOf(
   fields: readonly Field[],
   sql: string,
   catalog: CatalogSnapshot,
+  engine: Engine,
 ): RowSource[] {
   const sources: RowSource[] = []
-  const { columns, rows } = analyzeEditability(fields, sql, catalog)
+  const { columns, rows } = analyzeEditability(fields, sql, catalog, engine)
   for (const target of [...columns, rows]) {
     if (target.kind === "editable") {
       const { relation, key } = target

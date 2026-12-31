@@ -7,6 +7,7 @@ import {
   relationRef,
 } from "../core/catalog.ts"
 import type { OriginalValue } from "../core/change.ts"
+import type { Engine } from "../core/engine.ts"
 import { quoteIdentifier } from "../core/quote.ts"
 import type { Field, Row } from "../core/result.ts"
 import { Names } from "../sql/completion-scope.ts"
@@ -69,11 +70,13 @@ interface Source {
  * that `sql` joins to itself is locked: the key could be the one of another row.
  *
  * @param sql the statement that gave the result, which has to be a single one.
+ * @param engine that of the connection the result came from.
  */
 export function analyzeEditability(
   fields: readonly Field[],
   sql: string,
   catalog: CatalogSnapshot,
+  engine: Engine,
 ): Editability {
   const names = new Names(catalog)
   const reads = new Map<number, number>()
@@ -96,7 +99,7 @@ export function analyzeEditability(
         relation === null
           ? notInCatalog
           : lockOf(relation, key, names, {
-              system: systemSchemas.has(relation.schema),
+              owner: systemSchemas.has(relation.schema) ? engine.name : null,
               repeated: (reads.get(tableOid) ?? 0) > 1,
             })
       sources.set(tableOid, { relation, key, lock })
@@ -106,6 +109,22 @@ export function analyzeEditability(
     columns: fields.map((field) => columnTarget(field, sources.get(field.tableOid), names)),
     rows: rowTarget(fields, [...sources.values()], names),
   }
+}
+
+/**
+ * Where the primary key is in the rows of a result, when it names each of them: a join can give the
+ * same row of a table more than once.
+ */
+export function rowKeyOf(
+  fields: readonly Field[],
+  sql: string,
+  catalog: CatalogSnapshot,
+  engine: Engine,
+): number[] {
+  const { rows } = analyzeEditability(fields, sql, catalog, engine)
+  return rows.kind === "editable" && relationsRead(sql).length === 1
+    ? rows.key.map(({ field }) => field)
+    : []
 }
 
 /**
@@ -134,12 +153,16 @@ function keyFields(relation: Relation, fields: readonly Field[]): KeyField[] {
   return found
 }
 
-/** Says why the rows of a relation cannot be changed, or returns null when they can. */
+/**
+ * Says why the rows of a relation cannot be changed, or returns null when they can.
+ *
+ * @param owner the name of the engine when the relation is one of its own, or null.
+ */
 function lockOf(
   relation: Relation,
   key: readonly KeyField[],
   names: Names,
-  { system, repeated }: { readonly system: boolean; readonly repeated: boolean },
+  { owner, repeated }: { readonly owner: string | null; readonly repeated: boolean },
 ): string | null {
   const table = shownName(relation, names)
   if (relation.kind === "view") {
@@ -148,8 +171,8 @@ function lockOf(
   if (relation.kind === "materialized-view") {
     return `${table} is a materialized view`
   }
-  if (system) {
-    return `${table} belongs to PostgreSQL itself`
+  if (owner !== null) {
+    return `${table} belongs to ${owner} itself`
   }
   if (relation.primaryKey === null) {
     return `${table} has no primary key`

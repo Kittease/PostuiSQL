@@ -8,7 +8,8 @@ import {
   fakeTable,
 } from "../core/fakes/index.ts"
 import type { CatalogSnapshot, Field, Relation } from "../core/index.ts"
-import { analyzeEditability, type Editability, keyOfRow } from "./editability.ts"
+import { analyzeEditability } from "../engines/postgresql/editability.ts"
+import { type Editability, keyOfRow } from "./editability.ts"
 
 const bigint = (name: string) => fakeColumn(name, "bigint")
 

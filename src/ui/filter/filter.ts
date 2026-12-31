@@ -7,6 +7,7 @@ import {
   RefusedError,
   type Value,
 } from "../../core/index.ts"
+import { engineOf } from "../../engines/index.ts"
 import {
   addCondition,
   addSort,
@@ -146,12 +147,17 @@ export function cycleSort(app: App): void {
   const { state } = app
   const { grid } = state
   const field = grid === null ? null : fieldOf(state, grid)
-  if (field === null || readyConnection(state) === null) {
+  const connection = field === null ? null : readyConnection(state)
+  if (field === null || connection === null) {
     return
   }
   const { name, typeOid } = field
   if (unorderedTypes.has(typeOid)) {
-    notify(state, `PostgreSQL has no order for the type of "${name}".`, "warning")
+    notify(
+      state,
+      `${engineOf(connection.target).name} has no order for the type of "${name}".`,
+      "warning",
+    )
     return
   }
   const statement = requireStatement(state)

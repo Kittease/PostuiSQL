@@ -8,6 +8,7 @@ import {
   keyOfRow,
   type Locked,
 } from "../../db/editability.ts"
+import { engineOf } from "../../engines/index.ts"
 import { type Codec, createTypeRegistry, type TypeRegistry } from "../../pg/types/index.ts"
 import type { Grid } from "../grid/grid.ts"
 import type { ChangeQueue, NewRowRef, RowRef, StoredRowRef } from "../queue/model.ts"
@@ -47,7 +48,7 @@ export function targetsOf(state: AppState, { fields, source }: Grid): GridTarget
     return null
   }
   return {
-    editability: analyzeEditability(fields, source.sql, snapshot),
+    editability: analyzeEditability(fields, source.sql, snapshot, engineOf(connection.target)),
     snapshot,
     types: createTypeRegistry(connection.types),
   }
