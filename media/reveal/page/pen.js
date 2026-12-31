@@ -61,25 +61,6 @@ function strokesOf(path) {
     })
 }
 
-/** Cuts a stroke in dashes, as `stroke-dasharray` does. */
-function dashed(stroke, pattern) {
-  const [from] = stroke.points
-  const to = stroke.points.at(-1)
-  const at = (length) =>
-    from.map((value, axis) => value + ((to[axis] - value) * length) / stroke.length)
-  const dashes = []
-  let [position, index] = [0, 0]
-  while (position < stroke.length) {
-    const end = Math.min(stroke.length, position + pattern[index % pattern.length])
-    if (index % 2 === 0) {
-      dashes.push(strokeOf([at(position), at(end)]))
-    }
-    position = end
-    index += 1
-  }
-  return dashes
-}
-
 /** Reads a drawing. The marks are in the order of the file, each with when the pen starts it. */
 export async function readDrawing(url) {
   const holder = document.createElement("div")
@@ -90,40 +71,27 @@ export async function readDrawing(url) {
   const marks = []
   let [time, last] = [0, null]
   for (const path of svg.querySelectorAll("path")) {
-    const pattern = path.getAttribute("stroke-dasharray")?.split(" ").map(Number)
     for (const stroke of strokesOf(path)) {
-      for (const piece of pattern === undefined ? [stroke] : dashed(stroke, pattern)) {
-        // Between two marks the pen is up, and goes four times as fast.
-        const [x, y] = piece.points[0]
-        time += last === null ? 0 : Math.hypot(x - last[0], y - last[1]) / 4 + 3
-        marks.push({
-          ...piece,
-          start: time,
-          part: path.dataset.part,
-          opacity: Number(path.getAttribute("opacity") ?? 1),
-          fill: path.getAttribute("fill"),
-          color: path.closest("g")?.getAttribute("fill"),
-        })
-        time += piece.length
-        last = piece.points.at(-1)
-      }
+      // Between two marks the pen is up, and goes four times as fast.
+      const [x, y] = stroke.points[0]
+      time += last === null ? 0 : Math.hypot(x - last[0], y - last[1]) / 4 + 3
+      marks.push({
+        ...stroke,
+        start: time,
+        part: path.dataset.part,
+        opacity: Number(path.getAttribute("opacity")),
+        filled: path.getAttribute("fill") === "currentColor",
+      })
+      time += stroke.length
+      last = stroke.points.at(-1)
     }
   }
-  const labels = [...svg.querySelectorAll("text")].map((text) => ({
-    text: text.textContent,
-    x: Number(text.getAttribute("x")),
-    y: Number(text.getAttribute("y")),
-    size: Number(text.getAttribute("font-size")),
-    opacity: Number(text.getAttribute("opacity")),
-    anchor: text.getAttribute("text-anchor"),
-  }))
   const { cells, left, top, scale } = svg.dataset
   holder.remove()
   return {
     marks,
-    labels,
     length: time,
-    cells: cells?.split(" ").map(Number),
+    cells: cells.split(" ").map(Number),
     left: Number(left),
     top: Number(top),
     scale: Number(scale),
