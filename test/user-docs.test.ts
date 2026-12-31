@@ -2,7 +2,15 @@
 // exist, their example files have no mistake, their links lead somewhere, and the pictures of the
 // README have a text.
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { describe, test } from "node:test"
@@ -238,7 +246,9 @@ describe("the links of the documents", () => {
 
   /** The links of a document that lead nowhere in the repository. */
   function broken(path: string, document: string): string[] {
-    const links = [...proseOf(document).matchAll(/\]\(([^)\s]+)\)/g)].map(([, link = ""]) => link)
+    const links = [...proseOf(document).matchAll(/\]\(([^)\s]+)\)|\b(?:href|src)="([^"]+)"/g)].map(
+      ([, link, attribute]) => link ?? attribute ?? "",
+    )
     return links.filter((link) => {
       if (/^[a-z]+:/.test(link)) {
         return false
@@ -261,12 +271,42 @@ describe("the links of the documents", () => {
   test("a link that leads nowhere is found", () => {
     const document = "[a](faq.md) [b](Faq.md) [c](faq.md#nothing) [d](https://example.com) [e](#f)"
     assert.deepEqual(broken("docs/x.md", document), ["Faq.md", "faq.md#nothing", "#f"])
+    assert.deepEqual(broken("docs/x.md", '<a href="faq.md"><img src="no.gif"></a>'), ["no.gif"])
   })
 
   test("the README leads to every document for users", () => {
     const readme = read("README.md")
     for (const name of ["keys", "config", "files", "cli", "terminals", "faq", "CONTRIBUTING"]) {
       assert.ok(readme.includes(`(docs/${name}.md)`), name)
+    }
+  })
+})
+
+describe("the pictures of the README", () => {
+  const readme = read("README.md")
+
+  test("have an alternative text, and are files of the repository", () => {
+    const written = [...readme.matchAll(/!\[([^\]]*)\]\(([^)\s]+)\)/g)].map(
+      ([, alt = "", path = ""]) => ({ alt, path }),
+    )
+    const tags = [...readme.matchAll(/<img [^>]*>/g)].map(([tag]) => ({
+      alt: /alt="([^"]*)"/.exec(tag)?.[1] ?? "",
+      path: /src="([^"]*)"/.exec(tag)?.[1] ?? "",
+    }))
+    assert.ok(tags.length > 0 && written.length > 1)
+    for (const { alt, path } of [...tags, ...written]) {
+      assert.ok(alt.length > 20, `The picture ${path} needs a text that says what it shows`)
+      assert.ok(existsSync(join(root, path)), `There is no file ${path}`)
+    }
+  })
+
+  test("come after a paragraph that says the same in each feature", () => {
+    const features = readme.split("\n## Features\n")[1]?.split("\n## ")[0] ?? ""
+    const sections = features.split("\n### ").slice(1)
+    assert.ok(sections.length > 5)
+    for (const section of sections) {
+      const [title = "", paragraph = ""] = section.split("\n\n")
+      assert.match(paragraph, /^[^![|].{80,}$/, `"${title}" must start with a paragraph`)
     }
   })
 })
