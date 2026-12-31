@@ -9,6 +9,7 @@ const invented: Engine = {
   id: "invented",
   name: "InventedDB",
   capabilities: { schemas: true, databases: false, readOnly: true, explain: "plan" },
+  types: () => assert.fail("The types are not asked for."),
   describeServer: ({ version }) => `InventedDB ${version}`,
 }
 

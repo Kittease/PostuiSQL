@@ -6,13 +6,12 @@
 import { RefusedError } from "../core/errors.ts"
 import { quoteIdentifier, quoteLiteral } from "../core/quote.ts"
 import type { Value } from "../core/result.ts"
+import type { FilterOperator } from "../core/type-registry.ts"
 import { reservedKeywords } from "./keywords.ts"
 import { type Statement, splitStatements } from "./statements.ts"
 import { type Token, tokenize } from "./tokenizer.ts"
 
-/** What a column can be compared with. */
-export type FilterOperator =
-  "=" | "<>" | "<" | "<=" | ">" | ">=" | "LIKE" | "ILIKE" | "IN" | "IS NULL" | "IS NOT NULL"
+export type { FilterOperator } from "../core/type-registry.ts"
 
 /** A condition on one column. */
 export interface ColumnCondition {

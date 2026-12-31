@@ -151,7 +151,7 @@ export interface Connection {
   readonly warnings: readonly string[]
   /**
    * The types of the database that are not built in, as they were when the connection opened. Give
-   * them to `createTypeRegistry` to read and check the values of a result by `Field.typeOid`.
+   * them to `Engine.types` to read and check the values of a result by `Field.typeOid`.
    */
   readonly types: readonly TypeDefinition[]
   readonly transactionState: TransactionState

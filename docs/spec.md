@@ -443,13 +443,13 @@ seed/            SQL for the development database
 test/            helpers and end-to-end scenarios
 ```
 
-Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `config` also uses the tokenizer of `sql`, to find the header of a snippet, and `pg` uses its splitter and tokenizer, to guard read-only sessions. `db` imports `core`, `pg`, `sql`. An engine of `engines` imports those, and nothing below imports an engine: functions receive theirs as an argument. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
+Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `config` also uses the tokenizer of `sql`, to find the header of a snippet, and `pg` uses its splitter and tokenizer, to guard read-only sessions. `db` imports `core`, `pg`, `sql`. An engine of `engines` imports those and `io`, and nothing below imports an engine: functions receive theirs as an argument. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
 
 Contracts that every module relies on (`src/core/index.ts`):
 
 - A value is the text the server sends, or null: `t` for true, all the digits of a bigint, `{a,b}` for an array. Codecs turn it into something to draw; the change queue compares and writes the text.
-- The codecs are in `src/pg/types/`, found by type OID in a registry that each connection owns, because the OIDs of user types differ between databases. Typed text is checked before it is sent. Dates are only read as year-month-day, since `01/02/2026` means two days depending on a server setting. What needs the table or the server version (length, precision, constraints) is left to the server.
-- Once logged in, a connection sets `DateStyle` to ISO (the order of day and month stays the one of the server), `IntervalStyle` to postgres, `bytea_output` to hex and `synchronize_seqscans` to off, and reads the enums, domains and other types of the database into `Connection.types`. `createTypeRegistry(connection.types)` gives their codecs. These settings are not sent as start-up parameters, which poolers such as PgBouncer can refuse.
+- The codecs of PostgreSQL are in `src/pg/types/`, found by type OID in a registry that each connection owns, because the OIDs of user types differ between databases. The interface asks the `TypeRegistry` of its engine, which `typesOf(connection)` of `src/engines/index.ts` gives, for a codec and for all that depends on a type: the operators of a filter, whether it sorts, the labels of an enum, how a table block writes it, its name. Typed text is checked before it is sent. Dates are only read as year-month-day, since `01/02/2026` means two days depending on a server setting. What needs the table or the server version (length, precision, constraints) is left to the server.
+- Once logged in, a connection sets `DateStyle` to ISO (the order of day and month stays the one of the server), `IntervalStyle` to postgres, `bytea_output` to hex and `synchronize_seqscans` to off, and reads the enums, domains and other types of the database into `Connection.types`. `Engine.types` takes them. These settings are not sent as start-up parameters, which poolers such as PgBouncer can refuse.
 - `Connection.execute` binds values with the extended protocol. The server tells the type of each parameter, and the codec of that type checks and rewrites the value before the statement runs; a wrong value is a `RefusedError` that names it (`$2: ...`). Enum labels are left to the server.
 - A connection runs one statement at a time and later calls wait for their turn. Anything that waits for the server takes an `AbortSignal`, and `isCancelled` recognises the error of a cancelled request.
 - A statement is cancelled through a second connection, encrypted like the first, by `cancel()`, a signal or `timeoutMs`. It is asked again until the statement ends, since the server ignores a cancellation between two messages. When it cannot be delivered, the call rejects and the connection stays busy until the statement ends. The next statement waits for a cancellation on its way, even one we gave up on, so it never receives it. Only the server closing that second connection, or the end of the session, says that it can no longer arrive.
@@ -774,8 +774,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 ## Engines
 
-PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. **Only the errors of a server are built**: until the ticket of another part is merged, the rest of this document says how things are.
-PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: `Engine` with `id`, `name`, `capabilities` and `describeServer`, its registry, and PostgreSQL in it. Until the ticket of a move is merged, the rest of this document says how things are.
+PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types` and `describeServer`, its registry, and PostgreSQL in it; the interface asks `types`, the exports and the CLI not yet. Until the ticket of a move is merged, the rest of this document says how things are.
 
 PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
 
@@ -857,7 +856,7 @@ interface TypeRegistry {
   readonly oid: (name: string) => number | null
   readonly operators: (oid: number) => readonly FilterOperator[]
   readonly isOrdered: (oid: number) => boolean
-  readonly labels: (oid: number) => readonly string[] | null // of an enum
+  readonly labels: (oid: number) => readonly string[] | null // of an enum, not of a domain over it
   readonly output: (oid: number) => "boolean" | "whole-number" | "number" | "json" | "text"
   readonly elementOid: (oid: number) => number | null // of an array
   readonly nameOf: (field: Field) => string // "numeric(10,2)"
@@ -955,7 +954,7 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
 
 ### Tests of the engines
 
-- **The tests of `v0.1.0` are the proof.** They change in their import lines only. When a function gains a dialect, `src/engines/postgresql/` exports the version bound to PostgreSQL, with the old name and arguments, and its tests import that one. `guard:tests` ignores the paths of imports and follows files that move.
+- **The tests of `v0.1.0` are the proof.** They change in their import lines only. When a function gains a dialect, `src/engines/postgresql/` exports the version bound to PostgreSQL, with the old name and arguments, and its tests import that one. For a function of the interface, which an engine cannot import, that version is in the `testing.ts` of its folder. `guard:tests` ignores the paths of imports and follows files that move.
 - The fakes of `src/core/fakes` stay PostgreSQL, and so does `--demo`.
 - Each engine has the same `shop` data, as far as its types go: `seed/*.sql` for PostgreSQL, where they are, `seed/mysql/` for MySQL and MariaDB, `seed/sqlite/`. A table that only makes sense for one engine is only there.
 - `docker-compose.yml` has one service per server, behind a profile so that `npm run db:up` still starts PostgreSQL alone: 54329 PostgreSQL, 54330 MySQL, 54331 MariaDB. SQLite is a file in a temporary directory.

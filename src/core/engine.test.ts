@@ -8,6 +8,7 @@ function engine(id: string): Engine {
     id,
     name: id.toUpperCase(),
     capabilities: { schemas: false, databases: false, readOnly: false, explain: "plan" },
+    types: () => assert.fail("The types are not asked for."),
     describeServer: ({ version }) => `${id} ${version}`,
   }
 }

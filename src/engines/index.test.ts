@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { createFakeServices } from "../core/fakes/index.ts"
 import type { ConnectionTarget } from "../core/index.ts"
-import { engineOf, engines } from "./index.ts"
+import { engineOf, engines, typesOf } from "./index.ts"
 
 const target: ConnectionTarget = {
   host: "localhost",
@@ -40,4 +41,16 @@ test("PostgreSQL has its name, and can do all that the interface asks about", ()
   })
   const server = { version: "18.1", versionNumber: 180_001, encrypted: true }
   assert.equal(describeServer(server), "PostgreSQL 18.1")
+})
+
+test("the types of a connection are those of its engine and those of its database", async () => {
+  const connection = await createFakeServices().connections.connect(target, null)
+  const types = typesOf(connection)
+  const [status] = connection.types
+  assert.ok(status?.kind === "enum")
+  assert.deepEqual(types.labels(status.oid), status.labels)
+  assert.equal(types.oid(status.name), status.oid)
+  assert.equal(types.codec(23).typeName, "integer")
+  assert.equal(engineOf(target).types([]).labels(status.oid), null)
+  await connection.close()
 })

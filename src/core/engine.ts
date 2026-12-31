@@ -1,5 +1,7 @@
 import type { ServerInfo } from "./connection.ts"
 import { RefusedError } from "./errors.ts"
+import type { TypeDefinition } from "./type-definition.ts"
+import type { TypeRegistry } from "./type-registry.ts"
 import { visible } from "./visible.ts"
 
 /** What the interface has to hide or to say differently, because not every engine can do it. */
@@ -29,6 +31,8 @@ export interface Engine {
   /** For messages, such as `PostgreSQL`. */
   readonly name: string
   readonly capabilities: Capabilities
+  /** The types of a database: the built-in ones, and those of `Connection.types`. */
+  readonly types: (definitions: readonly TypeDefinition[]) => TypeRegistry
   /** The name and the version of a server, such as `PostgreSQL 18.1`, as the server wrote it. */
   readonly describeServer: (server: ServerInfo) => string
 }
