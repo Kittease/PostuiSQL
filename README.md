@@ -165,7 +165,7 @@ https://github.com/user-attachments/assets/2adaefd5-cd90-4c40-a67a-f314e75c6102
 
 ### Arrange the panels
 
-<kbd>Ctrl+w +</kbd> and <kbd>Ctrl+w -</kbd> make the panel you are in larger or smaller, <kbd>Ctrl+w &gt;</kbd> and <kbd>Ctrl+w &lt;</kbd> make it wider or narrower, and <kbd>Ctrl+w =</kbd> resets the sizes. They take a count, as in vim, typed before Ctrl+w or after it: `10 Ctrl+w >` and `Ctrl+w 10 >` both widen by ten columns. <kbd>Ctrl+w s</kbd> hides the panels on the left, so that the SQL and the results have the whole width, and pressed again it shows them. <kbd>+</kbd> alone shows the SQL, the results or any other panel in full screen, and pressed again it puts the others back. The keys and the settings are yours to change too, in [`config.toml`](docs/config.md).
+<kbd>Ctrl+w +</kbd> and <kbd>Ctrl+w -</kbd> make the panel you are in larger or smaller, <kbd>Ctrl+w &gt;</kbd> and <kbd>Ctrl+w &lt;</kbd> make it wider or narrower, and <kbd>Ctrl+w =</kbd> resets the sizes. They take a count, as in vim, typed before Ctrl+w or after it: `10 Ctrl+w >` and `Ctrl+w 10 >` both widen by ten columns. <kbd>Ctrl+w s</kbd> hides the panels on the left, so that the SQL and the results have the whole width, and pressed again it shows them. In the SQL or the results, <kbd>Ctrl+w H</kbd> and <kbd>Ctrl+w L</kbd> put them side by side, with the panel you are in on the left or on the right, and <kbd>Ctrl+w K</kbd> and <kbd>Ctrl+w J</kbd> put them back one above the other. <kbd>+</kbd> alone shows the SQL, the results or any other panel in full screen, and pressed again it puts the others back. The keys and the settings are yours to change too, in [`config.toml`](docs/config.md).
 
 https://github.com/user-attachments/assets/56aa55ea-ffcb-4698-8050-7b277857ff40
 
@@ -225,6 +225,7 @@ They follow vim, counts included: <kbd>5j</kbd> goes down five rows. The bottom 
 | <kbd>+</kbd> | zoom the panel, or put the others back |
 | <kbd>Ctrl+w +</kbd> | make the panel larger |
 | <kbd>Ctrl+w s</kbd> | hide the sidebar, or show it again |
+| <kbd>Ctrl+w L</kbd> | put SQL or Results on the right of the other |
 | <kbd>:</kbd> | type a command |
 | <kbd>Ctrl+c</kbd> | cancel what is running |
 | <kbd>q</kbd> | quit |

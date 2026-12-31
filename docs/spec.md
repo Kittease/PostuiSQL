@@ -59,14 +59,20 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
   - A hidden panel is not a place to move to, like a closed window of vim: `Tab` and `Ctrl+h` skip the sidebar, so that `Tab` goes between SQL and Results. `g1` to `g4` name a panel, as the numbers of LazyGit do: they show the sidebar again, and it stays.
   - When the focus is in the sidebar and it is hidden, the focus goes to the main panel that had it last.
   - It is the same the next time, even when the connection fails or no profile was given.
-  - The zoom does not change it, and it is not hidden or shown while a panel is zoomed. `Ctrl+w =` does not show it. While it is hidden, only the height of SQL against Results can change.
+  - The zoom does not change it, and it is not hidden or shown while a panel is zoomed. `Ctrl+w =` does not show it. While it is hidden, only the border between SQL and Results can move.
+- SQL and Results are stacked, or side by side. `Ctrl+w H` and `Ctrl+w L` put the focused one on the left or on the right of the other, and `Ctrl+w K` and `Ctrl+w J` above or below it. `:layout side-by-side` and `:layout stacked` do it from any panel and keep their order. Other panels do not move: in the sidebar these keys only say so.
+  - `layout.main` is where they start. What the user chose with the keys or `:layout` is remembered and wins, except over a later `:set layout.main`, which lasts until the app closes.
+  - Side by side, each has half of the main pane, and all of its height. `Ctrl+w >` and `<` move the border between them, and so do `+` and `-`, since larger can only mean wider there. The width of the sidebar then changes from the sidebar. `Ctrl+w =` resets the widths and leaves the places.
+  - SQL keeps at least 26 columns and Results 34, which are the two columns of the smallest terminal: what they show is known to be readable there. The sidebar gives them room when it was made wider. So they fit from 86 columns next to the sidebar, and always without it.
+  - On a narrower screen they are stacked, on the screen only, and come back side by side with the room. A message says so the first time, and each time a key asks for it.
+  - `Ctrl+h/j/k/l` follow the screen: side by side, SQL and Results are two steps to the right of the sidebar. `Tab` and `g1` to `g6` follow the numbers, which do not change.
 - The smallest terminal is 60x16. Below, a single message asks for more room.
 - A terminal can have fewer colours, glyphs and keys than the prototype uses. `docs/terminals.md` says what was checked in which one, and how.
-- Main pane: **5 SQL** above **6 Results**. Results tabs: Results, Structure, Chart, Explain, Relations (Structure and Relations only for a table).
+- Main pane: **5 SQL** above **6 Results**, unless the user places them otherwise. Results tabs: Results, Structure, Chart, Explain, Relations (Structure and Relations only for a table).
 - Opening a report replaces panels 5 and 6 with a dashboard, until it is closed. What was in these panels is then back.
   - Its blocks follow the rows and widths of the file. On a narrow terminal, a row continues on the line below rather than having blocks that cannot be read. When the lines need more rows than there are, those around the block with the focus are shown, and the last row says how many blocks are above and below.
   - `z` shows the block with the focus alone, in all the room of the dashboard, and on the whole screen when the panel is zoomed with `+`. The two are independent. It is not written in the file.
-- Main pane: **5 SQL** above **6 Results**. Results tabs: Results, Structure, Chart, Explain, Relations (Structure only for a table or a query that gave columns, Relations only for a table).
+- Main pane: **5 SQL** above **6 Results**, unless the user places them otherwise. Results tabs: Results, Structure, Chart, Explain, Relations (Structure only for a table or a query that gave columns, Relations only for a table).
 - Opening a report replaces panels 5 and 6 with a dashboard.
 - Bottom: a status line (mode, profile, open object, read-only badge, queued count, pending keys, notifications) and a hint line (or the `:` command line).
   - A message that does not fit in the status line is written in full above it, over the whole width. The panels give it the rows, and get them back when it leaves. It has at most 5 rows, and leaves at least 12 to the panels: the end of a longer one is in `:messages`.
@@ -78,9 +84,9 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. A
 
 | Context | Keys |
 | --- | --- |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `s` hide / show the sidebar · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer shown before / forward again · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `s` hide / show the sidebar · `[` `]` results tabs · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `s` hide / show the sidebar · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `g<` last messages · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `s` hide / show the sidebar, `H` `L` `K` `J` put SQL or Results on the left / on the right / above / below the other · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer shown before / forward again · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `s` hide / show the sidebar, `H` `L` `K` `J` put SQL or Results on the left / on the right / above / below the other · `[` `]` results tabs · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel · `Ctrl+w` then `w/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `s` hide / show the sidebar, `H` `L` `K` `J` put SQL or Results on the left / on the right / above / below the other · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `g<` last messages · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice · select: the keys of lists |
 | Command line | text, edited as in a shell · `Enter` run · `Tab` / `Shift+Tab` complete the name, then the next / previous one · `Up` / `Down` or `Ctrl+p` / `Ctrl+n` earlier / later commands · `Esc`, `Ctrl+c` or `Backspace` on an empty line leave |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button, `j k` scroll · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice, `Enter` starts a line in a text of several lines · select: the keys of lists |
@@ -181,17 +187,19 @@ Two scopes with the same layout. The repository scope is the nearest `.postuisql
 ```
 .postuisql/
   profiles.toml        # no passwords, ever
-  config.toml          # [ui] [theme] [keys] [editor] [grid]
+  config.toml          # [ui] [theme] [keys] [editor] [grid] [layout]
   queries/**/*.sql     # snippets
   reports/*.toml       # dashboards
 ~/.postuisql/state/    # history, last session (user scope only)
   history/*.jsonl      # one file for each profile, one JSON object for each statement
-  panels.json          # the sizes that the user gave to the panels, and whether the sidebar is hidden
+  panels.json          # the sizes and the places that the user gave to the panels, and whether the sidebar is hidden
 ```
 
 `state/session.json` holds the last profile that was connected to and the table that was open. The table is opened again when that profile is the next one connected to, if it still exists and the SQL panel is empty. Its rows are read too, and the focus stays where it is. A repository profile is remembered with the path of its `.postuisql`. A connection from a URL changes nothing in this file, nor does a table of another database that `:db` went to. A missing or damaged file counts as no last session.
 
-`state/panels.json` holds the sizes of the panels, whatever the connection is. It is written when the interface closes, if they changed, and read when it opens. A missing or damaged file counts as sizes that nobody changed. It also has `"sidebarHidden": true` while the sidebar is hidden. Without this field, or with any other value, the sidebar is shown.
+`state/panels.json` holds the sizes and the places of the panels, whatever the connection is. It is written when the interface closes, if they changed, and read when it opens. A missing or damaged file counts as sizes that nobody changed. It also has `"sidebarHidden": true` while the sidebar is hidden. Without this field, or with any other value, the sidebar is shown.
+
+- `"main"` is `"stacked"` or `"side-by-side"` once the user placed SQL and Results, and wins over `layout.main`. `"resultsFirst": true` puts Results on the left or above, and `"sqlColumns"` is the width of SQL side by side. Each is there only when it was changed, and a wrong value counts as none.
 
 ```toml
 # profiles.toml
@@ -234,6 +242,9 @@ auto_pairs = true          # close the brackets and the quotes that are typed
 
 [grid]
 window_size = 200          # rows read at a time
+
+[layout]
+main = "stacked"           # or "side-by-side": SQL and Results, until the user places them
 ```
 
 Keys given to an action replace its default ones, in the same modes. Within one context, keys that are those of another action, or the start of them, are a conflict: the line is ignored as a whole and the action keeps its other keys. To take the keys of an action, unbind it or give it others. `docs/keys.md` lists the actions and their default keys.
