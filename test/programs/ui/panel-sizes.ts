@@ -10,7 +10,7 @@ export const expected: readonly string[] = [
   "9 9 ctrl+w + 31x15",
   "ctrl+w > 30x15",
   "zoomed",
-  '{"sidebarColumns":30,"sqlRows":15}',
+  '{"layout":"(1/2/3/4):30 | 5:15/6"}',
   "again 30x15",
   "ctrl+w = 26x8",
 ]

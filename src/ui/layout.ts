@@ -4,8 +4,9 @@ import {
   groupPart,
   type MainArrangement,
   type PanelLayout,
-  type PartSize,
   panelPart,
+  panelsIn,
+  withPanelBeside,
 } from "../core/index.ts"
 import { type Area, put } from "./draw.ts"
 import type { TabStrip } from "./panel.ts"
@@ -15,37 +16,6 @@ import { mainPanels, type PanelId, type SidebarPanelId, sidebarPanels } from "./
 /** The smallest screen the panels fit in. */
 export const minimumSize = { columns: 60, rows: 16 } as const
 
-/** The sizes that the user gave to the panels. Null for one that follows the screen and the content. */
-export interface PanelSizes {
-  /** The width of the sidebar, borders included. */
-  readonly sidebarColumns: number | null
-  /** The height of the SQL panel, borders included. The Results panel has the rest. */
-  readonly sqlRows: number | null
-}
-
-/** The sizes of someone who resized nothing. */
-export const automaticSizes: PanelSizes = { sidebarColumns: null, sqlRows: null }
-
-/** How SQL and Results share the main pane. */
-export interface MainPane {
-  /** What the user asked for. Side by side needs `sideBySideColumns`: they are stacked without. */
-  readonly arrangement: MainArrangement
-  /** Whether Results is on the left, or above. */
-  readonly resultsFirst: boolean
-  /** The width that the user gave to SQL side by side, borders included, or null for half. */
-  readonly sqlColumns: number | null
-}
-
-/** The main pane of someone who arranged nothing. */
-const stackedPane: MainPane = { arrangement: "stacked", resultsFirst: false, sqlColumns: null }
-
-/** The main pane of someone who only put SQL and Results side by side. */
-const sideBySidePane: MainPane = {
-  arrangement: "side-by-side",
-  resultsFirst: false,
-  sqlColumns: null,
-}
-
 /** What the layout depends on, besides the size of the screen. */
 export interface LayoutInput {
   readonly focus: PanelId
@@ -53,14 +23,10 @@ export interface LayoutInput {
   readonly expanded: SidebarPanelId
   /** Whether the focused panel takes the place of all the others. */
   readonly zoomed: boolean
-  /** The panels that are not on the screen, whose place the others of the main pane take. */
+  /** The panels that are not on the screen, besides those that the layout hides. */
   readonly hidden?: readonly PanelId[]
-  /** Whether the main pane has all the columns, and no panel of the sidebar is on the screen. */
-  readonly sidebarHidden?: boolean
-  /** The sizes that the user chose, as far as the screen has room for them. */
-  readonly sizes?: PanelSizes
-  /** How SQL and Results share the main pane: SQL above Results unless given. */
-  readonly main?: MainPane
+  /** Where the panels go, as far as the screen has room for it: the built-in layout unless given. */
+  readonly layout?: PanelLayout
   /** The rows of a message that does not fit in the status line: none unless given. */
   readonly messageRows?: number
   /** How many rows the content of a panel would fill, or 0 when it does not say. */
@@ -80,54 +46,57 @@ export interface Layout {
 /** The rows below the panels: the status line and the hint line. */
 const barRows = 2
 
-function cells(amount: number | null): PartSize | null {
-  return amount === null ? null : { amount, unit: "cells" }
-}
-
-/** The built-in layout with what the user changed in it, whatever the room there is. */
-function changedLayout(sizes: PanelSizes, sidebarHidden: boolean, pane: MainPane): PanelLayout {
-  const isRow = pane.arrangement === "side-by-side"
-  const sqlSize = cells(isRow ? pane.sqlColumns : sizes.sqlRows)
-  const sidebar = groupPart(
-    "column",
-    sidebarPanels.map((id) => panelPart(numberOf(id), sidebarHidden, null)),
-    cells(sizes.sidebarColumns),
-  )
-  const inOrder = mainPanels.map((id) =>
-    panelPart(numberOf(id), false, id === "sql" ? sqlSize : null),
-  )
-  const main = pane.resultsFirst ? inOrder.toReversed() : inOrder
-  return groupPart(
-    "row",
-    isRow ? [sidebar, ...main] : [sidebar, groupPart("column", main, null)],
-    null,
-  )
+function leafOf(id: PanelId): PanelLayout {
+  return panelPart(numberOf(id), false, null)
 }
 
 /** The layout of someone who changed nothing: `1/2/3/4 | 5/6`. */
-export const builtInLayout: PanelLayout = changedLayout(automaticSizes, false, stackedPane)
+export const builtInLayout: PanelLayout = groupPart(
+  "row",
+  [
+    groupPart(
+      "column",
+      sidebarPanels.map((id) => leafOf(id)),
+      null,
+    ),
+    groupPart(
+      "column",
+      mainPanels.map((id) => leafOf(id)),
+      null,
+    ),
+  ],
+  null,
+)
 
-/** Whether a screen of that many columns has room for SQL and Results side by side. */
-export function hasRoomSideBySide(columns: number, sidebarHidden: boolean): boolean {
-  const layout = changedLayout(automaticSizes, sidebarHidden, sideBySidePane)
-  return leastOf(layout, "row", []) <= columns
+/** Puts Results next to SQL, side by side or stacked, in the order they have in the layout. */
+export function arrangeMain(layout: PanelLayout, arrangement: MainArrangement): PanelLayout {
+  const [sql, results] = [numberOf("sql"), numberOf("results")]
+  const order = panelsIn(layout, false)
+  const isFirst = order.indexOf(results) < order.indexOf(sql)
+  const [before, after] =
+    arrangement === "stacked" ? (["above", "below"] as const) : (["left", "right"] as const)
+  return withPanelBeside(layout, results, sql, isFirst ? before : after)
+}
+
+/** Whether a room is large enough for the least size of each panel of a layout. */
+export function hasRoomFor(
+  layout: PanelLayout,
+  { columns, rows }: Rect,
+  hidden: readonly PanelId[],
+): boolean {
+  return leastOf(layout, "row", hidden) <= columns && leastOf(layout, "column", hidden) <= rows
 }
 
 /**
- * The layout that the state asks for, on a screen of that many columns: SQL and Results are stacked
- * when it has no room for them side by side.
+ * What a room shows of a layout. When it is too small, SQL and Results are stacked, and when that is
+ * not enough either, it shows the built-in layout, which fits in the smallest screen.
  */
-export function layoutFor(input: LayoutInput, columns: number): PanelLayout {
-  const { sizes = automaticSizes, sidebarHidden = false, main = stackedPane } = input
-  const isStacked =
-    main.arrangement === "side-by-side" && !hasRoomSideBySide(columns, sidebarHidden)
-  return changedLayout(
-    sizes,
-    sidebarHidden,
-    isStacked
-      ? { arrangement: "stacked", resultsFirst: main.resultsFirst, sqlColumns: main.sqlColumns }
-      : main,
-  )
+export function layoutIn(room: Rect, layout: PanelLayout, hidden: readonly PanelId[]): PanelLayout {
+  if (hasRoomFor(layout, room, hidden)) {
+    return layout
+  }
+  const stacked = arrangeMain(layout, "stacked")
+  return hasRoomFor(stacked, room, hidden) ? stacked : builtInLayout
 }
 
 /** Cuts a rect in two: that many rows, and the rows below. */
@@ -142,8 +111,8 @@ function placePanels(work: Rect, input: LayoutInput): PlacedPanel[] {
   if (input.zoomed) {
     return [{ id: input.focus, rect: work }]
   }
-  const { expanded, hidden = [], contentRows } = input
-  return placeLayout(layoutFor(input, work.columns), work, { expanded, hidden, contentRows })
+  const { expanded, hidden = [], layout = builtInLayout, contentRows } = input
+  return placeLayout(layoutIn(work, layout, hidden), work, { expanded, hidden, contentRows })
 }
 
 /** Divides the screen. Null when it is smaller than `minimumSize`. */
@@ -159,79 +128,9 @@ export function layoutOf(screen: Rect, input: LayoutInput): Layout | null {
   return { panels: placePanels(work, input), message, status, hints }
 }
 
-/** The place that a panel has in a layout on a screen, without a message. */
-function placeOf(id: PanelId, screen: Rect, layout: PanelLayout, contentRows: number): Rect {
-  const [work] = cutRows(screen, screen.rows - barRows)
-  const input = { expanded: sidebarPanels[0], hidden: [], contentRows: () => contentRows }
-  return placeLayout(layout, work, input).find((placed) => placed.id === id)?.rect ?? work
-}
-
-/** The width that the sidebar has when it is given that one, or the automatic one for null. */
-function sidebarColumns(screen: Rect, wanted: number | null, sideBySide: boolean): number {
-  const sizes: PanelSizes = { sidebarColumns: wanted, sqlRows: null }
-  const layout = changedLayout(sizes, false, sideBySide ? sideBySidePane : stackedPane)
-  return placeOf("profiles", screen, layout, 0).columns
-}
-
-/** The width that SQL has next to Results when it is given that one, or half of the pane for null. */
-function sqlColumns(
-  screen: Rect,
-  sizes: PanelSizes,
-  sidebarHidden: boolean,
-  wanted: number | null,
-): number {
-  const pane: MainPane = { arrangement: "side-by-side", resultsFirst: false, sqlColumns: wanted }
-  return placeOf("sql", screen, changedLayout(sizes, sidebarHidden, pane), 0).columns
-}
-
-/** The height that SQL has above Results when it is given that one, or the automatic one for null. */
-function sqlRows(screen: Rect, wanted: number | null, contentRows: number): number {
-  const sizes: PanelSizes = { sidebarColumns: null, sqlRows: wanted }
-  return placeOf("sql", screen, changedLayout(sizes, false, stackedPane), contentRows).rows
-}
-
-/**
- * Makes the sidebar wider, or narrower when `by` is negative, starting from its width on the screen.
- * At a limit, the sizes stay as they are: one that this screen has no room for is not lost. Next to
- * SQL and Results side by side, it leaves room for both.
- */
-export function resizeSidebar(
-  screen: Rect,
-  sizes: PanelSizes,
-  by: number,
-  sideBySide: boolean,
-): PanelSizes {
-  const shown = sidebarColumns(screen, sizes.sidebarColumns, sideBySide)
-  const next = sidebarColumns(screen, shown + by, sideBySide)
-  return next === shown ? sizes : { sidebarColumns: next, sqlRows: sizes.sqlRows }
-}
-
-/**
- * Makes SQL wider next to Results, or narrower when `by` is negative, as `resizeSidebar` does.
- * Returns the width it then has, or null while nobody changed it.
- */
-export function resizeSqlColumns(
-  screen: Rect,
-  sizes: PanelSizes,
-  sidebarHidden: boolean,
-  wanted: number | null,
-  by: number,
-): number | null {
-  const shown = sqlColumns(screen, sizes, sidebarHidden, wanted)
-  const next = sqlColumns(screen, sizes, sidebarHidden, shown + by)
-  return next === shown ? wanted : next
-}
-
-/** Makes the SQL panel taller, or shorter when `by` is negative, as `resizeSidebar` does. */
-export function resizeSql(
-  screen: Rect,
-  sizes: PanelSizes,
-  by: number,
-  contentRows: number,
-): PanelSizes {
-  const shown = sqlRows(screen, sizes.sqlRows, contentRows)
-  const next = sqlRows(screen, shown + by, contentRows)
-  return next === shown ? sizes : { sidebarColumns: sizes.sidebarColumns, sqlRows: next }
+/** The place of the panels on a screen without a message. */
+export function workOf(screen: Rect): Rect {
+  return cutRows(screen, screen.rows - barRows)[0]
 }
 
 /** The rows that a message leaves to the panels, however long it is: they stay usable. */

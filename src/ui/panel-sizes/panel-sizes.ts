@@ -1,33 +1,53 @@
-// The sizes and the places that the user gave to the panels and whether the sidebar is hidden, kept in
-// the state directory of the user. They have a file of their own: that of the last session belongs to a saved
-// profile, and these do not.
+// The keys that change the layout, and the file that keeps it in the state directory of the user. It
+// has a file of its own: that of the last session belongs to a saved profile, and this does not.
 import { join } from "node:path"
-import { type MainArrangement, mainArrangements, type Services } from "../../core/index.ts"
+import type { Rect } from "tui"
+import {
+  mainArrangements,
+  type PanelLayout,
+  PanelLayoutError,
+  type PanelSide,
+  parsePanelLayout,
+  type Services,
+  withoutSizes,
+  withPanelBeside,
+  writePanelLayout,
+} from "../../core/index.ts"
 import { focusPanel, notify } from "../actions.ts"
 import { displayKeys } from "../keymap/keys.ts"
-import {
-  automaticSizes,
-  type PanelSizes,
-  resizeSidebar,
-  resizeSql,
-  resizeSqlColumns,
-} from "../layout.ts"
+import { arrangeMain, hasRoomFor, workOf } from "../layout.ts"
 import type { App } from "../panel.ts"
 import { contentRowsOf } from "../panels/index.ts"
-import { mainPanels, sidebarPanels } from "../state.ts"
-import { isSideBySide, lacksRoom } from "./arrangement.ts"
-import type { PanelSizesState } from "./panel-sizes.state.ts"
+import { numberOf } from "../place-layout.ts"
+import { type Resized, resizeLayout } from "../resize-layout.ts"
+import { mainPanels, type PanelId, sidebarPanels } from "../state.ts"
+import {
+  changeLayout,
+  chosenLayout,
+  hasRoom,
+  hiddenPanels,
+  isShown,
+  isSidebarHidden,
+  layoutOfState,
+  setSidebarHidden,
+} from "./arrangement.ts"
 
 /** The id of the action that hides the sidebar and shows it again. */
 export const toggleSidebarAction = "panel.toggle-sidebar"
 
-/** The file that holds the sizes. */
+/** The file that holds the layout. */
 export function panelSizesPath({ config }: Services): string {
   return join(config.directories.state, "panels.json")
 }
 
-function sizeOf(value: unknown): number | null {
-  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null
+/** The largest size that the line of a layout can have. */
+const mostCells = 9999
+
+/** A size of the file of v0.1.3, as the line of a layout has it. Empty for a value that is none. */
+function sizeOf(value: unknown): string {
+  return typeof value === "number" && Number.isInteger(value) && value > 0
+    ? `:${Math.min(value, mostCells)}`
+    : ""
 }
 
 /** The object in the file, or null when it holds anything else. */
@@ -43,135 +63,94 @@ function contentOfFile(text: string): Record<string, unknown> | null {
     : null
 }
 
-/** Reads the sizes in the content of the file. What is not a size counts as none. */
-export function parsePanelSizes(text: string): PanelSizes {
-  const content = contentOfFile(text)
-  return content === null
-    ? automaticSizes
-    : { sidebarColumns: sizeOf(content.sidebarColumns), sqlRows: sizeOf(content.sqlRows) }
-}
-
-/** Whether the content of the file hides the sidebar. Only `true` does. */
-export function parseSidebarHidden(text: string): boolean {
-  return contentOfFile(text)?.sidebarHidden === true
-}
-
-/** How SQL and Results are placed, as the file has it. */
-interface PlacesInFile {
-  readonly arrangement: MainArrangement | null
-  readonly resultsFirst: boolean
-  readonly sqlColumns: number | null
-}
-
-/** Reads the places of SQL and Results in the content of the file. A wrong value counts as none. */
-export function parsePlaces(text: string): PlacesInFile {
-  const content = contentOfFile(text)
-  return {
-    arrangement: mainArrangements.find((one) => one === content?.main) ?? null,
-    resultsFirst: content?.resultsFirst === true,
-    sqlColumns: sizeOf(content?.sqlColumns),
-  }
-}
-
-/** What the file holds. Besides the two sizes, it only has what the user changed. */
-function fileText(sizes: PanelSizes, sidebarHidden: boolean, places: PlacesInFile): string {
-  const { arrangement, resultsFirst, sqlColumns } = places
-  const fields = [`"sidebarColumns":${sizes.sidebarColumns}`, `"sqlRows":${sizes.sqlRows}`]
-  if (sqlColumns !== null) {
-    fields.push(`"sqlColumns":${sqlColumns}`)
-  }
-  if (sidebarHidden) {
-    fields.push('"sidebarHidden":true')
-  }
-  if (arrangement !== null) {
-    fields.push(`"main":"${arrangement}"`)
-  }
-  if (resultsFirst) {
-    fields.push('"resultsFirst":true')
-  }
-  return `{${fields.join(",")}}\n`
-}
-
-/** What the file would hold if it was written now. */
-function currentText(panelSizes: PanelSizesState): string {
-  const { sizes, sidebarHidden, arrangement, resultsFirst, sqlColumns } = panelSizes
-  return fileText(sizes, sidebarHidden, { arrangement, resultsFirst, sqlColumns })
-}
-
-function isSame(one: PanelSizes, other: PanelSizes): boolean {
-  return one.sidebarColumns === other.sidebarColumns && one.sqlRows === other.sqlRows
-}
-
-/** Hides the sidebar. The panel of the main pane that had the focus last takes it from there. */
-function hideSidebar(app: App): void {
-  const { state } = app
-  state.panelSizes.sidebarHidden = true
-  if (isInSidebar(app)) {
-    const main = state.recentPanels.find((id) => mainPanels.some((one) => one === id))
-    focusPanel(state, main ?? "results")
+/** The layout of a line, or null when it has a mistake. */
+function layoutOfLine(line: string): PanelLayout | null {
+  try {
+    return parsePanelLayout(line)
+  } catch (error) {
+    if (error instanceof PanelLayoutError) {
+      return null
+    }
+    throw error
   }
 }
 
 /**
- * Gives the panels their sizes and their places of the last time, unless the user changed them
- * meanwhile, and hides the sidebar if it was. A file that is missing, damaged or cannot be read
- * counts as none.
+ * Reads the layout in the content of the file, which is the line in `layout`, or else the two sizes
+ * of v0.1.3. Null when it has none: what is wrong counts as missing.
+ */
+export function parsePanelsFile(text: string): PanelLayout | null {
+  const content = contentOfFile(text)
+  if (content === null) {
+    return null
+  }
+  const layout = typeof content.layout === "string" ? layoutOfLine(content.layout) : null
+  const [lists, sql] = [sizeOf(content.sidebarColumns), sizeOf(content.sqlRows)]
+  return layout ?? (lists + sql === "" ? null : layoutOfLine(`(1/2/3/4)${lists} | 5${sql}/6`))
+}
+
+/** What the file holds: the line of the layout, once the user changed it. */
+function fileText(layout: PanelLayout | null): string {
+  return `${layout === null ? "{}" : `{"layout":${JSON.stringify(writePanelLayout(layout))}}`}\n`
+}
+
+/** Moves the focus out of a panel that is hidden, to the one shown that had it last. */
+function leaveHiddenPanel({ state }: App): void {
+  if (!isShown(state, state.focus)) {
+    focusPanel(state, state.recentPanels.find((id) => isShown(state, id)) ?? "results")
+  }
+}
+
+/**
+ * Gives the panels their layout of the last time, unless the user changed it meanwhile. A file that is
+ * missing, damaged or cannot be read counts as none.
  */
 export async function loadPanelSizes(app: App): Promise<void> {
   const { state, services } = app
   const { panelSizes } = state
-  panelSizes.saved = currentText(panelSizes)
   let text: string | null = null
   try {
     text = await services.files.readText(panelSizesPath(services))
   } catch {
     // The panels are as if nobody changed them.
   }
-  if (text !== null) {
-    const sizes = parsePanelSizes(text)
-    const isHidden = parseSidebarHidden(text)
-    const places = parsePlaces(text)
-    panelSizes.saved = fileText(sizes, isHidden, places)
-    if (isSame(panelSizes.sizes, automaticSizes)) {
-      panelSizes.sizes = sizes
-    }
-    panelSizes.sqlColumns ??= places.sqlColumns
-    if (panelSizes.arrangement === null) {
-      panelSizes.arrangement = places.arrangement
-      panelSizes.resultsFirst = places.resultsFirst
-    }
-    if (isHidden) {
-      hideSidebar(app)
-    }
-  }
+  const layout = text === null ? null : parsePanelsFile(text)
+  panelSizes.saved = fileText(layout)
   panelSizes.loaded = true
+  if (layout !== null && panelSizes.layout === null) {
+    panelSizes.layout = layout
+    leaveHiddenPanel(app)
+  }
 }
 
 /** Writes the file when it changed. The interface is closed by then: a failure is not told. */
 export async function savePanelSizes({ state, services }: App): Promise<void> {
-  const text = currentText(state.panelSizes)
-  if (text === state.panelSizes.saved) {
+  const { panelSizes } = state
+  const text = fileText(panelSizes.layout)
+  // Without having read the file, there is nothing to compare with.
+  if (!panelSizes.loaded || text === panelSizes.saved) {
     return
   }
-  state.panelSizes.saved = text
+  panelSizes.saved = text
   try {
     await services.files.writeText(panelSizesPath(services), text, { private: true })
   } catch {
-    // The panels have their sizes of before the next time.
+    // The panels have their layout of before the next time.
   }
-}
-
-/** Whether the focused panel is in the sidebar. */
-function isInSidebar({ state }: App): boolean {
-  return sidebarPanels.some((id) => id === state.focus)
 }
 
 /** Whether the panels can be resized now. Says why when they cannot. */
-function canResize({ state }: App): boolean {
+function canResize(app: App): boolean {
+  const { state } = app
   if (state.zoomed) {
     notify(state, "A zoomed panel has all the room. Leave the zoom to resize it.")
+    return false
   }
-  return !state.zoomed
+  if (!hasRoom(state, app.screen())) {
+    notify(state, "This screen has no room for your layout, so its sizes cannot change here.")
+    return false
+  }
+  return true
 }
 
 /** Hides the sidebar, or shows it again as wide as it was. Says why when it cannot. */
@@ -179,10 +158,13 @@ export function toggleSidebar(app: App): void {
   const { state } = app
   if (state.zoomed) {
     notify(state, "A zoomed panel has all the room. Leave the zoom to hide or show the sidebar.")
-  } else if (state.panelSizes.sidebarHidden) {
-    state.panelSizes.sidebarHidden = false
+  } else if (isSidebarHidden(state)) {
+    setSidebarHidden(state, false)
+  } else if (mainPanels.some((id) => isShown(state, id))) {
+    setSidebarHidden(state, true)
+    leaveHiddenPanel(app)
   } else {
-    hideSidebar(app)
+    notify(state, "Only the sidebar is shown. Show SQL with g5 or Results with g6 to hide it.")
   }
 }
 
@@ -192,122 +174,125 @@ function toggleKeys({ keymap }: App): string {
   return toggle === undefined ? ":sidebar" : displayKeys(toggle.chords)
 }
 
-/** Says that the width of the main pane cannot change, and how to get the sidebar back. */
-function tellHidden(app: App): void {
-  const keys = toggleKeys(app)
-  notify(app.state, `The sidebar is hidden, so no width can change. ${keys} shows it again.`)
-}
-
-/**
- * Makes the focused panel wider, or narrower when `by` is negative. Between SQL and Results side by
- * side, their border moves, and otherwise that of the sidebar.
- */
-export function widenPanel(app: App, by: number): void {
-  if (!canResize(app)) {
-    return
-  }
+/** Moves a border of the focused panel, if it has one along a row or a column, and keeps the layout. */
+function moveBorder(app: App, along: "row" | "column", by: number): Resized["border"] {
   const { state } = app
-  const { panelSizes } = state
-  const { sizes, sidebarHidden, sqlColumns } = panelSizes
   const screen = app.screen()
-  const inSidebar = isInSidebar(app)
-  const sideBySide = isSideBySide(state, screen.columns)
-  if (sideBySide && !inSidebar) {
-    const change = state.focus === "sql" ? by : -by
-    panelSizes.sqlColumns = resizeSqlColumns(screen, sizes, sidebarHidden, sqlColumns, change)
-  } else if (sidebarHidden) {
-    tellHidden(app)
-  } else {
-    panelSizes.sizes = resizeSidebar(screen, sizes, inSidebar ? by : -by, sideBySide)
+  const { border, layout } = resizeLayout(
+    layoutOfState(state, screen),
+    workOf(screen),
+    {
+      expanded: state.lastSidebar,
+      hidden: hiddenPanels(state),
+      contentRows: (id) => contentRowsOf(state, id),
+    },
+    { panel: state.focus, along, by },
+  )
+  if (border === "found") {
+    changeLayout(state, layout)
+  }
+  return border
+}
+
+/** Says that the width of the focused panel cannot change, and how to get a neighbour back. */
+function tellNoNeighbour(app: App): void {
+  notify(
+    app.state,
+    isSidebarHidden(app.state)
+      ? `The sidebar is hidden, so no width can change. ${toggleKeys(app)} shows it again.`
+      : "No panel is on the left or the right of this one, so its width cannot change.",
+  )
+}
+
+/** Makes the focused panel wider, or narrower when `by` is negative. */
+export function widenPanel(app: App, by: number): void {
+  if (canResize(app) && moveBorder(app, "row", by) !== "found") {
+    tellNoNeighbour(app)
   }
 }
 
 /**
- * Makes the focused panel larger, or smaller when `by` is negative: SQL and Results in height, or in
- * width when they are side by side and have all the height, and a panel of the sidebar in width,
- * since the heights there follow the focus and the content.
+ * Makes the focused panel larger, or smaller when `by` is negative: taller, or else wider when no
+ * panel is above or below it, or when its column is folded.
  */
 export function growPanel(app: App, by: number): void {
-  const { state } = app
-  if (isInSidebar(app) || isSideBySide(state, app.screen().columns)) {
-    widenPanel(app, by)
-    return
+  if (
+    canResize(app) &&
+    moveBorder(app, "column", by) !== "found" &&
+    moveBorder(app, "row", by) !== "found"
+  ) {
+    tellNoNeighbour(app)
   }
-  if (!canResize(app)) {
-    return
-  }
-  if (state.report.opened !== null) {
-    notify(state, "A report has all the height. Only its width can change.")
-    return
-  }
-  const { panelSizes } = state
-  const change = state.focus === "sql" ? by : -by
-  const contentRows = contentRowsOf(state, "sql")
-  panelSizes.sizes = resizeSql(app.screen(), panelSizes.sizes, change, contentRows)
 }
 
-/**
- * Gives every panel the size it has when nobody resizes it. A hidden sidebar stays hidden, and SQL
- * and Results stay where they are.
- */
+/** Gives every panel the size it has when nobody resizes it. Each one stays where it is, or hidden. */
 export function resetPanelSizes({ state }: App): void {
-  state.panelSizes.sizes = automaticSizes
-  state.panelSizes.sqlColumns = null
+  changeLayout(state, withoutSizes(chosenLayout(state)))
 }
 
-/** Says that SQL and Results are stacked for want of room, and how to make some. */
-function tellNoRoom(app: App): void {
+/** Says that the screen has no room for the layout, and how to make some if that is possible. */
+function tellNoRoom(app: App, screen: Rect): void {
   const { state } = app
+  const room = workOf(screen)
+  const layout = chosenLayout(state)
+  const hidden = hiddenPanels(state)
   state.panelSizes.toldNoRoom = true
-  // They always fit without the sidebar: this is only for a screen that shows it.
-  notify(state, `Too narrow to put SQL beside Results. ${toggleKeys(app)} hides the sidebar.`)
+  const isStacked = hasRoomFor(arrangeMain(layout, "stacked"), room, hidden)
+  const lists = sidebarPanels.map((id): PanelId => id)
+  const helpsToHide = hasRoomFor(layout, room, [...hidden, ...lists])
+  notify(
+    state,
+    isStacked && helpsToHide
+      ? `Too narrow to put SQL beside Results. ${toggleKeys(app)} hides the sidebar.`
+      : "This screen has no room for your layout, which comes back in a larger one.",
+  )
 }
 
 /**
- * Tells once that SQL and Results are stacked for want of room, on a screen of that many columns.
- * Only what is drawn tells: the terminal can be made narrower, or the sidebar shown, at any time.
+ * Tells once that the screen has no room for the layout. Only what is drawn tells: the terminal can be
+ * made smaller, or a panel shown, at any time.
+ *
+ * @param screen the one being drawn: `app.screen` is still the one before.
  */
-export function followRoom(app: App, columns: number): void {
+export function followRoom(app: App, screen: Rect): void {
   const { state } = app
   const { loaded, toldNoRoom } = state.panelSizes
-  if (loaded && !toldNoRoom && !state.zoomed && lacksRoom(state, columns)) {
-    app.run(async () => tellNoRoom(app))
+  if (loaded && !toldNoRoom && !state.zoomed && !hasRoom(state, screen)) {
+    app.run(async () => tellNoRoom(app, screen))
   }
 }
 
 /** Whether SQL and Results are on the screen, to be placed. Says why when they are not. */
 function canPlace({ state }: App): boolean {
-  if (state.zoomed) {
-    notify(state, "A zoomed panel has all the room. Leave the zoom to place SQL and Results.")
-    return false
+  const refusal = state.zoomed
+    ? "A zoomed panel has all the room. Leave the zoom to place SQL and Results."
+    : state.report.opened !== null
+      ? "A report hides SQL and Results. Close it to place them."
+      : mainPanels.every((id) => isShown(state, id))
+        ? null
+        : "SQL or Results is hidden. Show it with g5 or g6 to place them."
+  if (refusal !== null) {
+    notify(state, refusal)
   }
-  if (state.report.opened !== null) {
-    notify(state, "A report hides SQL and Results. Close it to place them.")
-    return false
-  }
-  return true
+  return refusal === null
 }
 
-function place(app: App, arrangement: MainArrangement, resultsFirst: boolean): void {
-  const { panelSizes } = app.state
-  panelSizes.arrangement = arrangement
-  panelSizes.resultsFirst = resultsFirst
-  panelSizes.settingWins = false
-  if (lacksRoom(app.state, app.screen().columns)) {
-    tellNoRoom(app)
+function place(app: App, layout: PanelLayout): void {
+  changeLayout(app.state, layout)
+  if (!hasRoom(app.state, app.screen())) {
+    tellNoRoom(app, app.screen())
   }
 }
 
-/**
- * Puts the focused panel of the main pane first, on the left or above, or last, and the other one on
- * the other side. Says why when it cannot, as from the sidebar.
- */
-export function placePanel(app: App, arrangement: MainArrangement, first: boolean): void {
+/** Puts the focused panel, SQL or Results, on a side of the other one. Says why when it cannot. */
+export function placePanel(app: App, side: PanelSide): void {
   const { state } = app
-  if (isInSidebar(app)) {
+  const { focus } = state
+  if (focus !== "sql" && focus !== "results") {
     notify(state, "The sidebar stays on the left. Go to SQL or Results to place them.")
   } else if (canPlace(app)) {
-    place(app, arrangement, (state.focus === "results") === first)
+    const other = numberOf(focus === "sql" ? "results" : "sql")
+    place(app, withPanelBeside(chosenLayout(state), numberOf(focus), other, side))
   }
 }
 
@@ -319,6 +304,6 @@ export function arrangePanels(app: App, name: string): void {
     const known = mainArrangements.map((one) => `:layout ${one}`).join(" or ")
     notify(state, `There is no layout "${name}". Type ${known}.`, "error")
   } else if (canPlace(app)) {
-    place(app, arrangement, state.panelSizes.resultsFirst)
+    place(app, arrangeMain(chosenLayout(state), arrangement))
   }
 }

@@ -4,6 +4,7 @@ import { type PanelLayout, type Settings, type ThemeName, withThemeName } from "
 import { wholeTableSql } from "../db/linked-rows.ts"
 import { openBuffer } from "./buffers/buffers.ts"
 import { dialectOf } from "./engine.ts"
+import { hiddenPanels, showPanel } from "./panel-sizes/arrangement.ts"
 import {
   type AppState,
   type Notification,
@@ -15,15 +16,10 @@ import {
 import { themeOf } from "./theme-settings.ts"
 import { panelBeside, panelsByNumber } from "./walk-layout.ts"
 
-/** The panels that are not on the screen: a report takes the place of the SQL panel too. */
-export function hiddenPanels({ report }: AppState): readonly PanelId[] {
-  return report.opened === null ? [] : ["sql"]
-}
-
 /**
  * Gives the focus to a panel. While zoomed, that panel takes the work area. The SQL editor goes
  * back to normal mode when it loses the focus. While a report is open, it has the focus in place of
- * the SQL panel. A hidden sidebar comes back when one of its panels gets the focus, and stays.
+ * the SQL panel. A panel that the layout hides comes back, and stays.
  */
 export function focusPanel(state: AppState, panel: PanelId): void {
   const id = hiddenPanels(state).includes(panel) ? "results" : panel
@@ -35,8 +31,8 @@ export function focusPanel(state: AppState, panel: PanelId): void {
   const sidebar = sidebarPanels.find((one) => one === id)
   if (sidebar !== undefined) {
     state.lastSidebar = sidebar
-    state.panelSizes.sidebarHidden = false
   }
+  showPanel(state, id)
   state.recentPanels = [id, ...state.recentPanels.filter((one) => one !== id)]
 }
 

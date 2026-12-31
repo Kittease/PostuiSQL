@@ -8,7 +8,7 @@ import {
   parsePanelLayout,
   writePanelLayout,
 } from "../core/index.ts"
-import { builtInLayout, type LayoutInput, layoutFor } from "./layout.ts"
+import { builtInLayout } from "./layout.ts"
 import { leastOf, numberOf, type PlaceInput, placeLayout } from "./place-layout.ts"
 import { mainPanels, sidebarPanels } from "./state.ts"
 
@@ -47,15 +47,8 @@ function place(
   )
 }
 
-test("the built-in layout is 1/2/3/4 | 5/6, and the one of a state without changes", () => {
+test("the built-in layout is 1/2/3/4 | 5/6", () => {
   assert.deepEqual(builtInLayout, row([column(lists), column([5, 6])]))
-  const state: LayoutInput = {
-    focus: "sql",
-    expanded: "schema",
-    zoomed: false,
-    contentRows: () => 0,
-  }
-  assert.deepEqual(layoutFor(state, 60), builtInLayout)
 })
 
 test("the line of a layout means the panels of the interface by its numbers", () => {
@@ -64,34 +57,6 @@ test("the line of a layout means the panels of the interface by its numbers", ()
   // The parser knows which numbers are lists, and which ones SQL and Results.
   assert.deepEqual([...sidebarPanels, ...mainPanels].map(numberOf), [1, 2, 3, 4, 5, 6])
   assert.deepEqual([numberOf("sql"), numberOf("results")], [5, 6])
-})
-
-test("what the user changed is in the layout of the state", () => {
-  const layoutOfState = (changes: Partial<LayoutInput>, columns = 160) =>
-    layoutFor(
-      { focus: "sql", expanded: "schema", zoomed: false, contentRows: () => 0, ...changes },
-      columns,
-    )
-  const sizes = { sidebarColumns: 40, sqlRows: 12 }
-  assert.deepEqual(
-    layoutOfState({ sizes }),
-    row([column(lists, cells(40)), column([leaf(5, cells(12)), 6])]),
-  )
-  assert.deepEqual(
-    layoutOfState({ sidebarHidden: true }),
-    row([column([-1, -2, -3, -4]), column([5, 6])]),
-  )
-  const main = { arrangement: "side-by-side", resultsFirst: true, sqlColumns: 50 } as const
-  assert.deepEqual(
-    layoutOfState({ main, sizes }),
-    row([column(lists, cells(40)), 6, leaf(5, cells(50))]),
-  )
-  // Without room for three columns, they are stacked in the same order.
-  assert.deepEqual(layoutOfState({ main }, 85), row([column(lists), column([6, 5])]))
-  assert.deepEqual(
-    layoutOfState({ main, sidebarHidden: true }, 60),
-    row([column([-1, -2, -3, -4]), 6, leaf(5, cells(50))]),
-  )
 })
 
 test("the built-in layout is that of v0.1.0 at every size", () => {

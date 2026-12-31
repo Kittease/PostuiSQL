@@ -14,11 +14,11 @@ export const expected: readonly string[] = [
   "3 ctrl+w > 100,0 34,0 results",
   "ctrl+w s 100,0 0,0 results",
   "ctrl+w K 0,40 0,0 results",
-  "ctrl+w H 100,0 0,0 results",
-  "ctrl+w s 100,0 34,0 results",
-  '{"sidebarColumns":null,"sqlRows":null,"sqlColumns":60,"main":"side-by-side","resultsFirst":true}',
+  "ctrl+w H 80,0 0,0 results",
+  "ctrl+w s 97,0 34,0 results",
+  '{"layout":"(1/2/3/4):34 | 6 | 5"}',
   "Too narrow to put SQL beside Results. Ctrl+w s hides the sidebar.",
-  "ctrl+w s 34,0 0,0 results",
+  "ctrl+w s 40,0 0,0 results",
   "a wrong value 26,0 26,8 profiles",
 ]
 
@@ -59,7 +59,7 @@ export async function run(): Promise<void> {
   show("ctrl+w s", next)
   console.log(next.screen())
 
-  next.services.files.contents.set(path, '{"main":["side-by-side"],"sqlColumns":"9"}')
+  next.services.files.contents.set(path, '{"layout":"5 | 7","sidebarColumns":"9"}')
   const last = openUiTest({ services: next.services })
   await last.settle()
   show("a wrong value", last)

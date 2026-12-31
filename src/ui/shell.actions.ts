@@ -37,7 +37,7 @@ export function cycleTab(state: AppState, step: number): void {
 
 /** The layout that the keys follow: a zoomed panel still has the others around it. */
 function layoutNow({ state, screen }: App): PanelLayout {
-  return layoutOfState(state, screen().columns)
+  return layoutOfState(state, screen())
 }
 
 function moveAction(app: App, direction: Direction, name: string, where: string): Action {

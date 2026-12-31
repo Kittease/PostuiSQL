@@ -8,7 +8,7 @@ import { focusPanel, notify, openObject, showTab } from "../actions.ts"
 import { openSample } from "../demo.ts"
 import { servicesWithPlan } from "../explain/testing.ts"
 import type { PanelId } from "../state.ts"
-import { panelSizesPath, parsePlaces } from "./panel-sizes.ts"
+import { panelSizesPath } from "./panel-sizes.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/panel-sizes/places.test.ts
 const asText = { serializers: [(value: string) => value] }
@@ -179,8 +179,9 @@ describe("at 160x50", () => {
     press(ui, "9 9 ctrl+w >")
     assert.equal(places(ui), "100,0 126,0")
     assertWhole(ui)
+    // Only the border next to the sidebar moves.
     press(ui, "9 9 ctrl+w <")
-    assert.equal(places(ui), "26,0 118,0")
+    assert.equal(places(ui), "26,0 126,0")
   })
 
   test("a sidebar that was wider gives room to both, and gets it back", async () => {
@@ -272,16 +273,13 @@ describe("at 160x50", () => {
     press(ui, "ctrl+w 1 0 <")
     const next = await restart(ui)
     assert.equal(places(next), "87,0 34,0")
-    assert.equal(
-      saved(next),
-      '{"sidebarColumns":null,"sqlRows":null,"sqlColumns":73,"main":"side-by-side","resultsFirst":true}\n',
-    )
+    assert.equal(saved(next), '{"layout":"(1/2/3/4):34 | 6 | 5:73"}\n')
     press(next, "g 5")
     press(next, "ctrl+w K")
     press(next, "ctrl+w =")
     const last = await restart(next)
     assert.equal(places(last), "34,0 34,8")
-    assert.equal(saved(last), '{"sidebarColumns":null,"sqlRows":null,"main":"stacked"}\n')
+    assert.equal(saved(last), "{}\n")
   })
 
   test("the zoom keeps the places", async () => {
@@ -370,21 +368,23 @@ describe("at 80x24", () => {
     const before = ui.screen()
     ui.terminal.resize(80, 24)
     await ui.settle()
-    assert.equal(places(ui), "26,0 26,8")
+    assert.equal(places(ui), "34,0 34,8")
     assert.deepEqual(messages(ui), [noRoom])
     press(ui, "escape")
-    // What is on the screen counts: these are heights, and the panel below.
-    press(ui, "2 ctrl+w -")
-    assert.equal(places(ui), "26,0 26,10")
+    // The keys follow what is on the screen, and the sizes are those of a layout that is not on it.
     press(ui, "ctrl+k")
     assert.equal(focused(ui), "sql")
     press(ui, "ctrl+j")
-    press(ui, "2 ctrl+w >")
-    assert.equal(ui.terminal.find("╭─ 6 ")?.x, 26)
-    press(ui, "ctrl+w =")
+    for (const key of ["+", "-", "<", ">"]) {
+      press(ui, `2 ctrl+w ${key}`)
+    }
+    assert.equal(places(ui), "34,0 34,8")
+    assert.deepEqual(messages(ui), [
+      "This screen has no room for your layout, so its sizes cannot change here.",
+    ])
+    press(ui, "escape")
     ui.terminal.resize(160, 50)
     await ui.settle()
-    press(ui, "5 ctrl+w <")
     ui.advance(60_000)
     assert.equal(ui.screen(), before)
     ui.terminal.resize(80, 24)
@@ -407,13 +407,13 @@ describe("at 80x24", () => {
     const ui = await open(80, 24, servicesWith("side-by-side"))
     assert.equal(places(ui), "26,0 26,8")
     assert.deepEqual(messages(ui), [noRoom])
-    const hidden = await open(80, 24, servicesWith("side-by-side", '{"sidebarHidden":true}'))
+    const hidden = await open(80, 24, servicesWith("side-by-side", '{"layout":"5 | 6"}'))
     assert.equal(places(hidden), "0,0 40,0")
     assert.deepEqual(messages(hidden), [])
   })
 
   test("a zoomed panel and a report say nothing of the room", async () => {
-    const ui = await openRows(80, 24, servicesWith("side-by-side", '{"sidebarHidden":true}'))
+    const ui = await openRows(80, 24, servicesWith("side-by-side", '{"layout":"5 | 6"}'))
     ui.press("+")
     press(ui, "g 2")
     await ui.settle()
@@ -526,24 +526,98 @@ describe("layout.main", () => {
   })
 })
 
-test("a wrong value in the file counts as none", async () => {
-  for (const text of [
-    "",
-    "[]",
-    '{"main":"left","resultsFirst":"true","sqlColumns":"wide"}',
-    '{"main":["side-by-side"],"resultsFirst":1,"sqlColumns":-4}',
-  ]) {
-    const none = { arrangement: null, resultsFirst: false, sqlColumns: null }
-    assert.deepEqual(parsePlaces(text), none, text)
-    const ui = await open(160, 50, servicesWith("stacked", text))
-    assert.equal(places(ui), "34,0 34,8", text)
-  }
-  const ui = await open(
-    160,
-    50,
-    servicesWith("stacked", '{"main":"side-by-side","sqlColumns":999}'),
-  )
-  assert.equal(places(ui), "34,0 126,0")
+describe("a layout written by hand in the file", () => {
+  const openLine = (line: string, columns = 160, rows = 50) =>
+    openRows(columns, rows, servicesWith("stacked", JSON.stringify({ layout: line })))
+  const lists = ["1 Profiles", "2 Schema", "3 Changes", "4 Queries"] as const
+  const shownLists = (ui: UiTest) =>
+    lists.filter((title) => ui.terminal.find(`╭─ ${title}`) !== null).map((title) => title[0])
+
+  test("places the panels, and the keys move any of their borders", async () => {
+    const ui = await openLine("2/5 | 6")
+    assert.deepEqual([places(ui), shownLists(ui).join()], ["0,24 80,0", "2"])
+    focus(ui, "sql")
+    for (const [keys, expected] of [
+      ["1 0 ctrl+w +", "0,14 80,0"],
+      ["ctrl+w 1 0 >", "0,14 90,0"],
+      ["g 2", "0,14 90,0"],
+      ["4 ctrl+w +", "0,18 90,0"],
+      ["5 ctrl+w <", "0,18 85,0"],
+      ["g 6", "0,18 85,0"],
+      // Nothing is above or below: it gets wider.
+      ["5 ctrl+w +", "0,18 80,0"],
+    ] as const) {
+      press(ui, keys)
+      assert.equal(places(ui), expected, keys)
+      assertWhole(ui)
+    }
+    const next = await restart(ui)
+    assert.equal(saved(next), '{"layout":"(2:18/5):80 | 6"}\n')
+    assert.equal(places(next), "0,18 80,0")
+    press(next, "ctrl+w =")
+    assert.equal(places(next), "0,24 80,0")
+    assert.equal(saved(await restart(next)), '{"layout":"2/5 | 6"}\n')
+  })
+
+  test("never leaves the focus on a hidden panel, and shows the one that gets it", async () => {
+    const ui = await open(80, 24, servicesWith("stacked", '{"layout":"2/5 | 6"}'))
+    assert.equal(focused(ui), "results")
+    press(ui, "g 4")
+    assert.equal(focused(ui), "queries")
+    assert.deepEqual(shownLists(ui), ["2", "4"])
+    const alone = await open(80, 24, servicesWith("stacked", '{"layout":"5"}'))
+    assert.equal(focused(alone), "sql")
+    assert.equal(places(alone), "0,0 none")
+    press(alone, "ctrl+w +")
+    assert.deepEqual(messages(alone), [
+      "The sidebar is hidden, so no width can change. Ctrl+w s shows it again.",
+    ])
+    press(alone, "ctrl+w L")
+    assert.equal(
+      messages(alone).at(-1),
+      "SQL or Results is hidden. Show it with g5 or g6 to place them.",
+    )
+    press(alone, "g 6")
+    assert.equal(places(alone), "0,0 0,8")
+  })
+
+  test("says that a panel without a neighbour has no width to change", async () => {
+    const ui = await openLine("6/(1/2/3/4 | 5)")
+    press(ui, "g 6")
+    press(ui, "ctrl+w >")
+    assert.deepEqual(messages(ui), [
+      "No panel is on the left or the right of this one, so its width cannot change.",
+    ])
+    press(ui, "ctrl+w -")
+    assert.equal(places(ui), "34,23 0,0")
+  })
+
+  test("that has no room gives the built-in one on the screen, says so once and comes back", async () => {
+    for (const line of ["1/2/3/4/5/6", "1 | 2 | 3 | 4 | 5 | 6"]) {
+      const ui = await openLine(line, 80, 24)
+      assert.equal(places(ui), "26,0 26,8", line)
+      assert.deepEqual(messages(ui), [
+        "This screen has no room for your layout, which comes back in a larger one.",
+      ])
+      press(ui, "escape")
+      assertWhole(ui)
+      ui.terminal.resize(200, 50)
+      await ui.settle()
+      assertWhole(ui)
+      assert.notEqual(ui.terminal.find("╭─ 6 ")?.x, 34, line)
+      assert.equal(saved(await restart(ui)), JSON.stringify({ layout: line }))
+    }
+  })
+
+  test("a report takes the place of the results, and the SQL gives its room", async () => {
+    const ui = await openLine("2/5 | 6")
+    await command(ui, "report sales-dashboard")
+    assert.equal(places(ui), "none 34,0")
+    assert.deepEqual(shownLists(ui), ["2"])
+    assertWhole(ui)
+    ui.press("escape", "escape")
+    assert.equal(places(ui), "0,24 80,0")
+  })
 })
 
 test("the help lists the keys and the command", async () => {

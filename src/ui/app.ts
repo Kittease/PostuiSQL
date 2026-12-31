@@ -10,7 +10,7 @@ import {
 } from "../core/index.ts"
 import { features as registeredFeatures } from "../generated/features.ts"
 import { actionSets } from "./action-sets.ts"
-import { hiddenPanels, notify } from "./actions.ts"
+import { notify } from "./actions.ts"
 import { busyLine, spinnerInterval } from "./busy.ts"
 import { explainError, guardEdits } from "./capability.ts"
 import { editLine } from "./command-line/line.ts"
@@ -31,7 +31,7 @@ import { endSearch, typeSearch } from "./list.actions.ts"
 import { createPointer } from "./mouse.ts"
 import { createNotificationTimer } from "./notifications.ts"
 import type { ActionSet, App, CommandSet, Feature, PanelArea, PanelInput } from "./panel.ts"
-import { mainPaneOf } from "./panel-sizes/arrangement.ts"
+import { chosenLayout, hiddenPanels } from "./panel-sizes/arrangement.ts"
 import { contentRowsOf, panels } from "./panels/index.ts"
 import { drawAscii, drawColorless } from "./plain-cells.ts"
 import { StandardInput, StandardOutput } from "./standard-streams.ts"
@@ -145,9 +145,7 @@ function drawApp(
     expanded: state.lastSidebar,
     zoomed: state.zoomed,
     hidden: hiddenPanels(state),
-    sidebarHidden: state.panelSizes.sidebarHidden,
-    sizes: state.panelSizes.sizes,
-    main: mainPaneOf(state),
+    layout: chosenLayout(state),
     messageRows: message.length,
     contentRows: (id) => contentRowsOf(state, id),
   })

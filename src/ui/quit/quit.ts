@@ -10,6 +10,7 @@ import { isModified } from "../editor/editor.ts"
 import { dialectOf } from "../engine.ts"
 import { wasTyped } from "../filter/typed.ts"
 import type { App } from "../panel.ts"
+import { isShown } from "../panel-sizes/arrangement.ts"
 import { saveSnippet } from "../queries/save.ts"
 import { openReview } from "../review/review.ts"
 import { hasOpenTransaction } from "../session.ts"
@@ -161,7 +162,7 @@ export async function askBeforeQuitting(app: App, unsaved: Unsaved): Promise<boo
     return false
   }
   if (answer === "save" && unsaved.changes > 0) {
-    if (!state.panelSizes.sidebarHidden) {
+    if (isShown(state, "changes")) {
       focusPanel(state, "changes")
     }
     openReview(app)

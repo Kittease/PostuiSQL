@@ -13,7 +13,7 @@ export interface WalkInput {
 }
 
 /** Whether a panel is in a part, on the screen or not. */
-function holds(layout: PanelLayout, panel: number): boolean {
+export function holds(layout: PanelLayout, panel: number): boolean {
   return layout.kind === "panel"
     ? layout.panel === panel
     : layout.parts.some((part) => holds(part, panel))

@@ -3,10 +3,11 @@ import { describe, test } from "node:test"
 import { fakeConsole } from "../../../test/helpers/fake-console.ts"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { createFakeServices, type FakeServices } from "../../core/fakes/index.ts"
+import { writePanelLayout } from "../../core/index.ts"
 import { focusPanel, notify } from "../actions.ts"
 import type { PanelId } from "../state.ts"
 import { openWindowsConsole } from "../windows-console.ts"
-import { panelSizesPath, parsePanelSizes } from "./panel-sizes.ts"
+import { panelSizesPath, parsePanelsFile } from "./panel-sizes.ts"
 
 /** The width of the sidebar and the height of the SQL panel, as they are on the screen. */
 function shown(ui: UiTest): string {
@@ -57,15 +58,6 @@ for (const { columns, rows, sidebar, widest, tallest } of [
       focus(ui, "results")
       assert.equal(after(ui, "3 ctrl+w +"), `${sidebar}x8`)
       assert.equal(after(ui, "ctrl+w -"), `${sidebar}x9`)
-    })
-
-    test("they change the width of the sidebar from each of its panels", async () => {
-      const ui = await open(columns, rows)
-      for (const panel of ["profiles", "schema", "changes", "queries"] as const) {
-        focus(ui, panel)
-        assert.equal(after(ui, "5 ctrl+w +"), `${sidebar + 5}x8`, panel)
-        assert.equal(after(ui, "5 ctrl+w -"), `${sidebar}x8`, panel)
-      }
     })
 
     test("Ctrl+w > and Ctrl+w < change the width of the panel, on both sides", async () => {
@@ -151,7 +143,7 @@ test("a zoomed panel is not resized, and a message says why", async () => {
   }
 })
 
-test("a report keeps all the height, and its width changes", async () => {
+test("a report has all the height, so it gets wider", async () => {
   const ui = await open(80, 24)
   focus(ui, "results")
   after(ui, "2 ctrl+w -")
@@ -159,11 +151,59 @@ test("a report keeps all the height, and its width changes", async () => {
   ui.terminal.type("report sales-dashboard")
   ui.press("enter")
   await ui.settle()
-  assert.equal(after(ui, "2 ctrl+w -"), "26x0")
-  assert.equal(messages(ui).at(-1), "A report has all the height. Only its width can change.")
-  assert.equal(after(ui, "2 ctrl+w <"), "28x0")
+  assert.equal(after(ui, "2 ctrl+w -"), "28x0")
+  assert.equal(after(ui, "3 ctrl+w <"), "31x0")
+  assert.equal(after(ui, "ctrl+w +"), "30x0")
   ui.press("escape", "escape")
-  assert.equal(shown(ui), "28x10")
+  assert.equal(shown(ui), "30x10")
+  assert.deepEqual(messages(ui), [])
+})
+
+describe("in a list", () => {
+  const titles = ["1 Profiles", "2 Schema", "3 Changes", "4 Queries"]
+  /** Where each list starts. */
+  const tops = (ui: UiTest) => titles.map((title) => ui.terminal.find(`╭─ ${title}`)?.y).join(" ")
+
+  test("Ctrl+w + and Ctrl+w - change the width on a short screen, where the lists are folded", async () => {
+    const ui = await open(80, 24)
+    for (const panel of ["profiles", "schema", "changes", "queries"] as const) {
+      focus(ui, panel)
+      const before = tops(ui)
+      assert.equal(after(ui, "5 ctrl+w +"), "31x8", panel)
+      assert.equal(after(ui, "5 ctrl+w -"), "26x8", panel)
+      assert.equal(tops(ui), before)
+    }
+  })
+
+  test("they move the border below on a tall one, or above the last list, and no other", async () => {
+    for (const [panel, larger, smaller] of [
+      ["profiles", "0 7 26 36", "0 4 26 36"],
+      ["schema", "0 5 28 36", "0 5 25 36"],
+      ["changes", "0 5 26 38", "0 5 26 35"],
+      ["queries", "0 5 26 34", "0 5 26 37"],
+    ] as const) {
+      const ui = await open(160, 50)
+      focus(ui, panel)
+      assert.equal(tops(ui), "0 5 26 36")
+      after(ui, "2 ctrl+w +")
+      assert.equal(tops(ui), larger, panel)
+      after(ui, "3 ctrl+w -")
+      assert.equal(tops(ui), smaller, panel)
+      assert.equal(after(ui, "ctrl+w ="), "34x8")
+      assert.equal(tops(ui), "0 5 26 36")
+    }
+  })
+
+  test("the heights come back when the screen is tall again", async () => {
+    const ui = await open(160, 50)
+    focus(ui, "changes")
+    after(ui, "4 ctrl+w +")
+    const before = ui.screen()
+    ui.terminal.resize(80, 24)
+    assert.equal(tops(ui), "0 3 6 19")
+    ui.terminal.resize(160, 50)
+    assert.equal(ui.screen(), before)
+  })
 })
 
 test("a size that the screen has no room for comes back with the room", async () => {
@@ -245,7 +285,11 @@ describe("the file of the sizes", () => {
     focus(next, "sql")
     after(next, "ctrl+w +")
     await restart(next, 80, 24)
-    assert.equal(saved(next.services), '{"sidebarColumns":null,"sqlRows":9}\n')
+    assert.equal(saved(next.services), '{"layout":"1/2/3/4 | 5:9/6"}\n')
+    const last = await open(80, 24, next.services)
+    after(last, "ctrl+w =")
+    await restart(last, 80, 24)
+    assert.equal(saved(last.services), "{}\n")
   })
 
   test("does not replace what the user did before it was read", async () => {
@@ -258,8 +302,7 @@ describe("the file of the sizes", () => {
     assert.equal(shown(ui), "26x9")
   })
 
-  test("counts as none when it is damaged", async () => {
-    const none = { sidebarColumns: null, sqlRows: null }
+  test("counts as none when it is damaged, or has only what was never released", async () => {
     for (const text of [
       "",
       "{",
@@ -267,14 +310,51 @@ describe("the file of the sizes", () => {
       "[]",
       "42",
       "{}",
+      '{"layout":null}',
+      '{"layout":["5 | 6"]}',
+      '{"layout":""}',
+      '{"layout":"5 | 7"}',
+      '{"layout":"-5 | -6"}',
       '{"sidebarColumns":"40","sqlRows":-1}',
+      '{"sidebarColumns":null,"sqlRows":null}',
+      '{"sidebarHidden":true,"main":"side-by-side","resultsFirst":true,"sqlColumns":60}',
     ]) {
-      assert.deepEqual(parsePanelSizes(text), none, text)
+      assert.equal(parsePanelsFile(text), null, text)
+      const services = createFakeServices()
+      services.files.contents.set(panelSizesPath(services), text)
+      const ui = await open(80, 24, services)
+      assert.equal(shown(ui), "26x8", text)
+      assert.deepEqual(messages(ui), [], text)
     }
-    assert.deepEqual(parsePanelSizes('{"sidebarColumns":40,"sqlRows":1.5}'), {
-      sidebarColumns: 40,
-      sqlRows: null,
-    })
+  })
+
+  test("of v0.1.3 has two sizes, which stay until something changes", async () => {
+    const lineOf = (text: string) => {
+      const layout = parsePanelsFile(text)
+      return layout === null ? null : writePanelLayout(layout)
+    }
+    for (const [text, line] of [
+      ['{"sidebarColumns":40,"sqlRows":12}', "(1/2/3/4):40 | 5:12/6"],
+      ['{"sidebarColumns":40,"sqlRows":1.5}', "(1/2/3/4):40 | 5/6"],
+      ['{"sidebarColumns":null,"sqlRows":12}', "1/2/3/4 | 5:12/6"],
+      ['{"sidebarColumns":1e300,"sqlRows":10000}', "(1/2/3/4):9999 | 5:9999/6"],
+      ['{"sidebarColumns":40,"sqlRows":12,"sidebarHidden":true}', "(1/2/3/4):40 | 5:12/6"],
+      ['{"layout":"5 | 7","sidebarColumns":40}', "(1/2/3/4):40 | 5/6"],
+      ['{"layout":"5 | 6","sidebarColumns":40}', "5 | 6"],
+    ] as const) {
+      assert.equal(lineOf(text), line, text)
+    }
+    const services = createFakeServices()
+    const old = '{"sidebarColumns":40,"sqlRows":12}\n'
+    services.files.contents.set(panelSizesPath(services), old)
+    const ui = await open(160, 50, services)
+    assert.equal(shown(ui), "40x12")
+    const next = await restart(ui, 160, 50)
+    assert.equal(saved(next.services), old)
+    focus(next, "sql")
+    assert.equal(after(next, "ctrl+w >"), "39x12")
+    await restart(next, 160, 50)
+    assert.equal(saved(next.services), '{"layout":"(1/2/3/4):39 | 5:12/6"}\n')
   })
 
   test("stops nothing when it cannot be read or written", async () => {

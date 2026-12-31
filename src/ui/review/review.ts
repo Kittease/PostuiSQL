@@ -20,6 +20,7 @@ import { goToId } from "../components/list.ts"
 import { WrappedRows } from "../detail/rows.ts"
 import { RowScroll } from "../detail/scroll.ts"
 import type { App } from "../panel.ts"
+import { isShown } from "../panel-sizes/arrangement.ts"
 import { missingColumns } from "../queue/required.ts"
 import { goToChangedRow, showApplied } from "../queued-rows.ts"
 import { firstLines, ScriptLines } from "./script.ts"
@@ -249,13 +250,13 @@ export function closeReview(app: App, review: Review): void {
 
 /**
  * Closes the review and goes to the change that failed: in the list, then to its row. A hidden
- * sidebar stays hidden when there is a row to go to.
+ * list stays hidden when there is a row to go to.
  */
 export function goToFailedChange(app: App, review: Review): void {
   const { state } = app
   const change = review.failure?.change ?? null
   state.review = null
-  if (change === null || !state.panelSizes.sidebarHidden) {
+  if (change === null || isShown(state, "changes")) {
     focusPanel(state, "changes")
   }
   if (change !== null) {

@@ -1,47 +1,71 @@
-// How SQL and Results share the main pane, read from the state. It imports no action, so that those
-// that move the focus can use it.
-import type { PanelLayout } from "../../core/index.ts"
-import { hasRoomSideBySide, layoutFor, type MainPane } from "../layout.ts"
-import type { AppState } from "../state.ts"
+// The layout that the state holds: what the user chose, what the screen has room for, and which
+// panels are shown. It imports no action, so that those that move the focus can use it.
+import type { Rect } from "tui"
+import { isSameLayout, type PanelLayout, withHidden } from "../../core/index.ts"
+import { arrangeMain, builtInLayout, hasRoomFor, layoutIn, workOf } from "../layout.ts"
+import { numberOf, shownIn } from "../place-layout.ts"
+import { type AppState, type PanelId, sidebarPanels } from "../state.ts"
 
-/** How SQL and Results are to be placed: as the user placed them, or else as the settings say. */
-export function mainPaneOf({ panelSizes, settings }: AppState): MainPane {
-  const { arrangement, resultsFirst, sqlColumns, settingWins } = panelSizes
-  return {
-    arrangement: settingWins ? settings.layout.main : (arrangement ?? settings.layout.main),
-    resultsFirst,
-    sqlColumns,
+/** The panels that a report hides, besides those of the layout: it takes the place of SQL too. */
+export function hiddenPanels({ report }: AppState): readonly PanelId[] {
+  return report.opened === null ? [] : ["sql"]
+}
+
+/** The layout of someone who changed nothing. */
+function firstLayout({ settings }: AppState): PanelLayout {
+  return arrangeMain(builtInLayout, settings.layout.main)
+}
+
+/** The layout that the user chose, whether or not the screen has room for it. */
+export function chosenLayout(state: AppState): PanelLayout {
+  const { layout, settingWins } = state.panelSizes
+  if (layout === null) {
+    return firstLayout(state)
   }
+  return settingWins ? arrangeMain(layout, state.settings.layout.main) : layout
 }
 
-/** The layout of the panels on a screen of that many columns, as if none was zoomed. */
-export function layoutOfState(state: AppState, columns: number): PanelLayout {
-  const { sizes, sidebarHidden } = state.panelSizes
-  return layoutFor(
-    {
-      focus: state.focus,
-      expanded: state.lastSidebar,
-      zoomed: false,
-      sidebarHidden,
-      sizes,
-      main: mainPaneOf(state),
-      contentRows: () => 0,
-    },
-    columns,
-  )
+/** Keeps another layout. One that is back to the first one counts as no change. */
+export function changeLayout(state: AppState, layout: PanelLayout): void {
+  const { panelSizes } = state
+  panelSizes.layout = isSameLayout(layout, firstLayout(state)) ? null : layout
+  panelSizes.settingWins = false
 }
 
-/** Whether SQL and Results are both there, and to be side by side. The screen can lack the room. */
-function isAskedSideBySide(state: AppState): boolean {
-  return state.report.opened === null && mainPaneOf(state).arrangement === "side-by-side"
+/** Whether a screen has room for the layout that the user chose. */
+export function hasRoom(state: AppState, screen: Rect): boolean {
+  return hasRoomFor(chosenLayout(state), workOf(screen), hiddenPanels(state))
 }
 
-/** Whether SQL and Results are side by side on a screen of that many columns. */
-export function isSideBySide(state: AppState, columns: number): boolean {
-  return isAskedSideBySide(state) && hasRoomSideBySide(columns, state.panelSizes.sidebarHidden)
+/** The layout of the panels on a screen, as if none was zoomed. */
+export function layoutOfState(state: AppState, screen: Rect): PanelLayout {
+  return layoutIn(workOf(screen), chosenLayout(state), hiddenPanels(state))
 }
 
-/** Whether they are stacked only because a screen of that many columns has no room for more. */
-export function lacksRoom(state: AppState, columns: number): boolean {
-  return isAskedSideBySide(state) && !hasRoomSideBySide(columns, state.panelSizes.sidebarHidden)
+/** Whether a panel is on the screen when none is zoomed. */
+export function isShown(state: AppState, id: PanelId): boolean {
+  return shownIn(chosenLayout(state), hiddenPanels(state)).includes(id)
+}
+
+/** Whether none of the lists is shown. */
+export function isSidebarHidden(state: AppState): boolean {
+  return !shownIn(chosenLayout(state), []).some((id) => sidebarPanels.some((list) => list === id))
+}
+
+/** Hides the lists, or shows them all again. */
+export function setSidebarHidden(state: AppState, hidden: boolean): void {
+  changeLayout(state, withHidden(chosenLayout(state), sidebarPanels.map(numberOf), hidden))
+}
+
+/** Shows a panel that the layout hides. A list comes back with the others when they all are hidden. */
+export function showPanel(state: AppState, id: PanelId): void {
+  const layout = chosenLayout(state)
+  if (shownIn(layout, []).includes(id)) {
+    return
+  }
+  if (isSidebarHidden(state) && sidebarPanels.some((list) => list === id)) {
+    setSidebarHidden(state, false)
+  } else {
+    changeLayout(state, withHidden(layout, [numberOf(id)], false))
+  }
 }

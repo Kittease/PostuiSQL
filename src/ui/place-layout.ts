@@ -197,13 +197,22 @@ function share(
   }
 }
 
-/** The columns of the parts of a row, or the rows of those of a column. */
-function lengthsOf(
+/** How a row or a column is divided. */
+interface Division {
+  /** The columns of the parts of a row, or the rows of those of a column. */
+  readonly lengths: readonly number[]
+  /** The index of the part that takes what the others leave. */
+  readonly rest: number
+  /** Whether it is a column that only has room to open one of its lists. */
+  readonly folded: boolean
+}
+
+function divide(
   kind: "row" | "column",
   parts: readonly ShownPart[],
   total: number,
   input: PlaceInput,
-): number[] {
+): Division {
   const open = kind === "column" ? openList(parts, total, input.expanded) : null
   const closed = parts.map((part) => {
     const id = panelOf(part)
@@ -238,36 +247,70 @@ function lengthsOf(
     return kind === "column" && (id === "changes" || id === "queries") ? 1 : 2
   })
   share(lengths, parts, sharing, weights, free)
-  return lengths
+  return { lengths, rest, folded: open !== null }
+}
+
+/** A part of a row or a column that has a panel on the screen. */
+export interface PlacedPart {
+  /** Its index in the parts of the layout, where those that are hidden count. */
+  readonly index: number
+  readonly rect: Rect
+  /** The least columns it needs in a row, or rows in a column. */
+  readonly least: number
+}
+
+/** The parts of a row or a column on the screen. */
+export interface PlacedParts {
+  /** In the order of the layout. */
+  readonly parts: readonly PlacedPart[]
+  /** The index, among these, of the part that takes what the others leave. */
+  readonly rest: number
+  /** Whether it is a column that only has room to open one of its lists: their sizes do not count. */
+  readonly folded: boolean
+}
+
+/** Divides a rect between the parts of a row or a column that have a panel on the screen. */
+export function placeParts(layout: PanelLayout, rect: Rect, input: PlaceInput): PlacedParts {
+  const isRow = layout.kind === "row"
+  const kind = isRow ? "row" : "column"
+  const shown: ShownPart[] = []
+  const indexes: number[] = []
+  for (const [index, part] of layout.parts.entries()) {
+    const ids = shownIn(part, input.hidden)
+    if (ids.length > 0) {
+      const least = leastOf(part, kind, input.hidden)
+      shown.push({ layout: part, ids, least })
+      indexes.push(index)
+    }
+  }
+  const { x, y, columns, rows } = rect
+  const { lengths, rest, folded } = divide(kind, shown, isRow ? columns : rows, input)
+  const parts: PlacedPart[] = []
+  let at = 0
+  for (const [order, length] of lengths.entries()) {
+    parts.push({
+      index: indexes[order] ?? 0,
+      rect: isRow
+        ? { x: x + at, y, columns: length, rows }
+        : { x, y: y + at, columns, rows: length },
+      least: shown[order]?.least ?? 0,
+    })
+    at += length
+  }
+  return { parts, rest, folded }
 }
 
 function placeIn(layout: PanelLayout, rect: Rect, input: PlaceInput, placed: PlacedPanel[]): void {
-  const { kind } = layout
-  if (kind === "panel") {
+  if (layout.kind === "panel") {
     for (const id of shownIn(layout, input.hidden)) {
       placed.push({ id, rect })
     }
     return
   }
-  const shown: ShownPart[] = []
-  for (const part of layout.parts) {
-    const ids = shownIn(part, input.hidden)
-    if (ids.length > 0) {
-      shown.push({ layout: part, ids, least: leastOf(part, kind, input.hidden) })
-    }
-  }
-  const total = kind === "row" ? rect.columns : rect.rows
-  let at = 0
-  for (const [index, length] of lengthsOf(kind, shown, total, input).entries()) {
-    const part = shown[index]?.layout
+  for (const { index, rect: place } of placeParts(layout, rect, input).parts) {
+    const part = layout.parts[index]
     if (part !== undefined) {
-      const { x, y, columns, rows } = rect
-      const place =
-        kind === "row"
-          ? { x: x + at, y, columns: length, rows }
-          : { x, y: y + at, columns, rows: length }
       placeIn(part, place, input, placed)
-      at += length
     }
   }
 }

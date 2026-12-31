@@ -6,7 +6,7 @@ import { focusPanel, notify, showTab } from "../actions.ts"
 import { openSample } from "../demo.ts"
 import { openStart } from "../start.ts"
 import type { PanelId } from "../state.ts"
-import { panelSizesPath, parsePanelSizes, parseSidebarHidden } from "./panel-sizes.ts"
+import { panelSizesPath } from "./panel-sizes.ts"
 
 const sizes = [
   [80, 24],
@@ -333,7 +333,7 @@ test("the help lists the key and the command", async () => {
 
 test("a profile opens with the sidebar as it was left", async () => {
   const services = createFakeServices()
-  services.files.contents.set(panelSizesPath(services), '{"sidebarHidden":true}')
+  services.files.contents.set(panelSizesPath(services), '{"layout":"5/6"}')
   const ui = openUiTest({ services })
   const profile = sampleProfiles.find(({ name }) => name === "shop-staging")
   assert.ok(profile)
@@ -345,40 +345,40 @@ test("a profile opens with the sidebar as it was left", async () => {
 })
 
 describe("the file", () => {
-  test("has a field for it only while it is hidden", async () => {
+  test("has a layout without the lists only while they are hidden", async () => {
     const ui = await open()
     toggle(ui)
     const next = await restart(ui)
-    assert.equal(
-      saved(next.services),
-      '{"sidebarColumns":null,"sqlRows":null,"sidebarHidden":true}\n',
-    )
+    assert.equal(saved(next.services), '{"layout":"5/6"}\n')
     toggle(next)
     const last = await restart(next)
-    assert.equal(saved(last.services), '{"sidebarColumns":null,"sqlRows":null}\n')
+    assert.equal(saved(last.services), "{}\n")
   })
 
-  test("without the field, or with another value, shows it", async () => {
-    for (const text of [
-      '{"sidebarColumns":40,"sqlRows":12}',
-      '{"sidebarColumns":40,"sqlRows":12,"sidebarHidden":false}',
-      '{"sidebarColumns":40,"sqlRows":12,"sidebarHidden":"true"}',
-      '{"sidebarColumns":40,"sqlRows":12,"sidebarHidden":{"a":[1]}}',
-    ]) {
-      const services = createFakeServices()
-      services.files.contents.set(panelSizesPath(services), text)
-      const ui = await open(80, 24, services)
-      assert.equal(isShown(ui), true, text)
-      assert.equal(ui.terminal.find("╭─ 6 ")?.x, 40, text)
-    }
-    for (const text of ["", "{", "null", "[]", "42", '{"sidebarHidden":1}']) {
-      assert.equal(parseSidebarHidden(text), false, text)
-    }
+  test("keeps the width of the lists while they are hidden", async () => {
+    const ui = await open()
+    ui.press("4", "ctrl+w", ">")
+    toggle(ui)
+    const next = await restart(ui)
+    assert.equal(saved(next.services), '{"layout":"(-1/-2/-3/-4):30 | 5/6"}\n')
+    assertWhole(next)
   })
+})
 
-  test("with a damaged size still hides it", () => {
-    const text = '{"sidebarColumns":"wide","sqlRows":-1,"sidebarHidden":true}'
-    assert.equal(parseSidebarHidden(text), true)
-    assert.deepEqual(parsePanelSizes(text), { sidebarColumns: null, sqlRows: null })
-  })
+test("with only lists on the screen, they stay, and a message says why", async () => {
+  const services = createFakeServices()
+  services.files.contents.set(panelSizesPath(services), '{"layout":"1/2/3/4"}')
+  const ui = await open(80, 24, services)
+  const before = ui.screen()
+  toggle(ui)
+  assert.deepEqual(messages(ui), [
+    "Only the sidebar is shown. Show SQL with g5 or Results with g6 to hide it.",
+  ])
+  ui.press("escape")
+  assert.equal(ui.screen(), before)
+  ui.press("g", "6")
+  assert.notEqual(ui.terminal.find("╭─ 6 "), null)
+  assert.equal(ui.terminal.find("╭─ 5 "), null)
+  toggle(ui)
+  assert.equal(ui.terminal.find("╭─ 6 ")?.x, 0)
 })

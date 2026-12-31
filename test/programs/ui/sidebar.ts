@@ -12,10 +12,10 @@ export const expected: readonly string[] = [
   "The sidebar is hidden, so no width can change. Ctrl+w s shows it again.",
   "+ zoomed sql",
   "+ 0 sql",
-  '{"sidebarColumns":29,"sqlRows":null,"sidebarHidden":true}',
+  '{"layout":"(-1/-2/-3/-4):29 | 5/6"}',
   "again 0 results",
   "g 2 29 schema",
-  '{"sidebarColumns":29,"sqlRows":null}',
+  '{"layout":"(1/2/3/4):29 | 5/6"}',
   "a wrong value 26 profiles",
 ]
 
@@ -51,7 +51,7 @@ export async function run(): Promise<void> {
   await next.app.idle()
   console.log((next.services.files.contents.get(path) ?? "").trim())
 
-  next.services.files.contents.set(path, '{"sidebarHidden":"yes"}')
+  next.services.files.contents.set(path, '{"layout":["5/6"]}')
   const last = openUiTest({ services: next.services })
   await last.settle()
   show("a wrong value", last)

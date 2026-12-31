@@ -1,7 +1,8 @@
 // The keys that resize the panels, place them and hide the sidebar: those of vim for its windows, which every terminal sends.
-import type { MainArrangement } from "../../core/index.ts"
+import type { PanelSide } from "../../core/index.ts"
 import type { Action } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
+import { isSidebarHidden } from "./arrangement.ts"
 import {
   growPanel,
   placePanel,
@@ -14,19 +15,12 @@ import {
 /** After the zoom, which is with the keys of the shell. */
 export const order = 11
 
-function placeAction(
-  app: App,
-  name: string,
-  key: string,
-  where: string,
-  arrangement: MainArrangement,
-  first: boolean,
-): Action {
+function placeAction(app: App, side: PanelSide, key: string, where: string): Action {
   return {
-    id: `panel.place-${name}`,
+    id: `panel.place-${side}`,
     description: `put SQL or Results ${where} the other`,
     bindings: [{ context: "global", keys: `ctrl+w ${key}` }],
-    run: () => placePanel(app, arrangement, first),
+    run: () => placePanel(app, side),
   }
 }
 
@@ -64,10 +58,10 @@ export function panelSizesActions(app: App): readonly Action[] {
       bindings: [{ context: "global", keys: "ctrl+w =" }],
       run: () => resetPanelSizes(app),
     },
-    placeAction(app, "left", "H", "on the left of", "side-by-side", true),
-    placeAction(app, "right", "L", "on the right of", "side-by-side", false),
-    placeAction(app, "above", "K", "above", "stacked", true),
-    placeAction(app, "below", "J", "below", "stacked", false),
+    placeAction(app, "left", "H", "on the left of"),
+    placeAction(app, "right", "L", "on the right of"),
+    placeAction(app, "above", "K", "above"),
+    placeAction(app, "below", "J", "below"),
     {
       id: toggleSidebarAction,
       description: "hide the sidebar, or show it again",
@@ -76,7 +70,7 @@ export function panelSizesActions(app: App): readonly Action[] {
       hint: {
         label: "sidebar",
         pinned: true,
-        when: () => state.panelSizes.sidebarHidden && !state.zoomed && state.busy.length === 0,
+        when: () => isSidebarHidden(state) && !state.zoomed && state.busy.length === 0,
       },
       bindings: [{ context: "global", keys: "ctrl+w s" }],
       run: () => toggleSidebar(app),
