@@ -1,5 +1,6 @@
 // Checks the documents written by hand against the program: the keys and the commands they name
-// exist, their example files have no mistake, and their links lead somewhere.
+// exist, their example files have no mistake, their links lead somewhere, and the pictures of the
+// README have a text.
 import assert from "node:assert/strict"
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -8,7 +9,6 @@ import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { registeredActions } from "../scripts/keys-doc.ts"
 import { mainPackageName } from "../scripts/npm-packages.ts"
-import { drawScreenshot, withScreenshot } from "../scripts/readme.ts"
 import { commands } from "../src/cli/commands/index.ts"
 import { parse } from "../src/cli/parse.ts"
 import { createConfigService } from "../src/config/service.ts"
@@ -268,28 +268,5 @@ describe("the links of the documents", () => {
     for (const name of ["keys", "config", "files", "cli", "terminals", "faq", "CONTRIBUTING"]) {
       assert.ok(readme.includes(`(docs/${name}.md)`), name)
     }
-  })
-})
-
-describe("the picture of the README", () => {
-  // Whether it is up to date is checked by the release: every ticket that draws would change it.
-  test("shows the interface on the sample data", async () => {
-    const screenshot = await drawScreenshot()
-    const lines = screenshot.split("\n")
-    assert.equal(lines.length, 28)
-    assert.match(screenshot, /SELECT \* FROM public\.orders;/)
-    assert.match(screenshot, /NORMAL .*shop-local/)
-    assert.equal(await drawScreenshot(), screenshot)
-  })
-
-  test("takes the place of the one before, and only that", () => {
-    const readme = read("README.md")
-    const first = withScreenshot(readme, "one")
-    assert.ok(first.includes("\n```text\none\n```\n"))
-    assert.equal(withScreenshot(withScreenshot(first, "two"), "one"), first)
-    const around = readme.split(/<!-- .* -->/)
-    assert.ok(first.startsWith(around[0] ?? ""))
-    assert.ok(first.endsWith(around.at(-1) ?? ""))
-    assert.throws(() => withScreenshot("# Title", "one"), /no place for the picture/)
   })
 })

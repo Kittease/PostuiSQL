@@ -6,43 +6,6 @@
 
 A PostgreSQL client for the terminal with vim-style keys. Browse your tables, write SQL, keep queries and reports as files beside your code, and give scripts and AI agents a command line that only reads unless you say otherwise.
 
-<!-- The picture is written by npm run docs. Do not edit it. -->
-
-```text
-╭─ 1 Profiles ───────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────╮
-│ ● shop-local          repo ││ 1   SELECT * FROM public.orders;                                   │
-│ ○ shop-staging        repo ││                                                                    │
-│ ○ shop-prod        RO user ││                                                                    │
-│                            ││                                                                    │
-│                            ││                                                                    │
-│                            ││                                                                    │
-│                            │╰────────────────────────────────────────────────────────────────────╯
-│                            │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────╮
-│                            ││   ◻ id pk  customer_id fk  status      total  currency  items      │
-│                            ││   ◻  1064            19 →  paid       348.54  EUR       {"qty":4,… │
-│                            ││   ◻  1063            13 →  refunded   354.86  USD       {"qty":1,… │
-│                            ││   ◻  1062            17 →  refunded   310.49  USD       {"qty":3,… │
-│                            ││   ◻  1061            20 →  cancelled  484.51  EUR       {"qty":1,… │
-│                            ││   ◻  1060             3 →  refunded   346.25  EUR       {"qty":3,… │
-│                            ││   ◻  1059            11 →  cancelled  396.07  USD       {"qty":3,… │
-╰────────────────────────────╯│   ◻  1058             4 →  paid       400.91  EUR       {"qty":1,… │
-╭─ 2 Schema ─────────────────╮│   ◻  1057            10 →  paid       228.27  USD       {"qty":4,… │
-│ ▾ public                   ││   ◻  1056             9 →  paid       365.85  EUR       {"qty":4,… │
-╰────────────────────────────╯│   ◻  1055             8 →  refunded   177.76  EUR       {"qty":2,… │
-╭─ 3 Changes ────────────────╮│   ◻  1054            22 →  paid        39.63  EUR       {"qty":3,… │
-│ Nothing queued             ││   ◻  1053            17 →  paid        49.27  EUR       {"qty":1,… │
-╰────────────────────────────╯│   ◻  1052            24 →  pending    384.60  EUR       {"qty":3,… │
-╭─ 4 Queries & reports ──────╮│   ◻  1051            16 →  paid       496.87  USD       {"qty":4,… │
-│ ◇ pending-orders           ││   ◻  1050            16 →  shipped    331.04  EUR       {"qty":1,… │
-╰────────────────── snippet ─╯╰─────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
-  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
- i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · ? help
-```
-
-<!-- End of the picture. -->
-
-This is what `postuisql --demo` shows: sample data, no server needed.
-
 ## Install
 
 On macOS and Linux:
