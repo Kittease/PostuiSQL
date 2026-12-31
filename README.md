@@ -126,9 +126,9 @@ ORDER BY month;
 
 ### Explain a query
 
-`:explain` shows the plan of the statement under the cursor as a tree, with a bar for the cost of each step. `:explain analyze` runs the statement to measure it, then undoes what it did. The slowest step is marked, and so are those where the planner was wrong about the number of rows.
+`:explain` shows the plan of the statement under the cursor as a tree, with a bar for each step: its own cost, then the cost of the steps below it. `:explain analyze` runs the statement to measure the time instead, then undoes what it did. The slowest step is marked, and so are those where the planner was wrong about the number of rows.
 
-![Measuring a query with explain analyze, then moving down the tree of its plan, where the slowest step is in red](media/readme/explain.gif)
+![Measuring a query with explain analyze, then moving down the tree of its plan, where the bars have a legend and the slowest step is in red](media/readme/explain.gif)
 
 ### Export and import
 
