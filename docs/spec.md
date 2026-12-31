@@ -61,7 +61,7 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - A terminal can have fewer colours, glyphs and keys than the prototype uses. `docs/terminals.md` says what was checked in which one, and how.
 - Grid row marks: `+` new, `~` changed, `-` deleted. Meaning never relies on colour alone.
 
-### The tree (built, but only "Until then" changes it)
+### The tree
 
 - A layout is a tree. A leaf is a panel. A node is a row, whose parts are side by side, or a column, whose parts are one above the other. The parts are panels, or nodes of the other kind: a row in a row is one row, and a node with one part is that part.
 - Each of the six panels is in the tree exactly once. A hidden panel keeps its place, so there is always one to show it in. A panel is never there twice, and several panels never share a place as tabs: the buffers and the results already have tabs.
@@ -69,11 +69,11 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - At least one panel is shown, and the focus is never on a hidden one.
 - `Ctrl+h/j/k/l` follow the tree: they go to the next part on that side, in the nearest row or column that has one. In a part with several panels, they go to the nearest one along the way, and to the one that had the focus last across it. A count is a number of moves, and stops at the last panel. `Tab` follows the numbers. Both skip hidden panels.
 - The default layout is `1/2/3/4 | 5/6`, made from the `place` of the panel files. It draws exactly what `v0.1.0` draws, at every size.
-- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes. `layoutFor` (`src/ui/layout.ts`) makes the one of the state. `panelBeside` (`src/ui/walk-layout.ts`) finds the panel on one side of another, from `recentPanels` of the state: every panel, in the order in which they had the focus, the last one first.
+- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes. The state has the layout that the user changed, or null, in `panelSizes.layout`: read it with `chosenLayout` and replace it with `changeLayout` (`src/ui/panel-sizes/arrangement.ts`). The functions that change a layout, such as `withHidden` and `withPanelBeside`, are in `src/core/panel-layout-edit.ts`. `panelBeside` (`src/ui/walk-layout.ts`) finds the panel on one side of another, from `recentPanels` of the state: every panel, in the order in which they had the focus, the last one first.
 
-### Writing a layout (built, but nothing uses it yet)
+### Writing a layout
 
-`parsePanelLayout` reads the line of a layout and `writePanelLayout` writes it (`src/core/panel-layout.ts`). The names of `[layout]` and the command `:layout` below are not built.
+`parsePanelLayout` reads the line of a layout and `writePanelLayout` writes it (`src/core/panel-layout.ts`). `state/panels.json` has such a line. The names of `[layout]` and the command `:layout` below are not built.
 
 A layout is one line. `|` puts parts side by side, `/` puts them one above the other and binds more tightly, and parentheses group. A size follows its part after a colon.
 
@@ -137,7 +137,7 @@ size   = number [ "%" ]            1 to 9999, or 1% to 100%
 - `:layout <name>` shows a layout, and `:layout <line>` one that has no name, such as `:layout 2/5 | 6`. `:layout` alone writes the line of the one on the screen, ready for `config.toml`. `:layout reset` forgets what the keys changed. `Ctrl+w Space` goes to the next name, in the order of the files, `default` first.
 - A wrong line is a mistake as any other in `config.toml`: it is reported with its file, its line and its key, and only that name is left out. When it is `default`, the app starts with the built-in one. The mistakes are those above, and their message follows the key.
 
-### Sizes (the keys are not built)
+### Sizes
 
 What was not given a size follows the screen and the content:
 
@@ -149,9 +149,12 @@ What was not given a size follows the screen and the content:
 
 `Ctrl+w >` and `<` move the border on the right of the panel, or on its left when it is the last one. `Ctrl+w +` and `-` do it for the border below, or above. The border is that of the nearest row, or column, where the panel has a neighbour. A count is a number of columns or rows.
 
-- Only that border moves: the other parts of the row or column are given the sizes they have on the screen.
-- A panel without a neighbour above or below, or in a folded column, gets wider with `+`: larger can only mean that there.
-- `Ctrl+w =` makes every size automatic, those of the file included, and moves nothing. `:layout reset` puts back those of the file.
+- Only that border moves: the other parts of the row or column are given the sizes they have on the screen. In `1/2/3/4 | 5 | 6`, making the lists wider takes the room of 5 and leaves 6 as it is.
+- It stops where one of its two sides has its least size. When it cannot move at all, no size changes: one that the screen has no room for is kept for a larger one.
+- A panel without a neighbour above or below, or in a folded column, gets wider with `+`: larger can only mean that there. So `+` in a list changes its height on a tall terminal and its width on a short one, and a report gets wider.
+- When there is no border to move, a message says why. While a panel is zoomed, these keys do nothing and say so.
+- `Ctrl+w =` makes every size automatic, those of the file included, and moves nothing. `:layout reset`, which is not built, puts back those of the file.
+- `resizeLayout` (`src/ui/resize-layout.ts`) moves the border of any layout.
 
 ### No room (not built)
 
@@ -190,22 +193,25 @@ The keys are those of vim for its windows, wherever vim has one.
   - Its blocks follow the rows and widths of the file. On a narrow terminal, a row continues on the line below rather than having blocks that cannot be read. When the lines need more rows than there are, those around the block with the focus are shown, and the last row says how many blocks are above and below.
   - `z` shows the block with the focus alone, in all the room of the dashboard, and on the whole screen when the panel is zoomed with `+`. The two are independent. It is not written in the file.
 
-### What is remembered (not built)
+### What is remembered
 
-`state/panels.json` has the name of the layout and, once the keys or `:layout <line>` changed it, its line: `{"name":"review","layout":"(2/5):70 | 6"}`. The line wins over the one of `config.toml`, until `:layout reset` or the name of a layout. Without a change there is only the name, so that an edit of `config.toml` is followed.
+Once the keys changed the layout, `state/panels.json` has its line, with the sizes and the hidden panels: `{"layout":"(2/5):70 | 6"}`. A layout that is back to the one PostuiSQL starts with counts as no change, and the file is then `{}`.
 
-- `"sidebar"` has the lists that `Ctrl+w s` shows again, while it hides some.
-- The two sizes of `v0.1.3` are still read when there is no `"layout"`: `"sidebarColumns"` for the lists and `"sqlRows"` for SQL, in the built-in layout. They are no longer written.
-- A name that no file has any more counts as `default`, and a wrong line as none.
+- The two sizes of `v0.1.3` are still read when there is no `"layout"`: `"sidebarColumns"` for the lists and `"sqlRows"` for SQL, in the built-in layout. They are no longer written: such a file stays as it is until something changes.
+- A wrong line counts as none, without a message: the program wrote this file, not the user. Any other field is ignored.
+- When the file hides the panel that has the focus, the focus goes to the one shown that had it last, or else to the first in the order Profiles, Results, Schema, Changes, Queries & reports, SQL.
+- What follows is **(not built)**. The file also has the name of the layout: `{"name":"review","layout":"(2/5):70 | 6"}`. The line wins over the one of `config.toml`, until `:layout reset` or the name of a layout. Without a change there is only the name, so that an edit of `config.toml` is followed. A name that no file has any more counts as `default`.
+  - `"sidebar"` has the lists that `Ctrl+w s` shows again, while it hides some.
 
 ### Until then
 
-The program has the default layout with two sizes, and two changes that were never released. The model replaces them, and a ticket that builds a part above removes what it replaces here.
+The state holds any tree, but the keys only change its sizes, hide the lists, and place SQL and Results. Another tree can only come from `state/panels.json`. The model replaces what follows, which was never released, and a ticket that builds a part above removes what it replaces here.
 
-- `Ctrl+w +` makes the focused panel larger: taller in SQL and Results, and wider in the lists. `Ctrl+w >` makes any panel wider. The lists keep at least 26 columns, the main pane 34, SQL 5 rows and Results 7. `Ctrl+w =` goes back to the automatic sizes.
-- `Ctrl+w s` or `:sidebar` hides the four lists together, and shows them again with the width they had. The focus then goes to the main panel that had it last. It is the same the next time, even when the connection fails or no profile was given. It becomes the key of the table above.
-- `Ctrl+w H`, `L`, `K` and `J` put SQL or Results on the left, on the right, above or below the other one. In a list they only say so. `:layout side-by-side` and `:layout stacked` do it from any panel, and `layout.main` is where they start. What the user chose wins, except over a later `:set layout.main`. All of this goes away: the same keys move any panel, and the setting is replaced by the names of `[layout]`.
-  - Side by side, each has half of the main pane, and `Ctrl+w >` `<` `+` `-` move the border between them. They fit from 86 columns next to the lists, and always without them. On a narrower screen they are stacked, on the screen only, and a message says so.
+- `Ctrl+w s` or `:sidebar` hides the four lists together, and shows all four again with the width they had. The focus then goes to the panel shown that had it last. It is the same the next time, even when the connection fails or no profile was given. It is refused when no other panel is shown. It becomes the key of the table above.
+- Giving the focus to a hidden panel shows it, and the four lists when none was shown.
+- `Ctrl+w H`, `L`, `K` and `J` put SQL or Results on the left, on the right, above or below the other one, next to it. In a list they only say so. `:layout side-by-side` and `:layout stacked` do it from any panel, and `layout.main` is where they start. What the user chose wins, except over a later `:set layout.main`. All of this goes away: the same keys move any panel, and the setting is replaced by the names of `[layout]`.
+  - In their own row or column, the two keep their sizes. Going from one to the other makes them automatic.
+- A layout that the screen has no room for is not changed, but it is not what the screen shows: SQL and Results are stacked there, and when that is not enough, the built-in layout is shown. A message says so once, and the sizes cannot be changed until there is room. "No room" replaces this.
 
 ## Default keys
 
@@ -321,14 +327,12 @@ Two scopes with the same layout. The repository scope is the nearest `.postuisql
   reports/*.toml       # dashboards
 ~/.postuisql/state/    # history, last session (user scope only)
   history/*.jsonl      # one file for each profile, one JSON object for each statement
-  panels.json          # the sizes and the places that the user gave to the panels, and whether the sidebar is hidden
+  panels.json          # the layout of the panels, as the user changed it
 ```
 
 `state/session.json` holds the last profile that was connected to and the table that was open. The table is opened again when that profile is the next one connected to, if it still exists and the SQL panel is empty. Its rows are read too, and the focus stays where it is. A repository profile is remembered with the path of its `.postuisql`. A connection from a URL changes nothing in this file, nor does a table of another database that `:db` went to. A missing or damaged file counts as no last session.
 
-`state/panels.json` holds the sizes and the places of the panels, whatever the connection is. It is written when the interface closes, if they changed, and read when it opens. A missing or damaged file counts as sizes that nobody changed. It also has `"sidebarHidden": true` while the sidebar is hidden. Without this field, or with any other value, the sidebar is shown.
-
-- `"main"` is `"stacked"` or `"side-by-side"` once the user placed SQL and Results, and wins over `layout.main`. `"resultsFirst": true` puts Results on the left or above, and `"sqlColumns"` is the width of SQL side by side. Each is there only when it was changed, and a wrong value counts as none.
+`state/panels.json` holds the layout of the panels, whatever the connection is: "What is remembered" says what it has. It is written when the interface closes, if the layout changed, and read when it opens. A missing or damaged file counts as a layout that nobody changed.
 
 ```toml
 # profiles.toml
