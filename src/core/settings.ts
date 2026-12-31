@@ -1,3 +1,5 @@
+import type { PanelLayout } from "./panel-layout.ts"
+
 /** Changes the keys of one action. */
 export interface KeyOverride {
   /** `global`, `panel:<name>` or `component:<name>`, or null for every context of the action. */
@@ -53,11 +55,19 @@ export type GlyphSet = "unicode" | "ascii"
 /** Every set of glyphs, the default one first. */
 export const glyphSets: readonly GlyphSet[] = ["unicode", "ascii"]
 
-/** How the SQL panel and the Results panel share the main pane. */
-export type MainArrangement = "stacked" | "side-by-side"
+/** The name of the layout that PostuiSQL starts with. */
+export const defaultLayoutName = "default"
 
-/** Every arrangement, the default one first. */
-export const mainArrangements: readonly MainArrangement[] = ["stacked", "side-by-side"]
+/** A layout of the panels that has a name, to go to it. */
+export interface NamedLayout {
+  readonly name: string
+  readonly layout: PanelLayout
+}
+
+/** Whether a layout can have that name. A line is never a name: it starts with something else. */
+export function isLayoutName(text: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9_-]*$/.test(text)
+}
 
 /** The colour given to one theme token. */
 export interface ThemeOverride {
@@ -94,10 +104,11 @@ export interface Settings {
     /** How many rows are read at a time. */
     readonly windowSize: number
   }
-  readonly layout: {
-    /** How SQL and Results are placed until the user places them with keys or `:layout`. */
-    readonly main: MainArrangement
-  }
+  /**
+   * At most one for each name, in the order of the files. `default` is only there when a file
+   * changes it.
+   */
+  readonly layout: readonly NamedLayout[]
 }
 
 /** The settings used when no file changes them. */
@@ -107,5 +118,5 @@ export const defaultSettings: Settings = {
   keys: [],
   editor: { command: null, autoPairs: true },
   grid: { windowSize: 200 },
-  layout: { main: "stacked" },
+  layout: [],
 }

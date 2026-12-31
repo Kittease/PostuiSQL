@@ -6,16 +6,30 @@ import { join } from "node:path"
 import {
   type ConfigProblem,
   defaultSettings,
+  isLayoutName,
   type Loaded,
+  PanelLayoutError,
+  parsePanelLayout,
   type Scope,
   type SettingDefinition,
   type Settings,
   settingDefinitions,
+  withNamedLayout,
   withThemeColor,
 } from "../core/index.ts"
 import type { ConfigLocations } from "./paths.ts"
 import { formatKey, isTable } from "./toml/format.ts"
-import { parseToml, TomlError, TomlList, type TomlTable, type TomlValue } from "./toml/parse.ts"
+import { lineOfKey } from "./toml/locate.ts"
+import {
+  nodeValue,
+  parseTomlTree,
+  type TableNode,
+  TomlError,
+  TomlList,
+  type TomlTable,
+  type TomlValue,
+  withoutMark,
+} from "./toml/parse.ts"
 
 /** The name of the settings file in each configuration directory. */
 export const settingsFileName = "config.toml"
@@ -43,31 +57,38 @@ function readScope(
   problems: ConfigProblem[],
 ): Settings {
   const file = join(directory, settingsFileName)
-  const table = readTable(file, problems)
-  return table === undefined ? settings : new Reader(settings, file, scope, problems).read(table)
+  const source = readSource(file, problems)
+  return source === null ? settings : new Reader(settings, file, scope, problems, source).read()
 }
 
-function readTable(file: string, problems: ConfigProblem[]): TomlTable | undefined {
+/** The text of a file, and what it says. */
+interface Source {
+  readonly text: string
+  readonly tree: TableNode
+}
+
+/** Null when there is no file, or when it cannot be read, which is then a problem. */
+function readSource(file: string, problems: ConfigProblem[]): Source | null {
   let text: string
   try {
-    text = readFileSync(file, "utf8")
+    text = withoutMark(readFileSync(file, "utf8"))
   } catch (error) {
     if (!isMissing(error)) {
       const reason = error instanceof Error ? error.message : String(error)
       const message = `Could not read ${file}, so its settings are ignored: ${reason}`
       problems.push({ file, line: null, key: null, message })
     }
-    return undefined
+    return null
   }
   try {
-    return parseToml(text, file)
+    return { text, tree: parseTomlTree(text, file) }
   } catch (error) {
     if (!(error instanceof TomlError)) {
       throw error
     }
     const message = `${error.message} The settings of this file are ignored until it is fixed.`
     problems.push({ file, line: error.line, key: null, message })
-    return undefined
+    return null
   }
 }
 
@@ -97,16 +118,25 @@ class Reader {
   private readonly file: string
   private readonly scope: Scope
   private readonly problems: ConfigProblem[]
+  private readonly source: Source
 
-  constructor(settings: Settings, file: string, scope: Scope, problems: ConfigProblem[]) {
+  constructor(
+    settings: Settings,
+    file: string,
+    scope: Scope,
+    problems: ConfigProblem[],
+    source: Source,
+  ) {
     this.settings = settings
     this.file = file
     this.scope = scope
     this.problems = problems
+    this.source = source
   }
 
-  read(table: TomlTable): Settings {
-    for (const [section, content] of Object.entries(table)) {
+  read(): Settings {
+    const table = nodeValue(this.source.tree)
+    for (const [section, content] of Object.entries(isTable(table) ? table : {})) {
       if (!sections.includes(section)) {
         this.report([section], `is not known. The sections are ${sections.join(", ")}`)
       } else if (!isTable(content)) {
@@ -115,6 +145,10 @@ class Reader {
         this.eachValue([section], content, (path, value) => this.themeOverride(path, value))
       } else if (section === "keys") {
         this.eachValue([section], content, (path, value) => this.keyOverride(path, value))
+      } else if (section === "layout") {
+        for (const [name, value] of Object.entries(content)) {
+          this.namedLayout(name, value)
+        }
       } else {
         this.definedSettings(section, content)
       }
@@ -200,6 +234,37 @@ class Reader {
       ...all.filter((override) => override.context !== null),
     ]
     this.settings = { ui, theme, keys: ordered, editor, grid, layout }
+  }
+
+  private namedLayout(name: string, value: TomlValue): void {
+    if (name === "reset") {
+      this.reportLayout(name, " cannot be a name, because :layout reset forgets what you changed.")
+    } else if (!isLayoutName(name)) {
+      this.reportLayout(
+        name,
+        " is not a name for a layout. Start with a letter, then use letters, digits, - and _ only.",
+      )
+    } else if (typeof value !== "string") {
+      this.reportLayout(name, ' must be a layout in quotes, such as "5 | 6".')
+    } else {
+      try {
+        this.settings = withNamedLayout(this.settings, name, parsePanelLayout(value))
+      } catch (error) {
+        if (!(error instanceof PanelLayoutError)) {
+          throw error
+        }
+        this.reportLayout(name, `: ${error.message}`)
+      }
+    }
+  }
+
+  /** Reports a layout with its line. `reason` follows its key, and ends with a period. */
+  private reportLayout(name: string, reason: string): void {
+    const { file, source } = this
+    const path = ["layout", name]
+    const [line, key] = [lineOfKey(source.text, source.tree, path), formatKey(path)]
+    const place = line === null ? file : `${file}:${line}`
+    this.problems.push({ file, line, key, message: `${place}: ${key}${reason} It is ignored.` })
   }
 
   /** Reports a key. `reason` follows its name, without a final period. */

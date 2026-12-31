@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, test } from "node:test"
-import { defaultSettings, settingDefinitions } from "../core/index.ts"
+import { defaultSettings, parsePanelLayout, settingDefinitions } from "../core/index.ts"
 import { loadSettings } from "./settings.ts"
 
 let root = ""
@@ -39,7 +39,7 @@ describe("defaults", () => {
   })
 
   test("the definitions describe every setting and hold its default", () => {
-    const { ui, editor, grid, layout } = defaultSettings
+    const { ui, editor, grid } = defaultSettings
     assert.deepEqual(
       settingDefinitions.map(({ section, name, defaultValue }) => [section, name, defaultValue]),
       [
@@ -50,7 +50,6 @@ describe("defaults", () => {
         ["editor", "command", editor.command],
         ["editor", "auto_pairs", editor.autoPairs],
         ["grid", "window_size", grid.windowSize],
-        ["layout", "main", layout.main],
       ],
     )
     for (const definition of settingDefinitions) {
@@ -91,7 +90,7 @@ auto_pairs = false
 window_size = 500
 
 [layout]
-main = "side-by-side"
+focus = "5 | 6"
 `)
   assert.deepEqual(problems, [])
   assert.deepEqual(value, {
@@ -107,7 +106,7 @@ main = "side-by-side"
     ],
     editor: { command: "code --wait", autoPairs: false },
     grid: { windowSize: 500 },
-    layout: { main: "side-by-side" },
+    layout: [{ name: "focus", layout: parsePanelLayout("5 | 6") }],
   })
 })
 
@@ -179,7 +178,7 @@ grid.copy = []
       ],
       editor: { command: null, autoPairs: true },
       grid: { windowSize: 50 },
-      layout: { main: "stacked" },
+      layout: [],
     })
   })
 
@@ -257,8 +256,6 @@ describe("mistakes are reported with the file and the key, and ignored", () => {
     ["[grid]\nwindow_size = 1.5", "grid.window_size", "must be a whole number from 1 to 10000"],
     ["[grid]\nwindow_size = 10001", "grid.window_size", "must be a whole number from 1 to 10000"],
     ["[grid]\nwindow_size = nan", "grid.window_size", "must be a whole number from 1 to 10000"],
-    ["[layout]\nmain = 'left'", "layout.main", "must be stacked or side-by-side in quotes"],
-    ["[layout]\nmain = true", "layout.main", "must be stacked or side-by-side in quotes"],
     ["[theme]\nmuted = 8", "theme.muted", "must be a colour in quotes"],
     ["[theme.syntax]\nkeyword = ''", "theme.syntax.keyword", "must be a colour in quotes"],
     [

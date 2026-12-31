@@ -6,7 +6,7 @@ import {
   withThemeColor,
 } from "../core/index.ts"
 import { changeSettings, notify } from "./actions.ts"
-import type { Command } from "./command-line/registry.ts"
+import { type Command, unquoted } from "./command-line/registry.ts"
 import type { App } from "./panel.ts"
 import type { AppState } from "./state.ts"
 import { colorsOf, formatColor } from "./theme.ts"
@@ -19,11 +19,6 @@ const themePrefix = "theme."
 
 function keyOf({ section, name }: SettingDefinition): string {
   return `${section}.${name}`
-}
-
-/** What was typed, without the quotes around it if any: they are needed for empty text only. */
-function unquoted(text: string): string {
-  return /^(["']).*\1$/s.test(text) && text.length > 1 ? text.slice(1, -1) : text
 }
 
 /** Reads a typed value as the type of the setting. What is not of that type stays a text. */
@@ -71,6 +66,14 @@ function set(state: AppState, argument: string): void {
     notify(state, "Keys are read when PostuiSQL opens. Change them in config.toml.", "error")
     return
   }
+  if (key === "layout" || key.startsWith("layout.")) {
+    notify(
+      state,
+      "Named layouts are read when PostuiSQL opens. Type :layout and a line, such as 5 | 6, to use one now.",
+      "error",
+    )
+    return
+  }
   const definition = settingDefinitions.find((candidate) => keyOf(candidate) === key)
   if (definition === undefined) {
     const keys = [...settingDefinitions.map(keyOf), `${themePrefix}<token>`].join(", ")
@@ -88,9 +91,6 @@ function set(state: AppState, argument: string): void {
     return
   }
   changeSettings(state, changed)
-  if (key === "layout.main") {
-    state.panelSizes.settingWins = true
-  }
   notify(state, `${key} is ${shown(definition.read(changed))} until you quit.`, "success")
 }
 

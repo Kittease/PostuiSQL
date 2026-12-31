@@ -12,6 +12,7 @@ import { defaultSettings, type Settings, settingDefinitions } from "../src/core/
 import { type Command, usageOf } from "../src/ui/command-line/registry.ts"
 import type { Action } from "../src/ui/keymap/keymap.ts"
 import { formatKeys, parseKeys } from "../src/ui/keymap/keys.ts"
+import { builtInLayout } from "../src/ui/layout.ts"
 import { tokenNames } from "../src/ui/theme-settings.ts"
 import { openUiTest } from "./helpers/ui.ts"
 
@@ -138,6 +139,16 @@ test("the examples of the configuration document have no mistake", (t) => {
   assert.match(defaults, /mouse = true/)
   assert.deepEqual(settingsOf(t, defaults), defaultSettings)
   assert.equal(settingsOf(t, colors).theme.length, 3)
+})
+
+test("the layouts of the configuration document have no mistake, and start with the built-in one", (t) => {
+  const example = examplesOf(configDocument())[2] ?? ""
+  const { layout } = settingsOf(t, example)
+  assert.deepEqual(
+    layout.map(({ name }) => name),
+    ["default", "focus", "review", "wide"],
+  )
+  assert.deepEqual(layout[0]?.layout, builtInLayout)
 })
 
 test("the configuration document lists every setting and every colour", () => {

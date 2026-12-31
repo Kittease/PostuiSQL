@@ -95,6 +95,11 @@ export function parseCommand(line: string): TypedCommand {
     : { name: text.slice(0, space), argument: text.slice(space).trimStart() }
 }
 
+/** What was typed, without the quotes around it if any: a value of `config.toml` has some. */
+export function unquoted(text: string): string {
+  return /^(["']).*\1$/s.test(text) && text.length > 1 ? text.slice(1, -1) : text
+}
+
 /** What is wrong with the argument given to a command, or null. */
 export function argumentProblem(command: Command, given: string): string | null {
   const { name, argument } = command

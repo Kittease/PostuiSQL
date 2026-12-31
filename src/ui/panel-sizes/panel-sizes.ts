@@ -3,7 +3,9 @@
 import { join } from "node:path"
 import type { Rect } from "tui"
 import {
-  mainArrangements,
+  defaultLayoutName,
+  isLayoutName,
+  isSameLayout,
   type PanelLayout,
   PanelLayoutError,
   panelsIn,
@@ -14,7 +16,7 @@ import {
 } from "../../core/index.ts"
 import { focusPanel, notify } from "../actions.ts"
 import { displayKeys } from "../keymap/keys.ts"
-import { arrangeMain, workOf } from "../layout.ts"
+import { workOf } from "../layout.ts"
 import type { App } from "../panel.ts"
 import { contentRowsOf } from "../panels/index.ts"
 import { numberOf } from "../place-layout.ts"
@@ -24,6 +26,7 @@ import {
   bringPanels,
   changeLayout,
   chosenLayout,
+  currentLayout,
   hiddenPanels,
   hideLists,
   hidePanel,
@@ -105,17 +108,31 @@ export function parseHiddenLists(text: string, layout: PanelLayout): readonly nu
     .filter((list) => hidden.includes(list) && lists.some((one: unknown) => one === list))
 }
 
-/** What the file holds: the line of the layout once the user changed it, and the hidden lists. */
-function fileText(layout: PanelLayout | null, hiddenLists: readonly number[]): string {
-  if (layout === null) {
-    return "{}\n"
-  }
-  const lists = hiddenLists.length === 0 ? "" : `,"sidebar":[${hiddenLists.join(",")}]`
-  return `{"layout":${JSON.stringify(writePanelLayout(layout))}${lists}}\n`
+/** Reads the name of the layout in the content of the file. What is wrong counts as `default`. */
+export function parseChosenName(text: string): string {
+  const name = contentOfFile(text)?.name
+  return typeof name === "string" && isLayoutName(name) ? name : defaultLayoutName
+}
+
+/**
+ * What the file holds: the name of the layout unless it is `default`, its line once the user changed
+ * it, and the hidden lists.
+ */
+function fileText(
+  name: string,
+  layout: PanelLayout | null,
+  hiddenLists: readonly number[],
+): string {
+  const fields = [
+    ...(name === defaultLayoutName ? [] : [`"name":${JSON.stringify(name)}`]),
+    ...(layout === null ? [] : [`"layout":${JSON.stringify(writePanelLayout(layout))}`]),
+    ...(hiddenLists.length === 0 ? [] : [`"sidebar":[${hiddenLists.join(",")}]`]),
+  ]
+  return `{${fields.join(",")}}\n`
 }
 
 /** Moves the focus out of a panel that is hidden, to the one shown that had it last. */
-function leaveHiddenPanel({ state }: App): void {
+export function leaveHiddenPanel({ state }: App): void {
   if (!isShown(state, state.focus)) {
     focusPanel(state, state.recentPanels.find((id) => isShown(state, id)) ?? "results")
   }
@@ -134,12 +151,19 @@ export async function loadPanelSizes(app: App): Promise<void> {
   } catch {
     // The panels are as if nobody changed them.
   }
+  const name = text === null ? defaultLayoutName : parseChosenName(text)
   const layout = text === null ? null : parsePanelsFile(text)
-  const lists = text === null || layout === null ? [] : parseHiddenLists(text, layout)
-  panelSizes.saved = fileText(layout, lists)
+  const isChanged = panelSizes.layout !== null || panelSizes.name !== defaultLayoutName
+  if (!isChanged) {
+    panelSizes.name = name
+  }
+  const base = currentLayout(state).layout
+  const lists = text === null ? [] : parseHiddenLists(text, layout ?? base)
+  panelSizes.saved = fileText(name, layout, lists)
   panelSizes.loaded = true
-  if (layout !== null && panelSizes.layout === null) {
-    panelSizes.layout = layout
+  if (!isChanged) {
+    // Someone who copied their layout to `config.toml` follows that file again.
+    panelSizes.layout = layout === null || isSameLayout(layout, base) ? null : layout
     panelSizes.hiddenLists = lists
     leaveHiddenPanel(app)
   }
@@ -148,7 +172,7 @@ export async function loadPanelSizes(app: App): Promise<void> {
 /** Writes the file when it changed. The interface is closed by then: a failure is not told. */
 export async function savePanelSizes({ state, services }: App): Promise<void> {
   const { panelSizes } = state
-  const text = fileText(panelSizes.layout, panelSizes.hiddenLists)
+  const text = fileText(panelSizes.name, panelSizes.layout, panelSizes.hiddenLists)
   // Without having read the file, there is nothing to compare with.
   if (!panelSizes.loaded || text === panelSizes.saved) {
     return
@@ -324,32 +348,5 @@ export function followRoom(app: App, screen: Rect): void {
   const { loaded, toldNoRoom } = state.panelSizes
   if (loaded && !toldNoRoom && !state.zoomed && panelsOut(state, screen).length > 0) {
     app.run(async () => tellNoRoom(app))
-  }
-}
-
-/** Whether SQL and Results are on the screen, to be placed. Says why when they are not. */
-function canPlace({ state }: App): boolean {
-  const refusal = state.zoomed
-    ? "A zoomed panel has all the room. Leave the zoom to place SQL and Results."
-    : state.report.opened !== null
-      ? "A report hides SQL and Results. Close it to place them."
-      : mainPanels.every((id) => isShown(state, id))
-        ? null
-        : "SQL or Results is hidden. Show it with g5 or g6 to place them."
-  if (refusal !== null) {
-    notify(state, refusal)
-  }
-  return refusal === null
-}
-
-/** Puts SQL and Results side by side or stacked, by the name of the arrangement, in their order. */
-export function arrangePanels(app: App, name: string): void {
-  const { state } = app
-  const arrangement = mainArrangements.find((one) => one === name)
-  if (arrangement === undefined) {
-    const known = mainArrangements.map((one) => `:layout ${one}`).join(" or ")
-    notify(state, `There is no layout "${name}". Type ${known}.`, "error")
-  } else if (canPlace(app)) {
-    changeLayout(state, arrangeMain(chosenLayout(state), arrangement))
   }
 }

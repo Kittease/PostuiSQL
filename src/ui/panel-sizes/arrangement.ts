@@ -1,9 +1,15 @@
 // The layout that the state holds: what the user chose, which panels it shows, and which ones the
 // screen has room for. It imports no action, so that those that move the focus can use it.
 import type { Rect } from "tui"
-import { isSameLayout, type PanelLayout, withHidden } from "../../core/index.ts"
+import {
+  defaultLayoutName,
+  isSameLayout,
+  type NamedLayout,
+  type PanelLayout,
+  withHidden,
+} from "../../core/index.ts"
 import { panelsWithoutRoom } from "../fit-layout.ts"
-import { arrangeMain, builtInLayout, workOf } from "../layout.ts"
+import { builtInLayout, workOf } from "../layout.ts"
 import { numberOf, shownIn } from "../place-layout.ts"
 import { type AppState, type PanelId, sidebarPanels } from "../state.ts"
 
@@ -12,25 +18,45 @@ export function hiddenPanels({ report }: AppState): readonly PanelId[] {
   return report.opened === null ? [] : ["sql"]
 }
 
-/** The layout of someone who changed nothing. */
-function firstLayout({ settings }: AppState): PanelLayout {
-  return arrangeMain(builtInLayout, settings.layout.main)
+function layoutNamed({ settings }: AppState, name: string): NamedLayout | undefined {
+  return settings.layout.find((one) => one.name === name)
+}
+
+const builtIn: NamedLayout = { name: defaultLayoutName, layout: builtInLayout }
+
+/** The layout that PostuiSQL starts with. */
+function firstLayout(state: AppState): NamedLayout {
+  return layoutNamed(state, defaultLayoutName) ?? builtIn
+}
+
+/** Every layout with a name: `default`, then the others in the order of the files. */
+export function namedLayouts(state: AppState): readonly NamedLayout[] {
+  const others = state.settings.layout.filter(({ name }) => name !== defaultLayoutName)
+  return [firstLayout(state), ...others]
+}
+
+/** The named layout that the user is on, without what they changed. */
+export function currentLayout(state: AppState): NamedLayout {
+  return layoutNamed(state, state.panelSizes.name) ?? firstLayout(state)
+}
+
+/** Goes to a layout by its name, and forgets what was changed. */
+export function chooseLayout(state: AppState, name: string): void {
+  const { panelSizes } = state
+  panelSizes.name = name
+  panelSizes.layout = null
+  panelSizes.hiddenLists = []
 }
 
 /** The layout that the user chose, whether or not the screen has room for it. */
 export function chosenLayout(state: AppState): PanelLayout {
-  const { layout, settingWins } = state.panelSizes
-  if (layout === null) {
-    return firstLayout(state)
-  }
-  return settingWins ? arrangeMain(layout, state.settings.layout.main) : layout
+  return state.panelSizes.layout ?? currentLayout(state).layout
 }
 
-/** Keeps another layout. One that is back to the first one counts as no change. */
+/** Keeps another layout. One that is back to the one with the name counts as no change. */
 export function changeLayout(state: AppState, layout: PanelLayout): void {
   const { panelSizes } = state
-  panelSizes.layout = isSameLayout(layout, firstLayout(state)) ? null : layout
-  panelSizes.settingWins = false
+  panelSizes.layout = isSameLayout(layout, currentLayout(state).layout) ? null : layout
   const shown = shownIn(layout, []).map(numberOf)
   panelSizes.hiddenLists = panelSizes.hiddenLists.filter((list) => !shown.includes(list))
 }

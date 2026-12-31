@@ -1,13 +1,6 @@
 // Where everything goes on the screen, and the frames around the panels.
 import { drawBox, type Rect, truncate, widthOf, wrap } from "tui"
-import {
-  groupPart,
-  type MainArrangement,
-  type PanelLayout,
-  panelPart,
-  panelsIn,
-  withPanelBeside,
-} from "../core/index.ts"
+import { groupPart, type PanelLayout, panelPart } from "../core/index.ts"
 import { type Area, put } from "./draw.ts"
 import { panelsWithoutRoom } from "./fit-layout.ts"
 import type { TabStrip } from "./panel.ts"
@@ -56,7 +49,7 @@ function leafOf(id: PanelId): PanelLayout {
   return panelPart(numberOf(id), false, null)
 }
 
-/** The layout of someone who changed nothing: `1/2/3/4 | 5/6`. */
+/** The `default` layout, unless a file changes it: `1/2/3/4 | 5/6`. */
 export const builtInLayout: PanelLayout = groupPart(
   "row",
   [
@@ -73,16 +66,6 @@ export const builtInLayout: PanelLayout = groupPart(
   ],
   null,
 )
-
-/** Puts Results next to SQL, side by side or stacked, in the order they have in the layout. */
-export function arrangeMain(layout: PanelLayout, arrangement: MainArrangement): PanelLayout {
-  const [sql, results] = [numberOf("sql"), numberOf("results")]
-  const order = panelsIn(layout, false)
-  const isFirst = order.indexOf(results) < order.indexOf(sql)
-  const [before, after] =
-    arrangement === "stacked" ? (["above", "below"] as const) : (["left", "right"] as const)
-  return withPanelBeside(layout, results, sql, isFirst ? before : after)
-}
 
 /** Cuts a rect in two: that many rows, and the rows below. */
 function cutRows(rect: Rect, rows: number): [above: Rect, below: Rect] {

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { computedField, createFakeServices, type FakeServices } from "../../core/fakes/index.ts"
-import { defaultSettings, type MainArrangement } from "../../core/index.ts"
+import { defaultSettings, parsePanelLayout } from "../../core/index.ts"
 import { focusPanel, notify, openObject, showTab } from "../actions.ts"
 import { openSample } from "../demo.ts"
 import { servicesWithPlan } from "../explain/testing.ts"
@@ -35,17 +35,18 @@ async function openRows(columns: number, rows: number, services?: FakeServices):
   return ui
 }
 
-/** Services whose `config.toml` has that arrangement, and whose file of the panels has that text. */
-function servicesWith(main: MainArrangement, file?: string): FakeServices {
+/** Services whose file of the panels has that text. */
+function servicesWith(file: string): FakeServices {
   const services = createFakeServices()
-  const { ui, theme, keys, editor, grid } = defaultSettings
-  services.config.loadedSettings = {
-    value: { ui, theme, keys, editor, grid, layout: { main } },
-    problems: [],
-  }
-  if (file !== undefined) {
-    services.files.contents.set(panelSizesPath(services), file)
-  }
+  services.files.contents.set(panelSizesPath(services), file)
+  return services
+}
+
+/** Services whose `config.toml` puts SQL and Results side by side. */
+function servicesBeside(file = "{}"): FakeServices {
+  const services = servicesWith(file)
+  const layout = [{ name: "default", layout: parsePanelLayout("1/2/3/4 | 5 | 6") }]
+  services.config.loadedSettings = { value: { ...defaultSettings, layout }, problems: [] }
   return services
 }
 
@@ -344,8 +345,6 @@ describe("at 160x50", () => {
     await command(ui, "report sales-dashboard")
     assert.equal(places(ui), "none 34,0")
     t.assert.snapshot(ui.screen(), asText)
-    await command(ui, "layout stacked")
-    assert.deepEqual(messages(ui), ["A report hides SQL and Results. Close it to place them."])
     ui.press("escape", "escape")
     await ui.settle()
     assert.equal(places(ui), before)
@@ -424,7 +423,7 @@ describe("at 80x24, where the lists, SQL and Results do not fit side by side", (
   })
 
   test("the keys move the borders on the screen, and leave the size of what is not there", async () => {
-    const ui = await openRows(80, 24, servicesWith("stacked", '{"layout":"(1/2/3/4):30 | 5 | 6"}'))
+    const ui = await openRows(80, 24, servicesWith('{"layout":"(1/2/3/4):30 | 5 | 6"}'))
     await ui.settle()
     press(ui, "escape")
     assert.equal(places(ui), "none 30,0")
@@ -458,7 +457,7 @@ describe("at 80x24, where the lists, SQL and Results do not fit side by side", (
   })
 
   test("hiding a panel gives its room to one that had left", async () => {
-    const ui = await openRows(80, 24, servicesWith("stacked", '{"layout":"1/2/3/4 | 5 | 6"}'))
+    const ui = await openRows(80, 24, servicesWith('{"layout":"1/2/3/4 | 5 | 6"}'))
     press(ui, "escape")
     assert.equal(shown(ui), "12346")
     press(ui, "ctrl+w c")
@@ -469,16 +468,16 @@ describe("at 80x24, where the lists, SQL and Results do not fit side by side", (
   })
 
   test("the setting is told too, but not when the sidebar was left hidden", async () => {
-    const ui = await open(80, 24, servicesWith("side-by-side"))
+    const ui = await open(80, 24, servicesBeside())
     assert.equal(places(ui), "none 26,0")
     assert.deepEqual(messages(ui), [noRoom])
-    const hidden = await open(80, 24, servicesWith("side-by-side", '{"layout":"5 | 6"}'))
+    const hidden = await open(80, 24, servicesBeside('{"layout":"5 | 6"}'))
     assert.equal(places(hidden), "0,0 40,0")
     assert.deepEqual(messages(hidden), [])
   })
 
   test("a zoomed panel says nothing of the room", async () => {
-    const ui = await openRows(80, 24, servicesWith("side-by-side", '{"layout":"5 | 6"}'))
+    const ui = await openRows(80, 24, servicesBeside('{"layout":"5 | 6"}'))
     ui.press("+")
     press(ui, "g 2")
     await ui.settle()
@@ -489,7 +488,7 @@ describe("at 80x24, where the lists, SQL and Results do not fit side by side", (
   })
 
   test("the message has the keys of the user", async () => {
-    const services = servicesWith("side-by-side")
+    const services = servicesBeside()
     const { value } = services.config.loadedSettings
     const override = { context: null, file: "config.toml" }
     const keys = [
@@ -504,7 +503,7 @@ describe("at 80x24, where the lists, SQL and Results do not fit side by side", (
 })
 
 test("a long message can take the room of a panel until it leaves, and nothing tells it", async () => {
-  const services = servicesWith("stacked", '{"layout":"1/2/3/4/5/6"}')
+  const services = servicesWith('{"layout":"1/2/3/4/5/6"}')
   const ui = await openRows(80, 28, services)
   assert.equal(shown(ui), "123456")
   ui.update((state) => notify(state, "A sentence that is long. ".repeat(12), "error"))
@@ -540,72 +539,9 @@ test("from 86 columns they fit next to the sidebar, and without it on the smalle
   assert.equal(places(ui), "0,0 26,0")
 })
 
-test("a zoomed panel keeps all the room, and a message says why", async () => {
-  const ui = await openRows(160, 50)
-  ui.press("+")
-  await command(ui, "layout side-by-side")
-  assert.deepEqual(messages(ui), [
-    "A zoomed panel has all the room. Leave the zoom to place SQL and Results.",
-  ])
-  ui.press("+")
-  assert.equal(places(ui), "34,0 34,8")
-})
-
-test(":layout places them in their order, from any panel", async () => {
-  const ui = await openRows(160, 50)
-  focus(ui, "schema")
-  await command(ui, "layout side-by-side")
-  assert.equal(places(ui), "34,0 97,0")
-  focus(ui, "results")
-  press(ui, "ctrl+w K")
-  await command(ui, "layout side-by-side")
-  assert.equal(places(ui), "97,0 34,0")
-  await command(ui, "layout stacked")
-  assert.equal(places(ui), "34,40 34,0")
-  assert.deepEqual(messages(ui), [])
-  await command(ui, "layout left")
-  assert.deepEqual(messages(ui), [
-    'There is no layout "left". Type :layout stacked or :layout side-by-side.',
-  ])
-})
-
-describe("layout.main", () => {
-  test("is where they start, until the user places them", async () => {
-    const services = servicesWith("side-by-side")
-    const ui = await open(160, 50, services)
-    assert.equal(places(ui), "34,0 97,0")
-    press(ui, "g 6")
-    press(ui, "ctrl+w 5 J")
-    const next = await restart(ui)
-    assert.equal(places(next), "34,0 34,8")
-  })
-
-  test("is not written in the file, nor what :set makes of it", async () => {
-    const ui = await open(160, 50, servicesWith("side-by-side"))
-    await command(ui, "set layout.main stacked")
-    assert.equal(places(ui), "34,0 34,8")
-    assert.equal(places(await restart(ui)), "34,0 97,0")
-    assert.equal(saved(ui), undefined)
-  })
-
-  test("wins over the keys with :set, until the app closes or a key is pressed", async () => {
-    const ui = await open(160, 50)
-    press(ui, "g 6")
-    press(ui, "ctrl+w L")
-    await command(ui, "set layout.main stacked")
-    assert.equal(places(ui), "34,0 34,8")
-    const next = await restart(ui)
-    assert.equal(places(next), "34,0 97,0")
-    await command(next, "set layout.main stacked")
-    press(next, "g 5")
-    press(next, "ctrl+w 6 H")
-    assert.equal(places(next), "34,0 97,0")
-  })
-})
-
 describe("a layout written by hand in the file", () => {
   const openLine = (line: string, columns = 160, rows = 50) =>
-    openRows(columns, rows, servicesWith("stacked", JSON.stringify({ layout: line })))
+    openRows(columns, rows, servicesWith(JSON.stringify({ layout: line })))
 
   test("places the panels, and the keys move any of their borders", async () => {
     const ui = await openLine("2/5 | 6")
@@ -634,23 +570,18 @@ describe("a layout written by hand in the file", () => {
   })
 
   test("never leaves the focus on a hidden panel, and shows the one that gets it", async () => {
-    const ui = await open(86, 24, servicesWith("stacked", '{"layout":"2/5 | 6"}'))
+    const ui = await open(86, 24, servicesWith('{"layout":"2/5 | 6"}'))
     assert.equal(focused(ui), "results")
     press(ui, "g 4")
     assert.equal(focused(ui), "queries")
     assert.equal(shown(ui), "2456")
-    const alone = await open(80, 24, servicesWith("stacked", '{"layout":"5"}'))
+    const alone = await open(80, 24, servicesWith('{"layout":"5"}'))
     assert.equal(focused(alone), "sql")
     assert.equal(places(alone), "0,0 none")
     press(alone, "ctrl+w +")
     assert.deepEqual(messages(alone), [
       "The sidebar is hidden, so no width can change. Ctrl+w s shows it again.",
     ])
-    await command(alone, "layout side-by-side")
-    assert.equal(
-      messages(alone).at(-1),
-      "SQL or Results is hidden. Show it with g5 or g6 to place them.",
-    )
     press(alone, "g 6")
     assert.equal(places(alone), "0,0 0,8")
   })
@@ -697,11 +628,4 @@ describe("a layout written by hand in the file", () => {
     ui.press("escape", "escape")
     assert.equal(places(ui), "0,24 80,0")
   })
-})
-
-test("the help lists the command", async () => {
-  const ui = await open(160, 50)
-  ui.press("?", "/")
-  ui.terminal.type(":layout")
-  assert.match(ui.screen(), /:layout <name> +place SQL and Results stacked or side-by-side/)
 })

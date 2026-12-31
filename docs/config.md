@@ -26,9 +26,6 @@ auto_pairs = true
 
 [grid]
 window_size = 200
-
-[layout]
-main = "stacked"
 ```
 
 | Setting | Default | Values | What it does |
@@ -40,7 +37,6 @@ main = "stacked"
 | `editor.command` | not set | a command | The external editor, with its arguments. Without it, `$VISUAL` then `$EDITOR` are followed. A repository cannot set it. |
 | `editor.auto_pairs` | `true` | true or false | Whether the SQL editor closes the brackets and the quotes typed at the end of a line or before a space. |
 | `grid.window_size` | `200` | a whole number from 1 to 10000 | How many rows are read at a time. A change applies to what is opened after it. |
-| `layout.main` | `"stacked"` | stacked or side-by-side | How the SQL panel and the results are placed when PostuiSQL opens, until you place them with keys or `:layout`, which is remembered. |
 
 ## Keys
 
@@ -93,10 +89,30 @@ A colour is written between quotes: #rrggbb, a number from 0 to 255, default, or
 | `syntax.function` | SQL functions, and JSON and array values | `#41a7fc` | `#4078f2` | `#1e66f5` | `#89b4fa` | `#50fa7b` | `#8ec07c` | `#427b58` | `#88c0d0` | `#ebbcba` | `#268bd2` | `#268bd2` | `#7aa2f7` | `#6cc5ba` | `#0d6e63` | `cyan` |
 | `syntax.parameter` | `:name` and `$1` in SQL | `#f65866` | `#e45649` | `#e64553` | `#eba0ac` | `#ffb86c` | `#83a598` | `#076678` | `#d08770` | `#c4a7e7` | `#cb4b16` | `#cb4b16` | `#e0af68` | `#5b9cf5` | `#1f63c4` | `bright-magenta` |
 
+## Layouts
+
+The `[layout]` section gives names to layouts, to go from one to another. A layout is one line with the numbers of the panels, which their borders show: `|` puts panels side by side, `/` puts one above the other, and parentheses group:
+
+```toml
+[layout]
+default = "1/2/3/4 | 5/6"
+focus = "5 | 6"
+review = "2/5 | 6"
+wide = "6/(1/2/3/4 | 5)"
+```
+
+- `default` is the one that PostuiSQL starts with. Without this line, it is the one above. The other names are examples, and are yours to choose: a name starts with a letter, then has letters, digits, `-` and `_`. `reset` cannot be one.
+- A panel that is not in the line is hidden, and so is one with `-` before it, as in `2/-3/5 | 6`. <kbd>g1</kbd> to <kbd>g6</kbd> show it.
+- A size follows a panel or a group after `:`, borders included. It is a number of columns between `|` and of rows between `/`, or a percentage: `(1/2/3/4):40 | 5:30%/6`.
+- <kbd>Ctrl+w Space</kbd> goes to the next layout: `default` first, then the others in the order of the files. `:layout review` goes to one by its name.
+- What you change with keys stays until you go to a layout by its name, or type `:layout reset`. `:layout` alone shows the line of the layout you have, to copy it here.
+- The names of a repository are added to yours, and win over the same ones. A line with a mistake leaves out only that layout.
+
 ## Try a setting
 
-In PostuiSQL, these commands last until you quit and change no file:
+In PostuiSQL, these commands change no setting in the files, and all but the last one only last until you quit:
 
 - `:theme` lists the built-in themes and shows each one as you move, with the colours of your `[theme]` section. `:theme light` goes to one by its name.
 - `:set ui.null_text ∅` changes a setting of the first table, and `:set theme.muted #808080` a colour. No quotes are needed, except for empty text: `:set ui.null_text ""`.
 - `:set ui.null_text` shows the value in force.
+- `:layout 5 | 6` uses a layout without a name. PostuiSQL remembers it, unlike the other settings.

@@ -247,7 +247,7 @@ describe(":set", () => {
       keys: [],
       editor: { command: "code --wait", autoPairs: false },
       grid: { windowSize: 50 },
-      layout: { main: "stacked" },
+      layout: [],
     })
     assert.equal(ui.terminal.cell(0, 23).bg, themes.light.background)
     assert.equal(ui.services.config.loadedSettings.value.ui.theme, "onedark_deep")
@@ -288,7 +288,7 @@ describe(":set", () => {
       ["grid.window_size many", "grid.window_size must be a whole number from 1 to 10000."],
       [
         "mouse true",
-        'There is no setting "mouse". Choose one of: ui.mouse, ui.theme, ui.glyphs, ui.null_text, editor.command, editor.auto_pairs, grid.window_size, layout.main, theme.<token>.',
+        'There is no setting "mouse". Choose one of: ui.mouse, ui.theme, ui.glyphs, ui.null_text, editor.command, editor.auto_pairs, grid.window_size, theme.<token>.',
       ],
       ["theme.mutd red", 'There is no colour named "mutd". docs/config.md lists them.'],
       ["theme.mutd", 'There is no colour named "mutd". docs/config.md lists them.'],

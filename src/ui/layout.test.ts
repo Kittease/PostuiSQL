@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { parsePanelLayout, writePanelLayout } from "../core/index.ts"
-import { arrangeMain, type LayoutInput, layoutOf, minimumSize } from "./layout.ts"
+import { parsePanelLayout } from "../core/index.ts"
+import { type LayoutInput, layoutOf, minimumSize } from "./layout.ts"
 import { mainPanels, type PanelId, sidebarPanels } from "./state.ts"
 
 const input: LayoutInput = {
@@ -78,18 +78,5 @@ test("the sizes that the user chose leave every panel its least size, at every s
         }
       }
     }
-  }
-})
-
-test("SQL and Results are arranged in the order they have", () => {
-  for (const [line, arrangement, expected] of [
-    ["1/2/3/4 | 5/6", "side-by-side", "1/2/3/4 | 5 | 6"],
-    ["1/2/3/4 | 6/5", "side-by-side", "1/2/3/4 | 6 | 5"],
-    ["1/2/3/4 | 6 | 5", "stacked", "1/2/3/4 | 6/5"],
-    ["(1/2/3/4):40 | 5:9/6", "stacked", "(1/2/3/4):40 | 5:9/6"],
-    ["2/5 | 6", "stacked", "2/5/6"],
-  ] as const) {
-    const layout = arrangeMain(parsePanelLayout(line), arrangement)
-    assert.equal(writePanelLayout(layout), expected, `${line} ${arrangement}`)
   }
 })

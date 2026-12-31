@@ -4,7 +4,9 @@ import {
   type SettingValue,
   settingDefinitions,
   themeNames,
+  writePanelLayout,
 } from "../src/core/index.ts"
+import { builtInLayout } from "../src/ui/layout.ts"
 import { colorFormats, colorsOf, formatColor, themes } from "../src/ui/theme.ts"
 
 /** What each colour is for. A test checks that every token has its line. */
@@ -131,12 +133,32 @@ A colour is written between quotes: ${colorFormats}. The names are those of the 
 
 ${colorsTable()}
 
+## Layouts
+
+The \`[layout]\` section gives names to layouts, to go from one to another. A layout is one line with the numbers of the panels, which their borders show: \`|\` puts panels side by side, \`/\` puts one above the other, and parentheses group:
+
+\`\`\`toml
+[layout]
+default = "${writePanelLayout(builtInLayout)}"
+focus = "5 | 6"
+review = "2/5 | 6"
+wide = "6/(1/2/3/4 | 5)"
+\`\`\`
+
+- \`default\` is the one that PostuiSQL starts with. Without this line, it is the one above. The other names are examples, and are yours to choose: a name starts with a letter, then has letters, digits, \`-\` and \`_\`. \`reset\` cannot be one.
+- A panel that is not in the line is hidden, and so is one with \`-\` before it, as in \`2/-3/5 | 6\`. <kbd>g1</kbd> to <kbd>g6</kbd> show it.
+- A size follows a panel or a group after \`:\`, borders included. It is a number of columns between \`|\` and of rows between \`/\`, or a percentage: \`(1/2/3/4):40 | 5:30%/6\`.
+- <kbd>Ctrl+w Space</kbd> goes to the next layout: \`default\` first, then the others in the order of the files. \`:layout review\` goes to one by its name.
+- What you change with keys stays until you go to a layout by its name, or type \`:layout reset\`. \`:layout\` alone shows the line of the layout you have, to copy it here.
+- The names of a repository are added to yours, and win over the same ones. A line with a mistake leaves out only that layout.
+
 ## Try a setting
 
-In PostuiSQL, these commands last until you quit and change no file:
+In PostuiSQL, these commands change no setting in the files, and all but the last one only last until you quit:
 
 - \`:theme\` lists the built-in themes and shows each one as you move, with the colours of your \`[theme]\` section. \`:theme light\` goes to one by its name.
 - \`:set ui.null_text ∅\` changes a setting of the first table, and \`:set theme.muted #808080\` a colour. No quotes are needed, except for empty text: \`:set ui.null_text ""\`.
 - \`:set ui.null_text\` shows the value in force.
+- \`:layout 5 | 6\` uses a layout without a name. PostuiSQL remembers it, unlike the other settings.
 `
 }

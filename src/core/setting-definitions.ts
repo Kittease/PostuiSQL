@@ -1,11 +1,10 @@
 // The settings with a fixed name: what they accept and how they change the others. `config.toml`,
 // `:set` and the documentation all follow this list.
+import type { PanelLayout } from "./panel-layout.ts"
 import {
   defaultSettings,
   type GlyphSet,
   glyphSets,
-  type MainArrangement,
-  mainArrangements,
   type Settings,
   type ThemeName,
   themeNames,
@@ -14,7 +13,7 @@ import {
 /** The value of a setting with a fixed name. */
 export type SettingValue = string | number | boolean
 
-/** A setting with a fixed name. `[theme]` and `[keys]` hold names of their own instead. */
+/** A setting with a fixed name. `[theme]`, `[keys]` and `[layout]` hold other names instead. */
 export interface SettingDefinition {
   readonly section: string
   readonly name: string
@@ -53,14 +52,18 @@ function withUi(
   }
 }
 
-function withMainArrangement(settings: Settings, main: MainArrangement): Settings {
+/** The settings with a layout of that name, in place of the one that had it before. */
+export function withNamedLayout(settings: Settings, name: string, layout: PanelLayout): Settings {
+  const known = settings.layout.some((other) => other.name === name)
   return {
     ui: settings.ui,
     theme: settings.theme,
     keys: settings.keys,
     editor: settings.editor,
     grid: settings.grid,
-    layout: { main },
+    layout: known
+      ? settings.layout.map((other) => (other.name === name ? { name, layout } : other))
+      : [...settings.layout, { name, layout }],
   }
 }
 
@@ -208,19 +211,5 @@ export const settingDefinitions: readonly SettingDefinition[] = [
             layout: settings.layout,
           }
         : undefined,
-  },
-  {
-    section: "layout",
-    name: "main",
-    description:
-      "How the SQL panel and the results are placed when PostuiSQL opens, until you place them with keys or `:layout`, which is remembered.",
-    expected: mainArrangements.join(" or "),
-    defaultValue: defaultSettings.layout.main,
-    userOnly: false,
-    read: (settings) => settings.layout.main,
-    apply: (settings, value) => {
-      const main = mainArrangements.find((one) => one === value)
-      return main === undefined ? undefined : withMainArrangement(settings, main)
-    },
   },
 ]
