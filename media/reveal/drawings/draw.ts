@@ -1,5 +1,6 @@
 // Plots the six panels from what the program drew: node drawings/draw.ts
 // Each sheet is an SVG of 560x440 that follows the drafting standard of the Plotter skill.
+// A sheet holds what is in the panel and no label: the video shows them without a word.
 // The order of the marks in a file is the order in which the pen draws them.
 import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
@@ -57,19 +58,12 @@ function panelOf(number: number, mark: string, after = 0): Panel {
 
 const round = (value: number) => Number(value.toFixed(3))
 
-/** The opacity of each role, and its dashes, from `assets/foundation/standard.json` of the skill. */
-const roles = {
-  primary: { opacity: 1 },
-  secondary: { opacity: 0.32 },
-  dimension: { opacity: 0.32 },
-  guide: { opacity: 0.14 },
-  centerline: { opacity: 0.14, dashes: "8 3 1 3" },
-  hatch: { opacity: 0.18 },
-} as const
+/** The opacity of each role, from `assets/foundation/standard.json` of the skill. */
+const roles = { primary: 1, secondary: 0.32 } as const
 type Role = keyof typeof roles
 
-/** The part a mark plays when the sheets come together: what is a frame or a text stays. */
-type Part = "frame" | "text" | "note"
+/** What a mark becomes when the program takes its place. */
+type Part = "frame" | "text"
 
 /** A sheet in progress. Lengths are units of the sheet, and `x` and `y` take cells of the panel. */
 class Sheet {
@@ -83,9 +77,9 @@ class Sheet {
     this.panel = panel
     const width = (panel.columns - 1) * cell.width
     const height = (panel.rows - 1) * cell.height
-    this.scale = Math.min(400 / width, 290 / height)
+    this.scale = Math.min(480 / width, 360 / height)
     this.left = 280 - (width * this.scale) / 2
-    this.top = 212 - (height * this.scale) / 2
+    this.top = 220 - (height * this.scale) / 2
   }
 
   /** The place of a column, from the left border. Whole numbers are where the border lines are. */
@@ -107,10 +101,8 @@ class Sheet {
   }
 
   path(role: Role, part: Part, d: string, more = ""): void {
-    const { opacity } = roles[role]
-    const dashes = "dashes" in roles[role] ? ` stroke-dasharray="${roles[role].dashes}"` : ""
     this.marks.push(
-      `<path data-part="${part}" data-plotter-role="${role}" opacity="${opacity}"${dashes}${more} d="${d}"/>`,
+      `<path data-part="${part}" data-plotter-role="${role}" opacity="${roles[role]}"${more} d="${d}"/>`,
     )
   }
   line(role: Role, part: Part, x1: number, y1: number, x2: number, y2: number): void {
@@ -125,15 +117,6 @@ class Sheet {
       filled ? ' fill="currentColor"' : "",
     )
   }
-  /** A name at 0.72 ink, or a value or a note at 0.5. */
-  label(text: string, x: number, y: number, kind: "name" | "note", anchor = "start"): void {
-    const opacity = kind === "name" ? 0.72 : 0.5
-    const size = kind === "name" ? 12 : 11
-    this.marks.push(
-      `<text x="${round(x)}" y="${round(y)}" font-size="${size}" opacity="${opacity}" text-anchor="${anchor}">${text}</text>`,
-    )
-  }
-
   /** The border, from the end of the title around to its start, as the program leaves it open. */
   frame(): void {
     const border = this.panel.screen[this.panel.row] ?? []
@@ -147,14 +130,25 @@ class Sheet {
     const [x0, x1, y0, y1] = [this.x(0), this.right, this.y(0), this.bottom]
     // A line goes to the edge of its cell, and the border lines are not quite in the middle.
     const [before, after] = [middle.x / cell.width, (cell.width - middle.x) / cell.width]
+    // The program writes on the lower border of some panels, such as `─ table ─╯`.
+    const below = this.panel.screen[this.panel.row + this.panel.rows - 1] ?? []
+    const lower = below.slice(this.panel.column + 1, this.panel.column + this.panel.columns - 1)
+    const noteFrom = lower.findIndex((text) => text !== "─") + 1 || -1
+    const noteTo = lower.findLastIndex((text) => text !== "─") + 1
     const corners = [
       `M${this.x(resume - before)} ${y0}H${round(x1 - r)}a${r} ${r} 0 0 1 ${r} ${r}`,
       `V${round(y1 - r)}a${r} ${r} 0 0 1 ${-r} ${r}`,
+      ...(noteFrom < 0
+        ? []
+        : [`H${this.x(noteTo + 1 - before)}M${this.x(noteFrom - 1 + after)} ${y1}`]),
       `H${round(x0 + r)}a${r} ${r} 0 0 1 ${-r} ${-r}`,
       `V${round(y0 + r)}a${r} ${r} 0 0 1 ${r} ${-r}H${this.x(1 + after)}`,
     ]
     this.path("primary", "frame", corners.join(""))
     this.words(0, 2, resume - 1)
+    if (noteFrom >= 0) {
+      this.words(this.panel.rows - 1, noteFrom, noteTo)
+    }
   }
 
   /** One stroke for each word of a row, where the program writes it. */
@@ -193,37 +187,6 @@ class Sheet {
     return cells.findIndex((text) => pattern.test(text))
   }
 
-  /** A dimension below the panel, from one place to another, with the space of its value free. */
-  width(from: number, to: number, text: string, y = this.bottom + 30): void {
-    const middleX = (from + to) / 2
-    const room = text.length * 2.8 + 5
-    this.path(
-      "dimension",
-      "note",
-      `M${from} ${this.bottom + 8}V${y + 8}M${to} ${this.bottom + 8}V${y + 8}`,
-    )
-    this.path(
-      "dimension",
-      "note",
-      `M${from} ${y}H${round(middleX - room)}M${round(middleX + room)} ${y}H${to}`,
-    )
-    this.slash(from, y)
-    this.slash(to, y)
-    this.label(text, middleX, y + 4, "note", "middle")
-  }
-  private slash(x: number, y: number): void {
-    this.line("dimension", "note", x - 4, y + 4, x + 4, y - 4)
-  }
-  /** Names a feature: a line from it, a gap, and the text. */
-  callout(text: string, from: [number, number], to: [number, number], anchor = "start"): void {
-    this.line("dimension", "note", ...from, ...to)
-    this.label(text, to[0] + (anchor === "start" ? 5 : -5), to[1] + 4, "note", anchor)
-  }
-  /** Names the sheet, above its frame. */
-  name(text: string): void {
-    this.label(text, this.x(0), this.y(0) - 16, "name")
-  }
-
   save(file: string, title: string, description: string): void {
     const { column, row, columns, rows } = this.panel
     const place = [column, row, columns, rows].join(" ")
@@ -232,10 +195,7 @@ class Sheet {
       `<title>${title}</title>`,
       `<desc>${description}</desc>`,
       `<g fill="none" stroke="currentColor" stroke-width="1">`,
-      ...this.marks.filter((mark) => mark.startsWith("<path")),
-      "</g>",
-      `<g fill="currentColor" stroke="none" font-family="Cal Sans, sans-serif" font-weight="400">`,
-      ...this.marks.filter((mark) => mark.startsWith("<text")),
+      ...this.marks,
       "</g>",
       "</svg>",
     ]
@@ -249,7 +209,7 @@ class Sheet {
 
 /** Sheet 1. Two connections on one axis: the dot of the open one is full. */
 function profiles(): void {
-  const panel = panelOf(1, "find")
+  const panel = panelOf(1, "start")
   const sheet = new Sheet(panel)
   sheet.frame()
   const r = sheet.size(cell.height * 0.28)
@@ -258,10 +218,6 @@ function profiles(): void {
   sheet.words(1, axis + 1)
   sheet.circle("primary", "text", sheet.x(axis), sheet.y(2), r)
   sheet.words(2, axis + 1)
-  sheet.line("centerline", "note", sheet.x(axis), sheet.y(0) - 34, sheet.x(axis), sheet.bottom + 24)
-  sheet.callout("open", [sheet.x(0) - 6, sheet.y(1)], [sheet.x(0) - 14, sheet.y(1)], "end")
-  sheet.width(sheet.x(0), sheet.right, `${panel.columns - 1} columns`)
-  sheet.label("Profiles", sheet.x(axis) + 10, sheet.y(0) - 16, "name")
   sheet.save(
     "1-profiles",
     "Profiles",
@@ -271,12 +227,10 @@ function profiles(): void {
 
 /** Sheet 2. Tables hang from their schema, and their row counts end on one line. */
 function schema(): void {
-  const panel = panelOf(2, "find")
+  const panel = panelOf(2, "start")
   const sheet = new Sheet(panel)
   sheet.frame()
   const last = panel.rows - 2
-  let parent = 1
-  const branches: [number, number][] = []
   for (let row = 1; row <= last; row += 1) {
     const fold = sheet.find(row, /▾/)
     if (fold >= 0) {
@@ -288,26 +242,10 @@ function schema(): void {
         `M${round(x - s)} ${round(y - s / 2)}h${2 * s}L${x} ${round(y + s)}Z`,
       )
       sheet.words(row, fold + 1)
-      parent = row
     } else {
       sheet.words(row)
-      branches.push([parent, row])
     }
   }
-  const trunk = sheet.x(2)
-  const deepest = Math.max(...branches.filter(([from]) => from === 1).map(([, row]) => row))
-  sheet.line("guide", "note", trunk, sheet.y(1) + 7, trunk, sheet.y(deepest))
-  for (const [from, row] of branches) {
-    if (from === 1) {
-      sheet.line("guide", "note", trunk, sheet.y(row), sheet.x(3.2), sheet.y(row))
-    }
-  }
-  const counts = sheet.right - (sheet.x(1) - sheet.x(0)) * 1.5
-  sheet.line("centerline", "note", counts, sheet.y(0) - 30, counts, sheet.bottom + 24)
-  sheet.name("Schema")
-  sheet.label("row counts end here", counts, sheet.bottom + 40, "note", "middle")
-  sheet.callout("a schema", [sheet.x(0) - 8, sheet.y(1)], [sheet.x(0) - 30, sheet.y(1)], "end")
-  sheet.callout("its tables", [sheet.x(0) - 8, sheet.y(6)], [sheet.x(0) - 30, sheet.y(6)], "end")
   sheet.save(
     "2-schema",
     "Schema",
@@ -322,11 +260,10 @@ function changes(): void {
   sheet.frame()
   const s = sheet.size(8)
   const axis = sheet.x(2)
-  const words = { "~": "changed", "+": "new", "-": "deleted" }
   for (let row = 1; row <= panel.rows - 2; row += 1) {
     const text = panel.screen[panel.row + row]?.[panel.column + 2] ?? " "
     const y = sheet.y(row)
-    if (!(text in words)) {
+    if (!"~+-".includes(text)) {
       sheet.words(row)
       continue
     }
@@ -340,16 +277,7 @@ function changes(): void {
       sheet.line("primary", "text", axis, y - s, axis, y + s)
     }
     sheet.words(row, 3)
-    sheet.callout(
-      words[text as keyof typeof words],
-      [sheet.x(0) - 6, y],
-      [sheet.x(0) - 14, y],
-      "end",
-    )
   }
-  sheet.line("centerline", "note", axis, sheet.y(0) - 34, axis, sheet.bottom + 24)
-  sheet.label("Changes", axis + 10, sheet.y(0) - 16, "name")
-  sheet.width(sheet.x(0), sheet.right, `${panel.columns - 1} columns`)
   sheet.save(
     "3-changes",
     "Changes",
@@ -359,7 +287,7 @@ function changes(): void {
 
 /** Sheet 4. The queries are inside their folder, and the report stands beside it. */
 function queries(): void {
-  const panel = panelOf(4, "connect")
+  const panel = panelOf(4, "start")
   const sheet = new Sheet(panel)
   sheet.frame()
   const s = sheet.size(8)
@@ -378,7 +306,6 @@ function queries(): void {
     } else if (query >= 0) {
       const x = sheet.x(query)
       sheet.path("primary", "text", `M${x} ${round(y - s)}l${s} ${s}l${-s} ${s}l${-s} ${-s}Z`)
-      sheet.line("guide", "note", sheet.x(2), y, x - s - 3, y)
     } else if (report >= 0) {
       const x = sheet.x(report)
       const side = 2 * s
@@ -387,11 +314,6 @@ function queries(): void {
     }
     sheet.words(row, Math.max(fold, query, report, 0) + 1)
   }
-  sheet.line("guide", "note", sheet.x(2), sheet.y(2) + 9, sheet.x(2), sheet.y(4))
-  sheet.callout("queries", [sheet.right + 6, sheet.y(3)], [sheet.right + 14, sheet.y(3)])
-  sheet.callout("a report", [sheet.right + 6, sheet.y(5)], [sheet.right + 14, sheet.y(5)])
-  sheet.name("Queries & reports")
-  sheet.width(sheet.x(0), sheet.right, `${panel.columns - 1} columns`)
   sheet.save(
     "4-queries",
     "Queries and reports",
@@ -401,46 +323,21 @@ function queries(): void {
 
 /** Sheet 5. The line of the cursor has its own number, and the others count from it. */
 function sql(): void {
-  const panel = panelOf(5, "run", 0.6)
+  const panel = panelOf(5, "start")
   const sheet = new Sheet(panel)
   sheet.frame()
   for (let row = 1; row <= panel.rows - 2; row += 1) {
     sheet.words(row)
   }
-  const gutter = round(sheet.x(5) - (sheet.x(1) - sheet.x(0)) / 2)
-  sheet.line("centerline", "note", gutter, sheet.y(0) - 34, gutter, sheet.bottom + 24)
-  sheet.callout("cursor", [sheet.x(0) - 4, sheet.y(1)], [sheet.x(0) - 12, sheet.y(1)], "end")
-  sheet.label("SQL", gutter + 10, sheet.y(0) - 16, "name")
-  // The distance from the cursor, measured on the gutter of the last line.
-  const last = panel.rows - 2
-  const x = sheet.right + 14
-  sheet.path(
-    "dimension",
-    "note",
-    `M${sheet.right + 6} ${sheet.y(1)}H${x + 8}M${sheet.right + 6} ${sheet.y(last)}H${x + 8}`,
-  )
-  sheet.line("dimension", "note", x, sheet.y(1), x, sheet.y(last))
-  sheet.line("dimension", "note", x - 4, sheet.y(1) + 4, x + 4, sheet.y(1) - 4)
-  sheet.line("dimension", "note", x - 4, sheet.y(last) + 4, x + 4, sheet.y(last) - 4)
-  sheet.label(`${last - 1}`, x + 8, (sheet.y(1) + sheet.y(last)) / 2 + 4, "note")
-  sheet.width(sheet.x(0), sheet.right, `${panel.columns - 1} columns`)
   sheet.save("5-sql", "SQL", "The numbers of the lines count from the line of the cursor.")
 }
 
 /** Sheet 6. Five tabs over one grid, whose columns hold every row. */
 function results(): void {
-  const panel = panelOf(6, "scroll")
+  const panel = panelOf(6, "start")
   const sheet = new Sheet(panel)
   sheet.frame()
   const s = sheet.size(7)
-  const header = panel.screen[panel.row + 1] ?? []
-  const starts: number[] = []
-  for (let column = 6; column < panel.columns - 2; column += 1) {
-    const at = (offset: number) => header[panel.column + column + offset] ?? " "
-    if (at(0) !== " " && at(-1) === " " && at(-2) === " ") {
-      starts.push(column)
-    }
-  }
   for (let row = 1; row <= panel.rows - 2; row += 1) {
     const box = sheet.find(row, /◻/)
     if (box >= 0) {
@@ -450,14 +347,6 @@ function results(): void {
     }
     sheet.words(row, box + 1, panel.columns - 2, 2)
   }
-  for (const column of starts) {
-    const x = sheet.x(column - 1)
-    sheet.line("guide", "note", x, sheet.y(0) + 6, x, sheet.bottom - 6)
-  }
-  sheet.name("Results")
-  sheet.width(sheet.x(0), sheet.right, `${panel.columns - 1} columns`)
-  sheet.callout("tabs", [sheet.right + 6, sheet.y(0)], [sheet.right + 14, sheet.y(0)])
-  sheet.callout("rows", [sheet.right + 6, sheet.y(12)], [sheet.right + 14, sheet.y(12)])
   sheet.save("6-results", "Results", "Five tabs over one grid, whose columns hold every row.")
 }
 

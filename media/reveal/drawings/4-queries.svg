@@ -1,37 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" data-cells="0 26 34 8" data-left="80" data-top="124.656" data-scale="0.7130124777183601" role="img" color="#383a42">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" data-cells="0 26 34 8" data-left="40" data-top="115.187" data-scale="0.8556149732620321" role="img" color="#383a42">
 <title>Queries and reports</title>
 <desc>Two queries inside their folder, and a report beside it.</desc>
 <g fill="none" stroke="currentColor" stroke-width="1">
-<path data-part="frame" data-plotter-role="primary" opacity="1" d="M352.371 124.656H474.296a5.704 5.704 0 0 1 5.704 5.704V293.64a5.704 5.704 0 0 1 -5.704 5.704H85.704a5.704 5.704 0 0 1 -5.704 -5.704V130.36a5.704 5.704 0 0 1 5.704 -5.704H97.825"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M110.909 124.656L121.212 124.656"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M135.152 124.656L218.182 124.656"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M232.121 124.656L242.424 124.656"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M256.364 124.656L339.394 124.656"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M98.788 149.611L145.455 149.611"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M171.515 149.611L375.758 149.611"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" d="M98.538 171.715h11.408L104.242 180.271Z"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M123.03 174.567L181.818 174.567"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" d="M128.485 193.818l5.704 5.704l-5.704 5.704l-5.704 -5.704Z"/>
-<path data-part="note" data-plotter-role="guide" opacity="0.14" d="M104.242 199.522L119.781 199.522"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M147.273 199.522L218.182 199.522"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" d="M128.485 218.774l5.704 5.704l-5.704 5.704l-5.704 -5.704Z"/>
-<path data-part="note" data-plotter-role="guide" opacity="0.14" d="M104.242 224.478L119.781 224.478"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M147.273 224.478L290.909 224.478"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" d="M98.538 243.729h11.408v11.408h-11.408Z"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M104.242 243.729v11.408M98.538 249.433h11.408"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M123.03 249.433L181.818 249.433"/>
-<path data-part="note" data-plotter-role="guide" opacity="0.14" d="M104.242 183.567L104.242 224.478"/>
-<path data-part="note" data-plotter-role="dimension" opacity="0.32" d="M486 199.522L494 199.522"/>
-<path data-part="note" data-plotter-role="dimension" opacity="0.32" d="M486 249.433L494 249.433"/>
-<path data-part="note" data-plotter-role="dimension" opacity="0.32" d="M80 307.344V337.344M480 307.344V337.344"/>
-<path data-part="note" data-plotter-role="dimension" opacity="0.32" d="M80 329.344H247M313 329.344H480"/>
-<path data-part="note" data-plotter-role="dimension" opacity="0.32" d="M76 333.344L84 325.344"/>
-<path data-part="note" data-plotter-role="dimension" opacity="0.32" d="M476 333.344L484 325.344"/>
-</g>
-<g fill="currentColor" stroke="none" font-family="Cal Sans, sans-serif" font-weight="400">
-<text x="499" y="203.522" font-size="11" opacity="0.5" text-anchor="start">queries</text>
-<text x="499" y="253.433" font-size="11" opacity="0.5" text-anchor="start">a report</text>
-<text x="80" y="108.656" font-size="12" opacity="0.72" text-anchor="start">Queries &amp; reports</text>
-<text x="280" y="333.344" font-size="11" opacity="0.5" text-anchor="middle">33 columns</text>
+<path data-part="frame" data-plotter-role="primary" opacity="1" d="M366.845 115.187H513.155a6.845 6.845 0 0 1 6.845 6.845V317.968a6.845 6.845 0 0 1 -6.845 6.845H46.845a6.845 6.845 0 0 1 -6.845 -6.845V122.032a6.845 6.845 0 0 1 6.845 -6.845H61.39"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M77.091 115.187L89.455 115.187"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M106.182 115.187L205.818 115.187"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M222.545 115.187L234.909 115.187"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M251.636 115.187L351.273 115.187"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M62.545 145.134L118.545 145.134"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M149.818 145.134L394.909 145.134"/>
+<path data-part="text" data-plotter-role="primary" opacity="1" d="M62.246 171.657h13.69L69.091 181.925Z"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 175.08L162.182 175.08"/>
+<path data-part="text" data-plotter-role="primary" opacity="1" d="M98.182 198.182l6.845 6.845l-6.845 6.845l-6.845 -6.845Z"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M120.727 205.027L205.818 205.027"/>
+<path data-part="text" data-plotter-role="primary" opacity="1" d="M98.182 228.128l6.845 6.845l-6.845 6.845l-6.845 -6.845Z"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M120.727 234.973L293.091 234.973"/>
+<path data-part="text" data-plotter-role="primary" opacity="1" d="M62.246 258.075h13.69v13.69h-13.69Z"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M69.091 258.075v13.69M62.246 264.92h13.69"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 264.92L162.182 264.92"/>
 </g>
 </svg>

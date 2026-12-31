@@ -1,27 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" data-cells="0 0 34 4" data-left="80" data-top="174.567" data-scale="0.7130124777183601" role="img" color="#383a42">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" data-cells="0 0 34 4" data-left="40" data-top="175.08" data-scale="0.8556149732620321" role="img" color="#383a42">
 <title>Profiles</title>
 <desc>Two connections on one axis, of which a single one is open.</desc>
 <g fill="none" stroke="currentColor" stroke-width="1">
-<path data-part="frame" data-plotter-role="primary" opacity="1" d="M243.28 174.567H474.296a5.704 5.704 0 0 1 5.704 5.704V243.729a5.704 5.704 0 0 1 -5.704 5.704H85.704a5.704 5.704 0 0 1 -5.704 -5.704V180.271a5.704 5.704 0 0 1 5.704 -5.704H97.825"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M110.909 174.567L121.212 174.567"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M135.152 174.567L230.303 174.567"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" fill="currentColor" d="M97.254 199.522a6.988 6.988 0 1 1 13.976 0a6.988 6.988 0 1 1 -13.976 0Z"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M123.03 199.522L169.697 199.522"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M413.939 199.522L460.606 199.522"/>
-<path data-part="text" data-plotter-role="primary" opacity="1" d="M97.254 224.478a6.988 6.988 0 1 1 13.976 0a6.988 6.988 0 1 1 -13.976 0Z"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M123.03 224.478L266.667 224.478"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M377.576 224.478L400 224.478"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M413.939 224.478L460.606 224.478"/>
-<path data-part="note" data-plotter-role="centerline" opacity="0.14" stroke-dasharray="8 3 1 3" d="M104.242 140.567L104.242 273.433"/>
-<path data-part="note" data-plotter-role="dimension" opacity="0.32" d="M74 199.522L66 199.522"/>
-<path data-part="note" data-plotter-role="dimension" opacity="0.32" d="M80 257.433V287.433M480 257.433V287.433"/>
-<path data-part="note" data-plotter-role="dimension" opacity="0.32" d="M80 279.433H247M313 279.433H480"/>
-<path data-part="note" data-plotter-role="dimension" opacity="0.32" d="M76 283.433L84 275.433"/>
-<path data-part="note" data-plotter-role="dimension" opacity="0.32" d="M476 283.433L484 275.433"/>
-</g>
-<g fill="currentColor" stroke="none" font-family="Cal Sans, sans-serif" font-weight="400">
-<text x="61" y="203.522" font-size="11" opacity="0.5" text-anchor="end">open</text>
-<text x="280" y="283.433" font-size="11" opacity="0.5" text-anchor="middle">33 columns</text>
-<text x="114.242" y="158.567" font-size="12" opacity="0.72" text-anchor="start">Profiles</text>
+<path data-part="frame" data-plotter-role="primary" opacity="1" d="M235.936 175.08H513.155a6.845 6.845 0 0 1 6.845 6.845V258.075a6.845 6.845 0 0 1 -6.845 6.845H46.845a6.845 6.845 0 0 1 -6.845 -6.845V181.925a6.845 6.845 0 0 1 6.845 -6.845H61.39"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M77.091 175.08L89.455 175.08"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M106.182 175.08L220.364 175.08"/>
+<path data-part="text" data-plotter-role="primary" opacity="1" fill="currentColor" d="M60.706 205.027a8.385 8.385 0 1 1 16.77 0a8.385 8.385 0 1 1 -16.77 0Z"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 205.027L147.636 205.027"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M440.727 205.027L496.727 205.027"/>
+<path data-part="text" data-plotter-role="primary" opacity="1" d="M60.706 234.973a8.385 8.385 0 1 1 16.77 0a8.385 8.385 0 1 1 -16.77 0Z"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 234.973L264 234.973"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M397.091 234.973L424 234.973"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M440.727 234.973L496.727 234.973"/>
 </g>
 </svg>
