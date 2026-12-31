@@ -146,7 +146,7 @@ ORDER BY month;
 
 <kbd>Ctrl+w +</kbd> and <kbd>Ctrl+w -</kbd> make the panel you are in larger or smaller, <kbd>Ctrl+w &gt;</kbd> and <kbd>Ctrl+w &lt;</kbd> make it wider or narrower, and <kbd>Ctrl+w =</kbd> resets the sizes. They take a count, as in vim. <kbd>+</kbd> alone shows the SQL, the results or any other panel in full screen, and pressed again it puts the others back. The keys and the settings are yours to change too, in [`config.toml`](docs/config.md).
 
-![Making the results taller then shorter and the sidebar wider then narrower, resetting the sizes, then showing the SQL and the results in full screen, one after the other](media/readme/customize.gif)
+![Making the sidebar wider, then the results taller, then the SQL taller, and showing the SQL and the results in full screen, one after the other](media/readme/customize.gif)
 
 ### Protect a database with a read-only profile
 
