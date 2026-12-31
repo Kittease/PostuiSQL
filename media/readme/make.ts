@@ -185,7 +185,7 @@ function reveal(): void {
   // The program in its dark theme, near the end of the story.
   const poster = ["-frames:v", "1", "-vf", "scale=1600:-1:flags=lanczos"]
   ffmpeg(["-ss", "32.3", "-i", video, ...poster, join(here, "reveal.png")])
-  cpSync(join(media, "reveal", "postuisql-reveal-720p.mp4"), join(here, "reveal.mp4"))
+  cpSync(join(media, "reveal", "postuisql-reveal-720p.mp4"), join(here, "postuisql.mp4"))
   console.log(`reveal.gif: ${(statSync(join(here, "reveal.gif")).size / 1e6).toFixed(2)} MB`)
 }
 

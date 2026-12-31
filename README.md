@@ -7,9 +7,9 @@
 A PostgreSQL client for the terminal with vim-style keys: browse and edit your data, write SQL, and keep queries and reports as files beside your code.
 
 <p align="center">
-  <a href="media/readme/reveal.mp4"><img src="media/readme/reveal.gif" width="100%" alt="PostuiSQL in a terminal: thousands of orders scroll by, two of them are edited in place, the SQL of the changes is reviewed and applied, then come the structure of the table, a chart of the same orders and the themes"></a>
+  <a href="media/readme/postuisql.mp4"><img src="media/readme/reveal.gif" width="100%" alt="PostuiSQL in a terminal: thousands of orders scroll by, two of them are edited in place, the SQL of the changes is reviewed and applied, then come the structure of the table, a chart of the same orders and the themes"></a>
   <br>
-  <a href="media/readme/reveal.mp4">Watch it in full quality, with sound</a>
+  <a href="media/readme/postuisql.mp4">Watch it in full quality, with sound</a>
 </p>
 
 ## Install
