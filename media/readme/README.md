@@ -19,7 +19,7 @@ After a change of the reveal video, `node media/readme/make.ts reveal` copies it
 1. Drop the file in the comment box of an issue or a pull request on GitHub. A video must be smaller than 10 MB.
 2. Copy the address it gives, `https://github.com/user-attachments/assets/…`. The comment does not have to be sent.
 3. In `README.md`, replace the address in the section of the feature. It must be alone on its line, with an empty line before and after: GitHub then shows a player.
-4. Say in the paragraph above what the video shows, for those who cannot see it.
+4. Do not describe the video. The paragraph above it explains the feature and its keys, and must be enough for those who cannot see the video.
 
 ## How it is made
 
