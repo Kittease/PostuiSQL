@@ -867,16 +867,18 @@ A capability is added when the interface has something to hide or to say differe
 
 - `Connection` does not change: `query`, `execute`, `openPortal`, `transaction`, `cancel`. An engine without portals gives one that reads page by page in its own way.
 - The text of a value has one form for every engine, that of PostgreSQL today: `t` and `f` for a boolean, `\x` and hexadecimal digits for bytes, `2026-12-31 10:00:00` for a date and time. A driver converts what its server sends. This is why the grid, the charts and the exports need no engine.
-- `typeOid`, `tableOid`, `columnNumber`, `Relation.oid` and `Column.number` keep their names. They are numbers that only the engine understands: PostgreSQL has its own, another engine gives numbers to its types, tables and columns for the time of a connection, the same in the fields of a result and in the catalog. `0` means "computed", which locks the cell.
-- Errors of a server are `ServerError`, with the message, code, detail, hint and position. `PgError` extends it. `problem` says what the code means: `read-only`, `login`, `wrong-password`, `cancelled`, `permission`, `constraint`, `value` or `other`. The interface reads `problem`; the code is only shown.
+- `typeOid`, `tableOid`, `columnNumber`, `Relation.oid` and `Column.number` keep their names. They are numbers that only the engine understands: PostgreSQL has its own, another engine gives numbers to its types, tables and columns for the time of a connection, the same in the fields of a result and in the catalog. `0` means "computed", which locks the cell. A filter must not lock what was editable: MariaDB loses the table of a column under `SELECT * FROM (...) AS q`, and its driver has to find it another way.
+- Errors of a server are `ServerError`, with the message, code, detail, hint and position. `PgError` extends it. `problem` says what the code means: `read-only`, `login`, `wrong-password`, `cancelled`, `permission`, `constraint`, `value` or `other`. The interface reads `problem`; the code is only shown. MySQL and MariaDB give no position. A statement that we cancelled counts as cancelled whatever the server answers: MySQL can end it without an error.
+- A driver that must send the password itself, readable by the server, does it only when the certificate was checked or the user accepts it. PostgreSQL keeps the rule of libpq, in "Product decisions".
 - Every value goes to the server as a bound parameter, in every engine.
 
-**Read-only.** `readOnly: true` promises that the engine refuses every write, whatever is typed, functions and several statements included. Our reading of the SQL is only a second lock, as it is for PostgreSQL. An engine that cannot promise it refuses to open a profile with `read_only = true`, and says why: it never pretends. As `query` without `--write`, reports and `snippets run` rely on the same promise, they refuse too (`4`). An engine that would be left like this is hardly worth adding: the spikes answer this first (TSQL-147 for SQLite, TSQL-148 for MySQL and MariaDB).
+**Read-only.** `readOnly: true` promises that the engine refuses every write, whatever is typed, functions and several statements included. Our reading of the SQL is only a second lock, as it is for PostgreSQL. An engine that cannot promise it refuses to open a profile with `read_only = true`, and says why: it never pretends. As `query` without `--write`, reports and `snippets run` rely on the same promise, they refuse too (`4`). An engine that would be left like this is hardly worth adding: the spikes answer this first (TSQL-147 for SQLite, TSQL-148 for MySQL and MariaDB). According to their documentation, a read-only transaction is not enough on MySQL and MariaDB, since a typed `SET` or a procedure can lift it. Until a way is proven on the servers, `readOnly` is false for them.
 
 #### Dialect
 
 - `src/sql` keeps one tokenizer, one formatter, one completion and one rewriter, which take the dialect. This costs nothing that can be measured: on 5,000 lines, the native tokenizer takes 7 ms with its rules in an object, and 7 ms today.
 - A dialect is always given, never defaulted. A forgotten one would classify a statement with the rules of PostgreSQL, and miss a risk.
+- The rules know the comments that a server runs, `/*! ... */` for MySQL and `/*M! ... */` for MariaDB: they are read as code, or a write could hide in one.
 - Without a connection, the dialect is that of the profile that is chosen, or else of PostgreSQL. A snippet has no engine: it runs on the connection there is. Its `-- @` header is read without a dialect.
 - With `?`, the values are sent in the order in which the parameters are written, and `:since` used twice is sent twice.
 - The history refuses statements that hold a password. The dialect says which words come before one, such as `PASSWORD` or `IDENTIFIED BY`.
@@ -898,6 +900,8 @@ Which schemas belong to the system, that `withoutSystemSchemas` hides, becomes a
 
 - Merging changes, their order and the report of a conflict are shared. `buildChanges` writes the SQL: PostgreSQL compares with `IS NOT DISTINCT FROM`, MySQL with `<=>`, SQLite with `IS`.
 - The rule is the same everywhere: one transaction, each statement matches the key and the original values, and must touch one row. MySQL must then count the rows it found, not those it changed.
+- A value that does not match its own text, such as a `FLOAT` of MySQL, needs a comparison of its own, which `buildChanges` chooses by the type of the column.
+- A table that cannot be rolled back, such as MyISAM, is locked and says why: the queue promises all or nothing.
 - Without `RETURNING`, the engine reads the row again by its key before the commit, in the same transaction. When it cannot, as for a key that a trigger chose, the result says that the row is unknown and the grid reads its window again. It never shows a guess.
 - What the review shows (`BEGIN`, the statements, `COMMIT`) is what is sent, so its first and last lines come from the dialect (`transaction`).
 
