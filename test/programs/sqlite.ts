@@ -1,5 +1,13 @@
 // What node:sqlite gives, natively and with Node. A trial for TSQL-147, that nothing in src/ uses.
-import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
@@ -167,7 +175,9 @@ attempt("read alone", () => {
   alone.close()
   return count
 })
-// On Windows, scriptc 0.6.0 cannot delete a folder that holds a name outside of ASCII: EIO. Windows
-// renames a file only when nothing has it open.
-renameSync(file, join(directory, "shop.db"))
+// On Windows, scriptc 0.6.0 cannot delete a folder that holds a name outside of ASCII: EIO. A
+// read-only connection also leaves the -wal and -shm files, which have that name.
+for (const [index, name] of readdirSync(directory).entries()) {
+  renameSync(join(directory, name), join(directory, `${index}`))
+}
 rmSync(directory, { recursive: true, force: true, maxRetries: 5 })
