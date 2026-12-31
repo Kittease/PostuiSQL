@@ -147,7 +147,27 @@ export const settingDefinitions: readonly SettingDefinition[] = [
             ui: settings.ui,
             theme: settings.theme,
             keys: settings.keys,
-            editor: { command: value },
+            editor: { command: value, autoPairs: settings.editor.autoPairs },
+            grid: settings.grid,
+          }
+        : undefined,
+  },
+  {
+    section: "editor",
+    name: "auto_pairs",
+    description:
+      "Whether the SQL editor closes the brackets and the quotes typed at the end of a line or before a space.",
+    expected: "true or false",
+    defaultValue: defaultSettings.editor.autoPairs,
+    userOnly: false,
+    read: (settings) => settings.editor.autoPairs,
+    apply: (settings, value) =>
+      typeof value === "boolean"
+        ? {
+            ui: settings.ui,
+            theme: settings.theme,
+            keys: settings.keys,
+            editor: { command: settings.editor.command, autoPairs: value },
             grid: settings.grid,
           }
         : undefined,

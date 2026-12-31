@@ -48,6 +48,7 @@ describe("defaults", () => {
         ["ui", "glyphs", ui.glyphs],
         ["ui", "null_text", ui.nullText],
         ["editor", "command", editor.command],
+        ["editor", "auto_pairs", editor.autoPairs],
         ["grid", "window_size", grid.windowSize],
       ],
     )
@@ -83,6 +84,7 @@ app.quit = []
 
 [editor]
 command = "code --wait"
+auto_pairs = false
 
 [grid]
 window_size = 500
@@ -99,7 +101,7 @@ window_size = 500
       { context: null, action: "grid.copy", keys: ["y", "ctrl+c"], file: userFile },
       { context: null, action: "app.quit", keys: [], file: userFile },
     ],
-    editor: { command: "code --wait" },
+    editor: { command: "code --wait", autoPairs: false },
     grid: { windowSize: 500 },
   })
 })
@@ -170,7 +172,7 @@ grid.copy = []
         { context: null, action: "grid.delete-row", keys: ["D", "delete"], file: repositoryFile },
         { context: "component:grid", action: "grid.copy", keys: [], file: repositoryFile },
       ],
-      editor: { command: null },
+      editor: { command: null, autoPairs: true },
       grid: { windowSize: 50 },
     })
   })

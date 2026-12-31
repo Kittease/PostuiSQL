@@ -294,6 +294,31 @@ for (const [columns, rows] of [
   })
 }
 
+describe("pairs", () => {
+  test("what is typed is closed, with the cursor inside", () => {
+    const ui = openEditor("")
+    ui.press("i")
+    ui.terminal.type("count(")
+    const { x, y } = origin(ui)
+    assert.equal(rowsOf(ui)[0], "1   count()")
+    assert.deepEqual([ui.terminal.frame.cursor?.x, ui.terminal.frame.cursor?.y], [x + 10, y])
+    ui.terminal.type(")")
+    assert.equal(textOf(ui), "count()")
+    assert.equal(ui.terminal.frame.cursor?.x, x + 11)
+    paste(ui, "('")
+    assert.equal(textOf(ui), "count()('")
+  })
+
+  test(":set editor.auto_pairs false applies at once to the text that is open", () => {
+    const ui = openEditor("")
+    ui.press(":")
+    ui.terminal.type("set editor.auto_pairs false")
+    ui.press("enter", "i")
+    ui.terminal.type("f('")
+    assert.equal(textOf(ui), "f('")
+  })
+})
+
 describe("the cursor", () => {
   test("has the shape of the mode, and the status line its name", () => {
     const ui = openEditor("one two")
@@ -503,7 +528,8 @@ describe("keys", () => {
     const ui = openEditor("")
     ui.press("i")
     ui.terminal.type("q?+[g1 :")
-    assert.equal(textOf(ui), "q?+[g1 :")
+    // The bracket is closed.
+    assert.equal(textOf(ui), "q?+[g1 :]")
     assert.equal(ui.stops(), 0)
   })
 
@@ -574,20 +600,27 @@ test("opening a table writes the statement that reads it", () => {
   assert.equal(textOf(ui), 'SELECT * FROM public."Odd Names";')
 })
 
-test("typing in 1,000 lines draws a frame quickly", (t) => {
-  const block = `${statement}\n\n/* a comment\n   on two lines */\n\n`
-  const text = block.repeat(101).trimEnd()
-  const ui = openEditor(text, { columns: 160, rows: 50 })
-  assert.ok(ui.app.state.editor.vim.buffer.lines.length >= 1_000)
-  ui.press("5", "0", "0", "G", "A")
-  const times = Array.from({ length: 41 }, () => {
-    const start = performance.now()
-    ui.terminal.type("x")
-    return performance.now() - start
+for (const [lines, typed, written] of [
+  [1_000, "x", /x{41}/],
+  [5_000, "x", /x{41}/],
+  // Opens a pair and goes past its end, in turn.
+  [5_000, "()", /(\(\)){20}/],
+] as const) {
+  test(`typing ${typed} in ${lines} lines draws a frame quickly`, (t) => {
+    const block = `${statement}\n\n/* a comment\n   on two lines */\n\n`
+    const text = block.repeat(Math.ceil(lines / 10)).trimEnd()
+    const ui = openEditor(text, { columns: 160, rows: 50 })
+    assert.ok(ui.app.state.editor.vim.buffer.lines.length >= lines - 10)
+    ui.press(...String(lines / 2), "G", "A")
+    const times = Array.from({ length: 41 }, (_, index) => {
+      const start = performance.now()
+      ui.terminal.type(typed.charAt(index % typed.length))
+      return performance.now() - start
+    })
+    assert.match(textOf(ui), written)
+    // The median, so that a pause of the machine does not fail the test.
+    const time = times.sort((a, b) => a - b)[20] ?? Number.POSITIVE_INFINITY
+    t.diagnostic(`${time.toFixed(2)} ms for each key and its frame`)
+    assert.ok(time < timeLimit(16), `it took ${time.toFixed(2)} ms`)
   })
-  assert.match(textOf(ui), /x{41}/)
-  // The median, so that a pause of the machine does not fail the test.
-  const time = times.sort((a, b) => a - b)[20] ?? Number.POSITIVE_INFINITY
-  t.diagnostic(`${time.toFixed(2)} ms for each key and its frame`)
-  assert.ok(time < timeLimit(16), `it took ${time.toFixed(2)} ms`)
-})
+}

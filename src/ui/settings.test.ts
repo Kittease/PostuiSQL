@@ -235,6 +235,7 @@ describe(":set", () => {
       ["ui.null_text '1'", "ui.null_text is 1 until you quit."],
       ["ui.null_text 2", "ui.null_text is 2 until you quit."],
       ["editor.command code --wait", "editor.command is code --wait until you quit."],
+      ["editor.auto_pairs false", "editor.auto_pairs is false until you quit."],
       ["grid.window_size 50", "grid.window_size is 50 until you quit."],
     ] as const) {
       run(ui, `set ${line}`)
@@ -244,7 +245,7 @@ describe(":set", () => {
       ui: { mouse: false, theme: "light", glyphs: "ascii", nullText: "2" },
       theme: [],
       keys: [],
-      editor: { command: "code --wait" },
+      editor: { command: "code --wait", autoPairs: false },
       grid: { windowSize: 50 },
     })
     assert.equal(ui.terminal.cell(0, 23).bg, themes.light.background)
@@ -286,7 +287,7 @@ describe(":set", () => {
       ["grid.window_size many", "grid.window_size must be a whole number from 1 to 10000."],
       [
         "mouse true",
-        'There is no setting "mouse". Choose one of: ui.mouse, ui.theme, ui.glyphs, ui.null_text, editor.command, grid.window_size, theme.<token>.',
+        'There is no setting "mouse". Choose one of: ui.mouse, ui.theme, ui.glyphs, ui.null_text, editor.command, editor.auto_pairs, grid.window_size, theme.<token>.',
       ],
       ["theme.mutd red", 'There is no colour named "mutd". docs/config.md lists them.'],
       ["theme.mutd", 'There is no colour named "mutd". docs/config.md lists them.'],

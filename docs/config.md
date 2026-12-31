@@ -22,6 +22,7 @@ null_text = "NULL"
 
 [editor]
 # command = "..."
+auto_pairs = true
 
 [grid]
 window_size = 200
@@ -34,6 +35,7 @@ window_size = 200
 | `ui.glyphs` | `"unicode"` | unicode or ascii | What lines, marks and bars are drawn with. `ascii` is for a font or a terminal that does not have the others. |
 | `ui.null_text` | `"NULL"` | text | What the grid shows for NULL. |
 | `editor.command` | not set | a command | The external editor, with its arguments. Without it, `$VISUAL` then `$EDITOR` are followed. A repository cannot set it. |
+| `editor.auto_pairs` | `true` | true or false | Whether the SQL editor closes the brackets and the quotes typed at the end of a line or before a space. |
 | `grid.window_size` | `200` | a whole number from 1 to 10000 | How many rows are read at a time. A change applies to what is opened after it. |
 
 ## Keys

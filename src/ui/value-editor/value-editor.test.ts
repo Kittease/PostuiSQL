@@ -333,6 +333,19 @@ describe("the keys", () => {
     assert.deepEqual(messages(ui), ['"nowhere" was not found.'])
   })
 
+  test("r and the scroll work as in the SQL editor, and quotes are not closed", async () => {
+    const ui = await openNotes()
+    on(ui, "short", "E", "r", "S", "A")
+    ui.terminal.type(" isn't (")
+    const { scroll, vim } = editorOf(ui).editor
+    assert.equal(vim.buffer.text, "Short isn't (")
+    ui.terminal.input(`\x1b[200~${"\nline".repeat(60)}\x1b[201~`)
+    ui.press("escape", "g", "g", "3", "ctrl+x", "ctrl+e")
+    assert.deepEqual([scroll.top, vim.buffer.cursor.line], [3, 3])
+    ui.press("ctrl+y")
+    assert.deepEqual([scroll.top, vim.buffer.cursor.line], [2, 3])
+  })
+
   test("= lays out the whole value again, and refuses what is not valid", async () => {
     const ui = await openNotes()
     on(ui, "small", "E", "d", "G", "i")

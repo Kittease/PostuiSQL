@@ -221,6 +221,7 @@ null_text = "NULL"
 
 [editor]
 # command = "code --wait"  # user scope only; without it, $VISUAL, $EDITOR, then vi
+auto_pairs = true          # close the brackets and the quotes that are typed
 
 [grid]
 window_size = 200          # rows read at a time
@@ -506,6 +507,9 @@ Rules that keep parallel work from colliding:
 - While a search is typed, `state.searching` is its list and takes every key. `modeOf` gives the mode of the next key; `state.mode` is only that of the panels.
 - A component that edits text with modes of its own, such as the SQL editor, is the `input` of its panel and takes each key before the keymap. It gives back the keys it does not use, count included, and the keymap takes them in order. Its commands are registered as actions like any other, and it reads the keys in force from the keymap.
 - The SQL panel shows `state.editor`, which is the one of the active buffer. `openObject` opens a buffer, with `SELECT * FROM schema.table;` for a table or with the text it is given, or shows the one there is as it was left and ignores the text. It returns whether the buffer is new. The title ends with `[+]` while the text differs from what was opened or saved. All editors share one register. The editor goes back to normal mode when its panel loses the focus.
+- `src/ui/editor/pairs.ts` says when a bracket or a quote that is typed in SQL is closed (`editor.auto_pairs`), from the tokens of the text.
+  - `(`, `[`, `'` and `"` are closed at the end of a line or before a space, and never in a string or a comment. Typing the closing one goes past the one that is there, unless a bracket before it in the statement still needs one. Backspace in an empty pair deletes both sides.
+  - Typing a text to its end gives that text, with pairs or without: a doubled quote stays one string. A paste is written as it is. Values edited over the panels have no pairs, since text has apostrophes.
 - Scrolling by lines (`Ctrl+x Ctrl+e` as when vim inserts text, since `Ctrl+e` opens `$EDITOR`, and `Ctrl+y`) works as the wheel does: the cursor only moves to stay in view, and keeps its column.
 - The buffers are in `src/ui/buffers/` and `state.buffers`. What the active one holds is in the fields of the state (`open`, `editor`, `tab`, `grid`, `sources`, `run.results`, `run.failure`, `parameters.shown`, `parameters.failed`, `filter`, `explain`, `structure`): a feature reads and sets those, and does not have to know that there are other buffers. `contentOf` reads any buffer.
   - What a feature keeps for a buffer besides these fields has to be added to `BufferContent`, or it stays on the screen when another buffer is shown. What is typed over the rows, such as the value of a cell or the conditions of the filter builder, is closed by `settle` instead.

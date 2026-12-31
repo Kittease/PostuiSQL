@@ -81,6 +81,8 @@ export interface Settings {
   readonly editor: {
     /** The external editor, or null to follow `$VISUAL` and `$EDITOR`. */
     readonly command: string | null
+    /** Whether the SQL editor closes the brackets and the quotes that are typed. */
+    readonly autoPairs: boolean
   }
   readonly grid: {
     /** How many rows are read at a time. */
@@ -93,6 +95,6 @@ export const defaultSettings: Settings = {
   ui: { mouse: true, theme: "onedark_deep", glyphs: "unicode", nullText: "NULL" },
   theme: [],
   keys: [],
-  editor: { command: null },
+  editor: { command: null, autoPairs: true },
   grid: { windowSize: 200 },
 }

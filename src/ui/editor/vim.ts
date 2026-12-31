@@ -2,6 +2,7 @@
 // `vimCommands`, so that the help can list them and the configuration can change them.
 import type { Key } from "tui"
 import type { Clipboard } from "../../core/index.ts"
+import type { Token } from "../../sql/tokenizer.ts"
 import type { ActiveBinding, Mode } from "../keymap/keymap.ts"
 import { chordOf, formatKeys, parseKeys } from "../keymap/keys.ts"
 import type { Position, Range, SelectionMode, TextBuffer } from "./buffer.ts"
@@ -37,6 +38,7 @@ import {
   put,
   Register,
 } from "./operators.ts"
+import { isInEmptyPair, pairedTyping } from "./pairs.ts"
 import {
   findCharacter,
   matchesInLine,
@@ -115,6 +117,10 @@ export interface VimOptions {
    * default keys.
    */
   bindings?: (mode: VimMode) => readonly ActiveBinding[]
+  /** Whether to close the brackets and the quotes that are typed, read at each key. Not without it. */
+  autoPairs?: () => boolean
+  /** The tokens of the text as it is, or null when it is not SQL: its pairs are not closed then. */
+  tokens?: () => readonly Token[] | null
   /** Scrolls the text by a number of lines, up when it is negative. Without it, nothing scrolls. */
   scroll?: (distance: number) => void
 }
@@ -264,14 +270,9 @@ export const vimCommands: readonly VimCommand[] = [
     vim.leaveInsert(),
   ),
   action("new-line", "break the line", "enter", ["insert"], (vim) => vim.insertText("\n")),
-  action("delete-before", "delete the character before", "backspace", ["insert"], ({ buffer }) => {
-    const { line, column } = buffer.cursor
-    const start =
-      column > 0
-        ? { line, column: column - 1 }
-        : { line: line - 1, column: line > 0 ? buffer.lineLength(line - 1) : 0 }
-    buffer.delete({ start, end: buffer.cursor })
-  }),
+  action("delete-before", "delete the character before", "backspace", ["insert"], (vim) =>
+    vim.deleteBefore(),
+  ),
   action("delete-after", "delete the character after", "delete", ["insert"], ({ buffer }) => {
     const { line, column } = buffer.cursor
     const end =
@@ -521,6 +522,42 @@ export class Vim {
     this.buffer.insert(this.buffer.cursor, text)
   }
 
+  /** Puts a character that was typed at the cursor, with the rules of the pairs. */
+  #type(character: string): void {
+    const { cursor } = this.buffer
+    const typing = pairedTyping(this.buffer, () => this.#pairTokens(), character)
+    if (typing === null) {
+      this.insertText(character)
+      return
+    }
+    if (typing.kind === "close") {
+      this.insertText(character + typing.closing)
+    }
+    this.buffer.moveTo({ line: cursor.line, column: cursor.column + 1 })
+  }
+
+  /** The tokens that tell where pairs are closed, or null when they are not. */
+  #pairTokens(): readonly Token[] | null {
+    const { autoPairs, tokens } = this.#options
+    return autoPairs?.() === true ? (tokens?.() ?? null) : null
+  }
+
+  /** Deletes the character before the cursor, or the line break, or both sides of an empty pair. */
+  deleteBefore(): void {
+    const { buffer } = this
+    const { line, column } = buffer.cursor
+    if (column === 0) {
+      const start = { line: line - 1, column: line > 0 ? buffer.lineLength(line - 1) : 0 }
+      buffer.delete({ start, end: buffer.cursor })
+      return
+    }
+    const isPair = isInEmptyPair(buffer, () => this.#pairTokens())
+    buffer.delete({
+      start: { line, column: column - 1 },
+      end: { line, column: isPair ? column + 1 : column },
+    })
+  }
+
   /** Selects from the cursor, or changes what is selected. Leaves visual mode if it is the same. */
   toggleVisual(selection: SelectionMode): void {
     if (this.#mode === "visual" && this.buffer.selection?.mode === selection) {
@@ -688,7 +725,7 @@ export class Vim {
     }
     const text = this.#mode === "insert" ? typedText(key) : undefined
     if (text !== undefined) {
-      this.insertText(text)
+      this.#type(text)
       return { type: "handled" }
     }
     return { type: "unhandled", keys }

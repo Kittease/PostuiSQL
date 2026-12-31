@@ -242,11 +242,20 @@ export function createApp(
   const commands = createCommands()
   const state: AppState = createState(
     theme === undefined ? settings.value : withThemeName(settings.value, theme),
-    editorOptions(services, keymap, (error) => {
-      const reason = error instanceof Error ? error.message : String(error)
-      notify(state, `Copied inside PostuiSQL only. The system clipboard failed: ${reason}`, "error")
-      host?.redraw()
-    }),
+    editorOptions(
+      services,
+      keymap,
+      (error) => {
+        const reason = error instanceof Error ? error.message : String(error)
+        notify(
+          state,
+          `Copied inside PostuiSQL only. The system clipboard failed: ${reason}`,
+          "error",
+        )
+        host?.redraw()
+      },
+      () => state.settings.editor.autoPairs,
+    ),
   )
   const guards: (() => boolean)[] = []
   let screen: Rect = { x: 0, y: 0, columns: 0, rows: 0 }

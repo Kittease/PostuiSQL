@@ -34,6 +34,7 @@ export function createEditor(
   const editor: EditorState = {
     vim: new Vim(buffer, undefined, {
       ...options,
+      tokens: () => highlighter.tokens?.(buffer.lines) ?? null,
       scroll: (distance) => scrollEditor(editor, distance, editor.rows),
     }),
     options,

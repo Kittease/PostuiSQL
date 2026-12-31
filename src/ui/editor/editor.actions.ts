@@ -44,11 +44,14 @@ export function editorActions(): readonly Action[] {
 /**
  * What every editor of the app is made with. They share one register, and follow the keys of the
  * keymap.
+ *
+ * @param autoPairs whether to close the brackets and the quotes that are typed in SQL.
  */
 export function editorOptions(
   services: Services,
   keymap: Keymap,
   onClipboardError: (error: unknown) => void,
+  autoPairs: () => boolean,
 ): VimOptions {
   return {
     clipboard: services.clipboard,
@@ -57,5 +60,6 @@ export function editorOptions(
     format: formatInBuffer,
     linesToFormat: statementLines,
     bindings: (mode) => keymap.reachable(mode, place),
+    autoPairs,
   }
 }
