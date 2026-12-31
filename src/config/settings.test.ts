@@ -223,8 +223,16 @@ describe("mistakes are reported with the file and the key, and ignored", () => {
       "is not known. The settings of [ui] are mouse, theme, glyphs, null_text",
     ],
     ["[ui]\nmouse = 'yes'", "ui.mouse", "must be true or false"],
-    ["[ui]\ntheme = 1", "ui.theme", "must be dark, light or terminal in quotes"],
-    ["[ui]\ntheme = 'drak'", "ui.theme", "must be dark, light or terminal in quotes"],
+    [
+      "[ui]\ntheme = 1",
+      "ui.theme",
+      "must be onedark_deep, onedark_light, dark, light or terminal in quotes",
+    ],
+    [
+      "[ui]\ntheme = 'drak'",
+      "ui.theme",
+      "must be onedark_deep, onedark_light, dark, light or terminal in quotes",
+    ],
     ["[ui]\nnull_text = false", "ui.null_text", "must be text in quotes"],
     ["[editor]\ncommand = ['vim']", "editor.command", "must be a command in quotes"],
     ["[editor]\ncommand = ' '", "editor.command", "must be a command in quotes"],

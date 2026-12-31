@@ -126,6 +126,129 @@ export const lightTheme: Theme = {
   },
 }
 
+/** The colours of a style of onedark.nvim that the interface uses, by their names there. */
+interface OneDarkPalette {
+  readonly black: Color
+  readonly bg0: Color
+  readonly bg1: Color
+  readonly bg2: Color
+  readonly bg3: Color
+  readonly bgD: Color
+  readonly bgBlue: Color
+  readonly bgYellow: Color
+  readonly fg: Color
+  readonly purple: Color
+  readonly green: Color
+  readonly orange: Color
+  readonly blue: Color
+  readonly yellow: Color
+  readonly cyan: Color
+  readonly red: Color
+  readonly grey: Color
+  readonly lightGrey: Color
+}
+
+// The two palettes below are the styles `deep` and `light` of `lua/onedark/palette.lua` in
+// onedark.nvim, at commit b011f0eb58f2ffb2d84dc10017e28f3adf6db5a3:
+// https://github.com/navarasu/onedark.nvim, MIT License, Copyright (c) 2021 Navarasu.
+
+const deepPalette: OneDarkPalette = {
+  black: "#0c0e15",
+  bg0: "#1a212e",
+  bg1: "#21283b",
+  bg2: "#283347",
+  bg3: "#2a324a",
+  bgD: "#141b24",
+  bgBlue: "#54b0fd",
+  bgYellow: "#f2cc81",
+  fg: "#93a4c3",
+  purple: "#c75ae8",
+  green: "#8bcd5b",
+  orange: "#dd9046",
+  blue: "#41a7fc",
+  yellow: "#efbd5d",
+  cyan: "#34bfd0",
+  red: "#f65866",
+  grey: "#455574",
+  lightGrey: "#6c7d9c",
+}
+
+const lightPalette: OneDarkPalette = {
+  black: "#101012",
+  bg0: "#fafafa",
+  bg1: "#f0f0f0",
+  bg2: "#e6e6e6",
+  bg3: "#dcdcdc",
+  bgD: "#c9c9c9",
+  bgBlue: "#68aee8",
+  bgYellow: "#e2c792",
+  fg: "#383a42",
+  purple: "#a626a4",
+  green: "#50a14f",
+  orange: "#c18401",
+  blue: "#4078f2",
+  yellow: "#986801",
+  cyan: "#0184bc",
+  red: "#e45649",
+  grey: "#a0a1a7",
+  lightGrey: "#818387",
+}
+
+/**
+ * Gives the colours of onedark.nvim the roles they have in its `lua/onedark/highlights.lua`. There,
+ * the current line and the floating windows share `bg1`. Here they can touch, so each style says
+ * which of them has another colour.
+ */
+function oneDarkTheme(palette: OneDarkPalette, overlay: Color, currentRow: Color): Theme {
+  const { black, blue, cyan, fg, green, grey, lightGrey, orange, purple, red, yellow } = palette
+  return {
+    background: palette.bg0,
+    overlay,
+    currentRow,
+    selection: palette.bg3,
+    cursor: palette.bgBlue,
+    // `bg0` is what onedark.nvim writes with on a colour, but it is hard to read in `light`.
+    onCursor: black,
+    text: fg,
+    muted: lightGrey,
+    faint: grey,
+    border: grey,
+    focus: blue,
+    onAccent: black,
+    match: palette.bgYellow,
+    success: green,
+    warning: yellow,
+    error: red,
+    added: green,
+    // Not blue, which is the colour of the focus.
+    changed: yellow,
+    removed: red,
+    series: [blue, orange, cyan, green, purple, yellow],
+    syntax: {
+      keyword: purple,
+      string: green,
+      number: orange,
+      // Lighter than the `grey` of onedark.nvim: a comment has to be read.
+      comment: lightGrey,
+      function: blue,
+      parameter: red,
+    },
+  }
+}
+
+/**
+ * The style `deep` of onedark.nvim. Its `bg2` cannot be told from the selection, so dialogs have the
+ * colour of its side windows.
+ */
+export const oneDarkDeepTheme: Theme = oneDarkTheme(deepPalette, deepPalette.bgD, deepPalette.bg1)
+
+/** The style `light` of onedark.nvim. Its `bgD` is too dark to read colours on. */
+export const oneDarkLightTheme: Theme = oneDarkTheme(
+  lightPalette,
+  lightPalette.bg1,
+  lightPalette.bg2,
+)
+
 /**
  * The 16 colours the user chose for the terminal, on its own background. It cannot know whether
  * that background is dark or light, so it only uses what reads on both: dialogs rely on their
@@ -157,6 +280,8 @@ export const terminalTheme: Theme = {
 
 /** The built-in themes, by the name used in the settings and on the command line. */
 export const themes: Readonly<Record<ThemeName, Theme>> = {
+  onedark_deep: oneDarkDeepTheme,
+  onedark_light: oneDarkLightTheme,
   dark: darkTheme,
   light: lightTheme,
   terminal: terminalTheme,
@@ -258,12 +383,64 @@ export function colorsOf(theme: Theme): ReadonlyMap<string, Color> {
   return colors
 }
 
+/** How much light a `#rrggbb` gives, from 0 to 1, as WCAG defines it. */
+function luminance(color: string): number {
+  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => {
+    const channel = Number.parseInt(color.slice(at, at + 2), 16) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+/**
+ * The contrast of two colours, from 1 to 21, as WCAG defines it. Null when one of them is a colour
+ * of the terminal, which nobody knows.
+ */
+export function contrast(one: Color, other: Color): number | null {
+  if (typeof one === "number" || typeof other === "number") {
+    return null
+  }
+  if (one === "default" || other === "default") {
+    return null
+  }
+  const [first, second] = [luminance(one), luminance(other)]
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05)
+}
+
+/** Below this contrast with the cursor, a colour cannot be read on it. */
+const leastOnCursor = 1.5
+
 /**
  * The theme to draw a row with when the cursor is on it. What is written in a neutral colour
- * becomes `onCursor`; status colours keep their meaning.
+ * becomes `onCursor`. Status colours keep their meaning, except those that cannot be read there.
  */
 export function cursorTheme(theme: Theme): Theme {
-  return onSurface(theme, theme.cursor, theme.onCursor, theme.onCursor, theme.onCursor)
+  const { cursor, onCursor } = theme
+  const readable = (color: Color) =>
+    (contrast(color, cursor) ?? leastOnCursor) < leastOnCursor ? onCursor : color
+  return {
+    background: cursor,
+    overlay: theme.overlay,
+    currentRow: theme.currentRow,
+    selection: theme.selection,
+    cursor,
+    onCursor,
+    text: onCursor,
+    muted: onCursor,
+    faint: onCursor,
+    border: theme.border,
+    focus: onCursor,
+    onAccent: theme.onAccent,
+    match: theme.match,
+    success: readable(theme.success),
+    warning: readable(theme.warning),
+    error: readable(theme.error),
+    added: readable(theme.added),
+    changed: readable(theme.changed),
+    removed: readable(theme.removed),
+    series: theme.series,
+    syntax: theme.syntax,
+  }
 }
 
 /** The theme to draw the current row with, in a list without the focus. */

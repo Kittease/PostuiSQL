@@ -8,7 +8,7 @@ import { createKeymap } from "../keymap/keymap.ts"
 import { typedText } from "../keymap/keys.ts"
 import { actionsOnList, typeSearch } from "../list.actions.ts"
 import { createState } from "../state.ts"
-import { themes } from "../theme.ts"
+import { cursorTheme, themes } from "../theme.ts"
 import {
   createList,
   currentItem,
@@ -640,7 +640,7 @@ test("a custom row draws what it wants in the colours of its background", () => 
       const { fg, bg } = ui.terminal.cell(x, y)
       return { fg, bg }
     }
-    assert.deepEqual(look(0, 0), { fg: theme.added, bg: theme.cursor })
+    assert.deepEqual(look(0, 0), { fg: cursorTheme(theme).added, bg: theme.cursor })
     assert.deepEqual(look(2, 0), { fg: theme.onCursor, bg: theme.cursor })
     assert.deepEqual(look(7, 0), { fg: theme.onCursor, bg: theme.cursor })
     assert.deepEqual(look(2, 1), { fg: theme.muted, bg: theme.background })

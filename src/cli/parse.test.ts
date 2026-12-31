@@ -172,7 +172,10 @@ describe("without a command", () => {
       assert.ok(invocation.kind === "ui")
       assert.equal(invocation.theme, theme)
     }
-    refuses(["--theme", "ligth"], /--theme must be dark, light or terminal, not "ligth".*light\?/)
+    refuses(
+      ["--theme", "ligth"],
+      /--theme must be onedark_deep, onedark_light, dark, light or terminal, not "ligth".*light\?/,
+    )
     refuses(["query", "--theme", "light"], /Unknown flag --theme/)
   })
 

@@ -9,7 +9,7 @@ import { type ThemeName, themeNames } from "../core/index.ts"
 import { focusPanel, notify, openObject, setTheme } from "./actions.ts"
 import { put } from "./draw.ts"
 import { type AppState, mainPanels, type PanelId, sidebarPanels } from "./state.ts"
-import { type Theme, themes } from "./theme.ts"
+import { colorsOf, contrast as contrastOf, cursorTheme, type Theme, themes } from "./theme.ts"
 
 /** The shell with everything it can paint: tabs, the read-only badge and a notification. */
 function showEverything(state: AppState): void {
@@ -96,10 +96,10 @@ function surfacesOf(theme: Theme): Color[] {
   return [background, overlay, currentRow, selection, cursor, focus, match]
 }
 
-test("every surface of the dark and light themes has its own colour", () => {
-  for (const theme of [themes.dark, themes.light]) {
-    const surfaces = surfacesOf(theme)
-    assert.equal(new Set(surfaces).size, surfaces.length)
+test("every surface of a theme with its own colours differs from the others", () => {
+  for (const name of themeNames.filter((other) => other !== "terminal")) {
+    const surfaces = surfacesOf(themes[name])
+    assert.equal(new Set(surfaces).size, surfaces.length, name)
   }
 })
 
@@ -116,18 +116,11 @@ test("the terminal theme only uses the 16 colours, and leaves the background alo
   assert.equal(ui.terminal.cell(columns - 1, rows - 1).bg, "default")
 })
 
-/** The contrast of two `#rrggbb` colours, from 1 to 21, as WCAG defines it. */
+/** The contrast of two `#rrggbb` colours. */
 function contrast(one: Color, other: Color): number {
-  const [light = 0, dark = 0] = [one, other]
-    .map((color) => {
-      const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => {
-        const channel = Number.parseInt(String(color).slice(at, at + 2), 16) / 255
-        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
-      })
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue
-    })
-    .toSorted((a, b) => b - a)
-  return (light + 0.05) / (dark + 0.05)
+  const ratio = contrastOf(one, other)
+  assert.ok(ratio !== null, `${one} on ${other}`)
+  return ratio
 }
 
 test("text is readable on every surface of the dark and light themes", () => {
@@ -153,6 +146,93 @@ test("text is readable on every surface of the dark and light themes", () => {
       assert.ok(ratio >= least, `${name}: onAccent on ${token} is ${ratio.toFixed(1)}`)
     }
   }
+})
+
+/** `lua/onedark/palette.lua` of onedark.nvim at commit b011f0eb, without the shades of a diff. */
+const oneDarkPalettes = {
+  onedark_deep: `
+    black #0c0e15 bg0 #1a212e bg1 #21283b bg2 #283347 bg3 #2a324a bg_d #141b24 bg_blue #54b0fd
+    bg_yellow #f2cc81 fg #93a4c3 purple #c75ae8 green #8bcd5b orange #dd9046 blue #41a7fc
+    yellow #efbd5d cyan #34bfd0 red #f65866 grey #455574 light_grey #6c7d9c dark_cyan #1b6a73
+    dark_red #992525 dark_yellow #8f610d dark_purple #862aa1`,
+  onedark_light: `
+    black #101012 bg0 #fafafa bg1 #f0f0f0 bg2 #e6e6e6 bg3 #dcdcdc bg_d #c9c9c9 bg_blue #68aee8
+    bg_yellow #e2c792 fg #383a42 purple #a626a4 green #50a14f orange #c18401 blue #4078f2
+    yellow #986801 cyan #0184bc red #e45649 grey #a0a1a7 light_grey #818387 dark_cyan #2b5d63
+    dark_red #833b3b dark_yellow #7c5c20 dark_purple #79428a`,
+} as const
+
+/**
+ * The least contrasts of the onedark themes, as high as their palettes allow: on each surface, that
+ * of plain text, of the other colours, and of `muted`, which comments share.
+ */
+const oneDarkFloors = {
+  onedark_deep: {
+    surfaces: {
+      background: [6.4, 4.6, 3.8],
+      overlay: [6.8, 4.9, 4.1],
+      currentRow: [5.8, 4.2, 3.5],
+      selection: [5, 3.6, 3],
+    },
+    onCursor: 8.2,
+    onAccent: 4.6,
+  },
+  onedark_light: {
+    surfaces: {
+      background: [10.8, 3, 3.6],
+      overlay: [9.9, 2.8, 3.3],
+      currentRow: [9, 2.5, 3],
+      selection: [8.2, 2.3, 2.7],
+    },
+    onCursor: 7.9,
+    onAccent: 3.9,
+  },
+} as const
+
+for (const name of ["onedark_deep", "onedark_light"] as const) {
+  const theme = themes[name]
+
+  test(`every colour of ${name} is in the palette of onedark.nvim`, () => {
+    const palette = oneDarkPalettes[name].match(/#[0-9a-f]{6}/g) ?? []
+    assert.equal(palette.length, 22)
+    for (const [token, color] of colorsOf(theme)) {
+      assert.ok(palette.includes(String(color)), `${token} is ${color}`)
+    }
+  })
+
+  test(`text of ${name} is as readable as its palette allows`, () => {
+    const { text, onCursor, onAccent, cursor, focus, muted, match, syntax } = theme
+    const { success, warning, error, added, changed, removed } = theme
+    const colored = { focus, success, warning, error, added, changed, removed }
+    const floors = oneDarkFloors[name]
+    for (const surface of ["background", "overlay", "currentRow", "selection"] as const) {
+      const [plain, others, weak] = floors.surfaces[surface]
+      for (const [token, color] of Object.entries({ text, muted, ...colored, ...syntax })) {
+        const least = color === text ? plain : color === muted ? weak : others
+        const found = contrast(color, theme[surface])
+        assert.ok(found >= least, `${token} on ${surface} is ${found.toFixed(2)}`)
+      }
+    }
+    assert.ok(contrast(onCursor, cursor) >= floors.onCursor, "onCursor")
+    for (const [token, color] of Object.entries({ ...colored, match, muted })) {
+      const found = contrast(onAccent, color)
+      assert.ok(found >= floors.onAccent, `onAccent on ${token} is ${found.toFixed(2)}`)
+    }
+  })
+}
+
+test("a status under the cursor can be read, in its own colour where possible", () => {
+  for (const name of themeNames.filter((other) => other !== "terminal")) {
+    const theme = cursorTheme(themes[name])
+    const { success, warning, error, added, changed, removed } = theme
+    for (const color of [success, warning, error, added, changed, removed]) {
+      assert.ok(contrast(color, theme.background) >= 1.5, `${name}: ${color}`)
+    }
+  }
+  const { dark, terminal } = themes
+  assert.equal(cursorTheme(dark).error, dark.error)
+  assert.equal(cursorTheme(terminal).error, terminal.error)
+  assert.equal(cursorTheme(themes.onedark_deep).changed, themes.onedark_deep.onCursor)
 })
 
 test("the series of a chart have as many distinct colours in every theme", () => {
