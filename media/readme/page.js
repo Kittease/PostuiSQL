@@ -2,7 +2,10 @@
 import { cell } from "/reveal/cells.js"
 import { drawScreen, screenAt } from "/reveal/page/terminal.js"
 
-const name = new URLSearchParams(location.search).get("clip")
+const asked = new URLSearchParams(location.search)
+const name = asked.get("clip")
+/** The pixels for each unit of the drawing: 2 for a video, whose text is then sharper. */
+const scale = Number(asked.get("scale") ?? 1)
 const recording = await (await fetch(`/readme/out/${name}.json`)).json()
 await Promise.all(
   ["400 28px", "700 28px", "italic 400 28px"].map((font) =>
@@ -17,8 +20,8 @@ const foot = recording.keys.length > 0 ? 52 : margin
 const size = (width - 2 * margin) / (recording.columns * cell.width)
 const height = Math.round((margin + recording.height * cell.height * size + foot) / 2) * 2
 const canvas = document.querySelector("canvas")
-canvas.width = width
-canvas.height = height
+canvas.width = width * scale
+canvas.height = height * scale
 const ctx = canvas.getContext("2d")
 
 const start = recording.marks.start
@@ -84,7 +87,12 @@ window.renderAt = (time) => {
   const screen = screenAt(recording, start + time)
   const colours = coloursOf(screen)
   ctx.fillStyle = colours.background
-  ctx.fillRect(0, 0, width, height)
-  drawScreen(ctx, recording, screen, { x: margin, y: margin, size, ...colours })
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  // The program is drawn at its real size, so that its lines stay on whole pixels.
+  const edge = margin * scale
+  drawScreen(ctx, recording, screen, { x: edge, y: edge, size: size * scale, ...colours })
+  ctx.save()
+  ctx.scale(scale, scale)
   drawKeys(time, colours)
+  ctx.restore()
 }

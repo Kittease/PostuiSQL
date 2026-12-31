@@ -1,6 +1,7 @@
 // Makes the clips of the README: node media/readme/make.ts [name ...]
 // It records the real program on a copy of the seed, draws each screen, and writes one GIF for each.
 // The name `reveal` makes the files of the reveal video, from the video itself.
+// `--mp4 [name ...]` draws the last recordings as videos in out/mp4, twice as large, and no GIF.
 import { spawn, spawnSync } from "node:child_process"
 import {
   cpSync,
@@ -104,7 +105,8 @@ function serve(): Promise<string> {
   })
 }
 
-async function draw(url: string, name: string): Promise<void> {
+/** Draws a clip as a GIF, or as a video for a page that plays one. */
+async function draw(url: string, name: string, asVideo: boolean): Promise<void> {
   const { marks } = JSON.parse(readFileSync(`${out}${name}.json`, "utf8")) as {
     marks: Record<string, number>
   }
@@ -117,24 +119,32 @@ async function draw(url: string, name: string): Promise<void> {
     console.error(error)
     process.exit(1)
   })
-  await page.goto(`${url}/readme/page.html?clip=${name}`)
+  await page.goto(`${url}/readme/page.html?clip=${name}&scale=${asVideo ? 2 : 1}`)
   await page.waitForFunction("window.renderAt !== undefined")
-  const file = join(here, `${name}.gif`)
+  const file = asVideo ? `${out}mp4/${name}.mp4` : join(here, `${name}.gif`)
+  const rate = asVideo ? 30 : images
   const filter =
     "split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];" +
     "[b][p]paletteuse=dither=none:diff_mode=rectangle"
   const encoder = spawn(
     "ffmpeg",
     [
-      ...["-v", "error", "-y", "-f", "image2pipe", "-c:v", "png", "-r", String(images), "-i", "-"],
-      ...["-filter_complex", filter, "-loop", "0", file],
+      ...["-v", "error", "-y", "-f", "image2pipe", "-c:v", "png", "-r", String(rate), "-i", "-"],
+      ...(asVideo
+        ? [
+            ...["-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p"],
+            ...["-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709"],
+            ...["-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart"],
+          ]
+        : ["-filter_complex", filter, "-loop", "0"]),
+      file,
     ],
     { stdio: ["pipe", "inherit", "inherit"] },
   )
   const ended = new Promise<number | null>((resolve) => encoder.on("close", resolve))
-  for (let index = 0; index < length * images; index += 1) {
+  for (let index = 0; index < length * rate; index += 1) {
     const data = (await page.evaluate(
-      `window.renderAt(${index / images}); document.querySelector("canvas").toDataURL("image/png")`,
+      `window.renderAt(${index / rate}); document.querySelector("canvas").toDataURL("image/png")`,
     )) as string
     encoder.stdin?.write(Buffer.from(data.slice(data.indexOf(",") + 1), "base64"))
   }
@@ -143,11 +153,14 @@ async function draw(url: string, name: string): Promise<void> {
   if ((await ended) !== 0) {
     throw new Error("ffmpeg failed. Its message above says why.")
   }
+  const megabytes = (statSync(file).size / 1e6).toFixed(2)
+  console.log(`${name}.${asVideo ? "mp4" : "gif"}: ${length.toFixed(1)} s, ${megabytes} MB`)
+  if (asVideo) {
+    return
+  }
   // One picture each second, to look at the clip without playing it.
   const sheet = ["-vf", "fps=1,scale=800:-1,tile=3x4:padding=6", "-frames:v", "1"]
   ffmpeg(["-i", file, ...sheet, `${out}${name}.png`])
-  const megabytes = (statSync(file).size / 1e6).toFixed(2)
-  console.log(`${name}.gif: ${length.toFixed(1)} s, ${megabytes} MB`)
 }
 
 function ffmpeg(args: string[]): void {
@@ -195,7 +208,8 @@ async function each(list: readonly Clip[], work: (clip: Clip) => Promise<void>):
 if (!existsSync(join(bin, "postuisql"))) {
   throw new Error("There is no dist/postuisql. Run npm run build at the root of the repository.")
 }
-const asked = process.argv.slice(2)
+const asVideo = process.argv.includes("--mp4")
+const asked = process.argv.slice(2).filter((name) => name !== "--mp4")
 if (asked.includes("reveal")) {
   reveal()
 }
@@ -203,22 +217,24 @@ const chosen = clips.filter(({ name }) => asked.length === 0 || asked.includes(n
 if (chosen.length === 0) {
   process.exit()
 }
-mkdirSync(out, { recursive: true })
-ensureTemplate()
-dropDatabase(database)
-cloneSeed(database)
-try {
-  await each(
-    chosen.filter(({ writes }) => !writes),
-    recordClip,
-  )
-  await each(
-    chosen.filter(({ writes }) => writes),
-    recordClip,
-  )
-} finally {
+mkdirSync(`${out}mp4`, { recursive: true })
+if (!asVideo) {
+  ensureTemplate()
   dropDatabase(database)
+  cloneSeed(database)
+  try {
+    await each(
+      chosen.filter(({ writes }) => !writes),
+      recordClip,
+    )
+    await each(
+      chosen.filter(({ writes }) => writes),
+      recordClip,
+    )
+  } finally {
+    dropDatabase(database)
+  }
 }
 const url = await serve()
-await each(chosen, ({ name }) => draw(url, name))
+await each(chosen, ({ name }) => draw(url, name, asVideo))
 process.exit()

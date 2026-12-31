@@ -12,6 +12,8 @@ It needs Docker with the development database (`npm run db:up`), Google Chrome, 
 
 After a change of the reveal video, `node media/readme/make.ts reveal` makes `reveal.gif`, `reveal.mp4` and `reveal.png` from it. It is left out of the command above, because it needs the video, which is not in git.
 
+`node media/readme/make.ts --mp4` draws the last recordings as videos in `out/mp4/`, twice as large and without sound, to upload by hand where a page plays a video. They are not in git, and no GIF changes.
+
 ## How it is made
 
 - `clips.ts` has what is typed in each clip, with its pauses: a clip plays at the speed of its recording.
