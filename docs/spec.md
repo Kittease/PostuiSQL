@@ -33,7 +33,9 @@ Out of v1 (tickets exist in the Backlog lane): UI-driven DDL, admin screens, SSH
 
 ## Layout
 
-The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the visual reference.
+The user decides where each panel is, how large, and whether it is shown. What follows is the target. A paragraph marked **(not built)** is only designed: "Until then", at the end of the section, says what the program does today instead.
+
+The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the visual reference of the default layout.
 
 ```
 ╭─ 1 Profiles ──────╮╭─ 5 SQL · orders ─────────────────────────╮
@@ -51,32 +53,119 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
  i edit · o new · dd delete · Space select · f filter · ? help
 ```
 
-- Sidebar, top to bottom: **1 Profiles**, **2 Schema**, **3 Changes**, **4 Queries & reports**. On a short terminal the focused sidebar panel expands and the others collapse to one line.
-- The user can change two sizes: the width of the sidebar, and the height of SQL against Results. `Ctrl+w +` makes the focused panel larger: taller in the main pane, and wider in the sidebar, where the heights follow the focus and the content. `Ctrl+w >` makes any panel wider. A count is a number of rows or columns.
-  - The sidebar keeps at least 26 columns, the main pane 34, SQL 5 rows and Results 7. A size that the screen has no room for is reduced on the screen only, and comes back with the room.
-  - The zoom changes no size. A size that was not changed follows the screen and the statement, and `Ctrl+w =` goes back to that.
-- `Ctrl+w s` or `:sidebar` hides the sidebar, and shows it again with the width it had. Hidden, SQL and Results have all the columns, and the end of the hint line says how to show it.
-  - A hidden panel is not a place to move to, like a closed window of vim: `Tab` and `Ctrl+h` skip the sidebar, so that `Tab` goes between SQL and Results. `g1` to `g4` name a panel, as the numbers of LazyGit do: they show the sidebar again, and it stays.
-  - When the focus is in the sidebar and it is hidden, the focus goes to the main panel that had it last.
-  - It is the same the next time, even when the connection fails or no profile was given.
-  - The zoom does not change it, and it is not hidden or shown while a panel is zoomed. `Ctrl+w =` does not show it. While it is hidden, only the border between SQL and Results can move.
-- SQL and Results are stacked, or side by side. `Ctrl+w H` and `Ctrl+w L` put the focused one on the left or on the right of the other, and `Ctrl+w K` and `Ctrl+w J` above or below it. `:layout side-by-side` and `:layout stacked` do it from any panel and keep their order. Other panels do not move: in the sidebar these keys only say so.
-  - `layout.main` is where they start. What the user chose with the keys or `:layout` is remembered and wins, except over a later `:set layout.main`, which lasts until the app closes.
-  - Side by side, each has half of the main pane, and all of its height. `Ctrl+w >` and `<` move the border between them, and so do `+` and `-`, since larger can only mean wider there. The width of the sidebar then changes from the sidebar. `Ctrl+w =` resets the widths and leaves the places.
-  - SQL keeps at least 26 columns and Results 34, which are the two columns of the smallest terminal: what they show is known to be readable there. The sidebar gives them room when it was made wider. So they fit from 86 columns next to the sidebar, and always without it.
-  - On a narrower screen they are stacked, on the screen only, and come back side by side with the room. A message says so the first time, and each time a key asks for it.
-  - `Ctrl+h/j/k/l` follow the screen: side by side, SQL and Results are two steps to the right of the sidebar. `Tab` and `g1` to `g6` follow the numbers, which do not change.
+- The panels are **1 Profiles**, **2 Schema**, **3 Changes**, **4 Queries & reports**, **5 SQL** and **6 Results**. Their numbers never change, wherever they are: they are those of the default layout, down the left column, then down the right one. Panels 1 to 4 are the *lists*.
+- Results tabs: Results, Structure, Chart, Explain, Relations (Structure only for a table or a query that gave columns, Relations only for a table).
+- Bottom: a status line (mode, profile, open object, read-only badge, queued count, pending keys, notifications) and a hint line (or the `:` command line). They are not a part of the layout.
+  - A message that does not fit in the status line is written in full above it, over the whole width. The panels give it the rows, and get them back when it leaves. It has at most 5 rows, and leaves at least 12 to the panels: the end of a longer one is in `:messages`.
 - The smallest terminal is 60x16. Below, a single message asks for more room.
 - A terminal can have fewer colours, glyphs and keys than the prototype uses. `docs/terminals.md` says what was checked in which one, and how.
-- Main pane: **5 SQL** above **6 Results**, unless the user places them otherwise. Results tabs: Results, Structure, Chart, Explain, Relations (Structure and Relations only for a table).
-- Opening a report replaces panels 5 and 6 with a dashboard, until it is closed. What was in these panels is then back.
+- Grid row marks: `+` new, `~` changed, `-` deleted. Meaning never relies on colour alone.
+
+### The tree (not built)
+
+- A layout is a tree. A leaf is a panel. A node is a row, whose parts are side by side, or a column, whose parts are one above the other. The parts are panels, or nodes of the other kind: a row in a row is one row, and a node with one part is that part.
+- Each of the six panels is in the tree exactly once. A hidden panel keeps its place, so there is always one to show it in. A panel is never there twice, and several panels never share a place as tabs: the buffers and the results already have tabs.
+- Hiding a panel does not change the tree: its neighbours take its room, and give it back.
+- At least one panel is shown, and the focus is never on a hidden one.
+- The default layout is `1/2/3/4 | 5/6`, made from the `place` of the panel files. It draws exactly what `v0.1.0` draws, at every size.
+
+### Writing a layout (not built)
+
+A layout is one line. `|` puts parts side by side, `/` puts them one above the other and binds more tightly, and parentheses group. A size follows its part after a colon.
+
+| Line | What it is |
+| --- | --- |
+| `1/2/3/4 \| 5/6` | the default layout |
+| `5 \| 6` | the query on the left, its results on the right |
+| `2/5 \| 6` | the schema above the SQL, the results on the whole right |
+| `6/(1/2/3/4 \| 5)` | the results over the whole width, the rest below |
+| `(1/2/3/4):40 \| 5:30%/6` | the default layout, with lists of 40 columns and SQL on 30 % of the height |
+
+- A size is a number of columns in a row and of rows in a column, borders included, or a percentage of that row or column. A part without one is automatic.
+- `-` before a panel hides it where it is: `2/-3/5 | 6`. A panel that is not in the line is hidden too. When it is shown, the missing lists are in a column on the far left, 5 is above 6, 6 is below 5, and both are on the far right when neither is there.
+- In `config.toml`, each key of `[layout]` is a name, and its value a line. A repository can have some, and wins over the user for the same name.
+
+  ```toml
+  [layout]
+  default = "1/2/3/4 | 5/6"    # what PostuiSQL starts with
+  focus = "5 | 6"
+  review = "2/5 | 6"
+  ```
+
+- Only `default` exists without a file, and a file can change it. A name starts with a letter and has letters, digits, `-` and `_`. `reset` is not a name.
+- `:layout <name>` shows a layout, and `:layout <line>` one that has no name, such as `:layout 2/5 | 6`. `:layout` alone writes the line of the one on the screen, ready for `config.toml`. `:layout reset` forgets what the keys changed. `Ctrl+w Space` goes to the next name, in the order of the files, `default` first.
+- A wrong line is a mistake as any other in `config.toml`: it is reported with its file, its line and its key, and only that name is left out. When it is `default`, the app starts with the built-in one. A panel written twice, a number that is no panel, a parenthesis that is not closed and a size of 0 are mistakes.
+
+### Sizes (not built, except for the default layout)
+
+What was not given a size follows the screen and the content:
+
+- In a row that has SQL or Results, a part with only lists has 34 columns from 120 columns, 30 from 96, and otherwise 26. The other parts share the rest equally.
+- In a column, SQL above or below Results has the height of its statement, from 8 rows to two fifths of the column. Profiles has the height of its content, up to a quarter. The other parts share the rest: Changes and Queries & reports have one share each, and any other part two.
+- One part of each row and column takes what the others leave, and is never given a size by the keys: the one that shows Results, or else SQL, Schema, Queries & reports, Changes, Profiles. Parts without a size go first. Hidden panels do not count.
+- A column with at least two lists and less than 8 rows for each of its parts is *folded*: the list that had the focus last is open, and the other lists have 3 rows. This holds for every column, and is what a short terminal does to the default layout below 32 rows.
+- A panel has at least 26 columns, and 34 for Results. It has at least 3 rows, 5 for SQL and 7 for Results: what the smallest terminal gives them in the default layout. A size that the screen has no room for is reduced on the screen only, and comes back with the room.
+
+`Ctrl+w >` and `<` move the border on the right of the panel, or on its left when it is the last one. `Ctrl+w +` and `-` do it for the border below, or above. The border is that of the nearest row, or column, where the panel has a neighbour. A count is a number of columns or rows.
+
+- Only that border moves: the other parts of the row or column are given the sizes they have on the screen.
+- A panel without a neighbour above or below, or in a folded column, gets wider with `+`: larger can only mean that there.
+- `Ctrl+w =` makes every size automatic, those of the file included, and moves nothing. `:layout reset` puts back those of the file.
+
+### No room (not built)
+
+- When a row lacks the columns for the least widths of its parts, or a column the rows, the part that had the focus the longest ago leaves the screen, then the next one, until the others fit. The part with the focus always stays, and one panel fits on every screen.
+- It is on the screen only: the layout does not change, and the parts come back with the room. Going to a panel that has left, with `g1` to `g6`, `Tab` or `Ctrl+h/j/k/l`, brings it back in place of another one.
+- A message says so the first time: `No room for every panel: g1 to g6 show the others.`
+- The default layout fits from 60x16, so nothing ever leaves it.
+
+### Keys (not built)
+
+The keys are those of vim for its windows, wherever vim has one.
+
+| Keys | What they do |
+| --- | --- |
+| `Ctrl+w H` `J` `K` `L` | put the panel at the far left, at the bottom, at the top or at the far right of the screen, over its whole height or width |
+| `Ctrl+w 2 J`, and `2 Ctrl+w J` | put it below panel 2, in the room of panel 2. `H`, `K` and `L` likewise: on the left, above, on the right |
+| `Ctrl+w x` | exchange it with the next part of its row or column, or with the one before when it is the last |
+| `Ctrl+w 3 x` | exchange it with panel 3, wherever that one is |
+| `Ctrl+w r` `R` | rotate the parts of its row or column forward, or back. A count is a number of times |
+| `Ctrl+w c` | hide it. The focus goes to the panel that had it before |
+| `Ctrl+w s`, `:sidebar` | hide the lists that are shown, wherever they are. When none is, show those that it hid, or else all four |
+| `Ctrl+w Space` | go to the next named layout |
+| `g1` to `g6` | go to a panel, and show it when it is hidden |
+
+- The user points at a panel by its number, which its border shows. Vim has the same meaning for the count of `x`, and none for that of `H`, `J`, `K` and `L`.
+- The focus stays on the panel that moves. In vim it stays at the place, but here a panel is known by its number, and the same key again then takes the change back.
+- A panel that moves in its own row or column keeps its size. Elsewhere, its size is automatic.
+- A hidden panel is not a place to move to, like a closed window of vim: `Tab` and `Ctrl+h/j/k/l` skip it, and a count that names it is refused with a message that says how to show it. So is hiding the only panel left.
+- `Ctrl+h/j/k/l` follow the tree: they go to the next part on that side, in the nearest row or column that has one. In a part with several panels, they go to the nearest one along the way, and to the one that had the focus last across it. `Tab` follows the numbers.
+- What gives the focus to a panel shows it: opening a table shows Results. Running or explaining a statement shows Results too, and leaves the focus where it is.
+- While a panel is zoomed, these keys do nothing and say why.
+
+### Zoom and reports
+
+- `+` shows the panel with the focus alone on the whole screen, and pressed again puts the others back. It changes neither the layout nor a size.
+- Opening a report replaces panels 5 and 6 with a dashboard, until it is closed. What was in these panels is then back. The dashboard is drawn in the place of 6, and 5 leaves the screen as a hidden panel does: next to 6, it gives its room to the dashboard, and elsewhere to its own neighbours. Its place does not change.
   - Its blocks follow the rows and widths of the file. On a narrow terminal, a row continues on the line below rather than having blocks that cannot be read. When the lines need more rows than there are, those around the block with the focus are shown, and the last row says how many blocks are above and below.
   - `z` shows the block with the focus alone, in all the room of the dashboard, and on the whole screen when the panel is zoomed with `+`. The two are independent. It is not written in the file.
-- Main pane: **5 SQL** above **6 Results**, unless the user places them otherwise. Results tabs: Results, Structure, Chart, Explain, Relations (Structure only for a table or a query that gave columns, Relations only for a table).
-- Opening a report replaces panels 5 and 6 with a dashboard.
-- Bottom: a status line (mode, profile, open object, read-only badge, queued count, pending keys, notifications) and a hint line (or the `:` command line).
-  - A message that does not fit in the status line is written in full above it, over the whole width. The panels give it the rows, and get them back when it leaves. It has at most 5 rows, and leaves at least 12 to the panels: the end of a longer one is in `:messages`.
-- Grid row marks: `+` new, `~` changed, `-` deleted. Meaning never relies on colour alone.
+
+### What is remembered (not built)
+
+`state/panels.json` has the name of the layout and, once the keys or `:layout <line>` changed it, its line: `{"name":"review","layout":"(2/5):70 | 6"}`. The line wins over the one of `config.toml`, until `:layout reset` or the name of a layout. Without a change there is only the name, so that an edit of `config.toml` is followed.
+
+- `"sidebar"` has the lists that `Ctrl+w s` shows again, while it hides some.
+- The two sizes of `v0.1.3` are still read when there is no `"layout"`: `"sidebarColumns"` for the lists and `"sqlRows"` for SQL, in the built-in layout. They are no longer written.
+- A name that no file has any more counts as `default`, and a wrong line as none.
+
+### Until then
+
+The program has the default layout with two sizes, and two changes that were never released. The model replaces them, and a ticket that builds a part above removes what it replaces here.
+
+- `Ctrl+w +` makes the focused panel larger: taller in SQL and Results, and wider in the lists. `Ctrl+w >` makes any panel wider. The lists keep at least 26 columns, the main pane 34, SQL 5 rows and Results 7. `Ctrl+w =` goes back to the automatic sizes.
+- `Ctrl+w s` or `:sidebar` hides the four lists together, and shows them again with the width they had. The focus then goes to the main panel that had it last. It is the same the next time, even when the connection fails or no profile was given. It becomes the key of the table above.
+- `Ctrl+w H`, `L`, `K` and `J` put SQL or Results on the left, on the right, above or below the other one. In a list they only say so. `:layout side-by-side` and `:layout stacked` do it from any panel, and `layout.main` is where they start. What the user chose wins, except over a later `:set layout.main`. All of this goes away: the same keys move any panel, and the setting is replaced by the names of `[layout]`.
+  - Side by side, each has half of the main pane, and `Ctrl+w >` `<` `+` `-` move the border between them. They fit from 86 columns next to the lists, and always without them. On a narrower screen they are stacked, on the screen only, and a message says so.
 
 ## Default keys
 
