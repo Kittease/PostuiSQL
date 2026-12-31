@@ -19,3 +19,6 @@ export const authBinaryPath = join("dist", `smoke-auth${suffix}`)
 
 /** Where the benchmark builds the program that it measures, relative to the root of the repository. */
 export const benchBinaryPath = join("dist", `bench${suffix}`)
+
+/** Where the benchmark builds the program for what v0.1.0 did not have, from the same root. */
+export const addedBenchBinaryPath = join("dist", `bench-added${suffix}`)

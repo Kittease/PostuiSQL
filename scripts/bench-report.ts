@@ -1,4 +1,5 @@
-// What the numbers of `npm run bench` mean: the budgets, and the table that compares them.
+// What the numbers of `npm run bench` mean: the budgets, and the table that compares them. Every
+// budget is also in docs/spec.md.
 
 /** The limits of the interface as a native executable, in milliseconds or megabytes. */
 export interface Budget {
@@ -14,6 +15,24 @@ export const frameBudget: Budget = { limit: 8, unit: "ms" }
 
 /** The most memory the program ever needed. */
 export const memoryBudget: Budget = { limit: 150, unit: "MB" }
+
+/** The time from the start of the program to the tables of the server on the screen. */
+export const connectBudget: Budget = { limit: 100, unit: "ms" }
+
+/** The time from the key that opens `audit.events` to its last row. */
+export const lastRowBudget: Budget = { limit: 200, unit: "ms" }
+
+/** The time from the key that changes a filter to the rows it keeps. */
+export const filterBudget: Budget = { limit: 50, unit: "ms" }
+
+/** The time a script waits for the answer of a small query, from the start of the program to its end. */
+export const queryBudget: Budget = { limit: 150, unit: "ms" }
+
+/** The memory of the program once it is connected and waits for a key. */
+export const restBudget: Budget = { limit: 20, unit: "MB" }
+
+/** The size of the executable. */
+export const sizeBudget: Budget = { limit: 20, unit: "MB" }
 
 /** One thing that was measured, as many times as there are values. */
 export interface Measure {
