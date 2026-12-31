@@ -68,7 +68,8 @@ async function runImport(
   const catalog = await busy(app, { label: "Reading the table", cancellable: false }, () =>
     services.catalog.refresh(connection),
   )
-  const relation = tableIn(catalog, ref, engineOf(connection.target))
+  const engine = engineOf(connection.target)
+  const relation = tableIn(catalog, ref, engine)
   const table = `${relation.schema}.${relation.name}`
   const { matched, unknown, computed, missing } = matchHeader(header, relation)
   const uneven = findUnevenRow(header, rows)
@@ -83,7 +84,7 @@ async function runImport(
 
   const columns = matched.map(({ column }) => column)
   const values = rows.map((row): Row => matched.map(({ position }) => row[position] ?? null))
-  const checks = cellChecks(columns, connection.types, catalog.enums)
+  const checks = cellChecks(columns, connection.types, engine, catalog.enums)
   const problems = problemsIn(values, columns, checks)
   const title = `Import into ${table}`
   const body = previewBody(values, columns, problems, typesOf(connection), state.theme)

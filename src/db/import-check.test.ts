@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { fakeColumn, fakeTable } from "../core/fakes/index.ts"
 import type { Column } from "../core/index.ts"
-import { cellChecks, findUnevenRow, matchHeader } from "./import-check.ts"
+import { cellChecks } from "../engines/postgresql/data.ts"
+import { findUnevenRow, matchHeader } from "./import-check.ts"
 
 const { relation } = fakeTable({
   oid: 20_000,

@@ -9,25 +9,32 @@ import type { Value } from "../core/result.ts"
 import type { CatalogService, DataService } from "../core/services.ts"
 import { applyChanges } from "./apply.ts"
 import { openDataSource } from "./datasource.ts"
-import { importRows } from "./import.ts"
+import { type ImportRules, importRows } from "./import.ts"
 
 /**
  * Creates the service that reads and writes rows.
  *
  * @param catalog tells the columns and foreign keys of the tables that change.
  * @param engine that of the server.
+ * @param rules what an import has to know about it.
  */
-export function createDataService(catalog: CatalogService, engine: Engine): DataService {
-  return new ServerData(catalog, engine)
+export function createDataService(
+  catalog: CatalogService,
+  engine: Engine,
+  rules: ImportRules,
+): DataService {
+  return new ServerData(catalog, engine, rules)
 }
 
 class ServerData implements DataService {
   readonly #catalog: CatalogService
   readonly #engine: Engine
+  readonly #rules: ImportRules
 
-  constructor(catalog: CatalogService, engine: Engine) {
+  constructor(catalog: CatalogService, engine: Engine, rules: ImportRules) {
     this.#catalog = catalog
     this.#engine = engine
+    this.#rules = rules
   }
 
   async open(
@@ -64,6 +71,6 @@ class ServerData implements DataService {
     rows: RowImport,
     options: ImportOptions = {},
   ): Promise<ImportResult> {
-    return importRows(connection, rows, options)
+    return importRows(connection, rows, this.#engine, this.#rules, options)
   }
 }

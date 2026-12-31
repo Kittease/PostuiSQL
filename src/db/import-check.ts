@@ -1,10 +1,11 @@
 // What can be said about the rows of a file before they are sent: which column of the table each of
 // their values is for, and which values the table cannot take.
 import type { Column, EnumType, Relation } from "../core/catalog.ts"
+import { type Codec, InvalidValueError } from "../core/codec.ts"
+import type { Engine } from "../core/engine.ts"
 import { RefusedError } from "../core/errors.ts"
 import type { Row, Value } from "../core/result.ts"
 import type { TypeDefinition } from "../core/type-definition.ts"
-import { type Codec, createTypeRegistry, InvalidValueError } from "../pg/types/index.ts"
 
 /** A column of a file whose values go to a column of the table. */
 export interface MatchedColumn {
@@ -91,23 +92,27 @@ export type CellCheck = (value: Value) => string | null
  * only the server knows, such as keys and constraints, is left to it.
  *
  * @param types those of the connection.
+ * @param engine that of the connection.
  * @param enums the enums whose labels to check. The labels of the others are left to the server.
  */
 export function cellChecks(
   columns: readonly Column[],
   types: readonly TypeDefinition[],
+  engine: Engine,
   enums: readonly EnumType[] = [],
 ): readonly CellCheck[] {
-  const registry = createTypeRegistry(types)
+  // The last definition of a type is the one that counts.
+  const definitions: TypeDefinition[] = [...types]
   for (const { kind, oid, name, arrayOid } of types) {
     // Labels can have been added since the connection opened.
     if (kind === "enum") {
-      registry.define({ kind: "other", oid, name, arrayOid, delimiter: "," })
+      definitions.push({ kind: "other", oid, name, arrayOid, delimiter: "," })
     }
   }
   for (const { oid, name, labels } of enums) {
-    registry.define({ kind: "enum", oid, name, arrayOid: 0, labels })
+    definitions.push({ kind: "enum", oid, name, arrayOid: 0, labels })
   }
+  const registry = engine.types(definitions)
   return columns.map((column) => {
     const codec = registry.codec(column.typeOid)
     return (value: Value) => problemOf(value, column, codec)

@@ -93,11 +93,22 @@ test("the dialect of PostgreSQL is only named by its engine, its client and the 
 
 test("names and values are quoted by the dialect, not by the rules of PostgreSQL", () => {
   const source = resolve(core, "..")
-  const files = globSync(["ui/**/*.ts", "cli/**/*.ts", "sql/**/*.ts"], { cwd: source })
+  const files = globSync(["ui/**/*.ts", "cli/**/*.ts", "sql/**/*.ts", "io/**/*.ts"], {
+    cwd: source,
+  })
     .map((file) => file.split(sep).join("/"))
     .filter((file) => !/test(?:ing)?\.ts$/.test(file))
   assert.ok(files.length > 200)
-  for (const file of [...files, "db/linked-rows.ts", "db/referenced-rows.ts"]) {
+  const shared = [
+    "apply",
+    "change-parts",
+    "changeset",
+    "import",
+    "import-check",
+    "linked-rows",
+    "referenced-rows",
+  ]
+  for (const file of [...files, ...shared.map((name) => `db/${name}.ts`)]) {
     const text = readFileSync(resolve(source, file), "utf8")
     // `dialect.quoteIdentifier` is not an import.
     assert.doesNotMatch(text, /import \{[^}]*\bquote(?:Identifier|Literal)\b/, file)

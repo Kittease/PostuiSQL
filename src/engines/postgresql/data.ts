@@ -4,17 +4,22 @@ import type {
   CatalogService,
   Change,
   ChangeCatalog,
+  Column,
   Connection,
   DataService,
+  EnumType,
   RequestOptions,
+  TypeDefinition,
 } from "../../core/index.ts"
 import * as apply from "../../db/apply.ts"
 import * as shared from "../../db/data.ts"
+import * as check from "../../db/import-check.ts"
+import { importRules } from "./import-rules.ts"
 import { postgresqlEngine } from "./postgresql.engine.ts"
 
 /** `createDataService` of `src/db`, for a server of PostgreSQL. */
 export function createDataService(catalog: CatalogService): DataService {
-  return shared.createDataService(catalog, postgresqlEngine)
+  return shared.createDataService(catalog, postgresqlEngine, importRules)
 }
 
 /** `applyChanges` of `src/db`, for a server of PostgreSQL. */
@@ -25,4 +30,13 @@ export function applyChanges(
   options: RequestOptions = {},
 ): Promise<ApplyResult> {
   return apply.applyChanges(connection, changes, catalog, postgresqlEngine, options)
+}
+
+/** `cellChecks` of `src/db`, for columns of PostgreSQL. */
+export function cellChecks(
+  columns: readonly Column[],
+  types: readonly TypeDefinition[],
+  enums: readonly EnumType[] = [],
+): readonly check.CellCheck[] {
+  return check.cellChecks(columns, types, postgresqlEngine, enums)
 }

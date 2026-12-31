@@ -13,6 +13,7 @@ import {
   type Change,
   type Engine,
   findByName,
+  PgError,
   type Profile,
   type TypeDefinition,
 } from "../core/index.ts"
@@ -20,6 +21,8 @@ import { createTypeRegistry } from "../engines/postgresql/types.ts"
 import { applyChanges } from "./apply.ts"
 import { render, separate } from "./change-parts.ts"
 import { buildChangeSet } from "./changeset.ts"
+import { type ImportRules, importRows } from "./import.ts"
+import { cellChecks } from "./import-check.ts"
 import { type Link, linkedRowsSql, wholeTableSql } from "./linked-rows.ts"
 import { referencedRowsSql } from "./referenced-rows.ts"
 
@@ -129,4 +132,48 @@ test("a conflict is found with the comparison of the engine, and told in its dia
   assert.equal(result.problem, "conflict")
   assert.match(result.message, /^The row of `shop`\.`customers` with id 1 changed .* \(name\)\./)
   assert.ok(sent()?.includes("COMPARE ?"))
+})
+
+/** Two parameters at most, and errors that name a value as `value 2`. */
+const rules: ImportRules = {
+  maxParameters: 2,
+  isAboutRows: ({ code }) => code === "ROW",
+  parameterOf: ({ message }) => Number(/value (\d+)/.exec(message)?.[1] ?? 0),
+  columnsOf: () => null,
+  sentenceOf: ({ message }) => `The server said: ${message}`,
+}
+const insertion = "INSERT INTO `shop`.`customers` (`id`, `name`) FORCING IDS\nVALUES (?, ?)"
+
+test("an import is written in the dialect, in the size that the server takes", async () => {
+  const { connection, shop, sent } = await connect()
+  shop.respond(insertion, { command: "INSERT 0 1" })
+  const rows = [
+    ["1", "Ada"],
+    ["2", "Bob"],
+  ]
+  const rowImport = { relation: customers, columns: customers.columns, rows }
+  const result = await importRows(connection, rowImport, invented, rules)
+  assert.deepEqual(result, { ok: true, count: 2 })
+  assert.equal(sent()?.filter((sql) => sql === insertion).length, 2)
+})
+
+test("the error of an import is read by the rules of the engine", async () => {
+  const { connection, shop } = await connect()
+  const message = "value 2 is odd"
+  shop.failOn("FORCING IDS", new PgError({ severity: "ERROR", code: "ROW", message }))
+  const rowImport = { relation: customers, columns: customers.columns, rows: [["1", "Ada"]] }
+  assert.deepEqual(await importRows(connection, rowImport, invented, rules), {
+    ok: false,
+    firstRow: 1,
+    lastRow: 1,
+    column: "name",
+    message: "The server said: value 2 is odd",
+  })
+})
+
+test("the values of an import are checked with the types of the engine", () => {
+  const column = { ...fakeColumn("size", "integer"), number: 1, typeOid: 7 }
+  const [check] = cellChecks([column], [], invented)
+  assert.equal(check?.("12"), null)
+  assert.match(check?.("many") ?? "", /^"many" is not a valid integer\./)
 })
