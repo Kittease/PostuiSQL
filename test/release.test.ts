@@ -107,6 +107,8 @@ Full list of commits: https://example.test/log
         ["perf: start the npm package faster", ["npm/postuisql.ts"]],
         ["docs: describe the keys", ["README.md"]],
         ["feat!: drop a script", ["scripts/old.ts"]],
+        ["feat: guard the speed", ["package.json", "scripts/guard.ts"]],
+        ["fix: update tui", ["package.json", "package-lock.json"]],
       ),
       `## Breaking changes
 
@@ -115,6 +117,7 @@ Full list of commits: https://example.test/log
 ## Bug fixes
 
 - scroll the help (abc4)
+- update tui (abc9)
 
 ## Performance
 
@@ -128,6 +131,7 @@ Full list of commits: https://example.test/log
 
 - add a clip (abc0)
 - wait in a test (abc1)
+- guard the speed (abc8)
 
 Full list of commits: https://example.test/log
 `,

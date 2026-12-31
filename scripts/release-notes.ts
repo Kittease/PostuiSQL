@@ -106,11 +106,13 @@ const sections = new Map([
   ["chore", maintenance],
 ])
 
-/** Whether a file is a part of what people install. Its tests are not. */
+/**
+ * Whether a file is a part of what people install. Its tests are not, nor is `package.json`: it also
+ * has the commands of the developers, and a new dependency changes the lock file too.
+ */
 function isProgram(file: string): boolean {
   return (
-    /^(src|npm)\/|^install\.(sh|ps1)$|^package(-lock)?\.json$/.test(file) &&
-    !file.endsWith(".test.ts")
+    /^(src|npm)\/|^install\.(sh|ps1)$|^package-lock\.json$/.test(file) && !file.endsWith(".test.ts")
   )
 }
 
