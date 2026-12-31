@@ -2,20 +2,20 @@
 <title>Results</title>
 <desc>Five tabs over one grid, whose columns hold every row.</desc>
 <g fill="none" stroke="currentColor" stroke-width="1">
-<path data-part="frame" data-plotter-role="primary" opacity="1" d="M294.7 92.65H517.671a2.329 2.329 0 0 1 2.329 2.329V345.021a2.329 2.329 0 0 1 -2.329 2.329H512.432M344.184 347.35H42.329a2.329 2.329 0 0 1 -2.329 -2.329V94.979a2.329 2.329 0 0 1 2.329 -2.329H47.277"/>
+<path data-part="frame" data-plotter-role="primary" opacity="1" d="M294.7 92.65H517.671a2.329 2.329 0 0 1 2.329 2.329V345.021a2.329 2.329 0 0 1 -2.329 2.329H512.432M289.751 347.35H42.329a2.329 2.329 0 0 1 -2.329 -2.329V94.979a2.329 2.329 0 0 1 2.329 -2.329H47.277"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M52.619 92.65L56.825 92.65"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M67.464 92.65L101.361 92.65"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M112 92.65L155.794 92.65"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M166.433 92.65L190.433 92.65"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M201.072 92.65L234.969 92.65"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M245.608 92.65L289.402 92.65"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M349.526 347.35L363.629 347.35"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M295.093 347.35L309.196 347.35"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M314.887 347.35L324.041 347.35"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M329.732 347.35L338.887 347.35"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M344.577 347.35L363.629 347.35"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M369.32 347.35L373.526 347.35"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M379.216 347.35L388.371 347.35"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M394.062 347.35L413.113 347.35"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M418.804 347.35L423.01 347.35"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M428.701 347.35L437.856 347.35"/>
-<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M443.546 347.35L472.495 347.35"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M379.216 347.35L408.165 347.35"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M413.856 347.35L472.495 347.35"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M478.186 347.35L482.392 347.35"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M488.082 347.35L492.289 347.35"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M497.979 347.35L507.134 347.35"/>

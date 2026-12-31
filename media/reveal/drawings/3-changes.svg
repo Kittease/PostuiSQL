@@ -12,5 +12,9 @@
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M193.455 190.053L293.091 190.053"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M309.818 190.053L409.455 190.053"/>
 <path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M455.273 190.053L496.727 190.053"/>
+<path data-part="text" data-plotter-role="primary" opacity="1" d="M62.246 220q3.422 -6.845 6.845 0t6.845 0"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M91.636 220L176.727 220"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M193.455 220L351.273 220"/>
+<path data-part="text" data-plotter-role="secondary" opacity="0.32" d="M368 220L496.727 220"/>
 </g>
 </svg>
