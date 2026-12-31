@@ -2,7 +2,7 @@
 // With `--real <service>` it uses the keychain of this system instead of the fakes.
 
 import { runTool, type ToolRunner } from "../../src/config/run-tool.ts"
-import { createSecretStore, SecretStoreError } from "../../src/config/secrets.ts"
+import { createSecretStore, SecretStoreError } from "../../src/config/testing.ts"
 import { type ConnectionTarget, Secret } from "../../src/core/index.ts"
 import { resolveParams, type System } from "../../src/pg/params.ts"
 import { readPgpass } from "../../src/pg/pgpass.ts"

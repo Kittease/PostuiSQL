@@ -8,7 +8,7 @@ import {
 } from "../../test/helpers/fake-keychains.ts"
 import type { ConnectionTarget, ScopedRef, SecretService } from "../core/index.ts"
 import { ToolError, type ToolFailure, type ToolRunner } from "./run-tool.ts"
-import { createSecretStore, SecretStoreError } from "./secrets.ts"
+import { createSecretStore, SecretStoreError } from "./testing.ts"
 
 const secret = "s3cret-value"
 const user: ScopedRef = { scope: "user", name: "shop" }

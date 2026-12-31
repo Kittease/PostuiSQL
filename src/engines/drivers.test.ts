@@ -2,10 +2,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createFakeServices, type FakeServices } from "../core/fakes/index.ts"
-import type { ConnectionTarget, EngineDriver } from "../core/index.ts"
+import type { ConnectionTarget, EngineDriver, FoundPassword } from "../core/index.ts"
 import { driverFactories } from "../generated/drivers.ts"
 import { createServerServices } from "./drivers.ts"
 import { engines } from "./index.ts"
+import { findPassword as findPostgresqlPassword } from "./postgresql/passwords.ts"
 
 const target: ConnectionTarget = {
   host: "localhost",
@@ -17,8 +18,12 @@ const target: ConnectionTarget = {
   readOnly: false,
 }
 
-function driver(id: string, { connections, catalog, data }: FakeServices): EngineDriver {
-  return { id, connections, catalog, data }
+function driver(
+  id: string,
+  { connections, catalog, data }: FakeServices,
+  findPassword: EngineDriver["findPassword"] = async () => null,
+): EngineDriver {
+  return { id, connections, catalog, data, findPassword }
 }
 
 const sql = "SELECT id FROM public.customers"
@@ -71,7 +76,31 @@ test("a target of an engine without a driver is refused by its name, and reaches
   await assert.rejects(catalog.snapshot(connection), refused)
 })
 
+test("PGPASSWORD and the pgpass file are never offered to a target of another engine", async () => {
+  const fakes = createFakeServices()
+  const asked: string[] = []
+  const env = { PGPASSWORD: "of PostgreSQL" }
+  const pgpass = async ({ host }: ConnectionTarget) => {
+    asked.push(host)
+    return "of the file"
+  }
+  const own: FoundPassword = { password: "of the other", source: "environment" }
+  const { findPassword } = createServerServices([
+    driver("postgresql", fakes, (wanted) => findPostgresqlPassword(wanted, { env, pgpass })),
+    driver("other", fakes, async (wanted) => (wanted.host === "with" ? own : null)),
+  ])
+  assert.deepEqual(await findPassword(target), { password: "of PostgreSQL", source: "environment" })
+  env.PGPASSWORD = ""
+  assert.deepEqual(await findPassword(target), { password: "of the file", source: "pgpass" })
+  asked.length = 0
+  env.PGPASSWORD = "of PostgreSQL"
+  assert.equal(await findPassword({ ...target, engine: "other" }), null)
+  assert.deepEqual(await findPassword({ ...target, host: "with", engine: "other" }), own)
+  await assert.rejects(findPassword({ ...target, engine: "oracle" }), /the engine "oracle"/)
+  assert.deepEqual(asked, [])
+})
+
 test("every engine has a driver with its id, and no other driver is there", () => {
-  const drivers = driverFactories.map((create) => create().id)
+  const drivers = driverFactories.map((create) => create({ warn: assert.fail }).id)
   assert.deepEqual(drivers.toSorted(), engines.map(({ id }) => id).toSorted())
 })

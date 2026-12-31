@@ -10,7 +10,7 @@ import type { Connection, ConnectionTarget, ServerInfo } from "./connection.ts"
 import type { Dialect } from "./dialect.ts"
 import { RefusedError } from "./errors.ts"
 import type { ReadPlan, ReadPlanOptions } from "./plan.ts"
-import type { CatalogService, ConnectionService, DataService } from "./services.ts"
+import type { CatalogService, ConnectionService, DataService, FoundPassword } from "./services.ts"
 import type { TypeDefinition } from "./type-definition.ts"
 import type { TypeRegistry } from "./type-registry.ts"
 import { visible } from "./visible.ts"
@@ -96,10 +96,21 @@ export interface EngineDriver {
   readonly connections: ConnectionService
   readonly catalog: CatalogService
   readonly data: DataService
+  /**
+   * Looks for the password of a target where the programs of the engine do, once the keychain had
+   * none. Null when there is none. It only ever receives the targets of its engine.
+   */
+  readonly findPassword: (target: ConnectionTarget) => Promise<FoundPassword | null>
+}
+
+/** What a driver receives from the program. */
+export interface DriverOptions {
+  /** Receives what the user should know and that is not an error, as a sentence. */
+  readonly warn: (message: string) => void
 }
 
 /** Creates a driver. It opens no connection and reads nothing yet. */
-export type DriverFactory = () => EngineDriver
+export type DriverFactory = (options: DriverOptions) => EngineDriver
 
 /** The engine of a target that names none. */
 export const defaultEngineId = "postgresql"

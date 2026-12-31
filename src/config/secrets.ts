@@ -1,4 +1,4 @@
-import type { ConnectionTarget, ScopedRef, SecretService } from "../core/index.ts"
+import type { ConnectionTarget, FoundPassword, ScopedRef, SecretService } from "../core/index.ts"
 import {
   type Keychain,
   linuxKeychain,
@@ -14,8 +14,8 @@ export { type SecretFailure, SecretStoreError } from "./keychains.ts"
 export type SecretStoreOptions = {
   /** Absolute path of the directory that holds `.postuisql/`, or null outside a repository. */
   repository: string | null
-  /** Looks a connection up in the pgpass file. */
-  pgpass: (target: ConnectionTarget) => Promise<string | null>
+  /** Looks for a password where the programs of the engine of the target do. */
+  findPassword: (target: ConnectionTarget) => Promise<FoundPassword | null>
   env?: Record<string, string | undefined>
   /** The name entries are filed under in the keychain. Tests use their own. */
   service?: string
@@ -122,16 +122,9 @@ export function createSecretStore(options: SecretStoreOptions): SecretService {
     },
     async find(target, key) {
       const saved = key === null ? null : await savedPassword(key)
-      if (saved !== null) {
-        return { password: saved, source: "keychain" }
-      }
-      // Like libpq, an empty variable counts as unset.
-      const fromEnvironment = env.PGPASSWORD
-      if (fromEnvironment !== undefined && fromEnvironment !== "") {
-        return { password: fromEnvironment, source: "environment" }
-      }
-      const fromFile = await options.pgpass(target)
-      return fromFile === null ? null : { password: fromFile, source: "pgpass" }
+      return saved === null
+        ? await options.findPassword(target)
+        : { password: saved, source: "keychain" }
     },
   }
 }

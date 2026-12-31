@@ -160,8 +160,8 @@ export interface SecretService {
   /** Does nothing when there is no saved password. */
   remove(profile: ScopedRef): Promise<void>
   /**
-   * Looks for a password in the keychain, then in `PGPASSWORD`, then in the pgpass file. Null
-   * means the user has to be asked.
+   * Looks for a password in the keychain, then where the programs of the engine of the target do:
+   * for PostgreSQL, in `PGPASSWORD`, then in the pgpass file. Null means the user has to be asked.
    *
    * @param profile null for a connection that is not saved, which skips the keychain.
    */

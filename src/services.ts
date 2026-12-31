@@ -6,10 +6,9 @@ import { createFileService } from "./config/file-service.ts"
 import { configLocations, systemEnvironment } from "./config/paths.ts"
 import { createSecretStore } from "./config/secrets.ts"
 import { createConfigService } from "./config/service.ts"
-import { type Clipboard, type ConnectionTarget, type Services, systemClock } from "./core/index.ts"
+import { type Clipboard, type Services, systemClock } from "./core/index.ts"
 import { createServerServices } from "./engines/drivers.ts"
 import { driverFactories } from "./generated/drivers.ts"
-import { readPgpass } from "./pg/pgpass.ts"
 
 /** Settings of `createServices`. */
 export interface ServicesOptions {
@@ -38,22 +37,14 @@ export function createSystemClipboard(): Clipboard {
 export function createServices({ projectDir, warn }: ServicesOptions): Services {
   const environment = systemEnvironment()
   const locations = configLocations(environment, projectDir)
-  async function pgpass(target: ConnectionTarget): Promise<string | null> {
-    const { host, port, database, user } = target
-    const { password, warning } = readPgpass({ host, port, database, user })
-    if (warning !== undefined) {
-      warn(warning)
-    }
-    return password === undefined ? null : password.reveal()
-  }
-  const { connections, catalog, data } = createServerServices(
-    driverFactories.map((create) => create()),
+  const { connections, catalog, data, findPassword } = createServerServices(
+    driverFactories.map((create) => create({ warn })),
   )
   return {
     config: createConfigService(locations),
     secrets: createSecretStore({
       repository: locations.repo === undefined ? null : dirname(locations.repo),
-      pgpass,
+      findPassword,
     }),
     connections,
     catalog,

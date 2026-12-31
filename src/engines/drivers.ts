@@ -5,6 +5,7 @@ import {
   type ConnectionTarget,
   type DataService,
   type EngineDriver,
+  type FoundPassword,
   findDriver,
 } from "../core/index.ts"
 
@@ -13,6 +14,8 @@ export interface ServerServices {
   readonly connections: ConnectionService
   readonly catalog: CatalogService
   readonly data: DataService
+  /** `EngineDriver.findPassword` of the engine of the target, and of no other. */
+  readonly findPassword: (target: ConnectionTarget) => Promise<FoundPassword | null>
 }
 
 /**
@@ -43,5 +46,6 @@ export function createServerServices(drivers: readonly EngineDriver[]): ServerSe
       importRows: async (connection, rows, options) =>
         driverOf(connection.target).data.importRows(connection, rows, options),
     },
+    findPassword: async (target) => driverOf(target).findPassword(target),
   }
 }

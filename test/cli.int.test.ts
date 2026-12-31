@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { join } from "node:path"
 import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { createSecretStore } from "../src/config/secrets.ts"
+import { createSecretStore } from "../src/config/testing.ts"
 import type { ScopedRef } from "../src/core/index.ts"
 import { type CliResult, cliProfile, createCliProject, type Env } from "./helpers/cli.ts"
 import { createTestDatabase } from "./helpers/db.ts"
