@@ -460,6 +460,7 @@ test/            helpers and end-to-end scenarios
 ```
 
 Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `config` also uses the tokenizer of `sql`, to find the header of a snippet, and `pg` uses its splitter and tokenizer, to guard read-only sessions. `db` imports `core`, `pg`, `sql`. An engine of `engines` imports those and `io`, and nothing below imports an engine: functions receive theirs as an argument. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
+Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `config` also uses `sql`, to find where a comment in the header of a snippet ends, and `pg` uses its splitter and tokenizer, to guard read-only sessions, with the dialect of `src/engines/postgresql`, whose client it is. `db` imports `core`, `pg`, `sql`. An engine of `engines` imports those, and nothing else below imports an engine: functions receive theirs, or its dialect, as an argument. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
 
 Contracts that every module relies on (`src/core/index.ts`):
 
@@ -791,6 +792,8 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 ## Engines
 
 PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types` and `describeServer`, its registry, and PostgreSQL in it; the interface, the exports and the CLI ask `types`. Until the ticket of a move is merged, the rest of this document says how things are.
+PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types` and `describeServer`, its registry, and PostgreSQL in it; the interface asks `types`, the exports and the CLI not yet. Until the ticket of a move is merged, the rest of this document says how things are.
+PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: `Engine` with `id`, `name`, `capabilities`, `dialect` and `describeServer`, its registry, and PostgreSQL in it. `Dialect` has `lexical`, `words`, `classify` and `nesting`, and everything that reads SQL receives one. Until the ticket of a move is merged, the rest of this document says how things are.
 
 PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
 
@@ -811,7 +814,7 @@ An engine has two parts, in `src/engines/<name>/`:
 
 ### The contract
 
-The types go in `src/core/engine.ts`, with those they name (`ChangeSet`, `ReadPlan`, `Codec`, `Classification`...), because `core` imports nothing of ours.
+The types go in `src/core/engine.ts`, and those of the dialect in `src/core/dialect.ts`, with those they name (`ChangeSet`, `ReadPlan`, `Codec`, `Classification`...), because `core` imports nothing of ours.
 
 ```ts
 interface Engine {
@@ -854,6 +857,7 @@ interface Dialect {
   readonly lexical: LexicalRules // comments, strings, quoted names, parameters, keywords
   readonly words: DialectWords // reserved words, what follows a keyword, functions, what precedes a password
   readonly classify: (words: string[]) => Classification // kind, risks, whether it writes
+  readonly nesting: (words: string[], depth: number) => number // parts where a semicolon ends nothing
   readonly quoteIdentifier: (name: string) => string
   readonly foldIdentifier: (name: string) => string
   readonly relationName: (relation: RelationRef) => string
@@ -896,8 +900,9 @@ A capability is added when the interface has something to hide or to say differe
 
 - `src/sql` keeps one tokenizer, one formatter, one completion and one rewriter, which take the dialect. This costs nothing that can be measured: on 5,000 lines, the native tokenizer takes 7 ms with its rules in an object, and 7 ms today.
 - A dialect is always given, never defaulted. A forgotten one would classify a statement with the rules of PostgreSQL, and miss a risk.
-- The rules know the comments that a server runs, `/*! ... */` for MySQL and `/*M! ... */` for MariaDB: they are read as code, or a write could hide in one.
+- The rules know the comments that a server runs, `/*! ... */` for MySQL and `/*M! ... */` for MariaDB: they are read as code, or a write could hide in one. PostgreSQL has none, so `LexicalRules` gets this rule with MySQL.
 - Without a connection, the dialect is that of the profile that is chosen, or else of PostgreSQL. A snippet has no engine: it runs on the connection there is. Its `-- @` header is read without a dialect.
+- The editor follows the engine of the connection: `Highlighter` reads the text again when its id changes. `src/ui/engine.ts` gives the engine and the dialect of the interface.
 - With `?`, the values are sent in the order in which the parameters are written, and `:since` used twice is sent twice.
 - The history refuses statements that hold a password. The dialect says which words come before one, such as `PASSWORD` or `IDENTIFIED BY`.
 - Paging is not in the dialect: windows are the work of the driver.
