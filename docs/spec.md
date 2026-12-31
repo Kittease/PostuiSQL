@@ -880,9 +880,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 ## Engines
 
-PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types` and `describeServer`, its registry, and PostgreSQL in it; the interface, the exports and the CLI ask `types`. Until the ticket of a move is merged, the rest of this document says how things are.
-PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types` and `describeServer`, its registry, and PostgreSQL in it; the interface asks `types`, the exports and the CLI not yet. Until the ticket of a move is merged, the rest of this document says how things are.
-PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: `Engine` with `id`, `name`, `capabilities`, `dialect` and `describeServer`, its registry, and PostgreSQL in it. `Dialect` has `lexical`, `words`, `classify` and `nesting`, and everything that reads SQL receives one. Until the ticket of a move is merged, the rest of this document says how things are.
+PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types`, `dialect` and `describeServer`, its registry, and PostgreSQL in it; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting` and what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. Until the ticket of a move is merged, the rest of this document says how things are.
 
 PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
 
@@ -951,8 +949,8 @@ interface Dialect {
   readonly foldIdentifier: (name: string) => string
   readonly relationName: (relation: RelationRef) => string
   readonly literal: (value: Value, typeOid: number, use: "condition" | "change" | "export") => string
-  readonly asText: (expression: string) => string // a::text, CAST(a AS CHAR)
-  readonly contains: (expression: string, placeholder: string) => string // whatever the case
+  readonly asText: (expression: string, longest: number | null) => string // a::text, LEFT(CAST(a AS CHAR), 200)
+  readonly matches: (expression: string, placeholder: string) => string // a pattern, whatever the case
   readonly placeholder: (index: number) => string // $1, ?
   readonly repeatsPlaceholders: boolean // true for `?`: a parameter used twice is sent twice
   readonly ordersNulls: boolean // whether NULLS FIRST and NULLS LAST exist
@@ -992,7 +990,9 @@ A capability is added when the interface has something to hide or to say differe
 - The rules know the comments that a server runs, `/*! ... */` for MySQL and `/*M! ... */` for MariaDB: they are read as code, or a write could hide in one. PostgreSQL has none, so `LexicalRules` gets this rule with MySQL.
 - Without a connection, the dialect is that of the profile that is chosen, or else of PostgreSQL. A snippet has no engine: it runs on the connection there is. Its `-- @` header is read without a dialect.
 - The editor follows the engine of the connection: `Highlighter` reads the text again when its id changes. `src/ui/engine.ts` gives the engine and the dialect of the interface.
-- With `?`, the values are sent in the order in which the parameters are written, and `:since` used twice is sent twice.
+- With `?`, the values are sent in the order in which the parameters are written, and `:since` used twice is sent twice. It is asked once. A client that refuses a value starts its message with `$1: `, `$2: `... in every dialect: the number of the value, which the interface replaces by its name.
+- `literal` only has the use `condition` until the change queue and the exports ask the dialect too. A condition that is written with it is read back with the strings and the names of the same dialect.
+- `quoteIdentifier` writes what is shown or sent. What only has to be the same for the same table, such as the id of a line, uses `relationKey` of `src/db`, whatever the engine.
 - The history refuses statements that hold a password. The dialect says which words come before one, such as `PASSWORD` or `IDENTIFIED BY`.
 - Paging is not in the dialect: windows are the work of the driver.
 
