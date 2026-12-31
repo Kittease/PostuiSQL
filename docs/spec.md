@@ -69,8 +69,7 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - At least one panel is shown, and the focus is never on a hidden one.
 - `Ctrl+h/j/k/l` follow the tree: they go to the next part on that side, in the nearest row or column that has one. In a part with several panels, they go to the nearest one along the way, and to the one that had the focus last across it. A count is a number of moves, and stops at the last panel. `Tab` follows the numbers. Both skip hidden panels.
 - The default layout is `1/2/3/4 | 5/6`, made from the `place` of the panel files. It draws exactly what `v0.1.0` draws, at every size.
-- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes. The state has the layout that the user changed, or null, in `panelSizes.layout`: read it with `chosenLayout` and replace it with `changeLayout` (`src/ui/panel-sizes/arrangement.ts`). The functions that change a layout, such as `withHidden` and `withPanelBeside`, are in `src/core/panel-layout-edit.ts`. `isShown`, `showPanel` and `hidePanel` (`src/ui/panel-sizes/arrangement.ts`) are for the code that only knows a panel. `panelBeside` (`src/ui/walk-layout.ts`) finds the panel on one side of another, from `recentPanels` of the state: every panel, in the order in which they had the focus, the last one first.
-- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes: "No room" says what happens otherwise. The state has the layout that the user changed, or null, in `panelSizes.layout`: read it with `chosenLayout` and replace it with `changeLayout` (`src/ui/panel-sizes/arrangement.ts`). The functions that change a layout, such as `withHidden` and `withPanelBeside`, are in `src/core/panel-layout-edit.ts`. `panelBeside` (`src/ui/walk-layout.ts`) finds the panel on one side of another, from `recentPanels` of the state: every panel, in the order in which they had the focus, the last one first.
+- In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes: "No room" says what happens otherwise. The state has the layout that the user changed, or null, in `panelSizes.layout`: read it with `chosenLayout` and replace it with `changeLayout` (`src/ui/panel-sizes/arrangement.ts`). The functions that change a layout, such as `withHidden` and `withPanelAtEdge`, are in `src/core/panel-layout-edit.ts`. `isShown`, `showPanel` and `hidePanel` (`src/ui/panel-sizes/arrangement.ts`) are for the code that only knows a panel. `panelBeside` (`src/ui/walk-layout.ts`) finds the panel on one side of another, from `recentPanels` of the state: every panel, in the order in which they had the focus, the last one first.
 
 ### Writing a layout
 
@@ -187,7 +186,7 @@ A layout can need more room than the screen has: at 80 columns, `1/2/3/4 | 5 | 6
 - Three other things bring a panel back, and leave the focus where it is:
   - Running or explaining a statement brings Results.
   - `Ctrl+w s` brings the lists when none of them is on the screen, and hides them when it is pressed again.
-  - Placing SQL or Results next to the other one brings that other one.
+  - Moving a panel next to another one, or exchanging it with another one, brings that other one.
 - Hiding a panel with `Ctrl+w c` makes room, so one that left can come back at once.
 - `Ctrl+w + - < >` move the borders that are on the screen. A panel that left keeps its size.
 - A message says so the first time, until the program closes: `No room for every panel: g1 to g6 show the others.` It has the keys of the user. While a panel is zoomed, it waits.
@@ -195,24 +194,80 @@ A layout can need more room than the screen has: at 80 columns, `1/2/3/4 | 5 | 6
 - The default layout fits from 60x16, with the longest message too, so nothing ever leaves it.
 - In the code, `panelsWithoutRoom` (`src/ui/fit-layout.ts`) finds the panels that leave, from `recentPanels`. `placeLayout` and `resizeLayout` get them with the hidden ones. `panelsOut` (`src/ui/panel-sizes/arrangement.ts`) gives them for the state, and `bringPanels` brings some back without the focus.
 
-### Keys (not built)
+### Moving panels
 
-The keys are those of vim for its windows, wherever vim has one.
+The keys are those of vim for its windows. They move the panel with the focus, whichever it is.
 
 | Keys | What they do |
 | --- | --- |
 | `Ctrl+w H` `J` `K` `L` | put the panel at the far left, at the bottom, at the top or at the far right of the screen, over its whole height or width |
 | `Ctrl+w 2 J`, and `2 Ctrl+w J` | put it below panel 2, in the room of panel 2. `H`, `K` and `L` likewise: on the left, above, on the right |
 | `Ctrl+w x` | exchange it with the next part of its row or column, or with the one before when it is the last |
-| `Ctrl+w 3 x` | exchange it with panel 3, wherever that one is |
+| `Ctrl+w 3 x`, and `3 Ctrl+w x` | exchange it with panel 3, wherever that one is |
 | `Ctrl+w r` `R` | rotate the parts of its row or column forward, or back. A count is a number of times |
-| `Ctrl+w Space` | go to the next named layout |
 
-- The user points at a panel by its number, which its border shows. Vim has the same meaning for the count of `x`, and none for that of `H`, `J`, `K` and `L`.
-- The focus stays on the panel that moves. In vim it stays at the place, but here a panel is known by its number, and the same key again then takes the change back.
-- A panel that moves in its own row or column keeps its size. Elsewhere, its size is automatic.
-- A hidden panel is not a place to move to, like a closed window of vim: a count that names it is refused with a message that says how to show it.
-- While a panel is zoomed, these keys do nothing and say why.
+A count is the number of a panel, which its border shows, except for `r` and `R`. Vim has the same meaning for the count of `x`, and none for that of `H`, `J`, `K` and `L`.
+
+From the default layout, these keys give the layouts that people ask for most:
+
+| Layout | Keys |
+| --- | --- |
+| `5 \| 6`: the query on the left, its results on the right | `g6` `Ctrl+w L`, then `Ctrl+w s` |
+| Schema above SQL on the left, Results on the whole right | `g6` `Ctrl+w L`, `g5` `Ctrl+w 2 J`, then `Ctrl+w c` in 1, 3 and 4 |
+| `6/(1/2/3/4 \| 5)`: Results over the whole width, the rest below | `g6` `Ctrl+w K` |
+
+This is what each key gives on three layouts, with the focus on 5. In the second one, the lists that the line leaves out are hidden on the far left, and are not written here.
+
+| Keys | `1/2/3/4 \| 5/6` | `2/5 \| 6` | `6/(1/2/3/4 \| 5)` |
+| --- | --- | --- | --- |
+| `Ctrl+w H` | `5 \| 1/2/3/4 \| 6` | `5 \| 2 \| 6` | `5 \| 6/1/2/3/4` |
+| `Ctrl+w J` | `(1/2/3/4 \| 6)/5` | `(2 \| 6)/5` | `6/1/2/3/4/5` |
+| `Ctrl+w K` | `5/(1/2/3/4 \| 6)` | `5/(2 \| 6)` | `5/6/1/2/3/4` |
+| `Ctrl+w L` | `1/2/3/4 \| 6 \| 5` | `2 \| 6 \| 5` | `6/1/2/3/4 \| 5` |
+| `Ctrl+w 6 L` | `1/2/3/4 \| 6 \| 5` | `2 \| 6 \| 5` | `(6 \| 5)/1/2/3/4` |
+| `Ctrl+w 2 J` | `1/2/5/3/4 \| 6` | the same: it is there | `6/1/2/5/3/4` |
+| `Ctrl+w 2 H` | `1/(5 \| 2)/3/4 \| 6` | `5 \| 2 \| 6` | `6/1/(5 \| 2)/3/4` |
+| `Ctrl+w x` | `1/2/3/4 \| 6/5` | `5/2 \| 6` | `6/(5 \| 1/2/3/4)` |
+| `Ctrl+w 2 x` | `1/5/3/4 \| 2/6` | `5/2 \| 6` | `6/(1/5/3/4 \| 2)` |
+| `Ctrl+w r`, `R` | as `x`: there are two parts | as `x` | as `x` |
+
+With three parts, the two rotations differ: in `1/2/3/4 | 5 | 6` with the focus on 6, `Ctrl+w r` gives `6 | 1/2/3/4 | 5` and `Ctrl+w R` gives `5 | 6 | 1/2/3/4`. With the focus on 2, they rotate the lists, since the nearest row or column counts.
+
+The default layout, and four of these keys in SQL:
+
+```
+              Ctrl+w H             Ctrl+w J           Ctrl+w 2 J         Ctrl+w 2 x
+┌───┬──────┐  ┌──────┬───┬──────┐  ┌───┬──────┐       ┌──────┬──────┐    ┌──────┬──────┐
+│ 1 │ 5*   │  │      │ 1 │      │  │ 1 │      │       │ 1    │      │    │ 1    │ 2    │
+├───┼──────┤  │      ├───┤      │  ├───┤      │       ├──────┤      │    ├──────┤      │
+│ 2 │      │  │      │ 2 │      │  │ 2 │ 6    │       │ 2    │      │    │ 5*   ├──────┤
+├───┤ 6    │  │ 5*   ├───┤ 6    │  ├───┤      │       ├──────┤ 6    │    │      │      │
+│ 3 │      │  │      │ 3 │      │  │ 3 │      │       │ 5*   │      │    ├──────┤ 6    │
+├───┤      │  │      ├───┤      │  ├───┤      │       ├──────┤      │    │ 3    │      │
+│ 4 │      │  │      │ 4 │      │  │ 4 │      │       │ 3    │      │    ├──────┤      │
+└───┴──────┘  └──────┴───┴──────┘  ├───┴──────┤       ├──────┤      │    │ 4    │      │
+                                   │ 5*       │       │ 4    │      │    └──────┴──────┘
+                                   └──────────┘       └──────┴──────┘
+```
+
+- The focus stays on the panel that moves. In vim it stays at the place, but here a panel is known by its number. So `Ctrl+w 3 x` pressed again takes the exchange back, and so does `Ctrl+w x` between two parts. `Ctrl+w R` takes `Ctrl+w r` back.
+- A panel that moves in its own row or column keeps its size. Elsewhere, its size is automatic, also after an exchange: `(1/2:9/3/4):40 | 5:12/6` gives `(1/5/3/4):40 | 2/6` with `Ctrl+w 2 x` in SQL.
+- Hidden panels stay where they are in the tree, and `x`, `r` and `R` pass over them. When a panel is alone on the screen in its row or column, these keys act on the row or column around: in `1/2/3/4 | -5/6`, `Ctrl+w x` in Results exchanges the two columns.
+- A panel that the screen has no room for counts as shown. One that the focused panel goes next to, or is exchanged with, comes back on the screen, as "No room" says. `H`, `J`, `K` and `L` without a count bring none back.
+- A report moves as Results does. SQL keeps its place in the tree, and is there when the report closes.
+- These change nothing, and a message says why:
+
+  | When | Message |
+  | --- | --- |
+  | the count is the panel itself | `Panel 5 is this one. Type the number of another panel.` |
+  | the count is a hidden panel | `Panel 3 is hidden. g3 shows it again.` |
+  | the count is SQL while a report is open | `The report hides panel 5. Close it to move a panel there.` |
+  | the count is no panel | `There is no panel 7. Each panel has its number, 1 to 6, in its border.` |
+  | no other panel is shown | `This is the only panel shown, so it cannot move. Show another one to move it.` |
+  | the panel is zoomed | `A zoomed panel has all the room. Leave the zoom to move it.` |
+
+- Without a count, a panel that is already on that side stays there, and nothing is said, as in vim.
+- In the code, `src/ui/panel-sizes/move-panel.ts` has the keys, and `src/core/panel-layout-edit.ts` the changes of the tree: `withPanelAtEdge`, `withPanelBeside`, `withPanelsExchanged`, `withNextExchanged` and `withPartsRotated`.
 
 ### Zoom and reports
 
@@ -233,9 +288,9 @@ Once the keys changed the layout, `state/panels.json` has its line, with the siz
 
 ### Until then
 
-The state holds any tree, but the keys only change its sizes, hide and show its panels, and place SQL and Results. Another tree can only come from `state/panels.json`. The model replaces what follows, which was never released, and a ticket that builds a part above removes what it replaces here.
+The keys give any layout. What follows was never released: the ticket that builds the names of `[layout]` removes it.
 
-- `Ctrl+w H`, `L`, `K` and `J` put SQL or Results on the left, on the right, above or below the other one, next to it. In a list they only say so. `:layout side-by-side` and `:layout stacked` do it from any panel, and `layout.main` is where they start. What the user chose wins, except over a later `:set layout.main`. All of this goes away: the same keys move any panel, and the setting is replaced by the names of `[layout]`.
+- `:layout side-by-side` and `:layout stacked` put SQL and Results next to each other, from any panel, and `layout.main` is where they start. What the user chose wins, except over a later `:set layout.main`.
   - In their own row or column, the two keep their sizes. Going from one to the other makes them automatic.
 
 ## Default keys
@@ -244,7 +299,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. A
 
 | Context | Keys |
 | --- | --- |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel, and show it · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `c` hide the panel, `s` hide / show the lists, `H` `L` `K` `J` put SQL or Results on the left / on the right / above / below the other · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `g<` last messages · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel, and show it · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `c` hide the panel, `s` hide / show the lists, `H` `J` `K` `L` put the panel at the far left / at the bottom / at the top / at the far right, or on that side of the panel of the count, `x` exchange it with the next one or with the panel of the count, `r` `R` rotate its row or column forward / back · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `g<` last messages · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice · select: the keys of lists |
 | Command line | text, edited as in a shell · `Enter` run · `Tab` / `Shift+Tab` complete the name, then the next / previous one · `Up` / `Down` or `Ctrl+p` / `Ctrl+n` earlier / later commands · `Esc`, `Ctrl+c` or `Backspace` on an empty line leave |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button, `j k` scroll · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice, `Enter` starts a line in a text of several lines · select: the keys of lists |
