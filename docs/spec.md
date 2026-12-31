@@ -70,7 +70,9 @@ The approved prototype is in `prototype/` (`node prototype/app.ts`). It is the v
 - The default layout is `1/2/3/4 | 5/6`, made from the `place` of the panel files. It draws exactly what `v0.1.0` draws, at every size.
 - In the code, a `PanelLayout` (`src/core/panel-layout.ts`) knows panels by their numbers. `placeLayout` (`src/ui/place-layout.ts`) places any of them by the rules of "Sizes", in a rect that has room for its least sizes. `layoutFor` (`src/ui/layout.ts`) makes the one of the state.
 
-### Writing a layout (not built)
+### Writing a layout (built, but nothing uses it yet)
+
+`parsePanelLayout` reads the line of a layout and `writePanelLayout` writes it (`src/core/panel-layout.ts`). The names of `[layout]` and the command `:layout` below are not built.
 
 A layout is one line. `|` puts parts side by side, `/` puts them one above the other and binds more tightly, and parentheses group. A size follows its part after a colon.
 
@@ -82,8 +84,45 @@ A layout is one line. `|` puts parts side by side, `/` puts them one above the o
 | `6/(1/2/3/4 \| 5)` | the results over the whole width, the rest below |
 | `(1/2/3/4):40 \| 5:30%/6` | the default layout, with lists of 40 columns and SQL on 30 % of the height |
 
+The grammar, where blanks can be anywhere except inside a number:
+
+```
+layout = row
+row    = column { "|" column }
+column = part { "/" part }
+part   = ( panel | "(" row ")" ) [ ":" size ]
+panel  = [ "-" ] number            1 to 6
+size   = number [ "%" ]            1 to 9999, or 1% to 100%
+```
+
 - A size is a number of columns in a row and of rows in a column, borders included, or a percentage of that row or column. A part without one is automatic.
-- `-` before a panel hides it where it is: `2/-3/5 | 6`. A panel that is not in the line is hidden too. When it is shown, the missing lists are in a column on the far left, 5 is above 6, 6 is below 5, and both are on the far right when neither is there.
+  - It is the size of the part right before it: in `1/2:9 | 6`, 2 has 9 rows. The width of a whole column needs parentheses: `(1/2):40 | 6`.
+- Parentheses that change nothing are accepted, and are not written back: `(5) | (6)` is `5 | 6`, and `2 | (5 | 6)` is `2 | 5 | 6`.
+- `-` before a panel hides it where it is: `2/-3/5 | 6`. It hides one panel, never a group. A panel that is not in the line is hidden too. When it is shown:
+  - The missing lists are in a column on the far left, in the order of their numbers.
+  - 5 is right above 6, and 6 right below 5. In a row, the two share the width that the one in the line has there.
+  - Both are in a column on the far right, 5 above 6, when neither is there.
+- A line that is written reads back as the same layout. It leaves out the hidden panels that reading puts back in the same place: `5 | 6` stays `5 | 6`, and `1/2/3/4 | -5/6` becomes `1/2/3/4 | 6`.
+- These are mistakes. Each has a message that says at which character it is and what to write instead (`panel-layout.test.ts` has them all):
+
+  | Mistake | Example |
+  | --- | --- |
+  | no panel at all | an empty line |
+  | a panel written twice | `5 \| 6/5` |
+  | a number that is no panel | `5 \| 7` |
+  | a parenthesis that is not closed, or was never opened | `6/(1/2 \| 5`, `1/2) \| 5` |
+  | a size of 0, or too large | `5:0 \| 6`, `5:101% \| 6` |
+  | a `:` without a size | `5: \| 6` |
+  | two sizes for one part | `(5:30):20 \| 6` |
+  | a size for a row inside a row, or a column inside a column, which are one | `2 \| (5 \| 6):40` |
+  | a size for the whole layout | `(5 \| 6):40` |
+  | only hidden panels | `-5 \| -6` |
+  | a separator with nothing before or after it | `5 \|` |
+  | two parts with nothing between them | `5 6` |
+  | a `-` before anything else than a number | `-(1/2) \| 5` |
+  | more than 10 parentheses inside one another | |
+  | any other character | `sql \| 6` |
+
 - In `config.toml`, each key of `[layout]` is a name, and its value a line. A repository can have some, and wins over the user for the same name.
 
   ```toml
@@ -95,7 +134,7 @@ A layout is one line. `|` puts parts side by side, `/` puts them one above the o
 
 - Only `default` exists without a file, and a file can change it. A name starts with a letter and has letters, digits, `-` and `_`. `reset` is not a name.
 - `:layout <name>` shows a layout, and `:layout <line>` one that has no name, such as `:layout 2/5 | 6`. `:layout` alone writes the line of the one on the screen, ready for `config.toml`. `:layout reset` forgets what the keys changed. `Ctrl+w Space` goes to the next name, in the order of the files, `default` first.
-- A wrong line is a mistake as any other in `config.toml`: it is reported with its file, its line and its key, and only that name is left out. When it is `default`, the app starts with the built-in one. A panel written twice, a number that is no panel, a parenthesis that is not closed and a size of 0 are mistakes.
+- A wrong line is a mistake as any other in `config.toml`: it is reported with its file, its line and its key, and only that name is left out. When it is `default`, the app starts with the built-in one. The mistakes are those above, and their message follows the key.
 
 ### Sizes (the keys are not built)
 
