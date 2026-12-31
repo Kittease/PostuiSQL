@@ -67,7 +67,7 @@ help.close = "x"
       ui.press("?")
       assert.equal(ui.app.state.help, null)
       ui.press("f1")
-      assert.equal(hints(ui), "j k scroll · x close")
+      assert.equal(hints(ui), "j k scroll · / search · x close")
       // Line by line, since the help is longer than the smaller screen.
       let seen = ""
       for (let last = ""; last !== ui.screen(); ui.press("j")) {

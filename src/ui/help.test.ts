@@ -152,7 +152,7 @@ test("a resize keeps the help full, and scrolling goes on from what is shown", (
   const ui = openUiTest({ columns: 60, rows: 16, onlyActions: fixedActions })
   ui.press("?", "G")
   const last = helpLines(ui).at(-1)
-  assert.match(last ?? "", /close the help$/)
+  assert.match(last ?? "", /show everything again$/)
   ui.terminal.resize(80, 24)
   assert.equal(helpLines(ui).at(-1), last)
   const before = helpLines(ui)
@@ -288,7 +288,15 @@ describe("helpGroups", () => {
     assert.deepEqual(helpGroups(keymap, { panel: "results", component: "grid" }), [
       {
         title: "Grid",
-        entries: [{ action: "undo", keys: "U or Ctrl+z", description: "do undo" }],
+        entries: [
+          {
+            action: "undo",
+            keys: "U or Ctrl+z",
+            description: "do undo",
+            searched: "undo\ndo undo",
+            names: ["u", "u", "ctrl+z", "ctrl+z"],
+          },
+        ],
       },
     ])
   })
@@ -297,7 +305,18 @@ describe("helpGroups", () => {
     const keymap = keymapOf(["quit", { context: "global", keys: "q" }])
     keymap.unbind("quit")
     assert.deepEqual(helpGroups(keymap, {}), [
-      { title: "Without keys", entries: [{ action: "quit", keys: "", description: "do quit" }] },
+      {
+        title: "Without keys",
+        entries: [
+          {
+            action: "quit",
+            keys: "",
+            description: "do quit",
+            searched: "quit\ndo quit",
+            names: [],
+          },
+        ],
+      },
     ])
   })
 

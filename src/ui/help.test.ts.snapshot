@@ -45,10 +45,10 @@ exports[`at 160x50 > ? opens the help over the panels, and Escape, ? or q closes
 │                                ││        │                                                                        │                                          │
 │                                ││        │ Grid                                                                   │                                          │
 │                                ││        │   a                do grid.a                                           │                                          │
-│                                ││        ╰─────────────────────────────────────────────────────────── 1-44 of 68 ─╯                                          │
+│                                ││        ╰─────────────────────────────────────────────────────────── 1-44 of 73 ─╯                                          │
 ╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  not connected
- j k scroll · Esc close
+ j k scroll · / search · Esc close
 `;
 
 exports[`at 80x24 > ? opens the help over the panels, and Escape, ? or q closes it 1`] = `
@@ -72,8 +72,8 @@ exports[`at 80x24 > ? opens the help over the panels, and Escape, ? or q closes 
 │ N│   a                do editor.a                                         │  │
 ╰──│   b                do editor.b                                         │  │
 ╭─ │   c                do editor.c                                         │  │
-│ ◇╰─────────────────────────────────────────────────────────── 1-18 of 68 ─╯  │
+│ ◇╰─────────────────────────────────────────────────────────── 1-18 of 73 ─╯  │
 ╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
   NORMAL  not connected
- j k scroll · Esc close
+ j k scroll · / search · Esc close
 `;

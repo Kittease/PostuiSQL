@@ -3,6 +3,9 @@ import type { Focus, Mode } from "./keymap/keymap.ts"
 import type { Feature, Panel } from "./panel.ts"
 import type { AppState } from "./state.ts"
 
+/** The component that has the keys while the help is searched, and while it shows what was found. */
+export const helpSearchComponent = "help-search"
+
 /** What has the focus among the panels, even while something is drawn over them. */
 export function panelFocus(state: AppState, panels: readonly Panel[]): Focus {
   const panel = panels.find((candidate) => candidate.id === state.focus)
@@ -21,6 +24,21 @@ export function isTypingCommand(state: AppState): boolean {
   return state.commandLine.typed !== null && openedDialog(state) === null
 }
 
+/** Whether the search of the help is being typed. */
+export function isSearchingHelp({ help, searching }: AppState): boolean {
+  return help !== null && searching !== null && searching.component === helpSearchComponent
+}
+
+/** What has the keys in the help: what is typed, or the list, whose Escape first ends a search. */
+function helpFocus(state: AppState): Focus {
+  if (isSearchingHelp(state)) {
+    return { component: helpSearchComponent, around: "search", modal: true }
+  }
+  return (state.help?.query ?? "") === ""
+    ? { component: "help", modal: true }
+    : { component: helpSearchComponent, around: "help", modal: true }
+}
+
 /**
  * What the next key is for: the dialog, then the help, then the search of a list, then the command
  * line, then a feature drawn over the panels, then the panel.
@@ -34,7 +52,7 @@ export function focusOf(
 ): Focus {
   const dialog = openedDialog(state)
   if (dialog === null && state.help !== null) {
-    return { component: "help", modal: true }
+    return helpFocus(state)
   }
   // A search that was typed in a panel ends when a dialog opens: this one is of the dialog.
   if (state.searching !== null) {
@@ -84,7 +102,7 @@ export function modeOf(
 ): Mode {
   const dialog = openedDialog(state)
   if (dialog === null && state.help !== null) {
-    return "normal"
+    return isSearchingHelp(state) ? "command" : "normal"
   }
   if (state.searching !== null || isTypingCommand(state)) {
     return "command"

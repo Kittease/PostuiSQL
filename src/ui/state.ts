@@ -59,6 +59,10 @@ export interface HelpState {
   offset: number
   /** The last key, or the click, when it did nothing: the help says so. Otherwise empty. */
   ignored: string
+  /** What it is searched for, or an empty text. */
+  query: string
+  /** The first line in view before the search: clearing it goes back there. */
+  left: number
 }
 
 /** A search whose text is being typed after `/`, whatever it looks in. */

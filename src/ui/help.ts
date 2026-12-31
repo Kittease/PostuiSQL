@@ -2,8 +2,10 @@
 // bound to them, so it is right whatever a feature adds or the user remaps.
 import { center, type Key, type Rect, truncate, widthOf } from "tui"
 import { usageOf } from "./command-line/registry.ts"
-import { type Area, drawOverlay, put } from "./draw.ts"
-import { panelFocus } from "./focus.ts"
+import { drawSearchLine } from "./components/search-line.ts"
+import { type Area, drawOverlay, put, putMessage } from "./draw.ts"
+import { focusOf, isSearchingHelp, modeOf, panelFocus } from "./focus.ts"
+import { matchingGroups, putFound, wordsOf } from "./help-search.ts"
 import {
   type Action,
   type ActiveBinding,
@@ -13,9 +15,10 @@ import {
   type Keymap,
   type Mode,
 } from "./keymap/keymap.ts"
-import { chordOf, displayKeys } from "./keymap/keys.ts"
+import { chordOf, displayKeys, formatKeys } from "./keymap/keys.ts"
 import type { App } from "./panel.ts"
 import { panels } from "./panels/index.ts"
+import { overlayTheme } from "./theme.ts"
 
 /** An action or a command in the help. */
 export interface HelpEntry {
@@ -24,6 +27,10 @@ export interface HelpEntry {
   /** Its keys as the user reads them, or nothing when it has none. */
   readonly keys: string
   readonly description: string
+  /** What a search looks in, besides the keys of an action. */
+  readonly searched: string
+  /** The keys of an action, each in lower case: `pgdn`, and `pagedown` as the configuration says. */
+  readonly names: readonly string[]
 }
 
 /** The actions of one context, or the commands. */
@@ -90,7 +97,14 @@ export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
           own.flatMap((binding) => binding.modes),
           inPlace,
         )
-        entries.push({ action: id, keys, description: action.description + note })
+        const description = action.description + note
+        entries.push({
+          action: id,
+          keys,
+          description,
+          searched: `${id}\n${description}`,
+          names: own.flatMap(({ chords }) => namesOf(chords)),
+        })
       }
     }
     if (entries.length > 0) {
@@ -99,7 +113,13 @@ export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
   }
   if (left.size > 0) {
     const entries = [...left.values()].map(
-      ({ id, description }): HelpEntry => ({ action: id, keys: "", description }),
+      ({ id, description }): HelpEntry => ({
+        action: id,
+        keys: "",
+        description,
+        searched: `${id}\n${description}`,
+        names: [],
+      }),
     )
     groups.push({ title: "Without keys", entries })
   }
@@ -109,19 +129,22 @@ export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
 /** What the help shows: the actions, with the commands after those that work everywhere. */
 function groupsOf({ state, keymap, commands }: App): HelpGroup[] {
   const groups = helpGroups(keymap, panelFocus(state, panels))
-  const entries = commands.all().map(
-    (command): HelpEntry => ({
-      action: command.name,
-      keys: usageOf(command),
-      description: command.description,
-    }),
-  )
+  const entries = commands.all().map((command): HelpEntry => {
+    const { name, description } = command
+    const keys = usageOf(command)
+    return { action: name, keys, description, searched: `${keys}\n${description}`, names: [] }
+  })
   if (entries.length === 0) {
     return groups
   }
   const after = groups.findIndex(({ title }) => title === titleOf("global")) + 1
   groups.splice(after, 0, { title: "Commands", entries })
   return groups
+}
+
+/** The keys of a sequence, as the user reads them and as the configuration names them. */
+function namesOf(chords: readonly string[]): string[] {
+  return `${displayKeys(chords)} ${formatKeys(chords)}`.toLowerCase().split(" ")
 }
 
 /** Joins words as in a sentence: `h`, `h or Left`, `Shift+Tab, h or Left`. */
@@ -160,50 +183,117 @@ function boxOf(screen: Rect, lines: number): Rect {
   return center(work, Math.min(74, work.columns - 4), Math.min(lines + border, work.rows - 2))
 }
 
+/** What the help shows on a screen. */
+interface HelpView {
+  /** The size of the box and of its columns is that of the whole help, whatever is searched. */
+  readonly box: Rect
+  readonly keysWidth: number
+  /** The words searched. */
+  readonly words: readonly string[]
+  /** The lines to scroll through. */
+  readonly lines: readonly HelpLine[]
+  /** How many actions and commands they hold. */
+  readonly found: number
+  /** The rows for them: a search has one below. */
+  readonly rows: number
+  readonly searchRows: number
+}
+
+function viewOf(app: App, screen: Rect): HelpView {
+  const { help } = app.state
+  const groups = groupsOf(app)
+  const all = linesOf(groups)
+  const box = boxOf(screen, all.length)
+  const words = wordsOf(help?.query ?? "")
+  const shown = words.length === 0 ? groups : matchingGroups(groups, words)
+  const searchRows = isSearchingHelp(app.state) || words.length > 0 ? 1 : 0
+  return {
+    box,
+    keysWidth: Math.max(...all.map((line) => widthOf(line.keys))),
+    words,
+    lines: words.length === 0 ? all : linesOf(shown),
+    found: shown.reduce((sum, { entries }) => sum + entries.length, 0),
+    rows: Math.max(0, box.rows - border - searchRows),
+    searchRows,
+  }
+}
+
 /** Keeps the first line in view between the start and the last page. */
 function clampHelp(offset: number, lines: number, visible: number): number {
   return Math.max(0, Math.min(offset, lines - visible))
 }
 
+/** Says how many actions and commands a search finds. */
+function countText(found: number): string {
+  return found === 0 ? "no match" : found === 1 ? "1 match" : `${found} matches`
+}
+
 /** Draws the help over the panels. */
 export function drawHelp(area: Area, app: App): void {
   const { frame, theme, rect } = area
-  const lines = linesOf(groupsOf(app))
-  const box = boxOf(rect, lines.length)
+  const view = viewOf(app, rect)
+  const { box, words, lines, found, rows, searchRows } = view
   const outside: Area = { frame, theme, rect: box }
-  const inside = drawOverlay(outside, "Keys")
+  const overlay = drawOverlay(outside, "Keys")
+  const { x, y, columns } = overlay.rect
+  const inside: Area = { frame, theme: overlayTheme(theme), rect: { x, y, columns, rows } }
 
-  const first = clampHelp(app.state.help?.offset ?? 0, lines.length, inside.rect.rows)
-  const shown = lines.slice(first, first + inside.rect.rows)
-  // Measured on every line, so that the descriptions stay in place while scrolling.
-  const widest = Math.max(...lines.map((line) => widthOf(line.keys)))
-  const keysWidth = Math.min(widest, inside.rect.columns >> 1)
-  const room = inside.rect.columns - keysWidth - 4
+  const first = clampHelp(app.state.help?.offset ?? 0, lines.length, rows)
+  const shown = lines.slice(first, first + rows)
+  const keysWidth = Math.min(view.keysWidth, columns >> 1)
+  const room = columns - keysWidth - 4
   for (const [row, { title, keys, description }] of shown.entries()) {
-    put(inside, 0, row, title, { bg: theme.overlay, bold: true })
-    put(inside, 2, row, truncate(keys, keysWidth), { bg: theme.overlay, fg: theme.focus })
-    put(inside, keysWidth + 4, row, truncate(description, room), { bg: theme.overlay })
+    putFound(inside, 0, row, title, words, { bold: true })
+    putFound(inside, 2, row, truncate(keys, keysWidth), words, { fg: theme.focus })
+    putFound(inside, keysWidth + 4, row, truncate(description, room), words, {})
   }
   let end = box.columns - 2
+  if (lines.length === 0) {
+    putMessage(inside, "No key or command matches. Erase some of the text to see more.")
+  }
+  if (searchRows > 0) {
+    const line: Rect = { x, y: y + rows, columns, rows: searchRows }
+    const query = app.state.help?.query ?? ""
+    drawSearchLine({ frame, theme: inside.theme, rect: line }, query, lines.length === 0)
+    if (!isSearchingHelp(app.state)) {
+      frame.cursor = null
+    }
+  }
+  const notes: string[] = []
   if (shown.length < lines.length) {
-    const position = ` ${first + 1}-${first + shown.length} of ${lines.length} `
+    notes.push(`${first + 1}-${first + shown.length} of ${lines.length}`)
+  }
+  if (words.length > 0) {
+    notes.push(countText(found))
+  }
+  if (notes.length > 0) {
+    const position = ` ${notes.join(" · ")} `
     end -= widthOf(position)
     put(outside, end, box.rows - 1, position, { bg: theme.overlay, fg: theme.muted })
   }
   const answer = ignoredText(app)
   if (answer !== "") {
-    put(outside, 2, box.rows - 1, truncate(answer, end - 3), { bg: theme.overlay, bold: true })
+    put(outside, 2, box.rows - 1, truncate(answer, Math.max(0, end - 3)), {
+      bg: theme.overlay,
+      bold: true,
+    })
   }
 }
 
-/** Says that the last key did nothing, and which one closes the help. */
+/** Says that the last key did nothing, and which one leaves the help, or first what is typed. */
 function ignoredText({ state, keymap }: App): string {
   const ignored = state.help?.ignored ?? ""
   if (ignored === "") {
     return ""
   }
-  const close = keymap.bindings().find(({ action }) => action === "help.close")
-  const how = close === undefined ? "" : ` ${displayKeys(close.chords)} closes.`
+  const [id, does] = isSearchingHelp(state)
+    ? ["search.cancel", "cancels"]
+    : ["help.close", "closes"]
+  // Only the keys that work now: Escape does not close the help while it shows what was found.
+  const leave = keymap
+    .reachable(modeOf(state, panels), focusOf(state, panels))
+    .find(({ action }) => action === id)
+  const how = leave === undefined ? "" : ` ${displayKeys(leave.chords)} ${does}.`
   return ` ${ignored} does nothing here.${how} `
 }
 
@@ -233,7 +323,7 @@ export function answerInHelp({ state }: App, key: Key, used: boolean): boolean {
 
 /** Opens the help at its start. */
 export function openHelp({ state }: App): void {
-  state.help = { offset: 0, ignored: "" }
+  state.help = { offset: 0, ignored: "", query: "", left: 0 }
 }
 
 /** Scrolls the help. `distance` gives the lines to move by from the number of lines in view. */
@@ -242,8 +332,9 @@ export function scrollHelp(app: App, distance: (visible: number) => number): voi
   if (help === null) {
     return
   }
-  const { length } = linesOf(groupsOf(app))
-  const visible = Math.max(1, boxOf(app.screen(), length).rows - border)
+  const view = viewOf(app, app.screen())
+  const { length } = view.lines
+  const visible = Math.max(1, view.rows)
   const from = clampHelp(help.offset, length, visible)
   help.offset = clampHelp(from + distance(visible), length, visible)
 }

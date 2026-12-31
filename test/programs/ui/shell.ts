@@ -16,7 +16,7 @@ export const expected: readonly string[] = [
   "Relations",
   "PostuiSQL needs a terminal",
   "The server closed",
-  "j k scroll · Esc close",
+  "j k scroll · / search · Esc close",
   "x does nothing here. Esc closes.",
 ]
 

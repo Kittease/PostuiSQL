@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createList } from "./components/list.ts"
-import { focusOf, panelFocus } from "./focus.ts"
+import { focusOf, helpSearchComponent, modeOf, panelFocus } from "./focus.ts"
 import type { Feature, Panel } from "./panel.ts"
 import { createState, type TypedSearch } from "./state.ts"
 
@@ -57,9 +57,24 @@ test("a search being typed takes the keys, whatever the panel", () => {
 
 test("the help takes the keys, and the panel behind it is still known", () => {
   const state = createState()
-  state.help = { offset: 0, ignored: "" }
+  state.help = { offset: 0, ignored: "", query: "", left: 0 }
   assert.deepEqual(focusOf(state, panels), { component: "help", modal: true })
   assert.deepEqual(panelFocus(state, panels), { panel: "profiles" })
+})
+
+test("a search in the help takes the keys, and what was found has a key of its own", () => {
+  const state = createState()
+  state.help = { offset: 0, ignored: "", query: "", left: 0 }
+  state.searching = { ...typed, component: helpSearchComponent }
+  const typing = { component: "help-search", around: "search", modal: true }
+  assert.deepEqual(focusOf(state, panels), typing)
+  assert.equal(modeOf(state, panels), "command")
+  state.help.query = "row"
+  assert.deepEqual(focusOf(state, panels), typing)
+  state.searching = null
+  const found = { component: "help-search", around: "help", modal: true }
+  assert.deepEqual(focusOf(state, panels), found)
+  assert.equal(modeOf(state, panels), "normal")
 })
 
 test("the last feature that wants the keys gets them, below a search and the help", () => {
@@ -72,6 +87,6 @@ test("the last feature that wants the keys gets them, below a search and the hel
   assert.deepEqual(focusOf(state, panels, [wants(null), {}]), { panel: "profiles" })
   state.searching = typed
   assert.deepEqual(focusOf(state, panels, features), { component: "search", modal: true })
-  state.help = { offset: 0, ignored: "" }
+  state.help = { offset: 0, ignored: "", query: "", left: 0 }
   assert.deepEqual(focusOf(state, panels, features), { component: "help", modal: true })
 })

@@ -97,6 +97,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. E
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one, or as many as the count · `D` discard all · `u` / `Ctrl+r` undo / redo |
 | Review of the changes | `Enter` apply · the scrolling keys of the cell detail · `Esc` or `q` close · while it applies, `Esc` or `Ctrl+c` cancel · after a failure, `Enter` go to the change that failed, `a` apply again |
 | Structure | the keys of lists · `Enter` on a foreign key open the other table, on a policy show all of it · `D` show the DDL, or the parts again · `y` copy the DDL · `R` read the structure again · in the DDL, `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` |
+| Help | `j k` with counts · `gg` `G` · `Ctrl+d/u` · `/` search the keys, the descriptions, the ids and the commands: `Enter` keep what was found, `Esc` show everything again · `Esc`, `q` or `?` close |
 | Cell detail | `j k` with counts · `gg` `G` · `Ctrl+d/u/f/b` · `y` copy the raw value · `Esc`, `q` or `K` close |
 | Relations | `h j k l` go to the table on that side, with counts · `Enter` put it in the centre · `gd` open it · `]d` / `[d` raise / lower the depth · `[[` `]]` results tabs, since `[` and `]` start other keys here |
 | Chart tab | `c` choose the type and the columns of the chart |
@@ -499,6 +500,7 @@ Rules that keep parallel work from colliding:
   - The innermost context wins. An action with `yields` leaves its keys to the contexts around while it has no use for them, as `n` does in a list without a search.
 - A feature exports its actions as a function of the app. An action with a `hint` is in the hint line wherever its keys work. The help lists every action, starting with the contexts of the focus. It answers every key: one that does nothing there, or a click, is named in its border with the key that closes it.
 - A feature exports its actions as a function of the app. An action with a `hint` is in the hint line wherever its keys work. Its `short` label is used when there is no room for every hint. The help lists every action, starting with the contexts of the focus.
+  - Its search (`src/ui/help-search.ts`) leaves only the lines that have every word typed, in their keys, description, id or section. A key is found from its start, as it is shown or as the configuration names it: `gd` does not find `PgDn`, and `pagedown` does.
 - A panel says which of its components has the focus (`component`), so that `component:<name>` bindings apply.
 - Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list.actions.ts` then work on it, and `openItem` receives the item to open.
   - A tree is a flat list in reading order, where each item has a depth. A search also looks in folded branches, and unfolds the one of the match.

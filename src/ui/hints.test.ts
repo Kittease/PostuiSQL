@@ -36,7 +36,7 @@ for (const [columns, rows] of [
     ui.press("g", "6")
     assert.equal(hints(ui), `[ ] tabs · ${everywhere}`)
     ui.press("?")
-    assert.equal(hints(ui), "j k scroll · Esc close")
+    assert.equal(hints(ui), "j k scroll · / search · Esc close")
     ui.press("escape")
     assert.equal(hints(ui), `[ ] tabs · ${everywhere}`)
   })
