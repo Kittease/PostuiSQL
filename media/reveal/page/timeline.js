@@ -90,4 +90,4 @@ export const app = clips.map((clip) => {
 export const endCard = at
 
 /** The length of the video. */
-export const duration = endCard + 5
+export const duration = endCard + 6.5
