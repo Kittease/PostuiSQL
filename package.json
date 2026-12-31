@@ -42,6 +42,8 @@
     "smoke": "node scripts/smoke.ts",
     "prebench": "node scripts/generate.ts",
     "bench": "node scripts/bench.ts",
+    "preguard": "node scripts/generate.ts",
+    "guard": "node scripts/guard.ts",
     "predocs": "node scripts/generate.ts",
     "docs": "node scripts/docs.ts",
     "verify": "npm run lint && npm run typecheck && npm test && npm run check:native && npm run build && npm run smoke",

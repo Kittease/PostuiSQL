@@ -1,0 +1,24 @@
+{
+  "machines": [
+    {
+      "tag": "v0.1.0",
+      "machine": "Apple M5 Pro, 18 processors, darwin arm64",
+      "date": "2026-12-31",
+      "yardstick": 3.054,
+      "values": {
+        "size": 16.772,
+        "start": 8.17,
+        "connect": 24.772,
+        "query": 35.074,
+        "last-row": 25.472,
+        "filter": 2.448,
+        "scroll": 0.38,
+        "help": 6.51,
+        "typing": 0.975,
+        "insert": 1.726,
+        "rest": 7.751,
+        "memory": 11.683
+      }
+    }
+  ]
+}
