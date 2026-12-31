@@ -23,7 +23,7 @@ export const connectBudget: Budget = { limit: 100, unit: "ms" }
 export const lastRowBudget: Budget = { limit: 200, unit: "ms" }
 
 /** The time from the key that changes a filter to the rows it keeps. */
-export const filterBudget: Budget = { limit: 50, unit: "ms" }
+export const filterBudget: Budget = { limit: 30, unit: "ms" }
 
 /** The time a script waits for the answer of a small query, from the start of the program to its end. */
 export const queryBudget: Budget = { limit: 150, unit: "ms" }

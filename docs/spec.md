@@ -437,7 +437,7 @@ src/
   cli/           argument parsing and commands
 assets/logo/     the logo, its exports, and how to make them again
 npm/             command and README of the npm package
-scripts/         build, smoke test and packaging of the native executable, limits of a shared machine
+scripts/         build, smoke test, packaging, benchmark and guards of the native executable, limits of a shared machine
 seed/            SQL for the development database
 test/            helpers and end-to-end scenarios
 ```
@@ -992,9 +992,47 @@ The native executable has budgets, which `npm run bench` measures on the seed:
 | --- | --- |
 | From the start of the program to its first frame | 50 ms |
 | From a key to the bytes of its frame, in `audit.events` (1,000,000 rows), in the help, in 2,000 lines of SQL and in a chart of 10,000 rows shown full screen | 8 ms |
+| From the start of the program to the tables of the server on the screen | 100 ms |
+| `postuisql query` for 1,000 rows, from its start to its end | 150 ms |
+| From opening `audit.events` (1,000,000 rows) to its last row on the screen | 200 ms |
+| From the key that changes a filter to the rows it keeps | 30 ms |
+| From a key to the bytes of its frame, in `audit.events`, in the help, in 5,000 lines of SQL and in a statement of 2,000 lines | 8 ms |
+| Memory once connected, before anything is opened | 20 MB |
 | Memory after reading `audit.events` to its end | 150 MB |
+| Size of the executable | 20 MB |
 
 The middle of the measured times counts, as other programs slow down some of them. The benchmark is not part of `npm run verify`: a busy machine would fail it.
+
+## Other engines
+
+SQLite, MySQL and MariaDB are planned. They must cost nothing to those who use PostgreSQL: the reference is what they have in `v0.1.0`, and two guards compare every change with it.
+
+**Every ticket of the module "Other engines" runs both guards before its review, and writes their result on the ticket. A red guard that cannot be made green inside the ticket stops the whole module, and is reported to the user, who decides whether to abandon it.** Raising a tolerance, recording another reference or approving a loss for PostgreSQL users does not make a guard green: only the user can decide that.
+
+### `npm run guard`
+
+It measures the native executable on the seed, as `npm run bench` does, and fails when a measure is worse than that of `v0.1.0` by more than its tolerance. It names those that are.
+
+- `test/guard/speed.json` holds the values of `v0.1.0` with the machine they were taken on. Times of two machines cannot be compared, so on another one the guard ends with status 2. `npm run guard -- --record` builds `v0.1.0` from its tag, measures it with the scenarios of the checkout, and adds the machine.
+- A value is the best of 5 rounds, and that of a round is its middle one: other programs can only make it longer. What seems worse gets up to 10 more rounds, which what is really slower does not pass either.
+- A fixed piece of work is timed along with the rest. When it takes longer than on the day of the reference, the limits of the times grow by as much. Those of the memory and the size do not.
+- The tolerances are in `scripts/guard-report.ts`:
+
+  | What | Tolerance | Why |
+  | --- | --- | --- |
+  | Times below 10 ms | 50 % | Between runs of one executable, on a machine with 8 to 26 busy programs for 18 processors, the best round changed by up to 25 % |
+  | The connection, the last row and `postuisql query` | 40 % | They changed by up to 20 % |
+  | Memory | 15 % | It changed by 6 % |
+  | Size of the executable | 20 % | It has no noise: this is the budget, 20 MB, and leaves about 1 MB to each engine |
+
+- It does not run in CI, whose machines differ from one run to the next and are shared with others. It runs on the machine where the tickets are worked on and reviewed, which is in the file.
+
+### `npm run guard:tests`
+
+It fails when a test, a snapshot, or a line of `docs/keys.md` or `docs/cli.md` of `v0.1.0` changed or is gone. Those documents are generated for the comparison, so an old one on the disk does not matter. CI runs it on every push.
+
+- Adding is free. A file of tests may move, and its imports may change, as long as each test stays the same. The helpers and the loops of a file of tests count as tests, and so do the native comparisons of `test/programs/`.
+- A change that is right for PostgreSQL users is approved with `npm run guard:tests -- --approve "<reason>" "<part of its name>"`, which writes it in `test/guard/approved.json`. The approval is for that text only: the next change needs another one.
 
 ## Testing
 
@@ -1002,7 +1040,7 @@ The middle of the measured times counts, as other programs slow down some of the
 - UI tests drive the real app headlessly on fakes (`openUiTest` in `test/helpers/ui.ts`): press keys, read the screen, assert.
 - Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere. Those of `src/pg` and `src/db` run a second time compiled to a native executable, TLS included, against a server started by the test with the certificates of `test/fixtures/tls/`. `test/cli.int.test.ts` runs the command line itself, with Node and as a native executable.
 - End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
-- CI (`.github/workflows/ci.yml`) runs the steps of `npm run verify` on Linux, macOS and Windows, the keychain test on macOS and Windows, the clipboard test on all three (on Linux with `xclip`, in a virtual screen), the interface in a pseudo console on Windows (`test/windows-console.int.test.ts`), and the integration tests on Linux. Windows builds need `zig`, which scriptc links with there. A step runs even when an earlier one failed.
+- CI (`.github/workflows/ci.yml`) runs the steps of `npm run verify` on Linux, macOS and Windows, the keychain test on macOS and Windows, the clipboard test on all three (on Linux with `xclip`, in a virtual screen), the interface in a pseudo console on Windows (`test/windows-console.int.test.ts`), and, on Linux, the integration tests and `npm run guard:tests`. Windows builds need `zig`, which scriptc links with there. A step runs even when an earlier one failed.
 - `.github/workflows/binaries.yml` runs `npm run package` for each target on a runner of that system, which runs the packed binary before uploading it.
   - It runs on every push to `main`, in a release and when started by hand. `binaries-branch.yml` starts it on another branch, only when a file that affects packaging changed.
 - On `main`, a run that has started always finishes, and at most one run of each workflow waits: that of the newest commit. A commit merged in between may have no result of its own. On other branches and pull requests, a new push cancels the previous run. A release is never cancelled and never waits for another run.

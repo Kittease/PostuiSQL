@@ -40,6 +40,15 @@ To run the checks of several checkouts at the same time on one machine, set `POS
 
 `npm run bench` builds the executable and measures its start, its frames and its memory against the budgets in [spec.md](spec.md). It needs the development database, and a machine that does little else.
 
+Two guards protect what PostgreSQL users have since `v0.1.0`, as [spec.md](spec.md) explains:
+
+```sh
+npm run guard         # the executable is not slower, larger or hungrier
+npm run guard:tests   # no test, snapshot, key or command of that version changed
+```
+
+CI runs the second one. When you change a test for a good reason, say it: `npm run guard:tests -- --approve "<reason>" "<part of the name of the test>"`, and commit `test/guard/approved.json`. It needs the tag: `git fetch origin tag v0.1.0`.
+
 ## Documentation
 
 | File | Where it comes from |
