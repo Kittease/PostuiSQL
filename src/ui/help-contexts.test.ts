@@ -1,6 +1,8 @@
 // The help over everything that can hold the keys: it always answers, and gives the keys back.
 import assert from "node:assert/strict"
+import { performance } from "node:perf_hooks"
 import { describe, test } from "node:test"
+import { timeLimit } from "../../test/helpers/speed.ts"
 import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
 import { prompt } from "./components/dialog.ts"
 import { openSample } from "./demo.ts"
@@ -294,3 +296,30 @@ test("a password asked over the help takes the keys, then the help has them agai
   ui.press("escape", "j")
   assert.equal(ui.app.state.grid?.row, 1)
 })
+
+/** The middle of the times that some work takes, in milliseconds. */
+function timeOf(work: () => void): number {
+  const times: number[] = []
+  while (times.length < 21) {
+    const start = performance.now()
+    work()
+    times.push(performance.now() - start)
+  }
+  return times.sort((one, other) => one - other)[10] ?? Number.NaN
+}
+
+for (const size of sizes) {
+  test(`at ${size.join("x")}, every frame of the help is within the budget`, async () => {
+    const ui = await openRows(size)
+    assert.ok(ui.app.keymap.actions().length > 200)
+    // The budget of docs/spec.md, for the native executable. Node takes about as long.
+    const limit = timeLimit(8)
+    const opening = timeOf(() => ui.press("?", "escape"))
+    assert.ok(opening <= limit, `It opens and closes in ${opening} ms`)
+    ui.press("?")
+    const key = timeOf(() => ui.press("j"))
+    assert.ok(key <= limit, `It scrolls in ${key} ms`)
+    const wheel = timeOf(() => ui.terminal.wheel(40, 12, "down"))
+    assert.ok(wheel <= limit, `A turn of the wheel takes ${wheel} ms`)
+  })
+}

@@ -6,6 +6,7 @@ import { type Area, drawOverlay, put } from "./draw.ts"
 import { panelFocus } from "./focus.ts"
 import {
   type Action,
+  type ActiveBinding,
   type Context,
   contextsOf,
   type Focus,
@@ -58,27 +59,38 @@ export function modeNote(modes: readonly Mode[], inPlace: readonly Mode[]): stri
  * those of the other places. An action bound in several contexts is in the first of them.
  */
 export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
-  const bindings = keymap.bindings()
-  const contexts = new Set<Context>([
-    ...contextsOf(focus),
-    ...bindings.map((binding) => binding.context),
-  ])
+  // The bindings of each place, by action, in one pass: the help is made again for each frame, and
+  // searching all the bindings for each action of each place took longer than the frame.
+  const places = new Map<Context, Map<string, ActiveBinding[]>>(
+    contextsOf(focus).map((context) => [context, new Map<string, ActiveBinding[]>()]),
+  )
+  for (const binding of keymap.bindings()) {
+    const { context, action } = binding
+    const place = places.get(context) ?? new Map<string, ActiveBinding[]>()
+    places.set(context, place)
+    const own = place.get(action)
+    if (own === undefined) {
+      place.set(action, [binding])
+    } else {
+      own.push(binding)
+    }
+  }
   const left = new Map<string, Action>(keymap.actions().map((action) => [action.id, action]))
   const groups: HelpGroup[] = []
-  for (const context of contexts) {
+  for (const [context, place] of places) {
     const entries: HelpEntry[] = []
-    const inPlace = bindings
-      .filter((binding) => binding.context === context)
-      .flatMap((binding) => binding.modes)
-    for (const { id, description } of keymap.actions()) {
-      const own = bindings.filter((binding) => binding.action === id && binding.context === context)
-      if (own.length > 0 && left.delete(id)) {
+    const inPlace = [...place.values()].flat().flatMap((binding) => binding.modes)
+    // The bindings are in the order of their actions, and so are the entries.
+    for (const [id, own] of place) {
+      const action = left.get(id)
+      if (action !== undefined) {
+        left.delete(id)
         const keys = orList(own.map((binding) => displayKeys(binding.chords)))
         const note = modeNote(
           own.flatMap((binding) => binding.modes),
           inPlace,
         )
-        entries.push({ action: id, keys, description: description + note })
+        entries.push({ action: id, keys, description: action.description + note })
       }
     }
     if (entries.length > 0) {

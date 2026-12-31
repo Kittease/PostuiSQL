@@ -751,7 +751,7 @@ The native executable has budgets, which `npm run bench` measures on the seed:
 | What | Budget |
 | --- | --- |
 | From the start of the program to its first frame | 50 ms |
-| From a key to the bytes of its frame, in `audit.events` (1,000,000 rows) and in 2,000 lines of SQL | 8 ms |
+| From a key to the bytes of its frame, in `audit.events` (1,000,000 rows), in the help and in 2,000 lines of SQL | 8 ms |
 | Memory after reading `audit.events` to its end | 150 MB |
 
 The middle of the measured times counts, as other programs slow down some of them. The benchmark is not part of `npm run verify`: a busy machine would fail it.

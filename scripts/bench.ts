@@ -114,7 +114,7 @@ function peakMemory(pid: number): number {
 
 /** Runs a scenario of `test/programs/bench.ts`. */
 async function measure(
-  scenario: "scroll" | "typing" | "insert" | "scan",
+  scenario: "scroll" | "help" | "typing" | "insert" | "scan",
   ...args: readonly string[]
 ) {
   const child = spawn(resolve(benchBinaryPath), [scenario, url, ...args], {
@@ -158,6 +158,8 @@ try {
     budget: frameBudget,
     values: scroll.times,
   })
+  const help = await measure("help")
+  measures.push({ name: "A key in the help", budget: frameBudget, values: help.times })
   const typing = await measure("typing")
   measures.push({
     name: "A letter in 2,000 lines of SQL",

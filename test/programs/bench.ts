@@ -3,6 +3,7 @@
 // to the bytes of each frame. The first argument is the scenario. It prints one JSON line.
 //
 // scroll <url>   holds Ctrl+d on `audit.events`
+// help <url>     opens the help over these rows, scrolls it and closes it
 // typing <url>   writes in the middle of 2,000 lines of SQL, with the suggestions of the database
 // insert <url>   the same in a single statement of 2,000 lines
 // scan <url>     reads `audit.events` to its end, then waits until its input closes
@@ -147,6 +148,19 @@ async function scroll(session: Session): Promise<number[]> {
   return times
 }
 
+/** With every action and every command, as for a user. */
+async function help(session: Session): Promise<number[]> {
+  await openEvents(session)
+  const times: number[] = []
+  for (let round = 0; round < 50; round++) {
+    for (const key of ["?", "j", "j", "\u0004", "k", "q"]) {
+      times.push(await session.press(key))
+      await pause(1)
+    }
+  }
+  return times
+}
+
 /** Many statements, as in a file of queries. */
 function statements(lines: number): string {
   const statement = [
@@ -216,11 +230,13 @@ const session = await open(url)
 const times =
   scenario === "scroll"
     ? await scroll(session)
-    : scenario === "typing"
-      ? await typing(session, statements(editorLines))
-      : scenario === "insert"
-        ? await typing(session, insert(editorLines))
-        : await scan(session, Number(step))
+    : scenario === "help"
+      ? await help(session)
+      : scenario === "typing"
+        ? await typing(session, statements(editorLines))
+        : scenario === "insert"
+          ? await typing(session, insert(editorLines))
+          : await scan(session, Number(step))
 console.log(JSON.stringify({ times }))
 if (scenario === "scan") {
   // Its memory is measured from outside.
