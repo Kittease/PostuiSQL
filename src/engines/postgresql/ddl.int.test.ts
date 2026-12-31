@@ -2,10 +2,10 @@
 // `test/connection-native.int.test.ts` compiles this file and runs it again as a native executable.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { connectionsTo, pgErrorOf, readValue, same } from "../../test/helpers/connection.ts"
-import { createTestDatabase } from "../../test/helpers/db.ts"
-import type { Connection } from "../core/connection.ts"
-import { quoteLiteral } from "../core/quote.ts"
+import { connectionsTo, pgErrorOf, readValue, same } from "../../../test/helpers/connection.ts"
+import { createTestDatabase } from "../../../test/helpers/db.ts"
+import type { Connection } from "../../core/connection.ts"
+import { quoteLiteral } from "../../core/quote.ts"
 import { createCatalogService } from "./catalog.ts"
 
 const db = createTestDatabase()

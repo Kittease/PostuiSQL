@@ -10,19 +10,19 @@ import {
   pgErrorOf,
   readValue,
   same,
-} from "../../test/helpers/connection.ts"
-import { createTestDatabase } from "../../test/helpers/db.ts"
-import { timeLimit } from "../../test/helpers/speed.ts"
-import type { ApplyResult, Change } from "../core/change.ts"
-import type { Connection } from "../core/connection.ts"
-import type { DataSource } from "../core/datasource.ts"
-import { isCancelled } from "../core/errors.ts"
-import type { Value } from "../core/result.ts"
-import { createDataService } from "../engines/postgresql/data.ts"
-import { openDataSource } from "../engines/postgresql/datasource.ts"
-import { openConnection } from "../pg/reconnect.ts"
+} from "../../../test/helpers/connection.ts"
+import { createTestDatabase } from "../../../test/helpers/db.ts"
+import { timeLimit } from "../../../test/helpers/speed.ts"
+import type { ApplyResult, Change } from "../../core/change.ts"
+import type { Connection } from "../../core/connection.ts"
+import type { DataSource } from "../../core/datasource.ts"
+import { isCancelled } from "../../core/errors.ts"
+import type { Value } from "../../core/result.ts"
+import { defaultCacheLimits, WindowCache } from "../../db/window-cache.ts"
+import { openConnection } from "../../pg/reconnect.ts"
 import { createCatalogService } from "./catalog.ts"
-import { defaultCacheLimits, WindowCache } from "./window-cache.ts"
+import { createDataService } from "./data.ts"
+import { openDataSource } from "./datasource.ts"
 
 const db = createTestDatabase()
 const { targetWith, withConnection } = connectionsTo(db)

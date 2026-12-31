@@ -15,8 +15,8 @@ import type { ApplyFailure, ApplyResult, CellEdit, Change, OriginalValue } from 
 import type { Connection, RequestOptions } from "../core/connection.ts"
 import { RefusedError } from "../core/errors.ts"
 import type { Value } from "../core/result.ts"
+import { createCatalogService } from "../engines/postgresql/catalog.ts"
 import { applyChanges } from "../engines/postgresql/data.ts"
-import { createCatalogService } from "./catalog.ts"
 
 const db = createTestDatabase()
 db.psql(`

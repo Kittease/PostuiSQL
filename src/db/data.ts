@@ -1,4 +1,4 @@
-// Reads and writes the rows of a real server.
+// Reads and writes the rows of a real server. How a statement is run is given by the engine.
 import type { ApplyOptions, ApplyResult, Change } from "../core/change.ts"
 import type { Connection } from "../core/connection.ts"
 import type { DataSource, OpenOptions } from "../core/datasource.ts"
@@ -8,8 +8,15 @@ import type { ImportOptions, ImportResult, RowImport } from "../core/import.ts"
 import type { Value } from "../core/result.ts"
 import type { CatalogService, DataService } from "../core/services.ts"
 import { applyChanges } from "./apply.ts"
-import { openDataSource } from "./datasource.ts"
 import { type ImportRules, importRows } from "./import.ts"
+
+/** Runs a statement, as `DataService.open` describes. */
+export type OpenStatement = (
+  connection: Connection,
+  sql: string,
+  params: readonly Value[],
+  options: OpenOptions,
+) => Promise<DataSource>
 
 /**
  * Creates the service that reads and writes rows.
@@ -17,24 +24,28 @@ import { type ImportRules, importRows } from "./import.ts"
  * @param catalog tells the columns and foreign keys of the tables that change.
  * @param engine that of the server.
  * @param rules what an import has to know about it.
+ * @param open how it runs a statement and reads its rows.
  */
 export function createDataService(
   catalog: CatalogService,
   engine: Engine,
   rules: ImportRules,
+  open: OpenStatement,
 ): DataService {
-  return new ServerData(catalog, engine, rules)
+  return new ServerData(catalog, engine, rules, open)
 }
 
 class ServerData implements DataService {
   readonly #catalog: CatalogService
   readonly #engine: Engine
   readonly #rules: ImportRules
+  readonly #open: OpenStatement
 
-  constructor(catalog: CatalogService, engine: Engine, rules: ImportRules) {
+  constructor(catalog: CatalogService, engine: Engine, rules: ImportRules, open: OpenStatement) {
     this.#catalog = catalog
     this.#engine = engine
     this.#rules = rules
+    this.#open = open
   }
 
   async open(
@@ -43,7 +54,7 @@ class ServerData implements DataService {
     params: readonly Value[] = [],
     options: OpenOptions = {},
   ): Promise<DataSource> {
-    return openDataSource(connection, sql, this.#engine.dialect, params, options)
+    return this.#open(connection, sql, params, options)
   }
 
   async apply(

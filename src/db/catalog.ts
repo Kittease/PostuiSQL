@@ -1,9 +1,8 @@
-// The catalog of the database a connection is on, read once and kept until it is refreshed.
+// The catalog of the database a connection is on, read once and kept until it is refreshed. How to
+// read it is given by the engine.
 import type { CatalogSnapshot, ForeignKey, RelationDetail, RelationRef } from "../core/catalog.ts"
 import type { Connection } from "../core/connection.ts"
 import type { CatalogService } from "../core/services.ts"
-import { readDatabases, readDetail, readSnapshot } from "./catalog-queries.ts"
-import { readDdl } from "./ddl.ts"
 import { relationKey } from "./relations.ts"
 
 /** What was read on one connection. */
@@ -17,17 +16,32 @@ interface CachedCatalog {
   details: Map<string, Promise<RelationDetail>>
 }
 
-/** Creates the service that reads the catalog from the server. */
-export function createCatalogService(): CatalogService {
-  return new ServerCatalog()
+/** How an engine reads the catalog of a connection. It keeps nothing: each call asks the server. */
+export interface CatalogReader {
+  readonly databases: (connection: Connection) => Promise<readonly string[]>
+  /** Schemas of the system included. */
+  readonly snapshot: (connection: Connection) => Promise<CatalogSnapshot>
+  /** Rejects when the relation does not exist, as `ddl` does. */
+  readonly detail: (connection: Connection, relation: RelationRef) => Promise<RelationDetail>
+  readonly ddl: (connection: Connection, relation: RelationRef) => Promise<string>
+}
+
+/** Creates the service that reads the catalog from the server with `reader`, and keeps it. */
+export function createCatalogService(reader: CatalogReader): CatalogService {
+  return new ServerCatalog(reader)
 }
 
 class ServerCatalog implements CatalogService {
+  readonly #reader: CatalogReader
   /** Weak, so that the catalog of a connection goes away with it. */
   readonly #cache = new WeakMap<Connection, CachedCatalog>()
 
+  constructor(reader: CatalogReader) {
+    this.#reader = reader
+  }
+
   async databases(connection: Connection): Promise<readonly string[]> {
-    return readDatabases(connection)
+    return this.#reader.databases(connection)
   }
 
   async snapshot(connection: Connection): Promise<CatalogSnapshot> {
@@ -41,7 +55,7 @@ class ServerCatalog implements CatalogService {
     // Never shares a read already sent: it may have missed what the caller just created.
     cached.reads++
     const read = cached.reads
-    const loading = readSnapshot(connection)
+    const loading = this.#reader.snapshot(connection)
     cached.loading = loading
     try {
       const snapshot = await loading
@@ -62,7 +76,7 @@ class ServerCatalog implements CatalogService {
     if (known !== undefined) {
       return known
     }
-    const loading = readDetail(connection, relation)
+    const loading = this.#reader.detail(connection, relation)
     details.set(key, loading)
     try {
       return await loading
@@ -73,7 +87,7 @@ class ServerCatalog implements CatalogService {
   }
 
   async ddl(connection: Connection, relation: RelationRef): Promise<string> {
-    return readDdl(connection, relation)
+    return this.#reader.ddl(connection, relation)
   }
 
   /** A closed connection has nothing cached: reading again tells why it is closed. */
@@ -88,7 +102,7 @@ class ServerCatalog implements CatalogService {
   }
 }
 
-/** The snapshot without the schemas of PostgreSQL itself and what they hold. */
+/** The snapshot without the schemas of the system and what they hold. */
 export function withoutSystemSchemas(snapshot: CatalogSnapshot): CatalogSnapshot {
   const schemas = snapshot.schemas.filter((schema) => !schema.system)
   const names = new Set(schemas.map((schema) => schema.name))

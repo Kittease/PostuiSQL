@@ -16,11 +16,11 @@ import type { Connection } from "../core/connection.ts"
 import { isCancelled, RefusedError } from "../core/errors.ts"
 import type { ImportOptions, ImportProgress, ImportResult } from "../core/import.ts"
 import type { Row } from "../core/result.ts"
+import { createCatalogService } from "../engines/postgresql/catalog.ts"
 import { createDataService } from "../engines/postgresql/data.ts"
 import { csvWriter } from "../engines/postgresql/exports.ts"
 import { CsvParser } from "../io/csv.ts"
 import { writeAll } from "../io/rows.ts"
-import { createCatalogService } from "./catalog.ts"
 import { matchHeader } from "./import-check.ts"
 
 const db = createTestDatabase()

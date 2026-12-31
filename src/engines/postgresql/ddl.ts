@@ -1,11 +1,11 @@
 // The SQL that creates a relation again, rebuilt from the system catalogs. As for the snapshot, the
 // statements only use what PostgreSQL 14 has, and every name is qualified.
-import type { RelationRef } from "../core/catalog.ts"
-import type { Connection } from "../core/connection.ts"
-import { quoteIdentifier, quoteLiteral } from "../core/quote.ts"
-import type { Row } from "../core/result.ts"
+import type { RelationRef } from "../../core/catalog.ts"
+import type { Connection } from "../../core/connection.ts"
+import { quoteIdentifier, quoteLiteral } from "../../core/quote.ts"
+import type { Row } from "../../core/result.ts"
 import { isTrue, listedRelation, missingRelation } from "./catalog-queries.ts"
-import { relationKey } from "./relations.ts"
+import { postgresqlDialect } from "./dialect.ts"
 
 /**
  * Without a search path, the server qualifies every name it writes, so the text means the same on
@@ -180,7 +180,10 @@ export async function readDdl(connection: Connection, relation: RelationRef): Pr
 
   const [kind, persistent, isPartition, parents, bound] = main
   // The schema of temporary tables has another name in each session.
-  const name = persistent === "TEMPORARY " ? quoteIdentifier(relation.name) : relationKey(relation)
+  const name =
+    persistent === "TEMPORARY "
+      ? quoteIdentifier(relation.name)
+      : postgresqlDialect.relationName(relation)
   const sequences = rowsOf(4)
   const owned = sequences.filter(([, dependency]) => dependency === "a")
   const table = `${kind === "f" ? "FOREIGN " : ""}TABLE`

@@ -1,11 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { createTestDatabase } from "../../test/helpers/db.ts"
-import {
-  type ExplainOptions,
-  explainCommands,
-  parseExplain,
-} from "../engines/postgresql/explain.ts"
+import { createTestDatabase } from "../../../test/helpers/db.ts"
+import { type ExplainOptions, explainCommands, parseExplain } from "./explain.ts"
 
 const db = createTestDatabase()
 

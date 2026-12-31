@@ -2,10 +2,10 @@
 // file and runs it again as a native executable.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { connectionsTo, errorOf, pgErrorOf, same } from "../../test/helpers/connection.ts"
-import { createTestDatabase } from "../../test/helpers/db.ts"
-import { timeLimit } from "../../test/helpers/speed.ts"
-import type { CatalogSnapshot, Column, ForeignKey, Relation } from "../core/catalog.ts"
+import { connectionsTo, errorOf, pgErrorOf, same } from "../../../test/helpers/connection.ts"
+import { createTestDatabase } from "../../../test/helpers/db.ts"
+import { timeLimit } from "../../../test/helpers/speed.ts"
+import type { CatalogSnapshot, Column, ForeignKey, Relation } from "../../core/catalog.ts"
 import type {
   Connection,
   ConnectionTarget,
@@ -16,12 +16,13 @@ import type {
   Transaction,
   TransactionOptions,
   TransactionState,
-} from "../core/connection.ts"
-import { ConnectionError, RefusedError } from "../core/errors.ts"
-import type { ResultSet, Value } from "../core/result.ts"
-import type { TypeDefinition } from "../core/type-definition.ts"
-import { postgresqlDialect } from "../engines/postgresql/dialect.ts"
-import { createCatalogService, withoutSystemSchemas } from "./catalog.ts"
+} from "../../core/connection.ts"
+import { ConnectionError, RefusedError } from "../../core/errors.ts"
+import type { ResultSet, Value } from "../../core/result.ts"
+import type { TypeDefinition } from "../../core/type-definition.ts"
+import { withoutSystemSchemas } from "../../db/catalog.ts"
+import { createCatalogService } from "./catalog.ts"
+import { postgresqlDialect } from "./dialect.ts"
 
 const db = createTestDatabase()
 const { targetWith, withConnection } = connectionsTo(db)

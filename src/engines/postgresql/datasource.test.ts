@@ -2,14 +2,13 @@
 
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import type { Connection, RequestOptions, TransactionState } from "../core/connection.ts"
-import type { DataSource, OpenOptions } from "../core/datasource.ts"
-import { isCancelled, PgError, RefusedError } from "../core/errors.ts"
-import { computedField, createFakeServices } from "../core/fakes/index.ts"
-import type { ResultSet, Row, Value } from "../core/result.ts"
-import { openDataSource } from "../engines/postgresql/datasource.ts"
-import { maxKeptRows } from "./datasource.ts"
-import { WindowCache } from "./window-cache.ts"
+import type { Connection, RequestOptions, TransactionState } from "../../core/connection.ts"
+import type { DataSource, OpenOptions } from "../../core/datasource.ts"
+import { isCancelled, PgError, RefusedError } from "../../core/errors.ts"
+import { computedField, createFakeServices } from "../../core/fakes/index.ts"
+import type { ResultSet, Row, Value } from "../../core/result.ts"
+import { WindowCache } from "../../db/window-cache.ts"
+import { maxKeptRows, openDataSource } from "./datasource.ts"
 
 /** A statement of 1,000 rows, each with its own index, seen through `execute` only. */
 class ScriptedConnection {

@@ -17,11 +17,11 @@ import type {
   RelationRef,
   Schema,
   Trigger,
-} from "../core/catalog.ts"
-import type { Connection } from "../core/connection.ts"
-import { PgError } from "../core/errors.ts"
-import type { Row, Value } from "../core/result.ts"
-import { createTypeRegistry } from "../pg/types/index.ts"
+} from "../../core/catalog.ts"
+import type { Connection } from "../../core/connection.ts"
+import { PgError } from "../../core/errors.ts"
+import type { Row, Value } from "../../core/result.ts"
+import { createTypeRegistry } from "../../pg/types/index.ts"
 
 /**
  * Leaves out the schemas nobody browses: the storage of long values, and the temporary tables of

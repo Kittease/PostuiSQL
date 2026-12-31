@@ -6,8 +6,8 @@ import { test } from "node:test"
 import { connectionsTo, errorOf } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
 import { isCancelled } from "../core/errors.ts"
+import { createCatalogService } from "../engines/postgresql/catalog.ts"
 import { linkedRowsSql, linksTo } from "../engines/postgresql/linked-rows.ts"
-import { createCatalogService } from "./catalog.ts"
 import { countRowsOf } from "./linked-rows.ts"
 
 const db = createTestDatabase()
