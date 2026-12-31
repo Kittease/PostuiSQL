@@ -1,8 +1,9 @@
-// The layout that the state holds: what the user chose, what the screen has room for, and which
-// panels are shown. It imports no action, so that those that move the focus can use it.
+// The layout that the state holds: what the user chose, which panels it shows, and which ones the
+// screen has room for. It imports no action, so that those that move the focus can use it.
 import type { Rect } from "tui"
 import { isSameLayout, type PanelLayout, withHidden } from "../../core/index.ts"
-import { arrangeMain, builtInLayout, hasRoomFor, layoutIn, workOf } from "../layout.ts"
+import { panelsWithoutRoom } from "../fit-layout.ts"
+import { arrangeMain, builtInLayout, workOf } from "../layout.ts"
 import { numberOf, shownIn } from "../place-layout.ts"
 import { type AppState, type PanelId, sidebarPanels } from "../state.ts"
 
@@ -34,17 +35,29 @@ export function changeLayout(state: AppState, layout: PanelLayout): void {
   panelSizes.hiddenLists = panelSizes.hiddenLists.filter((list) => !shown.includes(list))
 }
 
-/** Whether a screen has room for the layout that the user chose. */
-export function hasRoom(state: AppState, screen: Rect): boolean {
-  return hasRoomFor(chosenLayout(state), workOf(screen), hiddenPanels(state))
+/** The panels that a screen has no room for, when none is zoomed: they leave it, and come back. */
+export function panelsOut(state: AppState, screen: Rect): PanelId[] {
+  const { recentPanels } = state
+  return panelsWithoutRoom(chosenLayout(state), workOf(screen), hiddenPanels(state), recentPanels)
 }
 
-/** The layout of the panels on a screen, as if none was zoomed. */
-export function layoutOfState(state: AppState, screen: Rect): PanelLayout {
-  return layoutIn(workOf(screen), chosenLayout(state), hiddenPanels(state))
+/**
+ * Brings panels back when the screen has no room for one of them, in place of others: they count as
+ * those that had the focus just before the one that has it.
+ */
+export function bringPanels(state: AppState, screen: Rect, ids: readonly PanelId[]): void {
+  if (!panelsOut(state, screen).some((id) => ids.includes(id))) {
+    return
+  }
+  const others = state.recentPanels.filter((id) => id !== state.focus)
+  state.recentPanels = [
+    state.focus,
+    ...others.filter((id) => ids.includes(id)),
+    ...others.filter((id) => !ids.includes(id)),
+  ]
 }
 
-/** Whether a panel is on the screen when none is zoomed. */
+/** Whether the layout shows a panel, on the screen or not: the zoom and the want of room are apart. */
 export function isShown(state: AppState, id: PanelId): boolean {
   return shownIn(chosenLayout(state), hiddenPanels(state)).includes(id)
 }

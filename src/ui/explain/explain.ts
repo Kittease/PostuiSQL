@@ -25,7 +25,7 @@ import { Detail } from "../detail/detail.ts"
 import { dialectOf } from "../engine.ts"
 import { columnOf } from "../grid/columns.ts"
 import type { App } from "../panel.ts"
-import { showPanel } from "../panel-sizes/arrangement.ts"
+import { bringPanels, showPanel } from "../panel-sizes/arrangement.ts"
 import { askParameters } from "../run/parameters.ts"
 import type { AppState } from "../state.ts"
 import { describeNode, labelOf, type PlanRow, rowsOf, totalMs, writeMs } from "./plan-rows.ts"
@@ -179,6 +179,9 @@ async function explain(
     return
   }
   const rows = showPlan(state, id, text, analyze, read)
+  if (parkedContent(state, id) === null) {
+    bringPanels(state, app.screen(), ["results"])
+  }
   if (analyze) {
     const total = totalMs(rows)
     const time = total === null ? "Measured." : `Measured in ${writeMs(total)}.`

@@ -16,22 +16,22 @@ import {
 } from "../../core/index.ts"
 import { focusPanel, notify } from "../actions.ts"
 import { displayKeys } from "../keymap/keys.ts"
-import { arrangeMain, hasRoomFor, workOf } from "../layout.ts"
+import { arrangeMain, workOf } from "../layout.ts"
 import type { App } from "../panel.ts"
 import { contentRowsOf } from "../panels/index.ts"
 import { numberOf } from "../place-layout.ts"
 import { type Resized, resizeLayout } from "../resize-layout.ts"
 import { mainPanels, type PanelId, sidebarPanels } from "../state.ts"
 import {
+  bringPanels,
   changeLayout,
   chosenLayout,
-  hasRoom,
   hiddenPanels,
   hideLists,
   hidePanel,
   isShown,
   isSidebarHidden,
-  layoutOfState,
+  panelsOut,
   showLists,
 } from "./arrangement.ts"
 
@@ -170,16 +170,29 @@ function canResize(app: App): boolean {
     notify(state, "A zoomed panel has all the room. Leave the zoom to resize it.")
     return false
   }
-  if (!hasRoom(state, app.screen())) {
-    notify(state, "This screen has no room for your layout, so its sizes cannot change here.")
-    return false
-  }
   return true
 }
 
+/** Whether some lists are shown, but the screen has no room for any of them. */
+function isSidebarOut(app: App): boolean {
+  const { state } = app
+  const out = panelsOut(state, app.screen())
+  const lists = sidebarPanels.filter((id) => isShown(state, id))
+  return lists.length > 0 && lists.every((id) => out.includes(id))
+}
+
+/** Brings the lists that are shown, when the screen has no room for them. */
+function bringLists({ state, screen }: App): void {
+  bringPanels(
+    state,
+    screen(),
+    sidebarPanels.map((id): PanelId => id),
+  )
+}
+
 /**
- * Hides the lists that are shown, wherever they are, or shows those again with the sizes they had.
- * Says why when it cannot.
+ * Hides the lists that are shown, wherever they are, or shows those again with the sizes they had,
+ * in place of other panels when there is no room for all. Says why when it cannot.
  */
 export function toggleSidebar(app: App): void {
   const { state } = app
@@ -187,6 +200,9 @@ export function toggleSidebar(app: App): void {
     notify(state, "A zoomed panel has all the room. Leave the zoom to hide or show the sidebar.")
   } else if (isSidebarHidden(state)) {
     showLists(state)
+    bringLists(app)
+  } else if (isSidebarOut(app)) {
+    bringLists(app)
   } else if (mainPanels.some((id) => isShown(state, id))) {
     hideLists(state)
     leaveHiddenPanel(app)
@@ -234,11 +250,11 @@ function moveBorder(app: App, along: "row" | "column", by: number): Resized["bor
   const { state } = app
   const screen = app.screen()
   const { border, layout } = resizeLayout(
-    layoutOfState(state, screen),
+    chosenLayout(state),
     workOf(screen),
     {
       expanded: state.lastSidebar,
-      hidden: hiddenPanels(state),
+      hidden: [...hiddenPanels(state), ...panelsOut(state, screen)],
       contentRows: (id) => contentRowsOf(state, id),
     },
     { panel: state.focus, along, by },
@@ -285,35 +301,31 @@ export function resetPanelSizes({ state }: App): void {
   changeLayout(state, withoutSizes(chosenLayout(state)))
 }
 
-/** Says that the screen has no room for the layout, and how to make some if that is possible. */
-function tellNoRoom(app: App, screen: Rect): void {
+/** Says that some panels left the screen, and how to go to them. */
+function tellNoRoom(app: App): void {
   const { state } = app
-  const room = workOf(screen)
-  const layout = chosenLayout(state)
-  const hidden = hiddenPanels(state)
   state.panelSizes.toldNoRoom = true
-  const isStacked = hasRoomFor(arrangeMain(layout, "stacked"), room, hidden)
-  const lists = sidebarPanels.map((id): PanelId => id)
-  const helpsToHide = hasRoomFor(layout, room, [...hidden, ...lists])
+  const [first, last] = [keysOf(app, "panel.profiles"), keysOf(app, "panel.results")]
   notify(
     state,
-    isStacked && helpsToHide
-      ? `Too narrow to put SQL beside Results. ${toggleKeys(app)} hides the sidebar.`
-      : "This screen has no room for your layout, which comes back in a larger one.",
+    first === null || last === null
+      ? "No room for every panel: going to one of the others shows it."
+      : `No room for every panel: ${first} to ${last} show the others.`,
   )
 }
 
 /**
- * Tells once that the screen has no room for the layout. Only what is drawn tells: the terminal can be
- * made smaller, or a panel shown, at any time.
+ * Tells once that the screen has no room for every panel. Only what is drawn tells: the terminal can
+ * be made smaller, or a panel shown, at any time. The rows of a long message do not count: they come
+ * back when it leaves.
  *
  * @param screen the one being drawn: `app.screen` is still the one before.
  */
 export function followRoom(app: App, screen: Rect): void {
   const { state } = app
   const { loaded, toldNoRoom } = state.panelSizes
-  if (loaded && !toldNoRoom && !state.zoomed && !hasRoom(state, screen)) {
-    app.run(async () => tellNoRoom(app, screen))
+  if (loaded && !toldNoRoom && !state.zoomed && panelsOut(state, screen).length > 0) {
+    app.run(async () => tellNoRoom(app))
   }
 }
 
@@ -332,13 +344,6 @@ function canPlace({ state }: App): boolean {
   return refusal === null
 }
 
-function place(app: App, layout: PanelLayout): void {
-  changeLayout(app.state, layout)
-  if (!hasRoom(app.state, app.screen())) {
-    tellNoRoom(app, app.screen())
-  }
-}
-
 /** Puts the focused panel, SQL or Results, on a side of the other one. Says why when it cannot. */
 export function placePanel(app: App, side: PanelSide): void {
   const { state } = app
@@ -346,8 +351,10 @@ export function placePanel(app: App, side: PanelSide): void {
   if (focus !== "sql" && focus !== "results") {
     notify(state, "The sidebar stays on the left. Go to SQL or Results to place them.")
   } else if (canPlace(app)) {
-    const other = numberOf(focus === "sql" ? "results" : "sql")
-    place(app, withPanelBeside(chosenLayout(state), numberOf(focus), other, side))
+    const other = focus === "sql" ? "results" : "sql"
+    const [moved, beside] = [numberOf(focus), numberOf(other)]
+    changeLayout(state, withPanelBeside(chosenLayout(state), moved, beside, side))
+    bringPanels(state, app.screen(), [other])
   }
 }
 
@@ -359,6 +366,6 @@ export function arrangePanels(app: App, name: string): void {
     const known = mainArrangements.map((one) => `:layout ${one}`).join(" or ")
     notify(state, `There is no layout "${name}". Type ${known}.`, "error")
   } else if (canPlace(app)) {
-    place(app, arrangeMain(chosenLayout(state), arrangement))
+    changeLayout(state, arrangeMain(chosenLayout(state), arrangement))
   }
 }

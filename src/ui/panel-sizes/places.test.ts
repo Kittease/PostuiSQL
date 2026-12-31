@@ -15,7 +15,7 @@ const asText = { serializers: [(value: string) => value] }
 
 process.env.TZ = "UTC"
 
-const noRoom = "Too narrow to put SQL beside Results. Ctrl+w s hides the sidebar."
+const noRoom = "No room for every panel: g1 to g6 show the others."
 
 async function open(
   columns: number,
@@ -69,6 +69,15 @@ async function command(ui: UiTest, line: string): Promise<void> {
   ui.press("enter")
   await ui.settle()
 }
+
+const titles = ["1 Profiles", "2 Schema", "3 Changes", "4 Queries", "5 ", "6 "] as const
+
+/** The numbers of the panels on the screen. */
+const shown = (ui: UiTest) =>
+  titles
+    .filter((title) => ui.terminal.find(`╭─ ${title}`) !== null)
+    .map((title) => title.slice(0, 1))
+    .join("")
 
 /** Where the top left corners of SQL and Results are, as `34,0 97,0`. */
 function places(ui: UiTest): string {
@@ -343,45 +352,64 @@ describe("at 160x50", () => {
   })
 })
 
-describe("at 80x24", () => {
-  test("there is no room next to the sidebar: a message says so once, and hiding it is enough", async () => {
+describe("at 80x24, where the lists, SQL and Results do not fit side by side", () => {
+  test("the lists leave, a message says so once, and Ctrl+w s brings them or hides them", async () => {
     const ui = await openRows(80, 24)
-    const before = ui.screen()
     press(ui, "ctrl+w L")
+    await ui.settle()
     assert.ok(ui.screen().includes(noRoom), ui.screen())
     assert.deepEqual(messages(ui), [noRoom])
-    press(ui, "escape")
-    assert.equal(ui.screen(), before)
-    press(ui, "ctrl+w s")
     assert.equal(places(ui), "0,0 40,0")
+    press(ui, "escape")
     assertWhole(ui)
-    press(ui, "ctrl+w s")
-    assert.equal(places(ui), "26,0 26,8")
+    for (const [keys, panels, expected] of [
+      ["ctrl+w s", "12346", "none 26,0"],
+      ["ctrl+w s", "56", "0,0 40,0"],
+      ["ctrl+w s", "12346", "none 26,0"],
+      ["g 5", "56", "0,0 40,0"],
+    ] as const) {
+      press(ui, keys)
+      assert.deepEqual([shown(ui), places(ui)], [panels, expected], keys)
+      assertWhole(ui)
+    }
     await ui.settle()
     assert.deepEqual(messages(ui), [])
   })
 
-  test("they come back side by side with the room, as wide as they were", async () => {
+  test("every key that goes to a panel brings it back in place of another one", async () => {
+    const ui = await openRows(80, 24)
+    press(ui, "ctrl+w L")
+    await ui.settle()
+    press(ui, "escape")
+    for (const [keys, panel, panels] of [
+      ["g 2", "schema", "12346"],
+      ["ctrl+j", "changes", "12346"],
+      ["ctrl+l", "sql", "12345"],
+      ["ctrl+l", "results", "56"],
+      ["2 ctrl+h", "changes", "12346"],
+      ["tab", "queries", "12346"],
+      ["tab", "sql", "12345"],
+      ["shift+tab", "queries", "12345"],
+      ["2 tab", "results", "12346"],
+    ] as const) {
+      press(ui, keys)
+      assert.deepEqual([focused(ui), shown(ui)], [panel, panels], keys)
+      assertWhole(ui)
+    }
+    // The same screen in the end, whatever was on it meanwhile.
+    press(ui, "g 5")
+    press(ui, "g 6")
+    assert.equal(places(ui), "0,0 40,0")
+  })
+
+  test("they come back with the room, as wide as they were", async () => {
     const ui = await openRows(160, 50)
     press(ui, "ctrl+w L")
     press(ui, "5 ctrl+w <")
     const before = ui.screen()
     ui.terminal.resize(80, 24)
     await ui.settle()
-    assert.equal(places(ui), "34,0 34,8")
-    assert.deepEqual(messages(ui), [noRoom])
-    press(ui, "escape")
-    // The keys follow what is on the screen, and the sizes are those of a layout that is not on it.
-    press(ui, "ctrl+k")
-    assert.equal(focused(ui), "sql")
-    press(ui, "ctrl+j")
-    for (const key of ["+", "-", "<", ">"]) {
-      press(ui, `2 ctrl+w ${key}`)
-    }
-    assert.equal(places(ui), "34,0 34,8")
-    assert.deepEqual(messages(ui), [
-      "This screen has no room for your layout, so its sizes cannot change here.",
-    ])
+    assert.deepEqual([shown(ui), messages(ui)], ["12346", [noRoom]])
     press(ui, "escape")
     ui.terminal.resize(160, 50)
     await ui.settle()
@@ -390,29 +418,66 @@ describe("at 80x24", () => {
     ui.terminal.resize(80, 24)
     await ui.settle()
     assert.deepEqual(messages(ui), [])
+    ui.app.detach()
+    await ui.app.idle()
+    assert.equal(saved(ui), '{"layout":"(1/2/3/4):34 | 5:68 | 6"}\n')
   })
 
-  test("Results on the left are above when there is no room", async () => {
-    const ui = await openRows(80, 24)
-    press(ui, "ctrl+w H")
-    assert.equal(places(ui), "26,13 26,0")
+  test("the keys move the borders on the screen, and leave the size of what is not there", async () => {
+    const ui = await openRows(80, 24, servicesWith("stacked", '{"layout":"(1/2/3/4):30 | 5 | 6"}'))
+    await ui.settle()
     press(ui, "escape")
-    assert.equal(places(ui), "26,14 26,0")
-    press(ui, "ctrl+j")
-    assert.equal(focused(ui), "sql")
-    assertWhole(ui)
+    assert.equal(places(ui), "none 30,0")
+    press(ui, "g 5")
+    press(ui, "g 6")
+    press(ui, "6 ctrl+w <")
+    assert.equal(places(ui), "0,0 46,0")
+    press(ui, "9 9 ctrl+w >")
+    assert.equal(places(ui), "0,0 26,0")
+    assert.deepEqual(messages(ui), [])
+    ui.terminal.resize(160, 50)
+    await ui.settle()
+    assert.equal(places(ui), "30,0 56,0")
+  })
+
+  test("running or explaining brings the results back, and the focus stays", async () => {
+    for (const line of ["run", "explain"]) {
+      const sql = "select 1"
+      const plan = new URL("../../../test/fixtures/explain/hash-join.json", import.meta.url)
+      const services = servicesWithPlan(sql, readFileSync(plan, "utf8"))
+      services.shop.respond(sql, { fields: [computedField("n", 23)], rows: [["1"]] })
+      const ui = await openRows(80, 24, services)
+      ui.update((state) => openObject(state, { kind: "query", title: "scratch" }, sql))
+      press(ui, "ctrl+w L")
+      press(ui, "g 2")
+      press(ui, "g 5")
+      assert.equal(shown(ui), "12345")
+      await command(ui, line)
+      assert.deepEqual([focused(ui), shown(ui)], ["sql", "56"], line)
+    }
+  })
+
+  test("hiding a panel gives its room to one that had left", async () => {
+    const ui = await openRows(80, 24, servicesWith("stacked", '{"layout":"1/2/3/4 | 5 | 6"}'))
+    press(ui, "escape")
+    assert.equal(shown(ui), "12346")
+    press(ui, "ctrl+w c")
+    assert.equal(shown(ui), "12345")
+    press(ui, "g 5")
+    press(ui, "g 6")
+    assert.equal(shown(ui), "56")
   })
 
   test("the setting is told too, but not when the sidebar was left hidden", async () => {
     const ui = await open(80, 24, servicesWith("side-by-side"))
-    assert.equal(places(ui), "26,0 26,8")
+    assert.equal(places(ui), "none 26,0")
     assert.deepEqual(messages(ui), [noRoom])
     const hidden = await open(80, 24, servicesWith("side-by-side", '{"layout":"5 | 6"}'))
     assert.equal(places(hidden), "0,0 40,0")
     assert.deepEqual(messages(hidden), [])
   })
 
-  test("a zoomed panel and a report say nothing of the room", async () => {
+  test("a zoomed panel says nothing of the room", async () => {
     const ui = await openRows(80, 24, servicesWith("side-by-side", '{"layout":"5 | 6"}'))
     ui.press("+")
     press(ui, "g 2")
@@ -422,11 +487,37 @@ describe("at 80x24", () => {
     await ui.settle()
     assert.deepEqual(messages(ui), [noRoom])
   })
+
+  test("the message has the keys of the user", async () => {
+    const services = servicesWith("side-by-side")
+    const { value } = services.config.loadedSettings
+    const override = { context: null, file: "config.toml" }
+    const keys = [
+      { ...override, action: "panel.profiles", keys: ["f1"] },
+      { ...override, action: "panel.results", keys: ["f6"] },
+    ]
+    services.config.loadedSettings = { value: { ...value, keys }, problems: [] }
+    assert.deepEqual(messages(await open(80, 24, services)), [
+      "No room for every panel: F1 to F6 show the others.",
+    ])
+  })
+})
+
+test("a long message can take the room of a panel until it leaves, and nothing tells it", async () => {
+  const services = servicesWith("stacked", '{"layout":"1/2/3/4/5/6"}')
+  const ui = await openRows(80, 28, services)
+  assert.equal(shown(ui), "123456")
+  ui.update((state) => notify(state, "A sentence that is long. ".repeat(12), "error"))
+  await ui.settle()
+  assert.equal(shown(ui), "12346")
+  assert.equal(messages(ui).length, 1)
+  press(ui, "escape")
+  assert.equal(shown(ui), "123456")
 })
 
 test("from 86 columns they fit next to the sidebar, and without it on the smallest screen", async () => {
   for (const [columns, expected] of [
-    [85, "26,0 26,8"],
+    [85, "0,0 42,0"],
     [86, "26,0 52,0"],
     [96, "30,0 62,0"],
     [120, "34,0 77,0"],
@@ -529,13 +620,10 @@ describe("layout.main", () => {
 describe("a layout written by hand in the file", () => {
   const openLine = (line: string, columns = 160, rows = 50) =>
     openRows(columns, rows, servicesWith("stacked", JSON.stringify({ layout: line })))
-  const lists = ["1 Profiles", "2 Schema", "3 Changes", "4 Queries"] as const
-  const shownLists = (ui: UiTest) =>
-    lists.filter((title) => ui.terminal.find(`╭─ ${title}`) !== null).map((title) => title[0])
 
   test("places the panels, and the keys move any of their borders", async () => {
     const ui = await openLine("2/5 | 6")
-    assert.deepEqual([places(ui), shownLists(ui).join()], ["0,24 80,0", "2"])
+    assert.deepEqual([places(ui), shown(ui)], ["0,24 80,0", "256"])
     focus(ui, "sql")
     for (const [keys, expected] of [
       ["1 0 ctrl+w +", "0,14 80,0"],
@@ -560,11 +648,11 @@ describe("a layout written by hand in the file", () => {
   })
 
   test("never leaves the focus on a hidden panel, and shows the one that gets it", async () => {
-    const ui = await open(80, 24, servicesWith("stacked", '{"layout":"2/5 | 6"}'))
+    const ui = await open(86, 24, servicesWith("stacked", '{"layout":"2/5 | 6"}'))
     assert.equal(focused(ui), "results")
     press(ui, "g 4")
     assert.equal(focused(ui), "queries")
-    assert.deepEqual(shownLists(ui), ["2", "4"])
+    assert.equal(shown(ui), "2456")
     const alone = await open(80, 24, servicesWith("stacked", '{"layout":"5"}'))
     assert.equal(focused(alone), "sql")
     assert.equal(places(alone), "0,0 none")
@@ -592,20 +680,25 @@ describe("a layout written by hand in the file", () => {
     assert.equal(places(ui), "34,23 0,0")
   })
 
-  test("that has no room gives the built-in one on the screen, says so once and comes back", async () => {
-    for (const line of ["1/2/3/4/5/6", "1 | 2 | 3 | 4 | 5 | 6"]) {
-      const ui = await openLine(line, 80, 24)
-      assert.equal(places(ui), "26,0 26,8", line)
-      assert.deepEqual(messages(ui), [
-        "This screen has no room for your layout, which comes back in a larger one.",
-      ])
-      press(ui, "escape")
-      assertWhole(ui)
-      ui.terminal.resize(200, 50)
-      await ui.settle()
-      assertWhole(ui)
-      assert.notEqual(ui.terminal.find("╭─ 6 ")?.x, 34, line)
-      assert.equal(saved(await restart(ui)), JSON.stringify({ layout: line }))
+  test("that has no room shows the panels used last, says so once and comes back", async () => {
+    for (const [line, medium, small] of [
+      ["1/2/3/4/5/6", "12346", "126"],
+      ["1 | 2 | 3 | 4 | 5 | 6", "16", "16"],
+      ["2 | 1/3/4 | 5/6", "13456", "13456"],
+    ] as const) {
+      for (const [columns, rows, expected] of [
+        [80, 24, medium],
+        [60, 16, small],
+      ] as const) {
+        const ui = await openLine(line, columns, rows)
+        assert.equal(shown(ui), expected, `${line} at ${columns}x${rows}`)
+        assert.deepEqual(messages(ui), [noRoom])
+        press(ui, "escape")
+        ui.terminal.resize(200, 50)
+        await ui.settle()
+        assert.equal(shown(ui), "123456", line)
+        assert.equal(saved(await restart(ui)), JSON.stringify({ layout: line }))
+      }
     }
   })
 
@@ -613,7 +706,7 @@ describe("a layout written by hand in the file", () => {
     const ui = await openLine("2/5 | 6")
     await command(ui, "report sales-dashboard")
     assert.equal(places(ui), "none 34,0")
-    assert.deepEqual(shownLists(ui), ["2"])
+    assert.equal(shown(ui), "26")
     assertWhole(ui)
     ui.press("escape", "escape")
     assert.equal(places(ui), "0,24 80,0")

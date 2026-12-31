@@ -29,7 +29,7 @@ import { dialectOf } from "../engine.ts"
 import type { HistoryOutcome } from "../history/entries.ts"
 import { recordStatement } from "../history/record.ts"
 import type { App } from "../panel.ts"
-import { showPanel } from "../panel-sizes/arrangement.ts"
+import { bringPanels, showPanel } from "../panel-sizes/arrangement.ts"
 import { describeProfile } from "../profile-name.ts"
 import type { AppState, Notification } from "../state.ts"
 import { askParameters } from "./parameters.ts"
@@ -367,6 +367,7 @@ function startRun(app: App, statements: readonly Statement[], options: RunOption
         if (options.background !== true) {
           // Otherwise nothing would seem to happen. The focus stays where it is.
           showPanel(state, "results")
+          bringPanels(state, app.screen(), ["results"])
         }
         await runAll(app, connection, statements, values, { editor, options })
       }

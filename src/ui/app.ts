@@ -142,6 +142,7 @@ function drawApp(
   const message = messageLines(state, mode, width - 2, mostMessageRows(height))
   const layout = layoutOf(frame.rect, {
     focus: state.focus,
+    recent: state.recentPanels,
     expanded: state.lastSidebar,
     zoomed: state.zoomed,
     hidden: hiddenPanels(state),

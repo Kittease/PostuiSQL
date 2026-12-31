@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { parsePanelLayout, writePanelLayout } from "../core/index.ts"
-import { arrangeMain, type LayoutInput, layoutIn, layoutOf, minimumSize } from "./layout.ts"
+import { arrangeMain, type LayoutInput, layoutOf, minimumSize } from "./layout.ts"
 import { mainPanels, type PanelId, sidebarPanels } from "./state.ts"
 
 const input: LayoutInput = {
@@ -78,23 +78,6 @@ test("the sizes that the user chose leave every panel its least size, at every s
         }
       }
     }
-  }
-})
-
-test("what a room is too small for is stacked there, or else shown as the built-in layout", () => {
-  const shownAt = (line: string, columns: number, rows: number) =>
-    writePanelLayout(layoutIn({ x: 0, y: 0, columns, rows }, parsePanelLayout(line), []))
-  for (const [line, columns, rows, expected] of [
-    ["1/2/3/4 | 5:50 | 6", 86, 12, "1/2/3/4 | 5:50 | 6"],
-    ["1/2/3/4 | 5:50 | 6", 85, 12, "1/2/3/4 | 5/6"],
-    ["(1/2/3/4):40 | 6 | 5", 85, 12, "(1/2/3/4):40 | 6/5"],
-    ["5 | 6", 60, 12, "5 | 6"],
-    ["1 | 2 | 5 | 6", 111, 12, "1 | 2 | 5/6"],
-    ["1 | 2 | 5 | 6", 85, 12, "1/2/3/4 | 5/6"],
-    ["1/2/3/4/5/6", 200, 24, "1/2/3/4/5/6"],
-    ["1/2/3/4/5/6", 200, 23, "1/2/3/4 | 5/6"],
-  ] as const) {
-    assert.equal(shownAt(line, columns, rows), expected, `${line} at ${columns}x${rows}`)
   }
 })
 

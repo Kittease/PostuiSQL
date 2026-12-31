@@ -1,5 +1,4 @@
-// SQL and Results side by side: their places, the border between them, the focus, the want of room,
-// and the file.
+// SQL and Results side by side: their places, the border between them, the focus, and the file.
 import { panelSizesPath } from "../../../src/ui/panel-sizes/panel-sizes.ts"
 import { openUiTest } from "../../helpers/ui.ts"
 
@@ -17,7 +16,7 @@ export const expected: readonly string[] = [
   "ctrl+w H 80,0 0,0 results",
   "ctrl+w s 97,0 34,0 results",
   '{"layout":"(1/2/3/4):34 | 6 | 5"}',
-  "Too narrow to put SQL beside Results. Ctrl+w s hides the sidebar.",
+  "No room for every panel: g1 to g6 show the others.",
   "ctrl+w s 40,0 0,0 results",
   "a wrong value 26,0 26,8 profiles",
 ]

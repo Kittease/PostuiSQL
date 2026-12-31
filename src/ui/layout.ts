@@ -9,8 +9,9 @@ import {
   withPanelBeside,
 } from "../core/index.ts"
 import { type Area, put } from "./draw.ts"
+import { panelsWithoutRoom } from "./fit-layout.ts"
 import type { TabStrip } from "./panel.ts"
-import { border, leastOf, numberOf, type PlacedPanel, placeLayout } from "./place-layout.ts"
+import { border, numberOf, type PlacedPanel, placeLayout } from "./place-layout.ts"
 import { mainPanels, type PanelId, type SidebarPanelId, sidebarPanels } from "./state.ts"
 
 /** The smallest screen the panels fit in. */
@@ -19,13 +20,18 @@ export const minimumSize = { columns: 60, rows: 16 } as const
 /** What the layout depends on, besides the size of the screen. */
 export interface LayoutInput {
   readonly focus: PanelId
+  /**
+   * Every panel, from the one that had the focus last: those at the end leave the screen when it has
+   * no room for all of them. Only the one with the focus counts unless given.
+   */
+  readonly recent?: readonly PanelId[]
   /** The sidebar panel to expand when there is no room for all of them. */
   readonly expanded: SidebarPanelId
   /** Whether the focused panel takes the place of all the others. */
   readonly zoomed: boolean
   /** The panels that are not on the screen, besides those that the layout hides. */
   readonly hidden?: readonly PanelId[]
-  /** Where the panels go, as far as the screen has room for it: the built-in layout unless given. */
+  /** Where the panels go: the built-in layout unless given. */
   readonly layout?: PanelLayout
   /** The rows of a message that does not fit in the status line: none unless given. */
   readonly messageRows?: number
@@ -78,27 +84,6 @@ export function arrangeMain(layout: PanelLayout, arrangement: MainArrangement): 
   return withPanelBeside(layout, results, sql, isFirst ? before : after)
 }
 
-/** Whether a room is large enough for the least size of each panel of a layout. */
-export function hasRoomFor(
-  layout: PanelLayout,
-  { columns, rows }: Rect,
-  hidden: readonly PanelId[],
-): boolean {
-  return leastOf(layout, "row", hidden) <= columns && leastOf(layout, "column", hidden) <= rows
-}
-
-/**
- * What a room shows of a layout. When it is too small, SQL and Results are stacked, and when that is
- * not enough either, it shows the built-in layout, which fits in the smallest screen.
- */
-export function layoutIn(room: Rect, layout: PanelLayout, hidden: readonly PanelId[]): PanelLayout {
-  if (hasRoomFor(layout, room, hidden)) {
-    return layout
-  }
-  const stacked = arrangeMain(layout, "stacked")
-  return hasRoomFor(stacked, room, hidden) ? stacked : builtInLayout
-}
-
 /** Cuts a rect in two: that many rows, and the rows below. */
 function cutRows(rect: Rect, rows: number): [above: Rect, below: Rect] {
   return [
@@ -111,8 +96,9 @@ function placePanels(work: Rect, input: LayoutInput): PlacedPanel[] {
   if (input.zoomed) {
     return [{ id: input.focus, rect: work }]
   }
-  const { expanded, hidden = [], layout = builtInLayout, contentRows } = input
-  return placeLayout(layoutIn(work, layout, hidden), work, { expanded, hidden, contentRows })
+  const { focus, expanded, hidden = [], layout = builtInLayout, contentRows } = input
+  const out = panelsWithoutRoom(layout, work, hidden, input.recent ?? [focus])
+  return placeLayout(layout, work, { expanded, hidden: [...hidden, ...out], contentRows })
 }
 
 /** Divides the screen. Null when it is smaller than `minimumSize`. */
