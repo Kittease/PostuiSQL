@@ -594,7 +594,7 @@ Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io
 Contracts that every module relies on (`src/core/index.ts`):
 
 - A value is the text the server sends, or null: `t` for true, all the digits of a bigint, `{a,b}` for an array. Codecs turn it into something to draw; the change queue compares and writes the text.
-- The codecs of PostgreSQL are in `src/pg/types/`, found by type OID in a registry that each connection owns, because the OIDs of user types differ between databases. The interface asks the `TypeRegistry` of its engine, which `typesOf(connection)` of `src/engines/index.ts` gives, for a codec and for all that depends on a type: the operators of a filter, whether it sorts, the labels of an enum, how a table block or an export writes it, its name. The writers of `src/io` compare no type number either: a `Column` says what its values become, which `resultColumns` asks the registry once per column, and the CLI makes its own columns with `ownColumn`. `insertWriter` receives the registry of the table. Typed text is checked before it is sent. Dates are only read as year-month-day, since `01/02/2026` means two days depending on a server setting. What needs the table or the server version (length, precision, constraints) is left to the server.
+- The codecs of PostgreSQL are in `src/pg/types/`, found by type OID in a registry that each connection owns, because the OIDs of user types differ between databases. The interface asks the `TypeRegistry` of its engine, which `typesOf(connection)` of `src/engines/index.ts` gives, for a codec and for all that depends on a type: the operators of a filter, whether it sorts, the labels of an enum, how a table block or an export writes it, its name. The writers of `src/io` compare no type number either: a `Column` says what its values become, which `resultColumns` asks the registry once per column, and the CLI makes its own columns with `ownColumn`. `insertWriter` receives the dialect of the table. Typed text is checked before it is sent. Dates are only read as year-month-day, since `01/02/2026` means two days depending on a server setting. What needs the table or the server version (length, precision, constraints) is left to the server.
 - Once logged in, a connection sets `DateStyle` to ISO (the order of day and month stays the one of the server), `IntervalStyle` to postgres, `bytea_output` to hex and `synchronize_seqscans` to off, and reads the enums, domains and other types of the database into `Connection.types`. `Engine.types` takes them. These settings are not sent as start-up parameters, which poolers such as PgBouncer can refuse.
 - `Connection.execute` binds values with the extended protocol. The server tells the type of each parameter, and the codec of that type checks and rewrites the value before the statement runs; a wrong value is a `RefusedError` that names it (`$2: ...`). Enum labels are left to the server.
 - A connection runs one statement at a time and later calls wait for their turn. Anything that waits for the server takes an `AbortSignal`, and `isCancelled` recognises the error of a cancelled request.
@@ -629,7 +629,7 @@ Contracts that every module relies on (`src/core/index.ts`):
   - The server does not say through which alias a column was read. A table that the statement joins to itself is therefore locked: the key in the result could be the one of another row.
   - Rows can be added and deleted when every column that is not computed comes from one table, whose key is in the result. The tables of PostgreSQL itself are always locked.
   - `keyOfRow` gives the key of a row for a change, or null when an outer join found nothing in that table: the cell is then locked too.
-- `applyChanges(connection, changes, catalog, options)` in `src/db/apply.ts` runs the statements of `buildChangeSet` in one transaction. Give both the same catalog, so that what the user reviewed is what runs.
+- `applyChanges(connection, changes, catalog, engine, options)` in `src/db/apply.ts` runs the statements of `Engine.buildChanges` in one transaction. Give both the same catalog, so that what the user reviewed is what runs.
   - Each statement must write one row. When it writes none, the row is read again in the same transaction, to tell whether it is gone or which columns changed.
   - A failure names the change, its problem and its column when they are known. A constraint checked at `COMMIT` names no change.
   - A connection lost during `COMMIT` rejects with a message that says the changes may have been written: nobody can tell.
@@ -920,7 +920,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 ## Engines
 
-PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types`, `dialect` and `describeServer`, its registry, and PostgreSQL in it; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema` and `searchedFirst`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. Until the ticket of a move is merged, the rest of this document says how things are.
+PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types`, `dialect`, `describeServer`, `buildChanges` and `buildComparison`, its registry, and PostgreSQL in it; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema`, `searchedFirst`, and what the change queue, the import and the export write, from `transaction` to `defaultRow`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. Until the ticket of a move is merged, the rest of this document says how things are.
 
 PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
 
@@ -953,6 +953,7 @@ interface Engine {
   readonly types: (definitions: readonly TypeDefinition[]) => TypeRegistry
   readonly describeServer: (server: ServerInfo) => string // "PostgreSQL 18.1"
   readonly buildChanges: (changes: readonly Change[], catalog: ChangeCatalog) => ChangeSet
+  readonly buildComparison: (statement: ChangeStatement, catalog: ChangeCatalog) => ComparisonQuery // why it matched no row
   readonly readPlan: (connection: Connection, sql: string, options: ReadPlanOptions) => Promise<ReadPlan>
 }
 
@@ -997,6 +998,8 @@ interface Dialect {
   readonly isSystemSchema: (schema: string) => boolean
   readonly searchedFirst: readonly string[] // schemas searched before the path: pg_catalog
   readonly transaction: { readonly begin: string; readonly commit: string; readonly rollback: string }
+  readonly identityOverride: string // OVERRIDING SYSTEM VALUE, or nothing
+  readonly defaultRow: string // DEFAULT VALUES, () VALUES ()
 }
 
 interface TypeRegistry {
@@ -1032,7 +1035,7 @@ A capability is added when the interface has something to hide or to say differe
 - Without a connection, the dialect is that of the profile that is chosen, or else of PostgreSQL. A snippet has no engine: it runs on the connection there is. Its `-- @` header is read without a dialect.
 - The editor follows the engine of the connection: `Highlighter` reads the text again when its id changes. `src/ui/engine.ts` gives the engine and the dialect of the interface.
 - With `?`, the values are sent in the order in which the parameters are written, and `:since` used twice is sent twice. It is asked once. A client that refuses a value starts its message with `$1: `, `$2: `... in every dialect: the number of the value, which the interface replaces by its name.
-- `literal` only has the use `condition` until the change queue and the exports ask the dialect too. A condition that is written with it is read back with the strings and the names of the same dialect.
+- `literal` is told what the value is for, because the same text is not safe everywhere. In a `change`, it must mean what the parameter means: PostgreSQL writes `'0.1'` for a `real` or a `double precision`. In an `export`, it is assigned to a column of its type, so `0.1` is enough, but `-0` keeps its quotes. In a `condition`, the user reads and edits it. A condition that is written with it is read back with the strings and the names of the same dialect.
 - `quoteIdentifier` writes what is shown or sent. What only has to be the same for the same table, such as the id of a line, uses `relationKey` of `src/db`, whatever the engine.
 - The history refuses statements that hold a password. The dialect says which words come before one, such as `PASSWORD` or `IDENTIFIED BY`.
 - `src/sql` knows the grammar that engines share, such as the clauses of a query. The lists of words are the engine's: what the completion offers after each clause and its functions (`words.completion`), and what the formatter writes in its own way (`words.format`), such as the operators without a left side. A name that starts with a quote is completed with the same quote.
@@ -1052,7 +1055,7 @@ Which schemas belong to the system is a question to the dialect (`isSystemSchema
 
 #### Change queue
 
-- Merging changes, their order and the report of a conflict are shared. `buildChanges` writes the SQL: PostgreSQL compares with `IS NOT DISTINCT FROM`, MySQL with `<=>`, SQLite with `IS`.
+- Merging changes, their order and the report of a conflict are shared, in `src/db/changeset.ts` and `src/db/apply.ts`. `buildChanges` calls the first with a function that writes one row, and `render` of `src/db/change-parts.ts` makes what is sent and what is shown from the same parts. `buildComparison` writes the query that tells which columns changed. The engine writes the SQL: PostgreSQL compares with `IS NOT DISTINCT FROM`, MySQL with `<=>`, SQLite with `IS`.
 - The rule is the same everywhere: one transaction, each statement matches the key and the original values, and must touch one row. MySQL must then count the rows it found, not those it changed.
 - A value that does not match its own text, such as a `FLOAT` of MySQL, needs a comparison of its own, which `buildChanges` chooses by the type of the column.
 - A table that cannot be rolled back, such as MyISAM, is locked and says why: the queue promises all or nothing.
@@ -1062,8 +1065,8 @@ Which schemas belong to the system is a question to the dialect (`isSystemSchema
 #### Plans, import and export
 
 - `readPlan` gives the tree of today. The label of a node is made by the engine; costs, rows and times can be null, and the Explain tab leaves out what no node has.
-- An import checks values with the codecs and inserts them through the driver. The size of a batch and which error belongs to which line are the engine's.
-- CSV and JSON are the same for every engine. The SQL export uses `literal` with `export`, `quoteIdentifier` and what the engine puts in an `INSERT` for an identity column.
+- An import checks values with the codecs and inserts them through the driver. `src/db/import.ts` cuts the rows and looks for the one at fault. How many parameters a statement takes, and what an error says about the rows, the value and the columns, are the engine's: `ImportRules`, which `createDataService` receives.
+- CSV and JSON are the same for every engine. The SQL export uses `literal` with `export`, the names of the dialect, `identityOverride` and `defaultRow`.
 
 ### Profiles
 
