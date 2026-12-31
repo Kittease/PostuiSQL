@@ -1,11 +1,11 @@
-// Prints what a recording showed at a mark: node record/peek.ts <app|shell> <mark> [seconds after]
+// Prints what a recording showed at a mark: node record/peek.ts <mark> [seconds after]
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import xterm from "@xterm/headless"
 import type { CastEvent } from "./terminal.ts"
 
-const [name = "app", mark = "end", after = "0"] = process.argv.slice(2)
-const file = fileURLToPath(new URL(`../out/${name}.cast`, import.meta.url))
+const [mark = "end", after = "0"] = process.argv.slice(2)
+const file = fileURLToPath(new URL("../out/app.cast", import.meta.url))
 const [header, ...lines] = readFileSync(file, "utf8").trim().split("\n")
 const { width, height } = JSON.parse(header ?? "{}") as { width: number; height: number }
 const events = lines.map((line) => JSON.parse(line) as CastEvent)

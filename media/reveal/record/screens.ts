@@ -1,4 +1,4 @@
-// Turns the recordings into the screens that the page draws: node record/screens.ts
+// Turns the recording into the screens that the page draws: node record/screens.ts
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import type { IBufferCell } from "@xterm/headless"
@@ -107,9 +107,7 @@ async function convert(name: string): Promise<void> {
   console.log(`out/${name}.json: ${screens.length} screens, ${rows.length} rows. ${unusual}`)
 }
 
-for (const name of ["app", "shell"]) {
-  if (!existsSync(`${out}${name}.cast`)) {
-    throw new Error(`There is no out/${name}.cast. Run node record/record.ts first.`)
-  }
-  await convert(name)
+if (!existsSync(`${out}app.cast`)) {
+  throw new Error("There is no out/app.cast. Run node record/record.ts first.")
 }
+await convert("app")
