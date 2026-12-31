@@ -127,8 +127,8 @@ export interface Transaction {
  * A connection to a server.
  *
  * It runs one statement at a time: a call made meanwhile waits for its turn, and an open portal
- * or a transaction keeps the turn until its end. A call rejects with a `PgError` when the server
- * refuses the statement, after which the connection is still usable.
+ * or a transaction keeps the turn until its end. A call rejects with a `ServerError` when the
+ * server refuses the statement, after which the connection is still usable.
  *
  * When the server drops the connection, the calls already made reject with a `ConnectionError`:
  * nothing is sent twice, since it may have run. The next call connects again, once, and rejects if

@@ -1,4 +1,64 @@
-/** Everything the server says about an error. Only the first three are always present. */
+/**
+ * What an error of a server means, whatever the engine:
+ *
+ * - `read-only`: a write where only reading is allowed.
+ * - `login`: the server does not let this user in, for another reason than the password.
+ * - `wrong-password`: the password was refused. Another one could work.
+ * - `cancelled`: the statement was cancelled, or ran longer than its time limit.
+ * - `permission`: the user has no right to do it.
+ * - `constraint`: a constraint refuses the row.
+ * - `value`: the type of the column or of the parameter does not take the value.
+ * - `other`: anything else.
+ */
+export type ServerProblem =
+  | "read-only"
+  | "login"
+  | "wrong-password"
+  | "cancelled"
+  | "permission"
+  | "constraint"
+  | "value"
+  | "other"
+
+/** What every engine says about an error of its server. */
+export interface ServerErrorFields {
+  /** The code of the server, to show it. What it means is in `problem`. */
+  readonly code: string
+  readonly message: string
+  readonly detail: string | null
+  readonly hint: string | null
+  /** Where the error is in the text that was sent, in characters, counted from 1. */
+  readonly position: number | null
+  /** What the server was running, such as the call stack of its functions. */
+  readonly where: string | null
+}
+
+/**
+ * An error reported by a server. Each engine has its own class, which extends this one. Read
+ * `problem` to know what it means: the codes are not the same from one engine to another.
+ */
+export abstract class ServerError extends Error {
+  readonly code: string
+  readonly detail: string | null
+  readonly hint: string | null
+  readonly position: number | null
+  readonly where: string | null
+
+  constructor(fields: ServerErrorFields) {
+    super(fields.message)
+    this.name = "ServerError"
+    this.code = fields.code
+    this.detail = fields.detail
+    this.hint = fields.hint
+    this.position = fields.position
+    this.where = fields.where
+  }
+
+  /** What the error means. Not a field: those are what the server said. */
+  abstract get problem(): ServerProblem
+}
+
+/** Everything PostgreSQL says about an error. Only the first three are always present. */
 export interface PgErrorFields {
   /** `ERROR`, `FATAL` or `PANIC`, never translated. */
   readonly severity: string
@@ -25,16 +85,37 @@ export interface PgErrorFields {
   readonly routine?: string | null
 }
 
-/** An error reported by the server. Fields the server left out are null. */
-export class PgError extends Error {
+const canceled = "57014"
+
+/** What a SQLSTATE means. Its first two characters are its class. */
+function problemOf(code: string): ServerProblem {
+  switch (code) {
+    case "25006":
+      return "read-only"
+    case "28P01":
+      return "wrong-password"
+    case canceled:
+      return "cancelled"
+    case "42501":
+      return "permission"
+  }
+  switch (code.slice(0, 2)) {
+    case "22":
+      return "value"
+    case "23":
+      return "constraint"
+    case "28":
+      return "login"
+    default:
+      return "other"
+  }
+}
+
+/** An error reported by PostgreSQL. Fields the server left out are null. */
+export class PgError extends ServerError {
   readonly severity: string
-  readonly code: string
-  readonly detail: string | null
-  readonly hint: string | null
-  readonly position: number | null
   readonly internalPosition: number | null
   readonly internalQuery: string | null
-  readonly where: string | null
   readonly schema: string | null
   readonly table: string | null
   readonly column: string | null
@@ -45,16 +126,18 @@ export class PgError extends Error {
   readonly routine: string | null
 
   constructor(fields: PgErrorFields) {
-    super(fields.message)
+    super({
+      code: fields.code,
+      message: fields.message,
+      detail: fields.detail ?? null,
+      hint: fields.hint ?? null,
+      position: fields.position ?? null,
+      where: fields.where ?? null,
+    })
     this.name = "PgError"
     this.severity = fields.severity
-    this.code = fields.code
-    this.detail = fields.detail ?? null
-    this.hint = fields.hint ?? null
-    this.position = fields.position ?? null
     this.internalPosition = fields.internalPosition ?? null
     this.internalQuery = fields.internalQuery ?? null
-    this.where = fields.where ?? null
     this.schema = fields.schema ?? null
     this.table = fields.table ?? null
     this.column = fields.column ?? null
@@ -63,6 +146,10 @@ export class PgError extends Error {
     this.file = fields.file ?? null
     this.line = fields.line ?? null
     this.routine = fields.routine ?? null
+  }
+
+  override get problem(): ServerProblem {
+    return problemOf(this.code)
   }
 }
 
@@ -83,8 +170,8 @@ export type ConnectionProblem =
   "unreachable" | "timeout" | "tls" | "password-missing" | "login" | "protocol" | "lost" | "closed"
 
 /**
- * A connection that could not be opened or is gone. A login the server refuses is a `PgError`
- * instead, with a code that starts with `28`.
+ * A connection that could not be opened or is gone. A login the server refuses is a
+ * `ServerError` instead, whose `problem` is `login` or `wrong-password`.
  */
 export class ConnectionError extends Error {
   readonly problem: ConnectionProblem
@@ -103,8 +190,6 @@ export class RefusedError extends Error {
     this.name = "RefusedError"
   }
 }
-
-const canceled = "57014"
 
 /** The error for work that is cancelled before it reaches the server. */
 export function cancelledError(): PgError {
@@ -126,5 +211,5 @@ export function timedOutError(timeoutMs: number): PgError {
 
 /** Tells whether an error means the work was cancelled or timed out, here or on the server. */
 export function isCancelled(error: unknown): boolean {
-  return error instanceof PgError && error.code === canceled
+  return error instanceof ServerError && error.problem === "cancelled"
 }

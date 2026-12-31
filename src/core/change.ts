@@ -1,6 +1,6 @@
 import type { CatalogSnapshot, RelationRef } from "./catalog.ts"
 import type { RequestOptions } from "./connection.ts"
-import type { PgError } from "./errors.ts"
+import type { PgError, ServerError } from "./errors.ts"
 import type { Value } from "./result.ts"
 
 /** What to write in a column: a value in text format, or the default of the column. */
@@ -83,12 +83,11 @@ export interface AppliedChange {
 export type ApplyProblem = "conflict" | "constraint" | "permission" | "error"
 
 /** Which problem an error of the server is, when it stops a queue. */
-export function applyProblemOf({ code }: PgError): ApplyProblem {
-  if (code === "42501") {
+export function applyProblemOf({ problem }: ServerError): ApplyProblem {
+  if (problem === "permission") {
     return "permission"
   }
-  // Class 23 is for constraints, and class 22 for values the type of the column does not take.
-  return code.startsWith("23") || code.startsWith("22") ? "constraint" : "error"
+  return problem === "constraint" || problem === "value" ? "constraint" : "error"
 }
 
 /** Names the change that failed. Nothing was written, for it or for the others. */

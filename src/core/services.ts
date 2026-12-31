@@ -14,7 +14,7 @@ import type { Snippet } from "./snippet.ts"
 export interface ConnectionService {
   /**
    * Opens a session. Rejects with a `ConnectionError` when the server cannot be reached and with
-   * a `PgError` when it refuses the login (`28P01` for a wrong password).
+   * a `ServerError` when it refuses the login (`wrong-password` for a wrong password).
    *
    * @param password null to try without one.
    */
