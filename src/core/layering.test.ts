@@ -73,3 +73,20 @@ test("only an engine knows the numbers of its types: the others ask its registry
   }
   assert.deepEqual(found, [])
 })
+
+test("the dialect of PostgreSQL is only named by its engine, its client and the tests", () => {
+  const source = resolve(core, "..")
+  const files = globSync("**/*.ts", { cwd: source })
+    .map((file) => file.split(sep).join("/"))
+    .filter(
+      (file) =>
+        !/^(?:engines\/postgresql|pg)\//.test(file) &&
+        !file.endsWith(".test.ts") &&
+        !file.endsWith("testing.ts"),
+    )
+  assert.ok(files.length > 200)
+  const naming = files.filter((file) =>
+    readFileSync(resolve(source, file), "utf8").includes("postgresqlDialect"),
+  )
+  assert.deepEqual(naming, [])
+})
