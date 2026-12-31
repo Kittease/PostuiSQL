@@ -577,7 +577,7 @@ src/
   services.ts    creates the real services, for main.ts
   core/          contracts shared by every module, and in-memory fakes
   pg/            our own PostgreSQL wire-protocol client
-  db/            catalog, editability, change sets, windowed data source, DDL, plans, relations
+  db/            catalog, editability, change sets, windowed data source, DDL, relations
   sql/           tokenizer, statements, formatter, rewriter, completion
   config/        paths, TOML, profiles, secrets, settings, snippets, reports
   io/            CSV, JSON and SQL serializers
@@ -625,7 +625,7 @@ Contracts that every module relies on (`src/core/index.ts`):
 - The history (`src/ui/history/`) is written by `recordStatement` through `Services.files`, for its owner only. The name of a file has a hash of the scope, the repository and the name of the profile, so two repositories never share one. A failure to write is told once and never stops a run.
   - Several PostuiSQL can write to the same file. `appendText` and `changeText` of `Services.files` both take a lock, a file beside it (`src/config/file-lock.ts`), for the time of one write. Whatever rewrites the history goes through `changeText`, never `readText` then `writeText`: what is added between the two would be lost. A lock that stays a second was left by a crash, and is removed.
   - `StatementResult.id` tells two runs apart. What keeps something about a result compares it, never the objects.
-- `readPlan` of `src/db/explain-run.ts` asks for a plan and undoes what measuring it did. Outside of a transaction of the user it goes through `Connection.transaction`, so that no other request of the interface gets into the transaction that is rolled back. `state.explain` keeps the last plan of the buffer until the connection changes.
+- `Engine.readPlan` asks for a plan and undoes what measuring it did; that of PostgreSQL is in `src/engines/postgresql/explain-run.ts`. Outside of a transaction of the user it goes through `Connection.transaction`, so that no other request of the interface gets into the transaction that is rolled back. `state.explain` keeps the last plan of the buffer until the connection changes.
 - `src/db/catalog.ts` reads a snapshot of the whole catalog in one request and keeps it for the connection until `refresh`; indexes, checks and triggers are read for one relation when it is looked at. The policies come with the snapshot, in `Relation.rowSecurity`, with the texts of `pg_policies`. The snapshot includes the system schemas, for completion: what lists relations hides them with `withoutSystemSchemas` unless the user asks. A generated column has no `defaultValue`.
 - `createServices` in `src/services.ts` puts the real services together: the only module that knows every implementation. Commands receive theirs in `CommandContext.services`, find a profile and connect with `src/cli/profile.ts`, find a snippet or a report with `src/cli/saved.ts`, and run SQL with `src/cli/query.ts`.
 - The real `ConnectionService` connects where the target says. `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` add to it, and `PGSSLROOTCERT` when it names no authorities.
@@ -924,7 +924,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 ## Engines
 
-PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types`, `dialect`, `describeServer`, `buildChanges` and `buildComparison`, its registry, and PostgreSQL in it; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema`, `searchedFirst`, and what the change queue, the import and the export write, from `transaction` to `defaultRow`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. Until the ticket of a move is merged, the rest of this document says how things are.
+PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `types`, `dialect`, `describeServer`, `buildChanges`, `buildComparison` and `readPlan`, its registry, and PostgreSQL in it; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema`, `searchedFirst`, and what the change queue, the import and the export write, from `transaction` to `defaultRow`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. Until the ticket of a move is merged, the rest of this document says how things are.
 
 PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
 
@@ -1068,7 +1068,9 @@ Which schemas belong to the system is a question to the dialect (`isSystemSchema
 
 #### Plans, import and export
 
-- `readPlan` gives the tree of today. The label of a node is made by the engine; costs, rows and times can be null, and the Explain tab leaves out what no node has.
+- `readPlan` gives a tree of `PlanNode` (`src/core/plan.ts`). The label of a node is made by the engine, and the interface only makes it safe to show. Costs, rows and times can be null: the Explain tab leaves out what no node has, such as the bars and their column without costs and times. It never shows a cost among times.
+- The position of an error of `readPlan` is the one in the statement that was given, whatever the engine sent around it.
+- PostgreSQL always has its costs and the rows that it expects: its own `PlanNode`, in `src/engines/postgresql/explain.ts`, says so. `datasource.ts` reads it to choose its windows, and imports it from there until it moves too.
 - An import checks values with the codecs and inserts them through the driver. `src/db/import.ts` cuts the rows and looks for the one at fault. How many parameters a statement takes, and what an error says about the rows, the value and the columns, are the engine's: `ImportRules`, which `createDataService` receives.
 - CSV and JSON are the same for every engine. The SQL export uses `literal` with `export`, the names of the dialect, `identityOverride` and `defaultRow`.
 
