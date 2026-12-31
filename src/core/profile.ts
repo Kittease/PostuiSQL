@@ -12,19 +12,33 @@ export interface ActiveProfile extends ConnectionTarget {
   readonly name: string
 }
 
-/** A saved profile as the one that is connected: a copy, which the native build would make too. */
+/**
+ * A saved profile as the one that is connected: a copy, which the native build would make too. Like
+ * every copy of a profile or a target, it keeps the engine: without it, the server would be taken for
+ * one of PostgreSQL, and could be offered its passwords.
+ */
 export function activeProfile(profile: Profile): ActiveProfile {
-  return {
-    scope: profile.scope,
-    name: profile.name,
-    host: profile.host,
-    port: profile.port,
-    database: profile.database,
-    user: profile.user,
-    sslMode: profile.sslMode,
-    sslRootCert: profile.sslRootCert,
-    readOnly: profile.readOnly,
-  }
+  const { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine } =
+    profile
+  return engine === undefined
+    ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+    : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
+}
+
+/** The same profile under another name. */
+export function profileWithName(profile: Profile, name: string): Profile {
+  const { scope, host, port, database, user, sslMode, sslRootCert, readOnly, engine } = profile
+  return engine === undefined
+    ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+    : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
+}
+
+/** The same target on another database of its server. */
+export function targetOnDatabase(target: ConnectionTarget, database: string): ConnectionTarget {
+  const { host, port, user, sslMode, sslRootCert, readOnly, engine } = target
+  return engine === undefined
+    ? { host, port, database, user, sslMode, sslRootCert, readOnly }
+    : { host, port, database, user, sslMode, sslRootCert, readOnly, engine }
 }
 
 /** Whether a text has characters that cannot be shown as they are, such as a line break. */
@@ -64,13 +78,8 @@ export function isProfileHost(host: string): boolean {
  * expected: the native build copies an object that changes type, and this makes the copy explicit.
  */
 export function targetOf(profile: Profile): ConnectionTarget {
-  return {
-    host: profile.host,
-    port: profile.port,
-    database: profile.database,
-    user: profile.user,
-    sslMode: profile.sslMode,
-    sslRootCert: profile.sslRootCert,
-    readOnly: profile.readOnly,
-  }
+  const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = profile
+  return engine === undefined
+    ? { host, port, database, user, sslMode, sslRootCert, readOnly }
+    : { host, port, database, user, sslMode, sslRootCert, readOnly, engine }
 }

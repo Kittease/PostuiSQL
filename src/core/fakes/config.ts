@@ -1,4 +1,4 @@
-import type { Profile } from "../profile.ts"
+import { type Profile, profileWithName } from "../profile.ts"
 import type { Report } from "../report.ts"
 import type { Scope, ScopedRef } from "../scope.ts"
 import type {
@@ -173,20 +173,6 @@ export const sampleReports: readonly Report[] = [
     ],
   },
 ]
-
-function profileWithName(profile: Profile, name: string): Profile {
-  return {
-    scope: profile.scope,
-    name,
-    host: profile.host,
-    port: profile.port,
-    database: profile.database,
-    user: profile.user,
-    sslMode: profile.sslMode,
-    sslRootCert: profile.sslRootCert,
-    readOnly: profile.readOnly,
-  }
-}
 
 function snippetWithName(snippet: Snippet, name: string): Snippet {
   return {
