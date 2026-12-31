@@ -1,4 +1,5 @@
 // The spike of TSQL-148: runs one part against the server of SPIKE_PORT, with Node or natively.
+import "../../helpers/whole-runtime.ts"
 import { differences } from "./differences.ts"
 import { wire } from "./wire.ts"
 
