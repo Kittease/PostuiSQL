@@ -157,7 +157,6 @@ const layoutTickets = new Set([
   "TSQL-213",
   "TSQL-214",
   "TSQL-216",
-  "TSQL-217",
 ])
 
 /**
@@ -192,6 +191,10 @@ const wordings = new Map([
   [
     "take a count typed inside a key sequence",
     "a number typed after `Ctrl+w` counts, as in vim: `Ctrl+w 10 >` makes the panel 10 columns wider, as `10 Ctrl+w >` does. It did nothing before",
+  ],
+  [
+    "keep the sizes on ctrl+w = while a panel is zoomed",
+    "`Ctrl+w =` in a zoomed panel no longer resets the sizes of the panels without saying so: like the other keys that resize, it changes nothing and says to leave the zoom first",
   ],
 ])
 

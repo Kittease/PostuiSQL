@@ -185,6 +185,7 @@ Full list of commits: https://example.test/log
       "✨ feat(TSQL-212): move any panel with Ctrl+w H J K L, x, r and R",
       "✨ feat(TSQL-213): name layouts in the settings and go from one to another",
       "🐛 fix(TSQL-2): scroll the help",
+      "🐛 fix(TSQL-217): keep the sizes on ctrl+w = while a panel is zoomed",
       "🐛 fix(TSQL-204): take a count typed inside a key sequence",
       "🐛 fix(TSQL-216): drop a layout message once the screen makes it untrue",
       "📝 docs(TSQL-205): design a layout where any panel goes anywhere",
@@ -193,7 +194,7 @@ Full list of commits: https://example.test/log
     const order = [...text.matchAll(/^## .*|\(abc\d+\)$/gm)].map(([line]) => line)
     assert.deepEqual(order, [
       "## Breaking changes",
-      "(abc11)",
+      "(abc12)",
       "## Features",
       "(abc1)",
       "(abc5)",
@@ -202,12 +203,15 @@ Full list of commits: https://example.test/log
       "(abc2)",
       "(abc4)",
       "## Bug fixes",
+      "(abc9)",
       "(abc8)",
       "(abc7)",
     ])
     // The keys are Markdown code, not escaped as a subject is.
     assert.match(text, /^- put each panel .* `:layout 5 \| 6` .*\/docs\/layout\.md\)/m)
     assert.match(text, /^- a number typed after `Ctrl\+w` counts/m)
+    // v0.1.3 had this bug, unlike the one of TSQL-216.
+    assert.match(text, /^- `Ctrl\+w =` in a zoomed panel no longer resets the sizes/m)
   })
 
   test("have a section for every type that CLAUDE.md allows", () => {
