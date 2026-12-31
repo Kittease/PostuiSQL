@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <title>PostuiSQL</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .cursor { animation: cursor 1.1s step-end infinite; }
+    }
+    @keyframes cursor { 50% { opacity: 0; } }
+  </style>
+  <path fill="#3a49a8" shape-rendering="crispEdges" d="M1 0h3v1h-3zM12 0h3v1h-3zM0 1h4v1h-4zM12 1h4v1h-4zM0 2h3v1h-3zM13 2h3v1h-3zM0 3h3v1h-3zM13 3h3v1h-3zM0 4h3v1h-3zM13 4h3v1h-3zM0 5h3v1h-3zM13 5h3v1h-3zM0 6h3v1h-3zM13 6h3v1h-3zM0 7h3v1h-3zM13 7h3v1h-3zM1 8h2v1h-2zM13 8h2v1h-2zM1 9h3v1h-3zM12 9h3v1h-3zM2 10h2v1h-2zM12 10h2v1h-2z"/>
+  <path fill="#6478f0" shape-rendering="crispEdges" d="M5 0h6v1h-6zM4 1h8v1h-8zM3 2h10v1h-10zM3 3h10v1h-10zM3 4h10v1h-10zM3 5h10v1h-10zM3 6h10v1h-10zM3 7h10v1h-10zM3 8h10v1h-10zM4 9h8v1h-8zM5 10h6v1h-6zM6 11h4v1h-4zM6 12h4v1h-4zM6 13h4v1h-4zM11 13h2v1h-2zM6 14h7v1h-7zM7 15h5v1h-5z"/>
+  <path fill="#fff" shape-rendering="crispEdges" d="M4 3h1v1h-1zM5 4h1v1h-1zM6 5h1v1h-1zM5 6h1v1h-1zM4 7h1v1h-1z"/>
+  <path class="cursor" fill="#fff" shape-rendering="crispEdges" d="M8 7h4v1H8z"/>
+</svg>
