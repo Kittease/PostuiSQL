@@ -1,5 +1,5 @@
 // Turns the rows of a result into what a chart draws: categories, and series of numbers.
-import type { ChartSpec, Field, Row } from "../../core/index.ts"
+import type { ChartSpec, Field, Row, TypeRegistry } from "../../core/index.ts"
 import { timesOf } from "./dates.ts"
 import { isNumeric, parseNumber } from "./numbers.ts"
 import { type TableData, tableData } from "./table-data.ts"
@@ -114,11 +114,14 @@ function seriesOfValues(
  * place are added.
  *
  * A `value` tile adds up all the rows, and a `table` block shows them as they are.
+ *
+ * @param types those of the database that the rows come from.
  */
 export function chartData(
   fields: readonly Field[],
   rows: readonly Row[],
   spec: ChartSpec,
+  types: TypeRegistry,
 ): ChartData {
   const wanted = [...spec.y]
   for (const name of [spec.x, spec.series]) {
@@ -138,7 +141,7 @@ export function chartData(
   }
   const indexOf = (name: string) => fields.findIndex((field) => field.name === name)
   if (spec.type === "table") {
-    const table = tableData(fields, rows, spec)
+    const table = tableData(fields, rows, spec, types)
     return { categories: [], times: null, series: [], tile: null, table, problem: null }
   }
   const y = spec.y.map(indexOf)

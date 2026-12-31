@@ -1,6 +1,6 @@
 // Every kind of chart at three sizes, and the ticks of a time axis.
-import { chartData } from "../../../src/ui/charts/index.ts"
 import {
+  chartData,
   fieldsOf,
   openChart,
   orderFields,

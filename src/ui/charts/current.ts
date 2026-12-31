@@ -2,6 +2,7 @@
 // result. The text is the only place that says what the chart is, so what is typed there counts too.
 import { parseSnippetHeader } from "../../config/snippet-header.ts"
 import { type ChartSpec, type ChartType, isCancelled } from "../../core/index.ts"
+import { typesOf } from "../../engines/index.ts"
 import { busy } from "../busy.ts"
 import { explainError } from "../capability.ts"
 import type { App } from "../panel.ts"
@@ -75,14 +76,18 @@ function waiting(message: string): ChartView {
 }
 
 /** Turns the rows into what is drawn, once for each result and mapping. */
-function dataOf(state: AppState, { result, fields, rows }: ChartRows, chart: ChartSpec): ChartData {
+function dataOf(
+  state: AppState,
+  { result, fields, types, rows }: ChartRows,
+  chart: ChartSpec,
+): ChartData {
   const { type, x, y, series, decimals } = chart
   const spec = JSON.stringify([type, x, y, series, decimals])
   const { drawn } = state.chart
   if (drawn !== null && drawn.result === result && drawn.spec === spec) {
     return drawn.data
   }
-  const data = chartData(fields, rows, chart)
+  const data = chartData(fields, rows, chart, types)
   state.chart.drawn = { result, spec, data }
   return data
 }
@@ -91,8 +96,12 @@ function dataOf(state: AppState, { result, fields, rows }: ChartRows, chart: Cha
 export function readChartRows(app: App): void {
   const { state } = app
   const { chart } = state
+  const { connection } = state.session
   const last = lastResult(state)
-  if (last === null || last.source === null || chartHeader(state).chart === null) {
+  if (connection === null || last === null || last.source === null) {
+    return
+  }
+  if (chartHeader(state).chart === null) {
     return
   }
   const { id, sql, fields, source } = last
@@ -111,7 +120,8 @@ export function readChartRows(app: App): void {
       })
       if (isCurrent()) {
         const more = source.truncated || rows.length > maxChartRows
-        chart.loaded = { result: id, sql, fields, rows: rows.slice(0, maxChartRows), more }
+        const types = typesOf(connection)
+        chart.loaded = { result: id, sql, fields, types, rows: rows.slice(0, maxChartRows), more }
       }
     } catch (error) {
       // Rows that another result replaced meanwhile are not missed.

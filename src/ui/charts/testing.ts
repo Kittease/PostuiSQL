@@ -1,9 +1,29 @@
-// What the tests of the charts share: a chart drawn alone on a screen in memory.
+// What the tests of the charts share: the types of PostgreSQL, and a chart drawn alone on a screen in
+// memory.
 import { createTestApp } from "tui"
-import type { ChartType, Field, Row } from "../../core/index.ts"
+import {
+  type ChartSpec,
+  type ChartType,
+  defaultEngineId,
+  type Field,
+  findEngine,
+  type Row,
+} from "../../core/index.ts"
+import { engines } from "../../engines/index.ts"
 import { type Theme, themes } from "../theme.ts"
-import type { ChartData } from "./data.ts"
+import * as data from "./data.ts"
 import { drawChart } from "./index.ts"
+
+const types = findEngine(engines, defaultEngineId).types([])
+
+/** `chartData` for a result of PostgreSQL. */
+export function chartData(
+  fields: readonly Field[],
+  rows: readonly Row[],
+  spec: ChartSpec,
+): data.ChartData {
+  return data.chartData(fields, rows, spec, types)
+}
 
 /** A chart on a screen of its own size. */
 export interface ChartTest {
@@ -16,7 +36,7 @@ export interface ChartTest {
 /** Draws a chart that fills a screen of that size. */
 export function openChart(
   type: ChartType,
-  data: ChartData,
+  chart: data.ChartData,
   columns: number,
   rows: number,
   theme: Theme = themes.dark,
@@ -24,7 +44,7 @@ export function openChart(
   const terminal = createTestApp({
     columns,
     rows,
-    view: (frame) => drawChart({ frame, theme, rect: frame.rect }, type, data),
+    view: (frame) => drawChart({ frame, theme, rect: frame.rect }, type, chart),
   })
   return { theme, terminal, screen: terminal.screen().join("\n") }
 }

@@ -1,4 +1,4 @@
-import type { ChartSpec, Field, Row } from "../../core/index.ts"
+import type { ChartSpec, Field, Row, TypeRegistry } from "../../core/index.ts"
 import type { ChartData } from "./data.ts"
 
 /** The rows that the Chart tab draws. */
@@ -8,6 +8,8 @@ export interface ChartRows {
   /** Its statement. */
   readonly sql: string
   readonly fields: readonly Field[]
+  /** The types of the database they were read from. */
+  readonly types: TypeRegistry
   readonly rows: readonly Row[]
   /** Whether the result has more rows than those. */
   readonly more: boolean

@@ -4,10 +4,11 @@ import { type Color, createTestApp, widthOf } from "tui"
 import { type ChartType, type Row, themeNames } from "../../core/index.ts"
 import { themes } from "../theme.ts"
 import { cellParts, type Part } from "./blocks.ts"
-import { type ChartData, chartData, chartKinds, drawChart } from "./index.ts"
+import { type ChartData, chartKinds, drawChart } from "./index.ts"
 import { percentages } from "./shares.ts"
 import {
   type ChartTest,
+  chartData,
   openChart,
   salesFields,
   salesRows,

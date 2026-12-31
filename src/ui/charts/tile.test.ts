@@ -2,9 +2,9 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { type Row, themeNames, type Value } from "../../core/index.ts"
 import { themes } from "../theme.ts"
-import { type ChartData, chartData } from "./data.ts"
+import type { ChartData } from "./data.ts"
 import { largeDigits } from "./digits.ts"
-import { fieldsOf, openChart } from "./testing.ts"
+import { chartData, fieldsOf, openChart } from "./testing.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/charts/tile.test.ts
 const asText = { serializers: [(value: string) => value] }

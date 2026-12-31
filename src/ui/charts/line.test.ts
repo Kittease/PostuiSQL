@@ -3,8 +3,15 @@ import { describe, test } from "node:test"
 import type { Color } from "tui"
 import { type ChartType, type Row, themeNames } from "../../core/index.ts"
 import { themes } from "../theme.ts"
-import { type ChartData, chartData } from "./index.ts"
-import { type ChartTest, fieldsOf, openChart, salesFields, salesRows } from "./testing.ts"
+import type { ChartData } from "./index.ts"
+import {
+  type ChartTest,
+  chartData,
+  fieldsOf,
+  openChart,
+  salesFields,
+  salesRows,
+} from "./testing.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/charts/line.test.ts
 const asText = { serializers: [(value: string) => value] }

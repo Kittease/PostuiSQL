@@ -15,6 +15,7 @@ import {
   snippetSql,
   visible,
 } from "../../core/index.ts"
+import { typesOf } from "../../engines/index.ts"
 import { namedParameters } from "../../sql/parameters.ts"
 import { focusPanel, notify, openObject } from "../actions.ts"
 import { busy } from "../busy.ts"
@@ -365,7 +366,7 @@ async function runBlock(
     }
     const { fields, rows, cut } = await readBlock(connection, sql, values, signal)
     if (!signal.aborted) {
-      state.chart = chartData(fields, rows, block.chart)
+      state.chart = chartData(fields, rows, block.chart, typesOf(connection))
       state.error = null
       state.cut = cut
     }

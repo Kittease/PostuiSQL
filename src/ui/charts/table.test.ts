@@ -3,8 +3,8 @@ import { describe, test } from "node:test"
 import { widthOf } from "tui"
 import type { ChartSpec, Row } from "../../core/index.ts"
 import { themes } from "../theme.ts"
-import { type ChartData, chartData } from "./data.ts"
-import { fieldsOf, openChart, orderFields, orderRows } from "./testing.ts"
+import type { ChartData } from "./data.ts"
+import { chartData, fieldsOf, openChart, orderFields, orderRows } from "./testing.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/charts/table.test.ts
 const asText = { serializers: [(value: string) => value] }

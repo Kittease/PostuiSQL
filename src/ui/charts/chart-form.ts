@@ -12,6 +12,7 @@ import {
 import {
   type ChartSpec,
   type ChartType,
+  type Connection,
   endWithLineBreak,
   type Field,
   type ScopedRef,
@@ -19,7 +20,7 @@ import {
   snippetText,
   visible,
 } from "../../core/index.ts"
-import { createTypeRegistry } from "../../pg/types/index.ts"
+import { typesOf } from "../../engines/index.ts"
 import { notify } from "../actions.ts"
 import { type FormField, type FormValues, form, type Option } from "../components/dialog.ts"
 import { type EditorState, setSaved } from "../editor/editor.ts"
@@ -40,15 +41,16 @@ interface ChartColumn {
 /** Asks for the type and the columns of the chart, then writes them where the statement is. */
 export async function editChart(app: App): Promise<void> {
   const { state } = app
-  const { editor, open } = state
+  const { editor, open, session } = state
+  const { connection } = session
   const fields = lastResult(state)?.fields ?? []
-  if (fields.length === 0) {
+  if (fields.length === 0 || connection === null) {
     const message = "Run a statement that returns rows first: a chart is made of their columns."
     notify(state, message, "warning")
     return
   }
   const current = chartHeader(state).chart
-  const columns = columnsOf(state, fields)
+  const columns = columnsOf(state, connection, fields)
   const values = await form(app, {
     title: "Chart",
     message: describeColumns(columns),
@@ -69,8 +71,12 @@ export async function editChart(app: App): Promise<void> {
 }
 
 /** The columns of a result, once each: a chart takes the first one that has a name. */
-function columnsOf(state: AppState, fields: readonly Field[]): readonly ChartColumn[] {
-  const types = createTypeRegistry(state.session.connection?.types ?? [])
+function columnsOf(
+  state: AppState,
+  connection: Connection,
+  fields: readonly Field[],
+): readonly ChartColumn[] {
+  const types = typesOf(connection)
   const { loaded } = state.chart
   const rows = loaded !== null && loaded.result === lastResult(state)?.id ? loaded.rows : []
   const columns: ChartColumn[] = []
