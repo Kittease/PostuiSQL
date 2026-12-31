@@ -1,6 +1,6 @@
 // Checks the documents written by hand against the program: the keys and the commands they name
-// exist, their example files have no mistake, their links lead somewhere, the pictures of the README
-// have a text, and each of its features has a video.
+// exist, their example files have no mistake, their links lead somewhere, the README has a complete
+// table of contents, its pictures have a text, and each of its features has a video.
 import assert from "node:assert/strict"
 import {
   existsSync,
@@ -274,6 +274,23 @@ describe("the links of the documents", () => {
     assert.deepEqual(broken("docs/x.md", '<a href="faq.md"><img src="no.gif"></a>'), ["no.gif"])
   })
 
+  test("the table of contents of the README has every section and every feature", () => {
+    const readme = read("README.md")
+    const contents = /\n\*\*Contents\*\*\n\n(.*?)\n\n## Install\n/s.exec(readme)?.[1] ?? ""
+    const features = readme.split("\n## Features\n")[1]?.split("\n## ")[0] ?? ""
+    const expected: string[] = []
+    for (const [, title = ""] of proseOf(readme).matchAll(/^## (.*)$/gm)) {
+      expected.push(`- [${title}](#${anchorsOf(`## ${title}`)[0]})`)
+      if (title === "Features") {
+        for (const [, feature = ""] of proseOf(features).matchAll(/^### (.*)$/gm)) {
+          expected.push(`  - [${feature}](#${anchorsOf(`### ${feature}`)[0]})`)
+        }
+      }
+    }
+    assert.ok(expected.some((line) => line.startsWith("  - ")))
+    assert.deepEqual(contents.split("\n"), expected)
+  })
+
   test("the README leads to every document for users", () => {
     const readme = read("README.md")
     for (const name of ["keys", "config", "files", "cli", "terminals", "faq", "CONTRIBUTING"]) {
@@ -311,7 +328,7 @@ describe("the videos of the README", () => {
     return text.split("\n\n").filter((block) => new RegExp(`^${address}$`).test(block.trim()))
   }
 
-  test("come after a paragraph that says the same, one in each feature", () => {
+  test("come after a paragraph, one in each feature", () => {
     const features = readme.split("\n## Features\n")[1]?.split("\n## ")[0] ?? ""
     const sections = features.split("\n### ").slice(1)
     assert.ok(sections.length > 5)
