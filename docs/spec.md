@@ -467,7 +467,7 @@ Contracts that every module relies on (`src/core/index.ts`):
   - The order can still change where the server picks another plan for deep windows, or when rows are written meanwhile. An `ORDER BY` that ends with a unique key avoids it.
   - The estimated count is the one of the planner, and comes with the first window. The exact count is a `count(*)`, and keeps the connection until it ends or is cancelled.
 - `DataSource.readAll` runs the statement once more, from its start to its end, and gives its rows in pages of about 1 MB (`nextPageRows` of `src/core/pages.ts`, which the CLI uses too). It keeps the connection meanwhile. A statement that ran once is not run again: its kept rows are given.
-- A connection that cannot be opened or is gone is a `ConnectionError`, whose `problem` tells why: `password-missing` means that the user has to be asked. What the server refuses is a `PgError`, a wrong password included (`28P01`). COPY to or from the client is a `RefusedError`, and the connection stays usable.
+- A connection that cannot be opened or is gone is a `ConnectionError`, whose `problem` tells why: `password-missing` means that the user has to be asked. What the server refuses is a `ServerError`, a wrong password included: `PgError` for PostgreSQL. Its `problem` tells what it means (see "Engines"), and the UI and the CLI read it instead of the code. COPY to or from the client is a `RefusedError`, and the connection stays usable.
 - `state.run` (`src/ui/run/run.state.ts`) holds what the last run gave: for each statement its text, fields, command tag, time and notices, and the `DataSource` of the last one. `closeResults` of `src/ui/run/run.ts` is the only way to drop it with the grid, and `closeContent` does it for a buffer that is not on the screen.
 - `src/ui/filter/filter.ts` changes the filters and the sort of the rows. `state.filter.originals` has the statement there was before, for each one it wrote, and `state.filter.chips` what is written above the rows.
 - `showRows` in `src/ui/run/rows.ts` makes the grid of a result, for the buffer that ran it. The rows are drawn before the catalog is read: the keys of the columns, the key that the selection knows the rows by and `state.sources` come after, and never when the grid was closed meanwhile.
@@ -706,7 +706,7 @@ Rules that keep parallel work from colliding:
   - An action that edits has `edits: true`. On a read-only profile the app then does not run it, says that the profile is read-only, and hides its hint.
   - `mayEdit(state, lock)` is the check itself: it returns whether to go on, and tells the user why not. An action that edits a cell or rows calls it with the `reason` that `analyzeEditability` gives when they are locked, or null. The profile comes first.
   - What edits without being such an action, such as a command (`:import`), calls `mayEdit(state)` before it does anything.
-  - Editing the text of a statement is not editing data, and works on any profile. The session refuses the write when the statement runs. `app.run` shows its error in the status line, after "This profile is read-only" when it is the server that refused (`25006`). An effect that shows an error itself takes the text from `explainError`.
+  - Editing the text of a statement is not editing data, and works on any profile. The session refuses the write when the statement runs. `app.run` shows its error in the status line, after "This profile is read-only" when it is the server that refused (`read-only`). An effect that shows an error itself takes the text from `explainError`.
 
 ### Why our own Postgres client
 
@@ -772,7 +772,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 ## Engines
 
-PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. **None of it is built yet**: until its ticket is merged, the rest of this document says how things are.
+PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. **Only the errors of a server are built**: until the ticket of another part is merged, the rest of this document says how things are.
 
 PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
 
@@ -868,7 +868,7 @@ A capability is added when the interface has something to hide or to say differe
 - `Connection` does not change: `query`, `execute`, `openPortal`, `transaction`, `cancel`. An engine without portals gives one that reads page by page in its own way.
 - The text of a value has one form for every engine, that of PostgreSQL today: `t` and `f` for a boolean, `\x` and hexadecimal digits for bytes, `2026-12-31 10:00:00` for a date and time. A driver converts what its server sends. This is why the grid, the charts and the exports need no engine.
 - `typeOid`, `tableOid`, `columnNumber`, `Relation.oid` and `Column.number` keep their names. They are numbers that only the engine understands: PostgreSQL has its own, another engine gives numbers to its types, tables and columns for the time of a connection, the same in the fields of a result and in the catalog. `0` means "computed", which locks the cell. A filter must not lock what was editable: MariaDB loses the table of a column under `SELECT * FROM (...) AS q`, and its driver has to find it another way.
-- Errors of a server are `ServerError`, with the message, code, detail, hint and position. `PgError` extends it. `problem` says what the code means: `read-only`, `login`, `wrong-password`, `cancelled`, `permission`, `constraint`, `value` or `other`. The interface reads `problem`; the code is only shown. MySQL and MariaDB give no position. A statement that we cancelled counts as cancelled whatever the server answers: MySQL can end it without an error.
+- Errors of a server are `ServerError`, with the message, code, detail, hint, position and `where`, the functions that were running. `PgError` extends it. `problem` says what the code means: `read-only`, `login`, `wrong-password`, `cancelled`, `permission`, `constraint`, `value` or `other`. The interface reads `problem`; the code is only shown. MySQL and MariaDB give no position. A statement that we cancelled counts as cancelled whatever the server answers: MySQL can end it without an error.
 - A driver that must send the password itself, readable by the server, does it only when the certificate was checked or the user accepts it. PostgreSQL keeps the rule of libpq, in "Product decisions".
 - Every value goes to the server as a bound parameter, in every engine.
 
