@@ -24,6 +24,8 @@ import {
 const root = fileURLToPath(new URL("..", import.meta.url))
 const directory = mkdtempSync(join(tmpdir(), "postuisql-npm-test-"))
 after(() => rmSync(directory, { recursive: true, force: true }))
+/** Where the program runs, so that it reads no file of the user: the search for a repository ends there. */
+const home = mkdtempSync(join(directory, "home-"))
 
 /** Packs a shell script as the executable of a target, in a new directory. */
 function packTarget(target: Target, script: string): string {
@@ -49,7 +51,9 @@ function install(...files: string[]): string {
 
 function run(args: string[], input = "") {
   const { status, signal, stdout, stderr, pid } = spawnSync(process.execPath, args, {
+    cwd: home,
     encoding: "utf8",
+    env: { ...process.env, HOME: home, USERPROFILE: home },
     input,
     timeout: 180_000,
   })

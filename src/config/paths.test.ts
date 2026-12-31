@@ -81,6 +81,8 @@ describe("repository directory", () => {
     for (const cwd of ["/home/ada", "/home/ada/shop/src"]) {
       assert.equal(findRepositoryDirectory(linux(cwd, directories)), undefined)
     }
+    // From anywhere else, the one of the home directory is not a repository either.
+    assert.equal(findRepositoryDirectory(linux("/srv/shop", ["/home/ada/.postuisql"])), undefined)
   })
 
   test("the search stops at the filesystem root, which is included", () => {

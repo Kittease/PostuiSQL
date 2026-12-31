@@ -86,7 +86,9 @@ describe("the interface in the console of Windows", { skip }, () => {
   for (const { form, title } of forms) {
     test(`it takes ${title}, draws, and gives the console back`, { timeout: 300_000 }, async () => {
       assert.ok(existsSync(binaryPath), `${binaryPath} does not exist. Run npm run build first.`)
-      const program = openPseudoConsole(`"${resolve(binaryPath)}" --demo`, {
+      // On the home directory of the test, --project-dir leaves no repository to search for.
+      const command = `"${resolve(binaryPath)}" --demo --project-dir "${home}"`
+      const program = openPseudoConsole(command, {
         columns: 100,
         rows: 30,
         env: environment(),

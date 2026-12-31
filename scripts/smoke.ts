@@ -8,11 +8,17 @@ import manifest from "../package.json" with { type: "json" }
 import { rfcExchange } from "../src/pg/auth/testing.ts"
 import { authBinaryPath, binaryPath, connectionBinaryPath, tuiBinaryPath } from "./paths.ts"
 
-/** A home directory with profiles, so that the ones of the user are never read. */
+/**
+ * A home directory with profiles, so that the ones of the user are never read. The programs also run
+ * in it: the search for the `.postuisql` of a repository ends at the home directory, while from the
+ * checkout it would go up to the real one, and take it for a repository.
+ */
 const home = resolve("test/fixtures/home")
+const main = resolve("src/main.ts")
 
 function run(command: string, args: string[], input = "") {
   const { status, stdout, stderr, error } = spawnSync(command, args, {
+    cwd: home,
     encoding: "utf8",
     env: { ...process.env, HOME: home, USERPROFILE: home },
     input,
@@ -62,7 +68,7 @@ const scenarios: [status: number, ...args: string[]][] = [
 for (const [status, ...args] of scenarios) {
   const native = run(resolve(binaryPath), args)
   assert.equal(native.status, status, `${args.join(" ")}: ${native.stderr}`)
-  assert.deepEqual(native, run(process.execPath, ["src/main.ts", ...args]))
+  assert.deepEqual(native, run(process.execPath, [main, ...args]))
   assert.equal(native[status === 0 ? "stderr" : "stdout"], "", args.join(" "))
   assert.doesNotMatch(native.stderr, /secret/)
   if (args[0] === "--version") {
@@ -72,10 +78,7 @@ for (const [status, ...args] of scenarios) {
 
 // This one also reports a mistake of the file, on stderr.
 const profiles = run(resolve(binaryPath), ["profiles", "list", "--format", "json"])
-assert.deepEqual(
-  profiles,
-  run(process.execPath, ["src/main.ts", "profiles", "list", "--format", "json"]),
-)
+assert.deepEqual(profiles, run(process.execPath, [main, "profiles", "list", "--format", "json"]))
 assert.equal(profiles.status, 0)
 assert.match(profiles.stdout, /^\[\{"name":"closed","scope":"user","host":"127\.0\.0\.1","port":1,/)
 assert.match(profiles.stderr, /^warning: .*read_onyl/)
@@ -88,7 +91,7 @@ function buildAndRun(program: string, output: string, input = ""): string {
   assert.equal(build.status, 0, `${program} does not build to native code. See the errors above.`)
   const native = run(resolve(output), [], input)
   assert.equal(native.status, 0, native.stderr)
-  assert.deepEqual(native, run(process.execPath, [program], input))
+  assert.deepEqual(native, run(process.execPath, [resolve(program)], input))
   return native.stdout
 }
 
