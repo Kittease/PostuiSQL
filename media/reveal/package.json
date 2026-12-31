@@ -1,0 +1,16 @@
+{
+  "name": "postuisql-reveal",
+  "private": true,
+  "description": "Renders the reveal video of PostuiSQL. Nothing here is a dependency of the app.",
+  "type": "module",
+  "scripts": {
+    "reveal": "node reveal.ts",
+    "play": "node render.ts --serve"
+  },
+  "dependencies": {
+    "@fontsource/cal-sans": "^6.0.3",
+    "@xterm/headless": "^6.0.0",
+    "jetbrains-mono": "^1.0.6",
+    "playwright-core": "^1.66.1"
+  }
+}
