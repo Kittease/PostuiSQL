@@ -182,9 +182,11 @@ postuisql shop
 postuisql postgres://ada@localhost/shop
 ```
 
+Without either, `postuisql` also offers the database of `DATABASE_URL`, from the environment or a `.env` file, as [the last row of the Profiles panel](docs/faq.md#does-it-read-database_url-and-env).
+
 ## Keys
 
-They follow vim, counts included: <kbd>5j</kbd> goes down five rows. The bottom line shows the main keys of the panel you are in, and <kbd>?</kbd> shows them all. These work everywhere:
+They follow vim, counts included: <kbd>5j</kbd> goes down five rows. The bottom line shows the main keys of the panel you are in, and <kbd>?</kbd> shows them all, where <kbd>/</kbd> searches them. These work everywhere:
 
 | Keys | What it does |
 | --- | --- |
@@ -193,6 +195,7 @@ They follow vim, counts included: <kbd>5j</kbd> goes down five rows. The bottom 
 | <kbd>]</kbd> | show the next tab of the results |
 | <kbd>gt</kbd> | go to the next buffer, or to a number |
 | <kbd>+</kbd> | zoom the panel, or put the others back |
+| <kbd>Ctrl+w +</kbd> | make the panel larger |
 | <kbd>:</kbd> | type a command |
 | <kbd>Ctrl+c</kbd> | cancel what is running |
 | <kbd>q</kbd> | quit |

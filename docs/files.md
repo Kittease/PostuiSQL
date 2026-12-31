@@ -15,7 +15,7 @@ PostuiSQL keeps what you save in plain files, in two directories with the same l
 
 When both have a profile, a snippet or a report of the same name, the one of the repository is used. Settings are described in [config.md](config.md), and keys in [keys.md](keys.md).
 
-The statements you run in the interface are kept in `~/.postuisql/state/history/`, in one file for each profile that only you can read, and never in the repository. `:history` finds them again. There, <kbd>Ctrl+x</kbd> deletes a statement and <kbd>Ctrl+l</kbd> the whole history of the profile. A statement that names a password, such as `ALTER ROLE ada PASSWORD '...'`, is not kept, but one that holds a password without naming it is. `state/session.json` remembers the last profile and the last table, to open them again. `state/panels.json` remembers the sizes you gave to the panels.
+The statements you run in the interface are kept in `~/.postuisql/state/history/`, in one file for each profile that only you can read, and never in the repository. `:history` finds them again. There, <kbd>Ctrl+y</kbd> copies a statement, <kbd>Ctrl+x</kbd> deletes it and <kbd>Ctrl+l</kbd> the whole history of the profile. A statement that names a password, such as `ALTER ROLE ada PASSWORD '...'`, is not kept, but one that holds a password without naming it is. `state/session.json` remembers the last profile and the last table, to open them again. `state/panels.json` remembers the sizes you gave to the panels.
 
 A mistake in a file never stops PostuiSQL. The line, the block or the profile concerned is left out, and a message says why.
 
@@ -114,6 +114,7 @@ In the interface, the Queries & reports panel lists the snippets (`◇`) and the
 | `Enter` | Open the snippet, or the report |
 | `n` | Create a snippet, in the folder of the cursor |
 | `r` | Rename it. The folders are a part of the name |
+| `y` | Copy the SQL of the snippet |
 | `dd` | Delete it, after a question |
 
 `:w` saves the snippet that is open, and `:saveas sales/revenue` saves any other query as a snippet, in the repository or in your home directory. If another program changes the file, PostuiSQL reads it again, unless you have changes that are not saved: `:w` then asks what to do. Quitting with `q` or `:q` asks before such changes are lost, and `:q!` does not.

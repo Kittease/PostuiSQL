@@ -14,7 +14,7 @@ In the keychain of your system, if you accepted to save them there. Otherwise Po
 
 ## Does it read DATABASE_URL and `.env`?
 
-Yes, when you start it without a profile or a URL. The connection of `DATABASE_URL`, or else of the nearest `.env` file up to the root of the repository, is the last row of the Profiles panel, marked `temp`. Press <kbd>Enter</kbd> to connect. Nothing about it is saved unless you press <kbd>y</kbd> to make a profile of it, and its password is never written. Commands such as `postuisql query` take a saved profile only.
+Yes, when you start it without a profile or a URL. The connection of `DATABASE_URL`, or else of the nearest `.env` file up to the root of the repository, is the last row of the Profiles panel, marked `temp`. Press <kbd>Enter</kbd> to connect. Nothing about it is saved unless you press <kbd>y</kbd> to make a profile of it, and its password is never written. The options that Prisma adds to the URL, such as `schema`, are ignored with a warning. Commands such as `postuisql query` take a saved profile only.
 
 ## PostuiSQL says that the keychain is not available. What can I do?
 
@@ -46,7 +46,7 @@ The `.postuisql/` directory of your repository: profiles, snippets, reports and 
 
 ## Can I change the keys and the colours?
 
-Yes, in `config.toml`. See [keys.md](keys.md) and [config.md](config.md). In the interface, <kbd>?</kbd> lists the keys in force.
+Yes, in `config.toml`. See [keys.md](keys.md) and [config.md](config.md). In the interface, <kbd>?</kbd> lists the keys in force, and <kbd>/</kbd> searches the list.
 
 ## The mouse no longer selects text in my terminal
 
