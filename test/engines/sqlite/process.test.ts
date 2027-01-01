@@ -77,20 +77,28 @@ for (const [name, command, args] of [
       await checkGone(run("exit"))
     })
 
-    // Windows has no groups of processes that a signal reaches.
-    test("Ctrl+C ends both during a statement", {
-      skip: process.platform === "win32",
-    }, async () => {
-      const child = spawn(command, [...args, "wait"], {
-        cwd: root,
-        detached: true,
-        stdio: ["ignore", "pipe", "inherit"],
+    // On Windows, `kill` ends a program without telling it.
+    for (const [what, signal, toBoth] of [
+      ["Ctrl+C in a terminal", "SIGINT", true],
+      ["SIGINT", "SIGINT", false],
+      ["SIGTERM", "SIGTERM", false],
+      ["SIGHUP", "SIGHUP", false],
+    ] as const) {
+      test(`${what} ends both during a statement`, {
+        skip: process.platform === "win32",
+      }, async () => {
+        const child = spawn(command, [...args, "wait"], {
+          cwd: root,
+          detached: true,
+          stdio: ["ignore", "pipe", "inherit"],
+        })
+        const [line] = await once(child.stdout, "data")
+        const ended = once(child, "exit")
+        const pid = child.pid ?? 0
+        process.kill(toBoth ? -pid : pid, signal)
+        assert.deepEqual(await ended, [null, signal])
+        await checkGone(JSON.parse(String(line)))
       })
-      const [line] = await once(child.stdout, "data")
-      const ended = once(child, "exit")
-      process.kill(-(child.pid ?? 0), "SIGINT")
-      assert.deepEqual(await ended, [null, "SIGINT"])
-      await checkGone(JSON.parse(String(line)))
-    })
+    }
   })
 }

@@ -22,17 +22,47 @@ export function runningOwners(): readonly number[] {
   return [...running].map((child) => child.pid ?? 0)
 }
 
-/** Ends the processes that are left, whatever they do, when this one ends without closing them. */
-function endWithUs(): void {
-  if (endsWithUs) {
+/** Ends the processes that are left, whatever they do. */
+function endAll(): void {
+  for (const child of running) {
+    child.kill("SIGKILL")
+  }
+}
+
+/** What stops a program that does not listen to it, without an `exit` event. */
+const endingSignals = ["SIGHUP", "SIGINT", "SIGTERM"] as const
+
+function onSignal(signal: NodeJS.Signals): void {
+  if (process.listenerCount(signal) > 1) {
+    // Someone else decides, as the interface does. If this process ends, `exit` follows.
     return
   }
-  endsWithUs = true
-  process.on("exit", () => {
-    for (const child of running) {
-      child.kill("SIGKILL")
+  endAll()
+  process.off(signal, onSignal)
+  process.kill(process.pid, signal)
+}
+
+/** Remembers a process that started, so that it ends with this one. */
+function keep(child: ChildProcess): void {
+  if (!endsWithUs) {
+    endsWithUs = true
+    process.on("exit", endAll)
+  }
+  if (running.size === 0) {
+    for (const signal of endingSignals) {
+      process.on(signal, onSignal)
     }
-  })
+  }
+  running.add(child)
+}
+
+/** Forgets a process that ended. Without any, signals have their usual effect again. */
+function forget(child: ChildProcess): void {
+  if (running.delete(child) && running.size === 0) {
+    for (const signal of endingSignals) {
+      process.off(signal, onSignal)
+    }
+  }
 }
 
 /** Who waits for the answer. */
@@ -55,14 +85,13 @@ export class OwnerProcess {
   )
 
   constructor() {
-    endWithUs()
     // It says everything in its answers: what it wrote would land in the middle of the interface.
     const child = fork(new URL("./owner.ts", import.meta.url), [], {
       stdio: ["ignore", "ignore", "ignore", "ipc"],
       windowsHide: true,
     })
     this.#child = child
-    running.add(child)
+    keep(child)
     child.on("message", (answer: Answer) => {
       const waiting = this.#waiting
       this.#waiting = null
@@ -70,7 +99,7 @@ export class OwnerProcess {
     })
     this.#gone = new Promise<void>((resolve) => {
       const end = () => {
-        running.delete(child)
+        forget(child)
         this.#ended = true
         this.#fail()
         resolve()
