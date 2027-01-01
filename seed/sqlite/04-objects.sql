@@ -17,7 +17,7 @@ GROUP BY 1
 ORDER BY 1;
 
 -- A search in the names of the products, whose rows SQLite keeps in tables of its own.
-CREATE VIRTUAL TABLE product_search USING fts5 (name, description, content = '');
+CREATE VIRTUAL TABLE product_search USING fts5 (name, description);
 INSERT INTO product_search (rowid, name, description) SELECT id, name, description FROM products;
 
 -- Neither trigger can start the other again: SQLite leaves that off unless it is asked for.
