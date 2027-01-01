@@ -13,7 +13,7 @@ import {
   ServerError,
   targetOf,
 } from "../core/index.ts"
-import { engineOf } from "../engines/index.ts"
+import { engineOf, engineOfUrl, hasPassword } from "../engines/index.ts"
 import type { CommandContext } from "./context.ts"
 import { CliError, exitCodes, usageError } from "./errors.ts"
 import { closest } from "./suggest.ts"
@@ -40,12 +40,16 @@ export async function readProfiles(
 
 /** Finds a profile by name. An unknown name is a mistake in the command line. */
 export async function findProfile(context: CommandContext, name: string): Promise<Profile> {
+  const urlProblem =
+    "This command takes the name of a saved profile, not a URL. Run postuisql profiles list to see the names."
   if (name.includes("://")) {
-    throw usageError(
-      "This command takes the name of a saved profile, not a URL. Run postuisql profiles list to see the names.",
-    )
+    throw usageError(urlProblem)
   }
-  return chooseProfile(await usableProfiles(context), name)
+  const profiles = await usableProfiles(context)
+  if (findByName(profiles, name) === null && engineOfUrl(name) !== null) {
+    throw usageError(urlProblem)
+  }
+  return chooseProfile(profiles, name)
 }
 
 /** Picks a profile by name. An unknown name is a usage error that lists the others. */
@@ -95,7 +99,9 @@ export function dialectOf(profile: Profile): Dialect {
 
 async function connect({ services }: CommandContext, profile: Profile): Promise<Connection> {
   const target = targetOf(profile)
-  const found = await services.secrets.find(target, { scope: profile.scope, name: profile.name })
+  const found = hasPassword(target)
+    ? await services.secrets.find(target, { scope: profile.scope, name: profile.name })
+    : null
   try {
     return await services.connections.connect(target, found === null ? null : found.password)
   } catch (error) {

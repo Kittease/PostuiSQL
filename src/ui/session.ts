@@ -19,12 +19,13 @@ import {
   type UnsavedServer,
   visible,
 } from "../core/index.ts"
-import { engineOf } from "../engines/index.ts"
+import { engineOf, hasPassword, isFile } from "../engines/index.ts"
 import { notify } from "./actions.ts"
 import { leaveTables } from "./buffers/buffers.ts"
 import { busy } from "./busy.ts"
 import { countChanges } from "./changes.ts"
 import { confirm, prompt } from "./components/dialog.ts"
+import { shortPath } from "./file-path.ts"
 import { rememberProfile, rememberTable } from "./last-session.ts"
 import type { App } from "./panel.ts"
 import { closeAllResults } from "./run/run.ts"
@@ -88,7 +89,7 @@ export async function connectTo(app: App, profile: Profile): Promise<void> {
 /** A server that is not saved, as what the app is connected to. */
 function unsavedProfile(target: ConnectionTarget): ActiveProfile {
   const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = target
-  const name = visible(`${host}/${database}`)
+  const name = visible(isFile(target) ? shortPath(database) : `${host}/${database}`)
   return engine === undefined
     ? { scope: null, name, host, port, database, user, sslMode, sslRootCert, readOnly }
     : { scope: null, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
@@ -452,7 +453,7 @@ async function open(
       password = given.password
       source = given.source
     }
-    if (password === null) {
+    if (password === null && hasPassword(target)) {
       // The keychain can wait for an answer of the user, and has no signal.
       const found = await untilAborted(services.secrets.find(target, key), signal)
       password = found === null ? null : new Secret(found.password)
@@ -566,7 +567,8 @@ export async function testConnection(
     const { server: opened, warnings } = connection
     const described = visible(engineOf(connection.target).describeServer(opened))
     await connection.close()
-    const worked = `The connection works: ${described}, ${opened.encrypted ? "encrypted" : "not encrypted"}.`
+    const encryption = opened.encrypted ? ", encrypted" : ", not encrypted"
+    const worked = `The connection works: ${described}${isFile(target) ? "" : encryption}.`
     return {
       level: warnings.length === 0 ? "success" : "warning",
       text: [worked, ...warnings.map(visible)].join(" "),
@@ -616,8 +618,12 @@ export async function offerToSave(app: App, key: ScopedRef, password: string): P
   }
 }
 
-/** Where a connection goes, as in `ada@localhost:5432/shop`. */
-export function describeTarget({ user, host, port, database }: ConnectionTarget): string {
+/** Where a connection goes, as in `ada@localhost:5432/shop`, or the path of its file. */
+export function describeTarget(target: ConnectionTarget): string {
+  const { user, host, port, database } = target
+  if (isFile(target)) {
+    return database
+  }
   return `${user}@${host.includes(":") ? `[${host}]` : host}:${port}/${database}`
 }
 
@@ -631,6 +637,12 @@ export function describeConnection({ profile, session }: AppState): readonly str
     return []
   }
   const { server, target } = connection
-  const parts = [describeTarget(target), engineOf(target).describeServer(server)]
+  const described = engineOf(target).describeServer(server)
+  if (isFile(target)) {
+    // A whole path would leave no room for the rest. A file that is not saved already has this name.
+    const place = visible(shortPath(target.database))
+    return profile.name === place ? [visible(described)] : [place, visible(described)]
+  }
+  const parts = [describeTarget(target), described]
   return (server.encrypted ? [...parts, "TLS"] : parts).map(visible)
 }

@@ -4,18 +4,31 @@ import { notify } from "./actions.ts"
 import { busy } from "./busy.ts"
 import type { Command } from "./command-line/registry.ts"
 import { select } from "./components/dialog.ts"
+import { engineOfSession } from "./engine.ts"
 import type { App } from "./panel.ts"
 import { isFree, switchDatabase, untilAborted } from "./session.ts"
 
 /** The command that changes the database. */
 export function databaseCommands(app: App): readonly Command[] {
+  const engine = () => engineOfSession(app.state.session)
   return [
     {
       name: "db",
       argument: "[name]",
       description: "go to another database of the server",
-      run: (argument) =>
-        app.run(() => (argument === "" ? chooseDatabase(app) : switchDatabase(app, argument))),
+      offered: () =>
+        engine().capabilities.databases
+          ? null
+          : { argument: null, description: `not for ${engine().name}: use another profile` },
+      run: (argument) => {
+        const { capabilities, name } = engine()
+        if (!capabilities.databases) {
+          const message = `${name} has one database per connection. Open another profile.`
+          notify(app.state, message, "warning")
+          return
+        }
+        app.run(() => (argument === "" ? chooseDatabase(app) : switchDatabase(app, argument)))
+      },
     },
   ]
 }
