@@ -682,6 +682,7 @@ src/
   config/        paths, TOML, profiles, secrets, settings, snippets, reports
   io/            CSV, JSON and SQL serializers
   engines/       what differs from one database system to another: see "Engines"
+  ssh/           tunnels to a server, through the ssh program: see "SSH tunnels"
   generated/     registries, written by scripts/generate.ts and not tracked
   ui/            app shell, keymap, theme, components, editor, grid, queue, charts, panels
   cli/           argument parsing and commands
@@ -2779,7 +2780,7 @@ ssh -v -N -T -a -x -S none -o BatchMode=yes -o ExitOnForwardFailure=yes \
 
 - **One process for each tunnel**, shared by the connections that have the same `ssh`, `host` and `port`, and counted. It ends with the last of them.
 - `-L` rather than `ssh -W`, which gives the connection on the input and the output of the process. `-W` needs no port, but each cancel would be another login on the SSH server, with its questions, and the native executable cannot use TLS on anything but a socket (`tls.connect`, SC2020).
-- **Ready** is the line `Entering interactive session.`, which `ssh` writes once it has the port. `Local forwarding listening` comes before it takes the port, also when it then fails to: a quick client is refused. No client connects before the tunnel is ready, so another program that took the port gets nothing. When the port is taken, another one is tried, 3 times at most.
+- **Ready** is the line `Entering interactive session.` once `Local forwarding listening on 127.0.0.1 port <free port>` was there. `ssh` writes the second one before it takes the port, also when it then fails to: a quick client is refused. The first one alone is not enough either: with `ProxyJump`, the `ssh` of the jump writes it too, before the tunnel has its port. No client connects before the tunnel is ready, so another program that took the port gets nothing. When the port is taken, another one is tried, 3 times at most.
 - `-S none` leaves the shared connections of the user alone (`ControlMaster`): a forward would stay in them after PostuiSQL. `-a` and `-x` forward neither the agent nor X11. `StrictHostKeyChecking` is never set: the choice of the user stands.
 - **The client is given a route, not another target.** `ConnectOptions.route` gives the local port, and opens the tunnel again when it has ended. `dial` of each client asks it each time, so that a cancel and a reconnection find the tunnel of the moment, while the target keeps the name that TLS checks.
 - `src/ssh/` has the code, which only imports `src/core` and Node. `src/services.ts` creates it and gives it to `createServerServices`. Engines know of a route, and nothing of `ssh`.
@@ -2789,7 +2790,7 @@ ssh -v -N -T -a -x -S none -o BatchMode=yes -o ExitOnForwardFailure=yes \
 - **It never stays behind.** Without care, `ssh` outlives a native program that is killed.
   - On macOS and Linux, it is started by `/bin/sh`, which becomes `ssh` and leaves a reader on a pipe of ours: when PostuiSQL disappears, the pipe closes, and the reader ends `ssh`.
   - On Windows, a native program puts `ssh` in a job object (`CreateJobObjectW`, `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`), which the system ends with the program. Node needs nothing: its children end with it. The bindings go in the manifest of `scripts/native-calls.ts`, which gives one to scriptc today.
-- `Ctrl+C` in a program that has the terminal, such as the external editor, does not reach the tunnel: `ssh` ignores it, except while it asks. On macOS and Linux, the shell sets it before it becomes `ssh` (`trap '' INT`). Windows needs another way, which its ticket finds: nothing was tried there.
+- `Ctrl+C` in a program that has the terminal, such as the external editor, does not reach the tunnel: `ssh` ignores it, except when it was started to ask, and then until its end. On macOS and Linux, the shell sets it before it becomes `ssh` (`trap '' INT`). Windows needs another way, which its ticket finds: nothing was tried there.
 - While `ssh` runs, a timer wakes the event loop, as for the other programs we run (`src/config/run-tool.ts`).
 
 ### Errors
