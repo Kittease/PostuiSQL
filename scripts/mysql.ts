@@ -115,13 +115,18 @@ function templateOf(system: System): string {
 }
 
 /** The tables of a copy, or none when there is no such copy. */
-function tablesOf(system: System, database: string): { database: string; table: string }[] {
+function tablesOf(
+  system: System,
+  database: string,
+  account?: Account,
+): { database: string; table: string }[] {
   const lines = run(
     system,
     null,
     `SELECT table_schema AS a, table_name AS b FROM information_schema.tables
      WHERE table_schema IN ('${database}', '${auditOf(database)}') AND table_type = 'BASE TABLE'
      ORDER BY a, b`,
+    account,
   )
   return lines
     .split("\n")
@@ -175,7 +180,8 @@ function drop(system: System, database: string): void {
  */
 function load(system: System): void {
   const template = templateOf(system)
-  if (isLoaded(system, template)) {
+  // As root, the only account of a new server: the first file of the seed creates the others.
+  if (isLoaded(system, template, "root")) {
     return
   }
   run(system, null, seedOf(system, "01-accounts", template), "root")
@@ -210,8 +216,8 @@ function load(system: System): void {
   }
 }
 
-function isLoaded(system: System, template: string): boolean {
-  return tablesOf(system, template).length > 0
+function isLoaded(system: System, template: string, account?: Account): boolean {
+  return tablesOf(system, template, account).length > 0
 }
 
 /** Creates the tables and the objects of the seed again, and copies the rows of the template. */
@@ -264,8 +270,10 @@ function clone(system: System, database: string): void {
 /** Drops the temporary databases that a killed process left more than an hour ago. */
 function clean(system: System): void {
   const limit = Date.now() / 1000 - 3600
-  const names = run(system, null, "SELECT schema_name FROM information_schema.schemata").split("\n")
+  // As root, because this runs before `load`, which creates the other accounts of a new server.
+  const names = run(system, null, "SELECT schema_name FROM information_schema.schemata", "root")
   const stale = names
+    .split("\n")
     .filter((name) => Number(/^test_([0-9]+)_/.exec(name)?.[1] ?? Infinity) < limit)
     .map((name) => name.replace(/_audit$/, ""))
   for (const name of new Set(stale)) {

@@ -78,6 +78,33 @@ describe("the development servers", () => {
     const { status, stderr } = failureOf("test-engine.ts", [])
     assert.deepEqual([status, stderr], [2, "Usage: npm run test:engine -- <engine>\n"])
   })
+
+  for (const engine of ["mysql", "mariadb"]) {
+    test(`load the seed of ${engine} on a new server, which has no account but root`, {
+      skip: process.platform === "win32" && "the docker of this test is a shell script",
+    }, (t) => {
+      const directory = mkdtempSync(join(tmpdir(), "postuisql-"))
+      t.after(() => rmSync(directory, { recursive: true, force: true }))
+      // Refuses the account of the seed until root has created it, and answers nothing else.
+      const docker = `#!/bin/sh
+sql=$(cat)
+case "$*" in
+  *--user=root*)
+    case "$sql" in *"CREATE USER IF NOT EXISTS postuisql "*) : > "${directory}/created" ;; esac ;;
+  *)
+    [ -e "${directory}/created" ] || { echo "Access denied for user 'postuisql'" >&2; exit 1; } ;;
+esac
+`
+      writeFileSync(join(directory, "docker"), docker, { mode: 0o755 })
+      const { status, stderr } = spawnSync(
+        process.execPath,
+        [join(root, "scripts", "db.ts"), "template", engine],
+        { encoding: "utf8", env: { ...process.env, PATH: `${directory}:${process.env.PATH}` } },
+      )
+      assert.deepEqual({ status, stderr }, { status: 0, stderr: "" })
+      assert.ok(existsSync(join(directory, "created")))
+    })
+  }
 })
 
 describe("every engine", () => {
