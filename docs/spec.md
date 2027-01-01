@@ -990,7 +990,7 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 
 - `@postuisql/<platform>-<arch>`, with the names Node gives (`@postuisql/darwin-arm64`, `@postuisql/win32-x64`), holds the executable of one target. npm installs it on that system only.
 - `@postuisql/cli` has the packages of all the targets as optional dependencies, at its own version. Its command, `postuisql`, written in `npm/postuisql.ts`, runs the executable, or the program on Node 24 when no executable is installed, as on Alpine.
-- The program is in the package as JavaScript, because Node refuses to run TypeScript under `node_modules`. `tsc` only removes the types.
+- The program is in the package as JavaScript, because Node refuses to run TypeScript under `node_modules`. `tsc` only removes the types. The module that `new URL("./owner.ts", import.meta.url)` names, which starts as another process, becomes `./owner.js`: the packaging does it, and stops when that file is not in the package.
 - On macOS and Linux the executable replaces the process of Node (`process.execve`, from Node 22.15), so that signals, `Ctrl+z` and exit codes need no relay. Windows cannot do it, and there the command waits for the executable.
 - `tui` is bundled without its compiler. As a normal dependency it would bring scriptc, more than 400 MB.
 - All are in the scope `@postuisql`, which belongs to the npm organisation `postuisql`: npm took a name of Windows without a scope for spam, and refused it.
@@ -1138,6 +1138,19 @@ A capability is added when the interface has something to hide or to say differe
 - Every value goes to the server as a bound parameter, in every engine.
 
 **Read-only.** `readOnly: true` promises that the engine refuses every write, whatever is typed, functions and several statements included. Our reading of the SQL is only a second lock, as it is for PostgreSQL. An engine that cannot promise it refuses to open a profile with `read_only = true`, and says why: it never pretends. As `query` without `--write`, reports and `snippets run` rely on the same promise, they refuse too (`4`). An engine that would be left like this is hardly worth adding: the spikes answer this first (TSQL-147 for SQLite, TSQL-148 for MySQL and MariaDB). According to their documentation, a read-only transaction is not enough on MySQL and MariaDB, since a typed `SET` or a procedure can lift it. Until a way is proven on the servers, `readOnly` is false for them.
+
+**SQLite** has its connection, `createConnectionService` of `src/engines/sqlite/service.ts`. No driver uses it yet, so it cannot be reached from the app.
+
+- The file is open in a process of its own, for each connection, started by `connect` and by nothing else. `node:sqlite` blocks the process that calls it: in ours, a long statement would stop the interface. The executable starts itself again (`fork` of `owner.ts`), and Node starts the same module.
+- The process answers one question at a time. An answer holds at most 5,000 rows and about a million characters, so that reading it never delays a frame: a statement of 10 s pauses the program for about 30 ms at most.
+- A statement runs to its end before its first rows arrive, and they wait in the process: stopped half-way, it would keep the file locked. What reads a large table must ask for windows.
+- To stop a statement is to end its process, which takes a few milliseconds: SQLite gives no other way here. The file is opened again at once, because a change that was half written is undone by the next connection that can write. The error and `Connection.warnings` say what is lost: the open transaction, the temporary tables, the attached files and the settings made with `PRAGMA`. When nothing is lost, nothing is said.
+- So a request that runs in the background must not be aborted while the user has a transaction open.
+- The path is the `database` of the target. A file that is missing is refused, never created. Each reason not to open one has its sentence: missing, a folder, not a database, locked by another program for 5 s, or left in the middle of a change by a crash, which a read-only connection cannot undo.
+- `SqliteConnection.executeAll` runs a list of statements in one transaction with one message: 1,000 updates by key take about 5 ms. `sqliteConnectionOf` gives it from a `Connection`.
+- SQLite knows its tables, columns and types by their names. `SqliteConnection.numbers` numbers them: the catalog must ask it, so that the fields of a result name the same ones.
+- The process never outlives ours, whatever it does: it ends when the connection is closed, when we exit, and by itself when we disappear. After `kill -9` of ours, it first ends the statement that it runs.
+- `Ctrl+c` in a terminal reaches both processes. Ours decides, as the other ignores it unless a statement runs.
 
 #### Dialect
 
