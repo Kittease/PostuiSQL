@@ -1528,3 +1528,312 @@ It fails when a test, a snapshot, or a line of `docs/keys.md` or `docs/cli.md` o
 - `.github/workflows/binaries.yml` runs `npm run package` for each target on a runner of that system, which runs the packed binary before uploading it.
   - It runs on every push to `main`, in a release and when started by hand. `binaries-branch.yml` starts it on another branch, only when a file that affects packaging changed.
 - On `main`, a run that has started always finishes, and at most one run of each workflow waits: that of the newest commit. A commit merged in between may have no result of its own. On other branches and pull requests, a new push cancels the previous run. A release is never cancelled and never waits for another run.
+
+## Changing tables
+
+Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Nothing of it is built yet.**
+
+- **One form is one change.** A form leads to the review of its SQL, and the review runs it. Changes of structure do not wait in a queue.
+- **The review is its own**, not the one of the change queue. That one promises a single transaction, conflicts found row by row, and `u`. No engine can undo a change of structure once it is committed, and MySQL and MariaDB have no transaction for it.
+- **The forms cover what is changed every day.** For the rest, `e` in the review puts the SQL in the SQL panel, to be completed by hand.
+
+### Where it is
+
+The Structure tab already lists the parts of the open table, so they are changed there. A table is created, renamed and dropped where the tables are, in the Schema panel.
+
+| Context | Keys |
+| --- | --- |
+| Schema | `n` new table · `r` rename the table · `dd` drop it |
+| Structure | `a` add to the section of the cursor: a column, an index, a constraint or a foreign key · `e` change the column · `dd` drop the row under the cursor |
+| New table | `a` add a column · `c` add a constraint · `e` change the line · `dd` remove it · `J` `K` move a column down, up · `r` change the name and the schema · `Enter` review the SQL · `Esc` close, after a question when something was typed |
+| Review of a change of structure | `Enter` run · `e` put the SQL in the SQL panel · `y` copy it · the scrolling keys of the cell detail · `Esc` or `q` go back to the form, as it was filled · while it runs, `Esc` or `Ctrl+c` cancel |
+
+- `n` in the Schema panel stays the next match while the list has a search, as in Profiles.
+- A section without rows has the row `none`, where `a` works too. Under `Constraint`, `a` asks whether it is a primary key, a unique constraint or a check. Under `Referenced by`, `Trigger` and the policies, these keys say that the row is changed elsewhere, or in SQL.
+- An index or a constraint has no `e`: a message says to add another one, then to drop this one.
+- These keys are also those of the DDL view: they then do nothing and say that `D` shows the parts again.
+- All of them have `edits: true`. There is no command after `:`, since every change starts from a row or from a table.
+
+The Structure tab at 80x24:
+
+```
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain  Relations ─╮
+│                        ││ Column         Key  Type           Null  Default   │
+│                        ││   id           pk   bigint         no    by defau… │
+│                        ││   customer_id  fk   bigint         no              │
+╰────────────────────────╯│   status            order_status   no    'pending… │
+╭─ 2 Schema ─────────────╮│   total             numeric(10,2)  no              │
+│ ▾ public               ││   currency          char(3)        no    'EUR'::b… │
+╰────────────────────────╯│   items             jsonb          no              │
+╭─ 3 Changes ────────────╮│   shipped_at        timestamptz    yes             │
+│ Nothing queued         ││   created_at        timestamptz    no    now()     │
+╰────────────────────────╯│ Index                     Kind     Definition      │
+╭─ 4 Queries & reports ──╮│   orders_pkey             primary  btree (id)      │
+│ ◇ pending-orders       ││   orders_customer_id_idx           btree (custome… │
+╰────────────── snippet ─╯╰──────────────────────────────── table · 8 columns ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ Enter open · / search · a add · e change · dd drop · D DDL · ? help
+```
+
+`e` on `currency`, then the review that `Enter` opens:
+
+```
+╭─ Change a column of public.orders ───────────────────────────╮
+│   Name          currency                                     │
+│ › Type          text                                         │
+│   Convert with  nothing: as the server does                  │
+│   Can be NULL   ‹ no ›                                       │
+│   Default       'EUR'                                        │
+╰──────────────────────────────────────────────────────────────╯
+ Tab next field · Enter accept · Esc cancel
+
+╭─ Change public.orders ─────────────────────────────────────────────────────╮
+│ Nothing has run yet. This runs on shop-local, in one transaction.          │
+│ Nobody can read or write public.orders while its rows are converted.       │
+│                                                                            │
+│   BEGIN;                                                                   │
+│                                                                            │
+│   SET LOCAL lock_timeout = '5s';                                           │
+│                                                                            │
+│   ALTER TABLE public.orders                                                │
+│     ALTER COLUMN currency TYPE text,                                       │
+│     ALTER COLUMN currency SET DEFAULT 'EUR';                               │
+│                                                                            │
+│   COMMIT;                                                                  │
+╰────────────────────────────────────────────────────────────────────────────╯
+ Enter run · e edit in the SQL panel · y copy · Esc back
+```
+
+A new table at 160x50, over the panels. It is a list that stays open while its lines are changed, as the filter builder is. These are the rows around it:
+
+```
+│                                ││   created_at        timestamptz    no    now()                                                                             │
+│                                ││ Index                     Kind     Definition                                                                              │
+│                             ╭─ New table public.shipments ─────────────────────────────────────────────────────────────────────╮                             │
+│                             │   Columns                                                                                        │                             │
+│                             │     id           bigint       pk      not null  a number, unless given                           │                             │
+│                             │   › order_id     bigint               not null                                                   │                             │
+│                             │     carrier      text                 not null  default 'post'                                   │                             │
+│                             │     shipped_at   timestamptz          null                                                       │                             │
+╰─────────────────────────────│   Constraints                                                                                    │                             │
+╭─ 3 Changes ─────────────────│     foreign key  (order_id) → orders (id), delete: cascade                                       │                             │
+│ Nothing queued              │     check        (shipped_at > '2020-01-01')                                                     │                             │
+│                             ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯                             │
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ a add a column · c add a constraint · e change · dd remove · J move · Enter review the SQL · Esc close
+```
+
+At 80x24, the same list has 78 columns and scrolls. `n` asks for the name and the schema first. The list then starts with one line, a primary key `id` that the server numbers, in the way of the engine: `dd` removes it.
+
+What was considered and dropped:
+
+| Idea | Why not |
+| --- | --- |
+| A panel of its own | The numbers of the panels never change, and every layout would have to make room for it |
+| A results tab of its own | It would repeat the list of the Structure tab |
+| Editing in place, as in the grid | What a column takes depends on its type and on the engine: it needs labels and a place for the reason of a refusal |
+| A queue of changes of structure, applied together | On MySQL and MariaDB, a queue that fails in its middle stays half done. On the others, later forms would have to show a table that does not exist yet |
+| The change queue | See above. Its rows could also be about a column that the same queue drops |
+| Only writing a template in the SQL panel | The user would have to know what a `MODIFY` forgets, and how SQLite creates a table again. It is what `e` gives, once the SQL is right |
+
+### What the forms have
+
+| | PostgreSQL | MySQL | MariaDB | SQLite |
+| --- | --- | --- | --- | --- |
+| Create, rename, drop a table | yes | yes | yes | yes |
+| Add a column: name, type, NULL, default | yes | yes | yes | yes |
+| A column that the server numbers | identity, `always` or `by default` | `AUTO_INCREMENT`, on a key | `AUTO_INCREMENT`, on a key | `INTEGER PRIMARY KEY`, in a new table |
+| A column computed from others | `STORED` | `STORED` | `STORED` | `VIRTUAL` |
+| Rename a column, change its type, NULL and default | yes | yes | yes | the name in place, the rest by creating the table again |
+| Drop a column | yes | yes | yes | yes |
+| Primary key, unique, check, foreign key: add and drop | yes | yes, the checks from 8.0.19 | yes | by creating the table again |
+| `ON DELETE`, `ON UPDATE` of a foreign key | the five actions | without `SET DEFAULT` | without `SET DEFAULT` | the five actions |
+| Index: create and drop, unique, several keys, `DESC` | yes | yes | yes | yes |
+| Index on an expression | yes | from 8.0.13 | no | yes |
+| Index on a part of the rows | yes | no | no | yes |
+| Method of an index | `btree`, `hash`, `gin`, `gist`, `brin`, `spgist` | the one of the server | the one of the server | the one of the server |
+
+- What an engine does not have is not a field of its form, and a sentence below the fields says so: `MySQL has no index on a part of the rows.` The sentence comes from the engine.
+- The default of a column, a check, an expression, the condition of an index and the type are SQL, as the Structure tab shows them: `'EUR'`, `now()`, `numeric(10,2)`. DDL takes no bound parameter, so they are written in the statement.
+  - Each has to be one piece of SQL, read with the tokenizer of the dialect: no semicolon, no comment, and every string and parenthesis closed. Otherwise the form refuses it, so that nothing can end the statement or hide the end of it. Whether it means something is for the server.
+  - Names are written by `quoteIdentifier`.
+- A type, a column and a table are suggested below their field, as in a cell of the grid: `Ctrl+n` and `Ctrl+p` move, `Tab` takes the highlighted one and goes to the next field. Any other text can be typed.
+- An empty default means none. A column that is numbered or computed has no field for it, and its expression cannot be changed: drop the column and add it again.
+- A name that is left empty for an index or a constraint is chosen by us, in the way of PostgreSQL (`orders_status_idx`, `orders_status_key`, `orders_status_check`, `orders_customer_id_fkey`), with a number when it is taken. So the review shows the name that the row will have.
+- Only what was changed in the form is written. A form where nothing changed opens no review and says so.
+
+### Safety
+
+**A read-only profile** opens no form: the actions have `edits: true`, and the message is the usual one. Whatever reaches the connection all the same is refused by the engine, as any write.
+
+**Before a form opens**, these are refused with a message:
+
+| When | Message |
+| --- | --- |
+| a transaction of the user is open | `A transaction is open. Run COMMIT or ROLLBACK before you change a table.` MySQL and MariaDB would commit it |
+| a statement is running | the one of a run |
+| rows of the table are queued | `3 changes of public.orders are queued. Apply or discard them first.` |
+| it is a view, a foreign table or a table of the system | `The forms only change tables. Write the statement in the SQL panel.` |
+
+- **Queued rows block the change of their table**, whatever it is. A queued change has the names of the columns and their values as text, which a new name or a new type makes wrong, and one rule without exceptions is easier to remember. The rows of other tables do not matter, and neither does creating a table.
+- After a change, the undo history of the queue is forgotten, and the queue itself stays. Otherwise `Ctrl+r` could bring back a change to a column that is gone.
+
+**The review** shows everything that is sent, with the settings and the transaction. What we only read is not shown. Above it are, in this order:
+
+1. Where it runs, and what a failure leaves: `in one transaction` for PostgreSQL and SQLite, `It is kept as soon as it has run: ROLLBACK does not undo it.` for MySQL and MariaDB.
+2. What is lost, in the colour of errors: `The column note is dropped, with its value in about 1.0M rows.`, `The index orders_note_idx goes with it.` PostgreSQL drops the indexes and the checks of a column without a word.
+3. What others notice: `Nobody can write in public.orders until the index is built.`
+4. What can change without an error: `Numbers can be rounded.`
+
+When something is lost, `Enter` asks once more, in a `danger` question whose `Enter` says no, as running a `DROP` does. Otherwise it runs.
+
+**What a failure leaves, and what cannot be undone**:
+
+| | PostgreSQL | SQLite | MySQL, MariaDB |
+| --- | --- | --- | --- |
+| The change runs in | a transaction | a transaction | no transaction: each statement commits |
+| After an error or `Ctrl+c` | nothing changed | nothing changed | nothing changed: each form writes one statement, which the server does wholly or not at all |
+| After it has run | cannot be undone | cannot be undone | cannot be undone |
+
+- On MySQL and MariaDB, **a form writes one statement that changes something**, with several parts when it needs them: `ALTER TABLE ... ADD COLUMN ..., ADD CONSTRAINT ...`. So there is no half of a change. A ticket that would need two has to say which one stays.
+- When the connection is lost while it runs, the message says that the table may have been changed, as for a `COMMIT`, and the structure is read again.
+- No form offers `CASCADE`, since the review could not say what goes with it. The server refuses, and its detail names what depends on the table.
+
+**Waiting for others.** A change waits until nobody uses the table, and everybody who comes after waits behind it: one forgotten transaction could stop an application. So it gives up after 5 seconds, and nothing is changed: `public.orders is used by another session. Nothing was changed: try again later.`
+
+- PostgreSQL has `SET LOCAL lock_timeout`, which ends with the transaction. MySQL and MariaDB wait for a year and for a day by default: they have `lock_wait_timeout` for the session, which is put back afterwards. SQLite already waits for 5 seconds.
+- It limits the wait only, never the change itself, which takes the time it needs. `Ctrl+c` cancels it.
+
+### Each engine
+
+**PostgreSQL** writes one `ALTER TABLE` for all that a form changed.
+
+- A type is changed without `USING` unless the field `Convert with` has an expression. We never add a cast: `USING note::varchar(3)` cuts the texts without a word, while the server alone refuses the first one that is too long. When it cannot convert, its hint says what to write in that field.
+- When the type and the default both change, the old default is dropped before the type and the new one set after it. The server would have to convert the old one otherwise.
+- The review says what the server blocks: a type rewrites the table, `NOT NULL`, a check and a foreign key read all of it, and an index stops the writes. `CONCURRENTLY` and `NOT VALID` avoid it and are not in the forms: they are two lines to change after `e`.
+
+**MySQL and MariaDB** share their code.
+
+- `MODIFY COLUMN` and `CHANGE COLUMN` take a whole definition, and forget what it does not repeat: the comment, the collation, `ON UPDATE CURRENT_TIMESTAMP`. The catalog does not have all of it. So the definition is the one of `SHOW CREATE TABLE`, where only what the form changed is replaced. The collation is left out when the new type is not a text.
+- A server that is not strict cuts a text that is too long. So `STRICT_ALL_TABLES` is added to the `sql_mode` of the session for a change of column, and the mode is put back as it was. A number is still rounded, without an error, and the review says so.
+- Dropping a column that is in an index with others is refused by us: MySQL would shorten the index, which makes a unique key stricter, and MariaDB refuses it with a message about a key. The message names the index to drop first.
+- Before 8.0.16, MySQL reads a check and ignores it, and only 8.0.19 has `DROP CONSTRAINT`. The form of a check is refused before 8.0.19, rather than making a check that checks nothing or that cannot be dropped.
+- `SET DEFAULT` is accepted by both servers for a foreign key, and then refuses the delete: the form does not have it.
+
+**SQLite** changes little in place: a name, a new column without a key, a column that nothing uses. For anything else, **the table is created again** with its rows, in one transaction:
+
+```sql
+PRAGMA foreign_keys = OFF;
+PRAGMA legacy_alter_table = ON;
+BEGIN IMMEDIATE;
+CREATE TABLE main.postuisql_new_orders (...);
+INSERT INTO main.postuisql_new_orders (id, status, note) SELECT id, status, note FROM main.orders;
+DROP TABLE main.orders;
+ALTER TABLE main.postuisql_new_orders RENAME TO orders;
+CREATE INDEX orders_note ON orders (note);
+PRAGMA main.foreign_key_check(orders);
+COMMIT;
+PRAGMA legacy_alter_table = OFF;
+PRAGMA foreign_keys = ON;
+```
+
+- The statement is the one that `sqlite_schema` keeps, where only the part that the form changed is replaced. Comments, collations, `STRICT` and `WITHOUT ROWID` stay as they were written. The indexes and the triggers are created again from their own statements.
+- `foreign_keys` is off because `DROP TABLE` deletes the rows first, and with them those that reference them with `ON DELETE CASCADE`. `legacy_alter_table` is on because the new name is refused otherwise while a view reads the table. Both are put back as they were. The first one cannot be changed in a transaction, so they are around it. `Ctrl+c` ends the session, as for any statement of SQLite: the file is then opened again with its usual settings.
+- The number of each row (`rowid`) is copied in a table that has no column for it, and the counter of `AUTOINCREMENT` is put back: it would give a deleted number again.
+- A row of `foreign_key_check` that was not there before undoes everything, and the message counts them.
+- The review says that the table is created again and that the file needs room for a second copy. The statistics of `ANALYZE` go with the old table.
+- We always create again what `ALTER TABLE` of SQLite 3.53 would do in place (`NOT NULL`, a check): Node 24 can have an older SQLite, and one way is easier to prove than two.
+- **Dropping a table that others reference is refused by us**, with the name of the foreign key. With `ON DELETE CASCADE`, SQLite would delete their rows without a word. With `foreign_keys` off, it would leave them without the rows they point to.
+- Only the tables of `main` are changed. A virtual table, one with a temporary trigger and one of an attached file are refused, with the reason.
+
+Both of the last two read the definition again just before they run, SQLite inside its transaction. When another program changed the table since the form was opened, nothing runs and the message says to start again. PostgreSQL does not need it, since its statements only name what changes.
+
+### What learns of the change
+
+After a change, and after a failure that may have changed something:
+
+- The catalog is read again. It is asked even when a read is on its way, since that one may have been sent before the change. The Schema panel, the Structure tab, the Relations tab and the completion all follow this read, as after `R`: none needs code of its own.
+- The cursor of the Structure tab goes to what was added or renamed, and stays in its place after a drop.
+- The rows of the table are dropped from every buffer that shows some: their columns may be gone. The Results tab says `public.orders has changed. R reads its rows again.` A buffer where nothing was typed reads them by itself, the next time that the Results tab is shown.
+- The buffer of a table that is dropped or renamed closes when nothing was typed in it, and stays as a scratch query otherwise. A renamed table is opened again under its new name when its buffer was on the screen. A new table is opened in the Structure tab.
+- Each statement that changes something is recorded in the history of the profile, with its outcome, so that it can be found again for a migration. The settings and the transaction around it are not.
+
+### In the code
+
+```ts
+/** What a form asks for. Full literals, in the order of the type. */
+type StructureChange =
+  | { kind: "create-table"; relation: RelationRef; columns: readonly NewColumn[]; constraints: readonly NewConstraint[] }
+  | { kind: "rename-table"; relation: RelationRef; name: string }
+  | { kind: "drop-table"; relation: RelationRef }
+  | { kind: "add-column"; relation: RelationRef; column: NewColumn }
+  | { kind: "change-column"; relation: RelationRef; column: string; to: ColumnEdits } // null for what stays
+  | { kind: "drop-column"; relation: RelationRef; column: string }
+  | { kind: "add-index"; relation: RelationRef; index: NewIndex }
+  | { kind: "drop-index"; relation: RelationRef; name: string }
+  | { kind: "add-constraint"; relation: RelationRef; constraint: NewConstraint }
+  | { kind: "drop-constraint"; relation: RelationRef; name: string; of: ConstraintKind }
+
+/** The SQL of a change, and what to say before it runs. */
+interface StructurePlan {
+  readonly before: readonly string[] // settings, outside of the transaction
+  readonly statements: readonly PlannedStatement[] // sql, and whether it changes something
+  readonly check: string | null // a query that must give no new row, before the commit
+  readonly after: readonly string[] // puts the settings back, also after a failure
+  readonly transaction: boolean // whether `statements` and `check` are in one
+  readonly unchanged: { readonly sql: string; readonly text: string } | null // what must not have moved
+  readonly losses: readonly string[]
+  readonly warnings: readonly string[]
+}
+
+interface StructureRules {
+  /** The fields of each form, their choices, the types to suggest, and the sentences for what is missing. */
+  readonly offers: (server: ServerInfo) => StructureOffers // the version decides too
+  readonly plan: (connection: Connection, change: StructureChange, table: TableParts | null) => Promise<StructurePlan>
+}
+```
+
+- `Engine.structure` is a `StructureRules`, or null for an engine that has none yet: the actions then say `The tables of MySQL cannot be changed from forms. Write the statement in the SQL panel.` So each engine is a ticket of its own, and PostgreSQL goes first.
+- `plan` can ask the server, as `readPlan` does, for what the catalog does not have. It changes nothing, and rejects with a `RefusedError` whose message is for the user.
+- `DataService.changeStructure(connection, plan, { signal })` runs a plan, and gives how many statements stay when it fails. The drivers share one function for it, in `src/db/structure.ts`, which uses `Connection.transaction` or `query`. It is refused on a read-only connection and in a transaction of the user, as `apply` is.
+- `src/sql/fragment.ts` checks a piece of SQL that is typed, and `src/sql/table-statement.ts` finds the parts of a `CREATE TABLE`, for SQLite, MySQL and MariaDB. Both receive the dialect.
+- The interface is in `src/ui/structure-changes/`. What it holds belongs to the connection that it was made on, and goes with it (`followConnection`). The review runs on that connection, never on "the one there is now".
+
+### The command line
+
+There is no new command. `postuisql query <profile> --write "ALTER TABLE ..."` already runs DDL on the four engines, with its exit codes, and an agent writes SQL better than it fills a form. `schema show` gives it the table before and after.
+
+### Out of this version
+
+- Views, triggers, functions, policies, sequences, enums, schemas and databases.
+- Comments, collations, tablespaces, storage options and the order of the columns. What a table has of them is kept.
+- Creating, attaching and detaching partitions, exclusion constraints, deferrable constraints, `CONCURRENTLY`, `NOT VALID`, `CASCADE`. A partitioned table is changed as any other, and the server says what it refuses there.
+- Changing an index or a constraint, or renaming it.
+- Moving a table to another schema, and copying a table.
+- Several changes in one review, and migration files. `y` copies the SQL for the one that the user keeps.
+
+### What it weighs
+
+The executable has 0.34 MB left. **This feature needs about 0.9 MB, so it waits for room** (TSQL-235).
+
+- 0.9 MB is about 2,950 lines of code at 300 bytes each. Without comments, tests and empty lines, the engine of SQLite weighs 340 bytes a line without its library, those of MySQL and MariaDB 240, and the whole app 300. So it is between 0.7 and 1.0 MB. About 0.4 MB of it is the interface, 0.2 what engines share and PostgreSQL, 0.15 MySQL and MariaDB, 0.15 SQLite.
+- At rest it adds its actions, about 20 beside the 326 of today, and an empty state: less than 0.05 MB. This is an estimate and was not measured. Code is not counted in that memory.
+
+### What was tried
+
+Throwaway programs, on macOS arm64 only: PostgreSQL 18.7, MySQL 8.4.13 and MariaDB 11.8.10 on copies of the seed, and SQLite 3.54.1 with Node and 3.53.4 in a native executable.
+
+- PostgreSQL undoes a new table, an index and a column together. It refuses a text that is too long without `USING`, and cuts it with a cast.
+- MySQL and MariaDB keep a `CREATE TABLE` after `ROLLBACK`. An `ALTER TABLE` of two parts whose second one fails leaves neither. `MODIFY` lost the comment, the collation and `ON UPDATE`. A text was cut without `STRICT_ALL_TABLES` and refused with it. `1.6` became `2` in both modes.
+- A table that another session reads made the three servers give up after the limit that was set: `55P03` for PostgreSQL, `1205` for the others. Cancelling a change on 1,000,000 rows took less than 0.1 s.
+- SQLite created a table of 1,000,000 rows again in 0.3 s with Node and 0.5 s natively, through our own connection. Its index, its view and the rows that reference it stayed. Cancelled in the middle, the file was as before. `DROP TABLE` on a table that others reference with `ON DELETE CASCADE` did delete their rows.
+- The screens above were drawn by the app on its sample data, with the forms and the keys of this design added for the drawing.
+- Not tried: Linux and Windows, older versions of the servers, partitioned tables, a table larger than the memory, and two programs that change one table at the same time. The tickets of each engine have tests for what can be tested.
