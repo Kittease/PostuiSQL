@@ -31,6 +31,7 @@ How to work with PostgreSQL databases through `postuisql`, for AI agents and scr
 - **Scope**: these files are in the nearest `.postuisql/` directory, from the working directory up (`repo`, shared with the team) or in `~/.postuisql/` (`user`). The repository wins when both have the same name.
 - **Password**: looked for in the keychain of the system, in `PGPASSWORD`, then in the pgpass file. It is never asked for.
 - **Parameter**: `:name` in the SQL. Its value is sent apart from the SQL, as text that the server reads as the type it expects: add a cast, such as `:since::date`, when it cannot tell. It cannot be NULL.
+- **SQLite file**: what a profile opens when `profiles list` says `sqlite` in `engine`. It has no server and no password, and a write is refused with exit code 1 while another program writes to the file. Write the SQL of SQLite: dates are texts, `::` does not exist, and a value compared with an expression needs `CAST(:least AS INTEGER)`.
 
 The examples of this guide run in `/home/ada/shop`, which has these files:
 
@@ -149,13 +150,14 @@ Keys of a row:
 - `user`: The role that logs in.
 - `sslmode`: How the connection is encrypted, as for libpq.
 - `read_only`: Whether every write is refused.
+- `engine`: The database system, always in the last key. When its databases are files, database is a path, and host, port, user and sslmode are null.
 
 ```console
 $ postuisql profiles list
-name     scope  host       port  database  user  sslmode  read_only
--------  -----  ---------  ----  --------  ----  -------  ---------
-shop     repo   localhost  5432  shop      ada   prefer   false
-shop-ro  repo   localhost  5432  shop      ada   prefer   true
+name     scope  host       port  database  user  sslmode  read_only  engine
+-------  -----  ---------  ----  --------  ----  -------  ---------  ----------
+shop     repo   localhost  5432  shop      ada   prefer   false      postgresql
+shop-ro  repo   localhost  5432  shop      ada   prefer   true       postgresql
 ```
 
 ### profiles show
@@ -168,7 +170,7 @@ Keys of a row: those of `profiles list`, then:
 
 ```console
 $ postuisql profiles show shop --format json
-[{"name":"shop","scope":"repo","host":"localhost","port":5432,"database":"shop","user":"ada","sslmode":"prefer","read_only":false,"sslrootcert":null}]
+[{"name":"shop","scope":"repo","host":"localhost","port":5432,"database":"shop","user":"ada","sslmode":"prefer","read_only":false,"sslrootcert":null,"engine":"postgresql"}]
 ```
 
 ### query
