@@ -8,6 +8,7 @@ This document records the decisions taken before the backlog was written. A tick
 
 - **Table = query.** Opening a table writes `SELECT * FROM schema.table;` into the SQL panel and shows the rows in the Results panel. Filtering and sorting rewrite that SQL, so the statement on screen is always what produced the rows.
   - A filter only removes rows from the result and a sort only reorders them. A query of plain columns from one table is edited in place; any other, `LIMIT` and `DISTINCT` included, becomes `SELECT * FROM (<query>) AS q WHERE ...`. Removing the last filter and sort unwraps it.
+  - A table without a primary key, in an engine that numbers its rows, is opened with that number: `SELECT rowid, * FROM main.logs;`. Without it, none of its rows could be edited.
 - **Change queue.** Inserts, edits and deletes are queued and marked in the grid. Nothing is written until the user reviews the exact SQL and applies it in one transaction. The queue is global across tables, with undo (`u`) and redo (`Ctrl+r`).
 - **Conflicts.** Each queued statement matches the row's key and the original values of the touched columns. If a row changed elsewhere, the whole apply is rolled back and the report names the row.
 - **Results are editable** unless the profile is read-only. A cell is editable when Postgres reports its source table and column and that table's primary key is in the result. Other cells are locked and say why.
@@ -1188,8 +1189,9 @@ A capability is added when the interface has something to hide or to say differe
   - Node ignores that limit before 24.15, without a word. So each such connection first tries to attach a database in memory. When that works, it is refused with a `RefusedError` that says which version to install: a read-only profile, a report, and `query` without `--write`, which ends with `4`. `reports run` marks each block as failed and ends with `1`, as for any block. The executable has its own SQLite, which knows the limit.
   - To read a file in WAL mode, SQLite creates two files beside it, which end with `-wal` and `-shm`, and a read-only connection leaves them there. It creates nothing else, and changes no byte of the file, nor of a `-wal` that was there.
   - When it can neither open nor create them, as in a folder that cannot be written, the file cannot be opened, and has its own sentence. It can be read there when both are already there.
-- `SqliteConnection.executeAll` runs a list of statements in one transaction with one message: 1,000 updates by key take about 5 ms. `sqliteConnectionOf` gives it from a `Connection`.
+- `SqliteConnection.executeAll` runs a list of statements in one transaction with one message: 1,000 updates by key take about 5 ms. `sqliteConnectionOf` gives it from a `Connection`. When the process is lost on the way, the error says that the list may have been written.
 - SQLite knows its tables, columns and types by their names. `SqliteConnection.numbers` numbers them: the catalog must ask it, so that the fields of a result name the same ones.
+- SQLite gives the table behind a column, even through a view, where two columns of one table can be of two rows. So `src/engines/sqlite/sources.ts` notes what each statement reads while it is prepared (`setAuthorizer`): a column that was read through a view is one of the view, or counts as computed when the view cannot be told. The number of a row (`rowid`) has its own column number, and is told from a column that has this name. Node cannot note it before 24.10: what could be wrong then counts as computed.
 - The process never outlives ours, whatever it does: it ends when the connection is closed, when we exit, when a signal stops us, and by itself when we disappear. After `kill -9` of ours, it first ends the statement that it runs.
 - `Ctrl+c` in a terminal reaches both processes. Ours decides, as the other ignores it unless a statement runs. During a statement, the other can be stopped first: we then wait 250 ms for the signal to reach us before the statement fails, so that the program ends by the signal and prints no error.
 - On Windows we only listen to `Ctrl+c`, the one of these signals that exists there. scriptc 0.6.0 refuses to listen to `SIGHUP`, and the system itself ends every program of a console that is closed.
@@ -1270,6 +1272,7 @@ Which schemas belong to the system is a question to the dialect (`isSystemSchema
 - A foreign key can point to a table that is missing: it is kept as it is written, without columns when it names none.
 - A view that SQLite no longer understands, because its table is gone, and a virtual table whose module is missing are listed without columns. The others are not affected.
 - The count of rows is the one of `ANALYZE`, and is not known before.
+- `Relation.rowNumber` is `rowid` for a table without a primary key. A table `WITHOUT ROWID` has a key, a virtual table numbers its rows as it wants, and in a table with a column named `rowid` the name means that column: these have none.
 
 #### Change queue
 
@@ -1282,6 +1285,16 @@ Which schemas belong to the system is a question to the dialect (`isSystemSchema
 - A table that cannot be rolled back, such as MyISAM, is locked and says why: the queue promises all or nothing.
 - Without `RETURNING`, the engine reads the row again by its key before the commit, in the same transaction. When it cannot, as for a key that a trigger chose, the result says that the row is unknown and the grid reads its window again. It never shows a guess.
 - What the review shows (`BEGIN`, the statements, `COMMIT`) is what is sent, so its first and last lines come from the dialect (`transaction`).
+- A table without a primary key is locked, unless its engine numbers its rows (`Relation.rowNumber`). That number can be given to another row later. So the rows can only be changed when the number and every column are in the result, and all the values are compared: `EditTarget.compared` says which, and `UpdateChange.original` has them.
+
+**SQLite** has its queue, in `src/engines/sqlite/changes.ts` and `apply.ts`. No driver uses it yet, so it cannot be reached from the app.
+
+- `applyChanges` sends the whole queue in one message. It starts with `BEGIN IMMEDIATE`, which takes the right to write at once: a file that another program writes is said to be locked before anything runs, and the queue keeps its changes.
+- After a statement that found no row, everything is undone, then a second message asks what changed in that row. Another program can change it again in between: what is said is the row as it is then.
+- Texts are compared with `COLLATE BINARY`. In a column that ignores the case, `Ada` would otherwise pass for `ADA`, in the key too. The price: the index of a key declared `COLLATE NOCASE` is not used, and each of its rows is looked for in the whole table.
+- `UPDATE` has no `DEFAULT` in SQLite: the default of the table is written in its place.
+- A row with NULL in its primary key cannot be changed, as several can have it.
+- **Limits.** A table with `ON CONFLICT REPLACE` in its definition deletes the rows that are in the way of a change, as its author asked. An order to cancel that arrives between the commit and its answer is told as cancelled, although the changes are written.
 
 #### Plans, import and export
 
