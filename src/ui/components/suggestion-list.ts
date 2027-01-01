@@ -1,4 +1,5 @@
-// The box with what can be typed next: the names in the SQL editor, the values in a cell.
+// The box with what can be typed next: the names in the SQL editor, the values in a cell or a
+// field of a form.
 import { type Color, drawBox, paint, type Rect, truncate, widthOf } from "tui"
 import { type Area, put } from "../draw.ts"
 import { cursorTheme, overlayTheme } from "../theme.ts"
@@ -49,6 +50,25 @@ export interface SuggestionList {
   readonly x: number
   /** The row of the screen that the box is next to and never covers. */
   readonly line: number
+}
+
+/**
+ * Gives the indexes of the labels that have a text, whatever its case and the spaces around it: those
+ * that start with it, then the others.
+ */
+export function bestMatches(labels: readonly string[], text: string): number[] {
+  const wanted = text.trim().toLowerCase()
+  const first: number[] = []
+  const others: number[] = []
+  for (const [index, label] of labels.entries()) {
+    const at = label.toLowerCase().indexOf(wanted)
+    if (at === 0) {
+      first.push(index)
+    } else if (at > 0) {
+      others.push(index)
+    }
+  }
+  return [...first, ...others]
 }
 
 /** Where a box goes, and how many rows it has with its border. */

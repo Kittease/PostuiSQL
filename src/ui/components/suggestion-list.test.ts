@@ -1,6 +1,18 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { placePopup } from "./suggestion-list.ts"
+import { bestMatches, placePopup } from "./suggestion-list.ts"
+
+describe("bestMatches", () => {
+  const labels = ["public.orders", "Orders", "customers", "order_items"]
+  for (const [name, text, found] of [
+    ["those that start with the text, then the others, each in their order", "order", [1, 3, 0]],
+    ["whatever the case and the spaces around", " ORDERS ", [1, 0]],
+    ["all of them for an empty text", "", [0, 1, 2, 3]],
+    ["none", "invoices", []],
+  ] as const) {
+    test(name, () => assert.deepEqual(bestMatches(labels, text), found))
+  }
+})
 
 describe("placePopup", () => {
   // A screen of 24 rows, whose last two are the bars.

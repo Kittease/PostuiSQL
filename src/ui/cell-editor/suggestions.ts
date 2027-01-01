@@ -14,6 +14,7 @@ import {
   referenceOf,
 } from "../../db/referenced-rows.ts"
 import { wrapIndex } from "../actions.ts"
+import { bestMatches } from "../components/suggestion-list.ts"
 import type { CellTarget } from "./target.ts"
 
 /**
@@ -186,14 +187,14 @@ export class CellSuggestions {
         ? [...values, ...this.words]
         : []
     }
-    const places = this.choices.map((one) => ({
-      one,
-      at: one.label.toLowerCase().indexOf(wanted),
-    }))
-    const found = [
-      ...places.filter(({ at }) => at === 0).map(({ one }) => one),
-      ...places.filter(({ at }) => at > 0).map(({ one }) => one),
-    ]
+    const labels = this.choices.map(({ label }) => label)
+    const found: CellSuggestion[] = []
+    for (const index of bestMatches(labels, wanted)) {
+      const one = this.choices[index]
+      if (one !== undefined) {
+        found.push(one)
+      }
+    }
     if (found.length === 1 && found[0]?.label === typed) {
       // It is written in full: there is nothing left to suggest.
       return []
