@@ -1,23 +1,20 @@
 // Runs a statement of PostgreSQL and gives its rows a window at a time, as `DataSource` describes.
-import type { Connection, Portal, RequestOptions } from "../../core/connection.ts"
+import type { Connection, RequestOptions } from "../../core/connection.ts"
 import type { DataSource, OpenOptions, RowWindow } from "../../core/datasource.ts"
-import { ConnectionError, cancelledError, PgError, RefusedError } from "../../core/errors.ts"
+import { cancelledError, PgError, RefusedError } from "../../core/errors.ts"
 import { firstPageRows, nextPageRows } from "../../core/pages.ts"
 import type { Field, Notice, ResultSet, Row, Value } from "../../core/result.ts"
 import { defaultSettings } from "../../core/settings.ts"
-import { orAborted, Turns } from "../../core/turns.ts"
-import { rowsOf, WindowCache } from "../../db/window-cache.ts"
+import { Turns } from "../../core/turns.ts"
+import { checkWindow, closedError, runOnce } from "../../db/kept-rows.ts"
+import { SharedWindows } from "../../db/shared-windows.ts"
+import { WindowCache } from "../../db/window-cache.ts"
 import { movedBy } from "../../pg/results.ts"
 import { type Statement, splitStatements } from "../../sql/statements.ts"
 import { postgresqlDialect } from "./dialect.ts"
 import { type PlanNode, parseExplain } from "./explain.ts"
 
-/** How many rows are kept of a statement that runs once. */
-export const maxKeptRows = 10_000
-/** How many notices are kept of it: a trigger can send one for each of a million rows. */
-const maxKeptNotices = 1000
-/** How many rows of such a statement are read at a time. */
-const pageSize = 500
+export { maxKeptRows } from "../../db/kept-rows.ts"
 
 /**
  * Runs one statement, or its first window when it can be read in windows.
@@ -88,23 +85,6 @@ function windowQuery(offset: number, limit: number, order: WindowOrder): Wrappin
 /** Receives the rows of `DataSource.readAll`. */
 type TakeRows = (rows: readonly Row[]) => Promise<void>
 
-/** A window that was asked to the server. */
-class PendingWindow {
-  readonly offset: number
-  readonly limit: number
-  readonly stop: AbortController
-  readonly rows: Promise<readonly Row[]>
-  /** How many calls wait for it. */
-  waiting = 0
-
-  constructor(offset: number, limit: number, stop: AbortController, rows: Promise<readonly Row[]>) {
-    this.offset = offset
-    this.limit = limit
-    this.stop = stop
-    this.rows = rows
-  }
-}
-
 /** Runs its statement again for each window that is not in the cache. */
 class WindowedSource implements DataSource {
   readonly sql: string
@@ -113,20 +93,15 @@ class WindowedSource implements DataSource {
   readonly #connection: Connection
   readonly #statement: Statement
   readonly #params: readonly Value[]
-  readonly #cache: WindowCache
+  readonly #windows: SharedWindows
   /** One request at a time, so that those given up before their turn are never sent. */
   readonly #turns = new Turns()
-  /** By a number of ours. */
-  readonly #pending = new Map<number, PendingWindow>()
-  #lastPending = 0
   /** Stops each request that is not over. */
   readonly #stops = new Set<AbortController>()
   #fields: readonly Field[] = []
   #notices: readonly Notice[] = []
   #order: WindowOrder = "serial"
   #estimate: number | null = null
-  /** The count of rows, once the end was seen. */
-  #total: number | null = null
   #lastDurationMs = 0
   #closed = false
 
@@ -141,7 +116,10 @@ class WindowedSource implements DataSource {
     this.sql = sql
     this.#statement = statement
     this.#params = params
-    this.#cache = cache
+    this.#windows = new SharedWindows(cache, async (offset, limit, stop, timeoutMs) => {
+      const query = windowQuery(offset, limit, this.#order)
+      return (await this.#timed(query, stop, timeoutMs)).rows
+    })
   }
 
   get fields(): readonly Field[] {
@@ -181,38 +159,13 @@ class WindowedSource implements DataSource {
         }
       }
     }
-    this.#keep(0, size, rows)
+    this.#windows.keep(0, size, rows)
   }
 
   async fetch(offset: number, limit: number, options: RequestOptions = {}): Promise<RowWindow> {
     checkWindow(offset, limit)
     this.#checkOpen()
-    const { signal, timeoutMs } = options
-    if (signal?.aborted) {
-      throw cancelledError()
-    }
-    const cached = this.#cache.find(offset, limit)
-    if (cached !== null) {
-      return { offset, rows: cached }
-    }
-    const id = this.#findPending(offset, limit) ?? this.#load(offset, limit, timeoutMs)
-    const pending = this.#pending.get(id)
-    if (pending === undefined) {
-      throw new Error("A window that was just asked for is not there.")
-    }
-    pending.waiting++
-    try {
-      const rows = await orAborted(pending.rows, signal)
-      const window = { offset: pending.offset, limit: pending.limit, rows }
-      return { offset, rows: rowsOf(window, offset, limit) }
-    } finally {
-      pending.waiting--
-      if (pending.waiting === 0) {
-        // Nobody wants it any more. This does nothing when it is over.
-        this.#pending.delete(id)
-        pending.stop.abort()
-      }
-    }
+    return this.#windows.fetch(offset, limit, options)
   }
 
   async estimateCount(options: RequestOptions = {}): Promise<number | null> {
@@ -220,7 +173,7 @@ class WindowedSource implements DataSource {
     if (options.signal?.aborted) {
       throw cancelledError()
     }
-    return this.#total ?? this.#estimate
+    return this.#windows.total ?? this.#estimate
   }
 
   async countRows(options: RequestOptions = {}): Promise<number> {
@@ -228,22 +181,21 @@ class WindowedSource implements DataSource {
     if (options.signal?.aborted) {
       throw cancelledError()
     }
-    if (this.#total !== null) {
-      return this.#total
+    const known = this.#windows.total
+    if (known !== null) {
+      return known
     }
     const query = { before: "SELECT pg_catalog.count(*) FROM (\n", after: "\n) AS q" }
     const { rows } = await this.#ask(options, (stop) =>
       this.#request(query, stop, options.timeoutMs),
     )
     const total = Number(rows[0]?.[0])
-    this.#total = total
+    this.#windows.setTotal(total)
     return total
   }
 
   refresh(): void {
-    // What is on its way comes after the writing, since a connection runs one request at a time.
-    this.#cache.clear()
-    this.#total = null
+    this.#windows.forget()
   }
 
   async readAll(take: TakeRows, options: RequestOptions = {}): Promise<void> {
@@ -253,7 +205,7 @@ class WindowedSource implements DataSource {
 
   async close(): Promise<void> {
     this.#closed = true
-    this.#cache.clear()
+    this.#windows.close()
     for (const stop of [...this.#stops]) {
       stop.abort()
     }
@@ -262,45 +214,6 @@ class WindowedSource implements DataSource {
   #checkOpen(): void {
     if (this.#closed) {
       throw closedError()
-    }
-  }
-
-  /** The number of a window on its way that has all these rows. */
-  #findPending(offset: number, limit: number): number | undefined {
-    for (const [id, pending] of this.#pending) {
-      if (offset >= pending.offset && offset + limit <= pending.offset + pending.limit) {
-        return id
-      }
-    }
-    return undefined
-  }
-
-  /** Asks the server for a window, and returns its number. */
-  #load(offset: number, limit: number, timeoutMs: number | undefined): number {
-    this.#lastPending++
-    const id = this.#lastPending
-    const stop = new AbortController()
-    const load = async () => {
-      try {
-        const query = windowQuery(offset, limit, this.#order)
-        const { rows } = await this.#timed(query, stop, timeoutMs)
-        this.#keep(offset, limit, rows)
-        return rows
-      } finally {
-        this.#pending.delete(id)
-      }
-    }
-    this.#pending.set(id, new PendingWindow(offset, limit, stop, load()))
-    return id
-  }
-
-  #keep(offset: number, limit: number, rows: readonly Row[]): void {
-    if (this.#closed) {
-      return
-    }
-    this.#cache.add({ offset, limit, rows })
-    if (rows.length < limit && (rows.length > 0 || offset === 0)) {
-      this.#total = offset + rows.length
     }
   }
 
@@ -451,127 +364,6 @@ class WindowedSource implements DataSource {
   }
 }
 
-/**
- * Runs a statement once and to its end, and keeps its first rows. The others are read too: only
- * then does the server say how many there were.
- */
-async function runOnce(
-  connection: Connection,
-  sql: string,
-  params: readonly Value[],
-  options: RequestOptions,
-): Promise<DataSource> {
-  const { signal, timeoutMs } = options
-  const start = performance.now()
-  const notices: Notice[] = []
-  const onNotice = (notice: Notice) => {
-    if (notices.length < maxKeptNotices) {
-      notices.push(notice)
-    }
-  }
-  const portal = await connection.openPortal(sql, params, { signal, timeoutMs, onNotice })
-  const rows: Row[] = []
-  let truncated = false
-  let done = false
-  while (!done) {
-    const page = await portal.fetch(pageSize, { signal, timeoutMs })
-    for (const row of page.rows) {
-      if (rows.length < maxKeptRows) {
-        rows.push(row)
-      } else {
-        truncated = true
-      }
-    }
-    done = page.done
-  }
-  return new KeptRows(sql, portal, notices, rows, truncated, performance.now() - start)
-}
-
-/** The rows of a statement that ran once. */
-class KeptRows implements DataSource {
-  readonly sql: string
-  readonly fields: readonly Field[]
-  readonly command: string
-  readonly notices: readonly Notice[]
-  readonly truncated: boolean
-  readonly lastDurationMs: number
-  /** Null once closed. */
-  #rows: readonly Row[] | null
-
-  constructor(
-    sql: string,
-    portal: Portal,
-    notices: readonly Notice[],
-    rows: readonly Row[],
-    truncated: boolean,
-    durationMs: number,
-  ) {
-    this.sql = sql
-    this.fields = portal.fields
-    this.command = portal.command ?? ""
-    this.notices = notices
-    this.truncated = truncated
-    this.lastDurationMs = durationMs
-    this.#rows = rows
-  }
-
-  async fetch(offset: number, limit: number, options: RequestOptions = {}): Promise<RowWindow> {
-    checkWindow(offset, limit)
-    return { offset, rows: this.#read(options).slice(offset, offset + limit) }
-  }
-
-  async estimateCount(options: RequestOptions = {}): Promise<number | null> {
-    return this.#read(options).length
-  }
-
-  async countRows(options: RequestOptions = {}): Promise<number> {
-    return this.#read(options).length
-  }
-
-  refresh(update: (row: Row) => Row | null): void {
-    this.#rows = this.#rows === null ? null : updatedRows(this.#rows, update)
-  }
-
-  async readAll(take: TakeRows, options: RequestOptions = {}): Promise<void> {
-    const rows = this.#read(options)
-    for (let from = 0; from < rows.length; from += pageSize) {
-      await take(rows.slice(from, from + pageSize))
-      if (options.signal?.aborted) {
-        throw cancelledError()
-      }
-    }
-  }
-
-  async close(): Promise<void> {
-    this.#rows = null
-  }
-
-  #read(options: RequestOptions): readonly Row[] {
-    if (this.#rows === null) {
-      throw closedError()
-    }
-    if (options.signal?.aborted) {
-      throw cancelledError()
-    }
-    return this.#rows
-  }
-}
-
-function updatedRows(rows: readonly Row[], update: (row: Row) => Row | null): Row[] {
-  const kept: Row[] = []
-  for (const row of rows) {
-    const now = update(row)
-    if (now !== null) {
-      kept.push(now)
-    }
-  }
-  return kept
-}
-
-function closedError(): ConnectionError {
-  return new ConnectionError("closed", "This result is closed. Run the statement again.")
-}
-
 /** Whether two runs of a statement gave the same columns: a table can change between them. */
 function haveSameColumns(one: readonly Field[], other: readonly Field[]): boolean {
   return (
@@ -588,15 +380,6 @@ function haveSameColumns(one: readonly Field[], other: readonly Field[]): boolea
       )
     })
   )
-}
-
-/** Both numbers are written in the SQL. */
-function checkWindow(offset: number, limit: number): void {
-  if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1) {
-    throw new RefusedError(
-      `Cannot read ${limit} rows from row ${offset}. Ask for whole numbers, and for 1 row or more.`,
-    )
-  }
 }
 
 /** What the planner expects below the LIMIT of a window, which is the top of its plan. */
