@@ -41,6 +41,7 @@ export const inventedDialect: Dialect = {
   words: {
     precedesPassword: (word, previous) => word === "BY" && previous === "SECRET",
     isReserved: (word) => word === "fetch",
+    looserThanAnd: new Set(["/"]),
     completion: {
       statementStarts: ["FETCH", "ERASE"],
       queryStarts: ["FETCH"],

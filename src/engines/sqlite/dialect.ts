@@ -38,6 +38,7 @@ export const sqliteDialect: Dialect = {
       (/^key$/i.test(word) && (/^pragma$/i.test(previous) || isName(previous))) ||
       (word === "(" && /^(?:re|hex|hexre|text|textre)?key$/i.test(previous)),
     isReserved: (word) => reservedKeywords.has(word),
+    looserThanAnd: new Set(),
     completion: completionWords,
     format: {
       unaryOperators: new Set(["-", "+", "~"]),

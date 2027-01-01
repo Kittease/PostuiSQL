@@ -28,6 +28,7 @@ export const postgresqlDialect: Dialect = {
   words: {
     precedesPassword: (word) => /passw(?:or)?d"?$/i.test(word),
     isReserved: (word) => reservedKeywords.has(word),
+    looserThanAnd: new Set(),
     completion: completionWords,
     format: formatWords,
   },

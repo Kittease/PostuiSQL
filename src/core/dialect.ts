@@ -153,6 +153,11 @@ export interface DialectWords {
   readonly precedesPassword: (word: string, previous: string) => boolean
   /** Whether a word, in lower case, can never name a table or a column without quotes. */
   readonly isReserved: (word: string) => boolean
+  /**
+   * The operators besides `OR` that bind less tightly than `AND`, in lower case, such as the `||` of
+   * MySQL. A condition that has one goes between parentheses before another is added to it.
+   */
+  readonly looserThanAnd: ReadonlySet<string>
   readonly completion: CompletionWords
   readonly format: FormatWords
 }

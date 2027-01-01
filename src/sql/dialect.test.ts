@@ -20,6 +20,7 @@ import {
   type Condition,
   clearFilters,
   readFilters,
+  removeCondition,
   type Sort,
 } from "./rewrite.ts"
 import { splitStatements, statementAt } from "./statements.ts"
@@ -243,6 +244,7 @@ test("a filter goes around a query that has a comment that the server runs", () 
   assert.deepEqual(readFilters(sql, withKeywords), { conditions: [], sorts: [] })
   const filtered = addCondition(sql, { kind: "raw", sql: "d = 3" }, withKeywords)
   assert.equal(filtered, `SELECT * FROM (${sql}) AS q\nWHERE d = 3`)
+  assert.equal(removeCondition(filtered, 0, withKeywords), sql)
 })
 
 /**
@@ -272,6 +274,7 @@ const withKeywords: Dialect = {
     precedesPassword: inventedDialect.words.precedesPassword,
     // USER can be a name here.
     isReserved: (word) => word !== "user" && postgresqlDialect.words.isReserved(word),
+    looserThanAnd: inventedDialect.words.looserThanAnd,
     completion: inventedDialect.words.completion,
     format: inventedDialect.words.format,
   },
@@ -355,6 +358,23 @@ describe("a filter and a sort", () => {
       conditions: [{ kind: "raw", sql: typed }],
       sorts: [],
     })
+  })
+
+  test("an operator that binds less tightly than AND goes between parentheses", () => {
+    const other: Condition = { kind: "raw", sql: "c" }
+    const written = (condition: string, dialect: Dialect) =>
+      addCondition(`SELECT * FROM a WHERE ${condition}`, other, dialect)
+    for (const condition of ["a / b", "a AND b / c"]) {
+      const sql = `SELECT * FROM a WHERE ${condition}`
+      const added = `SELECT * FROM a WHERE (${condition})\n  AND c`
+      assert.equal(written(condition, withKeywords), added)
+      assert.deepEqual(readFilters(added, withKeywords)?.conditions, [
+        { kind: "raw", sql: condition },
+        other,
+      ])
+      assert.equal(removeCondition(added, 1, withKeywords), sql)
+    }
+    assert.equal(written("a / b", postgresqlDialect), "SELECT * FROM a WHERE a / b\n  AND c")
   })
 
   test("a name without quotes is the one that the dialect reads", () => {

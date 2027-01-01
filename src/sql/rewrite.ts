@@ -220,7 +220,12 @@ function isUnfinished(part: readonly Token[]): boolean {
  * Reads conditions separated by `AND`, or sorts separated by commas, until the next clause or the
  * end. Returns null when a part is empty or unfinished: adding to it would change its meaning.
  */
-function splitClause(tokens: readonly Token[], from: number, name: ClauseName): Clause | null {
+function splitClause(
+  tokens: readonly Token[],
+  from: number,
+  name: ClauseName,
+  dialect: Dialect,
+): Clause | null {
   const parts: (readonly Token[])[] = []
   // What closes each part being read: a parenthesis, a bracket, or the END of a CASE.
   const open: string[] = []
@@ -250,6 +255,8 @@ function splitClause(tokens: readonly Token[], from: number, name: ClauseName): 
       if (text !== ",") continue
     } else {
       if (text === ",") return null
+      const isOperator = isKeyword || token.kind === "operator"
+      if (isOperator && dialect.words.looserThanAnd.has(text)) hasOr = true
       if (!isKeyword) continue
       if (text === "or") hasOr = true
       if (text === "between") betweens += 1
@@ -265,16 +272,17 @@ function splitClause(tokens: readonly Token[], from: number, name: ClauseName): 
   if (open.length > 0 || betweens > 0) return null
   parts.push(tokens.slice(start, at))
   if (parts.some(isUnfinished)) return null
-  // AND binds tighter than OR, so `a AND b OR c` is one condition.
+  // AND binds tighter than OR and its like, so `a AND b OR c` is one condition.
   return { parts: hasOr ? [tokens.slice(from, at)] : parts, next: at, hasOr }
 }
 
 /** Tells whether a condition is `(a OR b)`, with any number of parentheses. */
-function isGroup(tokens: readonly Token[]): boolean {
+function isGroup(tokens: readonly Token[], dialect: Dialect): boolean {
   if (tokens[0]?.text !== "(" || closingParenthesis(tokens, 0) !== tokens.length - 1) return false
   const inside = tokens.slice(1, -1)
-  const clause = splitClause(inside, 0, "conditions")
-  return clause !== null && clause.next === inside.length && (clause.hasOr || isGroup(inside))
+  const clause = splitClause(inside, 0, "conditions", dialect)
+  if (clause === null || clause.next !== inside.length) return false
+  return clause.hasOr || isGroup(inside, dialect)
 }
 
 /**
@@ -283,14 +291,14 @@ function isGroup(tokens: readonly Token[]): boolean {
  */
 function grouped(condition: string, dialect: Dialect): string {
   const tokens = significantTokens(condition, dialect)
-  const needed = splitClause(tokens, 0, "conditions")?.hasOr || isGroup(tokens)
+  const needed = splitClause(tokens, 0, "conditions", dialect)?.hasOr || isGroup(tokens, dialect)
   return needed ? `(${condition})` : condition
 }
 
 /** Undoes `grouped`. */
-function ungrouped(sql: string, tokens: readonly Token[]): string {
+function ungrouped(sql: string, tokens: readonly Token[], dialect: Dialect): string {
   const text = textOf(sql, tokens)
-  return isGroup(tokens) ? text.slice(1, -1) : text
+  return isGroup(tokens, dialect) ? text.slice(1, -1) : text
 }
 
 /** Removes the spaces around a query, but not the line break that ends a comment. */
@@ -319,6 +327,20 @@ function filterable(sql: string, dialect: Dialect): Statement | null {
   return statements.length === 1 && statement?.wrappable ? statement : null
 }
 
+/**
+ * Tells whether a comment that the server runs starts or ends outside parentheses. A condition that
+ * starts in one and ends after it cannot be removed alone.
+ */
+function hasOuterMark(tokens: readonly Token[]): boolean {
+  let depth = 0
+  for (const token of tokens) {
+    if (token.text === "(") depth += 1
+    else if (token.text === ")") depth -= 1
+    else if (depth === 0 && isCommentMark(token)) return true
+  }
+  return false
+}
+
 /** Reads a query that can be edited in place. Returns null for any other. */
 function parse(sql: string, statement: Statement, dialect: Dialect): Query | null {
   const { start, end } = statement
@@ -326,8 +348,7 @@ function parse(sql: string, statement: Statement, dialect: Dialect): Query | nul
     (token) => token.start >= start && token.end <= end,
   )
   if (!isWord(tokens[0], "select")) return null
-  // A condition that starts in a comment and ends after it cannot be removed alone.
-  if (tokens.some(isCommentMark)) return null
+  if (hasOuterMark(tokens)) return null
 
   // Only plain columns: a condition cannot use the name given by `AS`, and a function in the list
   // may be an aggregate or return several rows.
@@ -373,7 +394,7 @@ function parse(sql: string, statement: Statement, dialect: Dialect): Query | nul
     // What is added goes before this word. Without a space there, one would have to be added, and
     // removing what was added would not give the same text back.
     if (tokens[at - 1]?.end === first.start) return null
-    const clause = splitClause(tokens, at + keywords.length, name)
+    const clause = splitClause(tokens, at + keywords.length, name, dialect)
     if (!clause) return null
     let introducedAt = first.start
     let index = at + keywords.length
@@ -448,8 +469,8 @@ function writeColumnCondition(condition: ColumnCondition, dialect: Dialect): str
 function writeRaw(sql: string, name: ClauseName, dialect: Dialect): string[] {
   let tokens: readonly Token[] = significantTokens(sql, dialect)
   if (tokens[tokens.length - 1]?.text === ";") tokens = tokens.slice(0, -1)
-  while (name === "conditions" && isGroup(tokens)) tokens = tokens.slice(1, -1)
-  const clause = splitClause(tokens, 0, name)
+  while (name === "conditions" && isGroup(tokens, dialect)) tokens = tokens.slice(1, -1)
+  const clause = splitClause(tokens, 0, name, dialect)
   if (!clause || clause.next < tokens.length) {
     throw new RefusedError(
       name === "conditions"
@@ -458,7 +479,7 @@ function writeRaw(sql: string, name: ClauseName, dialect: Dialect): string[] {
     )
   }
   if (name === "sorts") return clause.parts.map((part) => textOf(sql, part))
-  return clause.parts.map((part) => ungrouped(sql, part))
+  return clause.parts.map((part) => ungrouped(sql, part, dialect))
 }
 
 function writeCondition(condition: Condition, dialect: Dialect): string[] {
@@ -560,7 +581,7 @@ function remove(sql: string, name: ClauseName, index: number, dialect: Dialect):
       : splice(sql, startOfGap(sql, part.introducedAt, dialect), part.end, "")
   if (name === "sorts" || parts.length !== 2) return removed
   const { part: alone } = find(removed, name, 0, dialect)
-  return splice(removed, alone.start, alone.end, ungrouped(removed, alone.tokens))
+  return splice(removed, alone.start, alone.end, ungrouped(removed, alone.tokens, dialect))
 }
 
 /** Returns the name a token stands for, or null for one with a prefix, such as `U&"..."`. */
@@ -701,7 +722,7 @@ export function readFilters(sql: string, dialect: Dialect): Filters | null {
       ({ tokens }) =>
         readColumnCondition(tokens, dialect) ?? {
           kind: "raw",
-          sql: textOf(sql, !isAlone && isGroup(tokens) ? tokens.slice(1, -1) : tokens),
+          sql: textOf(sql, !isAlone && isGroup(tokens, dialect) ? tokens.slice(1, -1) : tokens),
         },
     ),
     sorts: query.sorts.map(({ tokens }) => readSort(sql, tokens, dialect)),
@@ -716,7 +737,9 @@ export function conditionTexts(sql: string, dialect: Dialect): readonly string[]
   const statement = filterable(sql, dialect)
   const conditions = (statement && parse(sql, statement, dialect)?.conditions) ?? []
   const isAlone = conditions.length === 1
-  return conditions.map(({ tokens }) => (isAlone ? textOf(sql, tokens) : ungrouped(sql, tokens)))
+  return conditions.map(({ tokens }) =>
+    isAlone ? textOf(sql, tokens) : ungrouped(sql, tokens, dialect),
+  )
 }
 
 /**
