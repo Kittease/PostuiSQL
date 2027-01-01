@@ -372,7 +372,7 @@ Each table, snippet or scratch query that is opened is a buffer, with its own te
 `Enter` in the editor runs the statement under the cursor, or the statements that are selected, and `:run` all those of the text. A statement commits by itself, unless the user opened a transaction with `BEGIN`.
 
 - Several statements run in order and stop at the first error: those before it have run. The rows of the last one are shown, or a line for each statement when it gave none, such as `INSERT 0 1 · 5 ms`.
-- `UPDATE` and `DELETE` without `WHERE`, `DROP` and `TRUNCATE` ask first, once for all the statements of a run. Other engines add their own risks: see "Dialect" in "Engines". A read-only profile does not ask, since the server refuses.
+- `UPDATE` and `DELETE` without `WHERE`, `DROP` and `TRUNCATE` ask first, once for all the statements of a run. Other engines add their own risks: see "Dialect" in "Engines". A read-only profile does not ask, since the server refuses. A statement that commits the transaction that is open without being `COMMIT` asks too, on an engine that has such ones (`Dialect.commits`): MySQL and MariaDB do it for most DDL, and nothing before it can be undone.
 - The cursor goes to the position the server gives for an error, unless the text was edited meanwhile. An error leaves the rows of the statement before, and is written above them until `Esc` dismisses it. An open transaction and what the server said (`RAISE NOTICE`) are written there too.
 - `Ctrl+c` cancels the statement and those that wait after it. In an open transaction, a query that is read in windows is only given up: the server ends it before it takes another statement.
 - While a report is open, `:run` is refused: the statement it would run is hidden.
@@ -1112,6 +1112,7 @@ interface Dialect {
   readonly isSystemSchema: (schema: string) => boolean
   readonly searchedFirst: readonly string[] // schemas searched before the path: pg_catalog
   readonly transaction: { readonly begin: string; readonly commit: string; readonly rollback: string }
+  readonly commits: (kind: StatementKind, text: string) => boolean // ends the transaction without being COMMIT
   readonly identityOverride: string // OVERRIDING SYSTEM VALUE, or nothing
   readonly defaultRow: string // DEFAULT VALUES, () VALUES ()
 }
@@ -1152,6 +1153,7 @@ A capability is added when the interface has something to hide or to say differe
   - MySQL and MariaDB have no type that a user defines, so their registries do not depend on the connection: `mysqlTypes` and `mariadbTypes`. JSON is a type for MySQL and a text for MariaDB, and only MariaDB has `UUID`, `INET4` and `INET6`.
   - A statement is stopped with `KILL QUERY` from a second session, which has the same account and the same encryption. It first checks that it is on the same server, by its name, port and numbers, since another one behind the same address would stop the statement of somebody else.
   - A portal leaves the rows of a query on the server, in a cursor that only reads. The server makes the whole result first, in a temporary table. The rows of `SHOW`, `CALL` or `INSERT ... RETURNING` come all at once and are paged in memory.
+  - The table and the column that a value is from are those of the answer to `PREPARE`, or of a plain `query`. Once the rows are in a cursor, the servers describe their temporary table: `boss AS name` would be the column `name`. What comes from a query inside another one is described wrongly in any case: MariaDB gives the alias, such as `q`, and MySQL the new name of a column. `client/sources.ts` reads which names stand for a query, and locks their columns. When the whole statement only filters, sorts or cuts a query, as our filters do, the server is asked about the query inside, without running it. The columns of a procedure are locked: it does not show its joins.
   - These servers send no command tag: it is made from the text. The warnings of a statement are read with `SHOW WARNINGS`, when the server counts some. A procedure that gives several results shows the first one, with a notice.
   - Many statements commit what came before them. In `transaction`, those that we can read, such as `CREATE TABLE`, `LOCK TABLES` or `SET autocommit`, are refused before anything runs, temporary tables excepted. For the others, such as a procedure with a `COMMIT`, the state that the server gives after each statement makes the transaction fail. After an error, nothing else of the transaction is sent, since a deadlock ends it and the server would then write each statement at once.
   - `transaction` with `readOnly` uses `START TRANSACTION READ ONLY`, and refuses what could end it and then write: procedures, `EXECUTE`, and what we cannot read. This is not the promise of a read-only profile below, on which the same transaction is an XA one.
@@ -1297,10 +1299,18 @@ Which schemas belong to the system is a question to the dialect (`isSystemSchema
   - A `FLOAT` is compared as a `DOUBLE`, so what is shown as `0.1` is found with 0.10000000149011612. Filters do the same.
   - A text and a JSON are compared byte by byte: with `=`, most collations do not see that `abc` became `ABC`. A key is compared with `=`, as its index does.
   - Bytes, geometry and vectors are sent as hexadecimal digits in `UNHEX(?)`, and a `BIT` with `CONV(?, 2, 10)`.
-- A table that cannot be rolled back, such as MyISAM, is locked and says why: the queue promises all or nothing.
-- Without `RETURNING`, the engine reads the row again by its key before the commit, in the same transaction. When it cannot, as for a key that a trigger chose, the result says that the row is unknown and the grid reads its window again. It never shows a guess.
+- A table that cannot be rolled back, such as one of MyISAM, can be edited, and the review says before anything runs that the changes are not all-or-nothing. `Relation.withoutRollback` has the name of what stores it. Its statements run last, once the others are accepted and every row that they expect was compared. What stays written after a failure is in `ApplyFailure.written`, with a message that says so: these changes leave the queue, and the review shows the rest. Nothing says "Nothing was written" then.
+- Without `RETURNING`, the engine reads the row again by its key before the commit, in the same transaction. When it cannot, as for a key that a trigger chose, the row of the `AppliedChange` is empty and the grid reads its window again. It never shows a guess.
 - What the review shows (`BEGIN`, the statements, `COMMIT`) is what is sent, so its first and last lines come from the dialect (`transaction`).
 - A table without a primary key is locked, unless its engine numbers its rows (`Relation.rowNumber`). That number can be given to another row later. So the rows can only be changed when the number and every column are in the result, and all the values are compared: `EditTarget.compared` says which, and `UpdateChange.original` has them.
+
+**MySQL and MariaDB** share theirs: `create-changes.ts` and `apply.ts` of `src/engines/mysql/`. Each engine has a `changes.ts` with its dialect.
+
+- There is no `RETURNING` in it, even for MariaDB, which has none for an update. The row is read by its primary key, or by a unique key whose values are all known. `LAST_INSERT_ID(0)` comes before an insert that takes a number, so that the one of an earlier row is never taken for its own.
+- The comparison ends with `LOCK IN SHARE MODE`: a plain `SELECT` would read the row as it was when the transaction began. MariaDB 11.6 and later refuse the update itself (error 1020), which is a conflict too.
+- A server that is not strict writes another value than the one it was given, with a warning. That is a failure here, and it is undone.
+- After a `ROLLBACK`, the warning 1196 tells that something stays, as when a trigger wrote in a table of MyISAM. The result says it.
+- MySQL with GTIDs, the default since 9.7, refuses a transaction that writes in both kinds of tables. Nothing is written, and the message asks to apply the changes to the other table apart.
 
 **SQLite** has its queue, in `src/engines/sqlite/changes.ts` and `apply.ts`.
 
