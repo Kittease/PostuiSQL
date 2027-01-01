@@ -214,6 +214,48 @@ Full list of commits: https://example.test/log
     assert.match(text, /^- `Ctrl\+w =` in a zoomed panel no longer resets the sizes/m)
   })
 
+  test("tell SQLite files first, then what changes with PostgreSQL, and no other engine", () => {
+    const text = notes(
+      "♻️ refactor(TSQL-179): ask the engine which column names a row",
+      "✨ feat(TSQL-184): read the catalog of a SQLite file",
+      "✨ feat(TSQL-190): log in to MySQL and MariaDB",
+      "✨ feat(TSQL-196): show the digits that matter of a small cost",
+      "✨ feat(TSQL-196): read the plans of MySQL",
+      "🐛 fix(TSQL-221): listen only to the signals that Windows has",
+      "✨ feat(TSQL-188): add SQLite to the app",
+      "✨ feat(TSQL-188): open a file from the command line or DATABASE_URL",
+      "✨ feat(TSQL-188): fill in a profile of a file in the form",
+      "✨ feat(TSQL-188): print the engine of a profile",
+      "👷 ci(TSQL-220): keep unshipped engines from stopping a release",
+      "🐛 fix(TSQL-224): write a file of the repository relative behind a short name",
+      "✨ feat(TSQL-189): tell of SQLite files in the help and the agent guide",
+      "📝 docs(TSQL-189): say what PostuiSQL does with SQLite files",
+      "⚡ perf(TSQL-223): seal the MySQL password without the keys of Node",
+      "✨ feat(TSQL-225): read the rows of MySQL",
+    )
+    const order = [...text.matchAll(/^## .*|\(abc\d+\)$/gm)].map(([line]) => line)
+    assert.deepEqual(order, [
+      "## Features",
+      "(abc7)",
+      "(abc8)",
+      "(abc12)",
+      "(abc9)",
+      "(abc3)",
+      "(abc6)",
+      "## Maintenance",
+      "(abc0)",
+    ])
+    assert.match(text, /^## Features\n\n- \*\*open SQLite files\*\*.* `postuisql notes\.db`/)
+    assert.doesNotMatch(text, /mysql|mariadb/i)
+    // The sections of the README that the notes link to.
+    const readme = readFileSync(join(root, "README.md"), "utf8")
+    const anchors = [...text.matchAll(/README\.md#([\w-]+)\)/g)].map(([, anchor]) => anchor)
+    assert.deepEqual(anchors, ["sqlite-files", "known-limits"])
+    for (const anchor of anchors) {
+      assert.ok(readme.includes(`](#${anchor})`), anchor)
+    }
+  })
+
   test("have a section for every type that CLAUDE.md allows", () => {
     const guide = readFileSync(join(root, "CLAUDE.md"), "utf8")
     const [, list = ""] = /Conventional types: (.*?)\./.exec(guide) ?? []

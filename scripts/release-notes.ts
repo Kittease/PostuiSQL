@@ -134,16 +134,48 @@ const internalTickets = new Set([
   "TSQL-174",
   "TSQL-175",
   "TSQL-176",
+  "TSQL-177",
+  "TSQL-178",
+  "TSQL-179",
   "TSQL-200",
   "TSQL-215",
   "TSQL-218",
 ])
 
 /**
- * The tickets that built the free layout of v0.1.4 step by step. Some steps replace or fix others that
- * no release ever had, so the notes only have the commits that `wordings` tells to users.
+ * The tickets whose commits are only in the notes when `wordings` tells them to users. Each group
+ * built one feature step by step, and some steps replace or fix others that no release ever had.
  */
-const layoutTickets = new Set([
+const toldAsAWhole = new Set([
+  // SQLite files, in v0.2.0.
+  "TSQL-180",
+  "TSQL-181",
+  "TSQL-182",
+  "TSQL-183",
+  "TSQL-184",
+  "TSQL-185",
+  "TSQL-186",
+  "TSQL-187",
+  "TSQL-188",
+  "TSQL-189",
+  "TSQL-221",
+  "TSQL-224",
+  // MySQL and MariaDB, which no release can open yet, and the size of the executable with them.
+  "TSQL-190",
+  "TSQL-191",
+  "TSQL-192",
+  "TSQL-193",
+  "TSQL-194",
+  "TSQL-195",
+  "TSQL-196",
+  "TSQL-197",
+  "TSQL-198",
+  "TSQL-199",
+  "TSQL-220",
+  "TSQL-222",
+  "TSQL-223",
+  "TSQL-225",
+  // The free layout, in v0.1.4.
   "TSQL-202",
   "TSQL-203",
   "TSQL-205",
@@ -196,6 +228,30 @@ const wordings = new Map([
     "keep the sizes on ctrl+w = while a panel is zoomed",
     "`Ctrl+w =` in a zoomed panel no longer resets the sizes of the panels without saying so: like the other keys that resize, it changes nothing and says to leave the zoom first",
   ],
+  [
+    "open a file from the command line or DATABASE_URL",
+    "**open SQLite files**, without a server or a password: `postuisql notes.db`, or `postuisql sqlite:notes.db`. With `DATABASE_URL=sqlite:notes.db` in the environment or in a `.env` file, `postuisql` alone offers the file in the Profiles panel",
+  ],
+  [
+    "fill in a profile of a file in the form",
+    'keep a SQLite file as a profile: press `N` in the Profiles panel, or write `engine = "sqlite"` and the `path` of the file in `profiles.toml`. The command line then takes its name, as in `postuisql schema list notes`',
+  ],
+  [
+    "tell of SQLite files in the help and the agent guide",
+    "do with a SQLite file what you do with PostgreSQL: browse, filter, follow relations, write SQL, edit and review the changes before they are written, draw charts, save snippets and reports, export, import, and protect it with a read-only profile. [SQLite files](https://github.com/Kittease/PostuiSQL/blob/v0.2.0/README.md#sqlite-files) says how to start. A few things are different: `:explain` shows the steps without their cost, `:explain analyze` and `:db` are refused, and PostuiSQL never creates a file. [Known limits](https://github.com/Kittease/PostuiSQL/blob/v0.2.0/README.md#known-limits) has the whole list",
+  ],
+  [
+    "print the engine of a profile",
+    "**What changes from v0.1.4 with PostgreSQL**: `postuisql profiles list` and `postuisql profiles show` print one more key, `engine`, after all the others. A script that reads the keys by name works as before. One that counts the columns, or takes the last one, needs a change",
+  ],
+  [
+    "show the digits that matter of a small cost",
+    "a cost below 1 keeps its decimals in the Explain tab: one of 0.28 was shown as `0` in the tree, and one of 0.50 as `1`",
+  ],
+  [
+    "add SQLite to the app",
+    "SQLite is inside for everyone, so the download is larger: 8.7 MB in place of 7.1 MB on macOS arm64, 9.2 MB in place of 7.5 MB on macOS x64, 9.6 MB in place of 7.7 MB on Linux x64, 8.9 MB in place of 7.1 MB on Linux arm64, and 8.2 MB in place of 6.6 MB on Windows. `N` in the Profiles panel, which goes to the previous match of a search, now creates a SQLite profile when there is no search. If your `[keys]` give `N` to another action of this panel, such as `profiles.delete`, that line is ignored and a message says so: choose another key. Everything else works with PostgreSQL as it did",
+  ],
 ])
 
 /** Whether a commit only changes the pictures and the videos of the README, or their tools. */
@@ -224,7 +280,7 @@ function classify({ subject, files }: Commit): { section: string; text: string }
   if (internalTickets.has(ticket)) {
     return { section: maintenance, text }
   }
-  if (layoutTickets.has(ticket) && wording === undefined) {
+  if (toldAsAWhole.has(ticket) && wording === undefined) {
     return null
   }
   const forUsers = files.length === 0 || files.some(isProgram)
