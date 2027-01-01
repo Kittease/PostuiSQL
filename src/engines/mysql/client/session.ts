@@ -1,5 +1,5 @@
 // Opens a session on a server of MySQL or MariaDB: one client for both, since their packets are the
-// same. It does not connect again when it drops, and runs plain statements only.
+// same. It runs one command at a time, and does not connect again when it drops: see `connection.ts`.
 import {
   ConnectionError,
   type ConnectionTarget,
@@ -11,28 +11,30 @@ import {
   type SslMode,
   type Value,
 } from "../../../core/index.ts"
-import { PacketReader, ProtocolViolation } from "./bytes.ts"
+import { maxTimeoutMs } from "../../../core/requests.ts"
+import { AnswerReader, type TextResult } from "./answers.ts"
+import { int4, PacketReader, ProtocolViolation } from "./bytes.ts"
 import { Channel } from "./channel.ts"
 import { Authenticator, type Exposure, missingPassword } from "./login.ts"
 import {
   answerKind,
   type ColumnPacket,
   command,
+  encodeExecute,
+  encodeFetch,
   encodeLogin,
   hasExtendedTypes,
   isRecentEnough,
-  largestPacket,
-  moreResults,
+  type PreparedPacket,
   readColumn,
   readDone,
   readError,
+  readPrepared,
+  serverStatus,
 } from "./packets.ts"
 import { type OpenSocket, openSocket, SocketList, strangerError, timeoutError } from "./socket.ts"
 
 const defaultTimeoutMs = 10_000
-
-/** A longer delay would overflow the timer, which then fires at once. */
-const maxTimeoutMs = 2 ** 31 - 1
 
 /** Options of `openSession`. */
 export interface SessionSettings {
@@ -47,15 +49,34 @@ export interface SessionSettings {
   readonly timeoutMs?: number | undefined
   /** The name of the program in `performance_schema`: `postuisql` unless given. */
   readonly applicationName?: string | undefined
+  /**
+   * For a session that serves another one: whether that one is encrypted. This one then is as well,
+   * and never tries the other way.
+   */
+  readonly encrypted?: boolean | undefined
+  /** What to do before the session is given, within the same limit of time. */
+  readonly setUp?: ((session: Session) => Promise<void>) | undefined
 }
 
-/** What one statement gave, as the server wrote it. */
-export interface TextResult {
-  readonly columns: readonly ColumnPacket[]
+/** A statement that the server has read. */
+export interface PreparedStatement {
+  readonly id: number
+  /** What the server knows of each value. MariaDB knows nothing before it has them. */
+  readonly parameters: readonly ColumnPacket[]
+}
+
+/** What running a prepared statement gave. */
+export interface Execution {
+  readonly results: readonly TextResult[]
+  /** Whether the rows of its only result wait on the server. */
+  readonly isWaiting: boolean
+}
+
+/** Some of the rows that waited on the server. */
+export interface FetchedRows {
   readonly rows: readonly Row[]
-  readonly affectedRows: number
-  readonly warnings: number
-  readonly info: string
+  /** False when the server does not know yet: the next rows can then be none. */
+  readonly isLast: boolean
 }
 
 /**
@@ -114,6 +135,10 @@ async function open(
   settings: SessionSettings,
   sockets: SocketList,
 ): Promise<Session> {
+  if (settings.encrypted !== undefined) {
+    const sslMode = settings.encrypted ? target.sslMode : "disable"
+    return openWith(sslMode, target, password, settings, sockets)
+  }
   try {
     return await openWith(target.sslMode, target, password, settings, sockets)
   } catch (error) {
@@ -141,9 +166,17 @@ async function openWith(
         "This server is too old for PostuiSQL. It needs MySQL 5.7 or MariaDB 10.2, or a later version.",
       )
     }
+    if (settings.encrypted === true && !opened.encrypted) {
+      throw new ConnectionError(
+        "tls",
+        "The server no longer offers encryption. Check its TLS settings.",
+      )
+    }
     const channel = new Channel(opened.socket, opened.sequence)
     const warnings = await logIn(channel, opened, target, password, settings)
-    return new Session(channel, target, opened, warnings)
+    const session = new Session(channel, target, opened, warnings)
+    await settings.setUp?.(session)
+    return session
   } catch (error) {
     throw error instanceof ProtocolViolation ? strangerError(target) : error
   }
@@ -241,71 +274,83 @@ export class Session {
   }
 
   /**
-   * Runs one statement as plain text, for our own needs: a value typed by the user is never part of
-   * it. Gives one result, or several for a procedure. Values are read as UTF-8 text.
+   * Runs one statement as plain text: a value never comes as a part of it. Gives one result, or
+   * several for a procedure.
    */
   async query(sql: string): Promise<readonly TextResult[]> {
-    const results: TextResult[] = []
-    let columns: ColumnPacket[] = []
-    let rows: Row[] = []
-    /** How many columns are still to come, or null before the first packet of a result. */
-    let columnsLeft: number | null = null
-    await this.channel.run(command.query, Buffer.from(sql, "utf8"), (packet) => {
-      const reader = new PacketReader(packet)
-      const kind = reader.peek()
-      if (columnsLeft !== null && columnsLeft > 0) {
+    const reader = new AnswerReader("text", this.#hasExtendedTypes, null)
+    await this.#read(command.query, Buffer.from(sql, "utf8"), reader)
+    return reader.results
+  }
+
+  /** Has the server read one statement with a `?` for each value. It is kept until `forget`. */
+  async prepare(sql: string): Promise<PreparedStatement> {
+    let prepared: PreparedPacket | null = null
+    let id = 0
+    const columns: ColumnPacket[] = []
+    let count = 0
+    await this.channel.run(command.prepare, Buffer.from(sql, "utf8"), (packet) => {
+      if (prepared !== null) {
         columns.push(readColumn(packet, this.#hasExtendedTypes))
-        columnsLeft -= 1
-        return false
+        return columns.length === prepared.parameters + prepared.columns
       }
-      if (kind === answerKind.error) {
+      if (new PacketReader(packet).peek() === answerKind.error) {
         throw readError(packet)
       }
-      const isFirst = columnsLeft === null
-      if (isFirst && kind === answerKind.file) {
-        // We never said that we can, so a right server never asks.
-        throw new ProtocolViolation(
-          "The server asked for a file of this computer, and PostuiSQL never sends one.",
-        )
-      }
-      // A row can start with the same byte as the end, but is then as long as a packet can be.
-      const isEnd = isFirst
-        ? kind === answerKind.ok
-        : kind === answerKind.switch && packet.length < largestPacket
-      if (isEnd) {
-        const { affectedRows, status, warnings, info } = readDone(packet)
-        results.push({ columns, rows, affectedRows, warnings, info })
-        columns = []
-        rows = []
-        columnsLeft = null
-        return (status & moreResults) === 0
-      }
-      if (isFirst) {
-        columnsLeft = reader.lengthEncoded()
-      } else {
-        rows.push(readTextRow(reader, columns.length))
-      }
-      return false
+      const first = readPrepared(packet)
+      prepared = first
+      id = first.id
+      count = first.parameters
+      return first.parameters + first.columns === 0
     })
-    return results
+    return { id, parameters: columns.slice(0, count) }
+  }
+
+  /**
+   * Runs a prepared statement with one value for each parameter.
+   *
+   * @param keepsRows whether the rows of a query wait on the server, for `fetch`.
+   */
+  async execute(id: number, values: readonly Value[], keepsRows: boolean): Promise<Execution> {
+    const reader = new AnswerReader("binary", this.#hasExtendedTypes, null)
+    await this.#read(command.execute, encodeExecute(id, values, keepsRows), reader)
+    const isWaiting = ((reader.last?.status ?? 0) & serverStatus.cursorExists) !== 0
+    return { results: reader.results, isWaiting }
+  }
+
+  /** Reads the next rows of a statement that `execute` left waiting. */
+  async fetch(id: number, columns: readonly ColumnPacket[], limit: number): Promise<FetchedRows> {
+    const reader = new AnswerReader("binary", this.#hasExtendedTypes, columns)
+    await this.#read(command.fetch, encodeFetch(id, limit), reader)
+    const isLast = ((reader.last?.status ?? 0) & serverStatus.lastRowSent) !== 0
+    return { rows: reader.results[0]?.rows ?? [], isLast }
+  }
+
+  /** Lets the server forget a prepared statement, and the rows it did not send. */
+  forget(id: number): void {
+    this.channel.tell(command.forget, int4(id))
+  }
+
+  /** Asks whether a transaction is still open: an error does not tell, and some end it. */
+  async refreshState(): Promise<void> {
+    await this.channel.run(command.ping, Buffer.alloc(0), (packet) => {
+      this.channel.inTransaction = (readDone(packet).status & serverStatus.inTransaction) !== 0
+      return true
+    })
+  }
+
+  async #read(code: number, body: Buffer, reader: AnswerReader): Promise<void> {
+    await this.channel.run(code, body, (packet) => {
+      const isOver = reader.take(packet)
+      if (reader.last !== null) {
+        this.channel.inTransaction = (reader.last.status & serverStatus.inTransaction) !== 0
+      }
+      return isOver
+    })
   }
 
   /** Closes the session. Safe to call twice. */
   async close(): Promise<void> {
     await this.channel.close()
   }
-}
-
-/** Reads a row of a plain statement, where each value is text. */
-function readTextRow(reader: PacketReader, count: number): Value[] {
-  const row: Value[] = []
-  for (let left = count; left > 0; left--) {
-    if (reader.peek() === 0xfb) {
-      reader.int1()
-      row.push(null)
-    } else {
-      row.push(reader.lengthEncodedText())
-    }
-  }
-  return row
 }

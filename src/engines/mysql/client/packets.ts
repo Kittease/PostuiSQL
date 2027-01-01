@@ -1,4 +1,5 @@
 // The packets of the MySQL protocol, which MariaDB shares.
+import type { Value } from "../../../core/index.ts"
 import { MysqlError } from "../errors.ts"
 import { int4, lengthEncodedBytes, PacketReader, ProtocolViolation, zeroText } from "./bytes.ts"
 
@@ -9,7 +10,15 @@ export const largestPacket = 0xffffff
 export const answerKind = { ok: 0x00, more: 0x01, file: 0xfb, switch: 0xfe, error: 0xff } as const
 
 /** The first byte of a request. */
-export const command = { quit: 0x01, query: 0x03 } as const
+export const command = {
+  quit: 0x01,
+  query: 0x03,
+  ping: 0x0e,
+  prepare: 0x16,
+  execute: 0x17,
+  forget: 0x19,
+  fetch: 0x1c,
+} as const
 
 /** What the client and the server can do. Both must say it to use it. */
 const capability = {
@@ -52,8 +61,15 @@ const wanted =
 /** In the second field of MariaDB: the names of the types that the protocol lacks, such as `json`. */
 const extendedMetadata = 0x8
 
-/** In the status of an answer: another result follows. */
-export const moreResults = 0x8
+/** In the status of an answer. */
+export const serverStatus = {
+  inTransaction: 0x1,
+  /** Another result follows. */
+  moreResults: 0x8,
+  /** The rows wait on the server, to be asked for. */
+  cursorExists: 0x40,
+  lastRowSent: 0x80,
+} as const
 
 /** utf8mb4_general_ci, which both servers know. The default of MySQL 8 is unknown to MariaDB. */
 const charset = 45
@@ -91,6 +107,13 @@ export interface ColumnPacket {
   readonly type: number
   readonly flags: number
   readonly decimals: number
+}
+
+/** A statement that the server has read, and keeps until it is told to forget it. */
+export interface PreparedPacket {
+  readonly id: number
+  readonly columns: number
+  readonly parameters: number
 }
 
 /** What a statement did. */
@@ -251,4 +274,47 @@ export function readColumn(packet: Buffer, hasExtended: boolean): ColumnPacket {
     flags: reader.int2(),
     decimals: reader.int1(),
   }
+}
+
+/** Reads the first answer to a statement to prepare. Its parameters follow, then its columns. */
+export function readPrepared(packet: Buffer): PreparedPacket {
+  const reader = new PacketReader(packet, 1)
+  const id = reader.int4()
+  const columns = reader.int2()
+  return { id, columns, parameters: reader.int2() }
+}
+
+/** What the types of the protocol call a NULL, and a text that the server converts itself. */
+const nullType = 0x06
+const textType = 0xfd
+
+/**
+ * The rest of a command that runs a prepared statement. Every value is sent as text: the server
+ * converts it to what the statement needs, as it does for a value in quotes.
+ *
+ * @param keepsRows whether the rows wait on the server, for `encodeFetch`.
+ */
+export function encodeExecute(id: number, values: readonly Value[], keepsRows: boolean): Buffer {
+  const start = [int4(id), Buffer.from([keepsRows ? 1 : 0]), int4(1)]
+  if (values.length === 0) {
+    return Buffer.concat(start)
+  }
+  const nulls = Buffer.alloc(Math.ceil(values.length / 8))
+  const types = Buffer.alloc(values.length * 2)
+  const texts: Buffer[] = []
+  for (const [index, value] of values.entries()) {
+    types.writeUInt8(value === null ? nullType : textType, index * 2)
+    if (value === null) {
+      const at = Math.floor(index / 8)
+      nulls.writeUInt8(nulls.readUInt8(at) | (1 << (index % 8)), at)
+    } else {
+      texts.push(lengthEncodedBytes(Buffer.from(value, "utf8")))
+    }
+  }
+  return Buffer.concat([...start, nulls, Buffer.from([1]), types, ...texts])
+}
+
+/** The rest of a command that asks for the next rows of a statement. */
+export function encodeFetch(id: number, limit: number): Buffer {
+  return Buffer.concat([int4(id), int4(limit)])
 }

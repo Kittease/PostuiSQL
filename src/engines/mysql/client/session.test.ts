@@ -386,3 +386,15 @@ describe("a statement", () => {
 test("the nonce of the fake server has the length of a real one", () => {
   assert.equal(fakeNonce.length, 20)
 })
+
+test("a session that serves another one is encrypted like it, or sends nothing", async () => {
+  const plain = await fake({ answers: [[okPacket]] })
+  await assert.rejects(
+    open(plain.port, { sslMode: "prefer" }, { encrypted: true }),
+    failsWith("tls", /no longer offers encryption/),
+  )
+  assert.equal(plain.received.length, 0)
+  const session = await open(plain.port, { sslMode: "prefer" }, { encrypted: false })
+  assert.equal(session.server.encrypted, false)
+  await session.close()
+})

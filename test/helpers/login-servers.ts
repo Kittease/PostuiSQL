@@ -80,8 +80,42 @@ export async function startLoginServers(): Promise<LoginServer[]> {
   return servers
 }
 
-/** Starts a server on a free port of 127.0.0.1, and waits until it takes connections. */
+/** Runs the same checks on every server at the same time, and says which one fails. */
+export async function onEach(
+  servers: readonly LoginServer[],
+  check: (server: LoginServer) => Promise<void>,
+): Promise<void> {
+  if (servers.length !== versions.length) {
+    throw new Error(`${servers.length} servers run, not ${versions.length}.`)
+  }
+  await Promise.all(
+    servers.map(async (server) => {
+      try {
+        await check(server)
+      } catch (error) {
+        const { image } = server.version
+        throw new Error(`${image}: ${error instanceof Error ? error.stack : String(error)}`)
+      }
+    }),
+  )
+}
+
 async function startLoginServer(version: LoginServerVersion): Promise<LoginServer> {
+  // When many containers start at once, Docker can run one without publishing its port.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const server = await tryLoginServer(version)
+    if (server !== null) {
+      return server
+    }
+  }
+  throw new Error(`Docker published no port for ${version.image}, three times in a row.`)
+}
+
+/**
+ * Starts a server on a free port of 127.0.0.1, and waits until it takes connections. Returns null
+ * when Docker published no port for it.
+ */
+async function tryLoginServer(version: LoginServerVersion): Promise<LoginServer | null> {
   const { image, isMariaDb, args } = version
   const name = `postuisql-login-${crypto.randomUUID().slice(0, 8)}`
   const client = isMariaDb ? "mariadb" : "mysql"
@@ -107,8 +141,12 @@ async function startLoginServer(version: LoginServerVersion): Promise<LoginServe
       }
       await new Promise((resolve) => setTimeout(resolve, 500))
     }
-    const published = need(["port", name, "3306/tcp"])
-    const port = Number(/:(\d+)$/m.exec(published)?.[1])
+    const published = docker(["port", name, "3306/tcp"])
+    const port = Number(/:(\d+)$/m.exec(published.output)?.[1] ?? 0)
+    if (published.status !== 0 || port === 0) {
+      stop()
+      return null
+    }
     const env = ["--env", `MYSQL_PWD=${rootPassword}`]
     return {
       version,

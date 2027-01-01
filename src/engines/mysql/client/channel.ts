@@ -19,6 +19,8 @@ interface Exchange {
  * when the connection is gone.
  */
 export class Channel {
+  /** Whether a transaction is open, as the last answer told. False once the connection is gone. */
+  inTransaction = false
   /** Settles when the connection is gone, for any reason. */
   readonly gone: Promise<void>
   readonly #socket: Socket
@@ -31,6 +33,7 @@ export class Channel {
   #exchange: Exchange | null = null
   #problem: ConnectionProblem | null = null
   #reason = ""
+  #droppedInTransaction = false
   #tellGone = () => {}
 
   /** @param sequence the number of the next packet: the greeting was read before. */
@@ -49,6 +52,14 @@ export class Channel {
   /** Whether the connection is gone, for any reason. */
   get ended(): boolean {
     return this.#problem !== null
+  }
+
+  /**
+   * Whether the connection dropped inside a transaction and between two requests, so that no
+   * request could tell.
+   */
+  get droppedInTransaction(): boolean {
+    return this.#droppedInTransaction
   }
 
   /** Throws the `ConnectionError` that says why the connection is gone, if it is. */
@@ -83,6 +94,14 @@ export class Channel {
       this.#exchange = { handle, resolve, reject }
       this.#send(message)
     })
+  }
+
+  /** Sends a command that the server never answers, between two exchanges. */
+  tell(code: number, body: Buffer): void {
+    if (this.#problem === null && this.#exchange === null) {
+      this.#sequence = 0
+      this.#send(Buffer.concat([Buffer.from([code]), body]))
+    }
   }
 
   /** Sends a message inside of an exchange. */
@@ -186,8 +205,17 @@ export class Channel {
 
   /** The socket is gone, and we did not close it. */
   #drop(cause: string): void {
-    const reason = cause === "" ? "" : `: ${cause}`
-    this.#end("lost", `The connection to the server was lost${reason}. Try again.`)
+    if (this.#problem === null) {
+      // The server ends some of its sentences with a dot.
+      const reason = cause === "" ? "" : `: ${cause.replace(/\.$/, "")}`
+      this.#droppedInTransaction = this.inTransaction && this.#exchange === null
+      // Nobody knows whether a COMMIT that was sent went through.
+      const doubt = this.#droppedInTransaction ? "" : ", unless it was being committed"
+      const undone = this.inTransaction
+        ? ` The transaction that was open is rolled back${doubt}.`
+        : ""
+      this.#end("lost", `The connection to the server was lost${reason}.${undone} Try again.`)
+    }
     this.#socket.destroy()
   }
 
@@ -197,6 +225,7 @@ export class Channel {
     }
     this.#problem = problem
     this.#reason = reason
+    this.inTransaction = false
     const exchange = this.#exchange
     this.#exchange = null
     exchange?.reject(new ConnectionError(problem, reason))

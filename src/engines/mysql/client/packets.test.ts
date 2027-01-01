@@ -4,6 +4,8 @@ import { errorPacket, fakeNonce, greetingPacket } from "../../../../test/helpers
 import { RefusedError } from "../../../core/index.ts"
 import { lengthEncodedBytes, PacketReader, ProtocolViolation } from "./bytes.ts"
 import {
+  encodeExecute,
+  encodeFetch,
   encodeLogin,
   encodeSettings,
   hasExtendedTypes,
@@ -145,4 +147,20 @@ test("the end of a statement and a column are read", () => {
   })
   const extended = lengthEncodedBytes(Buffer.concat([Buffer.from([0]), text("uuid")]))
   assert.equal(readColumn(Buffer.concat([...names, extended, numbers]), true).extendedType, "uuid")
+})
+
+test("the values of a statement are sent apart from it, each as a text", () => {
+  const values = ["a'b", null, "", "é", ...Array.from({ length: 5 }, () => null), "z"]
+  const encoded = encodeExecute(258, values, true)
+  const expected = [
+    // The statement, the flag of a cursor, and how many times it runs.
+    ...[2, 1, 0, 0, 1, 1, 0, 0, 0],
+    // A bit for each NULL, and a byte that says that the types follow.
+    ...[0b11110010, 0b00000001, 1],
+    ...values.flatMap((value) => [value === null ? 6 : 253, 0]),
+    ...[3, 0x61, 0x27, 0x62, 0, 2, 0xc3, 0xa9, 1, 0x7a],
+  ]
+  assert.deepEqual([...encoded], expected)
+  assert.deepEqual([...encodeExecute(1, [], false)], [1, 0, 0, 0, 0, 1, 0, 0, 0])
+  assert.deepEqual([...encodeFetch(1, 1000)], [1, 0, 0, 0, 0xe8, 3, 0, 0])
 })

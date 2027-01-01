@@ -5,6 +5,7 @@ import { after, before, describe, test } from "node:test"
 import {
   accountPassword,
   type LoginServer,
+  onEach,
   rootPassword,
   startLoginServers,
 } from "../../../../test/helpers/login-servers.ts"
@@ -16,7 +17,8 @@ import {
   sslModes,
 } from "../../../core/index.ts"
 import { MysqlError } from "../errors.ts"
-import { openSession, type Session, type TextResult } from "./session.ts"
+import type { TextResult } from "./answers.ts"
+import { openSession, type Session } from "./session.ts"
 
 /** An account of a server, and how it logs in. */
 interface Account {
@@ -156,23 +158,8 @@ describe("logging in to MySQL and MariaDB", () => {
     }
   })
 
-  /** Runs the same checks on the four servers, and says which one fails. */
-  async function onEach(check: (server: LoginServer) => Promise<void>): Promise<void> {
-    assert.equal(servers.length, 4)
-    await Promise.all(
-      servers.map(async (server) => {
-        try {
-          await check(server)
-        } catch (error) {
-          const { image } = server.version
-          throw new Error(`${image}: ${error instanceof Error ? error.message : String(error)}`)
-        }
-      }),
-    )
-  }
-
   test("every account logs in, in every mode, and no password is readable without consent", async () => {
-    await onEach(async (server) => {
+    await onEach(servers, async (server) => {
       const root = await open(server)
       for (const { user, needsPassword } of accountsOf(server)) {
         for (const sslMode of sslModes) {
@@ -200,7 +187,7 @@ describe("logging in to MySQL and MariaDB", () => {
   })
 
   test("a wrong password and a missing one are told apart", async () => {
-    await onEach(async (server) => {
+    await onEach(servers, async (server) => {
       for (const { user } of accountsOf(server)) {
         assert.equal(await outcomeOf(server, { user, password: "wrong" }), "wrong-password", user)
         assert.equal(await outcomeOf(server, { user, password: null }), "password-missing", user)
@@ -211,7 +198,7 @@ describe("logging in to MySQL and MariaDB", () => {
   })
 
   test("a password that the server of MySQL has seen is proved without being sent", async () => {
-    await onEach(async (server) => {
+    await onEach(servers, async (server) => {
       if (server.version.isMariaDb) {
         return
       }
@@ -226,7 +213,7 @@ describe("logging in to MySQL and MariaDB", () => {
   })
 
   test("the certificate and the name of the host are checked", async () => {
-    await onEach(async (server) => {
+    await onEach(servers, async (server) => {
       const attempts: [Changes, RegExp][] = [
         [{ sslRootCert: certificate("self-signed") }, /not signed by an authority you trust/],
         [{ sslRootCert: null }, /not signed by an authority you trust/],
@@ -252,7 +239,7 @@ describe("logging in to MySQL and MariaDB", () => {
   })
 
   test("the server is described, with the program and the database", async () => {
-    await onEach(async (server) => {
+    await onEach(servers, async (server) => {
       const { image, isMariaDb } = server.version
       const session = await open(server, { database: "shop", applicationName: "my program" })
       assert.equal(session.isMariaDb, isMariaDb)
@@ -277,7 +264,7 @@ describe("logging in to MySQL and MariaDB", () => {
   })
 
   test("a plain statement gives its rows, several results, or its error", async () => {
-    await onEach(async (server) => {
+    await onEach(servers, async (server) => {
       const session = await open(server, { database: "shop" })
       const [row] = await session.query("SELECT 42 AS n, NULL, '', 'é 🐬'")
       const expected: (string | null)[][] = [["42", null, "", "é 🐬"]]
@@ -314,7 +301,7 @@ describe("logging in to MySQL and MariaDB", () => {
   })
 
   test("a file of this computer is never given, even when the server allows it", async () => {
-    await onEach(async (server) => {
+    await onEach(servers, async (server) => {
       const session = await open(server, { database: "shop" })
       await session.query("SET GLOBAL local_infile = ON")
       await session.query("CREATE TABLE stolen (line TEXT)")
@@ -329,7 +316,7 @@ describe("logging in to MySQL and MariaDB", () => {
   })
 
   test("a session that the server ends is over, and says so", async () => {
-    await onEach(async (server) => {
+    await onEach(servers, async (server) => {
       const session = await open(server)
       await session.query("SET SESSION wait_timeout = 1")
       await session.channel.gone
