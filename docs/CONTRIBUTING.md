@@ -72,7 +72,19 @@ npm run db:reset    # put the shop database back to the seed
 npm run db:down     # stop the server and keep its data
 ```
 
-`db:up` and `db:reset` take the id of an engine, as in `npm run db:up -- postgresql`. Without one they are for PostgreSQL, the only engine today.
+`db:up` and `db:reset` take the id of an engine, as in `npm run db:up -- mysql`. Without one they are for PostgreSQL, the only engine of PostuiSQL today. MySQL and MariaDB have a server for the work on their engines, which starts only when you name it:
+
+| Engine | Server | Port | Memory |
+| --- | --- | --- | --- |
+| `mysql` | MySQL 8.4 | `54330` | about 500 MB |
+| `mariadb` | MariaDB 11.8 | `54331` | about 250 MB |
+
+Their accounts are `postuisql`, which can do everything, and `readonly`. The password of each is its name. To open the client of one of them:
+
+```sh
+docker compose exec mysql mysql -upostuisql -ppostuisql shop
+docker compose exec mariadb mariadb -upostuisql -ppostuisql shop
+```
 
 To open it in PostuiSQL:
 
@@ -110,6 +122,8 @@ The files in `seed/` run in alphabetical order. They always produce the same row
 | `v_monthly_revenue` | 12 | view |
 | `mv_product_sales` | 40 | materialized view |
 | `audit.events` | 1,000,000 | large table |
+
+`seed/mysql/` has the same shop for MySQL and MariaDB, with the same rows. `audit.events` is in a second database, `shop_audit`. There is no materialized view, and `type_samples` has the types of those servers. To change a row of the shop, change it in both seeds.
 
 `seed/.postuisql/queries/` has a sample snippet for this database, with a chart.
 
