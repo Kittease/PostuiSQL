@@ -13,7 +13,13 @@ import { relationLayout } from "./structure/sections.ts"
 const invented: Engine = {
   id: "invented",
   name: "InventedDB",
-  capabilities: { schemas: true, databases: false, readOnly: true, explain: "plan" },
+  capabilities: {
+    schemas: true,
+    databases: false,
+    readOnly: true,
+    explain: "plan",
+    enforcesSizes: true,
+  },
   profile: inventedProfile,
   types: (definitions) => defaultEngine().types(definitions),
   dialect: inventedDialect,

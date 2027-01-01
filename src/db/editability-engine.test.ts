@@ -15,7 +15,13 @@ import { analyzeEditability } from "./editability.ts"
 const invented: Engine = {
   id: "invented",
   name: "InventedDB",
-  capabilities: { schemas: true, databases: false, readOnly: true, explain: "plan" },
+  capabilities: {
+    schemas: true,
+    databases: false,
+    readOnly: true,
+    explain: "plan",
+    enforcesSizes: true,
+  },
   profile: inventedProfile,
   types: () => assert.fail("The types are not asked for."),
   dialect: inventedDialect,

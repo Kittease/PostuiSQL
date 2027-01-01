@@ -8,7 +8,13 @@ function engine(id: string): Engine {
   return {
     id,
     name: id.toUpperCase(),
-    capabilities: { schemas: false, databases: false, readOnly: false, explain: "plan" },
+    capabilities: {
+      schemas: false,
+      databases: false,
+      readOnly: false,
+      explain: "plan",
+      enforcesSizes: true,
+    },
     profile: inventedProfile,
     types: () => assert.fail("The types are not asked for."),
     dialect: inventedDialect,

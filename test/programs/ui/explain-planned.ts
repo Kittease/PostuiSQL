@@ -19,7 +19,13 @@ export const expected: readonly string[] = [
 const planning: Engine = {
   id: "other",
   name: "OtherDB",
-  capabilities: { schemas: true, databases: true, readOnly: true, explain: "plan" },
+  capabilities: {
+    schemas: true,
+    databases: true,
+    readOnly: true,
+    explain: "plan",
+    enforcesSizes: true,
+  },
   profile: postgresqlEngine.profile,
   types: postgresqlEngine.types,
   dialect: postgresqlEngine.dialect,

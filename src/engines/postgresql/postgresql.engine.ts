@@ -11,7 +11,13 @@ import { createTypeRegistry } from "./types.ts"
 export const postgresqlEngine: Engine = {
   id: "postgresql",
   name: "PostgreSQL",
-  capabilities: { schemas: true, databases: true, readOnly: true, explain: "measure" },
+  capabilities: {
+    schemas: true,
+    databases: true,
+    readOnly: true,
+    explain: "measure",
+    enforcesSizes: true,
+  },
   profile: postgresqlProfile,
   types: (definitions) => createTypeRegistry(definitions),
   dialect: postgresqlDialect,

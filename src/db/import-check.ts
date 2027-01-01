@@ -117,18 +117,25 @@ export function cellChecks(
     definitions.push({ kind: "enum", oid, name, arrayOid: 0, labels })
   }
   const registry = engine.types(definitions)
+  const { enforcesSizes } = engine.capabilities
   return columns.map((column) => {
     const codec = registry.codec(column.typeOid)
-    return (value: Value) => problemOf(value, column, codec)
+    return (value: Value) => problemOf(value, column, codec, enforcesSizes)
   })
 }
 
-function problemOf(value: Value, column: Column, codec: Codec): string | null {
+function problemOf(
+  value: Value,
+  column: Column,
+  codec: Codec,
+  enforcesSizes: boolean,
+): string | null {
   if (value === null) {
     return column.nullable ? null : needsValue
   }
   try {
-    return sizeProblem(codec.encode(value), column.typeName)
+    const text = codec.encode(value)
+    return enforcesSizes ? sizeProblem(text, column.typeName) : null
   } catch (error) {
     if (error instanceof InvalidValueError) {
       return error.message

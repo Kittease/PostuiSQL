@@ -23,7 +23,7 @@ function engineThat(explain: Capabilities["explain"]): Engine {
     ...postgresqlEngine,
     id: explain,
     name: "OtherDB",
-    capabilities: { schemas: true, databases: true, readOnly: true, explain },
+    capabilities: { schemas: true, databases: true, readOnly: true, explain, enforcesSizes: true },
     readPlan: (_connection, sql, { analyze }) => {
       asked.push(`${analyze ? "measure" : "plan"} ${sql}`)
       return Promise.resolve(barePlan({ label: "QUERY PLAN", below: [{ label: "SCAN orders" }] }))

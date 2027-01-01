@@ -38,6 +38,7 @@ test("PostgreSQL has its name, and can do all that the interface asks about", ()
     databases: true,
     readOnly: true,
     explain: "measure",
+    enforcesSizes: true,
   })
   const server = { version: "18.1", versionNumber: 180_001, encrypted: true }
   assert.equal(describeServer(server), "PostgreSQL 18.1")

@@ -22,7 +22,13 @@ import { withFile } from "../../helpers/sqlite.ts"
 const engine: Engine = {
   id: "sqlite",
   name: "SQLite",
-  capabilities: { schemas: true, databases: false, readOnly: true, explain: "plan" },
+  capabilities: {
+    schemas: true,
+    databases: false,
+    readOnly: true,
+    explain: "plan",
+    enforcesSizes: false,
+  },
   profile: inventedProfile,
   types: (definitions) => createTypeRegistry(definitions),
   dialect: sqliteDialect,

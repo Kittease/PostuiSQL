@@ -29,6 +29,11 @@ export interface Capabilities {
    * write nothing, and `measure` also those that write, and undoes them.
    */
   readonly explain: "plan" | "measure-reads" | "measure"
+  /**
+   * Whether the server refuses a value that is longer or has more digits than the type of its column
+   * says, as `numeric(5,2)`. When false, an import does not refuse it either.
+   */
+  readonly enforcesSizes: boolean
 }
 
 /** How an engine tells the row level security of a table. */
