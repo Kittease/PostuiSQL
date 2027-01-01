@@ -5,6 +5,16 @@ import { takeSlot } from "./slots.ts"
 
 const launcher = fileURLToPath(import.meta.resolve("scriptc/launcher.mjs"))
 
+/**
+ * With many checkouts, the programs that scriptc 0.6.0 leaves running for the next compile fill the
+ * memory, and the slots do not count them. Neither variable is documented.
+ *
+ * - The type checker has up to 450 MB.
+ * - The code generator has up to 1.3 GB, for 10 minutes, and there are as many as compiles ran at the
+ *   same time, in each checkout.
+ */
+const withoutServers = { SCRIPTC_CHECKER_SERVER: "0", SCRIPTC_CODEGEN_SERVER: "0" }
+
 async function start(args: readonly string[], options: Parameters<typeof run>[2]): Promise<End> {
   try {
     return await run(process.execPath, [launcher, ...args], options)
@@ -25,9 +35,7 @@ export async function runScriptc(args: readonly string[], stdio: "inherit" | "pi
   }
   const giveBack = await takeSlot(queue)
   try {
-    // scriptc 0.6.0 leaves its type checker running for the next compile, with up to 450 MB. With
-    // many checkouts, those idle programs fill the memory. The variable is not documented.
-    const env = { SCRIPTC_CHECKER_SERVER: "0", ...process.env }
+    const env = { ...withoutServers, ...process.env }
     // The signals are forwarded because its slot must not be free while scriptc still runs.
     return await start(args, { stdio, env, forwardSignals: true })
   } finally {
