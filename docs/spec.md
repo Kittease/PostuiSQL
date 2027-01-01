@@ -1110,6 +1110,7 @@ interface Engine {
   readonly buildComparison: (statement: ChangeStatement, catalog: ChangeCatalog) => ComparisonQuery // why it matched no row
   readonly readPlan: (connection: Connection, sql: string, options: ReadPlanOptions) => Promise<ReadPlan>
   readonly admin: AdminRules // sizes, roles and grants: see "Admin screens"
+  readonly structure: StructureRules | null // see "Changing tables", null without forms for it
 }
 
 interface EngineDriver {
@@ -1577,7 +1578,7 @@ It fails when a test, a snapshot, or a line of `docs/keys.md` or `docs/cli.md` o
 
 ## Changing tables
 
-Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Nothing of it is built yet.**
+Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Built**: the types, and what runs a plan (TSQL-244). No engine writes a plan yet, and nothing is on the screen.
 
 - **One form is one change.** A form leads to the review of its SQL, and the review runs it. Changes of structure do not wait in a queue.
 - **The review is its own**, not the one of the change queue. That one promises a single transaction, conflicts found row by row, and `u`. No engine can undo a change of structure once it is committed, and MySQL and MariaDB have no transaction for it.
@@ -1750,7 +1751,7 @@ When something is lost, `Enter` asks once more, in a `danger` question whose `En
 | After it has run | cannot be undone | cannot be undone | cannot be undone |
 
 - On MySQL and MariaDB, **a form writes one statement that changes something**, with several parts when it needs them: `ALTER TABLE ... ADD COLUMN ..., ADD CONSTRAINT ...`. So there is no half of a change. A ticket that would need two has to say which one stays.
-- When the connection is lost while it runs, the message says that the table may have been changed, as for a `COMMIT`, and the structure is read again.
+- When the connection is lost during the `COMMIT`, or during a statement that runs without a transaction, the message says that the table may have been changed. Before the `COMMIT`, the server undoes everything, and the message says that nothing was changed. The structure is read again in both cases.
 - No form offers `CASCADE`, since the review could not say what goes with it. The server refuses, and its detail names what depends on the table.
 
 **Waiting for others.** A change waits until nobody uses the table, and everybody who comes after waits behind it: one forgotten transaction could stop an application. So it gives up after 5 seconds, and nothing is changed: `public.orders is used by another session. Nothing was changed: try again later.`
@@ -1843,13 +1844,23 @@ interface StructurePlan {
 interface StructureRules {
   /** The fields of each form, their choices, the types to suggest, and the sentences for what is missing. */
   readonly offers: (server: ServerInfo) => StructureOffers // the version decides too
-  readonly plan: (connection: Connection, change: StructureChange, table: TableParts | null) => Promise<StructurePlan>
+  readonly plan: (connection: Connection, change: StructureChange, table: TableParts | null, options?: StructureOptions) => Promise<StructurePlan>
 }
+
+type StructureResult =
+  | { ok: true; warning: string | null } // when the settings could not be put back
+  | { ok: false; message: string; statement: number | null; kept: number; error: ServerError | null } // which one failed, how many stay
 ```
+
+All of them are in `src/core/structure.ts`.
 
 - `Engine.structure` is a `StructureRules`, or null for an engine that has none yet: the actions then say `The tables of MySQL cannot be changed from forms. Write the statement in the SQL panel.` So each engine is a ticket of its own, and PostgreSQL goes first.
 - `plan` can ask the server, as `readPlan` does, for what the catalog does not have. It changes nothing, and rejects with a `RefusedError` whose message is for the user.
-- `DataService.changeStructure(connection, plan, { signal })` runs a plan, and gives how many statements stay when it fails. The drivers share one function for it, in `src/db/structure.ts`, which uses `Connection.transaction` or `query`. It is refused on a read-only connection and in a transaction of the user, as `apply` is.
+- `DataService.changeStructure(connection, plan, { signal })` runs a plan, and gives how many statements stay when it fails. The drivers share one function for it, in `src/db/structure.ts`, which uses `Connection.transaction` or `execute`. It is refused on a read-only connection and in a transaction of the user, as `apply` is.
+  - Each text of a plan is sent as one statement: the server refuses one that hides another.
+  - `before` runs first, then `unchanged`, `check`, the statements and `check` again. A row counts when the first `check` did not give it.
+  - `after` also runs after a failure and a cancel, each of its statements even when another one fails. It does not when the session is lost, since its settings went with it.
+  - A cancel rejects when nothing was changed. When something stays, it is a failure that says how much.
 - `src/sql/fragment.ts` checks a piece of SQL that is typed, and `src/sql/table-statement.ts` finds the parts of a `CREATE TABLE`, for SQLite, MySQL and MariaDB. Both receive the dialect.
 - The interface is in `src/ui/structure-changes/`. What it holds belongs to the connection that it was made on, and goes with it (`followConnection`). The review runs on that connection, never on "the one there is now".
 
