@@ -1,5 +1,7 @@
 // The SQL of SQLite, read and written by the functions of `src/sql`, and checked with a real SQLite
 // where it can tell who is right: that of Node.
+// Not run natively: scriptc compiles deepEqual only for two values of the same type.
+// `test/programs/config/sqlite-dialect.ts` compares the dialect natively.
 import assert from "node:assert/strict"
 import { DatabaseSync } from "node:sqlite"
 import { describe, test } from "node:test"

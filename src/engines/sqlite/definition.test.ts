@@ -1,3 +1,5 @@
+// Not run natively: scriptc compiles deepEqual only for two values of the same type.
+// `catalog.test.ts` reads definitions natively.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
