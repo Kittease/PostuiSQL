@@ -1,8 +1,16 @@
 // The keys that change the saved profiles, in their panel and in their form.
+import { otherEngines } from "../../engines/index.ts"
 import { checkForm } from "../components/dialog.ts"
 import type { Action, Mode } from "../keymap/keymap.ts"
 import type { App } from "../panel.ts"
-import { createProfile, deleteProfile, duplicateProfile, editProfile } from "./manage.ts"
+import {
+  createOtherProfile,
+  createProfile,
+  deleteProfile,
+  describeOtherProfile,
+  duplicateProfile,
+  editProfile,
+} from "./manage.ts"
 import { profileFormComponent } from "./profile-form.ts"
 import { currentProfile, currentTemporary } from "./saved.ts"
 
@@ -11,6 +19,16 @@ const always: readonly Mode[] = ["normal", "insert"]
 
 // After the key that disconnects, which matters more when there is no room for every hint.
 export const order = 110
+
+/** It has no hint: the line of hints stays the one of PostgreSQL. The help has it. */
+function otherProfileAction(app: App): Action {
+  return {
+    id: "profiles.new-other",
+    description: describeOtherProfile(),
+    bindings: [{ context: "panel:profiles", keys: "N" }],
+    run: () => app.run(() => createOtherProfile(app)),
+  }
+}
 
 /** The actions on the profile under the cursor, and the one of the form. */
 export function profilesActions(app: App): readonly Action[] {
@@ -23,6 +41,7 @@ export function profilesActions(app: App): readonly Action[] {
       bindings: [{ context: "panel:profiles", keys: "n" }],
       run: () => app.run(() => createProfile(app)),
     },
+    ...(otherEngines().length === 0 ? [] : [otherProfileAction(app)]),
     {
       id: "profiles.edit",
       description: "edit the profile",

@@ -1,9 +1,18 @@
 // The connection that the environment or a `.env` file gives, offered after the saved profiles.
 import { isAbsolute } from "node:path"
-import { type Profile, profileNameRule, type Scope, visible } from "../../core/index.ts"
+import {
+  fileProfile,
+  type Profile,
+  profileNameRule,
+  type Scope,
+  type ScopedRef,
+  visible,
+} from "../../core/index.ts"
+import { isFile } from "../../engines/index.ts"
 import { notify } from "../actions.ts"
 import type { FormNote } from "../components/dialog.ts"
 import { goToItem } from "../components/list.ts"
+import { nameForFile } from "../file-path.ts"
 import type { App } from "../panel.ts"
 import type { TemporaryProfile } from "../panels/profiles.state.ts"
 import { connectToServer, describeTarget, switchDatabase } from "../session.ts"
@@ -91,6 +100,12 @@ export function draftOfTemporary(
 ): { readonly draft: ProfileDraft; readonly note: FormNote | null } {
   const { target, options } = server
   const { host, port, database, user, sslMode, readOnly, engine } = target
+  if (engine !== undefined && isFile(target)) {
+    const short = nameForFile(database)
+    const isNew = profiles.items.every(({ name }) => name !== short)
+    const ref: ScopedRef = { scope, name: isNew ? short : "" }
+    return { draft: draftOf(fileProfile(ref, engine, database, readOnly)), note: null }
+  }
   const isFree = profiles.items.every(({ name }) => name !== database)
   const name = isFree && profileNameRule(database) === null ? database : ""
   // A relative path starts from another directory in a profile.

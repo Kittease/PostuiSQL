@@ -111,13 +111,21 @@ export interface PastedFields {
   readonly note: FormNote | null
   /** The name of the field to go to, or null to stay on the same one. */
   readonly focus: string | null
+  /** Other fields for the form, with their values, when the text needs them. */
+  readonly replacement?: FormReplacement
+}
+
+/** What takes the place of the fields of a form while it is open. */
+export interface FormReplacement {
+  readonly message: string
+  readonly fields: readonly FormField[]
 }
 
 /** Something to try with the values of a form, while it stays open. */
 export interface FormCheck {
   /** What it does, as in `Testing the connection`. */
   readonly label: string
-  /** The names of the fields that must be valid first. */
+  /** The names of the fields that must be valid first. Those that the form does not have are ignored. */
   readonly needs: readonly string[]
   /** Gives what the form then says. Should reject as cancelled once the signal is aborted. */
   readonly run: (values: FormValues, signal: AbortSignal) => Promise<FormNote>
@@ -128,8 +136,9 @@ export interface FormDialog {
   readonly kind: "form"
   readonly serial: number
   readonly title: string
-  readonly message: string
-  readonly fields: readonly FieldState[]
+  /** This and the fields only change together, when a text brings others: see `FormReplacement`. */
+  message: string
+  fields: readonly FieldState[]
   /** The component whose keys work in this form beside those of every form, or an empty string. */
   readonly component: string
   readonly paste: (text: string, values: FormValues) => PastedFields | null
@@ -432,6 +441,12 @@ export function pasteInForm(state: AppState, text: string): boolean {
 /** Puts what a text says in the fields. */
 function fillForm(dialog: FormDialog, pasted: PastedFields): void {
   valuesChanged(dialog)
+  const { replacement } = pasted
+  if (replacement !== undefined) {
+    dialog.message = replacement.message
+    dialog.fields = replacement.fields.map(openField)
+    dialog.focused = Math.min(dialog.focused, dialog.fields.length - 1)
+  }
   for (const field of dialog.fields) {
     const value = pasted.values[field.name]
     if (value !== undefined) {

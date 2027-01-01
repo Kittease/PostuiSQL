@@ -3,6 +3,7 @@ import { isAbsolute } from "node:path"
 import { profileNameRule, type UrlFields } from "../../core/index.ts"
 import { engineOfUrl } from "../../engines/index.ts"
 import type { FormNote, FormValues, PastedFields } from "../components/dialog.ts"
+import { nameForFile } from "../file-path.ts"
 
 /** What a pasted URL says, for a form that holds a profile. */
 export interface PastedUrl {
@@ -33,6 +34,17 @@ export function readPastedUrl(text: string, current: FormValues): PastedUrl | nu
     const { database, sslRootCert: certificate, left, warnings } = read
     const name = current.name ?? ""
     const values: Record<string, string> = {}
+    if (engine.profile.files !== null) {
+      values.name = name === "" ? nameForFile(database) : name
+      values.path = database
+      const note: FormNote = { level: "info", text: "Filled from the URL." }
+      return {
+        valid: true,
+        fields: { values, note, focus: "name" },
+        certificate: null,
+        engine: engine.id,
+      }
+    }
     // A name to start from, which the user can change.
     values.name = name === "" && profileNameRule(database) === null ? database : name
     values.host = read.host

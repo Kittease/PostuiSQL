@@ -2,15 +2,17 @@
 import {
   type ActiveProfile,
   activeProfile,
+  fileProfile,
   type Profile,
   profileWithName,
   type Scope,
   type ScopedRef,
+  targetOf,
 } from "../../core/index.ts"
-import { defaultEngine } from "../../engines/index.ts"
+import { defaultEngine, engineWithId, hasPassword, otherEngines } from "../../engines/index.ts"
 import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
-import { confirm, type FormNote } from "../components/dialog.ts"
+import { confirm, type FormNote, select } from "../components/dialog.ts"
 import type { App } from "../panel.ts"
 import { isConnectedTo, offerToSave, sentence } from "../session.ts"
 import {
@@ -43,6 +45,48 @@ export async function createProfile(app: App): Promise<void> {
     readOnly: false,
   })
   await askAndSave(app, "New profile", draft, null)
+}
+
+/** What `createOtherProfile` does, with the names of the engines. */
+export function describeOtherProfile(): string {
+  return `create a profile of ${otherEngines()
+    .map(({ name }) => name)
+    .join(" or ")}`
+}
+
+/** Asks for a new profile of another engine than the one of `createProfile`, and saves it. */
+export async function createOtherProfile(app: App): Promise<void> {
+  const others = otherEngines()
+  const [first] = others
+  const id =
+    others.length > 1
+      ? await select(app, {
+          title: "New profile",
+          options: others.map(({ id: value, name: label }) => ({ value, label })),
+        })
+      : (first?.id ?? null)
+  if (id === null) {
+    return
+  }
+  const { name: engineName, profile: rules } = engineWithId(id)
+  const ref: ScopedRef = { scope: scopeOfNew(app), name: "" }
+  const { scope, name } = ref
+  const profile: Profile =
+    rules.files === null
+      ? {
+          scope,
+          name,
+          host: "localhost",
+          port: rules.defaultPort ?? 0,
+          database: "",
+          user: "",
+          sslMode: "prefer",
+          sslRootCert: null,
+          readOnly: false,
+          engine: id,
+        }
+      : fileProfile(ref, id, "", false)
+  await askAndSave(app, `New ${engineName} profile`, draftOf(profile), null)
 }
 
 /** Asks what to change in the profile under the cursor, and saves it. */
@@ -109,7 +153,9 @@ export async function deleteProfile(app: App): Promise<void> {
   await services.config.profiles.remove(ref)
   await loadProfiles(app)
   notify(state, `The profile ${name} is deleted.`, "success")
-  await offerToForget(app, ref)
+  if (hasPassword(targetOf(profile))) {
+    await offerToForget(app, ref)
+  }
 }
 
 /** Whether the app is connecting to that profile, which must not change meanwhile. Says so. */
@@ -274,10 +320,17 @@ async function finish(
   } else {
     notify(state, `${name} is saved in ${place}.`, "success")
   }
-  if (saved !== null && (saved.scope !== scope || saved.name !== name)) {
-    await movePassword(app, { scope: saved.scope, name: saved.name }, ref)
+  const keepsPassword = hasPassword(targetOf(profile))
+  if (saved !== null && hasPassword(targetOf(saved))) {
+    const from: ScopedRef = { scope: saved.scope, name: saved.name }
+    if (!keepsPassword) {
+      // A later profile with this name would use it.
+      await offerToForget(app, from)
+    } else if (saved.scope !== scope || saved.name !== name) {
+      await movePassword(app, from, ref)
+    }
   }
-  if (password !== "") {
+  if (password !== "" && keepsPassword) {
     // The user has just typed it: an offer declined for another one does not count.
     state.session.declined.delete(`${scope}/${name}`)
     await offerToSave(app, ref, password)

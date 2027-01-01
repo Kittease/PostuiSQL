@@ -3,10 +3,12 @@ import {
   type ConfigDirectories,
   defaultEngineId,
   type Engine,
+  fileProfile,
   hasControlCharacter,
   isProfileHost,
   isSslMode,
   type Profile,
+  type ProfileField,
   profileNameRule,
   type Scope,
   type ScopedRef,
@@ -14,7 +16,13 @@ import {
   targetOf,
 } from "../../core/index.ts"
 import { engineWithId } from "../../engines/index.ts"
-import { type FormField, type FormNote, type FormValues, form } from "../components/dialog.ts"
+import {
+  type FormField,
+  type FormNote,
+  type FormValues,
+  form,
+  type PastedFields,
+} from "../components/dialog.ts"
 import type { App } from "../panel.ts"
 import { testConnection } from "../session.ts"
 import { describeCertificate, type PastedUrl, readPastedUrl, readTypedUrl } from "./pasted-url.ts"
@@ -49,6 +57,7 @@ export function draftOf(profile: Profile, name: string = profile.name): ProfileD
   values.host = profile.host
   values.port = String(profile.port)
   values.database = profile.database
+  values.path = profile.database
   values.user = profile.user
   values.password = ""
   values.sslMode = profile.sslMode
@@ -68,11 +77,14 @@ export function profileOfDraft({ values, certificate, engine }: ProfileDraft): P
   const sslMode = isSslMode(mode) ? mode : "prefer"
   const scope: Scope = text("scope") === "repo" ? "repo" : "user"
   const [name, host, database, user] = [text("name"), text("host"), text("database"), text("user")]
-  const port =
-    text("port") === "" ? (engineWithId(engine).profile.defaultPort ?? 0) : Number(text("port"))
+  const readOnly = text("readOnly") === "true"
+  const { defaultPort, files } = engineWithId(engine).profile
+  if (files !== null) {
+    return fileProfile({ scope, name }, engine, files.resolve(text("path")), readOnly)
+  }
+  const port = text("port") === "" ? (defaultPort ?? 0) : Number(text("port"))
   // The authorities of the system are only accepted with a full check.
   const sslRootCert = certificate === "system" && sslMode !== "verify-full" ? null : certificate
-  const readOnly = text("readOnly") === "true"
   return engine === defaultEngineId
     ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
     : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
@@ -172,6 +184,13 @@ function fieldsOf(
       value: values.sslMode ?? "",
       options: sslModes.map((mode) => ({ value: mode, label: mode })),
     },
+    {
+      name: "path",
+      label: "File",
+      value: values.path ?? "",
+      required: true,
+      validate: refuseControl,
+    },
     { name: "readOnly", label: "Read-only", kind: "toggle", value: values.readOnly ?? "" },
     {
       name: "scope",
@@ -185,6 +204,21 @@ function fieldsOf(
   return fields.filter(({ name }) => shown.includes(name))
 }
 
+/** What says where to connect, which a test of the connection needs, for every engine. */
+const testedFields: readonly ProfileField[] = ["host", "port", "database", "user", "path"]
+
+/** What the form says above its fields. */
+function messageOf({ profile: rules }: Engine, certificate: string | null): string {
+  if (rules.files !== null) {
+    return "A path that is not whole starts from the directory where PostuiSQL was opened."
+  }
+  const checked =
+    certificate === null
+      ? ""
+      : ` The server is checked against ${describeCertificate(certificate)}.`
+  return `Paste a ${rules.urlSchemes[0] ?? ""}:// URL to fill the form.${checked}`
+}
+
 /** Asks to fill in a profile. Gives null when the user cancels. */
 export async function askProfile(
   app: App,
@@ -192,30 +226,39 @@ export async function askProfile(
 ): Promise<ProfileDraft | null> {
   const { title, draft, saved, note } = options
   let { certificate, engine } = draft
-  const { profile: rules } = engineWithId(engine)
-  const checked =
-    certificate === null
-      ? ""
-      : ` The server is checked against ${describeCertificate(certificate)}.`
-  const take = (pasted: PastedUrl | null) => {
-    if (pasted?.valid === true) {
-      certificate = pasted.certificate
-      engine = pasted.engine
+  const take = (pasted: PastedUrl | null, current: FormValues): PastedFields | null => {
+    if (pasted === null || !pasted.valid) {
+      return pasted?.fields ?? null
     }
-    return pasted?.fields ?? null
+    certificate = pasted.certificate
+    if (pasted.engine === engine) {
+      return pasted.fields
+    }
+    engine = pasted.engine
+    const next: ProfileDraft = { values: current, certificate, engine }
+    return {
+      values: pasted.fields.values,
+      note: pasted.fields.note,
+      focus: pasted.fields.focus,
+      // Those of the other engine, with what both have. The URL then fills them.
+      replacement: {
+        message: messageOf(engineWithId(engine), null),
+        fields: fieldsOf(app, { title, draft: next, saved, note }, engineWithId(engine)),
+      },
+    }
   }
   const values = await form(app, {
     title,
-    message: `Paste a ${rules.urlSchemes[0] ?? ""}:// URL to fill the form.${checked}`,
+    message: messageOf(engineWithId(engine), certificate),
     fields: fieldsOf(app, options, engineWithId(engine)),
     note,
     component: profileFormComponent,
-    onPaste: (text, current) => take(readPastedUrl(text, current)),
+    onPaste: (text, current) => take(readPastedUrl(text, current), current),
     // Not every terminal marks a paste: the URL is then typed in the first field.
-    onTyped: (current) => take(readTypedUrl(current, draft.values.name ?? "")),
+    onTyped: (current) => take(readTypedUrl(current, draft.values.name ?? ""), current),
     check: {
       label: "Testing the connection",
-      needs: rules.fields.filter((field) => field !== "password" && field !== "sslMode"),
+      needs: testedFields,
       run: (current, signal) => {
         const target = targetOf(profileOfDraft({ values: current, certificate, engine }))
         const password = current.password ?? ""

@@ -206,6 +206,7 @@ export function actionsOnList(state: AppState, target: ListTarget): readonly Act
       id: "list.previous-match",
       description: "go to the previous match",
       bindings: [inList("N")],
+      yields: () => (target.list()?.search.pattern ?? "") === "",
       run: ({ count }) => onList((list) => nextMatch(list, -count)),
     },
     {
