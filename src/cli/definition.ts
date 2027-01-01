@@ -70,6 +70,12 @@ export type CommandDefinition = {
   output?: readonly OutputKey[]
   /** Shown in the help, and in the guide with their answers. They all succeed. */
   examples?: readonly CommandExample[]
+  /**
+   * Keeps the command short in the guide, which has few lines left: its usage and the names of its
+   * keys, on one line. The arguments, the flags, the keys and the examples are then only in its
+   * `--help`, so its usage has to say what a flag accepts.
+   */
+  brief?: boolean
 }
 
 /** A command: its definition and what it does. */

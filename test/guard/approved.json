@@ -106,6 +106,16 @@
       "reason": "TSQL-160 lets the tests of the snippets choose where the output goes. Without a choice, they run as before."
     },
     {
+      "name": "src/cli/guide.test.ts › the guide › has every command with its arguments, flags, keys and an example",
+      "now": "7c38e15a192f",
+      "reason": "TSQL-262 adds commands that the guide keeps on one line, because it may only have 400 lines. The test still checks every command of v0.1.0 in the same way, and a new one checks that the guide has the usage and the keys of a brief command and that its --help has the rest."
+    },
+    {
+      "name": "src/cli/guide.test.ts › the guide › has the keys of every command, there or in the command it refers to",
+      "now": "2b8543911990",
+      "reason": "TSQL-262 adds commands that the guide keeps on one line, because it may only have 400 lines. The test still checks every command of v0.1.0 in the same way, and a new one checks that the guide has the usage and the keys of a brief command and that its --help has the rest."
+    },
+    {
       "name": "src/config/paths.test.ts › repository directory › the search stops at the home directory",
       "now": "836904686ae8",
       "reason": "TSQL-153 checks one more case."

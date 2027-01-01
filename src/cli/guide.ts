@@ -217,6 +217,19 @@ function commandSection(
   ]
 }
 
+/** A command that is only named here: its `--help` has the rest. */
+function briefSection(command: CommandDefinition): string[] {
+  const { name, summary, output = [] } = command
+  const keys = output.map((key) => `\`${key.name}\``).join(", ")
+  const more = `\`postuisql ${name} --help\` describes them, with an example`
+  return [
+    "",
+    `### ${name}`,
+    "",
+    `${summary}. Usage: \`${usage(command)}\`. Keys of a row: ${keys}. ${more}.`,
+  ]
+}
+
 /** Writes the guide for these commands, in Markdown. */
 export function guideDocument(commands: readonly CommandDefinition[]): string {
   const lines = [
@@ -237,8 +250,15 @@ export function guideDocument(commands: readonly CommandDefinition[]): string {
     "",
     "## Commands",
   ]
-  for (const [index, command] of commands.entries()) {
-    lines.push(...commandSection(command, commands[index - 1]))
+  // The last command whose keys are described.
+  let previous: CommandDefinition | undefined
+  for (const command of commands) {
+    if (command.brief === true) {
+      lines.push(...briefSection(command))
+    } else {
+      lines.push(...commandSection(command, previous))
+      previous = command
+    }
   }
   return `${lines.join("\n")}\n`
 }

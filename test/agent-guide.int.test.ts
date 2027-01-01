@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { delimiter, dirname, join } from "node:path"
 import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { commands } from "../src/cli/commands/index.ts"
 import { type CliResult, createCliProject } from "./helpers/cli.ts"
 import { createTestDatabase } from "./helpers/db.ts"
 import { runInTerminal, withoutTerminal } from "./helpers/terminal.ts"
@@ -145,5 +146,19 @@ describe("each example of the guide answers what the guide says", () => {
       const told = command.includes(" --summary") ? stderr : stderr.replace(/^.* in 12 ms\n/gm, "")
       assert.deepEqual(asShown(runInPipe(command)), { status, stdout, stderr: told })
     })
+  }
+})
+
+describe("each example that only --help shows answers what its definition says", () => {
+  for (const { brief, examples = [] } of commands) {
+    for (const { command, stdout, stderr = "", status = 0 } of brief === true ? examples : []) {
+      test(command, { skip: withoutTerminal }, async () => {
+        const answer = asShown(await runOnTerminal(command))
+        assert.deepEqual(
+          [answer.status, answer.stdout.trimEnd(), answer.stderr.trimEnd()],
+          [status, stdout, stderr],
+        )
+      })
+    }
   }
 })
