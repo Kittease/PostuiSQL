@@ -11,6 +11,31 @@
       "reason": "TSQL-160 changes what a script gets: in a pipe or a file, stderr no longer has the count and the time. query --summary gives them back, and the guide says so. A terminal shows the same as before."
     },
     {
+      "name": "docs/cli.md › profiles list › ------- ----- --------- ---- -------- ---- ------- ---------",
+      "now": "removed",
+      "reason": "TSQL-188 adds the last key engine to profiles list and profiles show, as docs/spec.md planned for the first engine after PostgreSQL. Every key of v0.1.0 is still there, with the same name, order and value: what reads them by name or by position goes on working."
+    },
+    {
+      "name": "docs/cli.md › profiles list › name scope host port database user sslmode read_only",
+      "now": "removed",
+      "reason": "TSQL-188 adds the last key engine to profiles list and profiles show, as docs/spec.md planned for the first engine after PostgreSQL. Every key of v0.1.0 is still there, with the same name, order and value: what reads them by name or by position goes on working."
+    },
+    {
+      "name": "docs/cli.md › profiles list › shop repo localhost 5432 shop ada prefer false",
+      "now": "removed",
+      "reason": "TSQL-188 adds the last key engine to profiles list and profiles show, as docs/spec.md planned for the first engine after PostgreSQL. Every key of v0.1.0 is still there, with the same name, order and value: what reads them by name or by position goes on working."
+    },
+    {
+      "name": "docs/cli.md › profiles list › shop-ro repo localhost 5432 shop ada prefer true",
+      "now": "removed",
+      "reason": "TSQL-188 adds the last key engine to profiles list and profiles show, as docs/spec.md planned for the first engine after PostgreSQL. Every key of v0.1.0 is still there, with the same name, order and value: what reads them by name or by position goes on working."
+    },
+    {
+      "name": "docs/cli.md › profiles show › [{\"name\":\"shop\",\"scope\":\"repo\",\"host\":\"localhost\",\"port\":5432,\"database\":\"shop\",\"user\":\"ada\",\"sslmod… (2e5e4fdcd103)",
+      "now": "removed",
+      "reason": "TSQL-188 adds the last key engine to profiles list and profiles show, as docs/spec.md planned for the first engine after PostgreSQL. Every key of v0.1.0 is still there, with the same name, order and value: what reads them by name or by position goes on working."
+    },
+    {
       "name": "docs/cli.md › query › $ postuisql query shop \"UPDATE products SET stock = :stock WHERE id = :id RETURNING id, stock\" --par… (d013a1e05d42)",
       "now": "removed",
       "reason": "TSQL-160 changes what a script gets: in a pipe or a file, stderr no longer has the count and the time. query --summary gives them back, and the guide says so. A terminal shows the same as before."
@@ -29,6 +54,11 @@
       "name": "docs/cli.md › schema show › [{\"schema\":\"public\",\"name\":\"order_line_returns\",\"kind\":\"table\",\"estimated_rows\":200,\"columns\":[{\"nam… (bea211cefac1)",
       "now": "removed",
       "reason": "TSQL-142 adds the row level security policies to what schema show prints: every earlier key is still there."
+    },
+    {
+      "name": "src/cli/commands/profiles.test.ts › profiles list › prints every profile with the documented keys",
+      "now": "f83b1b06369b",
+      "reason": "TSQL-188 adds the last key engine to profiles list and profiles show, as docs/spec.md planned for the first engine after PostgreSQL. Every key of v0.1.0 is still there, with the same name, order and value: what reads them by name or by position goes on working."
     },
     {
       "name": "src/cli/commands/query.test.ts › --limit › `${limit} of 100 rows`",

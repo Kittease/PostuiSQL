@@ -174,12 +174,9 @@ function consoleBlock(examples: readonly CommandExample[]): string[] {
   return lines
 }
 
-/** Whether a list of keys starts with all those of another one. */
-function startsWithKeys(keys: readonly OutputKey[], start: readonly OutputKey[]): boolean {
-  return start.every(({ name, description }, index) => {
-    const key = keys[index]
-    return key !== undefined && key.name === name && key.description === description
-  })
+/** Whether a list of keys has one with the same name and description. */
+function hasKey(keys: readonly OutputKey[], { name, description }: OutputKey): boolean {
+  return keys.some((key) => key.name === name && key.description === description)
 }
 
 /** The keys of the rows. Those of a command described just before are not repeated. */
@@ -189,8 +186,9 @@ function keyItems(command: CommandDefinition, previous: CommandDefinition | unde
     return ["", "The keys of a row are the columns of the result."]
   }
   const known = previous?.output ?? []
-  const isLonger = previous !== undefined && known.length > 0 && startsWithKeys(output, known)
-  const own = isLonger ? output.slice(known.length) : output
+  const isLonger =
+    previous !== undefined && known.length > 0 && known.every((key) => hasKey(output, key))
+  const own = isLonger ? output.filter((key) => !hasKey(known, key)) : output
   const title = isLonger ? `Keys of a row: those of \`${previous.name}\`, then:` : "Keys of a row:"
   return ["", title, ...own.map(({ name, description }) => item(name, description))]
 }

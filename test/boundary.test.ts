@@ -40,7 +40,16 @@ const documentation: ReadonlyMap<string, readonly string[]> = new Map([
       "The password came from PGPASSWORD.",
     ],
   ],
-  ["src/cli/commands/profiles.commands.ts", ["as for libpq"]],
+  [
+    "src/cli/commands/profiles.commands.ts",
+    // What the examples print.
+    [
+      "as for libpq",
+      "prefer   false      postgresql",
+      "prefer   true       postgresql",
+      '"engine":"postgresql"',
+    ],
+  ],
   ["src/cli/commands/schema.commands.ts", ["The schemas of PostgreSQL are only listed"]],
 ])
 

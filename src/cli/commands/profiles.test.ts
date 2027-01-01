@@ -45,6 +45,7 @@ describe("profiles list", () => {
       user: "postgres",
       sslmode: "verify-full",
       read_only: true,
+      engine: "postgresql",
     })
     assert.deepEqual(Object.keys(rows[0] ?? {}), documented("profiles list"))
   })
