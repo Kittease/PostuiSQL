@@ -12,7 +12,7 @@ import type { Dialect } from "../core/dialect.ts"
  * - `operator`: includes `*`, `::` and `:=`.
  * - `punctuation`: `( ) [ ] , ; .`, `..`, and a `:` that starts nothing else.
  * - `positional-parameter`: `$1`.
- * - `named-parameter`: `:name`.
+ * - `named-parameter`: `:name`, and `@name` or `$name` for some engines.
  * - `line-comment`: does not include the line break that ends it.
  * - `unknown`: one character that means nothing in SQL, such as `{` or a lone `$`.
  */
@@ -47,7 +47,6 @@ export interface Token {
 // Every character outside ASCII may be part of a name.
 const whitespace = /[ \t\n\r\f\v]+/y
 const word = /[A-Za-z_\u0080-\uffff][\w$\u0080-\uffff]*/y
-const namedParameter = /:[A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*/y
 const dollarQuote = /\$(?:[A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*)?\$/y
 const punctuation = /\.\.|[()[\],;.:]/y
 // The dot of `1..10` belongs to the range, not to the number.
@@ -60,8 +59,15 @@ function match(pattern: RegExp, sql: string, start: number): number {
   return pattern.test(sql) ? pattern.lastIndex : -1
 }
 
+/** The quote that closes a name opened by this one. */
+export function closingQuote(quote: string): string {
+  return quote === "[" ? "]" : quote
+}
+
 /** Returns the offset after the closing quote, or -1. A doubled quote does not close. */
 function endOfQuoted(sql: string, from: number, quote: string): number {
+  // A bracket cannot be in the name that it closes: two of them are not one.
+  if (quote === "[") return sql.indexOf("]", from) + 1 || -1
   let at = sql.indexOf(quote, from)
   while (at !== -1 && sql[at + 1] === quote) at = sql.indexOf(quote, at + 2)
   return at === -1 ? -1 : at + 1
@@ -158,7 +164,9 @@ export function readTokens(
     dollarQuotes,
     quotedNameStart,
     positionalParameter,
+    namedParameter,
     operatorCharacters,
+    operator,
     isKeyword,
   } = dialect.lexical
   const tokens: Token[] = []
@@ -265,7 +273,10 @@ export function readTokens(
       continue
     }
 
-    end = endOfOperator(sql, start, operatorCharacters, lineComment)
+    end =
+      operator === null
+        ? endOfOperator(sql, start, operatorCharacters, lineComment)
+        : match(operator, sql, start)
     if (end > start) add("operator", end)
     else add("unknown", start + 1)
   }

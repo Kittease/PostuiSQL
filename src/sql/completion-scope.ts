@@ -1,13 +1,16 @@
 // Finds which relations a place in a statement can use. This is a heuristic for completion, made
 // for text that is being typed: it looks for clauses and never fails on what it cannot read.
 import type { CatalogSnapshot, Dialect, Relation } from "../core/index.ts"
-import type { Token } from "./tokenizer.ts"
+import { closingQuote, type Token } from "./tokenizer.ts"
 
 /** A token that is not a space or a comment, or everything between two parentheses. */
 export interface Item {
   /** The keyword in lower case or the symbol. Empty for names, values and groups. */
   readonly word: string
-  /** What it names, in lower case unless it is quoted, or null when it cannot be a name. */
+  /**
+   * What it names, or null when it cannot be a name. It is in lower case, unless it is quoted and
+   * the dialect takes the case of names into account.
+   */
   readonly name: string | null
   readonly group: Frame | null
 }
@@ -122,11 +125,18 @@ export function unquote(text: string, dialect: Dialect): string {
   const quote = openingQuote(text, dialect)
   if (quote === "") return text
   const inner = text.slice(text.indexOf(quote) + 1)
+  const closing = closingQuote(quote)
+  if (closing !== quote) return inner.endsWith(closing) ? inner.slice(0, -1) : inner
   // In an unclosed name the last quote, if any, is half of a doubled one.
   let end = inner.length
   while (end > 0 && inner[end - 1] === quote) end -= 1
   const isClosed = (inner.length - end) % 2 === 1
   return (isClosed ? inner.slice(0, -1) : inner).replaceAll(quote + quote, quote)
+}
+
+/** What the names that the dialect takes for the same one have in common. */
+export function nameKey(name: string, { ignoresNameCase }: Dialect): string {
+  return ignoresNameCase ? name.toLowerCase() : name
 }
 
 function itemOf(token: Token, dialect: Dialect): Item | null {
@@ -141,7 +151,7 @@ function itemOf(token: Token, dialect: Dialect): Item | null {
     case "identifier":
       return { word: "", name: lower, group: null }
     case "quoted-identifier":
-      return { word: "", name: unquote(token.text, dialect), group: null }
+      return { word: "", name: nameKey(unquote(token.text, dialect), dialect), group: null }
     case "operator":
     case "punctuation":
     case "unknown":
@@ -292,20 +302,29 @@ export class Names {
   /** The schema that a bare relation name leads to. */
   private readonly schemas = new Map<string, string>()
   private readonly relations = new Map<string, Relation>()
+  private readonly dialect: Dialect
 
-  constructor(catalog: CatalogSnapshot | null, { searchedFirst }: Dialect) {
+  constructor(catalog: CatalogSnapshot | null, dialect: Dialect) {
     this.catalog = catalog
+    this.dialect = dialect
+    const { searchedFirst } = dialect
     if (!catalog) return
     const { searchPath } = catalog
     const path = [...searchedFirst.filter((schema) => !searchPath.includes(schema)), ...searchPath]
     const ranks = new Map(path.map((schema, rank) => [schema, rank]))
     for (const relation of catalog.relations) {
-      this.relations.set(JSON.stringify([relation.schema, relation.name]), relation)
+      const name = this.key(relation.name)
+      this.relations.set(JSON.stringify([this.key(relation.schema), name]), relation)
       const rank = ranks.get(relation.schema)
       if (rank === undefined) continue
-      const current = ranks.get(this.schemas.get(relation.name) ?? "")
-      if (current === undefined || rank < current) this.schemas.set(relation.name, relation.schema)
+      const current = ranks.get(this.schemas.get(name) ?? "")
+      if (current === undefined || rank < current) this.schemas.set(name, relation.schema)
     }
+  }
+
+  /** The `nameKey` of a name, in the dialect of the statement. */
+  key(name: string): string {
+    return nameKey(name, this.dialect)
   }
 
   /** Every relation of the catalog. */
@@ -315,15 +334,15 @@ export class Names {
 
   /** Tells whether the relation can be named without its schema. */
   isVisible(relation: Relation): boolean {
-    return this.schemas.get(relation.name) === relation.schema
+    return this.schemas.get(this.key(relation.name)) === relation.schema
   }
 
   /** Finds `name`, `schema.name` or `database.schema.name`. */
   find(path: readonly string[]): Relation | null {
-    const name = path.at(-1) ?? ""
+    const name = this.key(path.at(-1) ?? "")
     const schema = path.at(-2) ?? this.schemas.get(name)
     if (schema === undefined) return null
-    return this.relations.get(JSON.stringify([schema, name])) ?? null
+    return this.relations.get(JSON.stringify([this.key(schema), name])) ?? null
   }
 }
 
@@ -503,24 +522,30 @@ function outputAfter(place: Place, names: Names, depth: number): SourceColumn[] 
     const item = frame.items[at]
     if (!item) break
     if (item.word === ",") {
-      columns.push(...outputColumns(expression, sources))
+      columns.push(...outputColumns(expression, sources, names))
       expression = []
     } else {
       expression.push(item)
     }
   }
-  return [...columns, ...outputColumns(expression, sources)]
+  return [...columns, ...outputColumns(expression, sources, names)]
 }
 
 /** Returns the columns that one expression of a `SELECT` list gives. */
-function outputColumns(expression: readonly Item[], sources: readonly Source[]): SourceColumn[] {
+function outputColumns(
+  expression: readonly Item[],
+  sources: readonly Source[],
+  names: Names,
+): SourceColumn[] {
   const last = expression.at(-1)
   const previous = expression.at(-2)
   if (!last) return []
   const qualifier = previous?.word === "." ? (expression.at(-3)?.name ?? null) : null
+  const isQualified = ({ name }: Source) =>
+    name === null ? qualifier === null : names.key(name) === qualifier
   if (last.word === "*" && (!previous || previous.word === ".")) {
     return sources
-      .filter((source) => !previous || source.name === qualifier)
+      .filter((source) => !previous || isQualified(source))
       .flatMap((source) => source.columns)
   }
   if (last.group) {
@@ -531,16 +556,16 @@ function outputColumns(expression: readonly Item[], sources: readonly Source[]):
   if (last.name === null) return []
   if (!previous || previous.word === ".") {
     const column = sources
-      .filter((source) => !previous || source.name === qualifier)
+      .filter((source) => !previous || isQualified(source))
       .flatMap((source) => source.columns)
-      .find((candidate) => candidate.name === last.name)
+      .find((candidate) => names.key(candidate.name) === last.name)
     return [column ?? { name: last.name, typeName: "", generated: false }]
   }
   // `a + b` has no name, `a AS b` and `a b` do.
   if (previous.word !== "as" && previous.word !== "" && previous.word !== "end") return []
   const value = expression.slice(0, previous.word === "as" ? -2 : -1)
   const isColumn = value.every((item) => item.word === "." || (item.word === "" && !item.group))
-  const typeName = isColumn ? (outputColumns(value, sources)[0]?.typeName ?? "") : ""
+  const typeName = isColumn ? (outputColumns(value, sources, names)[0]?.typeName ?? "") : ""
   return [{ name: last.name, typeName, generated: false }]
 }
 

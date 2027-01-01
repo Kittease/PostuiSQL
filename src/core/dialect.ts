@@ -35,7 +35,7 @@ export interface Classification {
 
 /**
  * How a text is cut into tokens. Every pattern is sticky (`y`): it is tried at one place. Words,
- * numbers, `:name` and block comments are written the same in every engine.
+ * numbers and block comments are written the same in every engine.
  */
 export interface LexicalRules {
   /** A line comment, without the line break that ends it. */
@@ -48,12 +48,22 @@ export interface LexicalRules {
   readonly hasEscapes: (opening: string) => boolean
   /** Whether `$$a$$` and `$tag$a$tag$` are strings. */
   readonly dollarQuotes: boolean
-  /** What opens a quoted name: its prefix, if any, and its quote, which also closes it. */
+  /**
+   * What opens a quoted name: its prefix, if any, and its quote. The same quote closes it, apart
+   * from `[`, which `]` closes.
+   */
   readonly quotedNameStart: RegExp
   /** A parameter as the server takes it, such as `$1`. */
   readonly positionalParameter: RegExp
+  /** A parameter with a name, such as `:name`: one character, then the name. */
+  readonly namedParameter: RegExp
   /** Every character that an operator can have. */
   readonly operatorCharacters: string
+  /**
+   * One operator, for an engine with a fixed list of them: it reads `a!=-1` as `a != -1`. Null when
+   * any run of `operatorCharacters` is an operator, as for PostgreSQL.
+   */
+  readonly operator: RegExp | null
   /**
    * Whether an unquoted word is syntax, given the word or symbol before it. Both are in lower case,
    * and there is an empty text before the first one.
@@ -72,7 +82,8 @@ export interface KnownFunction {
 
 /**
  * What the completion offers besides the names of the catalog. What is offered is in upper case,
- * apart from the functions, and the likeliest comes first. What it is looked up by is in lower case.
+ * apart from the functions and the names of settings, and the likeliest comes first. What it is
+ * looked up by is in lower case.
  */
 export interface CompletionWords {
   /** What can start a statement. */
@@ -89,7 +100,10 @@ export interface CompletionWords {
   readonly clauses: ReadonlyMap<string, readonly string[]>
   /** What must follow a keyword, or two, that is not complete alone. */
   readonly following: ReadonlyMap<string, readonly string[]>
-  /** The keywords that end an expression, as a value does. */
+  /**
+   * The keywords that end an expression, as a value does. With `default` among them, it is offered
+   * where a value is written.
+   */
   readonly values: ReadonlySet<string>
   /** Every single keyword, sorted. */
   readonly keywords: readonly string[]
@@ -161,6 +175,8 @@ export interface Dialect {
   readonly quoteIdentifier: (name: string) => string
   /** The name that a word without quotes stands for: PostgreSQL reads `Orders` as `orders`. */
   readonly foldIdentifier: (name: string) => string
+  /** Whether a name finds `Orders` whatever its case, even in quotes: `orders` and `"ORDERS"`. */
+  readonly ignoresNameCase: boolean
   /** Writes the name of a relation, with its schema when the engine has schemas. */
   readonly relationName: (relation: RelationRef) => string
   /**

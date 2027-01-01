@@ -81,6 +81,26 @@ describe("the tokenizer follows the dialect for", () => {
       ],
     ],
     [
+      "parameters with a name",
+      "&a :b @c",
+      [
+        ["named-parameter", "&a"],
+        ["named-parameter", ":b"],
+        ["unknown", "@"],
+        ["identifier", "c"],
+      ],
+    ],
+    [
+      "a fixed list of operators",
+      "a!=-1",
+      [
+        ["identifier", "a"],
+        ["operator", "!="],
+        ["operator", "-"],
+        ["number", "1"],
+      ],
+    ],
+    [
       "dollar quotes",
       "$$a$$",
       [
@@ -142,7 +162,9 @@ const withKeywords: Dialect = {
     dollarQuotes: false,
     quotedNameStart: inventedDialect.lexical.quotedNameStart,
     positionalParameter: inventedDialect.lexical.positionalParameter,
+    namedParameter: inventedDialect.lexical.namedParameter,
     operatorCharacters: inventedDialect.lexical.operatorCharacters,
+    operator: inventedDialect.lexical.operator,
     isKeyword: (word, previous) =>
       postgresqlDialect.lexical.isKeyword(word, previous) ||
       inventedDialect.lexical.isKeyword(word, previous),
@@ -158,6 +180,7 @@ const withKeywords: Dialect = {
   nesting: inventedDialect.nesting,
   quoteIdentifier: inventedDialect.quoteIdentifier,
   foldIdentifier: inventedDialect.foldIdentifier,
+  ignoresNameCase: inventedDialect.ignoresNameCase,
   relationName: inventedDialect.relationName,
   literal: inventedDialect.literal,
   asText: inventedDialect.asText,
@@ -307,6 +330,19 @@ describe("the completion follows the dialect for", () => {
     const relations = suggest("SELECT * FROM |", "relation")
     assert.ok(relations.includes("`pg_catalog`.`pg_class`"))
     assert.ok(!relations.includes("`hidden`.`orders`"))
+  })
+
+  test("names whose case does not count", () => {
+    assert.ok(suggest("SELECT | FROM `ORDERS`", "column").includes("`secret_id`"))
+    const ofPostgresql = complete('SELECT  FROM "ORDERS"', 7, catalog, postgresqlDialect)
+    assert.ok(ofPostgresql.suggestions.every(({ kind }) => kind !== "column"))
+  })
+
+  test("DEFAULT as a value", () => {
+    assert.ok(!suggest("UPDATE orders SET id = |", "keyword").includes("DEFAULT"))
+    const text = "UPDATE orders SET id = "
+    const ofPostgresql = complete(text, text.length, catalog, postgresqlDialect)
+    assert.ok(ofPostgresql.suggestions.some((suggestion) => suggestion.text === "DEFAULT"))
   })
 
   test("the schemas that are searched before the others", () => {

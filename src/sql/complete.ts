@@ -19,6 +19,7 @@ import {
   wordAt,
 } from "./completion-scope.ts"
 import {
+  closingQuote,
   lastSpaceBefore,
   readTokens,
   type Token,
@@ -260,7 +261,9 @@ class Suggestions {
   /** Writes a name as SQL. Whoever typed a quote gets quotes. */
   quote(name: string): string {
     const quote = this.quoteTyped
-    return quote === ""
+    const closing = closingQuote(quote)
+    if (quote !== closing && !name.includes(closing)) return `${quote}${name}${closing}`
+    return quote === "" || quote !== closing
       ? this.dialect.quoteIdentifier(name)
       : `${quote}${name.replaceAll(quote, quote + quote)}${quote}`
   }
@@ -366,7 +369,9 @@ function addMembers({ place, names, catalog, out }: Context): void {
   if (!isRelation) {
     const sources = sourcesAt(place, names).flat()
     const source = sources.find((candidate) =>
-      path.length === 1 ? candidate.name === first : candidate.origin === path.join("."),
+      path.length === 1
+        ? candidate.name !== null && names.key(candidate.name) === first
+        : names.key(candidate.origin) === path.join("."),
     )
     // Without a source, FROM is probably not written yet.
     const relation = source || sources.length > 0 ? null : names.find(path)
@@ -376,10 +381,12 @@ function addMembers({ place, names, catalog, out }: Context): void {
       return
     }
   }
-  if (path.length > 1 && first !== catalog?.database) return
+  if (path.length > 1 && first !== names.key(catalog?.database ?? "")) return
   const schema = path.at(-1)
   for (const relation of names.all()) {
-    if (relation.schema === schema) out.addRelation(relation.name, describeKind(relation))
+    if (names.key(relation.schema) === schema) {
+      out.addRelation(relation.name, describeKind(relation))
+    }
   }
 }
 
@@ -431,11 +438,13 @@ function addColumnsInScope({ place, names, out }: Context, levels: readonly Sour
     const sources = level.filter((source) => !source.qualifiedOnly)
     const counts = new Map<string, number>()
     for (const { name } of sources.flatMap((source) => source.columns)) {
-      counts.set(name, (counts.get(name) ?? 0) + 1)
+      const key = names.key(name)
+      counts.set(key, (counts.get(key) ?? 0) + 1)
     }
     for (const source of sources) {
       for (const column of source.columns) {
-        const isAmbiguous = (counts.get(column.name) ?? 0) > 1 || known.has(column.name)
+        const key = names.key(column.name)
+        const isAmbiguous = (counts.get(key) ?? 0) > 1 || known.has(key)
         out.addColumn(column, isAmbiguous ? source.name : null)
       }
     }
@@ -444,7 +453,7 @@ function addColumnsInScope({ place, names, out }: Context, levels: readonly Sour
   }
   if (/^(?:order|group)$/.test(clauseAt(place))) {
     for (const column of outputNamesAt(place, names)) {
-      if (!known.has(column.name)) out.addColumn(column)
+      if (!known.has(names.key(column.name))) out.addColumn(column)
     }
     out.nextGroup()
   }
@@ -502,24 +511,26 @@ function startsAt(
 
 /** Adds the columns that a change can write, for the places that take nothing else. */
 function addTargetColumns(context: Context, sources: readonly Source[]): void {
-  const { frame, at } = context.place
+  const { names, place } = context
+  const { frame, at } = place
   const target = sources[0]
   // What is already in the list of an INSERT cannot be there twice.
   const used = new Set(
     wordAt(frame, at - 1) === "set" ? [] : frame.items.map((item) => item.name ?? ""),
   )
   for (const column of target?.columns ?? []) {
-    const isListed = frame.parent !== null && used.has(column.name)
+    const isListed = frame.parent !== null && used.has(names.key(column.name))
     if (!column.generated && !isListed) context.out.addColumn(column)
   }
 }
 
 /** Adds the columns that both sides of `JOIN ... USING (` have. */
-function addSharedColumns({ out }: Context, sources: readonly Source[]): void {
+function addSharedColumns({ names, out }: Context, sources: readonly Source[]): void {
   const seen = new Set<string>()
   for (const column of sources.flatMap((source) => source.columns)) {
-    if (seen.has(column.name)) out.addColumn(column)
-    seen.add(column.name)
+    const key = names.key(column.name)
+    if (seen.has(key)) out.addColumn(column)
+    seen.add(key)
   }
 }
 
@@ -547,8 +558,11 @@ function addExpression(context: Context, levels: readonly Source[][]): void {
     if (previous === "select") out.addKeywords(["DISTINCT", "ALL"])
     if (previous === "case") out.addKeywords(["WHEN"])
     if (at === 0) out.addKeywords(["SELECT", "DISTINCT"])
-    if (clause === "values" || clause === "set") out.addKeywords(["DEFAULT"])
-    out.addKeywords(dialect.words.completion.expressionStarts)
+    const { expressionStarts, values } = dialect.words.completion
+    if ((clause === "values" || clause === "set") && values.has("default")) {
+      out.addKeywords(["DEFAULT"])
+    }
+    out.addKeywords(expressionStarts)
   }
   out.addAllKeywords()
 }

@@ -17,7 +17,9 @@ export const postgresqlDialect: Dialect = {
     dollarQuotes: true,
     quotedNameStart: /(?:[Uu]&)?"/y,
     positionalParameter: /\$\d+/y,
+    namedParameter: /:[A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*/y,
     operatorCharacters: "~!@#^&|`?+-*/%<>=",
+    operator: null,
     isKeyword,
   },
   words: {
@@ -31,6 +33,7 @@ export const postgresqlDialect: Dialect = {
   quoteIdentifier,
   // Only ASCII, as in a database in UTF-8.
   foldIdentifier: (name) => name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase()),
+  ignoresNameCase: false,
   relationName: ({ schema, name }) => `${quoteIdentifier(schema)}.${quoteIdentifier(name)}`,
   literal,
   asText: (expression, longest) =>

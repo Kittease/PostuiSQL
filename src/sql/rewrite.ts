@@ -8,7 +8,7 @@ import { RefusedError } from "../core/errors.ts"
 import type { Value } from "../core/result.ts"
 import type { FilterOperator } from "../core/type-registry.ts"
 import { type Statement, splitStatements } from "./statements.ts"
-import { type Token, tokenize } from "./tokenizer.ts"
+import { closingQuote, type Token, tokenize } from "./tokenizer.ts"
 
 export type { FilterOperator } from "../core/type-registry.ts"
 
@@ -566,8 +566,11 @@ function readName(token: Token | undefined, dialect: Dialect): string | null {
   if (!token) return null
   const { kind, text } = token
   if (kind !== "quoted-identifier") return dialect.foldIdentifier(text)
-  const quote = text.slice(-1)
-  return text.startsWith(quote) ? text.slice(1, -1).replaceAll(quote + quote, quote) : null
+  const quote = text.charAt(0)
+  const closing = closingQuote(quote)
+  if (!text.endsWith(closing)) return null
+  const name = text.slice(1, -1)
+  return quote === closing ? name.replaceAll(quote + quote, quote) : name
 }
 
 /**

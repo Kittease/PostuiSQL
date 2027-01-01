@@ -30,7 +30,9 @@ export const inventedDialect: Dialect = {
     dollarQuotes: false,
     quotedNameStart: /`/y,
     positionalParameter: /\?/y,
+    namedParameter: /[:&][a-z]+/y,
     operatorCharacters: "+-*/<>=!",
+    operator: /<>|[<>!]=|[-+*/<>=!]/y,
     isKeyword: (word) => keywords.has(word),
   },
   words: {
@@ -65,6 +67,7 @@ export const inventedDialect: Dialect = {
   },
   quoteIdentifier: quoted,
   foldIdentifier: (name) => name,
+  ignoresNameCase: true,
   relationName: ({ schema, name }) => `${quoted(schema)}.${quoted(name)}`,
   literal: (value) =>
     value === null ? "NULL" : `"${value.replaceAll("\\", "\\\\").replaceAll('"', '""')}"`,
