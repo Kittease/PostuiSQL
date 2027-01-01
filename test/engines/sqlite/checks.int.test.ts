@@ -11,6 +11,7 @@ import { createDatabaseOn } from "../../helpers/db.ts"
 import { slowQuery } from "../../helpers/sqlite.ts"
 import { checkAdmin } from "../admin-checks.ts"
 import { checkEngine, type EngineUnderTest } from "../checks.ts"
+import { checkSizesCommand } from "../sizes-checks.ts"
 
 const database = createDatabaseOn(sqliteServer)
 /** A file that only a write could create. */
@@ -37,6 +38,7 @@ const subject: EngineUnderTest = {
 }
 checkEngine(subject)
 checkAdmin(subject, { readerUrl: null, database: `${database.name}.db` })
+checkSizesCommand(subject, `${database.name}.db`)
 
 test("a read-only connection wrote no other file", () => {
   assert.equal(existsSync(fileOf(written)), false)

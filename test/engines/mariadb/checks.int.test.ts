@@ -6,6 +6,7 @@ import { mariadbEngine } from "../../../src/engines/mariadb/mariadb.engine.ts"
 import { createDatabaseOn } from "../../helpers/db.ts"
 import { checkAdmin } from "../admin-checks.ts"
 import { checkEngine, type EngineUnderTest } from "../checks.ts"
+import { checkSizesCommand } from "../sizes-checks.ts"
 
 const database = createDatabaseOn(mariadbServer)
 const events = `${auditOf(database.name)}.events`
@@ -35,3 +36,4 @@ checkAdmin(subject, {
   readerUrl: database.url.replace("postuisql:postuisql@", "readonly:readonly@"),
   database: auditOf(database.name),
 })
+checkSizesCommand(subject, auditOf(database.name))

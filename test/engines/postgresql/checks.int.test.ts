@@ -6,6 +6,7 @@ import { postgresqlEngine } from "../../../src/engines/postgresql/postgresql.eng
 import { createDatabaseOn } from "../../helpers/db.ts"
 import { checkAdmin } from "../admin-checks.ts"
 import { checkEngine, type EngineUnderTest } from "../checks.ts"
+import { checkSizesCommand } from "../sizes-checks.ts"
 
 const database = createDatabaseOn(postgresqlServer)
 database.run(
@@ -34,3 +35,4 @@ checkAdmin(subject, {
   readerUrl: databaseUrl(database.name, "readonly"),
   database: database.name,
 })
+checkSizesCommand(subject, database.name)
