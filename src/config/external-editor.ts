@@ -1,10 +1,10 @@
 // Edits a text in the editor the user chose, through a temporary file.
-import { spawn } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { EditedText, ExternalEditor, TextLanguage } from "../core/index.ts"
 import { makeTemporaryFolder, removeFolder, writeNewFile } from "./disk.ts"
+import { startCommandLine } from "./programs.ts"
 
 /** How a program ended: with a status, or stopped by a signal. */
 export type ProgramEnd = {
@@ -34,26 +34,21 @@ function fileNameOf(language: TextLanguage): string {
 const notFound = 127
 
 /** Runs an editor through the shell, since a command such as `code --wait` has arguments. */
-function runEditor(platform: NodeJS.Platform): EditorRunner {
-  return (command, file) =>
-    new Promise((resolve, reject) => {
-      // Ctrl+C reaches every program of the terminal. It is for the editor, which may live on.
-      const ignore = () => {}
-      process.on("SIGINT", ignore)
-      const child =
-        platform === "win32"
-          ? spawn(`${command} "${file}"`, { shell: true, stdio: "inherit" })
-          : spawn("/bin/sh", ["-c", `${command} "$1"`, "sh", file], { stdio: "inherit" })
-      child.on("error", (error: Error) => {
-        process.off("SIGINT", ignore)
-        reject(error)
-      })
-      child.on("close", (status: number | null, signal: string | null) => {
-        process.off("SIGINT", ignore)
-        resolve({ status, signal })
-      })
+const runEditor: EditorRunner = (command, file) =>
+  new Promise((resolve, reject) => {
+    // Ctrl+C reaches every program of the terminal. It is for the editor, which may live on.
+    const ignore = () => {}
+    process.on("SIGINT", ignore)
+    const child = startCommandLine(command, file)
+    child.on("error", (error: Error) => {
+      process.off("SIGINT", ignore)
+      reject(error)
     })
-}
+    child.on("close", (status: number | null, signal: string | null) => {
+      process.off("SIGINT", ignore)
+      resolve({ status, signal })
+    })
+  })
 
 /** The command line of an editor, and the name of the setting or variable that decides it. */
 type Choice = { command: string; decidedBy: string }
@@ -91,7 +86,7 @@ function failureOf({ status, signal }: ProgramEnd, { command, decidedBy }: Choic
  * or `notepad` on Windows.
  */
 export function createExternalEditor(options: ExternalEditorOptions): ExternalEditor {
-  const { run = runEditor(options.platform), directory = tmpdir() } = options
+  const { run = runEditor, directory = tmpdir() } = options
 
   async function edit(
     text: string,

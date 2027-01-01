@@ -1,4 +1,5 @@
 // Starts the process that owns a SQLite file, asks it things, and ends it.
+// biome-ignore lint/style/noRestrictedImports: `fork` starts this program again, by its full path.
 import { type ChildProcess, fork } from "node:child_process"
 import { ConnectionError } from "../../core/errors.ts"
 import type { Answer, Question } from "./owner.ts"

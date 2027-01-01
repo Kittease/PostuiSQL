@@ -28,13 +28,14 @@ test("src/core imports nothing of ours from outside its folder", () => {
   assert.deepEqual(outside, [])
 })
 
-test("src/ssh imports only src/core and Node", () => {
+test("src/ssh imports only src/core, Node, and what starts programs", () => {
   const ssh = resolve(core, "../ssh")
   const files = globSync("**/*.ts", { cwd: ssh }).filter((file) => !file.endsWith(".test.ts"))
   assert.ok(files.length > 2)
   for (const file of files) {
     for (const match of readFileSync(resolve(ssh, file), "utf8").matchAll(imports)) {
-      assert.match(match[1] ?? match[2] ?? "", /^(?:node:|\.\/|\.\.\/core\/)/, file)
+      const allowed = /^(?:node:|\.\/|\.\.\/core\/|\.\.\/config\/programs\.ts$)/
+      assert.match(match[1] ?? match[2] ?? "", allowed, file)
     }
   }
 })

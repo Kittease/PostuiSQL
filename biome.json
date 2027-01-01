@@ -67,6 +67,11 @@
                     "importNames": ["pathToFileURL", "URL", "URLSearchParams"],
                     "message": "They add 0.13 MB to the executable. See \"Native build rules\" in docs/spec.md."
                   },
+                  "node:child_process": {
+                    "allowImportNames": ["ChildProcess"],
+                    "message": "On Windows, a program found in the current folder would run in place of the one of PATH. Use src/config/programs.ts."
+                  },
+                  "child_process": "Use src/config/programs.ts to start a program.",
                   "node:fs/promises": "On Windows, scriptc misreads paths. Use src/config/disk.ts.",
                   "fs": "Import node:fs, or src/config/disk.ts to create and remove files.",
                   "fs/promises": "On Windows, scriptc misreads paths. Use src/config/disk.ts."

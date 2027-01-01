@@ -1,0 +1,139 @@
+// Starts other programs. The rest of `src/` must use these functions for that: the linter refuses those
+// of `node:child_process`.
+//
+// Windows looks for a program that is given by its name in the current folder before `PATH`, and so do
+// Node, scriptc and `cmd.exe`. PostuiSQL is started inside repositories, and a cloned one can hold an
+// `ssh.exe` or a `notepad.exe`. So on Windows, this module looks for the program itself.
+// biome-ignore lint/style/noRestrictedImports: this module is the one that starts programs.
+import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from "node:child_process"
+import { statSync } from "node:fs"
+
+/** Where programs are looked for. Tests inject it to act as another system. */
+export interface ProgramPlaces {
+  readonly platform: NodeJS.Platform
+  /** The value of `PATH`. */
+  readonly path: string | undefined
+  /** The value of `%SystemRoot%`. */
+  readonly systemRoot: string | undefined
+  readonly isFile: (path: string) => boolean
+}
+
+function systemPlaces(): ProgramPlaces {
+  return {
+    platform: process.platform,
+    path: process.env.PATH,
+    systemRoot: process.env.SystemRoot,
+    isFile: (path) => {
+      try {
+        return statSync(path).isFile()
+      } catch {
+        return false
+      }
+    },
+  }
+}
+
+/**
+ * Whether a path of Windows leads to the same place from every folder: it starts with a drive and a
+ * separator, or with the name of a server. `\tools` does not, since it is on the current drive.
+ */
+function isFixed(path: string): boolean {
+  return /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path)
+}
+
+/**
+ * The path of a program that comes with Windows, from the folder `System32`.
+ *
+ * @param systemRoot the value of `%SystemRoot%`, if any.
+ */
+export function systemProgram(name: string, systemRoot: string | undefined): string {
+  const root = systemRoot !== undefined && isFixed(systemRoot) ? systemRoot : "C:\\Windows"
+  return `${root}\\System32\\${name}`
+}
+
+/**
+ * What to start for the name of a program. On Windows, it is the path of the one that a folder of
+ * `PATH` holds, never one of the current folder, nor of an entry of `PATH` that depends on it. When
+ * there is none, the path leads to no file, so that the start fails as for any missing program. A path
+ * is left as it is, and so is a name on other systems, which only look in `PATH`.
+ */
+export function findProgram(name: string, places: ProgramPlaces = systemPlaces()): string {
+  const { platform, path = "", systemRoot, isFile } = places
+  if (platform !== "win32" || /[\\/:]/.test(name)) {
+    return name
+  }
+  // Those that Windows starts without a shell. A name that has an extension is also tried as it is.
+  const whole = name.includes(".")
+  const names = [...(whole ? [name] : []), `${name}.com`, `${name}.exe`]
+  for (const entry of path.split(";")) {
+    const folder = entry.trim().replace(/^"(.*)"$/, "$1")
+    if (!isFixed(folder)) {
+      continue
+    }
+    for (const file of names) {
+      const found = `${folder.replace(/[\\/]+$/, "")}\\${file}`
+      if (isFile(found)) {
+        return found
+      }
+    }
+  }
+  return systemProgram(whole ? name : `${name}.exe`, systemRoot)
+}
+
+/**
+ * Tells Windows not to look in the current folder when this process, or one that it starts, gives the
+ * name of a program. `cmd.exe` follows it for the commands of the user, and `ssh` starts others too.
+ * Other systems ignore it.
+ */
+function forgetCurrentFolder(): void {
+  if (process.platform === "win32") {
+    process.env.NoDefaultCurrentDirectoryInExePath = "1"
+  }
+}
+
+/** Starts a program without a shell, with a pipe for its input and for each of its outputs. */
+export function startTool(command: string, args: string[]): ChildProcessWithoutNullStreams {
+  forgetCurrentFolder()
+  return spawn(findProgram(command), args, {
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  })
+}
+
+/**
+ * Starts a program without a shell, of which only what it writes on its standard error is read.
+ *
+ * @param input `inherit` for one that can ask something in the terminal. Any other has no window.
+ */
+export function startListened(
+  command: string,
+  args: string[],
+  input: "pipe" | "ignore" | "inherit",
+): ChildProcess {
+  forgetCurrentFolder()
+  const program = findProgram(command)
+  if (input === "pipe") {
+    return spawn(program, args, { stdio: ["pipe", "ignore", "pipe"], windowsHide: true })
+  }
+  const asks = input === "inherit"
+  return spawn(program, args, {
+    stdio: [asks ? "inherit" : "ignore", "ignore", "pipe"],
+    windowsHide: !asks,
+  })
+}
+
+/**
+ * Runs a command line of the user in the terminal, through the shell, with the path of a file after its
+ * own arguments. The shell finds its programs in `PATH`, as the user wrote it.
+ */
+export function startCommandLine(line: string, file: string): ChildProcess {
+  forgetCurrentFolder()
+  if (process.platform === "win32") {
+    // Windows always sets it. Without it, Node would look for `cmd.exe` by its name.
+    if (!isFixed(process.env.ComSpec ?? "")) {
+      process.env.ComSpec = systemProgram("cmd.exe", process.env.SystemRoot)
+    }
+    return spawn(`${line} "${file}"`, { shell: true, stdio: "inherit" })
+  }
+  return spawn("/bin/sh", ["-c", `${line} "$1"`, "sh", file], { stdio: "inherit" })
+}

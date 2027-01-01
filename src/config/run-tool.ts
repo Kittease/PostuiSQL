@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process"
+import { startTool } from "./programs.ts"
 
 /** What a finished system tool left behind. `status` is null when it was stopped by a signal. */
 export type ToolResult = {
@@ -46,7 +46,7 @@ export function runTool(
   timeout: number = defaultTimeout,
 ): Promise<ToolResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true })
+    const child = startTool(command, args)
     const stdout: Buffer[] = []
     const stderr: Buffer[] = []
     const timer = setTimeout(() => {

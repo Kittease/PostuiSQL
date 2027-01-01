@@ -200,6 +200,10 @@ const toldAsAWhole = new Set([
  */
 const wordings = new Map<string, string | readonly string[]>([
   [
+    "never run a program of the current folder on Windows",
+    "**on Windows, update before you open a repository that you do not trust**: `Ctrl+e` could run a program of the folder where PostuiSQL was started, such as a `notepad.exe` or a `code.cmd` that the repository contains, in place of your editor. PostuiSQL now only runs the one of your `PATH`. Every version up to 0.3.0 has this problem. macOS and Linux do not",
+  ],
+  [
     "open MySQL and MariaDB servers",
     [
       '**open MySQL and MariaDB servers**: `postuisql mysql://ada@localhost/shop`, or `postuisql mariadb://ada@localhost/shop`. To keep one as a profile, press `N` in the Profiles panel, or write `engine = "mysql"` or `engine = "mariadb"` in `profiles.toml`. With such a URL in `DATABASE_URL`, in the environment or in a `.env` file, `postuisql` alone offers the server in the Profiles panel',

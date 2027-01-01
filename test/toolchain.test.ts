@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { dirname, join, sep } from "node:path"
 import { after, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { readJobs } from "../scripts/limits.ts"
@@ -150,6 +150,41 @@ describe("lint", { concurrency }, () => {
       assert.match(output, /src\/config\/disk\.ts/)
     })
   }
+
+  // On Windows, one of the current folder would run: see src/config/programs.ts.
+  const starting = {
+    spawn: 'import { spawn } from "node:child_process"\n\nspawn("ssh")\n',
+    spawnSync: 'import { spawnSync } from "node:child_process"\n\nspawnSync("ssh")\n',
+    execFile: 'import { execFile } from "node:child_process"\n\nexecFile("ssh")\n',
+    exec: 'import { exec } from "node:child_process"\n\nexec("ssh")\n',
+    fork: 'import { fork } from "node:child_process"\n\nfork("a.ts")\n',
+    "all of node:child_process": 'import * as all from "node:child_process"\n\nall.spawn("ssh")\n',
+    "child_process, without node:": 'import { spawn } from "child_process"\n\nspawn("ssh")\n',
+  }
+  for (const [name, source] of Object.entries(starting)) {
+    test(`refuses ${name} in src, and accepts it in tests`, async () => {
+      for (const file of ["src/ssh/a.ts", "src/config/a.ts"]) {
+        const { status, output } = await lintAt(file, source)
+        assert.notEqual(status, 0)
+        assert.match(output, /noRestrictedImports/)
+        assert.match(output, /src\/config\/programs\.ts/)
+      }
+      const accepted = await lintAt("src/ssh/a.test.ts", source)
+      assert.doesNotMatch(accepted.output, /noRestrictedImports/)
+    })
+  }
+
+  test("only two files of src are excepted, and start programs themselves", () => {
+    const exception = "biome-ignore lint/style/noRestrictedImports"
+    const excepted = globSync("src/**/*.ts", { cwd: root }).filter((file) =>
+      readFileSync(join(root, file), "utf8").includes(exception),
+    )
+    assert.deepEqual(excepted.map((file) => file.split(sep).join("/")).toSorted(), [
+      "src/config/programs.ts",
+      // `fork` gives the full path of this program.
+      "src/engines/sqlite/owner-process.ts",
+    ])
+  })
 
   // They bring large parts of the runtime of scriptc: see "Native build rules" in docs/spec.md.
   const large = {

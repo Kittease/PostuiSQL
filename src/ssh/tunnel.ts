@@ -1,7 +1,8 @@
 // One tunnel: an `ssh` that forwards a port of this machine, from its start to its end. "SSH tunnels" in
 // `docs/spec.md` says why it is started this way.
-import { type ChildProcess, spawn } from "node:child_process"
+import type { ChildProcess } from "node:child_process"
 import { createServer } from "node:net"
+import { startListened } from "../config/programs.ts"
 import { type ConnectionError, cancelledError } from "../core/errors.ts"
 import { sshArguments } from "./arguments.ts"
 import { endedSshError, missingSshError, refusedForwardError, slowSshError } from "./messages.ts"
@@ -64,15 +65,11 @@ const withoutInterrupt = `trap '' INT; ${watched}`
 function start(command: readonly string[], asks: boolean): ChildProcess {
   const [program = "", ...args] = command
   if (process.platform === "win32") {
-    return spawn(program, args, {
-      stdio: [asks ? "inherit" : "ignore", "ignore", "pipe"],
-      windowsHide: !asks,
-    })
+    return startListened(program, args, asks ? "inherit" : "ignore")
   }
   // `ssh` opens the terminal by itself to ask, so its input can be something else.
-  return spawn("/bin/sh", ["-c", asks ? watched : withoutInterrupt, "sh", program, ...args], {
-    stdio: ["pipe", "ignore", "pipe"],
-  })
+  const script = asks ? watched : withoutInterrupt
+  return startListened("/bin/sh", ["-c", script, "sh", program, ...args], "pipe")
 }
 
 /** An `ssh` that runs. */
