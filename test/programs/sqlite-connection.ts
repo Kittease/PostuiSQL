@@ -3,6 +3,7 @@
 //   sqlite-connection.ts measure [seconds]   how long the program pauses, and how long a stop takes
 //   sqlite-connection.ts exit                ends with process.exit while a statement runs
 //   sqlite-connection.ts wait                runs a statement until someone stops it
+//   sqlite-connection.ts late                the same, and a SIGINT ends its process before reaching it
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -87,6 +88,10 @@ if (mode === "measure") {
   console.log(JSON.stringify({ folder, owner: runningOwners()[0] }))
   if (mode === "exit") {
     process.exit(0)
+  }
+  if (mode === "late") {
+    process.kill(runningOwners()[0] ?? 0, "SIGINT")
+    setTimeout(() => process.kill(process.pid, "SIGINT"), 50)
   }
   await running
 }

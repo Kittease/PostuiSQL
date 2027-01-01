@@ -13,6 +13,15 @@ const endWakeMs = 5
 /** How long the process has to close its file before it is ended. */
 const closeLimitMs = 2000
 
+/**
+ * How long a signal that ended the process has to reach this one too. `Ctrl+C` in a terminal goes to
+ * both, and nothing says which one it reaches first.
+ */
+const signalDelayMs = 250
+
+/** The status of a program that `Ctrl+C` ended on Windows, which has no signals to tell it. */
+const windowsCtrlC = 3_221_225_786
+
 /** The processes that run, for the end of this one. */
 const running = new Set<ChildProcess>()
 let endsWithUs = false
@@ -36,6 +45,17 @@ function endAll(): void {
  */
 const endingSignals: readonly NodeJS.Signals[] =
   process.platform === "win32" ? ["SIGINT"] : ["SIGHUP", "SIGINT", "SIGTERM"]
+
+/** The signal that ended a process, when it is one that also stops this one. */
+function endingSignalOf(
+  status: number | null,
+  signal: NodeJS.Signals | null,
+): NodeJS.Signals | null {
+  if (process.platform === "win32" && status === windowsCtrlC) {
+    return "SIGINT"
+  }
+  return endingSignals.find((ending) => ending === signal) ?? null
+}
 
 function onSignal(signal: NodeJS.Signals): void {
   if (process.listenerCount(signal) > 1) {
@@ -110,7 +130,21 @@ export class OwnerProcess {
         this.#fail()
         resolve()
       }
-      child.on("exit", end)
+      child.on("exit", (status: number | null, signal: NodeJS.Signals | null) => {
+        const stoppedBy = this.#ended ? null : endingSignalOf(status, signal)
+        if (stoppedBy === null) {
+          end()
+          return
+        }
+        // The same signal may be about to stop this process, which must then say nothing. To forget the
+        // child now would also lose a signal that arrived and that `onSignal` was not told yet.
+        this.#ended = true
+        this.#reason = new ConnectionError(
+          "lost",
+          `The process that reads the file was stopped by ${stoppedBy}. Try again: the file is then opened again.`,
+        )
+        setTimeout(() => setImmediate(end), signalDelayMs)
+      })
       child.on("error", (error: Error) => {
         // Also when a message cannot be sent, as the process is gone: `exit` then follows.
         if (child.pid === undefined) {

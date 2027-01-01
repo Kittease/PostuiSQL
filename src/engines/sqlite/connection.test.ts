@@ -659,9 +659,9 @@ describe("stopping a statement", () => {
 })
 
 describe("a process that stops by itself", () => {
-  const kill = async () => {
+  const kill = async (signal: NodeJS.Signals = "SIGKILL") => {
     const [killed = 0] = runningOwners()
-    process.kill(killed, "SIGKILL")
+    process.kill(killed, signal)
     // Another one may already have taken its place.
     while (runningOwners().includes(killed)) {
       await pause(5)
@@ -673,6 +673,21 @@ describe("a process that stops by itself", () => {
       await kill()
       assert.equal(await readOne(connection, "SELECT count(*) FROM t"), "0")
       same(connection.warnings, [])
+    })
+  })
+
+  test("is told apart from one that a signal stopped", async () => {
+    await withFile(table, async (connection) => {
+      const running = errorOf(connection.query(slowQuery))
+      await pause(100)
+      await kill("SIGTERM")
+      const error = await running
+      assert.ok(error instanceof ConnectionError)
+      assert.equal(error.problem, "lost")
+      // Windows has no signals: the process was ended, and nothing says how.
+      const how = process.platform === "win32" ? /stopped by itself/ : /was stopped by SIGTERM/
+      assert.match(error.message, how)
+      assert.equal(await readOne(connection, "SELECT count(*) FROM t"), "0")
     })
   })
 

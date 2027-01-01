@@ -85,25 +85,32 @@ for (const [name, command, args] of [
     })
 
     // On Windows, `kill` ends a program without telling it.
-    for (const [what, signal, toBoth] of [
-      ["Ctrl+C in a terminal", "SIGINT", true],
-      ["SIGINT", "SIGINT", false],
-      ["SIGTERM", "SIGTERM", false],
-      ["SIGHUP", "SIGHUP", false],
+    for (const [what, mode, signal, to] of [
+      ["Ctrl+C in a terminal", "wait", "SIGINT", "both"],
+      ["Ctrl+C that ends the process of the file first", "late", "SIGINT", "none"],
+      ["SIGINT", "wait", "SIGINT", "program"],
+      ["SIGTERM", "wait", "SIGTERM", "program"],
+      ["SIGHUP", "wait", "SIGHUP", "program"],
     ] as const) {
       test(`${what} ends both during a statement`, {
         skip: process.platform === "win32",
       }, async () => {
-        const child = spawn(command, [...args, "wait"], {
+        const child = spawn(command, [...args, mode], {
           cwd: root,
           detached: true,
-          stdio: ["ignore", "pipe", "inherit"],
+          stdio: ["ignore", "pipe", "pipe"],
+        })
+        let said = ""
+        child.stderr.setEncoding("utf8").on("data", (text: string) => {
+          said += text
         })
         const [line] = await once(child.stdout, "data")
-        const ended = once(child, "exit")
+        const ended = once(child, "close")
         const pid = child.pid ?? 0
-        process.kill(toBoth ? -pid : pid, signal)
-        assert.deepEqual(await ended, [null, signal])
+        if (to !== "none") {
+          process.kill(to === "both" ? -pid : pid, signal)
+        }
+        assert.deepEqual([await ended, said], [[null, signal], ""])
         await checkGone(JSON.parse(String(line)))
       })
     }
