@@ -13,6 +13,7 @@ import {
   type Connection,
   type Dialect,
   RefusedError,
+  type Row,
   type TypeRegistry,
   type Value,
 } from "../../../core/index.ts"
@@ -276,6 +277,31 @@ describe("values", () => {
           }
         }
         assert.equal(failures.join("\n\n"), "")
+      })
+    })
+  })
+
+  test("a float keeps its digits without a parameter, in a result and in a portal", async () => {
+    await onEach(servers, async (server) => {
+      await withConnection(server, async (connection) => {
+        await connection.query(`CREATE TABLE floats (id INT PRIMARY KEY, f FLOAT);
+          INSERT INTO floats VALUES (1, 16777215), (2, 1.2345678)`)
+        const sql = "SELECT f FROM floats ORDER BY id"
+        const exact: readonly Row[] = [["16777215"], ["1.2345678"]]
+        same((await connection.execute(sql, [])).rows, exact)
+        const portal = await connection.openPortal(sql, [])
+        same((await portal.fetch(5)).rows, exact)
+        await portal.close()
+        if (server.version.isMariaDb) {
+          const inserted = await connection.execute(
+            "INSERT INTO floats VALUES (3, 16777215) RETURNING f",
+            [],
+          )
+          same(inserted.rows, [["16777215"]])
+        }
+        // What cannot be prepared still runs.
+        await connection.execute("LOCK TABLES floats READ", [])
+        await connection.execute("UNLOCK TABLES", [])
       })
     })
   })

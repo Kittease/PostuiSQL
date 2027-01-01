@@ -18,7 +18,7 @@ import { checkReadOnly } from "./read-only.ts"
 import { emptyResult, toResultSet } from "./results.ts"
 import { checkRules, type RunnerRules } from "./rules.ts"
 import type { Session } from "./session.ts"
-import { type Activity, startStatement } from "./statement.ts"
+import { type Activity, type RowsForm, startStatement } from "./statement.ts"
 
 /**
  * Runs statements as `Connection` and `Transaction` describe.
@@ -68,7 +68,7 @@ export class Runner {
       const results: ResultSet[] = []
       for (const statement of statements) {
         this.#activity.checkGoesOn()
-        results.push(await this.#runOne(statement, []))
+        results.push(await this.#runOne(statement, [], "written"))
       }
       return results
     })
@@ -85,7 +85,7 @@ export class Runner {
     if (statement === null) {
       return emptyResult
     }
-    return this.#inTurn(options, () => this.#runOne(statement, params))
+    return this.#inTurn(options, () => this.#runOne(statement, params, "exact"))
   }
 
   /** As `Connection.openPortal` describes. */
@@ -197,9 +197,13 @@ export class Runner {
     }
   }
 
-  async #runOne(statement: Statement, values: readonly Value[]): Promise<ResultSet> {
+  async #runOne(
+    statement: Statement,
+    values: readonly Value[],
+    form: RowsForm,
+  ): Promise<ResultSet> {
     const { results, notices } = await this.#held(() =>
-      startStatement(this.#session, this.#activity, statement, values, false),
+      startStatement(this.#session, this.#activity, statement, values, form),
     )
     await this.#activity.guard?.settle()
     this.#checkStillOpen()

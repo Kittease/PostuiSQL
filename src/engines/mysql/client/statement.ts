@@ -50,6 +50,15 @@ export interface StartedStatement {
   readonly notices: readonly Notice[]
 }
 
+/**
+ * How the rows of a statement come.
+ *
+ * - `written`: as the server writes them, which leaves out the last digits of a `FLOAT`.
+ * - `exact`: in binary, so that each value can be found and written again.
+ * - `waiting`: as `exact`, and those of a query wait on the server.
+ */
+export type RowsForm = "written" | "exact" | "waiting"
+
 /** The statement cannot be prepared, which only matters when it has values. */
 const notPreparable = 1295
 
@@ -59,19 +68,17 @@ const withoutRows = 1323
 /**
  * Runs a statement. Its values are always sent apart from its text. Throws a `RefusedError` before it
  * runs when they cannot be right. With a guard, the caller ends with `settle`.
- *
- * @param keepsRows whether the rows of a query wait on the server.
  */
 export async function startStatement(
   session: Session,
   activity: Activity,
   statement: Statement,
   values: readonly Value[],
-  keepsRows: boolean,
+  form: RowsForm,
 ): Promise<StartedStatement> {
   const { guard } = activity
   if (guard === null) {
-    return send(session, activity, statement, values, keepsRows)
+    return send(session, activity, statement, values, form)
   }
   const notices = await guard.admit(statement)
   if (notices !== null) {
@@ -79,7 +86,7 @@ export async function startStatement(
   }
   activity.checkGoesOn()
   try {
-    return await send(session, activity, statement, values, keepsRows)
+    return await send(session, activity, statement, values, form)
   } catch (error) {
     throw guard.explain(error, statement)
   }
@@ -93,11 +100,13 @@ async function send(
   activity: Activity,
   statement: Statement,
   values: readonly Value[],
-  keepsRows: boolean,
+  form: RowsForm,
 ): Promise<StartedStatement> {
-  const waits = keepsRows && statement.kind === "select"
+  const isQuery = statement.kind === "select"
+  const waits = form === "waiting" && isQuery
+  const isExact = form !== "written" && (isQuery || /\breturning\b/i.test(statement.text))
   // A `?` without a value is found too, and one inside a string only costs a round trip.
-  const isPlain = !waits && values.length === 0 && !statement.text.includes("?")
+  const isPlain = !isExact && values.length === 0 && !statement.text.includes("?")
   const { results, cursor, described } = isPlain
     ? { results: await session.query(statement.text), cursor: null, described: null }
     : await runPrepared(session, activity, statement.text, values, waits)

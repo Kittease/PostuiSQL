@@ -82,7 +82,13 @@ export class ServerPortal implements Portal {
       return
     }
     await this.#work(options, async () => {
-      const started = await startStatement(this.#session, this.#activity, statement, values, true)
+      const started = await startStatement(
+        this.#session,
+        this.#activity,
+        statement,
+        values,
+        "waiting",
+      )
       for (const notice of started.notices) {
         onNotice?.(notice)
       }
