@@ -77,6 +77,14 @@ function closedError(): ConnectionError {
   return new ConnectionError("closed", "The connection is closed. Connect again.")
 }
 
+/** The error of a list whose end is not known. */
+function uncertainError(error: unknown): ConnectionError {
+  return new ConnectionError(
+    error instanceof ConnectionError ? error.problem : "lost",
+    "The process that reads the file stopped while it wrote: the changes may have been written. Refresh the rows before you apply them again.",
+  )
+}
+
 /** Opens the file of a target. Rejects as `openSession` does. */
 export async function openConnection(
   target: ConnectionTarget,
@@ -169,6 +177,7 @@ export class SqliteConnection implements Connection {
    * Runs statements in one transaction, with one exchange for all of them. They are undone when one
    * fails or does not give or change the rows it must, which the result says. Rejects with a
    * `RefusedError` when a transaction is already open, or for a statement that would end this one.
+   * When the process stops on the way, the `ConnectionError` says that nobody knows what is written.
    */
   async executeAll(
     statements: readonly ListedStatement[],
@@ -177,19 +186,24 @@ export class SqliteConnection implements Connection {
     const { session, end } = await this.#take(options.signal)
     try {
       refuseNested(session)
-      return await session.within(options, async (): Promise<ListResult> => {
-        const { list, page } = await session.runList(statements)
-        const { shapes, outcomes, failedAt, failure, rowCount } = list
-        if (outcomes.length < statements.length || failure !== null) {
-          const error = failure === null ? null : statementError(failure, this.#file.lockTimeoutMs)
-          if (error instanceof RefusedError) {
-            throw error
-          }
-          return { ok: false, failedAt, error: error as ServerError | null, rowCount }
+      const { list, page } = await session
+        .within(options, () => session.runList(statements))
+        .catch((error: unknown) => {
+          throw error instanceof ConnectionError ? uncertainError(error) : error
+        })
+      const { shapes, outcomes, failedAt, failure, rowCount } = list
+      if (outcomes.length < statements.length || failure !== null) {
+        const error = failure === null ? null : statementError(failure, this.#file.lockTimeoutMs)
+        if (error instanceof RefusedError) {
+          throw error
         }
-        const rows = await session.allRows(page)
-        return { ok: true, results: this.#split(shapes, outcomes, rows) }
+        return { ok: false, failedAt, error: error as ServerError | null, rowCount }
+      }
+      // Everything is written by now: to cancel the reading would pass for having written nothing.
+      const rows = await session.allRows(page).catch((error: unknown) => {
+        throw uncertainError(error)
       })
+      return { ok: true, results: this.#split(shapes, outcomes, rows) }
     } finally {
       end()
     }

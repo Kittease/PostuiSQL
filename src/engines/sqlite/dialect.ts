@@ -77,7 +77,8 @@ export const sqliteDialect: Dialect = {
   ordersNulls: true,
   isSystemSchema: () => false,
   searchedFirst: ["temp"],
-  transaction: { begin: "BEGIN", commit: "COMMIT", rollback: "ROLLBACK" },
+  // The right to write is asked for at once: halfway, another program could have taken it.
+  transaction: { begin: "BEGIN IMMEDIATE", commit: "COMMIT", rollback: "ROLLBACK" },
   identityOverride: "",
   defaultRow: "DEFAULT VALUES",
 }
