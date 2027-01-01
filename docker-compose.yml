@@ -36,6 +36,8 @@ services:
   mysql:
     image: mysql:8.4
     profiles: [mysql]
+    # After a test run, writing what is in memory takes longer than the 10 s that Compose gives.
+    stop_grace_period: 1m
     # As for PostgreSQL: nothing here has to survive a crash.
     command: >-
       --disable-log-bin
@@ -61,6 +63,7 @@ services:
   mariadb:
     image: mariadb:11.8
     profiles: [mariadb]
+    stop_grace_period: 1m
     command: >-
       --skip-log-bin
       --innodb-flush-log-at-trx-commit=0
