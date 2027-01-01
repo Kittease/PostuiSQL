@@ -46,8 +46,25 @@ describe("profiles list", () => {
       sslmode: "verify-full",
       read_only: true,
       engine: "postgresql",
+      ssh: null,
     })
     assert.deepEqual(Object.keys(rows[0] ?? {}), documented("profiles list"))
+  })
+
+  test("gives the SSH server of a profile in the last key, as profiles show does", async () => {
+    const services = createFakeServices()
+    services.config.profiles.items = [
+      { ...profile("repo", "shop", "db.internal"), ssh: "ada@bastion:2222" },
+    ]
+    for (const command of ["list", "show shop"]) {
+      const words = ["profiles", ...command.split(" ")]
+      const json = await runInMemory([...words, "--format=json"], { commands, services })
+      const [row] = JSON.parse(json.stdout)
+      assert.equal(row.ssh, "ada@bastion:2222")
+      assert.equal(Object.keys(row).at(-1), "ssh")
+      const csv = await runInMemory([...words, "--format=csv"], { commands, services })
+      assert.match(csv.stdout, /,engine,ssh\r?\n.*,postgresql,ada@bastion:2222\r?\n$/)
+    }
   })
 
   test("lists the profile that each name stands for, and reports the files at fault", async () => {

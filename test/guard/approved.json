@@ -57,8 +57,8 @@
     },
     {
       "name": "src/cli/commands/profiles.test.ts › profiles list › prints every profile with the documented keys",
-      "now": "f83b1b06369b",
-      "reason": "TSQL-188 adds the last key engine to profiles list and profiles show, as docs/spec.md planned for the first engine after PostgreSQL. Every key of v0.1.0 is still there, with the same name, order and value: what reads them by name or by position goes on working."
+      "now": "cdb572621eb4",
+      "reason": "TSQL-188 adds the key engine to profiles list and profiles show, and TSQL-293 the key ssh after it, as docs/spec.md planned. Every key of v0.1.0 is still there, with the same name, order and value: what reads them by name or by position goes on working."
     },
     {
       "name": "src/cli/commands/query.test.ts › --limit › `${limit} of 100 rows`",

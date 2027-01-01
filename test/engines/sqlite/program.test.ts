@@ -69,8 +69,9 @@ describe("the command line", () => {
       sslmode: null,
       read_only: false,
       engine: "sqlite",
+      ssh: null,
     })
-    assert.equal(Object.keys(first).at(-1), "engine")
+    assert.deepEqual(Object.keys(first).slice(-2), ["engine", "ssh"])
     assert.equal(second.read_only, true)
     const shown = JSON.parse(run("profiles", "show", "notes", "--format", "json").stdout)
     assert.deepEqual(shown, [
@@ -85,6 +86,7 @@ describe("the command line", () => {
         read_only: false,
         sslrootcert: null,
         engine: "sqlite",
+        ssh: null,
       },
     ])
   })

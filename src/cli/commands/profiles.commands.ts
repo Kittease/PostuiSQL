@@ -16,12 +16,19 @@ const output: readonly OutputKey[] = [
   { name: "read_only", description: "Whether every write is refused" },
 ]
 
-/** The last key of both commands. Those of `profiles show` come before it. */
-const engineKey: OutputKey = {
-  name: "engine",
-  description:
-    "The database system, always in the last key. When its databases are files, database is a path, and host, port, user and sslmode are null",
-}
+/** The last keys of both commands. Those of `profiles show` come before them. */
+const lastKeys: readonly OutputKey[] = [
+  {
+    name: "engine",
+    description:
+      "The database system. When its databases are files, database is a path, and host, port, user and sslmode are null",
+  },
+  {
+    name: "ssh",
+    description:
+      "The SSH server that leads to the host, or null. The host and the port are then those that it sees",
+  },
+]
 
 const columns: readonly Column[] = [
   ...textColumns("name", "scope", "host"),
@@ -37,29 +44,30 @@ function rowOf(profile: Profile): Row {
     : [name, scope, host, String(port), database, user, sslMode, String(readOnly)]
 }
 
-function engineIdOf(profile: Profile): string {
-  return engineOf(targetOf(profile)).id
+/** The values of `lastKeys`. */
+function lastValuesOf(profile: Profile): Row {
+  return [engineOf(targetOf(profile)).id, profile.ssh ?? null]
 }
 
 /** `postuisql profiles list`: the names that the other commands take. */
 const profilesListCommand: Command = {
   name: "profiles list",
   summary: "List the saved profiles",
-  output: [...output, engineKey],
+  output: [...output, ...lastKeys],
   examples: [
     {
       command: "postuisql profiles list",
-      stdout: `name     scope  host       port  database  user  sslmode  read_only  engine
--------  -----  ---------  ----  --------  ----  -------  ---------  ----------
-shop     repo   localhost  5432  shop      ada   prefer   false      postgresql
-shop-ro  repo   localhost  5432  shop      ada   prefer   true       postgresql`,
+      stdout: `name     scope  host       port  database  user  sslmode  read_only  engine      ssh
+-------  -----  ---------  ----  --------  ----  -------  ---------  ----------  ----
+shop     repo   localhost  5432  shop      ada   prefer   false      postgresql  NULL
+shop-ro  repo   localhost  5432  shop      ada   prefer   true       postgresql  NULL`,
     },
   ],
   run: async (context) => {
     const profiles = await usableProfiles(context)
-    const rows = context.rows([...columns, ...textColumns("engine")])
+    const rows = context.rows([...columns, ...textColumns("engine", "ssh")])
     for (const profile of profiles) {
-      await rows.row([...rowOf(profile), engineIdOf(profile)])
+      await rows.row([...rowOf(profile), ...lastValuesOf(profile)])
     }
     await rows.end()
   },
@@ -73,19 +81,19 @@ const profilesShowCommand: Command = {
   output: [
     ...output,
     { name: "sslrootcert", description: "The certificate authorities to trust, or null" },
-    engineKey,
+    ...lastKeys,
   ],
   examples: [
     {
       command: "postuisql profiles show shop --format json",
       stdout:
-        '[{"name":"shop","scope":"repo","host":"localhost","port":5432,"database":"shop","user":"ada","sslmode":"prefer","read_only":false,"sslrootcert":null,"engine":"postgresql"}]',
+        '[{"name":"shop","scope":"repo","host":"localhost","port":5432,"database":"shop","user":"ada","sslmode":"prefer","read_only":false,"sslrootcert":null,"engine":"postgresql","ssh":null}]',
     },
   ],
   run: async (context) => {
     const profile = await findProfile(context, context.input.required("name"))
-    const rows = context.rows([...columns, ...textColumns("sslrootcert", "engine")])
-    await rows.row([...rowOf(profile), profile.sslRootCert, engineIdOf(profile)])
+    const rows = context.rows([...columns, ...textColumns("sslrootcert", "engine", "ssh")])
+    await rows.row([...rowOf(profile), profile.sslRootCert, ...lastValuesOf(profile)])
     await rows.end()
   },
 }
