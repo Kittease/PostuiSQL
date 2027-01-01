@@ -686,8 +686,7 @@ seed/            SQL for the development database
 test/            helpers and end-to-end scenarios
 ```
 
-Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `config` also uses the tokenizer of `sql`, to find the header of a snippet, and `pg` uses its splitter and tokenizer, to guard read-only sessions. `db` imports `core`, `pg`, `sql`. An engine of `engines` imports those and `io`, and nothing below imports an engine: functions receive theirs as an argument. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
-Dependency direction: `core` imports nothing of ours. `pg`, `sql`, `config`, `io` import `core`. `config` also uses `sql`, to find where a comment in the header of a snippet ends, and `pg` uses its splitter and tokenizer, to guard read-only sessions, with the dialect of `src/engines/postgresql`, whose client it is. `db` imports `core`, `pg`, `sql`. An engine of `engines` imports those, and nothing else below imports an engine: functions receive theirs, or its dialect, as an argument. `createConfigService` receives all of them, for the profiles. `ui` and `cli` import everything through the `Services` interface defined in `core`, so UI code is tested on fakes without a database.
+Dependency direction: `core` imports nothing of ours. `sql` and `io` import `core`. `db` imports `core` and `sql`. `config` imports `core`, and `sql` to find where a comment in the header of a snippet ends. `pg` imports `core`, `sql` to guard read-only sessions, and the dialect of `src/engines/postgresql`, whose client it is. An engine of `engines` imports those, and nothing else below imports an engine: functions receive theirs, or its dialect, as an argument. `createConfigService` receives all of them, for the profiles. `ui` and `cli` find the engine of a connection with `src/engines/index.ts`, and import everything else through the `Services` interface defined in `core`, so UI code is tested on fakes without a database. `src/core/layering.test.ts` checks the imports of `core`, and `test/boundary.test.ts` that `ui`, `cli`, `sql`, `db` and `io` import neither `pg` nor the files of an engine.
 
 Contracts that every module relies on (`src/core/index.ts`):
 
@@ -1020,7 +1019,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 ## Engines
 
-PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. It is built one move at a time. **Built so far**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `profile`, `types`, `dialect`, `describeServer`, `rowSecurity`, `buildChanges`, `buildComparison` and `readPlan`, its registry, and PostgreSQL in it; `EngineDriver`, its registry, and the driver of PostgreSQL; the profiles, their form, the URLs and the passwords, which follow `ProfileRules`; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema`, `searchedFirst`, and what the change queue, the import and the export write, from `transaction` to `defaultRow`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. Until the ticket of a move is merged, the rest of this document says how things are.
+PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. The moves are done: PostgreSQL is behind it, and the first other engine can start. **Built**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `profile`, `types`, `dialect`, `describeServer`, `rowSecurity`, `buildChanges`, `buildComparison` and `readPlan`, its registry, and PostgreSQL in it; `EngineDriver`, its registry, and the driver of PostgreSQL; the profiles, their form, the URLs and the passwords, which follow `ProfileRules`; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema`, `searchedFirst`, and what the change queue, the import and the export write, from `transaction` to `defaultRow`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. What only another engine needs, such as the comments that a server runs, comes with that engine.
 
 PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
 
@@ -1029,6 +1028,11 @@ PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, t
 - **At the services, not at fragments of SQL.** `ConnectionService`, `CatalogService` and `DataService` stay as they are, and each engine has its own implementation of them. PostgreSQL keeps all of its own: portals, windows chosen from `EXPLAIN`, the read-only guard, `RETURNING *`.
 - **No lowest common denominator.** Nothing that PostgreSQL does is removed or slowed down because another engine cannot do it. There is no base class: engines share helper functions, such as the cache of windows, the order of the queue or the rows of an import, and call them when they fit.
 - **The interface asks what an engine can do, never which one it is.** `src/ui`, `src/cli`, `src/sql`, `src/db` and `src/io` compare no engine name, no type number and no error code of a server.
+- **A test keeps it closed.** `test/boundary.test.ts` reads the code of these five folders, without their comments and their tests, with the rules of `test/helpers/boundary.ts`. It refuses:
+  - an import of `src/pg`, of a file of an engine, of a driver, or of what is made for the tests. `src/ui` and `src/cli` can import `src/engines/index.ts`, and the three others nothing of `src/engines`;
+  - the name of any engine, in a text or in the name of a variable, and what only PostgreSQL has, such as `pg_catalog`, `PGPASSWORD` or `libpq`. Only the help and the guide of the command line can, in the phrases that the test lists;
+  - a SQLSTATE, and a choice made from the `code` of an error. Showing it is fine, and so are the codes of Node, such as `EPIPE`;
+  - the number of a type: in a `Set` or a `Map`, beside something named `oid`, given to a question of the registry, or anywhere from 1042 (`char(n)`) on.
 
 An engine has two parts, in `src/engines/<name>/`:
 
@@ -1081,6 +1085,7 @@ interface ProfileRules {
   readonly readUrl: (url: string, system?: System) => UnsavedServer // to connect: PG* variables included
   readonly readUrlFields: (url: string, user: string) => UrlFields // to fill the form: only what the URL says
   readonly passwordHelp: string // what the CLI says when it has no password
+  readonly passwordPlace: (source: EnginePasswordSource) => string // "PGPASSWORD", "the pgpass file"
 }
 
 interface Dialect {
@@ -1113,6 +1118,7 @@ interface TypeRegistry {
   readonly output: (oid: number) => "boolean" | "whole-number" | "number" | "json" | "text"
   readonly elementOid: (oid: number) => number | null // of an array
   readonly nameOf: (field: Field) => string // "numeric(10,2)"
+  readonly textUse: (column: Column) => "plain" | "special" | null // plain: the type that names are written in
 }
 ```
 
@@ -1193,7 +1199,7 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
 - Whatever copies a profile or a target copies its `engine`: without it, the server would be taken for one of PostgreSQL and be offered `PGPASSWORD`. `src/core/profile.ts` has the usual copies.
 - URL schemes: `postgres`, `postgresql`; `mysql`; `mariadb`; `sqlite`, as in `sqlite:notes.db`. `postuisql <word>` looks for a profile first, then for an existing SQLite file.
 - `DATABASE_URL` of another system counts as none, as today, until its engine is there.
-- `PG*`, `PGPASSWORD` and pgpass belong to PostgreSQL, and are never sent to another server: `SecretService.find` looks in the keychain, then calls `findPassword` of the driver of the target, and of no other. The keychain serves every engine, under the same names.
+- `PG*`, `PGPASSWORD` and pgpass belong to PostgreSQL, and are never sent to another server: `SecretService.find` looks in the keychain, then calls `findPassword` of the driver of the target, and of no other. The keychain serves every engine, under the same names. When a password is refused, `passwordPlace` says where it was found: an engine with other places adds them to `EnginePasswordSource`.
 - The form of a new profile is that of PostgreSQL, as today, without a field for the engine. A URL pasted in it gives its engine to the profile, and changes the form to the fields of its engine (`ProfileRules.fields`): this change of the fields comes with the first engine that is added, and so does an action of its own, in the Profiles panel, that creates a profile of another engine. SQLite has a path, `read_only`, and no password.
 - CLI: the commands do not change. `profiles list` and `profiles show` get a last key, `engine`, with the first engine that is added and not before. A profile without a host has `null` in the keys it does not have.
 
@@ -1249,7 +1255,7 @@ Each step is one ticket or two, changes nothing that a user can see, and leaves 
 7. `EngineDriver`: the catalog, DDL, policies and rows move to `src/engines/postgresql/`, and `src/services.ts` chooses the driver of a connection.
 8. Profiles, URLs, passwords and the form follow `ProfileRules`. `engine` is read, and only PostgreSQL is known.
 9. The tests, the seed and CI take an engine.
-10. A test refuses the name, the codes and the type numbers of PostgreSQL outside of its engine. The boundary is then closed, and the first engine can start.
+10. A test refuses the name, the codes and the type numbers of PostgreSQL outside of its engine. The boundary is closed.
 
 ## Performance
 

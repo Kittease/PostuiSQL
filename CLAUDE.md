@@ -118,6 +118,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
   | `src/engines/<name>/<name>.driver.ts` | `create<Name>Driver`, a function that gives an `EngineDriver`. Only `src/services.ts` uses it |
 
   A name such as `row-detail` is `rowDetail` in code. Files are sorted by path. Only when the place on the screen or in the help matters, add `export const order = <number>`: without it, it is 100.
+- `src/ui`, `src/cli`, `src/sql`, `src/db` and `src/io` serve every engine: ask the engine what differs, and never name one, read the `code` of an error or write the number of a type. `test/boundary.test.ts` refuses it. What an engine has of its own goes in its folder.
 - Do not add a field to `AppState` or a call to `createApp` for one feature: use a state and a feature file.
 - A native comparison is a file of its own in `test/programs/ui/` or `test/programs/config/`, which exports `run` and `expected`. Every integration test of `src/pg`, `src/db` and `src/engines/postgresql` also runs natively, unless a line `// Not run natively: <reason>` excludes it.
 - The machine is shared: a test that compares a time uses `timeLimit` of `test/helpers/speed.ts`, never a bare number. Windows does not tell its load, so its limits are always the long ones. Wait for the event itself rather than for a number of milliseconds, and give a limit that only catches a hang at least a minute.
