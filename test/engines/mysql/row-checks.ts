@@ -20,7 +20,7 @@ const eventCount = 1_000_000
 const lastRowMs = 200
 
 /** How often a time is measured: the best one tells what the server can do, whatever else runs. */
-const tries = 5
+const tries = 10
 
 /** Node frees memory when it likes: there, this only shows that the rows are not all kept. */
 const memoryLimit = basename(process.execPath).startsWith("node") ? 450 : 200
@@ -52,22 +52,40 @@ export function checkRows(server: DevelopmentServer): void {
     const db = createDatabaseOn(server)
     const events = `${auditOf(db.name)}.events`
 
-    test("open and give their last one in the time of the budget", async () => {
+    // Nearly all of this time is the server's, which takes several times longer on a small machine
+    // whose other tests read a million rows too. So we are compared with the server itself, asked for
+    // the same count and the same rows without our windows, which find the keys first. Where it needs
+    // less than the budget, as on a machine that is not loaded, this is stricter than the budget.
+    test("open and give their last one sooner than the server asked for it directly", async () => {
       await connected(db.url, async (connection) => {
         let best = Number.POSITIVE_INFINITY
+        let direct = Number.POSITIVE_INFINITY
+        let opening = Number.POSITIVE_INFINITY
+        // In turns, so that what else runs on the machine slows both.
         for (let count = 0; count < tries; count++) {
+          const asked = performance.now()
+          await connection.query(`SELECT count(*) FROM ${events}`)
+          await connection.query(
+            `SELECT * FROM ${events} ORDER BY id LIMIT ${size} OFFSET ${eventCount - size}`,
+          )
+          direct = Math.min(direct, performance.now() - asked)
           const start = performance.now()
           const source = await driver.data.open(connection, `SELECT * FROM ${events}`, [], {
             windowSize: size,
           })
+          opening = Math.min(opening, performance.now() - start)
           const total = await source.countRows()
           const ids = await idsAt(source, total - size)
           best = Math.min(best, performance.now() - start)
           same([total, ids.length, ids.at(-1) ?? null], [eventCount, size, String(eventCount)])
           await source.close()
         }
-        console.log(`${process.platform}, ${engine.name}: last row in ${best.toFixed(0)} ms`)
-        assert.ok(best < timeLimit(lastRowMs), `${best} ms`)
+        const times =
+          `last row in ${best.toFixed(0)} ms, ${opening.toFixed(0)} ms of it to open, ` +
+          `and ${direct.toFixed(0)} ms when the server is asked directly`
+        console.log(`${process.platform}, ${engine.name}: ${times}`)
+        assert.ok(best < Math.max(timeLimit(lastRowMs), direct), `over the budget: ${times}`)
+        assert.ok(best < direct, times)
       })
     })
 
