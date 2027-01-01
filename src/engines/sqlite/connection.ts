@@ -12,11 +12,11 @@ import type {
   TransactionOptions,
   TransactionState,
 } from "../../core/connection.ts"
-import { ConnectionError, RefusedError, type ServerError } from "../../core/errors.ts"
+import { ConnectionError, cancelledError, RefusedError, ServerError } from "../../core/errors.ts"
 import type { ResultSet, Row, Value } from "../../core/result.ts"
 import { orAborted, Turns } from "../../core/turns.ts"
 import type { TypeDefinition } from "../../core/type-definition.ts"
-import type { FileOptions, ListedOutcome, ListedStatement, Shape } from "./database-file.ts"
+import type { FileOptions, ListedOutcome, ListedStatement, Shape, Window } from "./database-file.ts"
 import { statementError } from "./errors.ts"
 import { Numbers } from "./numbers.ts"
 import { Runner, resultOf, type Turn } from "./runner.ts"
@@ -36,6 +36,30 @@ export type ListResult =
       readonly error: ServerError | null
       /** How many rows that statement gave or changed, when it worked. */
       readonly rowCount: number | null
+    }
+
+/** How many rows of values go in one message, which also is how often a long work can be stopped. */
+const batchRows = 1000
+
+/** Options of `SqliteConnection.runForRows`. */
+export interface BatchOptions {
+  readonly signal?: AbortSignal | undefined
+  /** Receives how many rows are done. */
+  readonly onProgress?: (done: number) => void
+}
+
+/** What a statement that ran for many rows of values did: all of it, or nothing. */
+export type BatchResult =
+  | {
+      readonly ok: true
+      /** How many rows it changed. */
+      readonly count: number
+    }
+  | {
+      readonly ok: false
+      /** The place of the row that undid the others, from 0. Null when `COMMIT` failed. */
+      readonly failedAt: number | null
+      readonly error: ServerError
     }
 
 /** The path of the file of a target: SQLite has no host, and a file is a database. */
@@ -171,6 +195,113 @@ export class SqliteConnection implements Connection {
     }
   }
 
+  /**
+   * Whether stopping a statement now would cost the user something: the open transaction, temporary
+   * tables, attached files, settings.
+   */
+  get hasSomethingToLose(): boolean {
+    return !this.#session.ended && this.#session.losses.length > 0
+  }
+
+  /** Runs a statement as `execute`, but only gives a part of its rows when it is a query. */
+  async readWindow(
+    sql: string,
+    params: readonly Value[],
+    window: Window,
+    options: RequestOptions,
+  ): Promise<ResultSet> {
+    return this.#runner.execute(sql, params, options, window)
+  }
+
+  /**
+   * Runs a statement once for each row of values, in one transaction. The first that fails undoes
+   * them all, which the result says. Rejects with a `RefusedError` when a transaction is already open,
+   * and as cancelled when the signal is aborted, which is looked at between two batches: the session
+   * goes on, with what it holds.
+   */
+  async runForRows(
+    sql: string,
+    paramTypes: readonly number[],
+    rows: readonly Row[],
+    { signal, onProgress }: BatchOptions = {},
+  ): Promise<BatchResult> {
+    const { session, end } = await this.#take(signal)
+    try {
+      refuseNested(session)
+      session.isOurTransaction = true
+      return await session.within({}, () =>
+        this.#runBatches(session, sql, paramTypes, rows, signal, onProgress ?? (() => {})),
+      )
+    } finally {
+      end()
+      session.isOurTransaction = false
+    }
+  }
+
+  async #runBatches(
+    session: Session,
+    sql: string,
+    paramTypes: readonly number[],
+    rows: readonly Row[],
+    signal: AbortSignal | undefined,
+    onProgress: (done: number) => void,
+  ): Promise<BatchResult> {
+    const send = (command: string) =>
+      session.run(command, [], {
+        from: 0,
+        only: true,
+        inside: false,
+        reading: false,
+        window: null,
+        stored: false,
+      })
+    const undo = async () => {
+      if (session.inTransaction && !session.ended) {
+        await send("ROLLBACK")
+      }
+    }
+    let isCommitting = false
+    let count = 0
+    try {
+      await send("BEGIN IMMEDIATE")
+      for (let from = 0; from < rows.length; from += batchRows) {
+        if (signal?.aborted) {
+          throw cancelledError()
+        }
+        const batch = rows.slice(from, from + batchRows)
+        const { failedAt, failure, rowCount } = await session.runForRows(sql, batch, paramTypes)
+        if (failure !== null) {
+          const error = statementError(failure, this.#file.lockTimeoutMs)
+          if (!(error instanceof ServerError)) {
+            throw error
+          }
+          await undo()
+          return { ok: false, failedAt: from + (failedAt ?? 0), error }
+        }
+        count += rowCount ?? 0
+        onProgress(from + batch.length)
+      }
+      if (signal?.aborted) {
+        throw cancelledError()
+      }
+      isCommitting = true
+      await send("COMMIT")
+      return { ok: true, count }
+    } catch (error) {
+      await undo().catch(() => {})
+      if (isCommitting && error instanceof ServerError && error.problem !== "cancelled") {
+        return { ok: false, failedAt: null, error }
+      }
+      if (isCommitting) {
+        throw new ConnectionError(
+          "lost",
+          "The connection was lost while the rows were being saved, so they may be in the table or not. Look at the table before you send them again.",
+        )
+      }
+      throw error
+    }
+  }
+
   async transaction<T>(
     run: (transaction: Transaction) => Promise<T>,
     options: TransactionOptions = {},
@@ -224,7 +355,14 @@ export class SqliteConnection implements Connection {
   ): Promise<T> {
     const send = (sql: string, options: RequestOptions) =>
       session.within(options, () =>
-        session.run(sql, [], { from: 0, only: true, inside: false, reading }),
+        session.run(sql, [], {
+          from: 0,
+          only: true,
+          inside: false,
+          reading,
+          window: null,
+          stored: false,
+        }),
       )
     const inside = new SessionTransaction(session, this.numbers, reading)
     let value: T

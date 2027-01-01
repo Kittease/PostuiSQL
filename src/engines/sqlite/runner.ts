@@ -4,7 +4,7 @@ import { RefusedError, ServerError } from "../../core/errors.ts"
 import type { Field, ResultSet, Row, Value } from "../../core/result.ts"
 import { Turns } from "../../core/turns.ts"
 import { tagOf } from "./command.ts"
-import type { Outcome, RowPage } from "./database-file.ts"
+import type { Outcome, RowPage, Window } from "./database-file.ts"
 import type { Numbers } from "./numbers.ts"
 import type { Session } from "./session.ts"
 
@@ -71,7 +71,14 @@ export class Runner {
       const results: ResultSet[] = []
       let from = 0
       while (from < sql.length) {
-        const ran = await session.run(sql, [], { from, only: false, inside, reading })
+        const ran = await session.run(sql, [], {
+          from,
+          only: false,
+          inside,
+          reading,
+          window: null,
+          stored: false,
+        })
         if (ran.outcome !== null) {
           const rows = await session.allRows(ran.page)
           results.push(resultOf(this.#numbers, ran.outcome, rows))
@@ -82,11 +89,16 @@ export class Runner {
     })
   }
 
-  /** As `Connection.execute` describes. */
+  /**
+   * As `Connection.execute` describes.
+   *
+   * @param window the rows to give, when the statement is a query. Null for all of them.
+   */
   async execute(
     sql: string,
     params: readonly Value[],
     options: RequestOptions = {},
+    window: Window | null = null,
   ): Promise<ResultSet> {
     const { inside, reading } = this.#rules
     return this.#during(options, async (session) => {
@@ -95,6 +107,8 @@ export class Runner {
         only: true,
         inside,
         reading,
+        window,
+        stored: false,
       })
       return outcome === null
         ? emptyResult
@@ -102,17 +116,28 @@ export class Runner {
     })
   }
 
-  /** As `Connection.openPortal` describes. The statement runs to its end before the first page. */
+  /**
+   * As `Connection.openPortal` describes. The statement runs to its end before the first page, and
+   * the rows of a query then wait in a temporary table.
+   */
   async openPortal(
     sql: string,
     params: readonly Value[],
-    { signal, timeoutMs }: PortalOptions = {},
+    { signal, timeoutMs, maxRows }: PortalOptions = {},
   ): Promise<Portal> {
     const { inside, reading } = this.#rules
+    const window = maxRows === undefined ? null : { offset: 0, limit: maxRows }
     const turn = await this.#take(signal)
     try {
       const { outcome, page } = await turn.session.within({ signal, timeoutMs }, () =>
-        turn.session.run(sql, params, { from: 0, only: true, inside, reading }),
+        turn.session.run(sql, params, {
+          from: 0,
+          only: true,
+          inside,
+          reading,
+          window,
+          stored: true,
+        }),
       )
       const result = outcome === null ? emptyResult : resultOf(this.#numbers, outcome, [])
       const portal = new SessionPortal(turn, result.fields, result.command, page, () => {

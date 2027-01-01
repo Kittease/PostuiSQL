@@ -82,6 +82,13 @@ export async function openSession(file: FileOptions, options: RequestOptions): P
   return new Session(owner, answer.version, lockTimeoutMs)
 }
 
+function answered(list: ListOutcome | null): ListOutcome {
+  if (list === null) {
+    throw new ConnectionError("protocol", "The process that reads the file gave no answer.")
+  }
+  return list
+}
+
 /** A file that is open. Ending it is the only way to stop a statement. */
 export class Session {
   /** The version of SQLite. */
@@ -157,10 +164,16 @@ export class Session {
   /** Runs statements in a transaction of their own. */
   async runList(statements: readonly ListedStatement[]): Promise<RanList> {
     const { list, page } = await this.#ask({ kind: "list", statements })
-    if (list === null) {
-      throw new ConnectionError("protocol", "The process that reads the file gave no answer.")
-    }
-    return { list, page }
+    return { list: answered(list), page }
+  }
+
+  /** Runs a statement once for each row of values, as `DatabaseFile.runForRows` describes. */
+  async runForRows(
+    sql: string,
+    rows: readonly Row[],
+    paramTypes: readonly number[],
+  ): Promise<ListOutcome> {
+    return answered((await this.#ask({ kind: "rows", sql, rows, paramTypes })).list)
   }
 
   /** The next rows of what ran last. */

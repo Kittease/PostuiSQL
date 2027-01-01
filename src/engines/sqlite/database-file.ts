@@ -4,6 +4,7 @@ import { statSync } from "node:fs"
 import { resolve } from "node:path"
 import { DatabaseSync, type StatementSync } from "node:sqlite"
 import { pathToFileURL } from "node:url"
+import { firstPageRows, nextPageRows } from "../../core/pages.ts"
 import type { Row, Value } from "../../core/result.ts"
 import { commandOf, countsChanges, isTransactionCommand, startOfStatement } from "./command.ts"
 import { isHeld, lacksLog, openToRead, refusedWrite, unsafeNode } from "./read-only.ts"
@@ -15,10 +16,18 @@ export const maxAnswerRows = 5000
 /** The most characters of values in one answer, for the same reason. One row always fits. */
 const maxAnswerLength = 1_000_000
 
+/** Where the rows of a query wait to be read, when it can have any number of them. */
+const waitingTable = "temp.postuisql_waiting_rows"
+
+/** `SQLITE_FULL`. */
+const noRoom = 13
 /** `SQLITE_RANGE`: a value for a parameter that is not there. */
 const outOfRange = 25
 
 const severalStatements = "Only one statement can run at a time here. Remove the others."
+
+const noRoomToWait =
+  "There is no room left on the disk for the temporary file where the rows of the query wait to be read. Free some space, then try again."
 
 /** How to open a file. */
 export interface FileOptions {
@@ -63,6 +72,19 @@ export interface RunOptions {
   readonly inside: boolean
   /** Runs it on a connection that can only read. */
   readonly reading: boolean
+  /** Only gives these rows, when it is a query. Null for all of them. */
+  readonly window: Window | null
+  /**
+   * Keeps the rows of a query in a temporary table until they are read, and not in memory, so that
+   * there can be any number of them. Nothing else may run before `dropRows`, or the last page.
+   */
+  readonly stored: boolean
+}
+
+/** A part of the rows of a query. */
+export interface Window {
+  readonly offset: number
+  readonly limit: number
 }
 
 /** What one statement did. Its rows come apart, in pages. */
@@ -225,6 +247,21 @@ function columnsOf({ columns, classes }: Prepared): readonly SourceColumn[] {
   )
 }
 
+/** The rows of a query that wait in `waitingTable`, numbered from 1. */
+interface WaitingRows {
+  readonly db: DatabaseSync
+  /** Gives the rows after a number, up to another one. */
+  readonly read: StatementSync
+  readonly classes: readonly HeldClasses[]
+  readonly count: number
+  /** How many were read. */
+  given: number
+  /** How many to read next. */
+  size: number
+  /** The first page, until it is asked for: it is read at once, to know what the columns hold. */
+  first: RowPage | null
+}
+
 /** A SQLite file that is open, and the rows that the last statement gave. */
 export class DatabaseFile {
   readonly #options: FileOptions
@@ -233,6 +270,8 @@ export class DatabaseFile {
   #reader: DatabaseSync | null = null
   #rows: Row[] = []
   #given = 0
+  /** In place of `#rows` for a query whose rows are stored. */
+  #waiting: WaitingRows | null = null
 
   /** Opens a file that exists. Throws a `FileError` or an error of SQLite, and then keeps nothing. */
   constructor(options: FileOptions) {
@@ -276,7 +315,7 @@ export class DatabaseFile {
     start: number,
     sql: string,
     params: readonly Value[],
-    { only, inside, reading }: RunOptions,
+    { only, inside, reading, window, stored }: RunOptions,
   ): { readonly outcome: Outcome; readonly end: number } {
     const db = reading ? this.#readingConnection() : this.#main
     const text = sql.slice(start)
@@ -290,10 +329,14 @@ export class DatabaseFile {
       checkInside(prepared.command)
     }
     checkCount(db, sql.slice(start, end), prepared.command, params)
-    const rowCount = this.#execute(
-      prepared,
-      params.map((value) => boundValue(value, typeNumbers.text)),
-    )
+    const bound = params.map((value) => boundValue(value, typeNumbers.text))
+    const isQuery = prepared.command === "SELECT"
+    // The statement of the user was read first: its errors and the names of its columns are its own.
+    const query = isQuery && window !== null ? windowOf(prepared.statement.sourceSQL, window) : null
+    const rowCount =
+      isQuery && stored
+        ? this.#store(db, prepared, query ?? prepared.statement.sourceSQL, bound)
+        : this.#execute(query === null ? prepared : withText(db, prepared, query), bound)
     return { outcome: { columns: columnsOf(prepared), command: prepared.command, rowCount }, end }
   }
 
@@ -345,8 +388,44 @@ export class DatabaseFile {
     return { shapes, outcomes, failedAt: null, failure: null, rowCount: null }
   }
 
+  /**
+   * Runs a statement that gives no rows once for each row of values, in the transaction that is
+   * already open. Stops at the first that fails: `failedAt` is then its place among the rows, and the
+   * caller undoes the transaction. `rowCount` is how many rows they all changed.
+   */
+  runForRows(sql: string, rows: readonly Row[], paramTypes: readonly number[]): ListOutcome {
+    this.dropRows()
+    let at = 0
+    let changed = 0
+    try {
+      const prepared = this.#prepareListed(
+        sql,
+        paramTypes.map((): Value => null),
+      )
+      for (const [index, row] of rows.entries()) {
+        at = index
+        changed +=
+          this.#execute(
+            prepared,
+            row.map((value, place) => boundValue(value, paramTypes[place] ?? typeNumbers.text)),
+          ) ?? 0
+      }
+    } catch (error) {
+      return { shapes: [], outcomes: [], failedAt: at, failure: failureOf(error), rowCount: null }
+    }
+    return { shapes: [], outcomes: [], failedAt: null, failure: null, rowCount: changed }
+  }
+
   /** The next rows of what ran last, at most `maxAnswerRows` of them. */
   nextRows(): RowPage {
+    if (this.#waiting !== null) {
+      const page = this.#waiting.first ?? readWaiting(this.#waiting)
+      this.#waiting.first = null
+      if (!page.more) {
+        this.dropRows()
+      }
+      return page
+    }
     const from = this.#given
     const last = Math.min(this.#rows.length, from + maxAnswerRows)
     let end = from
@@ -370,6 +449,9 @@ export class DatabaseFile {
   dropRows(): void {
     this.#rows = []
     this.#given = 0
+    const waiting = this.#waiting
+    this.#waiting = null
+    waiting?.db.exec(`DROP TABLE IF EXISTS ${waitingTable}`)
   }
 
   /** Closes the file. An open transaction is undone. */
@@ -412,14 +494,60 @@ export class DatabaseFile {
     const before = this.#rows.length
     runChecked(() => {
       for (const row of statement.iterate(...params) as unknown as Iterable<unknown[]>) {
-        const texts = row.map(textOf)
-        for (const [index, held] of classes.entries()) {
-          held.add(row[index], texts[index] ?? null)
-        }
-        this.#rows.push(texts)
+        this.#rows.push(textsOf(row, classes))
       }
     })
     return this.#rows.length - before
+  }
+
+  /**
+   * Runs a query to its end, and leaves its rows in a temporary table, which SQLite keeps in a
+   * temporary file when it is large. Returns how many there are.
+   *
+   * `node:sqlite` cannot do with less: compiled by scriptc 0.6.0, `iterate` reads every row before it
+   * gives the first one, and a query that stays open would keep the file locked.
+   */
+  #store(
+    db: DatabaseSync,
+    prepared: Prepared,
+    query: string,
+    params: readonly BoundValue[],
+  ): number | null {
+    // Without a type, a column converts nothing.
+    const names = prepared.columns.map((_, index) => `c${index}`).join(", ")
+    try {
+      // With a column that refuses NULL, SQLite only undoes the INSERT when the disk is full. It would
+      // undo the transaction of the user otherwise.
+      db.exec(`CREATE TEMP TABLE postuisql_waiting_rows (${names}, kept NOT NULL DEFAULT 0)`)
+    } catch {
+      // `PRAGMA query_only` refuses it.
+      return this.#execute(withText(db, prepared, query), params)
+    }
+    try {
+      const insert = db.prepare(`INSERT INTO ${waitingTable} (${names})\n${query}`)
+      const { changes } = runChecked(() => insert.run(...params))
+      const waiting: WaitingRows = {
+        db,
+        read: prepare(
+          db,
+          `SELECT ${names} FROM ${waitingTable} WHERE rowid > ? AND rowid <= ? ORDER BY rowid`,
+        ).statement,
+        classes: prepared.classes,
+        count: Number(changes),
+        given: 0,
+        size: firstPageRows,
+        first: null,
+      }
+      waiting.first = readWaiting(waiting)
+      this.#waiting = waiting
+      return waiting.count
+    } catch (error) {
+      db.exec(`DROP TABLE IF EXISTS ${waitingTable}`)
+      const { code } = failureOf(error)
+      throw code === noRoom
+        ? new FileError({ reason: "sqlite", code, message: noRoomToWait })
+        : error
+    }
   }
 
   #undo(): void {
@@ -447,6 +575,57 @@ function prepare(db: DatabaseSync, sql: string): Prepared {
   )
   const classes = columns.map(({ type, column }) => new HeldClasses(type, column === null))
   return { statement, columns, classes, command: commandOf(statement.sourceSQL) }
+}
+
+/**
+ * A query that only gives some of the rows of another one, in the same order.
+ *
+ * The limit is not written as a plain number, or SQLite would count on it to choose how to read the
+ * tables: two windows of different sizes could then disagree on the order of the rows.
+ */
+function windowOf(query: string, { offset, limit }: Window): string {
+  return `SELECT * FROM (\n${query.replace(/;\s*$/, "")}\n) LIMIT 0 + ${limit} OFFSET ${offset}`
+}
+
+/** A statement with the columns of `prepared`, and another text. */
+function withText(
+  db: DatabaseSync,
+  { columns, classes, command }: Prepared,
+  text: string,
+): Prepared {
+  return { statement: prepare(db, text).statement, columns, classes, command }
+}
+
+/** The next page of the rows that wait in the temporary table. */
+function readWaiting(waiting: WaitingRows): RowPage {
+  const { read, classes, count } = waiting
+  const rows: Row[] = []
+  let length = 0
+  while (waiting.given < count && rows.length < maxAnswerRows && length < maxAnswerLength) {
+    const from = waiting.given
+    const size = Math.min(waiting.size, maxAnswerRows - rows.length)
+    const found: Row[] = []
+    for (const row of read.all(from, from + size) as unknown as unknown[][]) {
+      const texts = textsOf(row, classes)
+      for (const text of texts) {
+        length += text?.length ?? 0
+      }
+      found.push(texts)
+      rows.push(texts)
+    }
+    waiting.given = Math.min(count, from + size)
+    waiting.size = nextPageRows(found, size)
+  }
+  return { rows, more: waiting.given < count }
+}
+
+/** The values of a row as texts. Takes note of what its columns hold. */
+function textsOf(row: readonly unknown[], classes: readonly HeldClasses[]): Value[] {
+  const texts = row.map(textOf)
+  for (const [index, held] of classes.entries()) {
+    held.add(row[index], texts[index] ?? null)
+  }
+  return texts
 }
 
 function checkInside(command: string): void {

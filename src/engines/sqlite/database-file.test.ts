@@ -3,7 +3,14 @@ import { test } from "node:test"
 import { newFile, numbersTo, withFolder } from "../../../test/helpers/sqlite.ts"
 import { DatabaseFile, maxAnswerRows } from "./database-file.ts"
 
-const options = { from: 0, only: true, inside: false, reading: false }
+const options = {
+  from: 0,
+  only: true,
+  inside: false,
+  reading: false,
+  window: null,
+  stored: false,
+}
 
 test("no answer holds more than 5,000 rows, nor much more text than a million characters", async () => {
   assert.equal(maxAnswerRows, 5000)

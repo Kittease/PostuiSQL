@@ -5,7 +5,7 @@
 // The native executable holds this module too, and starts itself again to run it. Importing it from
 // another process does nothing.
 
-import type { Value } from "../../core/result.ts"
+import type { Row, Value } from "../../core/result.ts"
 import {
   DatabaseFile,
   type Failure,
@@ -34,6 +34,13 @@ export type Question =
     }
   /** Runs statements in one transaction, and gives their first rows. */
   | { readonly kind: "list"; readonly statements: readonly ListedStatement[] }
+  /** Runs a statement once for each row of values, in the transaction that is open. */
+  | {
+      readonly kind: "rows"
+      readonly sql: string
+      readonly rows: readonly Row[]
+      readonly paramTypes: readonly number[]
+    }
   /** Gives the next rows of the last statement, or of the last list. */
   | { readonly kind: "more" }
   /** Forgets the rows that are left. */
@@ -51,7 +58,7 @@ export interface Answer {
   readonly outcome: Outcome | null
   /** For `run`: where the statement ends in the text. */
   readonly end: number
-  /** For `list`. */
+  /** For `list` and `rows`. */
   readonly list: ListOutcome | null
   readonly page: RowPage
   /** Whether a transaction is open now. */
@@ -108,6 +115,18 @@ function answerTo(question: Question): Answer {
           end: 0,
           list,
           page: opened().nextRows(),
+          inTransaction: inTransaction(),
+        }
+      }
+      case "rows": {
+        const { sql, rows, paramTypes } = question
+        return {
+          failure: null,
+          version: "",
+          outcome: null,
+          end: 0,
+          list: opened().runForRows(sql, rows, paramTypes),
+          page: noRows,
           inTransaction: inTransaction(),
         }
       }
