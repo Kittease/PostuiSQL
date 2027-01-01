@@ -139,6 +139,30 @@ export interface Portal {
   close(): Promise<void>
 }
 
+/** Options of `copyOut` and `copyIn`. Its limits cover the whole copy, the time of the caller included. */
+export interface CopyOptions extends RequestOptions {
+  /** Receives what the server says during the copy, as it says it. It must not throw. */
+  readonly onNotice?: ((notice: Notice) => void) | undefined
+}
+
+/**
+ * The data of a `COPY ... TO STDOUT`, in pieces of about 256 kB at most, unless one row is larger.
+ * They are the bytes of the server, in UTF-8, and end with a whole row.
+ *
+ * Go through it once, with `for await`. The server waits while the caller does, so the memory does
+ * not grow with the table. Leaving the loop early stops the copy. When it throws, what was read
+ * before is only a part of the data.
+ */
+export interface CopyOut extends AsyncIterable<Buffer> {
+  /** How many rows the server sent. Null until the copy is over, or if it never is. */
+  readonly rowCount: number | null
+  /**
+   * Stops the copy and drops what was not read. Does nothing on one that is over. Needed only when
+   * nobody goes through the data. In a transaction block, stopping breaks the transaction.
+   */
+  close(): Promise<void>
+}
+
 /** Options of `Connection.transaction`. */
 export interface TransactionOptions {
   /** Aborting it gives up the wait for its turn. Give it to the statements to cancel them too. */
@@ -156,6 +180,10 @@ export interface Transaction {
   execute(sql: string, params: readonly Value[], options?: RequestOptions): Promise<ResultSet>
   /** A portal still open at the end of the transaction is closed. */
   openPortal(sql: string, params: readonly Value[], options?: PortalOptions): Promise<Portal>
+  /** As `Connection.copyOut`. A copy still open at the end of the transaction is closed. */
+  copyOut?(sql: string, options?: CopyOptions): Promise<CopyOut>
+  /** As `Connection.copyIn`. */
+  copyIn?(sql: string, data: AsyncIterable<Buffer>, options?: CopyOptions): Promise<number>
 }
 
 /**
@@ -207,6 +235,26 @@ export interface Connection {
    * page.
    */
   openPortal(sql: string, params: readonly Value[], options?: PortalOptions): Promise<Portal>
+  /**
+   * Starts one `COPY ... TO STDOUT`, in the text or the CSV format, and gives its data. It keeps the
+   * connection until the data is read to its end or the copy is closed. Rejects when the server
+   * refuses the statement; an error that comes later is thrown by the loop that reads the data.
+   *
+   * Only PostgreSQL has `copyOut` and `copyIn`. Any other statement is a `RefusedError`.
+   */
+  copyOut?(sql: string, options?: CopyOptions): Promise<CopyOut>
+  /**
+   * Runs one `COPY ... FROM STDIN`, in the text or the CSV format, and returns how many rows it
+   * added. All of them are added, or none when it rejects.
+   *
+   * `data` holds the bytes as the format wants them, in UTF-8, cut anywhere. It is only asked for the
+   * next piece once the last one is on its way, and not at all when the server refuses the statement.
+   * When it throws, nothing is added and the call rejects with that error. It is ended early when the
+   * copy stops, and must not use the same connection. Pieces of 64 kB or more are the fastest.
+   *
+   * An error in the data has its place in `PgError.where`, such as `COPY orders, line 3, column id`.
+   */
+  copyIn?(sql: string, data: AsyncIterable<Buffer>, options?: CopyOptions): Promise<number>
   /**
    * Runs `run` in a transaction, which is committed when it returns and rolled back when it throws;
    * the error is then the one it threw. When a statement fails and `run` returns all the same,

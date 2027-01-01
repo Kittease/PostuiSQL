@@ -49,12 +49,20 @@ export class Requests {
   /**
    * Does `work`, one request to the server, and stops it when the signal or the time limit of
    * `options` says so. The previous request must be settled.
+   *
+   * @param onStop is called before the server is asked to stop, for a request that has something to do
+   * by itself. It returns whether that should be enough: the server is then asked only if the request
+   * is not over soon. It can be called again when the server could not be asked.
    */
-  start<T>(options: RequestOptions, work: () => Promise<T>): StartedRequest<T> {
+  start<T>(
+    options: RequestOptions,
+    work: () => Promise<T>,
+    onStop: () => boolean = () => false,
+  ): StartedRequest<T> {
     if (options.signal?.aborted) {
       return { outcome: Promise.reject(cancelledError()), settled: Promise.resolve() }
     }
-    const stopper = new Stopper(this.#sendCancel)
+    const stopper = new Stopper(this.#sendCancel, onStop)
     this.#running = stopper
     const result = work()
     const finish = async () => {
@@ -107,6 +115,7 @@ function limit<T>(result: Promise<T>, stopper: Stopper, options: RequestOptions)
 /** Asks the server to stop one request until it is over. */
 class Stopper {
   readonly #sendCancel: () => CancelRequest
+  readonly #onStop: () => boolean
   #over = false
   #stopping: Promise<void> | null = null
   /** Settles when none of the cancellations sent so far can reach the server any more. */
@@ -114,8 +123,9 @@ class Stopper {
   /** Ends the wait before the next try. */
   #wake = () => {}
 
-  constructor(sendCancel: () => CancelRequest) {
+  constructor(sendCancel: () => CancelRequest, onStop: () => boolean) {
     this.#sendCancel = sendCancel
+    this.#onStop = onStop
   }
 
   get stopping(): boolean {
@@ -124,7 +134,7 @@ class Stopper {
 
   /** Resolves once the request is over. Rejects when the server cannot be asked. */
   stop(): Promise<void> {
-    this.#stopping ??= this.#askUntilOver()
+    this.#stopping ??= this.#askUntilOver(!this.#over && this.#onStop())
     return this.#stopping
   }
 
@@ -146,9 +156,14 @@ class Stopper {
   /**
    * Asking once is not enough: the server ignores it between two messages of a request, while it
    * waits for the second one.
+   *
+   * @param ending whether the request should end without the server being asked.
    */
-  async #askUntilOver(): Promise<void> {
+  async #askUntilOver(ending: boolean): Promise<void> {
     let delay = firstRetryMs
+    if (ending) {
+      await this.#overWithin(delay)
+    }
     while (!this.#over) {
       try {
         const { delivered, settled } = this.#sendCancel()

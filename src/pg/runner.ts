@@ -1,4 +1,10 @@
-import type { Portal, PortalOptions, RequestOptions } from "../core/connection.ts"
+import type {
+  CopyOptions,
+  CopyOut,
+  Portal,
+  PortalOptions,
+  RequestOptions,
+} from "../core/connection.ts"
 import { isCancelled, PgError, RefusedError } from "../core/errors.ts"
 import type { Requests } from "../core/requests.ts"
 import type { ResultSet, Value } from "../core/result.ts"
@@ -6,6 +12,9 @@ import { Turns } from "../core/turns.ts"
 import { postgresqlDialect } from "../engines/postgresql/dialect.ts"
 import { type Statement, splitStatements } from "../sql/statements.ts"
 import type { Channel } from "./channel.ts"
+import { checkRoute } from "./copy.ts"
+import { CopySender } from "./copy-in.ts"
+import { ServerCopyOut } from "./copy-out.ts"
 import { ServerPortal } from "./portal.ts"
 import { encodeCopyFail, encodeQuery } from "./protocol/encode.ts"
 import { beginReadOnly, checkReadOnly } from "./read-only.ts"
@@ -41,6 +50,12 @@ interface Single {
   readonly guarded: boolean
 }
 
+/** How to open and close what stays open between two calls. */
+interface Lasting {
+  readonly open: (options: RequestOptions) => Promise<void>
+  readonly close: () => Promise<void>
+}
+
 /**
  * Runs the statements of a connection or of a transaction, one call at a time.
  *
@@ -59,7 +74,8 @@ export class Runner {
   readonly #types: CodecRegistry
   readonly #rules: RunnerRules
   readonly #turns = new Turns()
-  #portal: ServerPortal | null = null
+  /** Closes the portal or the copy that keeps the turn, if any. */
+  #closeOpen: (() => Promise<void>) | null = null
   #finished = false
   #failure: PgError | null = null
 
@@ -116,38 +132,41 @@ export class Runner {
       this.#types,
       onNotice,
     )
-    const options: RequestOptions = { signal, timeoutMs }
-    const endTurn = await this.takeTurn(signal)
-    if (single.guarded) {
-      try {
-        await this.request(options, () => this.#enter())
-      } catch (error) {
-        await this.#leave().catch(() => {})
-        endTurn()
-        throw error
-      }
-    }
-    this.#portal = portal
-    const release = async () => {
-      this.#portal = null
-      try {
-        await this.#leave()
-      } catch {
-        // The connection is gone, which the next call tells.
-      }
-      endTurn()
-    }
-    void portal.released.then(release)
-    try {
-      await portal.open(options)
-      if (this.#finished) {
-        // It was asked for before the end, which now waits for it.
-        await portal.close()
-      }
-    } catch (error) {
-      throw this.#record(error)
-    }
+    await this.#openLasting(single.guarded, { signal, timeoutMs }, portal.released, {
+      open: (options) => portal.open(options),
+      close: () => portal.close(),
+    })
     return portal
+  }
+
+  /** As `Connection.copyOut` describes. */
+  async copyOut(sql: string, { signal, timeoutMs, onNotice }: CopyOptions = {}): Promise<CopyOut> {
+    this.#checkUsable()
+    checkRoute(sql, "to-client")
+    const single = this.#single(sql)
+    const copy = new ServerCopyOut(this.#channel, this.#requests, single.sql, onNotice)
+    await this.#openLasting(single.guarded, { signal, timeoutMs }, copy.released, {
+      open: (options) => copy.open(options),
+      close: () => copy.close(),
+    })
+    return copy
+  }
+
+  /** As `Connection.copyIn` describes. */
+  async copyIn(
+    sql: string,
+    data: AsyncIterable<Buffer>,
+    { signal, timeoutMs, onNotice }: CopyOptions = {},
+  ): Promise<number> {
+    this.#checkUsable()
+    checkRoute(sql, "from-client")
+    const single = this.#single(sql)
+    const copy = new CopySender(this.#channel, single.sql, data, onNotice)
+    return this.#inTurn(
+      { signal, timeoutMs },
+      () => this.#guard(single.guarded, () => copy.run()),
+      () => copy.stop(),
+    )
   }
 
   /** Waits for the calls made before. Returns the function that lets the next one go. */
@@ -165,21 +184,70 @@ export class Runner {
     }
   }
 
-  /** Refuses new calls, closes the open portal and waits for the calls that are running. */
+  /** Refuses new calls, closes what is open and waits for the calls that are running. */
   async finish(): Promise<void> {
     this.#finished = true
     try {
-      await this.#portal?.close()
+      await this.#closeOpen?.()
     } catch (error) {
       this.#record(error)
     }
     await this.takeTurn()
   }
 
-  /** Does `work` once the calls made before are over, within the limits of `options`. */
-  async #inTurn<T>(options: RequestOptions, work: () => Promise<T>): Promise<T> {
+  /**
+   * Opens what keeps its turn after the call that asked for it, until `released` settles: a portal
+   * or a copy.
+   */
+  async #openLasting(
+    guarded: boolean,
+    options: RequestOptions,
+    released: Promise<void>,
+    { open, close }: Lasting,
+  ): Promise<void> {
     const endTurn = await this.takeTurn(options.signal)
-    const { outcome, settled } = this.#requests.start(options, work)
+    if (guarded) {
+      try {
+        await this.request(options, () => this.#enter())
+      } catch (error) {
+        await this.#leave().catch(() => {})
+        endTurn()
+        throw error
+      }
+    }
+    this.#closeOpen = close
+    const release = async () => {
+      this.#closeOpen = null
+      try {
+        await this.#leave()
+      } catch {
+        // The connection is gone, which the next call tells.
+      }
+      endTurn()
+    }
+    void released.then(release)
+    try {
+      await open(options)
+      if (this.#finished) {
+        // It was asked for before the end, which now waits for it.
+        await close()
+      }
+    } catch (error) {
+      throw this.#record(error)
+    }
+  }
+
+  /**
+   * Does `work` once the calls made before are over, within the limits of `options`. `onStop` is
+   * that of `Requests.start`.
+   */
+  async #inTurn<T>(
+    options: RequestOptions,
+    work: () => Promise<T>,
+    onStop?: () => boolean,
+  ): Promise<T> {
+    const endTurn = await this.takeTurn(options.signal)
+    const { outcome, settled } = this.#requests.start(options, work, onStop)
     void settled.then(endTurn)
     try {
       return await outcome

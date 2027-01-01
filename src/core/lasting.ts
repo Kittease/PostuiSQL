@@ -2,6 +2,8 @@
 import type {
   Connection,
   ConnectionTarget,
+  CopyOptions,
+  CopyOut,
   Portal,
   PortalOptions,
   RequestOptions,
@@ -10,7 +12,7 @@ import type {
   TransactionOptions,
   TransactionState,
 } from "./connection.ts"
-import { ConnectionError, cancelledError } from "./errors.ts"
+import { ConnectionError, cancelledError, RefusedError } from "./errors.ts"
 import type { ResultSet, Value } from "./result.ts"
 import type { TypeDefinition } from "./type-definition.ts"
 
@@ -25,6 +27,8 @@ export interface SessionConnection extends Connection {
 
 const reconnected =
   "The connection was lost and opened again. What the last session held is gone: settings changed with SET, temporary tables, prepared statements."
+
+const noCopy = "This server has no COPY. Only PostgreSQL does."
 
 /** Connects again when its session has dropped, as `Connection` describes, whatever the engine. */
 export class LastingConnection implements Connection {
@@ -93,6 +97,26 @@ export class LastingConnection implements Connection {
   ): Promise<Portal> {
     const session = await this.#live(options.signal)
     return session.openPortal(sql, params, options)
+  }
+
+  async copyOut(sql: string, options: CopyOptions = {}): Promise<CopyOut> {
+    const session = await this.#live(options.signal)
+    if (session.copyOut === undefined) {
+      throw new RefusedError(noCopy)
+    }
+    return session.copyOut(sql, options)
+  }
+
+  async copyIn(
+    sql: string,
+    data: AsyncIterable<Buffer>,
+    options: CopyOptions = {},
+  ): Promise<number> {
+    const session = await this.#live(options.signal)
+    if (session.copyIn === undefined) {
+      throw new RefusedError(noCopy)
+    }
+    return session.copyIn(sql, data, options)
   }
 
   async transaction<T>(

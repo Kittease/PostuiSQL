@@ -44,6 +44,8 @@ export class Channel {
   #lastWords = ""
   #droppedIdle = false
   #tellGone = () => {}
+  /** Wakes those who wait for what they sent to leave the memory. */
+  #waiting: (() => void)[] = []
 
   constructor(socket: Socket) {
     this.#socket = socket
@@ -51,6 +53,7 @@ export class Channel {
       this.#tellGone = resolve
     })
     socket.on("data", (chunk: Buffer) => this.#receive(chunk))
+    socket.on("drain", () => this.#wakeSenders())
     socket.on("error", (error: Error) => this.#drop(error.message))
     socket.on("end", () => this.#drop(""))
     socket.on("close", () => this.#drop(""))
@@ -109,11 +112,42 @@ export class Channel {
     }
   }
 
+  /**
+   * Sends bytes inside of an exchange, and resolves when more can be sent without piling up in
+   * memory. It also does when the connection is gone, which the exchange tells.
+   */
+  async send(bytes: Buffer): Promise<void> {
+    if (this.#problem !== null || this.#socket.write(bytes)) {
+      return
+    }
+    await new Promise<void>((resolve) => {
+      this.#waiting.push(resolve)
+    })
+  }
+
+  /**
+   * Stops reading, so that the server has to wait too. Messages already received still come. Call
+   * `resume` before the end of the exchange: nothing else tells that the connection is gone.
+   */
+  pause(): void {
+    if (this.#problem === null) {
+      this.#socket.pause()
+    }
+  }
+
+  /** Reads again after `pause`. */
+  resume(): void {
+    if (this.#problem === null) {
+      this.#socket.resume()
+    }
+  }
+
   /** Says goodbye and closes the connection. The request in progress rejects. Safe to repeat. */
   async close(): Promise<void> {
     if (this.#problem !== null) {
       return
     }
+    this.#socket.resume()
     this.#end("closed", "The connection is closed. Connect again.")
     await new Promise<void>((resolve) => {
       const timer = setTimeout(() => {
@@ -207,6 +241,15 @@ export class Channel {
     const exchange = this.#exchange
     this.#exchange = null
     exchange?.reject(new ConnectionError(problem, reason))
+    this.#wakeSenders()
     this.#tellGone()
+  }
+
+  #wakeSenders(): void {
+    const waiting = this.#waiting
+    this.#waiting = []
+    for (const wake of waiting) {
+      wake()
+    }
   }
 }

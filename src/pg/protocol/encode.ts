@@ -119,9 +119,19 @@ export function encodeFlush(): Buffer {
   return message("H", [])
 }
 
+/** A part of the data of a COPY, after `copyInResponse`. The data can be cut anywhere. */
+export function encodeCopyData(data: Buffer): Buffer {
+  return message("d", [data])
+}
+
+/** Says that all the data of a COPY was sent. */
+export function encodeCopyDone(): Buffer {
+  return message("c", [])
+}
+
 /**
- * Answers `copyInResponse` when there is no data to send. The COPY then fails with an error that
- * quotes `reason`.
+ * Gives up a COPY that waits for data, after `copyInResponse` or a part of the data. The COPY then
+ * fails with an error that quotes `reason`, and adds nothing.
  */
 export function encodeCopyFail(reason: string): Buffer {
   return message("f", [cstring(reason)])

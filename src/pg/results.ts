@@ -93,7 +93,7 @@ export class ResultCollector {
 }
 
 /** The count at the end of a command tag, such as the 5 of `INSERT 0 5`. */
-function countOf(command: string): number | null {
+export function countOf(command: string): number | null {
   const count = / (\d+)$/.exec(command)?.[1]
   return count === undefined ? null : Number(count)
 }

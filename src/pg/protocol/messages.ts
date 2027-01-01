@@ -56,8 +56,8 @@ export type BackendMessage =
     }
   | { readonly type: "copyInResponse"; readonly formats: CopyFormats }
   | { readonly type: "copyOutResponse"; readonly formats: CopyFormats }
-  /** A part of the data of a COPY. PostuiSQL does not read it, so the data is not kept. */
-  | { readonly type: "copyData" }
+  /** A part of the data of a COPY. PostgreSQL sends one for each row, its line break included. */
+  | { readonly type: "copyData"; readonly data: Buffer }
   | { readonly type: "copyDone" }
   | { readonly type: "protocolError"; readonly error: ProtocolError }
 
