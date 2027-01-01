@@ -153,6 +153,7 @@ function typesOf({ version }: LoginServer): TypeRegistry {
 async function withConnection(
   server: LoginServer,
   use: (connection: Connection) => Promise<void>,
+  readOnly = false,
 ): Promise<void> {
   const connection = await openConnection(
     {
@@ -162,7 +163,7 @@ async function withConnection(
       user: "root",
       sslMode: "require",
       sslRootCert: null,
-      readOnly: false,
+      readOnly,
     },
     rootPassword,
     { dialect: dialectOf(server), allowCleartextPassword: true, timeoutMs: 120_000 },
@@ -350,6 +351,29 @@ describe("values", () => {
         declareColumn("shop", table, "size", "varchar(5)")
         assert.equal(types.labels(await typeOf()), null)
       })
+    })
+  })
+
+  test("values are checked in a read-only session too", async () => {
+    await onEach(servers, async (server) => {
+      await withConnection(server, async (connection) => {
+        await connection.query(`CREATE TABLE looked (id INT PRIMARY KEY, name VARCHAR(20));
+          INSERT INTO looked VALUES (0, 'zero')`)
+      })
+      await withConnection(
+        server,
+        async (connection) => {
+          const error = await errorOf(
+            connection.execute("SELECT * FROM looked WHERE id = ?", ["abc"]),
+          )
+          assert.ok(error instanceof RefusedError, String(error))
+          const sql = "SELECT id FROM looked WHERE name = ?"
+          const { rows } = await connection.execute(sql, ["zero"])
+          same([...(rows[0] ?? [])], ["0"])
+          assert.equal(connection.transactionState, "idle")
+        },
+        true,
+      )
     })
   })
 
