@@ -1,7 +1,6 @@
 // Draws a plan: its total, then a row for each node with a bar, its time and its rows.
 import { type Rect, type StyleInput, truncate, widthOf } from "tui"
 import { visible } from "../../core/index.ts"
-import { formatNumber } from "../charts/numbers.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put, putMessage } from "../draw.ts"
 import { engineOfSession } from "../engine.ts"
@@ -17,6 +16,7 @@ import {
   totalCostOf,
   totalMs,
   totalPlanningMs,
+  writeCost,
   writeMs,
 } from "./plan-rows.ts"
 
@@ -163,7 +163,7 @@ function drawHeading(
     time !== null
       ? `Total ${writeMs(time)}`
       : cost !== null
-        ? `Total cost ${formatNumber(cost, 2)}`
+        ? `Total cost ${writeCost(cost)}`
         : null
   let column = put(area, 0, 0, total ?? how, { bold: true })
   let more = ""

@@ -4,7 +4,7 @@ import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { focusPanel } from "../actions.ts"
 import { showPlan } from "./explain.ts"
-import { describeNode, figuresOf, rowCountsOf, rowsOf, summaryOf } from "./plan-rows.ts"
+import { amountOf, describeNode, figuresOf, rowCountsOf, rowsOf, summaryOf } from "./plan-rows.ts"
 import { type BareNode, barePlan } from "./testing.ts"
 
 // Update the snapshots with: node --test --test-update-snapshots src/ui/explain/figures.test.ts
@@ -107,6 +107,18 @@ describe("what is said of a node", () => {
     const counted = only({ label: "Scan", rows: 7 })
     assert.equal(summaryOf(counted), "")
     assert.equal(describeNode(counted), "Rows: 7 read\nLoops: 1")
+  })
+
+  test("a cost below one keeps the digits that matter", () => {
+    const written = (cost: number) => {
+      const row = only({ label: "Scan", cost })
+      return [amountOf(row.node), summaryOf(row)]
+    }
+    assert.deepEqual(written(0), ["0", "cost 0.00"])
+    assert.deepEqual(written(0.0028208), ["0.0028", "cost 0.0028"])
+    assert.deepEqual(written(0.508), ["0.51", "cost 0.51"])
+    assert.deepEqual(written(0.996), ["1", "cost 1.00"])
+    assert.deepEqual(written(12.5), ["13", "cost 12.50"])
   })
 
   test("its label can hold what would disturb the terminal", async () => {

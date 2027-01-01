@@ -53,6 +53,14 @@ export function writeMs(ms: number): string {
   return ms < 999.95 ? `${ms.toFixed(1)} ms` : `${formatNumber(ms / 1000, 2)} s`
 }
 
+/**
+ * Writes a cost with two decimals: `1,234.50`. One below 0.01 keeps the two digits that matter, since
+ * some engines count in milliseconds: `0.0028`.
+ */
+export function writeCost(cost: number): string {
+  return cost > 0 && cost < 0.01 ? `${Number(cost.toPrecision(2))}` : formatNumber(cost, 2)
+}
+
 /** What a node does and to what, as its engine says it, without what would disturb the terminal. */
 export function labelOf({ label }: PlanNode): string {
   return visible(label)
@@ -154,7 +162,10 @@ export function amountOf({ inclusiveMs, totalCost, loops }: PlanNode): string {
   if (inclusiveMs !== null) {
     return writeMs(inclusiveMs)
   }
-  return totalCost === null ? "" : formatCompact(totalCost)
+  if (totalCost === null) {
+    return ""
+  }
+  return totalCost > 0 && totalCost < 0.995 ? writeCost(totalCost) : formatCompact(totalCost)
 }
 
 /** The rows the planner expected, then those there were: `7.1k→7.0k`. */
@@ -177,8 +188,8 @@ function misestimateOf({ misestimate, estimatedRows, actualRows }: PlanNode): st
 
 /** The cost of a node, for the first row and for all of them: `0.00..12.50`. */
 function costRangeOf({ startupCost, totalCost }: PlanNode): string {
-  const total = totalCost === null ? "" : formatNumber(totalCost, 2)
-  return startupCost === null ? total : `${formatNumber(startupCost, 2)}..${total}`
+  const total = totalCost === null ? "" : writeCost(totalCost)
+  return startupCost === null ? total : `${writeCost(startupCost)}..${total}`
 }
 
 /** The time of a node without those below it, and its part of the total. */
@@ -237,9 +248,8 @@ export function describeNode(row: PlanRow): string {
     facts.push(["Loops", formatNumber(loops, 0)])
   }
   if (totalCost !== null) {
-    const total = formatNumber(totalCost, 2)
-    const first =
-      startupCost === null ? "" : `, ${formatNumber(startupCost, 2)} before the first row`
+    const total = writeCost(totalCost)
+    const first = startupCost === null ? "" : `, ${writeCost(startupCost)} before the first row`
     facts.push(["Cost", `${total}${first}`])
   }
   for (const { name, value } of node.details) {
