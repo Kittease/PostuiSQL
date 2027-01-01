@@ -8,6 +8,7 @@ import {
   type Value,
 } from "../../core/index.ts"
 import { engineOf, typesOf } from "../../engines/index.ts"
+import { nameKey } from "../../sql/completion-scope.ts"
 import {
   addCondition,
   addSort,
@@ -156,7 +157,9 @@ export function cycleSort(app: App): void {
   }
   const change = (sql: string): string => {
     const sorts = readFilters(sql, dialect)?.sorts ?? []
-    const index = sorts.findIndex((sort) => sort.kind === "column" && sort.column === name)
+    const index = sorts.findIndex(
+      (sort) => sort.kind === "column" && nameKey(sort.column, dialect) === nameKey(name, dialect),
+    )
     if (index < 0) {
       return addSort(sql, { kind: "column", column: name, descending: false }, dialect)
     }

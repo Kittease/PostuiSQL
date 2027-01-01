@@ -15,7 +15,7 @@ import { type Column, ownColumn, type Row } from "../../io/rows.ts"
 import type { CommandContext } from "../context.ts"
 import type { Command } from "../definition.ts"
 import { usageError } from "../errors.ts"
-import { findProfile, withConnection } from "../profile.ts"
+import { dialectOf, findProfile, withConnection } from "../profile.ts"
 import { findRelation } from "../relation.ts"
 import { textColumns } from "../rows.ts"
 import { printSection } from "../sections.ts"
@@ -159,7 +159,8 @@ const schemaShowCommand: Command = {
     await withConnection(context, profile, async (connection) => {
       const { catalog } = context.services
       const snapshot = await catalog.snapshot(connection)
-      const relation = findRelation(snapshot, context.input.required("[schema.]table"))
+      const name = context.input.required("[schema.]table")
+      const relation = findRelation(snapshot, name, dialectOf(profile))
       const ref = relationRef(relation)
       const { indexes } = await catalog.detail(connection, ref)
       const foreignKeys = foreignKeysOf(snapshot, ref)

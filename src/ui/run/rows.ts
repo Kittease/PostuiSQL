@@ -4,6 +4,7 @@ import type {
   CatalogSnapshot,
   Connection,
   DataSource,
+  Dialect,
   Engine,
   Field,
   Relation,
@@ -12,6 +13,7 @@ import type {
 } from "../../core/index.ts"
 import { analyzeEditability, type KeyField, rowKeyOf } from "../../db/editability.ts"
 import { engineOf, typesOf } from "../../engines/index.ts"
+import { nameKey } from "../../sql/completion-scope.ts"
 import { type Filters, readFilters, type Sort } from "../../sql/rewrite.ts"
 import { parkedContent, setRows } from "../buffers/buffers.ts"
 import { chipsOf } from "../filter/chips.ts"
@@ -65,7 +67,7 @@ export function showRows(
   let insertable: RowSource | null = null
   const grid = new Grid({
     source,
-    columns: columnsOf(fields, types, null, sorts),
+    columns: columnsOf(fields, types, null, sorts, engine.dialect),
     windowSize,
     run: app.run,
     cell: liveCellRenderer(() => state.settings.ui.nullText),
@@ -98,7 +100,7 @@ export function showRows(
       const catalog = await services.catalog.snapshot(connection)
       if (!grid.isClosed) {
         grid.describe(
-          columnsOf(fields, types, catalog, sorts),
+          columnsOf(fields, types, catalog, sorts, engine.dialect),
           rowKeyOf(fields, sql, catalog, engine),
         )
         // The user may have gone to another buffer meanwhile.
@@ -115,18 +117,20 @@ export function columnsOf(
   types: TypeRegistry,
   catalog: CatalogSnapshot | null,
   sorts: readonly Sort[],
+  dialect: Dialect,
 ): GridColumn[] {
   return fields.map((field) => {
     const { kind, typeName } = types.codec(field.typeOid)
-    const sort = directionOf(field.name, sorts)
+    const sort = directionOf(field.name, sorts, dialect)
     return columnOf(field.name, kind, keysOf(field, catalog), typeName, sort)
   })
 }
 
 /** How a statement sorts its rows by a column, or null when it does not. */
-function directionOf(name: string, sorts: readonly Sort[]): GridColumn["sort"] {
+function directionOf(name: string, sorts: readonly Sort[], dialect: Dialect): GridColumn["sort"] {
+  const key = nameKey(name, dialect)
   for (const sort of sorts) {
-    if (sort.kind === "column" && sort.column === name) {
+    if (sort.kind === "column" && nameKey(sort.column, dialect) === key) {
       return sort.descending ? "descending" : "ascending"
     }
   }

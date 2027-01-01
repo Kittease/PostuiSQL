@@ -1,11 +1,13 @@
 // Finds the relation that the user names on the command line.
 import {
   type CatalogSnapshot,
+  type Dialect,
   type Relation,
   type RelationRef,
   relationRef,
 } from "../core/index.ts"
 import { relationKey } from "../db/relations.ts"
+import { nameKey } from "../sql/completion-scope.ts"
 import { usageError } from "./errors.ts"
 import { closest } from "./suggest.ts"
 
@@ -33,9 +35,10 @@ function partsOf(text: string): string[] {
 
 /**
  * Finds `[schema.]table`. Without a schema, the search path decides, as in a query. Double quotes
- * are only needed around a name with a dot or a quote, and the case of letters is kept.
+ * are only needed around a name with a dot or a quote, and the case of letters is kept. It only
+ * matters when the dialect says so, or to choose between names that it tells apart.
  */
-export function findRelation(snapshot: CatalogSnapshot, text: string): Relation {
+export function findRelation(snapshot: CatalogSnapshot, text: string, dialect: Dialect): Relation {
   const { relations, searchPath } = snapshot
   const parts = partsOf(text)
   const name = parts[parts.length - 1] ?? ""
@@ -43,6 +46,17 @@ export function findRelation(snapshot: CatalogSnapshot, text: string): Relation 
   for (const schema of schemas) {
     const found = relations.find((each) => each.name === name && each.schema === schema)
     if (found !== undefined) {
+      return found
+    }
+  }
+  for (const schema of dialect.ignoresNameCase ? schemas : []) {
+    const close = relations.filter(
+      (each) =>
+        nameKey(each.name, dialect) === nameKey(name, dialect) &&
+        nameKey(each.schema, dialect) === nameKey(schema, dialect),
+    )
+    const [found] = close
+    if (found !== undefined && close.length === 1) {
       return found
     }
   }
