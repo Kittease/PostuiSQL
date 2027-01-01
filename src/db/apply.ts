@@ -97,7 +97,7 @@ async function runStatement(
   engine: Engine,
   options: RequestOptions,
 ): Promise<AppliedChange["row"]> {
-  const { kind, relation, sql, params, paramColumns } = statement
+  const { kind, relation, sql, params } = statement
   try {
     const { fields, rows, rowCount } = await transaction.execute(sql, params, options)
     if (rowCount !== 1) {
@@ -115,33 +115,28 @@ async function runStatement(
       // A trigger can fail on another table, whose column would mean nothing here.
       const here = error.schema === relation.schema && error.table === relation.name
       const column = here ? error.column : null
-      const changeId = changeAbout(statement, column, changes)
       const problem = applyProblemOf(error)
-      throw new FailedChange({
-        ok: false,
-        changeId,
-        problem,
-        message: error.message,
-        column,
-        error,
-      })
+      throw new FailedChange(stoppedAt(statement, changes, problem, column, error.message, error))
     }
     if (error instanceof RefusedError) {
-      // The value was checked before it was sent. The user knows the column, not the parameter.
-      const [prefix = "", number = "0"] = /^\$(\d+): /.exec(error.message) ?? []
-      const column = Number(number) > 0 ? (paramColumns[Number(number) - 1] ?? null) : null
-      const reason = error.message.slice(prefix.length)
-      throw new FailedChange({
-        ok: false,
-        changeId: changeAbout(statement, column, changes),
-        problem: "constraint",
-        message: column === null ? reason : `${column}: ${reason}`,
-        column,
-        error: null,
-      })
+      throw new FailedChange(refusedValue(statement, changes, error))
     }
     throw error
   }
+}
+
+/** What to report of a value that was checked before it was sent, and refused. */
+export function refusedValue(
+  statement: ChangeStatement,
+  changes: readonly Change[],
+  { message }: RefusedError,
+): ApplyFailure {
+  // The user knows the column, not the parameter.
+  const [prefix = "", number = "0"] = /^\$(\d+): /.exec(message) ?? []
+  const column = Number(number) > 0 ? (statement.paramColumns[Number(number) - 1] ?? null) : null
+  const reason = message.slice(prefix.length)
+  const text = column === null ? reason : `${column}: ${reason}`
+  return stoppedAt(statement, changes, "constraint", column, text)
 }
 
 /** Looks at the row an update or a delete did not find, to say what changed in it. */
