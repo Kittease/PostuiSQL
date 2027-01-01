@@ -3,7 +3,6 @@
 import { statSync } from "node:fs"
 import { resolve } from "node:path"
 import { DatabaseSync, type StatementSync } from "node:sqlite"
-import { pathToFileURL } from "node:url"
 import { firstPageRows, nextPageRows } from "../../core/pages.ts"
 import type { Row, Value } from "../../core/result.ts"
 import { commandOf, countsChanges, isTransactionCommand, startOfStatement } from "./command.ts"
@@ -198,10 +197,25 @@ function checkFile(path: string): void {
   }
 }
 
+/**
+ * The URL that opens a file which is there, and never creates it, as a path alone would. SQLite reads
+ * `%`, `?` and `#` in a URL, and takes any other character as it is.
+ *
+ * `pathToFileURL` would bring the URLs of Node into the executable, with the tables of international
+ * domain names: 0.13 MB, which every user would download.
+ *
+ * @param path a whole path.
+ */
+export function urlOf(path: string, readOnly: boolean, platform = process.platform): string {
+  const slashed = platform === "win32" ? path.replaceAll("\\", "/") : path
+  const escaped = slashed.replaceAll("%", "%25").replaceAll("?", "%3f").replaceAll("#", "%23")
+  // `C:/notes.db` needs a slash before it, and what follows the first two is otherwise a server.
+  return `file://${escaped.startsWith("/") ? "" : "/"}${escaped}?mode=${readOnly ? "ro" : "rw"}`
+}
+
 /** Opens a file and reads it once. When that fails, nothing stays open. */
 function openDatabase({ file, readOnly, lockTimeoutMs }: FileOptions): DatabaseSync {
-  // A path alone would create a file that is missing. The URL also takes any character of a name.
-  const url = `${pathToFileURL(resolve(file)).href}?mode=${readOnly ? "ro" : "rw"}`
+  const url = urlOf(resolve(file), readOnly)
   const db = readOnly
     ? openToRead(url, lockTimeoutMs)
     : new DatabaseSync(url, { timeout: lockTimeoutMs })
