@@ -84,6 +84,7 @@ export const inventedDialect: Dialect = {
   placeholder: () => "?",
   repeatsPlaceholders: true,
   ordersNulls: false,
+  booleans: ["f", "t"],
   isSystemSchema: (schema) => schema === "hidden",
   searchedFirst: ["hidden"],
   transaction: { begin: "OPEN", commit: "KEEP", rollback: "DROP IT" },

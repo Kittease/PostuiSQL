@@ -1,5 +1,5 @@
 // The SQL of SQLite, as `src/sql` needs to know it. The lexical rules are those of its own tokenizer
-// (https://sqlite.org/src/file/src/tokenize.c). No engine has this dialect yet.
+// (https://sqlite.org/src/file/src/tokenize.c).
 import type { Dialect } from "../../core/index.ts"
 import { classify, nesting } from "./classify.ts"
 import { completionWords } from "./completion-words.ts"
@@ -75,6 +75,7 @@ export const sqliteDialect: Dialect = {
   placeholder: (index) => `?${index}`,
   repeatsPlaceholders: false,
   ordersNulls: true,
+  booleans: ["0", "1"],
   isSystemSchema: () => false,
   searchedFirst: ["temp"],
   // The right to write is asked for at once: halfway, another program could have taken it.

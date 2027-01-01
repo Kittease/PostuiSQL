@@ -46,6 +46,7 @@ export const postgresqlDialect: Dialect = {
   placeholder: (index) => `$${index}`,
   repeatsPlaceholders: false,
   ordersNulls: true,
+  booleans: ["f", "t"],
   // The catalog of a connection has no temporary schema but its own, which is of the user.
   isSystemSchema: (schema) => schema === "information_schema" || /^pg_(?!temp_)/.test(schema),
   searchedFirst: ["pg_catalog"],

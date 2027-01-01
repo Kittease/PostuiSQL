@@ -228,6 +228,8 @@ export interface Dialect {
   readonly repeatsPlaceholders: boolean
   /** Whether a sort can say where nulls go, with `NULLS FIRST` and `NULLS LAST`. */
   readonly ordersNulls: boolean
+  /** The text of the values that `FALSE` and `TRUE` are: `f` and `t`, or `0` and `1`. */
+  readonly booleans: readonly [no: string, yes: string]
   /** Whether a schema is one of the server itself, given its name in the catalog of a connection. */
   readonly isSystemSchema: (schema: string) => boolean
   /**

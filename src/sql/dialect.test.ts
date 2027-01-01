@@ -290,6 +290,7 @@ const withKeywords: Dialect = {
   placeholder: inventedDialect.placeholder,
   repeatsPlaceholders: inventedDialect.repeatsPlaceholders,
   ordersNulls: inventedDialect.ordersNulls,
+  booleans: inventedDialect.booleans,
   isSystemSchema: inventedDialect.isSystemSchema,
   searchedFirst: inventedDialect.searchedFirst,
   transaction: inventedDialect.transaction,

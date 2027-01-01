@@ -97,6 +97,7 @@ export function createDialect({
     placeholder: () => "?",
     repeatsPlaceholders: true,
     ordersNulls: false,
+    booleans: ["0", "1"],
     isSystemSchema: (schema) => systemSchemas.has(schema.toLowerCase()),
     searchedFirst: [],
     transaction: { begin: "START TRANSACTION", commit: "COMMIT", rollback: "ROLLBACK" },

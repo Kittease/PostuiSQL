@@ -633,8 +633,9 @@ function readValue(
 ): { value: string; next: number } | null {
   const token = tokens[at]
   if (!token) return null
-  if (isWord(token, "true")) return { value: "t", next: at + 1 }
-  if (isWord(token, "false")) return { value: "f", next: at + 1 }
+  const [no, yes] = dialect.booleans
+  if (isWord(token, "true")) return { value: yes, next: at + 1 }
+  if (isWord(token, "false")) return { value: no, next: at + 1 }
   if (token.kind === "string") {
     const value = readString(token.text, dialect)
     return value === null ? null : { value, next: at + 1 }
