@@ -79,7 +79,7 @@ test("another engine refuses that profile only, with the file and the line", asy
       file,
       line: 10,
       key: "profiles.other.engine",
-      message: `${file}:10: profiles.other.engine is not an engine that this version of PostuiSQL knows. Use one of these: postgresql.`,
+      message: `${file}:10: profiles.other.engine is not an engine that this version of PostuiSQL knows. Use one of these: postgresql, sqlite.`,
     },
   ])
 })

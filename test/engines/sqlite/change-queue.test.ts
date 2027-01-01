@@ -3,41 +3,18 @@
 // each part does natively is checked beside it.
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { inventedProfile } from "../../../src/core/fakes/index.ts"
-import type { ApplyResult, CatalogSnapshot, Engine, Row } from "../../../src/core/index.ts"
+import type { ApplyResult, CatalogSnapshot, Row } from "../../../src/core/index.ts"
 import { analyzeEditability, keyOfRow } from "../../../src/db/editability.ts"
 import { rowNumberIn, wholeTableSql } from "../../../src/db/linked-rows.ts"
 import { applyChanges } from "../../../src/engines/sqlite/apply.ts"
 import { createCatalogService } from "../../../src/engines/sqlite/catalog.ts"
-import { buildChangeSet, buildComparison } from "../../../src/engines/sqlite/changes.ts"
 import type { SqliteConnection } from "../../../src/engines/sqlite/connection.ts"
 import { sqliteDialect } from "../../../src/engines/sqlite/dialect.ts"
-import { readPlan } from "../../../src/engines/sqlite/explain.ts"
 import { OwnerProcess } from "../../../src/engines/sqlite/owner-process.ts"
-import { createTypeRegistry } from "../../../src/engines/sqlite/types.ts"
+import { sqliteEngine as engine } from "../../../src/engines/sqlite/sqlite.engine.ts"
 import { addCondition, addSort } from "../../../src/sql/rewrite.ts"
 import { ChangeQueue } from "../../../src/ui/queue/model.ts"
 import { withFile } from "../../helpers/sqlite.ts"
-
-const engine: Engine = {
-  id: "sqlite",
-  name: "SQLite",
-  capabilities: {
-    schemas: true,
-    databases: false,
-    readOnly: true,
-    explain: "plan",
-    enforcesSizes: false,
-  },
-  profile: inventedProfile,
-  types: (definitions) => createTypeRegistry(definitions),
-  dialect: sqliteDialect,
-  describeServer: ({ version }) => `SQLite ${version}`,
-  rowSecurity: null,
-  buildChanges: buildChangeSet,
-  buildComparison,
-  readPlan,
-}
 
 const catalogs = createCatalogService()
 

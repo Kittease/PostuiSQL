@@ -1,8 +1,18 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createFakeServices } from "../core/fakes/index.ts"
-import type { ConnectionTarget } from "../core/index.ts"
-import { engineOf, engineOfUrl, engines, engineWithId, typesOf, urlRule } from "./index.ts"
+import { type ConnectionTarget, fileTarget } from "../core/index.ts"
+import {
+  engineOf,
+  engineOfUrl,
+  engines,
+  engineWithId,
+  hasPassword,
+  isFile,
+  otherEngines,
+  typesOf,
+  urlRule,
+} from "./index.ts"
 
 const target: ConnectionTarget = {
   host: "localhost",
@@ -67,6 +77,25 @@ test("each URL scheme belongs to one engine, and a URL finds it whatever its cas
     assert.equal(engineOfUrl(text), null, text)
   }
   assert.equal(urlRule(), "A connection URL must start with postgres:// or postgresql://.")
+})
+
+test("the URL of a file can do without slashes, and no other can", () => {
+  for (const url of ["sqlite:notes.db", "sqlite://notes.db", "SQLite:///data/a b#é.db"]) {
+    assert.equal(engineOfUrl(url)?.id, "sqlite", url)
+  }
+  for (const text of ["sqlite", "sqlite.db", "sqlite3:notes.db", "file:notes.db", "C:\\notes.db"]) {
+    assert.equal(engineOfUrl(text), null, text)
+  }
+})
+
+test("only a file is one, and has no password to look for", () => {
+  const file = fileTarget("sqlite", "/data/notes.db", false)
+  assert.deepEqual([isFile(target), hasPassword(target)], [false, true])
+  assert.deepEqual([isFile(file), hasPassword(file)], [true, false])
+  assert.deepEqual(
+    otherEngines().map(({ name }) => name),
+    ["SQLite"],
+  )
 })
 
 test("an id that is absent is the one of PostgreSQL, and an unknown one is refused", () => {

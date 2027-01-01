@@ -107,8 +107,26 @@ esac
   }
 })
 
+/**
+ * The engines that are in the app before what is checked below, with the ticket that brings it. The
+ * test fails as soon as the checks are there: take the engine away from this list then.
+ */
+const expected: ReadonlyMap<string, string> = new Map([["sqlite", "TSQL-189"]])
+
 describe("every engine", () => {
   for (const { id } of engines) {
+    const ticket = expected.get(id)
+    if (ticket !== undefined) {
+      test(`${id} waits for ${ticket}`, () => {
+        const checks = `test/engines/${id}/checks.int.test.ts`
+        assert.equal(existsSync(join(root, checks)), false, `${checks} is there`)
+        assert.equal(
+          developmentServers.some(({ engine }) => engine === id),
+          false,
+        )
+      })
+      continue
+    }
     test(`${id} has a server, passes the common checks, and has a job in CI`, () => {
       assert.equal(serverOf(id).engine, id)
       const checks = `test/engines/${id}/checks.int.test.ts`
