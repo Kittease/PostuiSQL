@@ -146,7 +146,7 @@ function problemOf(
 
 /** Checks what the server refuses without naming the column: a text or a number that is too long. */
 function sizeProblem(text: string, typeName: string): string | null {
-  const length = /^character(?: varying)?\((\d+)\)$/.exec(typeName)
+  const length = /^(?:character(?: varying)?|(?:var)?char)\((\d+)\)$/.exec(typeName)
   if (length !== null) {
     const limit = Number(length[1])
     // The server cuts the spaces at the end.
@@ -155,7 +155,7 @@ function sizeProblem(text: string, typeName: string): string | null {
       ? `It has ${size} characters, and ${typeName} takes ${limit} at most.`
       : null
   }
-  const precision = /^numeric\((\d+),(\d+)\)$/.exec(typeName)
+  const precision = /^(?:numeric|decimal)\((\d+),(\d+)\)$/.exec(typeName)
   if (precision !== null) {
     const scale = Number(precision[2])
     const digits = Number(precision[1]) - scale
