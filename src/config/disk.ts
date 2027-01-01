@@ -1,5 +1,5 @@
-// Creates and removes files and folders, and opens files to write. The rest of `src/` must use these
-// functions for that: the linter refuses those of `node:fs`.
+// Creates and removes files and folders, and opens files. The rest of `src/` must use these functions
+// for that: the linter refuses those of `node:fs`.
 //
 // On Windows, scriptc 0.6.0 gives many functions of `node:fs` the UTF-8 bytes of a path where the
 // system expects those of its code page. `José` becomes `JosÃ©`: a folder gets the wrong name or is
@@ -18,6 +18,7 @@ import {
   mkdtempSync,
   openSync,
   readdirSync,
+  readSync,
   renameSync,
   rmdirSync,
   rmSync,
@@ -68,6 +69,18 @@ export function removeFolder(path: string): void {
   } else if (lstatSync(path, { throwIfNoEntry: false }) !== undefined) {
     inFolder(dirname(path), () => removeHere(basename(path)))
   }
+}
+
+/** Reads the first bytes of a file, however large it is. Those after its end are 0. */
+export function readStart(path: string, length: number): Uint8Array {
+  const bytes = new Uint8Array(length)
+  const file = openSync(path, flagsOf("read"))
+  try {
+    readSync(file, bytes, 0, length, 0)
+  } finally {
+    closeSync(file)
+  }
+  return bytes
 }
 
 /** Creates a file and opens it to write. Throws `EEXIST` when there is one already. */
@@ -133,9 +146,9 @@ function isMisread(path: string): boolean {
  * The flags as a number that is only known when the program runs: scriptc turns those that it can
  * read in the source into the call that misreads the path.
  */
-function flagsOf(use: "new" | "append"): number {
-  const { O_APPEND, O_CREAT, O_EXCL, O_WRONLY } = constants
-  return O_WRONLY | O_CREAT | (use === "new" ? O_EXCL : O_APPEND)
+function flagsOf(use: "read" | "new" | "append"): number {
+  const { O_APPEND, O_CREAT, O_EXCL, O_RDONLY, O_WRONLY } = constants
+  return use === "read" ? O_RDONLY : O_WRONLY | O_CREAT | (use === "new" ? O_EXCL : O_APPEND)
 }
 
 /** Works in a folder as the current one. `work` must not wait, since the whole program is there. */

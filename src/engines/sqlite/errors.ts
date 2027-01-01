@@ -52,6 +52,7 @@ const names: ReadonlyMap<number, string> = new Map([
   [787, "SQLITE_CONSTRAINT_FOREIGNKEY"],
   [1288, "SQLITE_READONLY_CANTINIT"],
   [1299, "SQLITE_CONSTRAINT_NOTNULL"],
+  [1544, "SQLITE_READONLY_DIRECTORY"],
   [1555, "SQLITE_CONSTRAINT_PRIMARYKEY"],
   [1811, "SQLITE_CONSTRAINT_TRIGGER"],
   [2067, "SQLITE_CONSTRAINT_UNIQUE"],
@@ -160,7 +161,10 @@ function duration(ms: number): string {
 
 /** The error of a statement that failed. */
 export function statementError({ reason, code, message }: Failure, lockTimeoutMs: number): Error {
-  if (reason !== "sqlite") {
+  if (reason === "read-only") {
+    return sqliteError(code, message, "read-only")
+  }
+  if (reason !== "sqlite" && reason !== "log") {
     return new RefusedError(message)
   }
   switch (primary(code)) {
@@ -175,12 +179,15 @@ export function statementError({ reason, code, message }: Failure, lockTimeoutMs
   }
 }
 
-/** Why a file could not be opened, as a sentence that names it. */
+/**
+ * Why a file could not be opened, as a sentence that names it. A `RefusedError` when it could be, but
+ * not kept read-only.
+ */
 export function openingError(
   { reason, code, message }: Failure,
   path: string,
   lockTimeoutMs: number,
-): ConnectionError {
+): ConnectionError | RefusedError {
   const file = visible(path)
   const unreachable = (sentence: string) => new ConnectionError("unreachable", sentence)
   switch (reason) {
@@ -190,8 +197,12 @@ export function openingError(
       return unreachable(`${file} is a folder. Give the path of a SQLite file.`)
     case "denied":
       return unreachable(`${file} cannot be read: ${message}.`)
+    case "log":
+      return unreachable(
+        `${file} is in WAL mode: to read it, SQLite needs two files beside it, which end with -wal and -shm, and it can neither open nor create them. Get the right to write in that folder, or copy the file to another one, together with its -wal file if there is one.`,
+      )
     case "refused":
-      return unreachable(message)
+      return new RefusedError(message)
   }
   if (needsRecovery.has(code)) {
     return unreachable(

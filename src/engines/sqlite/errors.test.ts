@@ -71,6 +71,21 @@ test("a file that cannot be opened has a sentence for each reason", () => {
   assert.match(sentence(14), /cannot be opened: what SQLite says\.$/)
 })
 
+test("a write that only our words call one is read-only, with the code of SQLite", () => {
+  const error = statementError({ reason: "read-only", code: 1, message: "No writes" }, 5000)
+  assert.ok(error instanceof ServerError)
+  assert.deepEqual(
+    [error.message, error.code, error.problem],
+    ["No writes", "SQLITE_ERROR", "read-only"],
+  )
+})
+
+test("a file that could not be kept read-only is refused, which is no failure to connect", () => {
+  const error = openingError({ reason: "refused", code: 0, message: "No." }, "a.db", 5000)
+  assert.ok(error instanceof RefusedError)
+  assert.equal(error.message, "No.")
+})
+
 test("a statement that was stopped says what was lost", () => {
   const error = stoppedError(null, ["One.", "Two."])
   assert.deepEqual(

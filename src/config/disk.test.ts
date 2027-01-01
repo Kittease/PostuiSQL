@@ -20,6 +20,7 @@ import {
   makeTemporaryFolder,
   openNewFile,
   openToAppend,
+  readStart,
   removeFile,
   removeFolder,
   setPermissions,
@@ -79,6 +80,13 @@ for (const platform of new Set([system, "win32"] as const)) {
         removeFile(at(name))
         assert.equal(exists(at(name)), false)
         assert.deepEqual(readdirSync(root), [])
+      })
+
+      test(`the first bytes of a file named ${name}`, () => {
+        writeFileSync(at(name), "abc")
+        assert.deepEqual([...readStart(at(name), 2)], [97, 98])
+        assert.deepEqual([...readStart(at(name), 5)], [97, 98, 99, 0, 0])
+        assert.throws(() => readStart(at("missing"), 2), { code: "ENOENT" })
       })
 
       test(`a folder named ${name} is removed only with all it holds`, () => {

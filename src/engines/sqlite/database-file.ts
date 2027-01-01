@@ -6,6 +6,7 @@ import { DatabaseSync, type StatementSync } from "node:sqlite"
 import { pathToFileURL } from "node:url"
 import type { Row, Value } from "../../core/result.ts"
 import { commandOf, countsChanges, isTransactionCommand, startOfStatement } from "./command.ts"
+import { isHeld, lacksLog, openToRead, refusedWrite, unsafeNode } from "./read-only.ts"
 
 /** The most rows that one answer holds: a larger one would block the interface when it arrives. */
 export const maxAnswerRows = 5000
@@ -29,10 +30,11 @@ export interface FileOptions {
 /** Why something failed. */
 export interface Failure {
   /**
-   * `sqlite` for an error of SQLite, `refused` for what we did not let it do, and `missing`,
-   * `folder` and `denied` for a file that cannot be opened.
+   * `sqlite` for an error of SQLite, `read-only` for one that means that only reading is allowed, in
+   * our words, and `refused` for what we did not let it do. `missing`, `folder` and `denied` are for
+   * a file that cannot be opened, and `log` for one that lacks the two files of the WAL mode.
    */
-  readonly reason: "sqlite" | "refused" | "missing" | "folder" | "denied"
+  readonly reason: "sqlite" | "read-only" | "refused" | "missing" | "folder" | "denied" | "log"
   /** The extended code of SQLite, or 0. */
   readonly code: number
   readonly message: string
@@ -161,15 +163,33 @@ function checkFile(path: string): void {
   }
 }
 
+/** Opens a file and reads it once. When that fails, nothing stays open. */
 function openDatabase({ file, readOnly, lockTimeoutMs }: FileOptions): DatabaseSync {
   // A path alone would create a file that is missing. The URL also takes any character of a name.
   const url = `${pathToFileURL(resolve(file)).href}?mode=${readOnly ? "ro" : "rw"}`
-  if (!readOnly) {
-    return new DatabaseSync(url, { timeout: lockTimeoutMs })
+  const db = readOnly
+    ? openToRead(url, lockTimeoutMs)
+    : new DatabaseSync(url, { timeout: lockTimeoutMs })
+  try {
+    if (readOnly && !isHeld(db)) {
+      throw refused(unsafeNode(process.versions.node))
+    }
+    // SQLite reads nothing before it is asked to. This also undoes what a crash left.
+    db.prepare("SELECT count(*) FROM sqlite_schema").all()
+  } catch (error) {
+    // Windows neither renames nor removes a file that is still open.
+    db.close()
+    const { code, message } = failureOf(error)
+    throw lacksLog(code, file) ? new FileError({ reason: "log", code, message }) : error
   }
-  // VACUUM INTO writes another file through a connection that can only read, unless it has no room
-  // to attach it.
-  return new DatabaseSync(url, { readOnly: true, timeout: lockTimeoutMs, limits: { attach: 0 } })
+  return db
+}
+
+/** The error of a connection that may only read, which says so when SQLite does not. */
+function readingError(error: unknown): unknown {
+  const { reason, code, message } = failureOf(error)
+  const refusal = reason === "sqlite" ? refusedWrite(code, message) : null
+  return refusal === null ? error : new FileError({ reason: "read-only", code, message: refusal })
 }
 
 /** A value of SQLite in the text form that every engine gives. */
@@ -209,14 +229,6 @@ export class DatabaseFile {
     this.#options = options
     checkFile(options.file)
     this.#main = openDatabase(options)
-    try {
-      // SQLite reads nothing before it is asked to. This also undoes what a crash left.
-      this.#main.prepare("SELECT count(*) FROM sqlite_schema").all()
-    } catch (error) {
-      // Windows neither renames nor removes a file that is still open.
-      this.#main.close()
-      throw error
-    }
   }
 
   /** The version of SQLite, such as `3.53.4`. */
@@ -236,13 +248,26 @@ export class DatabaseFile {
   run(
     sql: string,
     params: readonly Value[],
-    { from, only, inside, reading }: RunOptions,
+    options: RunOptions,
   ): { readonly outcome: Outcome; readonly end: number } | null {
     this.dropRows()
-    const start = startOfStatement(sql, from)
+    const start = startOfStatement(sql, options.from)
     if (start >= sql.length) {
       return null
     }
+    try {
+      return this.#runAt(start, sql, params, options)
+    } catch (error) {
+      throw options.reading || this.#options.readOnly ? readingError(error) : error
+    }
+  }
+
+  #runAt(
+    start: number,
+    sql: string,
+    params: readonly Value[],
+    { only, inside, reading }: RunOptions,
+  ): { readonly outcome: Outcome; readonly end: number } {
     const db = reading ? this.#readingConnection() : this.#main
     const text = sql.slice(start)
     const prepared = prepare(db, text)
@@ -297,7 +322,7 @@ export class DatabaseFile {
       at = null
       this.#main.exec("COMMIT")
     } catch (error) {
-      return undone(failureOf(error), null)
+      return undone(failureOf(this.#options.readOnly ? readingError(error) : error), null)
     }
     const shapes = prepared.map(({ columns, command }): Shape => ({ columns, command }))
     return { shapes, outcomes, failedAt: null, failure: null, rowCount: null }

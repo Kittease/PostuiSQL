@@ -54,8 +54,9 @@ async function stoppable<T>(
 }
 
 /**
- * Starts a process that opens a file. Rejects with a `ConnectionError` that says why it cannot, and
- * then leaves neither a process nor an open file.
+ * Starts a process that opens a file. Rejects with a `ConnectionError` that says why it cannot, or
+ * with a `RefusedError` when the file could not be kept read-only. It then leaves neither a process
+ * nor an open file.
  */
 export async function openSession(file: FileOptions, options: RequestOptions): Promise<Session> {
   if (options.signal?.aborted) {
