@@ -20,13 +20,12 @@ describe("a build", () => {
     const endless = "setInterval(() => {}, 1000)"
     const program = `const { spawn } = require("node:child_process")
       const { pid } = spawn(process.execPath, ["--eval", "${endless}"], { stdio: "inherit" })
-      require("node:fs").writeFileSync(process.argv[1], String(pid))
+      require("node:fs").writeFileSync(process.argv[1], JSON.stringify([process.pid, pid]))
       ${endless}`
-    const file = join(temporary, "pid")
+    const file = join(temporary, "pids")
+    const started = (): number[] => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [])
     t.after(() => {
-      // On Windows, the second program ends with the first.
-      const pid = existsSync(file) ? Number(readFileSync(file, "utf8")) : null
-      if (pid !== null && isRunning(pid)) {
+      for (const pid of started().filter(isRunning)) {
         process.kill(pid)
       }
     })
@@ -34,6 +33,15 @@ describe("a build", () => {
       runBuild(["--eval", program, file], 5_000),
       /^Error: The build did not end in 5 seconds, so it was given up: it seems to hang\.\n/,
     )
+    const [first, second] = started()
+    assert.ok(first !== undefined && second !== undefined, "the programs did not start in time")
+    assert.ok(!isRunning(first), "the build still runs")
+    // Windows ends what a program of Node started with it, a moment later. Elsewhere it goes on.
+    const end = performance.now() + 60_000
+    while (process.platform === "win32" && isRunning(second)) {
+      assert.ok(performance.now() < end, "what the build started still runs")
+      await new Promise((done) => setTimeout(done, 10))
+    }
   })
 
   test("that fails gives what it printed", async () => {
