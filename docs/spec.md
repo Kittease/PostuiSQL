@@ -1394,9 +1394,8 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
   | In the app | Adds | The whole |
   | --- | --- | --- |
   | PostgreSQL alone | | 18.0 MB |
-  | SQLite: 1.75 MB for its library, the rest for our modules | 3.4 MB | 21.3 MB |
-  | MySQL, before its queue, its rows and its profiles were written: copies of those of PostgreSQL stood for them | 1.6 MB | 23.0 MB |
-  | MariaDB, which shares nearly all of MySQL | 0.1 MB | 23.1 MB |
+  | SQLite: 1.75 MB for its library, the rest for our modules | 3.4 MB | 21.4 MB |
+  | MySQL and MariaDB, which share nearly all their code. Copies of the code of PostgreSQL stood for their rows and their profiles, not written yet | 2.0 MB | 23.4 MB |
 
 ### Tests of the engines
 
