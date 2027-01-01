@@ -187,6 +187,52 @@ test("the progress is shown, and Ctrl+c cancels", async () => {
   assert.equal(count(ui), before)
 })
 
+for (const [columns, rows] of sizes) {
+  test(`a table that cannot undo a change says what stays, at ${columns}x${rows}`, async () => {
+    const ui = openUiTest({ columns, rows })
+    await ui.settle()
+    ui.app.run(() => openSample(ui.app))
+    await ui.settle()
+    const { catalog, connections, data, files } = ui.services
+    const { current } = connections
+    assert.ok(current !== null)
+    const refresh = catalog.refresh.bind(catalog)
+    catalog.refresh = async (connection) => {
+      const snapshot = await refresh(connection)
+      const relations = snapshot.relations.map((one) => ({ ...one, withoutRollback: "MyISAM" }))
+      return { ...snapshot, relations }
+    }
+    let written = 1
+    data.importRows = async () => ({
+      ok: false,
+      firstRow: written + 1,
+      lastRow: written + 1,
+      column: "id",
+      message: "It is there already.",
+      written,
+    })
+    files.contents.set(resolve("people.csv"), people(3))
+    for (const expected of [
+      /Row 2, column id: It is there already\. The table cannot undo what was written: the first 1 row of the file stayed\. Remove it from the file before you import the rest\./,
+      /Row 3, column id: It is there already\. .*the first 2 rows of the file stayed\. Remove them from/,
+    ]) {
+      ui.app.run(() => importCsv(ui.app, current, customers, "people.csv"))
+      await ui.settle()
+      assert.match(
+        dialogText(ui),
+        /MyISAM cannot undo what it wrote in this table: if a row is refused, those before it stay\./,
+      )
+      ui.press("enter")
+      await ui.settle()
+      assert.match(dialogText(ui), expected)
+      assert.doesNotMatch(dialogText(ui), /Nothing was written/)
+      ui.press("enter")
+      await ui.settle()
+      written++
+    }
+  })
+}
+
 test("a lost connection is explained in a dialog", async () => {
   const ui = await start({ text: people(1) })
   await ui.settle()

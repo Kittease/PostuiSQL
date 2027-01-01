@@ -97,6 +97,7 @@ async function runImport(
   const message = [
     `${plural(rows.length, "row")} of ${file} will be added to ${table}. Nothing is written yet.`,
     ...(rows.length > previewedRows ? ["These are the first ones."] : []),
+    ...withoutRollback(relation),
     ...otherColumns(relation, columns, [...unknown, ...computed], missing),
   ].join(" ")
   if (!(await confirm(app, { title, message, body, yes: "Import" }))) {
@@ -184,6 +185,15 @@ function confirmSkipped(
   })
 }
 
+/** Says that the import is not all-or-nothing, for a table that cannot undo what was written. */
+function withoutRollback({ withoutRollback: storage }: Relation): string[] {
+  return (storage ?? null) === null
+    ? []
+    : [
+        `${storage} cannot undo what it wrote in this table: if a row is refused, those before it stay.`,
+      ]
+}
+
 /** Says what becomes of the columns that the preview does not show. */
 function otherColumns(
   relation: Relation,
@@ -217,13 +227,18 @@ function problemSentence({ row, column, message }: CellProblem, found: number): 
   return `Row ${row}, column ${column}: ${message}${others}`
 }
 
-function failureSentence({ firstRow, lastRow, column, message }: ImportFailure): string {
+function failureSentence(failure: ImportFailure): string {
+  const { firstRow, lastRow, column, message, written = 0 } = failure
   const row =
     firstRow === lastRow
       ? `Row ${count(firstRow)}`
       : `One of the rows ${count(firstRow)} to ${count(lastRow)}`
   const place = column === null ? row : `${row}, column ${column}`
-  return `${place}: ${message} Nothing was written.`
+  const outcome =
+    written === 0
+      ? "Nothing was written."
+      : `The table cannot undo what was written: the first ${plural(written, "row")} of the file stayed. Remove ${written === 1 ? "it" : "them"} from the file before you import the rest.`
+  return `${place}: ${message} ${outcome}`
 }
 
 function count(value: number): string {
