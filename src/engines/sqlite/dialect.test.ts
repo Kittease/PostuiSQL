@@ -19,7 +19,7 @@ import { describeRisks } from "../../ui/run/report.ts"
 import { completionWords } from "./completion-words.ts"
 import { sqliteDialect } from "./dialect.ts"
 import { allKeywords, quoteIdentifier, reservedKeywords } from "./keywords.ts"
-import { typeNumbers } from "./literal.ts"
+import { heldOtherwise, typeNumbers } from "./values.ts"
 
 /** The first value of the first row that a real SQLite gives. */
 function answerOf(sql: string, setup = "", ...params: string[]): unknown {
@@ -377,7 +377,7 @@ describe("names and values are written so that SQLite reads them back", () => {
     assert.equal(sqliteDialect.relationName(relation), 'main."order"')
   })
 
-  const { integer, real, text, blob, numeric } = typeNumbers
+  const { any, integer, real, text, blob, numeric } = typeNumbers
   const values: [value: string, type: number, written: string, storage: string][] = [
     ["42", integer, "42", "integer"],
     ["-9223372036854775808", integer, "-9223372036854775808", "integer"],
@@ -385,9 +385,12 @@ describe("names and values are written so that SQLite reads them back", () => {
     ["007", integer, "'007'", "text"],
     ["3", real, "3.0", "real"],
     ["-0.5", real, "-0.5", "real"],
-    ["1e300", real, "1e300", "real"],
-    ["Infinity", real, "'Infinity'", "text"],
-    ["1.50", numeric, "1.50", "real"],
+    ["1e+300", real, "1e+300", "real"],
+    ["Infinity", real, "9e999", "real"],
+    ["-Infinity", real, "-9e999", "real"],
+    ["1.5", numeric, "1.5", "real"],
+    // Not as SQLite gives a number back: the column converts it, as it does a parameter.
+    ["1.50", numeric, "'1.50'", "text"],
     ["2026-12-31", numeric, "'2026-12-31'", "text"],
     ["it's", text, "'it''s'", "text"],
     ["42", text, "'42'", "text"],
@@ -395,7 +398,11 @@ describe("names and values are written so that SQLite reads them back", () => {
     ["\\x00ff", blob, "X'00ff'", "blob"],
     ["\\x", blob, "X''", "blob"],
     ["\\x0", blob, "'\\x0'", "text"],
-    ["42", 0, "'42'", "text"],
+    ["\\x00ff", text, "'\\x00ff'", "text"],
+    ["42", any, "42", "integer"],
+    ["042", any, "'042'", "text"],
+    ["42", any + heldOtherwise, "'42'", "text"],
+    ["\\x00ff", text + heldOtherwise, "X'00ff'", "blob"],
   ]
   for (const [value, type, written, storage] of values) {
     test(`${JSON.stringify(value)} of type ${type}`, () => {

@@ -1,26 +1,6 @@
 // How SQLite writes a value inside a statement.
 import type { Value } from "../../core/index.ts"
-
-/**
- * The numbers of the types of SQLite, as `typeOid` has them: the four classes that a cell can have,
- * and the columns declared as `NUMERIC`, `DATE` or `BOOLEAN`, which hold any of them. SQLite has no
- * such numbers, these are ours. 0 is a type that is not known.
- */
-export const typeNumbers = { integer: 1, real: 2, text: 3, blob: 4, numeric: 5 } as const
-
-const smallestInteger = -(2n ** 63n)
-const largestInteger = 2n ** 63n - 1n
-
-/** Whether SQLite reads the text as an integer: a larger one becomes a real, and loses digits. */
-function isInteger(text: string): boolean {
-  if (!/^-?(?:0|[1-9]\d*)$/.test(text) || text === "-0") return false
-  const value = BigInt(text)
-  return value >= smallestInteger && value <= largestInteger
-}
-
-function isReal(text: string): boolean {
-  return /^-?(?:0|[1-9]\d*)(?:\.\d+(?:e[+-]?\d+)?|e[+-]?\d+)$/i.test(text)
-}
+import { classOf } from "./values.ts"
 
 function quoted(text: string): string {
   return `'${text.replaceAll("'", "''")}'`
@@ -34,22 +14,26 @@ function textLiteral(text: string): string {
 }
 
 /**
- * `Dialect.literal` of SQLite, the same for every use. Quotes matter here: `1 = '1'` is false
- * between two values that no column gives a type to. Without a known type, a value is text.
+ * `Dialect.literal` of SQLite, the same for every use: the value that is bound for the same text and
+ * the same type. Quotes matter here: `1 = '1'` is false between two values that no column gives a
+ * type to.
  */
 export function literal(value: Value, typeOid: number): string {
-  if (value === null) return "NULL"
-  switch (typeOid) {
-    case typeNumbers.integer:
-      return isInteger(value) ? value : textLiteral(value)
-    case typeNumbers.numeric:
-      return isInteger(value) || isReal(value) ? value : textLiteral(value)
-    case typeNumbers.real:
-      // `3` would be an integer where no column makes it a real.
-      if (/^-?\d{1,15}$/.test(value)) return `${value}.0`
-      return isReal(value) ? value : textLiteral(value)
-    case typeNumbers.blob:
-      return /^\\x(?:[0-9a-f]{2})*$/i.test(value) ? `X'${value.slice(2)}'` : textLiteral(value)
+  if (value === null) {
+    return "NULL"
+  }
+  switch (classOf(value, typeOid)) {
+    case "integer":
+      return value
+    case "real":
+      // SQLite has no word for it. A number that is too large is infinite.
+      return value.endsWith("Infinity")
+        ? value.replace("Infinity", "9e999")
+        : /^-?\d+$/.test(value)
+          ? `${value}.0`
+          : value
+    case "blob":
+      return `X'${value.slice(2)}'`
     default:
       return textLiteral(value)
   }

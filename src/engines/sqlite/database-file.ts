@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url"
 import type { Row, Value } from "../../core/result.ts"
 import { commandOf, countsChanges, isTransactionCommand, startOfStatement } from "./command.ts"
 import { isHeld, lacksLog, openToRead, refusedWrite, unsafeNode } from "./read-only.ts"
+import { type BoundValue, boundValue, HeldClasses, textOf, typeNumbers } from "./values.ts"
 
 /** The most rows that one answer holds: a larger one would block the interface when it arrives. */
 export const maxAnswerRows = 5000
@@ -48,6 +49,8 @@ export interface SourceColumn {
   readonly column: string | null
   /** The type as the table declares it, such as `VARCHAR(20)`. Null when it declares none. */
   readonly type: string | null
+  /** What its values add to the number of that type: see `HeldClasses.held`. */
+  readonly held: number
 }
 
 /** How to run a statement of a text. */
@@ -82,6 +85,12 @@ export interface RowPage {
 export interface ListedStatement {
   readonly sql: string
   readonly params: readonly Value[]
+  /**
+   * The type of the column that each parameter is written to or compared with, as `Column.typeOid`
+   * has it. Bytes need it, and so do the numbers of a column that converts nothing. Without it, a
+   * parameter is a text, which SQLite converts for the columns of numbers.
+   */
+  readonly paramTypes?: readonly number[]
   /** How many rows it must give or change: any other count undoes the list. Null for any count. */
   readonly expectedRows: number | null
 }
@@ -192,27 +201,28 @@ function readingError(error: unknown): unknown {
   return refusal === null ? error : new FileError({ reason: "read-only", code, message: refusal })
 }
 
-/** A value of SQLite in the text form that every engine gives. */
-export function textOf(value: unknown): Value {
-  if (value === null || value === undefined) {
-    return null
-  }
-  if (value instanceof Uint8Array) {
-    return `\\x${Buffer.from(value).toString("hex")}`
-  }
-  // Integers are read as bigint, so a number is a real one, even without decimals.
-  if (typeof value === "number" && Number.isInteger(value)) {
-    const text = String(value)
-    return text.includes("e") ? text : `${text}.0`
-  }
-  return String(value)
-}
-
 /** A statement that is ready to run, several times if need be. */
 interface Prepared {
   readonly statement: StatementSync
+  /** Without what they hold, which is only known once the statement ran. */
   readonly columns: readonly SourceColumn[]
+  /** One for each column. */
+  readonly classes: readonly HeldClasses[]
   readonly command: string
+}
+
+/** The columns of a statement that ran, with what they hold. */
+function columnsOf({ columns, classes }: Prepared): readonly SourceColumn[] {
+  return columns.map(
+    ({ name, schema, table, column, type }, index): SourceColumn => ({
+      name,
+      schema,
+      table,
+      column,
+      type,
+      held: classes[index]?.held ?? 0,
+    }),
+  )
 }
 
 /** A SQLite file that is open, and the rows that the last statement gave. */
@@ -280,7 +290,11 @@ export class DatabaseFile {
       checkInside(prepared.command)
     }
     checkCount(db, sql.slice(start, end), prepared.command, params)
-    return { outcome: this.#execute(prepared, params), end }
+    const rowCount = this.#execute(
+      prepared,
+      params.map((value) => boundValue(value, typeNumbers.text)),
+    )
+    return { outcome: { columns: columnsOf(prepared), command: prepared.command, rowCount }, end }
   }
 
   /**
@@ -300,7 +314,7 @@ export class DatabaseFile {
     try {
       // Takes the right to write first: to ask for it halfway can fail when another program writes.
       this.#main.exec(this.#options.readOnly ? "BEGIN" : "BEGIN IMMEDIATE")
-      for (const [index, { sql, params, expectedRows }] of statements.entries()) {
+      for (const [index, { sql, params, paramTypes, expectedRows }] of statements.entries()) {
         at = index
         // The same text with fewer values must be checked again.
         const key = `${params.length} ${sql}`
@@ -313,7 +327,10 @@ export class DatabaseFile {
         if (one === undefined) {
           continue
         }
-        const { rowCount } = this.#execute(one, params)
+        const rowCount = this.#execute(
+          one,
+          params.map((value, place) => boundValue(value, paramTypes?.[place] ?? typeNumbers.text)),
+        )
         if (expectedRows !== null && rowCount !== expectedRows) {
           return undone(null, rowCount)
         }
@@ -324,7 +341,7 @@ export class DatabaseFile {
     } catch (error) {
       return undone(failureOf(this.#options.readOnly ? readingError(error) : error), null)
     }
-    const shapes = prepared.map(({ columns, command }): Shape => ({ columns, command }))
+    const shapes = prepared.map((one): Shape => ({ columns: columnsOf(one), command: one.command }))
     return { shapes, outcomes, failedAt: null, failure: null, rowCount: null }
   }
 
@@ -380,19 +397,29 @@ export class DatabaseFile {
     return prepared
   }
 
-  /** Runs a statement to its end: one that stops halfway would keep the file locked. */
-  #execute({ statement, columns, command }: Prepared, params: readonly Value[]): Outcome {
-    if (columns.length === 0) {
+  /**
+   * Runs a statement to its end: one that stops halfway would keep the file locked. Returns its
+   * `rowCount`.
+   */
+  #execute(
+    { statement, classes, command }: Prepared,
+    params: readonly BoundValue[],
+  ): number | null {
+    if (classes.length === 0) {
       const { changes } = runChecked(() => statement.run(...params))
-      return { columns, command, rowCount: countsChanges(command) ? Number(changes) : null }
+      return countsChanges(command) ? Number(changes) : null
     }
     const before = this.#rows.length
     runChecked(() => {
       for (const row of statement.iterate(...params) as unknown as Iterable<unknown[]>) {
-        this.#rows.push(row.map(textOf))
+        const texts = row.map(textOf)
+        for (const [index, held] of classes.entries()) {
+          held.add(row[index], texts[index] ?? null)
+        }
+        this.#rows.push(texts)
       }
     })
-    return { columns, command, rowCount: this.#rows.length - before }
+    return this.#rows.length - before
   }
 
   #undo(): void {
@@ -415,9 +442,11 @@ function prepare(db: DatabaseSync, sql: string): Prepared {
       table: one.table,
       column: one.column,
       type: one.type,
+      held: 0,
     }),
   )
-  return { statement, columns, command: commandOf(statement.sourceSQL) }
+  const classes = columns.map(({ type, column }) => new HeldClasses(type, column === null))
+  return { statement, columns, classes, command: commandOf(statement.sourceSQL) }
 }
 
 function checkInside(command: string): void {

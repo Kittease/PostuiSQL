@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { newFile, numbersTo, same, withFolder } from "../../../test/helpers/sqlite.ts"
-import { DatabaseFile, maxAnswerRows, textOf } from "./database-file.ts"
+import { newFile, numbersTo, withFolder } from "../../../test/helpers/sqlite.ts"
+import { DatabaseFile, maxAnswerRows } from "./database-file.ts"
 
 const options = { from: 0, only: true, inside: false, reading: false }
 
@@ -44,12 +44,4 @@ test("a list gives its rows in answers of the same size", async () => {
       file.close()
     }
   })
-})
-
-test("a real number keeps its decimals, so that it is not read as an integer", () => {
-  const values: readonly unknown[] = [3, -0.5, 1e21, 3n]
-  same(
-    values.map((value) => textOf(value)),
-    ["3.0", "-0.5", "1e+21", "3"],
-  )
 })

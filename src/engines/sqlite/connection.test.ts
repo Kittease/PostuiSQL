@@ -32,6 +32,7 @@ import type { SqliteConnection } from "./connection.ts"
 import { type ListedStatement, maxAnswerRows } from "./database-file.ts"
 import { runningOwners } from "./owner-process.ts"
 import { createConnectionService } from "./service.ts"
+import { createTypeRegistry } from "./types.ts"
 
 const table = "CREATE TABLE t (id INTEGER PRIMARY KEY, name VARCHAR(20) NOT NULL UNIQUE, v)"
 
@@ -257,10 +258,11 @@ describe("running statements", () => {
           ["count(*)", 0, 0],
         ],
       )
-      const names = new Map(connection.types.map(({ oid, name }) => [oid, name]))
+      // The sum is NULL, which has no type.
+      const types = createTypeRegistry(connection.types)
       same(
-        fields.map(({ typeOid }) => names.get(typeOid) ?? null),
-        ["INTEGER", "VARCHAR(20)", null, null, null],
+        fields.map((field) => types.nameOf(field)),
+        ["INTEGER", "VARCHAR(20)", "ANY", "ANY", "INTEGER"],
       )
       const view = await connection.execute("SELECT * FROM names", [])
       same(view.fields[0]?.tableOid, main)

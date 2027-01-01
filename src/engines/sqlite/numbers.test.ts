@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { SourceColumn } from "./database-file.ts"
 import { Numbers } from "./numbers.ts"
+import { affinityOf, affinityOfName, typeNumbers } from "./values.ts"
 
 test("a name keeps its number, whatever the case of its letters from A to Z", () => {
   const numbers = new Numbers()
@@ -22,13 +23,17 @@ test("the types are those that the columns declare, and 0 is no type", () => {
   const integer = numbers.type("INTEGER")
   const text = numbers.type("varchar(20)")
   assert.equal(numbers.type("integer"), integer)
+  assert.equal(integer, typeNumbers.integer)
+  // Those that every connection knows are not listed again.
   assert.deepEqual(
     numbers.types.map(({ oid, name }) => [oid, name]),
-    [
-      [integer, "INTEGER"],
-      [text, "varchar(20)"],
-    ],
+    [[text, "varchar(20)"]],
   )
+  const declared = ["Varchar(20)", "VARCHAR(21)", "uuid", "date", "decimal(3,1)", "POINT"]
+  const given = declared.map((name) => numbers.type(name))
+  assert.equal(given[0], text)
+  assert.equal(new Set(given).size, declared.length)
+  assert.deepEqual(given.map(affinityOf), declared.map(affinityOfName))
 })
 
 test("a field says where its values come from, and 0 when they are computed", () => {
@@ -39,6 +44,7 @@ test("a field says where its values come from, and 0 when they are computed", ()
     table: "t",
     column: "name",
     type: "TEXT",
+    held: 0,
   }
   const table = numbers.table("main", "t")
   assert.deepEqual(numbers.field(column), {

@@ -3,6 +3,7 @@
 import type { Field } from "../../core/result.ts"
 import type { TypeDefinition } from "../../core/type-definition.ts"
 import type { SourceColumn } from "./database-file.ts"
+import { declaredNumber, knownTypes } from "./types.ts"
 
 /**
  * The numbers of a connection, each given when a name is met for the first time, and the same until
@@ -11,10 +12,10 @@ import type { SourceColumn } from "./database-file.ts"
 export class Numbers {
   readonly #tables = new Map<string, number>()
   readonly #columns = new Map<string, number>()
-  readonly #typeNumbers = new Map<string, number>()
+  readonly #typeNumbers = new Map(knownTypes.map(({ name, oid }) => [folded(name), oid]))
   readonly #types: TypeDefinition[] = []
 
-  /** The types met so far, under the name that the first column declared. */
+  /** The types met so far that `knownTypes` does not have, as the first column declared them. */
   get types(): readonly TypeDefinition[] {
     return this.#types
   }
@@ -29,7 +30,10 @@ export class Numbers {
     return numberOf(this.#columns, `${table} ${folded(name)}`)
   }
 
-  /** The number of a declared type, or 0 for a column without one and for what is computed. */
+  /**
+   * The number of a declared type, which also tells its affinity: see `typeNumbers`. 0 for a column
+   * without one, which takes any value as it is, and for one declared as `ANY`.
+   */
   type(declared: string | null): number {
     if (declared === null || declared === "") {
       return 0
@@ -39,17 +43,18 @@ export class Numbers {
     if (known !== undefined) {
       return known
     }
-    const oid = numberOf(this.#typeNumbers, key)
+    const oid = declaredNumber(this.#typeNumbers.size + 1, declared)
+    this.#typeNumbers.set(key, oid)
     this.#types.push({ kind: "other", oid, name: declared, arrayOid: 0, delimiter: "," })
     return oid
   }
 
   /** A column of a result, with the numbers of where its values come from. */
-  field({ name, schema, table, column, type }: SourceColumn): Field {
+  field({ name, schema, table, column, type, held }: SourceColumn): Field {
     const tableOid = schema === null || table === null ? 0 : this.table(schema, table)
     return {
       name,
-      typeOid: this.type(type),
+      typeOid: this.type(type) + held,
       typeModifier: -1,
       tableOid,
       columnNumber: tableOid === 0 || column === null ? 0 : this.column(tableOid, column),

@@ -1,6 +1,6 @@
 // The dialect of SQLite: how it reads, splits, binds, formats and writes.
 import { sqliteDialect } from "../../../src/engines/sqlite/dialect.ts"
-import { typeNumbers } from "../../../src/engines/sqlite/literal.ts"
+import { typeNumbers } from "../../../src/engines/sqlite/values.ts"
 import { complete } from "../../../src/sql/complete.ts"
 import { formatSql } from "../../../src/sql/format.ts"
 import { bindNamedParameters } from "../../../src/sql/parameters.ts"
