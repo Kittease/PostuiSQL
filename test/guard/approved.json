@@ -516,6 +516,11 @@
       "reason": "TSQL-214 adds docs/layout.md to the documents that are checked, and to those the README must lead to. The other documents are checked as before."
     },
     {
+      "name": "test/user-docs.test.ts › the commands of the documents › function mistakeIn",
+      "now": "0dd21e93672d",
+      "reason": "TSQL-189: the documents open the SQLite file notes.db, so that one exact name is accepted as a target. Any other word that is not a command is refused as before."
+    },
+    {
       "name": "test/user-docs.test.ts › the example files of the documents › `${path} shows files without a mistake`",
       "now": "6a63154af23c",
       "reason": "TSQL-213: the example of config.toml in docs/files.md is read too, and must have no mistake. The other files are checked as before."
