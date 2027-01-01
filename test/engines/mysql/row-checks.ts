@@ -5,10 +5,16 @@ import { basename } from "node:path"
 import { describe, test } from "node:test"
 import { auditOf } from "../../../scripts/mysql.ts"
 import type { DevelopmentServer } from "../../../scripts/servers.ts"
-import type { Connection, DataSource, Row, Value } from "../../../src/core/index.ts"
+import {
+  type Connection,
+  type DataSource,
+  isCancelled,
+  type Row,
+  type Value,
+} from "../../../src/core/index.ts"
 import { createMariadbDriver } from "../../../src/engines/mariadb/mariadb.driver.ts"
 import { createMysqlDriver } from "../../../src/engines/mysql/mysql.driver.ts"
-import { readValue, same } from "../../helpers/connection.ts"
+import { errorOf, readValue, same, sent } from "../../helpers/connection.ts"
 import { createDatabaseOn } from "../../helpers/db.ts"
 import { timeLimit } from "../../helpers/speed.ts"
 import { engineFor } from "./subject.ts"
@@ -127,9 +133,10 @@ export function checkRows(server: DevelopmentServer): void {
         const sql = `SELECT * FROM ${events} ORDER BY actor`
         const source = await driver.data.open(connection, sql, [], { windowSize: size })
         const controller = new AbortController()
-        const given = source.fetch(eventCount - size, size, { signal: controller.signal })
-        setTimeout(() => controller.abort(), 20)
-        await assert.rejects(given)
+        const given = errorOf(source.fetch(eventCount - size, size, { signal: controller.signal }))
+        await sent()
+        controller.abort()
+        assert.ok(isCancelled(await given))
         assert.equal((await idsAt(source, 0)).length, size)
         await source.close()
       })

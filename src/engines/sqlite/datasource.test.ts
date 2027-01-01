@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { basename } from "node:path"
 import { describe, test } from "node:test"
-import { errorOf } from "../../../test/helpers/connection.ts"
+import { errorOf, sent } from "../../../test/helpers/connection.ts"
 import { timeLimit } from "../../../test/helpers/speed.ts"
 import {
   numbersTo,
@@ -326,7 +326,7 @@ describe("giving up", () => {
         errorOf(source.fetch(offset, size, { signal: abort.signal })),
       )
       const wanted = firstValues(source, 4000)
-      await pause(5)
+      await sent()
       abort.abort()
       for (const error of await Promise.all(passed)) {
         assert.ok(isCancelled(error))
@@ -350,7 +350,7 @@ describe("giving up", () => {
         const source = await openDataSource(connection, about1s, [], { windowSize: 1 })
         const abort = new AbortController()
         const window = errorOf(source.fetch(2, 1, { signal: abort.signal }))
-        await pause(50)
+        await sent()
         abort.abort()
         assert.ok(isCancelled(await window))
         assert.ok((await readOne(connection, check)) !== null)
@@ -370,7 +370,7 @@ describe("giving up", () => {
         }
         const abort = new AbortController()
         const asked = errorOf(ask(abort.signal))
-        await pause(50)
+        await sent()
         abort.abort()
         assert.ok(isCancelled(await asked))
       }
