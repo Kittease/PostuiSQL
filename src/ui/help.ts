@@ -1,7 +1,7 @@
 // The list of keys, drawn over the panels. It is made from the registered actions and the keys
 // bound to them, so it is right whatever a feature adds or the user remaps.
 import { center, type Key, type Rect, truncate, widthOf } from "tui"
-import { usageOf } from "./command-line/registry.ts"
+import { textsOf, usageOf } from "./command-line/registry.ts"
 import { drawSearchLine } from "./components/search-line.ts"
 import { type Area, drawOverlay, put, putMessage } from "./draw.ts"
 import { focusOf, isSearchingHelp, modeOf, panelFocus } from "./focus.ts"
@@ -143,7 +143,8 @@ export function helpGroups(keymap: Keymap, focus: Focus): HelpGroup[] {
 function groupsOf({ state, keymap, commands }: App): HelpGroup[] {
   const groups = helpGroups(keymap, panelFocus(state, panels))
   const entries = commands.all().map((command): HelpEntry => {
-    const { name, description } = command
+    const { name } = command
+    const { description } = textsOf(command)
     const keys = usageOf(command)
     return { action: name, keys, description, searched: `${keys}\n${description}`, names: [] }
   })

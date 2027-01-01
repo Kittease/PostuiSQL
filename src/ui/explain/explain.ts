@@ -28,6 +28,7 @@ import type { App } from "../panel.ts"
 import { bringPanels, showPanel } from "../panel-sizes/arrangement.ts"
 import { askParameters } from "../run/parameters.ts"
 import type { AppState } from "../state.ts"
+import { measuringProblem } from "./measuring.ts"
 import { describeNode, labelOf, type PlanRow, rowsOf, totalMs, writeMs } from "./plan-rows.ts"
 
 /** The statement to explain, and where the text it was split from starts in the SQL panel. */
@@ -92,7 +93,13 @@ export function explainStatement(app: App, analyze: boolean): void {
     return
   }
   const { text, writes } = target.statement
-  const { dialect } = engineOf(connection.target)
+  const engine = engineOf(connection.target)
+  const { dialect } = engine
+  const unmeasured = analyze ? measuringProblem(engine, writes) : null
+  if (unmeasured !== null) {
+    notify(state, unmeasured, "warning")
+    return
+  }
   const { positional } = bindNamedParameters(text, dialect)
   if (positional > 0) {
     const message = `${dialect.placeholder(positional)} cannot be given a value. Write it as :name instead.`

@@ -14,7 +14,7 @@ import { notify } from "./actions.ts"
 import { busyLine, spinnerInterval } from "./busy.ts"
 import { explainError, guardEdits } from "./capability.ts"
 import { editLine } from "./command-line/line.ts"
-import { createCommands, parseCommand } from "./command-line/registry.ts"
+import { createCommands, parseCommand, textsOf } from "./command-line/registry.ts"
 import { commandSets } from "./command-sets.ts"
 import { drawDialog } from "./components/dialog-view.ts"
 import type { Area } from "./draw.ts"
@@ -105,12 +105,13 @@ function promptOf({ state, commands }: App, features: readonly Feature[]): Promp
   const { text, cursor } = typed
   const { name, argument } = parseCommand(text)
   const known = state.commandLine.typed?.commands ?? commands
-  const expected = argument === "" ? known.find(name)?.argument : undefined
+  const command = argument === "" ? known.find(name) : undefined
+  const expected = command === undefined ? null : textsOf(command).argument
   const space = text.endsWith(" ") ? "" : " "
   return {
     before: `:${text.slice(0, cursor)}`,
     after: text.slice(cursor),
-    hint: expected === undefined ? "" : space + expected,
+    hint: expected === null ? "" : space + expected,
   }
 }
 

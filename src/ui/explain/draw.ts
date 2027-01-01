@@ -4,8 +4,10 @@ import { visible } from "../../core/index.ts"
 import { formatNumber } from "../charts/numbers.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
 import { put, putMessage } from "../draw.ts"
+import { engineOfSession } from "../engine.ts"
 import type { PanelArea } from "../panel.ts"
 import type { ShownPlan } from "./explain.state.ts"
+import { canMeasure } from "./measuring.ts"
 import {
   amountOf,
   figuresOf,
@@ -202,11 +204,11 @@ export function drawExplain(area: PanelArea): void {
   const { frame, theme, rect, state, focused } = area
   const { shown, list } = state.explain
   if (shown === null) {
-    putMessage(
-      area,
-      "No plan yet. :explain shows how the server would run the statement of the SQL panel. " +
-        ":explain analyze runs it, measures each step, then undoes what it changed.",
-    )
+    const planning =
+      "No plan yet. :explain shows how the server would run the statement of the SQL panel."
+    const measuring = ":explain analyze runs it, measures each step, then undoes what it changed."
+    const isMeasured = canMeasure(engineOfSession(state.session))
+    putMessage(area, isMeasured ? `${planning} ${measuring}` : planning)
     return
   }
   if (shown.rows.length === 0) {

@@ -1,5 +1,12 @@
 // The commands typed after `:`, and how a typed line names one of them.
 
+/** How a command is described to the user. */
+export interface CommandTexts {
+  /** As `Command.argument`. Null when nothing can follow the name. */
+  readonly argument: string | null
+  readonly description: string
+}
+
 /** Something the user can do by typing its name after `:`. */
 export interface Command {
   /** What is typed, without the colon: `theme`. It can end with `!`, as in `q!`. */
@@ -13,6 +20,12 @@ export interface Command {
   readonly argument?: string
   /** What it does, in a few words, for the help. */
   readonly description: string
+  /**
+   * What is shown in place of `argument` and `description` when the engine of the connection cannot
+   * do all of it, or null. A line is still read with `argument`, so that `run` can say why it refuses
+   * what is not offered.
+   */
+  readonly offered?: () => CommandTexts | null
   /**
    * Does it. `argument` is all that follows the name, without the spaces around it, or an empty
    * string. Work that waits for a service goes in `app.run`, and mistakes are for `notify`.
@@ -72,12 +85,18 @@ function namesOf({ name, aliases = [] }: Command): string[] {
   return [name, ...aliases]
 }
 
+/** What a command does on the connection there is, for the user to read. */
+export function textsOf({ argument, description, offered }: Command): CommandTexts {
+  return offered?.() ?? { argument: argument ?? null, description }
+}
+
 /** How a command is typed, for the user to read: `:q or :quit`, `:export <fmt> [path]`. */
 export function usageOf(command: Command): string {
   const names = namesOf(command)
     .map((name) => `:${name}`)
     .join(" or ")
-  return command.argument === undefined ? names : `${names} ${command.argument}`
+  const { argument } = textsOf(command)
+  return argument === null ? names : `${names} ${argument}`
 }
 
 /** A typed line, cut after the name of the command. */
