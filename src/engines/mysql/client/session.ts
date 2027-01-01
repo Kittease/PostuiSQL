@@ -22,6 +22,7 @@ import {
   encodeExecute,
   encodeFetch,
   encodeLogin,
+  type Greeting,
   hasExtendedTypes,
   isRecentEnough,
   type PreparedPacket,
@@ -53,6 +54,11 @@ export interface SessionSettings {
    * and never tries the other way.
    */
   readonly encrypted?: boolean | undefined
+  /**
+   * Whether the server has to be one of MariaDB, or has to be one of MySQL. Another one is refused
+   * before it is given anything about the user. Without it, both are accepted.
+   */
+  readonly isMariaDb?: boolean | undefined
   /** What to do before the session is given, within the same limit of time. */
   readonly setUp?: ((session: Session) => Promise<void>) | undefined
 }
@@ -156,13 +162,12 @@ async function openWith(
   sockets: SocketList,
 ): Promise<Session> {
   try {
-    const opened = await openSocket(target, sslMode, (socket) => sockets.add(socket))
-    if (!isRecentEnough(opened.greeting)) {
-      throw new ConnectionError(
-        "protocol",
-        "This server is too old for PostuiSQL. It needs MySQL 5.7 or MariaDB 10.2, or a later version.",
-      )
-    }
+    const opened = await openSocket(
+      target,
+      sslMode,
+      (socket) => sockets.add(socket),
+      (greeting) => checkProduct(greeting, settings.isMariaDb),
+    )
     if (settings.encrypted === true && !opened.encrypted) {
       throw new ConnectionError(
         "tls",
@@ -228,6 +233,31 @@ function warningsOf(exposure: Exposure): string[] {
   }
 }
 
+function isOfMariaDb({ version }: Greeting): boolean {
+  return /mariadb/i.test(version)
+}
+
+/**
+ * Throws for a server that is too old, or of the other product when one is asked for. The SQL of the
+ * other is not read the same way: a comment that only MariaDB runs would pass for a comment.
+ */
+function checkProduct(greeting: Greeting, wantsMariaDb: boolean | undefined): void {
+  if (!isRecentEnough(greeting)) {
+    throw new ConnectionError(
+      "protocol",
+      "This server is too old for PostuiSQL. It needs MySQL 5.7 or MariaDB 10.2, or a later version.",
+    )
+  }
+  if (wantsMariaDb !== undefined && wantsMariaDb !== isOfMariaDb(greeting)) {
+    const [wanted, found] = wantsMariaDb ? ["MariaDB", "MySQL"] : ["MySQL", "MariaDB"]
+    const id = found.toLowerCase()
+    throw new ConnectionError(
+      "protocol",
+      `This is a server of ${found}, not of ${wanted}. Set engine = "${id}" in the profile, or start the URL with ${id}://.`,
+    )
+  }
+}
+
 /** Describes the server from the version in its greeting. */
 function describeServer({ greeting, encrypted }: OpenSocket): ServerInfo {
   // MariaDB 10 pretends to be 5.5.5 first, for old programs that only read one digit.
@@ -264,7 +294,7 @@ export class Session {
     this.channel = channel
     this.target = target
     this.server = describeServer(opened)
-    this.isMariaDb = /mariadb/i.test(opened.greeting.version)
+    this.isMariaDb = isOfMariaDb(opened.greeting)
     this.connectionId = opened.greeting.connectionId
     this.warnings = warnings
     this.#hasExtendedTypes = hasExtendedTypes(opened.greeting)

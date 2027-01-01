@@ -79,7 +79,7 @@ describe("a URL", () => {
   })
 
   for (const [url, message] of [
-    ["mysql://eve:hunter2@db/shop", /must start with postgres:\/\//],
+    ["oracle://eve:hunter2@db/shop", /must start with postgres:\/\//],
     ["postgres://eve:hunter2@db:port/shop", /port in the connection URL/],
     ["postgres://eve:hunter2@x@db/shop", /unexpected "@"/],
   ] as const) {
@@ -139,7 +139,7 @@ describe("DATABASE_URL", () => {
   test("is not offered when there is none, or for another database system", async () => {
     const none = { temporary: null, problem: null }
     assert.deepEqual(await offer(undefined), none)
-    for (const url of ["mysql://a:b@db/shop", "file:./dev.db", "prisma+postgres://a/?key=b"]) {
+    for (const url of ["oracle://a:b@db/shop", "file:./dev.db", "prisma+postgres://a/?key=b"]) {
       assert.deepEqual(await offer(url, "DATABASE_URL=postgres://db/shop"), none, url)
     }
   })

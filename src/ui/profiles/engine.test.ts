@@ -96,7 +96,7 @@ test("a pasted URL gives its engine to the profile, and one of PostgreSQL gives 
     ["crm", 5432, undefined],
   ])
   assert.equal("engine" in (ui.services.config.profiles.items.at(-1) ?? {}), false)
-  assert.equal(readPastedUrl("mysql://eve@db/shop", {}), null)
+  assert.equal(readPastedUrl("oracle://eve@db/shop", {}), null)
 })
 
 test("the connection, its other databases and a new name of its profile keep the engine", async () => {
@@ -135,7 +135,7 @@ test("a URL of the engine is opened, offered and saved with it", async () => {
   assert.equal(offer.problem, null)
   assert.equal(offer.temporary?.server.target.engine, "invented")
   // One of a system without an engine is still ignored without a message.
-  environment.env.DATABASE_URL = "mysql://ada@db.internal/shop"
+  environment.env.DATABASE_URL = "oracle://ada@db.internal/shop"
   assert.deepEqual(await offerOf(environment, files), { temporary: null, problem: null })
 
   const other = openUiTest({ services: createFakeServices() })

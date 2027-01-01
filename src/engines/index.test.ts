@@ -73,10 +73,15 @@ test("each URL scheme belongs to one engine, and a URL finds it whatever its cas
   for (const url of ["postgres://db/shop", "PostgreSQL://ada@db"]) {
     assert.equal(engineOfUrl(url)?.id, "postgresql", url)
   }
+  assert.equal(engineOfUrl("MySQL://db/shop")?.id, "mysql")
+  assert.equal(engineOfUrl("mariadb://db/shop")?.id, "mariadb")
   for (const text of ["", "shop", "postgres:db", "postgresql+asyncpg://db", " postgres://db"]) {
     assert.equal(engineOfUrl(text), null, text)
   }
-  assert.equal(urlRule(), "A connection URL must start with postgres:// or postgresql://.")
+  assert.equal(
+    urlRule(),
+    "A connection URL must start with postgres://, postgresql://, mariadb:// or mysql://.",
+  )
 })
 
 test("the URL of a file can do without slashes, and no other can", () => {
@@ -94,7 +99,7 @@ test("only a file is one, and has no password to look for", () => {
   assert.deepEqual([isFile(file), hasPassword(file)], [true, false])
   assert.deepEqual(
     otherEngines().map(({ name }) => name),
-    ["SQLite"],
+    ["MariaDB", "MySQL", "SQLite"],
   )
 })
 

@@ -177,7 +177,10 @@ describe("a login", () => {
         const login = authenticator(exposure)
         assert.throws(
           () => ask(login),
-          refused("login", /asks for the password itself.* was not sent.*allow_cleartext_password/),
+          refused(
+            "login",
+            /asks for the password itself.* was not sent.*allow_cleartext_password to true/,
+          ),
         )
         assert.equal(login.sentReadable, false)
       }

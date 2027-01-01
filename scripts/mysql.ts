@@ -285,7 +285,11 @@ function serverFor(system: System): DevelopmentServer {
   return {
     engine: system.id,
     service: system.id,
-    url: (database) => `${system.id}://postuisql:postuisql@127.0.0.1:${system.port}/${database}`,
+    url: (database) => {
+      const url = `${system.id}://postuisql:postuisql@127.0.0.1:${system.port}/${database}`
+      // MySQL asks for the password itself at the first login. This one is public.
+      return system.id === "mysql" ? `${url}?allow_cleartext_password=true` : url
+    },
     run: (database, sql) => run(system, database, sql),
     exists: (database) => exists(system, database),
     load: () => load(system),

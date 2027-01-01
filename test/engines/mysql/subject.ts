@@ -1,39 +1,19 @@
-// MySQL and MariaDB as the rest of the program sees them, for the tests that need a whole engine
-// before these are registered. It also runs as a native executable.
-import { inventedProfile } from "../../../src/core/fakes/profile-rules.ts"
+// A connection to the servers of a test, which only know `root`, with the engine that reads them. It
+// also runs as a native executable.
 import type { CatalogService, Connection, Engine } from "../../../src/core/index.ts"
 import { createCatalogService as createMariadbCatalog } from "../../../src/engines/mariadb/catalog.ts"
 import { mariadbChanges } from "../../../src/engines/mariadb/changes.ts"
-import { mariadbTypes } from "../../../src/engines/mariadb/types.ts"
+import { mariadbEngine } from "../../../src/engines/mariadb/mariadb.engine.ts"
 import { type Apply, createApply } from "../../../src/engines/mysql/apply.ts"
 import { createCatalogService as createMysqlCatalog } from "../../../src/engines/mysql/catalog.ts"
 import { mysqlChanges } from "../../../src/engines/mysql/changes.ts"
 import { openConnection } from "../../../src/engines/mysql/client/connection.ts"
-import { mysqlTypes } from "../../../src/engines/mysql/types.ts"
+import { mysqlEngine } from "../../../src/engines/mysql/mysql.engine.ts"
 import { type LoginServer, rootPassword } from "../../helpers/login-servers.ts"
 
-/** An engine with what the tests need of it. It reads no plan and no URL of its own. */
+/** The engine of a server. */
 export function engineFor(isMariaDb: boolean): Engine {
-  const { dialect, buildChangeSet, buildComparison } = isMariaDb ? mariadbChanges : mysqlChanges
-  return {
-    id: isMariaDb ? "mariadb" : "mysql",
-    name: isMariaDb ? "MariaDB" : "MySQL",
-    capabilities: {
-      schemas: true,
-      databases: false,
-      readOnly: true,
-      explain: "plan",
-      enforcesSizes: true,
-    },
-    profile: inventedProfile,
-    types: () => (isMariaDb ? mariadbTypes() : mysqlTypes()),
-    dialect,
-    describeServer: ({ version }) => version,
-    rowSecurity: null,
-    buildChanges: (changes, catalog) => buildChangeSet(changes, catalog),
-    buildComparison: (statement, catalog) => buildComparison(statement, catalog),
-    readPlan: () => Promise.reject(new Error("These tests read no plan.")),
-  }
+  return isMariaDb ? mariadbEngine : mysqlEngine
 }
 
 /** A connection to a server, with what reads and writes its rows. */
@@ -65,7 +45,7 @@ export async function withSubject(
       readOnly,
     },
     rootPassword,
-    { dialect: changes.dialect, allowCleartextPassword: true, timeoutMs: 120_000 },
+    { dialect: changes.dialect, isMariaDb, allowCleartextPassword: true, timeoutMs: 120_000 },
   )
   try {
     const engine = engineFor(isMariaDb)

@@ -65,7 +65,7 @@ function fileNamed(word: string): UnsavedServer | null {
 }
 
 /**
- * The URL of a system that has no engine here, such as `mysql://`, `file:./dev.db` or
+ * The URL of a system that has no engine here, such as `mongodb://`, `file:./dev.db` or
  * `prisma+postgres://`. One that starts almost as those of PostgreSQL is a mistake instead.
  */
 const foreignUrl = /^(?!postg)([a-z][a-z0-9+.-]*:\/\/|(file|sqlite|jdbc):)/i

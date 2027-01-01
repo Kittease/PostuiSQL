@@ -151,6 +151,22 @@ for (const { platform, tool, command } of systems) {
       }
     })
 
+    test("says where the engine of the profile looks for a password instead", async () => {
+      const store = open(platform, failing("not-found"))
+      const status = await store.status("mysql")
+      assert.ok(!status.available)
+      const reasons = [
+        status.reason,
+        await failure(store.get(user, "mysql"), "unavailable"),
+        await failure(store.set(user, secret, "mysql"), "unavailable"),
+        await failure(store.remove(user, "mysql"), "unavailable"),
+      ]
+      for (const reason of reasons) {
+        assert.match(reason, /You can use MYSQL_PWD instead\.$/)
+        assert.doesNotMatch(reason, /PGPASSWORD|pgpass/)
+      }
+    })
+
     test("refuses names it cannot store, before running anything", async () => {
       const fake = tool()
       await failure(

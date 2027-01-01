@@ -113,7 +113,7 @@ describe("DATABASE_URL", () => {
       "sqlite:gone.db",
       "sqlite://../text.db",
       "file:./dev.db",
-      "mysql://eve@db/shop",
+      "oracle://eve@db/shop",
     ]) {
       assert.deepEqual(await offer(url), { temporary: null, problem: null }, url)
     }

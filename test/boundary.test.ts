@@ -29,7 +29,10 @@ const readSource = (path: string) => readFileSync(join(root, path), "utf8")
  * every connection. Add a phrase only for a text like those, never to choose what the program does.
  */
 const documentation: ReadonlyMap<string, readonly string[]> = new Map([
-  ["src/cli/help.ts", ["PostuiSQL is a PostgreSQL client", "It opens SQLite files too."]],
+  [
+    "src/cli/help.ts",
+    ["PostuiSQL is a PostgreSQL client", "It opens MySQL, MariaDB and SQLite too."],
+  ],
   [
     "src/cli/guide.ts",
     [
@@ -41,6 +44,10 @@ const documentation: ReadonlyMap<string, readonly string[]> = new Map([
       "**SQLite file**",
       "says `sqlite` in `engine`",
       "Write the SQL of SQLite",
+      "**MySQL or MariaDB server**",
+      "says `mysql` or `mariadb` in `engine`",
+      "then in `MYSQL_PWD`",
+      "in MySQL, `RETURNING`",
     ],
   ],
   [

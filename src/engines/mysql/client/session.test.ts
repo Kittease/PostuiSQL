@@ -78,6 +78,40 @@ const hasPassword = ({ received }: FakeMysql) =>
 
 const checked = { sslMode: "verify-full", sslRootCert: certificate("ca") } as const
 
+describe("a server of the other product", () => {
+  const mariaDb = "5.5.5-10.11.6-MariaDB-log"
+
+  for (const [version, isMariaDb, message] of [
+    [mariaDb, false, /is a server of MariaDB, not of MySQL.*engine = "mariadb".*mariadb:\/\//],
+    ["8.4.13", true, /is a server of MySQL, not of MariaDB.*engine = "mysql".*mysql:\/\//],
+  ] as const) {
+    test(`is refused before it knows who connects: ${version}`, async () => {
+      for (const sslMode of ["disable", "prefer"] as const) {
+        const server = await fake({ version, tls: "server" })
+        await assert.rejects(
+          open(server.port, { sslMode }, { isMariaDb }),
+          failsWith("protocol", message),
+        )
+        assert.deepEqual(server.received, [])
+        // `prefer` must not try again without encryption.
+        assert.equal(server.clients(), 1)
+      }
+    })
+  }
+
+  test("the right one is accepted", async () => {
+    for (const [version, isMariaDb] of [
+      [mariaDb, true],
+      ["8.4.13", false],
+    ] as const) {
+      const server = await fake({ version, answers: [[okPacket]] })
+      const session = await open(server.port, {}, { isMariaDb })
+      assert.equal(session.isMariaDb, isMariaDb)
+      await session.close()
+    }
+  })
+})
+
 describe("the password", () => {
   const cachingSteps = [[morePacket(Buffer.from([4]))], [okPacket]]
   /** The servers that ask for the password itself. */

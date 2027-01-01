@@ -1,20 +1,9 @@
 // What is asked before a statement that ends the transaction of the user, as `CREATE TABLE` does on
 // MySQL and MariaDB.
 import assert from "node:assert/strict"
-import { after, describe, test } from "node:test"
-import type { Engine } from "../../../src/core/index.ts"
-import { engines } from "../../../src/generated/engines.ts"
+import { describe, test } from "node:test"
 import { focusPanel, openObject } from "../../../src/ui/actions.ts"
 import { openUiTest, type UiTest } from "../../helpers/ui.ts"
-import { engineFor } from "./subject.ts"
-
-// Only for this process: no user reaches these engines before they are registered.
-const registry = engines as Engine[]
-const added = [engineFor(false), engineFor(true)]
-registry.push(...added)
-after(() => {
-  registry.splice(registry.length - added.length, added.length)
-})
 
 const create = "create table a (id int)"
 

@@ -25,7 +25,7 @@ export const expected: readonly string[] = [
   "sqlite: my notes é #1 50%20.db",
   "sqlite: C:/data/a.db",
   "sqlite: The URL names no file.",
-  "A connection URL must start with postgres:// or postgresql://.",
+  "A connection URL must start with postgres://, postgresql://, mariadb:// or mysql://.",
   "on Windows: ../data/é 漢.db",
   "on Windows: null",
 ]

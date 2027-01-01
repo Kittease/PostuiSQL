@@ -141,6 +141,11 @@
       "reason": "TSQL-142 adds the row level security to the details of a table, and the sample tables of the tests need it."
     },
     {
+      "name": "src/launch.test.ts › a URL › for (const [url, message] of [ [\"mysql://eve:hunter2@db/shop\", /must start with postgres:\\/\\//], [\"p… (1ecaaa3af147)",
+      "now": "removed",
+      "reason": "TSQL-199 opens MySQL and MariaDB, so a mysql:// URL is no longer that of an unknown system. The same checks run with oracle://. Nothing changes for a PostgreSQL URL."
+    },
+    {
       "name": "src/launch.test.ts › a URL › says where to connect, with its password apart",
       "now": "9c179418f165",
       "reason": "TSQL-141 keeps the password of a URL as a secret that no log can print. The tests give and read it as one, and check the same behaviour."
@@ -279,6 +284,11 @@
       "name": "src/ui/mouse.test.ts › what is over the panels › the help, the value of a cell and the command line keep the clicks out",
       "now": "b203d3b1b1e8",
       "reason": "TSQL-154: a click in the help says that it does nothing there, so the test ends that message first."
+    },
+    {
+      "name": "src/ui/profiles/pasted-url.test.ts › any other text is not for the form",
+      "now": "5bbd36f4f1be",
+      "reason": "TSQL-199 opens MySQL and MariaDB, so a mysql:// URL is no longer that of an unknown system. The same checks run with oracle://. Nothing changes for a PostgreSQL URL."
     },
     {
       "name": "src/ui/queries/queries.test.ts.snapshot › the tree > at 160x50 2",

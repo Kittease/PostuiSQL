@@ -120,7 +120,7 @@ test("any other text is not for the form", () => {
     "",
     "shop",
     "db.example.com",
-    "mysql://ada@db/shop",
+    "oracle://ada@db/shop",
     "host=db",
     "postgres:",
   ]) {

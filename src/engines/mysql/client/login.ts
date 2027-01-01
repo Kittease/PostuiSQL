@@ -224,7 +224,9 @@ const refusals: Readonly<Record<Exclude<Exposure, "known-server">, string>> = {
     "The server asks for the password itself, and the connection is not encrypted, so another server could be reading it. The password was not sent.",
 }
 
-const consent = "set allow_cleartext_password = true in the profile to send it all the same."
+// Without "= true", which the command line would hide as the value of a password.
+const consent =
+  "set allow_cleartext_password to true in the profile, or as an option of the URL, to send it all the same."
 const checkIt =
   "Set sslmode to verify-full, and sslrootcert to the certificate file of its authority, or"
 

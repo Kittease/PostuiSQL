@@ -30,6 +30,8 @@ export interface ConnectOptions extends RequestOptions {
   readonly dialect: Dialect
   /** As in `SessionSettings`. Always given: nobody may forget to ask. */
   readonly allowCleartextPassword: boolean
+  /** As in `SessionSettings`. */
+  readonly isMariaDb?: boolean | undefined
   /** How long to wait for an open session: 10 seconds unless given, and 0 for no limit. */
   readonly timeoutMs?: number
   /** The name of the program in the list of sessions of the server: `postuisql` unless given. */
@@ -66,7 +68,7 @@ async function connect(
   options: ConnectOptions,
   signal: AbortSignal | undefined,
 ): Promise<SessionConnection> {
-  const { allowCleartextPassword, applicationName } = options
+  const { allowCleartextPassword, applicationName, isMariaDb } = options
   const open = (settings: {
     readonly signal: AbortSignal | undefined
     readonly timeoutMs: number | undefined
@@ -79,6 +81,7 @@ async function connect(
       signal: settings.signal,
       timeoutMs: settings.timeoutMs,
       encrypted: settings.encrypted,
+      isMariaDb,
       setUp: settings.setUp,
     })
   let identity = ""

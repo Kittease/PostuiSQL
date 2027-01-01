@@ -66,7 +66,7 @@ test("every profiles.toml of the tests loads, and is saved without a change", as
 })
 
 test("another engine refuses that profile only, with the file and the line", async (t) => {
-  const refused = `${other}engine = "mysql"\npath = "a.db"\nport = "none"\n`
+  const refused = `${other}engine = "oracle"\npath = "a.db"\nport = "none"\n`
   const { store, file } = open(t, `${shop}\n${refused}`)
   const { value, problems } = await store.list()
   assert.deepEqual(
@@ -79,7 +79,7 @@ test("another engine refuses that profile only, with the file and the line", asy
       file,
       line: 10,
       key: "profiles.other.engine",
-      message: `${file}:10: profiles.other.engine is not an engine that this version of PostuiSQL knows. Use one of these: postgresql, sqlite.`,
+      message: `${file}:10: profiles.other.engine is not an engine that this version of PostuiSQL knows. Use one of these: mariadb, mysql, postgresql, sqlite.`,
     },
   ])
 })
@@ -186,10 +186,65 @@ test("saving a profile of PostgreSQL over one of another engine takes its engine
   assert.equal((await store.list()).value.length, 1)
 })
 
+const consent = "allow_cleartext_password"
+
+test("the consent to send a password as it is stays with its profile", async (t) => {
+  const text = `${shop}engine = "mysql"\n${consent} = true # ours\n`
+  const { store, read } = open(t, text)
+  const [profile] = (await store.list()).value
+  assert.equal(profile?.allowCleartextPassword, true)
+  assert.equal(profile?.port, 3306)
+  assert.ok(profile !== undefined)
+  await store.save(profile)
+  assert.equal(read(), text)
+  await store.rename({ scope: "repo", name: "shop" }, "crm")
+  assert.equal((await store.list()).value[0]?.allowCleartextPassword, true)
+  // Taken back: the line stays, and says so.
+  const { allowCleartextPassword: _, ...without } = profile
+  await store.save({ ...without, name: "crm" })
+  assert.match(read(), /allow_cleartext_password = false # ours/)
+  assert.equal("allowCleartextPassword" in ((await store.list()).value[0] ?? {}), false)
+})
+
+test("the consent is only written where it was given", async (t) => {
+  const { store, read } = open(t, "")
+  const mysql: Profile = {
+    scope: "repo",
+    name: "shop",
+    host: "localhost",
+    port: 3306,
+    database: "shop",
+    user: "ada",
+    sslMode: "prefer",
+    sslRootCert: null,
+    readOnly: false,
+    engine: "mysql",
+  }
+  await store.save(mysql)
+  assert.doesNotMatch(read(), new RegExp(consent))
+  assert.match(read(), /engine = "mysql"/)
+  await store.save({ ...mysql, allowCleartextPassword: true })
+  assert.match(read(), /^allow_cleartext_password = true$/m)
+})
+
+test("the consent has to be true or false, and is no key of PostgreSQL", async (t) => {
+  for (const [text, message] of [
+    [`${shop}engine = "mariadb"\n${consent} = "yes"\n`, /allow_cleartext_password must be true or/],
+    [`${shop}${consent} = true\n`, /allow_cleartext_password is not a key of a profile/],
+  ] as const) {
+    const { value, problems } = await open(t, text).store.list()
+    assert.match(problems.map((problem) => problem.message).join(), message)
+    assert.ok(value.every((profile) => profile.allowCleartextPassword !== true))
+  }
+})
+
 test("a profile of an engine that this version does not know is not written", async (t) => {
   const { store, read } = open(t, shop)
   const [profile] = (await store.list()).value
   assert.ok(profile !== undefined)
-  await assert.rejects(store.save({ ...profile, engine: "mysql" }), /shop\.engine is not an engine/)
+  await assert.rejects(
+    store.save({ ...profile, engine: "oracle" }),
+    /shop\.engine is not an engine/,
+  )
   assert.equal(read(), shop)
 })

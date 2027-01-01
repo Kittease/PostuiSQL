@@ -19,7 +19,7 @@ export async function run(): Promise<void> {
   const { user, repo = "" } = configLocations(systemEnvironment())
   const file = join(repo, "profiles.toml")
   const lines = 'host = "localhost"\ndatabase = "shop"\nuser = "ada"\n'
-  const text = `[profiles.other]\n${lines}engine = "mysql"\n\n[profiles.shop]\n${lines}engine = "postgresql" # ours\n`
+  const text = `[profiles.other]\n${lines}engine = "oracle"\n\n[profiles.shop]\n${lines}engine = "postgresql" # ours\n`
   writeConfigFile(file, text, "repo")
   const store = createProfileStore({ user, repo })
   const { value, problems } = await store.list()

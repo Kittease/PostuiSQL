@@ -10,6 +10,7 @@ import type { ApplyFailure, Change } from "../../src/core/change.ts"
 import type { Connection, ConnectionTarget } from "../../src/core/connection.ts"
 import { defaultEngineId, type Engine, type EngineDriver } from "../../src/core/engine.ts"
 import { isCancelled, RefusedError, ServerError } from "../../src/core/errors.ts"
+import { serverTarget } from "../../src/core/profile.ts"
 import type { Row, Value } from "../../src/core/result.ts"
 import { analyzeEditability } from "../../src/db/editability.ts"
 import { CsvParser, csvWriter } from "../../src/io/csv.ts"
@@ -67,12 +68,14 @@ function notesOf({ database }: EngineUnderTest): string {
   return database.run(everyNote)
 }
 
-/** The same server, with or without the right to write. Two full literals, as in `src/core`. */
+/** The same server, with or without the right to write. */
 function targetWith(target: ConnectionTarget, readOnly: boolean): ConnectionTarget {
   const { host, port, database, user, sslMode, sslRootCert, engine } = target
-  return engine === undefined
-    ? { host, port, database, user, sslMode, sslRootCert, readOnly }
-    : { host, port, database, user, sslMode, sslRootCert, readOnly, engine }
+  return serverTarget(
+    { host, port, database, user, sslMode, sslRootCert, readOnly },
+    engine ?? null,
+    target.allowCleartextPassword === true,
+  )
 }
 
 /** Opens a connection. A busy server can take longer than the time it has otherwise. */

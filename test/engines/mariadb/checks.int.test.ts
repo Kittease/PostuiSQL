@@ -1,16 +1,17 @@
 // Runs on MariaDB what every engine must do. `native.int.test.ts`, beside it, compiles this file and
 // runs it again as a native executable.
 import { auditOf, mariadbServer } from "../../../scripts/mysql.ts"
+import { createMariadbDriver } from "../../../src/engines/mariadb/mariadb.driver.ts"
+import { mariadbEngine } from "../../../src/engines/mariadb/mariadb.engine.ts"
 import { createDatabaseOn } from "../../helpers/db.ts"
 import { checkEngine } from "../checks.ts"
-import { wholeDriver, wholeEngine } from "../mysql/whole-engine.ts"
 
 const database = createDatabaseOn(mariadbServer)
 const events = `${auditOf(database.name)}.events`
 
 checkEngine({
-  engine: wholeEngine(true),
-  driver: wholeDriver(true),
+  engine: mariadbEngine,
+  driver: createMariadbDriver(),
   database,
   schema: database.name,
   events: { schema: auditOf(database.name), name: "events" },

@@ -80,11 +80,13 @@ function addressOf(target: ConnectionTarget): string {
  * destroys the sockets given to `track`, on failure or to give up earlier.
  *
  * @param sslMode replaces the mode of the target.
+ * @param check throws when the greeting is not one of a server to go on with. Nothing was sent yet.
  */
 export async function openSocket(
   target: ConnectionTarget,
   sslMode: SslMode,
   track: (socket: net.Socket) => void,
+  check: (greeting: Greeting) => void,
 ): Promise<OpenSocket> {
   const local = isLocalSocket(target)
   const encrypts = sslMode !== "disable" && !local
@@ -93,6 +95,7 @@ export async function openSocket(
     encrypts && checksCertificate(target.sslRootCert, sslMode) ? readAuthorities(target) : null
   const socket = await dial(target, track)
   const greeting = readGreeting(await greetingOf(socket, target))
+  check(greeting)
   const encrypted = encrypts && offersEncryption(greeting)
   if (encrypts && !encrypted && sslMode !== "prefer") {
     throw new ConnectionError(

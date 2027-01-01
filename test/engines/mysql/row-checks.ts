@@ -6,10 +6,12 @@ import { describe, test } from "node:test"
 import { auditOf } from "../../../scripts/mysql.ts"
 import type { DevelopmentServer } from "../../../scripts/servers.ts"
 import type { Connection, DataSource, Row, Value } from "../../../src/core/index.ts"
+import { createMariadbDriver } from "../../../src/engines/mariadb/mariadb.driver.ts"
+import { createMysqlDriver } from "../../../src/engines/mysql/mysql.driver.ts"
 import { readValue, same } from "../../helpers/connection.ts"
 import { createDatabaseOn } from "../../helpers/db.ts"
 import { timeLimit } from "../../helpers/speed.ts"
-import { wholeDriver, wholeEngine } from "./whole-engine.ts"
+import { engineFor } from "./subject.ts"
 
 const size = 200
 const eventCount = 1_000_000
@@ -28,8 +30,8 @@ const memoryNow = () => process.memoryUsage().rss / 1024 / 1024
 /** Declares the tests of a development server. Call it once, at the top of a file. */
 export function checkRows(server: DevelopmentServer): void {
   const isMariaDb = server.engine === "mariadb"
-  const engine = wholeEngine(isMariaDb)
-  const driver = wholeDriver(isMariaDb)
+  const engine = engineFor(isMariaDb)
+  const driver = isMariaDb ? createMariadbDriver() : createMysqlDriver()
 
   const connected = async (url: string, use: (connection: Connection) => Promise<void>) => {
     const { target, password } = engine.profile.readUrl(url)
