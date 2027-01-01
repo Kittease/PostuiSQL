@@ -1034,7 +1034,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 ## Engines
 
-PostgreSQL, MySQL, MariaDB and SQLite are the engines today. SQL Server is not planned. This section is the contract that an engine follows. **Built**: all four; the errors of a server; `Engine` with `id`, `name`, `capabilities`, `profile`, `types`, `dialect`, `describeServer`, `rowSecurity`, `buildChanges`, `buildComparison` and `readPlan`, its registry, and PostgreSQL in it; `EngineDriver`, its registry, and the driver of PostgreSQL; the profiles, their form, the URLs and the passwords, which follow `ProfileRules`; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema`, `searchedFirst`, and what the change queue, the import and the export write, from `transaction` to `defaultRow`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. What only another engine needs, such as the comments that a server runs, comes with that engine.
+PostgreSQL, MySQL, MariaDB and SQLite are the engines today. SQL Server is not planned. This section is the contract that an engine follows. **Built**: all four; the errors of a server; `Engine` with `id`, `name`, `capabilities`, `profile`, `types`, `dialect`, `describeServer`, `rowSecurity`, `buildChanges`, `buildComparison`, `readPlan` and `admin`, its registry, and PostgreSQL in it; `EngineDriver`, its registry, and the driver of PostgreSQL; the profiles, their form, the URLs and the passwords, which follow `ProfileRules`; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema`, `searchedFirst`, and what the change queue, the import and the export write, from `transaction` to `defaultRow`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. What only another engine needs, such as the comments that a server runs, comes with that engine.
 
 PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
 
@@ -1075,6 +1075,7 @@ interface Engine {
   readonly buildChanges: (changes: readonly Change[], catalog: ChangeCatalog) => ChangeSet
   readonly buildComparison: (statement: ChangeStatement, catalog: ChangeCatalog) => ComparisonQuery // why it matched no row
   readonly readPlan: (connection: Connection, sql: string, options: ReadPlanOptions) => Promise<ReadPlan>
+  readonly admin: AdminRules // sizes, roles and grants: see "Admin screens"
 }
 
 interface EngineDriver {
@@ -1436,7 +1437,7 @@ Built, and used by the four engines.
   - One file has them at a time, and may change anything. They are cleaned for the next one: databases, accounts, global settings and the files of `INTO OUTFILE`. Sharing them with a database for each file is not possible, since accounts and settings belong to the whole server.
   - Two runs never have servers at the same time on one machine: the second waits, in a queue beside that of the compiles. Each has the versions and the options of its own checkout.
   - Each container has a limit of memory (`memoryMb`), and is the first to be stopped when Docker itself has none left.
-- One set of checks runs on every engine, `checkEngine` of `test/engines/checks.ts`, called by `test/engines/<engine>/checks.int.test.ts`: connect, the seed, cancel, refuse writes when read-only, page to the last row, edit, conflict, apply, import, export, explain. The engine gives what cannot be written the same way everywhere, such as a slow query and its own ways to write. What a capability turns off is checked to be refused, not skipped: with a `RefusedError`, by `connect` for a read-only target, by `CatalogService.databases` and by `readPlan`. `test/engines/checks.test.ts` proves it on engines in memory, since PostgreSQL has every capability.
+- One set of checks runs on every engine, `checkEngine` of `test/engines/checks.ts`, called by `test/engines/<engine>/checks.int.test.ts`: connect, the seed, cancel, refuse writes when read-only, page to the last row, edit, conflict, apply, import, export, explain. The engine gives what cannot be written the same way everywhere, such as a slow query and its own ways to write. What a capability turns off is checked to be refused, not skipped: with a `RefusedError`, by `connect` for a read-only target, by `CatalogService.databases` and by `readPlan`. `test/engines/checks.test.ts` proves it on engines in memory, since PostgreSQL has every capability. The same files call `checkAdmin` of `test/engines/admin-checks.ts`, which runs the queries of `Engine.admin`.
 - In CI each engine is a job of its own, so that PostgreSQL's takes no longer: `integration` in `ci.yml` is that of PostgreSQL, and another engine adds one that runs `npm run db:up -- <engine>` and `npm run test:engine -- <engine>`. MySQL and MariaDB run on Linux, SQLite on the three systems.
 - A release runs the jobs of the engines in `src/generated/engines.ts` only. The job of any other has the condition `!startsWith(github.ref, 'refs/tags/')`: it runs on every branch and pull request and is skipped in a release, which GitHub counts as a success. The ticket that adds the two files of an engine removes the condition, and `test/workflows.test.ts` fails when one is done without the other.
 - `test/servers.test.ts` fails when a server has no job in CI, or when an engine of the app has no server, no common checks, no native run of them or no job in CI.
@@ -1849,7 +1850,7 @@ Throwaway programs, on macOS arm64 only: PostgreSQL 18.7, MySQL 8.4.13 and Maria
 
 ## Admin screens
 
-Designed in TSQL-107, and not built yet. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
+Designed in TSQL-107. **Built**: the statements of `:sizes`, `:roles` and `:grants` for the four engines, in `Engine.admin`. Nothing shows them yet. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
 
 They are two kinds of screen, not one:
 
@@ -1880,8 +1881,9 @@ What was considered and dropped:
 - The statement goes in a buffer of its own, named `sizes`, `roles` or `grants`. It runs at once, with the focus on the rows. Typing the command again opens another buffer: `R` is what reads again. Nothing in the queue or in another buffer changes.
 - It is refused, with a message, without a connection and while a statement runs. In a transaction of the user, it runs in it.
 - They only read, so a read-only profile runs them too, through its usual protection. Their cells are locked, as those of every system table.
-- `:sizes` starts with `-- @chart hbar-stacked x=name y=total_mb`, so the Chart tab shows the share of each table.
-- Every engine gives the same names to the columns that mean the same: `schema`, `name`, `total_mb`, `data_bytes`, `index_bytes`, `total_bytes`, `estimated_rows`. Megabytes are for the reader and the chart, and bytes are exact.
+- The three statements of `:sizes` start with `-- @chart hbar-stacked x=name y=total_mb`, so the Chart tab shows the share of each table.
+- Every engine gives the same names to the columns that mean the same: `schema`, `name`, `total_mb`, `data_bytes`, `index_bytes`, `total_bytes`, `estimated_rows`. Megabytes are for the reader and the chart, and bytes are exact. A column that would mean nothing is left out: an index has `table` and no parts, and SQLite keeps no estimate of the rows.
+- `:grants` has a row for each privilege, with `grantee`, `kind`, `schema`, `name`, `privilege` and `grantable`, so that a filter finds who may `DELETE`. `kind` says what `name` is. A schema or a database is in `name`, and `schema` is then NULL.
 - Nothing in a statement comes from what was typed: the word after `:sizes` chooses one of three texts. To see one role or one schema, filter the rows.
 
 ```
@@ -1904,10 +1906,10 @@ By engine:
 | | PostgreSQL | MySQL, MariaDB | SQLite |
 | --- | --- | --- | --- |
 | Tables | `pg_table_size`, TOAST included, and `pg_indexes_size`. Each partition is a row, and their parent, which stores nothing, is not listed | `information_schema.tables`, for every database that the account sees. The numbers are those of the statistics, and the data of an InnoDB table is its primary key | `dbstat`, which reads every page of the file |
-| Indexes | `pg_relation_size` | `mysql.innodb_index_stats`: InnoDB only, and an account without the right to read that table gets the error of the server | `dbstat` |
-| Databases | `pg_database_size`. NULL for one that the role may not connect to | the sum of their tables | the file, and the part of it that `VACUUM` would give back |
+| Indexes | `pg_relation_size` | `mysql.innodb_index_stats`: InnoDB only. `PRIMARY` is listed, and holds the rows of its table. An account without the right to read that table gets the error of the server | `dbstat` |
+| Databases | `pg_database_size`. NULL for one that the role may not connect to | the sum of their tables. Those that store nothing, or nearly, are left out: `information_schema`, `performance_schema` and `sys` | the file, and the part of it that `VACUUM` would give back |
 | Roles | `pg_roles`, without those whose name starts with `pg_`, and the roles that each one is a member of | one row for each account, with the number of its privileges on the server | none |
-| Grants | the database, the schemas, the tables, the views and the sequences, from their `acl`. The owner, who may do everything, is not listed, and everybody is `PUBLIC` | the server, the databases, the tables and the columns, from `information_schema`. An account without rights on `mysql` sees its own only | none |
+| Grants | the database, the schemas, the tables, the views and the sequences, from their `acl`, or from the default one of the database. The owner, who may do everything, is not listed, and everybody is `PUBLIC` | the server, the databases, the tables and the columns, from `information_schema`. An account without rights on `mysql` sees its own only | none |
 
 - On SQLite, `:roles` and `:grants` run nothing and say: `SQLite has no roles: who may read or write the file is decided by its permissions on the disk.` The help gives the same reason in place of the description (`Command.offered`).
 - `:grants` lists what was given, not what follows from it: a superuser, the member of a role and the owner of a table can do more.
@@ -2048,10 +2050,10 @@ Neither is in a transaction of ours, and `ROLLBACK` takes neither back. What the
 
 ```ts
 interface AdminRules {
-  readonly sizes: AdminQueries // tables, indexes, databases
+  readonly sizes: SizeQueries // tables, indexes, databases
   readonly roles: AdminQuery
   readonly grants: AdminQuery
-  readonly sessions: SessionRules | null
+  readonly sessions: SessionRules | null // always null until an engine has them
   readonly withoutSessions: string // the sentence, when `sessions` is null
 }
 
