@@ -6,6 +6,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { isRunning } from "../scripts/slots.ts"
 import { buildOnce, runBuild } from "./helpers/native-app.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
@@ -23,8 +24,10 @@ describe("a build", () => {
       ${endless}`
     const file = join(temporary, "pid")
     t.after(() => {
-      if (existsSync(file)) {
-        process.kill(Number(readFileSync(file, "utf8")))
+      // On Windows, the second program ends with the first.
+      const pid = existsSync(file) ? Number(readFileSync(file, "utf8")) : null
+      if (pid !== null && isRunning(pid)) {
+        process.kill(pid)
       }
     })
     await assert.rejects(
