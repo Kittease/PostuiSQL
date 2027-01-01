@@ -371,7 +371,7 @@ Each table, snippet or scratch query that is opened is a buffer, with its own te
 `Enter` in the editor runs the statement under the cursor, or the statements that are selected, and `:run` all those of the text. A statement commits by itself, unless the user opened a transaction with `BEGIN`.
 
 - Several statements run in order and stop at the first error: those before it have run. The rows of the last one are shown, or a line for each statement when it gave none, such as `INSERT 0 1 · 5 ms`.
-- `UPDATE` and `DELETE` without `WHERE`, `DROP` and `TRUNCATE` ask first, once for all the statements of a run. A read-only profile does not ask, since the server refuses.
+- `UPDATE` and `DELETE` without `WHERE`, `DROP` and `TRUNCATE` ask first, once for all the statements of a run. Other engines add their own risks: see "Dialect" in "Engines". A read-only profile does not ask, since the server refuses.
 - The cursor goes to the position the server gives for an error, unless the text was edited meanwhile. An error leaves the rows of the statement before, and is written above them until `Esc` dismisses it. An open transaction and what the server said (`RAISE NOTICE`) are written there too.
 - `Ctrl+c` cancels the statement and those that wait after it. In an open transaction, a query that is read in windows is only given up: the server ends it before it takes another statement.
 - While a report is open, `:run` is refused: the statement it would run is hidden.
@@ -1095,6 +1095,7 @@ interface Dialect {
   readonly nesting: (words: string[], depth: number) => number // parts where a semicolon ends nothing
   readonly quoteIdentifier: (name: string) => string
   readonly foldIdentifier: (name: string) => string
+  readonly ignoresNameCase: boolean // whether a name finds `Orders` whatever its case, even in quotes
   readonly relationName: (relation: RelationRef) => string
   readonly literal: (value: Value, typeOid: number, use: "condition" | "change" | "export") => string
   readonly asText: (expression: string, longest: number | null) => string // a::text, LEFT(CAST(a AS CHAR), 200)
@@ -1148,6 +1149,23 @@ A capability is added when the interface has something to hide or to say differe
 - The history refuses statements that hold a password. The dialect says which words come before one, such as `PASSWORD` or `IDENTIFIED BY`.
 - `src/sql` knows the grammar that engines share, such as the clauses of a query. The lists of words are the engine's: what the completion offers after each clause and its functions (`words.completion`), and what the formatter writes in its own way (`words.format`), such as the operators without a left side. A name that starts with a quote is completed with the same quote.
 - Paging is not in the dialect: windows are the work of the driver.
+- An engine with a fixed list of operators gives a pattern for one (`LexicalRules.operator`), so that `a!=-1` is `a != -1`. For PostgreSQL, which lets users create operators, any run of their characters is one. What a named parameter starts with is the engine's too (`namedParameter`). A name opened by `[` is closed by `]`.
+
+**SQLite** has its dialect, in `src/engines/sqlite/dialect.ts`. No engine uses it yet, so it cannot be reached from the app.
+
+- `:name`, `@name` and `$name` are the same parameter when they have the same name, and are sent as `?1`. A `?` or a `?1` that is typed cannot be given a value, like `$1` for PostgreSQL.
+- SQLite only runs the first statement of a text, so the split is ours. The body of a trigger goes from its `BEGIN` to an `END` that follows a semicolon: cut, its statements would run on their own.
+- A name is found whatever its case, and keeps the one it was created with. Names are always written with their schema (`main.orders`), since a temporary table hides the one of the file.
+
+| Statement | Writes | Asks first |
+| --- | --- | --- |
+| `REPLACE INTO`, `INSERT OR REPLACE`, `UPDATE OR REPLACE` | yes | yes: it deletes the rows that have the same key |
+| `PRAGMA` that reads, such as `table_info(orders)` | no | no |
+| `PRAGMA` with a value for the connection, such as `foreign_keys` | no, as `SET` | only `synchronous = OFF` and `writable_schema = ON`, with which the file can be corrupted |
+| `PRAGMA` with a value for the file, or that is a command, such as `user_version = 3` or `optimize` | yes | only `journal_mode = OFF` or `MEMORY`, and `schema_version`, for the same reason |
+| `ATTACH` | yes: it creates a file that is missing | no: nothing is lost |
+| `VACUUM INTO` | yes: it writes another file | no: SQLite refuses a file that is there |
+| `EXPLAIN PRAGMA` | as the `PRAGMA` | as the `PRAGMA`: SQLite applies some settings when it only reads the statement |
 
 #### Catalog
 
