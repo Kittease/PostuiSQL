@@ -4,6 +4,7 @@ import { RefusedError } from "../core/errors.ts"
 import { postgresqlDialect } from "../engines/postgresql/dialect.ts"
 import type { Statement } from "../sql/statements.ts"
 import { type Token, tokenize } from "../sql/tokenizer.ts"
+import { copyRoute } from "./copy.ts"
 
 const readOnlySettings: ReadonlySet<string> = new Set([
   "default_transaction_read_only",
@@ -14,8 +15,9 @@ const readOnlySettings: ReadonlySet<string> = new Set([
 const roleSettings: ReadonlySet<string> = new Set(["role", "session_authorization"])
 
 /**
- * Throws a `RefusedError` for a statement that would let the session write, or change its role.
- * One that writes passes: the server refuses it, and its error says more.
+ * Throws a `RefusedError` for a statement that would let the session write, or change its role, and
+ * for a COPY that writes outside of the database, which the server lets through.
+ * Any other one that writes passes: the server refuses it, and its error says more.
  */
 export function checkReadOnly(statement: Statement): void {
   const reason = refusalOf(statement)
@@ -32,6 +34,9 @@ export function beginReadOnly(statement: Statement): string {
 }
 
 function refusalOf({ kind, text }: Statement): string | null {
+  if (/^copy\b/i.test(text) && copyRoute(text) === "to-server") {
+    return onlyReads("COPY to a file or a program of the server")
+  }
   if (kind !== "set" && kind !== "transaction") {
     return null
   }

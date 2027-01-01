@@ -121,7 +121,7 @@ If there is none, or if the server refuses it, the interface asks for the passwo
 
 ### Read-only profiles
 
-With `read_only = true`, every statement runs in a read-only transaction, so the server itself refuses to write. Statements that would lift this protection are refused before they are sent.
+With `read_only = true`, every statement runs in a read-only transaction, so the server itself refuses to write. Statements that would lift this protection are refused before they are sent, and so is `COPY ... TO` a file or a program of the server.
 
 It does not replace the privileges of the role. PostgreSQL does not count everything as a write: functions such as `pg_terminate_backend` still work for a role that may call them.
 
