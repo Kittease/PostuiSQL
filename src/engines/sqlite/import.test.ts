@@ -14,7 +14,7 @@ import type { SqliteConnection } from "./connection.ts"
 import { createDataService } from "./data.ts"
 import { runningOwners } from "./owner-process.ts"
 
-const data = createDataService()
+const data = createDataService(createCatalogService())
 
 /** Imports rows in some columns of a table of `main`. */
 async function importInto(
