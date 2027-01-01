@@ -4,12 +4,13 @@ import { auditOf, mariadbServer } from "../../../scripts/mysql.ts"
 import { createMariadbDriver } from "../../../src/engines/mariadb/mariadb.driver.ts"
 import { mariadbEngine } from "../../../src/engines/mariadb/mariadb.engine.ts"
 import { createDatabaseOn } from "../../helpers/db.ts"
-import { checkEngine } from "../checks.ts"
+import { checkAdmin } from "../admin-checks.ts"
+import { checkEngine, type EngineUnderTest } from "../checks.ts"
 
 const database = createDatabaseOn(mariadbServer)
 const events = `${auditOf(database.name)}.events`
 
-checkEngine({
+const subject: EngineUnderTest = {
   engine: mariadbEngine,
   driver: createMariadbDriver(),
   database,
@@ -26,4 +27,11 @@ checkEngine({
     "START TRANSACTION READ WRITE",
     "SET STATEMENT tx_read_only = 0 FOR DELETE FROM notes",
   ],
+}
+checkEngine(subject)
+// The sizes are those of the statistics, which the server counts when it finds the time.
+database.run(`ANALYZE TABLE ${events}`)
+checkAdmin(subject, {
+  readerUrl: database.url.replace("postuisql:postuisql@", "readonly:readonly@"),
+  database: auditOf(database.name),
 })

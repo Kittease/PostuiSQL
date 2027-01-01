@@ -4,12 +4,13 @@ import { auditOf, mysqlServer } from "../../../scripts/mysql.ts"
 import { createMysqlDriver } from "../../../src/engines/mysql/mysql.driver.ts"
 import { mysqlEngine } from "../../../src/engines/mysql/mysql.engine.ts"
 import { createDatabaseOn } from "../../helpers/db.ts"
-import { checkEngine } from "../checks.ts"
+import { checkAdmin } from "../admin-checks.ts"
+import { checkEngine, type EngineUnderTest } from "../checks.ts"
 
 const database = createDatabaseOn(mysqlServer)
 const events = `${auditOf(database.name)}.events`
 
-checkEngine({
+const subject: EngineUnderTest = {
   engine: mysqlEngine,
   driver: createMysqlDriver(),
   database,
@@ -25,4 +26,11 @@ checkEngine({
     "SET SESSION TRANSACTION READ WRITE",
     "START TRANSACTION READ WRITE",
   ],
+}
+checkEngine(subject)
+// The sizes are those of the statistics, which the server counts when it finds the time.
+database.run(`ANALYZE TABLE ${events}`)
+checkAdmin(subject, {
+  readerUrl: database.url.replace("postuisql:postuisql@", "readonly:readonly@"),
+  database: auditOf(database.name),
 })

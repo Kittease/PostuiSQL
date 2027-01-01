@@ -9,14 +9,15 @@ import { createSqliteDriver } from "../../../src/engines/sqlite/sqlite.driver.ts
 import { sqliteEngine } from "../../../src/engines/sqlite/sqlite.engine.ts"
 import { createDatabaseOn } from "../../helpers/db.ts"
 import { slowQuery } from "../../helpers/sqlite.ts"
-import { checkEngine } from "../checks.ts"
+import { checkAdmin } from "../admin-checks.ts"
+import { checkEngine, type EngineUnderTest } from "../checks.ts"
 
 const database = createDatabaseOn(sqliteServer)
 /** A file that only a write could create. */
 const written = `${database.name}_written`
 after(() => sqliteServer.drop(written))
 
-checkEngine({
+const subject: EngineUnderTest = {
   engine: sqliteEngine,
   driver: createSqliteDriver(),
   database,
@@ -33,7 +34,9 @@ checkEngine({
     `VACUUM INTO '${fileOf(written)}'`,
     "VACUUM",
   ],
-})
+}
+checkEngine(subject)
+checkAdmin(subject, { readerUrl: null, database: `${database.name}.db` })
 
 test("a read-only connection wrote no other file", () => {
   assert.equal(existsSync(fileOf(written)), false)

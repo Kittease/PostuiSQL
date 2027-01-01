@@ -69,7 +69,7 @@ function notesOf({ database }: EngineUnderTest): string {
 }
 
 /** The same server, with or without the right to write. */
-function targetWith(target: ConnectionTarget, readOnly: boolean): ConnectionTarget {
+export function targetWith(target: ConnectionTarget, readOnly: boolean): ConnectionTarget {
   const { host, port, database, user, sslMode, sslRootCert, engine } = target
   return serverTarget(
     { host, port, database, user, sslMode, sslRootCert, readOnly },
