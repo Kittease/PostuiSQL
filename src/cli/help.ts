@@ -85,7 +85,7 @@ function groupHelp(topic: string, commands: readonly CommandDefinition[]): strin
 function rootHelp(commands: readonly CommandDefinition[]): string {
   return [
     "PostuiSQL is a PostgreSQL client for the terminal.\n\n",
-    "Usage:\n  postuisql [profile | url]    open the interface\n  postuisql <command>          run a command\n",
+    "Usage:\n  postuisql [profile | url | file]  open the interface\n  postuisql <command>               run a command\n",
     section("Commands", commands.map(commandEntry)),
     section("Flags", [...rootFlags, ...globalFlags].map(flagEntry)),
     section("Exit codes", exitCodeMeanings),
