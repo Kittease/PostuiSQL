@@ -214,17 +214,45 @@ Full list of commits: https://example.test/log
     assert.match(text, /^- `Ctrl\+w =` in a zoomed panel no longer resets the sizes/m)
   })
 
-  test("tell MySQL and MariaDB once, whatever the number of their commits", () => {
+  test("tell MySQL and MariaDB, what to know first, then what changes for the others", () => {
     const text = notes(
       "✨ feat(TSQL-190): log in to MySQL and MariaDB",
-      "✨ feat(TSQL-199): open MySQL and MariaDB servers",
       "✨ feat(TSQL-199): close the backticks that quote a name",
+      "✨ feat(TSQL-199): open MySQL and MariaDB servers",
+      "👷 ci(TSQL-227): build the app once for the tests of a run",
     )
-    assert.match(text, /^## Features\n\n- \*\*open MySQL and MariaDB\*\*.* \(abc1\)$/m)
-    assert.doesNotMatch(text, /abc0|abc2/)
-    const readme = readFileSync(join(root, "README.md"), "utf8")
-    const [, anchor = ""] = /README\.md#([\w-]+)\)/.exec(text) ?? []
-    assert.ok(readme.includes(`](#${anchor})`), anchor)
+    assert.deepEqual(text.match(/^## .*/gm), ["## Features", "## Maintenance"])
+    const features = text.split("\n").filter((line) => line.startsWith("- ") && /2\)$/.test(line))
+    const order = [
+      /^- \*\*open MySQL and MariaDB servers\*\*: .*`engine = "mysql"`.*`DATABASE_URL`/,
+      /MySQL 8\.4 and 9, and on MariaDB 10\.11 and 11/,
+      /read-only profile/,
+      /`allow_cleartext_password = true`/,
+      /MyISAM or Aria.*`:import`.*GTIDs/,
+      /\*\*What changes from v0\.2\.0 with PostgreSQL and SQLite\*\*.*`N`/,
+      /`DATABASE_URL`/,
+      /download is larger.* on Windows/,
+    ]
+    assert.equal(features.length, order.length)
+    for (const [index, pattern] of order.entries()) {
+      assert.match(features[index] ?? "", pattern)
+    }
+    assert.doesNotMatch(text, /abc0|abc1/)
+
+    // The places that the notes link to, in the documents of this version.
+    const links = [...text.matchAll(/\/blob\/v0\.3\.0\/([\w/.]+)#([\w-]+)\)/g)]
+    assert.equal(links.length, text.match(/\]\(https:/g)?.length)
+    for (const [, file = "", anchor = ""] of links) {
+      const headings = readFileSync(join(root, file), "utf8").match(/^#+ .*/gm) ?? []
+      const anchors = headings.map((heading) =>
+        heading
+          .replace(/^#+ /, "")
+          .toLowerCase()
+          .replace(/[^\w -]/g, "")
+          .replaceAll(" ", "-"),
+      )
+      assert.ok(anchors.includes(anchor), `${file}#${anchor}`)
+    }
   })
 
   test("tell SQLite files first, then what changes with PostgreSQL, and no other engine", () => {

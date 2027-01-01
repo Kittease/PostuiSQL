@@ -117,7 +117,7 @@ function isProgram(file: string): boolean {
 }
 
 /**
- * The tickets that prepare other engines, with their guard, and change nothing that a user can see.
+ * The tickets that prepare other engines, or the tests, and change nothing that a user can see.
  * Their commits go with the maintenance, even when they change the program.
  */
 const internalTickets = new Set([
@@ -140,6 +140,7 @@ const internalTickets = new Set([
   "TSQL-200",
   "TSQL-215",
   "TSQL-218",
+  "TSQL-227",
 ])
 
 /**
@@ -160,7 +161,7 @@ const toldAsAWhole = new Set([
   "TSQL-189",
   "TSQL-221",
   "TSQL-224",
-  // MySQL and MariaDB, after v0.2.0, and the size of the executable with them.
+  // MySQL and MariaDB, in v0.3.0, and the size of the executable with them.
   "TSQL-190",
   "TSQL-191",
   "TSQL-192",
@@ -193,12 +194,22 @@ const toldAsAWhole = new Set([
 
 /**
  * What the notes say instead of a subject written for developers, in Markdown, by the text of the
- * subject. In a section, these come first, in this order.
+ * subject: one entry, or several for a commit that changes several things. In a section, these come
+ * first, in this order.
  */
-const wordings = new Map([
+const wordings = new Map<string, string | readonly string[]>([
   [
     "open MySQL and MariaDB servers",
-    "**open MySQL and MariaDB**: `postuisql mysql://ada@localhost/shop`, `postuisql mariadb://ada@localhost/shop`, or a profile made with `N` in the Profiles panel. What you do with PostgreSQL works there too, except for a few things: [MySQL and MariaDB](https://github.com/Kittease/PostuiSQL/blob/main/README.md#mysql-and-mariadb) lists them, with what a read-only profile cannot promise on these servers",
+    [
+      '**open MySQL and MariaDB servers**: `postuisql mysql://ada@localhost/shop`, or `postuisql mariadb://ada@localhost/shop`. To keep one as a profile, press `N` in the Profiles panel, or write `engine = "mysql"` or `engine = "mariadb"` in `profiles.toml`. With such a URL in `DATABASE_URL`, in the environment or in a `.env` file, `postuisql` alone offers the server in the Profiles panel',
+      "do there what you do with PostgreSQL: browse, filter, follow relations, write SQL, edit and review the changes before they are written, draw charts, save snippets and reports, export and import. It was run on MySQL 8.4 and 9, and on MariaDB 10.11 and 11. Older versions are accepted from MySQL 5.7 and MariaDB 10.2, but were not tried. [MySQL and MariaDB](https://github.com/Kittease/PostuiSQL/blob/v0.3.0/README.md#mysql-and-mariadb) says how to start, and [Known limits](https://github.com/Kittease/PostuiSQL/blob/v0.3.0/README.md#known-limits) has what is different",
+      "**Before you rely on a read-only profile of these servers**: it refuses what you type to write in your tables, but PostuiSQL cannot read what is inside a procedure or a function. When the account has the right to, one that you call can still change the settings of the server, write a file on its disk, or stop it. On a MariaDB server that records its statements in `performance_schema`, which is not the default, one written for that can even write in your tables. Use an account that can only read: see [Read-only profiles](https://github.com/Kittease/PostuiSQL/blob/v0.3.0/docs/files.md#read-only-profiles)",
+      "**Before you log in to MySQL**: some logins need the password itself, such as the first one of an account after the server has started. PostuiSQL only sends it when the certificate of the server proves which server it is, or when you write `allow_cleartext_password = true` in the profile. Otherwise it does not connect, and [says what to do](https://github.com/Kittease/PostuiSQL/blob/v0.3.0/docs/faq.md#mysql-asks-for-the-password-itself-what-does-it-mean)",
+      "**Before you change a table without transactions**, such as one of MyISAM or Aria: what was written before a failure stays, when you apply your changes and with `:import`. PostuiSQL says so before it writes, and then says what stayed. With GTIDs, which MySQL turns on by default since 9.7, the server refuses to change such a table and one of InnoDB together: apply their changes apart. See [which tables cannot undo a change](https://github.com/Kittease/PostuiSQL/blob/v0.3.0/docs/faq.md#which-mysql-and-mariadb-tables-cannot-undo-a-change)",
+      "**What changes from v0.2.0 with PostgreSQL and SQLite**: `N` in the Profiles panel now asks for MariaDB, MySQL or SQLite first. It opened the form of a SQLite file at once",
+      "without a profile or a URL, `postuisql` now offers the server of a `DATABASE_URL` that starts with `mysql://` or `mariadb://`. It ignored such a URL before. As for the others, nothing connects before you press Enter",
+      "MySQL and MariaDB are inside for everyone, so the download is larger: 9.7 MB in place of 8.7 MB on macOS arm64, 10.2 MB in place of 9.2 MB on macOS x64, 10.6 MB in place of 9.6 MB on Linux x64, 9.8 MB in place of 8.9 MB on Linux arm64, and 9.0 MB in place of 8.2 MB on Windows. PostuiSQL also takes about 0.3 MB more memory, 8.4 MB in place of 8.1 MB when it is connected and waits. Everything else works with PostgreSQL and with SQLite files as it did",
+    ],
   ],
   [
     "read paths with accents right in the Windows executable",
@@ -264,31 +275,34 @@ function isMedia({ files }: Commit): boolean {
 }
 
 /**
- * Finds the section of a commit, and what to write there. An unknown form is kept whole. A feature
- * or a fix of a test or of a tool goes with the maintenance: nobody would find it in the program. So
- * does every commit of an internal ticket. Null for a commit that the notes leave out.
+ * Finds the section of a commit, and the entries to write there. An unknown form is kept whole. A
+ * feature or a fix of a test or of a tool goes with the maintenance: nobody would find it in the
+ * program. So does every commit of an internal ticket. Null for a commit that the notes leave out.
  */
-function classify({ subject, files }: Commit): { section: string; text: string } | null {
+function classify({
+  subject,
+  files,
+}: Commit): { section: string; entries: readonly string[] } | null {
   // An optional gitmoji, the type, an optional scope, and ! for a breaking change.
   const match = /^(?:[^\w\s]+ )?(\w+)(?:\(([^)]*)\))?(!?): (.+)$/u.exec(subject)
   const [, type = "", ticket = "", mark = "", title = ""] = match ?? []
   const wording = wordings.get(title)
-  const text = wording ?? escapeMarkdown(title)
+  const entries = typeof wording === "object" ? wording : [wording ?? escapeMarkdown(title)]
   const section = sections.get(type)
   if (section === undefined) {
-    return { section: other, text: escapeMarkdown(subject) }
+    return { section: other, entries: [escapeMarkdown(subject)] }
   }
   if (mark === "!") {
-    return { section: breaking, text }
+    return { section: breaking, entries }
   }
   if (internalTickets.has(ticket)) {
-    return { section: maintenance, text }
+    return { section: maintenance, entries }
   }
   if (toldAsAWhole.has(ticket) && wording === undefined) {
     return null
   }
   const forUsers = files.length === 0 || files.some(isProgram)
-  return { section: /^(feat|fix|perf)$/.test(type) && !forUsers ? maintenance : section, text }
+  return { section: /^(feat|fix|perf)$/.test(type) && !forUsers ? maintenance : section, entries }
 }
 
 /** Makes Markdown show a text as it is written. */
@@ -317,7 +331,7 @@ export function releaseNotes(commits: readonly Commit[], changelog: string): str
     const place = classify(commit)
     if (place !== null) {
       const lines = groups.get(place.section) ?? []
-      lines.push(`- ${place.text} (${commit.hash})`)
+      lines.push(...place.entries.map((entry) => `- ${entry} (${commit.hash})`))
       groups.set(place.section, lines)
     }
   }
