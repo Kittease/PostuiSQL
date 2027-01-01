@@ -1,3 +1,4 @@
+import type { Column } from "./catalog.ts"
 import type { Codec } from "./codec.ts"
 import type { Field } from "./result.ts"
 
@@ -7,6 +8,12 @@ export type FilterOperator =
 
 /** What the values of a type become where they leave the grid, in a table block for example. */
 export type ValueOutput = "boolean" | "whole-number" | "number" | "json" | "text"
+
+/**
+ * What a text says of its row to a reader: `plain` is the type that names are written in, and
+ * `special` another type of text, which most often holds a code or an address.
+ */
+export type TextUse = "plain" | "special"
 
 /**
  * The types of one database, by their number. Only the engine understands these numbers: ask here
@@ -43,4 +50,6 @@ export interface TypeRegistry {
   readonly elementOid: (oid: number) => number | null
   /** The type of a column of a result with its length or precision, such as `numeric(10,2)`. */
   readonly nameOf: (field: Field) => string
+  /** Whether a column of a table holds text, and of which use. Null for another type. */
+  readonly textUse: (column: Column) => TextUse | null
 }

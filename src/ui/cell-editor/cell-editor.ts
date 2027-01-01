@@ -8,6 +8,7 @@ import {
   type Value,
   visible,
 } from "../../core/index.ts"
+import { typesOf } from "../../engines/index.ts"
 import { notify } from "../actions.ts"
 import { mayEdit } from "../capability.ts"
 import type { Grid } from "../grid/grid.ts"
@@ -199,9 +200,10 @@ export function explainNoCatalog({ session, schema }: AppState): string {
 /** Edits a cell in its place, with what can be put in it listed below. */
 export function openCellEditor(state: AppState, target: CellTarget): void {
   const { snapshot } = state.schema
-  if (snapshot !== null) {
-    const types = state.session.connection?.types ?? []
-    state.cellEditor = new CellEditor(target, new CellSuggestions(target, snapshot, types))
+  const { connection } = state.session
+  if (snapshot !== null && connection !== null) {
+    const suggestions = new CellSuggestions(target, snapshot, typesOf(connection))
+    state.cellEditor = new CellEditor(target, suggestions)
   }
 }
 

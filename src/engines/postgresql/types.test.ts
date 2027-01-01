@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { computedField } from "../../core/fakes/index.ts"
+import { computedField, fakeColumn } from "../../core/fakes/index.ts"
 import type { Field, TypeDefinition } from "../../core/index.ts"
 import { createTypeRegistry } from "./types.ts"
 
@@ -99,4 +99,20 @@ test("the name of the type of a field has its size, inside the brackets of an ar
   assert.equal(types.nameOf(numeric(1231)), "numeric(10,2)[]")
   assert.equal(types.nameOf(computedField("a", 90_002)), "mood[]")
   assert.equal(types.nameOf(computedField("a", 99_999)), "type 99999")
+})
+
+test("text and varchar hold names, and the other texts are used when there are none", () => {
+  const use = (typeOid: number, typeName = "") =>
+    types.textUse({ number: 1, ...fakeColumn("a", "text"), typeOid, typeName })
+  for (const name of ["text", "varchar"]) {
+    assert.equal(use(numberOf(name)), "plain", name)
+  }
+  for (const name of ["char", "public.citext"]) {
+    assert.equal(use(numberOf(name)), "special", name)
+  }
+  // Installed after the connection opened, so that its type is not known.
+  assert.equal(use(99_999, "citext"), "special")
+  for (const name of ["integer", "jsonb", "text[]", "mood", "name"]) {
+    assert.equal(use(numberOf(name)), null, name)
+  }
 })

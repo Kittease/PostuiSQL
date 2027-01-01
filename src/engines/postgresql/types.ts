@@ -1,8 +1,10 @@
 // The types of PostgreSQL, as the interface asks about them.
 import type {
   Codec,
+  Column,
   Field,
   FilterOperator,
+  TextUse,
   TypeDefinition,
   TypeRegistry,
   ValueOutput,
@@ -59,6 +61,11 @@ const unorderedTypes: ReadonlySet<number> = new Set([
 
 /** "char", name, text, char and varchar: the types that LIKE takes. */
 const stringTypes: ReadonlySet<number> = new Set([18, 19, 25, 1042, 1043])
+
+/** text and varchar: the types that names are written in. */
+const plainTexts: ReadonlySet<number> = new Set([25, 1043])
+
+const paddedTextOid = 1042
 
 /** xid, which has no order, then cid and line, which do not have `<>` either. */
 const equalityTypes: ReadonlyMap<number, readonly FilterOperator[]> = new Map([
@@ -118,6 +125,25 @@ function baseOf(oid: number, definitions: readonly TypeDefinition[]): number {
   return type?.kind === "domain" ? baseOf(type.baseOid, definitions) : oid
 }
 
+/** `char(n)`, `citext` and the domains on a text are texts too, but seldom names. */
+function textUseOf(
+  { typeOid, typeName }: Column,
+  definitions: readonly TypeDefinition[],
+): TextUse | null {
+  if (plainTexts.has(typeOid)) {
+    return "plain"
+  }
+  const base = baseOf(typeOid, definitions)
+  const name = definitions.find(({ oid }) => oid === base)?.name ?? ""
+  const isText =
+    plainTexts.has(base) ||
+    base === paddedTextOid ||
+    // An extension can be newer than the definitions, which are read when the connection opens.
+    typeName === "citext" ||
+    /(?:^|\.)citext$/.test(name)
+  return isText ? "special" : null
+}
+
 /** The length or the precision that a type modifier holds, such as `(10,2)`, or nothing. */
 function sizeOf(name: string, modifier: number): string {
   if (modifier < 0) {
@@ -166,5 +192,6 @@ export function createTypeRegistry(definitions: readonly TypeDefinition[] = []):
     output: outputOf,
     elementOid: (type) => definedElement(type, definitions) ?? elements.get(type) ?? null,
     nameOf: ({ typeOid, typeModifier }: Field) => sizedName(codec(typeOid).typeName, typeModifier),
+    textUse: (column) => textUseOf(column, definitions),
   }
 }

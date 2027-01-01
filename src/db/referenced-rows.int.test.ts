@@ -7,8 +7,8 @@ import { createTestDatabase } from "../../test/helpers/db.ts"
 import type { Connection } from "../core/connection.ts"
 import { isCancelled, RefusedError } from "../core/errors.ts"
 import { createCatalogService } from "../engines/postgresql/catalog.ts"
-import { findReferencedRows } from "../engines/postgresql/referenced-rows.ts"
-import { maxReferencedRows, type Reference, referenceOf } from "./referenced-rows.ts"
+import { findReferencedRows, referenceOf } from "../engines/postgresql/referenced-rows.ts"
+import { maxReferencedRows, type Reference } from "./referenced-rows.ts"
 
 const db = createTestDatabase()
 db.psql(`

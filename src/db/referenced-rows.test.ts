@@ -3,8 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { fakeColumn } from "../core/fakes/index.ts"
 import type { CatalogSnapshot, TypeDefinition } from "../core/index.ts"
-import { referencedRowsSql } from "../engines/postgresql/referenced-rows.ts"
-import { referenceOf } from "./referenced-rows.ts"
+import { referencedRowsSql, referenceOf } from "../engines/postgresql/referenced-rows.ts"
 import { catalogOf } from "./testing.ts"
 
 const from = { schema: "public", name: "a" }

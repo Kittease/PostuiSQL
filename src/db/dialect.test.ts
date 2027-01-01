@@ -19,6 +19,7 @@ import {
   ServerError,
   type ServerProblem,
   type TypeDefinition,
+  type TypeRegistry,
 } from "../core/index.ts"
 import { createTypeRegistry } from "../engines/postgresql/types.ts"
 import { applyChanges } from "./apply.ts"
@@ -27,7 +28,7 @@ import { buildChangeSet } from "./changeset.ts"
 import { type ImportRules, importRows } from "./import.ts"
 import { cellChecks } from "./import-check.ts"
 import { type Link, linkedRowsSql, wholeTableSql } from "./linked-rows.ts"
-import { referencedRowsSql } from "./referenced-rows.ts"
+import { referencedRowsSql, referenceOf } from "./referenced-rows.ts"
 
 const relation = { schema: "shop", name: "customers" }
 
@@ -52,6 +53,28 @@ test("the rows that a foreign key can point to are looked for in the dialect", (
       "ORDER BY r.`id`",
       "LIMIT 50",
     ].join("\n"),
+  )
+})
+
+test("the column that names a referenced row is the one that the types of the engine choose", () => {
+  const shop = createFakeServices().shop.snapshot()
+  const columns = shop.relations.find(({ name }) => name === "customers")?.columns ?? []
+  const last = columns.at(-1)?.name
+  const orders = { schema: "public", name: "orders" }
+  const types = createTypeRegistry()
+  const labelWith = (textUse: TypeRegistry["textUse"]) =>
+    referenceOf(orders, "customer_id", shop, { ...types, textUse })?.label
+  assert.equal(
+    labelWith(({ name }) => (name === last ? "plain" : "special")),
+    last,
+  )
+  assert.equal(
+    labelWith(({ name }) => (name === last ? "special" : null)),
+    last,
+  )
+  assert.equal(
+    labelWith(() => null),
+    null,
   )
 })
 

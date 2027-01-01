@@ -4,7 +4,7 @@ import {
   type CatalogSnapshot,
   type Codec,
   type Column,
-  type TypeDefinition,
+  type TypeRegistry,
   visible,
 } from "../../core/index.ts"
 import {
@@ -95,7 +95,7 @@ export class CellSuggestions {
   private typed: string | null = null
   private stopSearch: (() => void) | null = null
 
-  constructor(target: CellTarget, snapshot: CatalogSnapshot, types: readonly TypeDefinition[]) {
+  constructor(target: CellTarget, snapshot: CatalogSnapshot, types: TypeRegistry) {
     const { column, codec, relation } = target
     this.codec = codec
     this.reference = referenceOf(relation, column.name, snapshot, types)

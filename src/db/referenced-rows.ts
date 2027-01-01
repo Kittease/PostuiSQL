@@ -6,7 +6,7 @@ import type {
   Dialect,
   ForeignKey,
   RelationRef,
-  TypeDefinition,
+  TypeRegistry,
 } from "../core/index.ts"
 
 /** What a column with a foreign key points to. */
@@ -40,34 +40,12 @@ export const maxReferencedRows = 50
 /** The longest label that is read, in characters. */
 const longestLabel = 200
 
-const plainText: ReadonlySet<number> = new Set([25, 1043])
-const paddedText = 1042
-
-/** Whether a type holds text that names something: `char(n)`, `citext` and domains included. */
-function holdsText(typeOid: number, types: readonly TypeDefinition[]): boolean {
-  let oid = typeOid
-  for (;;) {
-    const type = types.find((one) => one.oid === oid)
-    if (type?.kind !== "domain") {
-      return plainText.has(oid) || oid === paddedText || /(?:^|\.)citext$/.test(type?.name ?? "")
-    }
-    oid = type.baseOid
-  }
-}
-
-/**
- * The first column of type `text` or `varchar`. Without one, the first that holds text in another
- * type: those are most often codes and addresses.
- */
-function labelOf(
-  columns: readonly Column[],
-  key: string,
-  types: readonly TypeDefinition[],
-): string | null {
+/** The first column of plain text. Without one, the first that holds text in another type. */
+function labelOf(columns: readonly Column[], key: string, types: TypeRegistry): string | null {
   const others = columns.filter(({ name }) => name !== key)
   const found =
-    others.find(({ typeOid }) => plainText.has(typeOid)) ??
-    others.find(({ typeOid, typeName }) => typeName === "citext" || holdsText(typeOid, types))
+    others.find((column) => types.textUse(column) === "plain") ??
+    others.find((column) => types.textUse(column) !== null)
   return found?.name ?? null
 }
 
@@ -81,7 +59,7 @@ export function referenceOf(
   { schema, name }: RelationRef,
   column: string,
   { foreignKeys, relations }: CatalogSnapshot,
-  types: readonly TypeDefinition[],
+  types: TypeRegistry,
 ): Reference | null {
   const own = foreignKeys.filter(
     ({ from, columns }) => from.schema === schema && from.name === name && columns.includes(column),
