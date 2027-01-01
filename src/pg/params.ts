@@ -1,7 +1,17 @@
 import { homedir, userInfo } from "node:os"
-import { type ConnectionTarget, isSslMode, Secret, type System, sslModes } from "../core/index.ts"
+import {
+  type ConnectionTarget,
+  isSslMode,
+  ParamsError,
+  readPort,
+  readServerUrl,
+  readUrlOptions,
+  Secret,
+  type System,
+  sslModes,
+} from "../core/index.ts"
 
-export type { System }
+export { ParamsError, type System }
 
 /** The parts of a `ConnectionTarget` that a source may leave out. */
 type PartialTarget = {
@@ -32,11 +42,6 @@ export interface ConnectionParams extends ConnectionTarget {
   readonly connectTimeout: number | undefined
   /** Command-line options for the server session, such as `-c search_path=sales`. */
   readonly options: string | undefined
-}
-
-/** Connection parameters that cannot be used. The message never contains a password. */
-export class ParamsError extends Error {
-  override name = "ParamsError"
 }
 
 /** The options read from a connection string, and what the user should know about them. */
@@ -206,7 +211,7 @@ function assign(options: ConnectionOptions, keyword: Keyword, value: string, lab
       options.host = value
       return
     case "port": {
-      const port = parsePort(value)
+      const port = readPort(value)
       if (port === undefined) {
         throw new ParamsError(`${label} must be a whole number from 1 to 65535.`)
       }
@@ -235,11 +240,6 @@ function assign(options: ConnectionOptions, keyword: Keyword, value: string, lab
       // scriptc only accepts a computed name when all its fields have the same type.
       options[fields[keyword]] = value
   }
-}
-
-function parsePort(text: string): number | undefined {
-  const port = /^\d{1,5}$/.test(text) ? Number(text) : 0
-  return port >= 1 && port <= 65535 ? port : undefined
 }
 
 /**
@@ -281,99 +281,23 @@ class OptionReader {
 function parseUrl(text: string): ParsedConnectionString {
   const reader: OptionReader = new OptionReader('If the password contains "&", write it as %26.')
   const { options } = reader.result
-  const [beforeQuery, query] = splitOnce(text, "?")
-  const [authority, path = ""] = splitOnce(beforeQuery, "/")
-  const separators = authority.split("@").length - 1
-
-  // libpq would take the text after the first "@" as the host, and could show part of a password.
-  if (separators > 1 || path.includes("@")) {
-    throw new ParamsError(
-      `The connection URL has an unexpected "@". ${percentHint} In a database name, write "@" as %40.`,
-    )
-  }
-
-  const [credentials, address] = separators === 1 ? splitOnce(authority, "@") : ["", authority]
-  const [user, password = ""] = splitOnce(credentials, ":")
-  assign(options, "user", decode(user, "user name"), "The user name")
-  assign(options, "password", decode(password, "password"), "The password")
-
-  const { host, port } = splitAddress(address ?? "")
-  assign(options, "host", decode(host, "host"), "The connection URL")
-  if (port) {
-    options.port = parsePort(port)
-    if (options.port === undefined) {
-      throw new ParamsError(
-        `The port in the connection URL must be a whole number from 1 to 65535. ${percentHint}`,
-      )
-    }
-  }
-  assign(options, "dbname", decode(path, "database name"), "The database name")
-
-  for (const part of (query ?? "").split("&")) {
-    if (part === "") {
-      continue
-    }
-    const [name, value] = splitOnce(part, "=")
-    if (value === undefined) {
+  const url = readServerUrl(text, 5432)
+  options.user = url.user
+  options.password = url.password
+  options.host = url.host
+  options.port = url.port
+  options.database = url.database
+  readUrlOptions(url, (name, value) => {
+    if (value === null) {
       reader.fail('An option in the connection URL has no value. Write options as "name=value".')
     }
-    const keyword = decode(name, "name of an option")
-    const decoded = decode(value, "value of an option")
-    if (keyword === "ssl" && decoded === "true") {
+    if (name === "ssl" && value === "true") {
       reader.add("sslmode", "require")
     } else {
-      reader.add(keyword, decoded)
+      reader.add(name, value)
     }
-  }
+  })
   return reader.result
-}
-
-const percentHint =
-  'In a user name or password, write "@" as %40, "/" as %2F, "?" as %3F and ":" as %3A.'
-
-/** Separates `host:port`, where an IPv6 host is in brackets. */
-function splitAddress(address: string): { host: string; port: string } {
-  if (address.includes(",")) {
-    throw new ParamsError("The connection URL lists several hosts. Give only one.")
-  }
-  if (!address.startsWith("[")) {
-    const [host, port = ""] = splitOnce(address, ":")
-    if (port.includes(":")) {
-      throw new ParamsError(
-        "The connection URL has too many colons in its address. Put an IPv6 address in brackets, such as [::1]:5432.",
-      )
-    }
-    return { host, port }
-  }
-  const end = address.indexOf("]")
-  if (end === -1) {
-    throw new ParamsError('The IPv6 address in the connection URL has no closing "]".')
-  }
-  if (end === 1) {
-    throw new ParamsError(
-      "The brackets in the connection URL are empty. Put an IPv6 address there.",
-    )
-  }
-  const rest = address.slice(end + 1)
-  if (rest !== "" && !rest.startsWith(":")) {
-    throw new ParamsError('Only ":" and a port, "/" or "?" may follow "]" in the connection URL.')
-  }
-  return { host: address.slice(1, end), port: rest.slice(1) }
-}
-
-function splitOnce(text: string, separator: string): [string, string | undefined] {
-  const at = text.indexOf(separator)
-  return at === -1 ? [text, undefined] : [text.slice(0, at), text.slice(at + separator.length)]
-}
-
-function decode(text: string, what: string): string {
-  try {
-    return decodeURIComponent(text)
-  } catch {
-    throw new ParamsError(
-      `The ${what} in the connection URL has an invalid percent-encoding. Write "%" itself as %25.`,
-    )
-  }
 }
 
 /** Reads `name=value` pairs separated by spaces, with the quoting rules of libpq. */
