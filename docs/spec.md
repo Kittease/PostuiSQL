@@ -353,7 +353,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. A
 | Schema | `Enter` open the table · `R` read the schemas and tables again · `.` show or hide the system schemas · the other keys of lists |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
 | Theme picker | `j k` with counts, `gg` `G`, `Ctrl+d/u`: show the app in another theme · `Enter` keep it · `Esc`, `q` or `Ctrl+c` go back to the theme before |
-| Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:report [name]` (without a name, choose one) `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:ls` `:bd` `:new` `:theme [name]` (without a name, choose one) `:set <key> <value>` `:copy <format>` (`csv`, `json`, `sql` or `tsv`) `:help` |
+| Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:report [name]` (without a name, choose one) `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:sizes [kind]` `:roles` `:grants` `:ls` `:bd` `:new` `:theme [name]` (without a name, choose one) `:set <key> <value>` `:copy <format>` (`csv`, `json`, `sql` or `tsv`) `:help` |
 
 Each table, snippet or scratch query that is opened is a buffer, with its own text, cursor, rows and results tab. Going back to one shows it as it was left.
 
@@ -1881,7 +1881,7 @@ Throwaway programs, on macOS arm64 only: PostgreSQL 18.7, MySQL 8.4.13 and Maria
 
 ## Admin screens
 
-Designed in TSQL-107. **Built**: the statements of `:sizes`, `:roles` and `:grants` for the four engines, in `Engine.admin`, and `postuisql schema sizes`. The interface shows none of them yet. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
+Designed in TSQL-107. **Built**: `:sizes`, `:roles`, `:grants` and `postuisql schema sizes`, for the four engines. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
 
 They are two kinds of screen, not one:
 
@@ -1910,7 +1910,8 @@ What was considered and dropped:
 | `:grants` | what each role was given on each object |
 
 - The statement goes in a buffer of its own, named `sizes`, `roles` or `grants`. It runs at once, with the focus on the rows. Typing the command again opens another buffer: `R` is what reads again. Nothing in the queue or in another buffer changes.
-- It is refused, with a message, without a connection and while a statement runs. In a transaction of the user, it runs in it.
+- It is refused, with a message, without a connection, while a statement runs, and for another word after `:sizes`. In a transaction of the user, it runs in it. A report that is open is closed, as when a table is opened.
+- The help writes `:sizes [kind]`, and its description names the three words. All of them in the usage would make the column of the keys wider for the whole help, and cut the descriptions at 80 columns.
 - They only read, so a read-only profile runs them too, through its usual protection. Their cells are locked, as those of every system table.
 - The three statements of `:sizes` start with `-- @chart hbar-stacked x=name y=total_mb`, so the Chart tab shows the share of each table.
 - Every engine gives the same names to the columns that mean the same: `schema`, `name`, `total_mb`, `data_bytes`, `index_bytes`, `total_bytes`, `estimated_rows`. Megabytes are for the reader and the chart, and bytes are exact. A column that would mean nothing is left out: an index has `table` and no parts, and SQLite keeps no estimate of the rows.
