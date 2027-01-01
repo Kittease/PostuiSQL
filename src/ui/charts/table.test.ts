@@ -73,6 +73,15 @@ describe("numbers", () => {
   })
 })
 
+test("booleans are words, and a small number that a server has in one stays", () => {
+  const rows = ["t", "f", "5"].map((paid): Row => ["1", "Ada", "01000", "1", paid, "x"])
+  const lines = linesOf(tableOf(rows, { y: ["paid"] }), 20, 5)
+  assert.deepEqual(
+    lines.map((line) => line.trim()),
+    ["paid", "true", "false", "5"],
+  )
+})
+
 describe("the rows", () => {
   test("that do not fit are counted", () => {
     for (let rows = 3; rows <= 40; rows++) {

@@ -68,6 +68,11 @@ describe("values", () => {
     assert.equal(jsonOf(null, 16), "null")
   })
 
+  test("a small number that a server has in a boolean is a number", () => {
+    assert.equal(jsonOf("5", 16), "5")
+    assert.equal(jsonOf("nope", 16), "false")
+  })
+
   test("JSON is embedded as it is, on one line", () => {
     assert.equal(
       jsonOf('{"n": 12345678901234567890,\n "s": "a\\nb"}', 114),

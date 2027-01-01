@@ -49,7 +49,7 @@ function textOf(value: Value, output: ValueOutput): string | null {
     return null
   }
   if (output === "boolean") {
-    return value === "t" ? "true" : "false"
+    return value === "t" ? "true" : value === "f" ? "false" : value
   }
   return truncate(onOneLine(value.slice(0, 2 * longestText)), longestText)
 }

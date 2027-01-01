@@ -67,7 +67,11 @@ function toJson(value: string | null, column: Column): string {
 
 function scalarToJson(value: string, output: ValueOutput): string {
   if (output === "boolean") {
-    return value === "t" || value === "true" ? "true" : "false"
+    if (value === "t" || value === "true") {
+      return "true"
+    }
+    // A boolean can be a small number for the server, which then holds more than two values.
+    return isNumberText(value) ? value : "false"
   }
   if (isNumber(output) && isNumberText(value)) {
     return value

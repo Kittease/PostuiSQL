@@ -136,6 +136,13 @@ describe("the values", () => {
     assert.equal(valueText(column(16), read("= 'x'")), "x")
     assert.equal(valueText(column(23), read("is null")), "")
   })
+
+  test("are shown as the small numbers that a server has in a boolean", () => {
+    const condition = readFilters("SELECT * FROM t WHERE a = 5")?.conditions[0]
+    assert.ok(condition?.kind === "column")
+    const small = { ...column(16).codec, encode: (input: string) => input }
+    assert.equal(valueText({ ...column(16), codec: small }, condition), "5")
+  })
 })
 
 describe("the list of IN", () => {

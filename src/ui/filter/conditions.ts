@@ -175,7 +175,8 @@ export function valueText({ codec }: FilterColumn, condition: ColumnCondition): 
   }
   // Written as any of the words that the server takes.
   try {
-    return codec.encode(value) === "t" ? "true" : "false"
+    const encoded = codec.encode(value)
+    return encoded === "t" ? "true" : encoded === "f" ? "false" : encoded
   } catch {
     return value
   }
