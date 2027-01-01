@@ -167,8 +167,10 @@ export class PgError extends ServerError {
 /**
  * Why there is no usable connection:
  *
- * - `unreachable`: the host did not answer.
+ * - `unreachable`: the host did not answer, or the SSH server that leads to it could not be used.
  * - `timeout`: it took too long.
+ * - `ssh-login`, `ssh-host-key`: `ssh` needs an answer of the user, to log in to the SSH server or to
+ *   trust its new key. Let it ask in a terminal: we never see the answer.
  * - `tls`: encryption failed, or the certificate of the server cannot be trusted.
  * - `password-missing`: the server asks for a password and none was given. Ask the user for it.
  * - `login`: the server asks for a login method we do not have, could not prove that it knows the
@@ -178,7 +180,16 @@ export class PgError extends ServerError {
  * - `closed`: we closed it ourselves.
  */
 export type ConnectionProblem =
-  "unreachable" | "timeout" | "tls" | "password-missing" | "login" | "protocol" | "lost" | "closed"
+  | "unreachable"
+  | "timeout"
+  | "ssh-login"
+  | "ssh-host-key"
+  | "tls"
+  | "password-missing"
+  | "login"
+  | "protocol"
+  | "lost"
+  | "closed"
 
 /**
  * A connection that could not be opened or is gone. A login the server refuses is a
