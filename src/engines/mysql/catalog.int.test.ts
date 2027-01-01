@@ -1,13 +1,13 @@
-// The catalog of what the seed does not have, on two versions of MySQL and two of MariaDB, which are
-// started for this file. `test/engines/mysql/catalog-checks.ts` reads the seed.
+// The catalog of what the seed does not have, on two versions of MySQL and two of MariaDB, which this
+// file has for itself. `test/engines/mysql/catalog-checks.ts` reads the seed.
 import assert from "node:assert/strict"
-import { after, before, describe, test } from "node:test"
+import { describe, test } from "node:test"
 import { errorOf, readValue, same } from "../../../test/helpers/connection.ts"
 import {
   type LoginServer,
   onEach,
   rootPassword,
-  startLoginServers,
+  useLoginServers,
 } from "../../../test/helpers/login-servers.ts"
 import { timeLimit } from "../../../test/helpers/speed.ts"
 import {
@@ -193,25 +193,14 @@ function describeIndexes({ indexes }: RelationDetail): readonly string[] {
 }
 
 describe("the catalog", () => {
-  let servers: readonly LoginServer[] = []
-
-  before(async () => {
-    servers = await startLoginServers()
-    for (const server of servers) {
-      server.run(`SET NAMES utf8mb4;
-        CREATE DATABASE things CHARACTER SET utf8mb4;
-        CREATE DATABASE copy CHARACTER SET utf8mb4;
-        CREATE DATABASE \`other db\`;
-        CREATE TABLE \`other db\`.targets (id INT PRIMARY KEY);
-        USE things;
-        ${objects}`)
-    }
-  })
-
-  after(() => {
-    for (const server of servers) {
-      server.stop()
-    }
+  const servers = useLoginServers((server) => {
+    server.run(`SET NAMES utf8mb4;
+      CREATE DATABASE things CHARACTER SET utf8mb4;
+      CREATE DATABASE copy CHARACTER SET utf8mb4;
+      CREATE DATABASE \`other db\`;
+      CREATE TABLE \`other db\`.targets (id INT PRIMARY KEY);
+      USE things;
+      ${objects}`)
   })
 
   test("writes the types and the defaults the same way on every server", async () => {
