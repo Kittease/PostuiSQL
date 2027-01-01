@@ -183,4 +183,9 @@ export interface CatalogSnapshot {
   readonly enums: readonly EnumType[]
   /** The schemas whose relations can be named without their schema, in order. */
   readonly searchPath: readonly string[]
+  /**
+   * The `oid` of the tables that the engine keeps for itself and that `relations` leaves out. A query
+   * can read them, and nothing in them can be changed. Absent when `relations` has all of them.
+   */
+  readonly unlisted?: readonly number[]
 }

@@ -109,7 +109,9 @@ export function analyzeEditability(
       const compared = isNumbered ? columnFields(relation, namesIn(relation), fields) : null
       const lock =
         relation === null
-          ? notInCatalog
+          ? catalog.unlisted?.includes(tableOid) === true
+            ? `Its table belongs to ${engine.name} itself`
+            : notInCatalog
           : lockOf(relation, key, compared, shown, {
               owner: systemSchemas.has(relation.schema) ? engine.name : null,
               repeated: (reads.get(tableOid) ?? 0) > 1,
@@ -265,7 +267,7 @@ function columnTarget(
   }
   const { relation, key, compared, lock } = source
   if (relation === null) {
-    return locked(notInCatalog)
+    return locked(lock ?? notInCatalog)
   }
   if (field.columnNumber < 0) {
     return locked(`This is a system column of ${names.table(relation)}`)

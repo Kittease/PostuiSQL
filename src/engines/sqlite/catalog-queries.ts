@@ -48,6 +48,12 @@ const relationsSql = `
 SELECT l.schema, l.name, l.type, l.wr FROM pragma_table_list AS l
 WHERE ${listedRelation} ORDER BY l.schema, l.name`
 
+/** Those it leaves out, with the names that the columns of a result give to them. */
+const unlistedSql = `
+SELECT l.schema, CASE l.name WHEN 'sqlite_schema' THEN 'sqlite_master'
+  WHEN 'sqlite_temp_schema' THEN 'sqlite_temp_master' ELSE l.name END
+FROM pragma_table_list AS l WHERE NOT (${listedRelation})`
+
 /** The schemas where `ANALYZE` ran. */
 const analyzedSql = "SELECT l.schema FROM pragma_table_list AS l WHERE l.name = 'sqlite_stat1'"
 
@@ -172,6 +178,7 @@ export async function readSnapshot(connection: Connection): Promise<CatalogSnaps
       ...schemas.filter((name) => name === temporary),
       ...schemas.filter((name) => name !== temporary),
     ],
+    unlisted: (await rowsOf(connection, unlistedSql)).map((row) => tableOf(numbers, row)),
   }
 }
 

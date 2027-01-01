@@ -30,6 +30,10 @@ const setup = `
   INSERT INTO odd (_rowid_, rowid, n) VALUES (5, 'x', 1), (6, '5', 2);
   CREATE TABLE keyed_odd (rowid TEXT PRIMARY KEY, n INT);
   INSERT INTO keyed_odd (_rowid_, rowid, n) VALUES (5, 'x', 1), (6, '5', 2);
+  CREATE TABLE counted (id INTEGER PRIMARY KEY AUTOINCREMENT);
+  INSERT INTO counted DEFAULT VALUES;
+  CREATE TEMPORARY TABLE mine (a);
+  CREATE VIRTUAL TABLE notes USING fts5 (text);
 `
 
 /** The statement that opens a table or a view. */
@@ -142,6 +146,11 @@ describe("nothing is edited when its row is uncertain", () => {
     ["SELECT _rowid_, rowid, n FROM keyed_odd", "n", "keyed_odd.rowid is not in the result"],
     ["SELECT rowid, size FROM logs", "size", /when logs\.rowid and all its columns are in the/],
     ["SELECT line, size FROM logs", "size", /when logs\.rowid and all its columns are in the/],
+    // No table of the catalog, and reading it again would not help.
+    ["SELECT * FROM sqlite_sequence", "seq", "Its table belongs to SQLite itself"],
+    ["SELECT * FROM sqlite_schema", "name", "Its table belongs to SQLite itself"],
+    ["SELECT * FROM sqlite_temp_schema", "name", "Its table belongs to SQLite itself"],
+    ["SELECT * FROM notes_config", "v", "Its table belongs to SQLite itself"],
   ] as const) {
     test(sql, async () => {
       await withFile(setup, async (connection) => {
