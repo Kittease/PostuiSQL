@@ -250,7 +250,7 @@ const wordings = new Map([
   ],
   [
     "add SQLite to the app",
-    "SQLite is inside for everyone, so the download is larger: 8.7 MB in place of 7.1 MB on macOS arm64, 9.2 MB in place of 7.5 MB on macOS x64, 9.6 MB in place of 7.7 MB on Linux x64, 8.9 MB in place of 7.1 MB on Linux arm64, and 8.2 MB in place of 6.6 MB on Windows. `N` in the Profiles panel, which goes to the previous match of a search, now creates a SQLite profile when there is no search. If your `[keys]` give `N` to another action of this panel, such as `profiles.delete`, that line is ignored and a message says so: choose another key. Everything else works with PostgreSQL as it did",
+    "SQLite is inside for everyone, so the download is larger: 8.7 MB in place of 7.1 MB on macOS arm64, 9.2 MB in place of 7.5 MB on macOS x64, 9.6 MB in place of 7.7 MB on Linux x64, 8.9 MB in place of 7.1 MB on Linux arm64, and 8.2 MB in place of 6.6 MB on Windows. `N` in the Profiles panel, which goes to the previous match of a search, now creates a SQLite profile when there is no search. If your `[keys]` give `N` to another action of this panel, move `profiles.new-other` to another key too. Everything else works with PostgreSQL as it did",
   ],
 ])
 
