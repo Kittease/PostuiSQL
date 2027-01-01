@@ -72,6 +72,11 @@ export interface PortalOptions extends RequestOptions {
    * it. It must not throw.
    */
   readonly onNotice?: (notice: Notice) => void
+  /**
+   * The most rows that will be read, for an engine that runs a query to its end before it gives the
+   * first page: it then stops there. The others only run what is read, and ignore it.
+   */
+  readonly maxRows?: number | undefined
 }
 
 /** The next rows of a portal. */

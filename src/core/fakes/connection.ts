@@ -51,6 +51,8 @@ export class FakeConnection extends Gate implements Connection {
   readonly database: FakeDatabase
   /** The text of every call that was sent, in order. */
   readonly statements: string[] = []
+  /** The `maxRows` of every portal that was opened, in order. Null without one. */
+  readonly portalLimits: (number | null)[] = []
   transactionState: TransactionState = "idle"
   /** How many times a call had to open the session again. */
   reconnections = 0
@@ -108,6 +110,7 @@ export class FakeConnection extends Gate implements Connection {
     options: PortalOptions = {},
   ): Promise<Portal> {
     const endTurn = await this.takeTurn(options.signal)
+    this.portalLimits.push(options.maxRows ?? null)
     try {
       const answer = await this.perform(sql, options.signal, () => this.runOne(sql, params))
       tell(answer, options.onNotice)
@@ -406,6 +409,7 @@ class FakeTransaction implements Transaction {
   ): Promise<Portal> {
     this.check(sql)
     const endTurn = await this.line.take(options.signal)
+    this.connection.portalLimits.push(options.maxRows ?? null)
     try {
       const answer = await this.perform(sql, options.signal, () => this.runOne(sql, params))
       tell(answer, options.onNotice)

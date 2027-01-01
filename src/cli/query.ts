@@ -226,6 +226,8 @@ async function printResult(
       onNotice: (notice) => {
         noted = output.note(describeNotice(notice))
       },
+      // One more, to know whether there are others.
+      maxRows: limit === undefined ? undefined : limit + 1,
     })
     summary = await printPortal(output, types, limit, portal)
   } finally {

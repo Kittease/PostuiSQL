@@ -60,9 +60,10 @@ export async function readBlock(
   try {
     return await connection.transaction(
       async (transaction) => {
-        const portal = await transaction.openPortal(bound.sql, params, { signal })
         // One more, to know whether there are others.
-        const { rows } = await portal.fetch(rowLimit + 1, { signal })
+        const maxRows = rowLimit + 1
+        const portal = await transaction.openPortal(bound.sql, params, { signal, maxRows })
+        const { rows } = await portal.fetch(maxRows, { signal })
         await portal.close()
         return { fields: portal.fields, rows: rows.slice(0, rowLimit), cut: rows.length > rowLimit }
       },

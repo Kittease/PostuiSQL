@@ -173,6 +173,18 @@ describe("--limit", () => {
       assert.equal(stderr.includes("stopped by --limit"), isCut, stderr)
     })
   }
+
+  test("the engine is told how many rows are read, with one more to see if there are others", async () => {
+    for (const [args, maxRows] of [
+      [["--limit=75"], 76],
+      [[], null],
+    ] as const) {
+      const services = counting("select n", 100)
+      await run(["shop-local", "select n", ...args], { services })
+      const limits = services.connections.opened.flatMap(({ portalLimits }) => portalLimits)
+      assert.deepEqual(limits, [maxRows])
+    }
+  })
 })
 
 describe("writing", () => {
