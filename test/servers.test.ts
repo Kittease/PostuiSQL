@@ -33,7 +33,7 @@ function failureOf(script: string, args: readonly string[]) {
 }
 
 const unknown =
-  'There is no development server for the engine "oracle". Use one of these: postgresql.\n'
+  'There is no development server for the engine "oracle". Use one of these: mariadb, mysql, postgresql.\n'
 
 describe("the development servers", () => {
   test("are found by the id of their engine, and another id is refused", () => {

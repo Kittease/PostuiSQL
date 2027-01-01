@@ -1,5 +1,6 @@
 // The development servers, one for each engine: what `scripts/db.ts` prepares and the tests use.
 import { postgresqlServer } from "./database.ts"
+import { mariadbServer, mysqlServer } from "./mysql.ts"
 
 /**
  * Where the databases of one engine are during development, with the data of its seed. A database
@@ -30,7 +31,11 @@ export interface DevelopmentServer {
 }
 
 /** The server of each engine that has one. The order means nothing. */
-export const developmentServers: readonly DevelopmentServer[] = [postgresqlServer]
+export const developmentServers: readonly DevelopmentServer[] = [
+  postgresqlServer,
+  mysqlServer,
+  mariadbServer,
+]
 
 /** Finds the server of an engine by its id. Throws an error that names the id when there is none. */
 export function serverOf(engine: string): DevelopmentServer {

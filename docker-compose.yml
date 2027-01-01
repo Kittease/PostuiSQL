@@ -33,5 +33,54 @@ services:
       timeout: 5s
       retries: 60
 
+  mysql:
+    image: mysql:8.4
+    profiles: [mysql]
+    # As for PostgreSQL: nothing here has to survive a crash.
+    command: >-
+      --disable-log-bin
+      --innodb-flush-log-at-trx-commit=0
+      --innodb-doublewrite=OFF
+      --innodb-redo-log-capacity=512M
+      --innodb-log-buffer-size=16M
+      --max-connections=150
+    environment:
+      MYSQL_ROOT_PASSWORD: postuisql
+    ports:
+      - "127.0.0.1:54330:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # Over TCP: while the image initialises, the server listens on its socket only.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-ppostuisql"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      start_interval: 1s
+
+  mariadb:
+    image: mariadb:11.8
+    profiles: [mariadb]
+    command: >-
+      --skip-log-bin
+      --innodb-flush-log-at-trx-commit=0
+      --innodb-doublewrite=OFF
+      --innodb-log-file-size=512M
+      --max-connections=150
+    environment:
+      MARIADB_ROOT_PASSWORD: postuisql
+    ports:
+      - "127.0.0.1:54331:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h", "127.0.0.1", "-uroot", "-ppostuisql"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      start_interval: 1s
+
 volumes:
   data:
+  mysql-data:
+  mariadb-data:
