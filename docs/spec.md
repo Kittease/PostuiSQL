@@ -1202,12 +1202,23 @@ A capability is added when the interface has something to hide or to say differe
 | | PostgreSQL | MySQL, MariaDB | SQLite |
 | --- | --- | --- | --- |
 | `schema` of a relation | schema | database | `main`, `temp` or an attached file |
-| `searchPath` | that of the session | the current database | `temp`, `main` |
+| `searchPath` | that of the session | the current database | `temp` when it is used, `main`, then the attached files |
 | `:db` | another connection | none: databases are listed as schemas | none |
 | Kinds of relation | five | table, view | table, view |
 | Enum labels | types of the catalog | in the type of the column | none |
 
 Which schemas belong to the system is a question to the dialect (`isSystemSchema`), which the completion asks. The catalog also marks them (`Schema.system`), for the sidebar, the editing and `withoutSystemSchemas`: the server of PostgreSQL says it with the rest, and a test checks that both agree. The DDL and the detail of a relation come from its driver: a server that prints them (`SHOW CREATE TABLE`, `sqlite_schema`) is asked, and PostgreSQL still writes its own from its catalog.
+
+**SQLite** has its catalog, `createCatalogService` of `src/engines/sqlite/catalog.ts`. No driver uses it yet, so it cannot be reached from the app.
+
+- It reads `sqlite_schema` and the PRAGMA functions. What no PRAGMA tells is read in the stored statements, by `definition.ts`: the names of the constraints, the checks, the expressions of an index and the table of a temporary trigger.
+- The DDL is what `sqlite_schema` keeps, as it is: a name has no schema there, and a temporary table does not say that it is one.
+- The tables of SQLite itself (`sqlite_...`) and those where a virtual table stores its rows are not listed, nor are the hidden columns of a virtual table. Everything that is virtual is a `table`.
+- A key that is the number of the row (`INTEGER PRIMARY KEY`) is an identity `by-default`, and is never NULL. Any other primary key can be NULL, unless the table is `STRICT` or `WITHOUT ROWID`, or the column says `NOT NULL`.
+- A constraint without a name has the one that SQLite gives: that of its index, its condition for a check, or `foreign key 0` with the number of `PRAGMA foreign_key_list`. A key that is the number of the row is `primary key`.
+- A foreign key can point to a table that is missing: it is kept as it is written, without columns when it names none.
+- A view that SQLite no longer understands, because its table is gone, and a virtual table whose module is missing are listed without columns. The others are not affected.
+- The count of rows is the one of `ANALYZE`, and is not known before.
 
 #### Change queue
 
