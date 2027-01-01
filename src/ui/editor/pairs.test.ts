@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
+import { mysqlEngine } from "../../engines/mysql/mysql.engine.ts"
 import { plainHighlighter } from "../value-editor/highlight.ts"
+import { Highlighter as SqlHighlighter } from "./highlight.ts"
 import { at, createEditor, esc, press } from "./testing.ts"
 import type { Vim } from "./vim.ts"
 
@@ -57,6 +59,30 @@ describe("typing an opening one", () => {
     ["|'a'", "'", "'|'a'", "not before a string"],
     ["|", "{`<", "{`<|", "braces and backticks are not pairs"],
   ])
+})
+
+describe("backticks, in the SQL of a server that quotes names with them", () => {
+  for (const [from, keys, to, why] of [
+    ["FROM |", "`", "FROM `|`", "closed"],
+    ["`a|`", "`", "`a`|", "the one that ends the name is passed"],
+    ["`a`|", "`", "`a``|", "a doubled one is not a new name"],
+    ["`|`", backspace, "|", "Backspace deletes both"],
+    ["'|", "`", "'`|", "not in a string"],
+    ["-- |", "`", "-- `|", "nor in a comment"],
+    ["|", "`odd name`.(", "`odd name`.(|)", "typing a whole name gives that name"],
+  ] as const) {
+    test(`${JSON.stringify(keys)} in ${JSON.stringify(from)}: ${why}`, () => {
+      const { text, line, column } = split(from)
+      const { vim } = createEditor(
+        text,
+        { autoPairs: () => true },
+        new SqlHighlighter(() => mysqlEngine),
+      )
+      vim.startInsert(at(line, column))
+      press(vim, keys)
+      assert.equal(marked(vim), to)
+    })
+  }
 })
 
 describe("typing a closing one", () => {

@@ -41,6 +41,8 @@ export interface SyntaxHighlighter {
   spans: (lines: readonly string[], line: number) => readonly SyntaxSpan[]
   /** The tokens of a text in SQL, valid until it changes. Other languages have none. */
   tokens?: (lines: readonly string[]) => readonly Token[]
+  /** Whether the SQL of the text has its names between backticks. Absent means that it has not. */
+  quotesWithBackticks?: () => boolean
 }
 
 /** The colours of the lines of one SQL text at a time. */
@@ -70,6 +72,10 @@ export class Highlighter implements SyntaxHighlighter {
   /** The tokens of the text, valid until it changes: see `EditedTokens`. */
   tokens(lines: readonly string[]): readonly Token[] {
     return this.#read(lines)
+  }
+
+  quotesWithBackticks(): boolean {
+    return this.#currentEngine().dialect.quoteIdentifier("a b").startsWith("`")
   }
 
   /**

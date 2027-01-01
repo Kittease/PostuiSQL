@@ -38,7 +38,7 @@ import {
   put,
   Register,
 } from "./operators.ts"
-import { isInEmptyPair, pairedTyping } from "./pairs.ts"
+import { backtick, isInEmptyPair, pairedTyping } from "./pairs.ts"
 import {
   findCharacter,
   matchesInLine,
@@ -121,6 +121,8 @@ export interface VimOptions {
   autoPairs?: () => boolean
   /** The tokens of the text as it is, or null when it is not SQL: its pairs are not closed then. */
   tokens?: () => readonly Token[] | null
+  /** Whether backticks quote the names of this SQL, and so are closed too. Not unless given. */
+  quotesWithBackticks?: () => boolean
   /** Scrolls the text by a number of lines, up when it is negative. Without it, nothing scrolls. */
   scroll?: (distance: number) => void
 }
@@ -525,7 +527,7 @@ export class Vim {
   /** Puts a character that was typed at the cursor, with the rules of the pairs. */
   #type(character: string): void {
     const { cursor } = this.buffer
-    const typing = pairedTyping(this.buffer, () => this.#pairTokens(), character)
+    const typing = pairedTyping(this.buffer, (typed) => this.#pairTokens(typed), character)
     if (typing === null) {
       this.insertText(character)
       return
@@ -536,10 +538,13 @@ export class Vim {
     this.buffer.moveTo({ line: cursor.line, column: cursor.column + 1 })
   }
 
-  /** The tokens that tell where pairs are closed, or null when they are not. */
-  #pairTokens(): readonly Token[] | null {
-    const { autoPairs, tokens } = this.#options
-    return autoPairs?.() === true ? (tokens?.() ?? null) : null
+  /** The tokens that tell where the pairs of a character are closed, or null when they are not. */
+  #pairTokens(character: string): readonly Token[] | null {
+    const { autoPairs, tokens, quotesWithBackticks } = this.#options
+    if (autoPairs?.() !== true || (character === backtick && quotesWithBackticks?.() !== true)) {
+      return null
+    }
+    return tokens?.() ?? null
   }
 
   /** Deletes the character before the cursor, or the line break, or both sides of an empty pair. */
@@ -551,7 +556,7 @@ export class Vim {
       buffer.delete({ start, end: buffer.cursor })
       return
     }
-    const isPair = isInEmptyPair(buffer, () => this.#pairTokens())
+    const isPair = isInEmptyPair(buffer, (opening) => this.#pairTokens(opening))
     buffer.delete({
       start: { line, column: column - 1 },
       end: { line, column: isPair ? column + 1 : column },

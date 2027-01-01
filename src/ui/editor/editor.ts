@@ -39,6 +39,7 @@ export function createEditor(
     vim: new Vim(buffer, undefined, {
       ...options,
       tokens: () => highlighter.tokens?.(buffer.lines) ?? null,
+      quotesWithBackticks: () => highlighter.quotesWithBackticks?.() ?? false,
       scroll: (distance) => scrollEditor(editor, distance, editor.rows),
     }),
     options,

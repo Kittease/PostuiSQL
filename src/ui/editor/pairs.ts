@@ -11,14 +11,17 @@ import { indexAt } from "./graphemes.ts"
 export type PairedTyping =
   { readonly kind: "close"; readonly closing: string } | { readonly kind: "pass" }
 
-/** Braces and backticks are left out: outside a string, PostgreSQL gives them no closing one. */
+/** Braces are left out: outside a string, no server gives them a closing one. */
 const brackets: ReadonlyMap<string, string> = new Map([
   ["(", ")"],
   ["[", "]"],
 ])
 
+/** What quotes a name for some servers, and means nothing for the others. */
+export const backtick = "`"
+
 function isQuote(character: string): boolean {
-  return character === "'" || character === '"'
+  return character === "'" || character === '"' || character === backtick
 }
 
 /** The bracket that `closing` closes, or undefined when it closes none. */
@@ -97,10 +100,11 @@ function areClosed(
 }
 
 /**
- * Gives the tokens of the text as it is, or null when nothing is paired in it. It is only called
- * for the keys that need it, since the text may have to be read.
+ * Gives the tokens of the text as it is, or null when `character` is not paired in it, as a backtick
+ * in the SQL of PostgreSQL. It is only called for the keys that need it, since the text may have to
+ * be read.
  */
-export type PairTokens = () => readonly Token[] | null
+export type PairTokens = (character: string) => readonly Token[] | null
 
 /** What typing `character` at the cursor does, or null when it is only inserted. */
 export function pairedTyping(
@@ -110,7 +114,7 @@ export function pairedTyping(
 ): PairedTyping | null {
   const closing = isQuote(character) ? character : brackets.get(character)
   const opening = openingOf(character)
-  const tokens = closing === undefined && opening === undefined ? null : tokensOf()
+  const tokens = closing === undefined && opening === undefined ? null : tokensOf(character)
   if (tokens === null) {
     return null
   }
@@ -137,7 +141,7 @@ export function pairedTyping(
 }
 
 /** A string or a quoted name with nothing in it, whatever its prefix. */
-const emptyQuotes = /^(?:[a-z]|u&)?(?:''|"")$/i
+const emptyQuotes = /^(?:[a-z]|u&)?(?:''|""|``)$/i
 
 /** Whether the cursor is between the two sides of a pair with nothing in it. */
 export function isInEmptyPair(buffer: TextBuffer, tokensOf: PairTokens): boolean {
@@ -147,7 +151,7 @@ export function isInEmptyPair(buffer: TextBuffer, tokensOf: PairTokens): boolean
   const previous = line.charAt(index - 1)
   const next = line.charAt(index)
   const closing = isQuote(previous) ? previous : brackets.get(previous)
-  const tokens = closing === undefined || next !== closing ? null : tokensOf()
+  const tokens = closing === undefined || next !== closing ? null : tokensOf(previous)
   if (closing === undefined || tokens === null) {
     return false
   }
