@@ -200,14 +200,15 @@ async function writeOne(
     }
     const altered = notices.find(isAltered)
     if (altered !== undefined) {
-      const column = columnIn(altered.message, statement)
+      const column = columnIn(altered.message, statement.paramColumns)
       const message = `The server would write another value than the one it was given: ${altered.message}. ${nothingWritten}`
       throw new FailedChange(stoppedAt(statement, changes, "constraint", column, message))
     }
   })
 }
 
-function isAltered({ severity, code }: Notice): boolean {
+/** Whether a notice says that the server wrote another value than the one it was given. */
+export function isAltered({ severity, code }: Notice): boolean {
   return severity === "WARNING" && alteredValue.has(code)
 }
 
@@ -285,7 +286,7 @@ async function explained(
     await run()
   } catch (error) {
     if (error instanceof ServerError && !isStop(error, options)) {
-      const column = columnIn(error.message, statement)
+      const column = columnIn(error.message, statement.paramColumns)
       const problem = applyProblemOf(error)
       throw new FailedChange(
         knownFailure(error, statement, queue) ??
@@ -328,10 +329,10 @@ function isStop(error: unknown, { signal }: RequestOptions): boolean {
   return signal?.aborted === true && isCancelled(error)
 }
 
-/** The column that a message names, when the statement writes it: `Data too long for column 'a'`. */
-function columnIn(message: string, { paramColumns }: ChangeStatement): string | null {
+/** The column that a message names, when it is one of those written: `Data too long for column 'a'`. */
+export function columnIn(message: string, written: readonly string[]): string | null {
   const name = /\bcolumn (?:[`\w$.]*\.)?[`'"]([^`'"]+)[`'"]/i.exec(message)?.[1]
-  return name !== undefined && paramColumns.includes(name) ? name : null
+  return name !== undefined && written.includes(name) ? name : null
 }
 
 /** Says what went wrong, and what stays. Throws the error when everything was undone without a reason. */

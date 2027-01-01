@@ -35,6 +35,8 @@ const problems: ReadonlyMap<number, ServerProblem> = new Map<number, ServerProbl
   [1265, "value"],
   [1366, "value"],
   [1411, "value"],
+  // A text with characters that the character set of its column does not have.
+  [3988, "value"],
 ])
 
 /** An error reported by MySQL or MariaDB. Neither says where it is in the statement. */

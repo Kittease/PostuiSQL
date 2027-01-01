@@ -28,7 +28,10 @@ export interface ImportOptions {
   readonly onProgress?: (progress: ImportProgress) => void
 }
 
-/** Names the row that was refused. Nothing was written, for it or for the others. */
+/**
+ * Names the row that was refused. Nothing was written, for it or for the others, unless `written`
+ * says otherwise.
+ */
 export interface ImportFailure {
   readonly ok: false
   /** The first row that can be at fault, from 1. */
@@ -39,6 +42,11 @@ export interface ImportFailure {
   readonly column: string | null
   /** A sentence for the user. */
   readonly message: string
+  /**
+   * How many rows stay written all the same, the first ones, in a table that cannot undo them
+   * (`Relation.withoutRollback`). They must not be imported again. Absent when none does.
+   */
+  readonly written?: number
 }
 
 /** The outcome of an import: every row was written, or none. */

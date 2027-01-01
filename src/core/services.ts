@@ -70,6 +70,9 @@ export interface DataService {
    * Adds rows to a table in one transaction, without the change queue. A row that is refused is
    * named in the result, and nothing is written. Rejects with a `RefusedError` on a read-only
    * connection, and when it is cancelled.
+   *
+   * In a table that cannot undo a change (`Relation.withoutRollback`), the rows before the one that
+   * is refused stay: `ImportFailure.written` counts them, also when the import is cancelled.
    */
   importRows(
     connection: Connection,
