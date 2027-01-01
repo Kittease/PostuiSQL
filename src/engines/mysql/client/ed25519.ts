@@ -1,6 +1,7 @@
 // The signature of the `client_ed25519` plugin of MariaDB. It is Ed25519, except that the key comes
 // from the SHA-512 of the whole password, where the standard has a seed of 32 bytes. `crypto.sign`
-// only takes a seed, so the arithmetic is here.
+// only takes a seed, so the arithmetic is here. `parsec` has a seed, and uses it too: `crypto.sign`
+// would bring every kind of key into the executable (see rsa.ts).
 //
 // It does not run in constant time. Who could measure it is on this computer, or is the server, which
 // gets one signature for each login and waits for the network.

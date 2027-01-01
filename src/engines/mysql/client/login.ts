@@ -2,19 +2,12 @@
 //
 // Most plugins only need a proof that we know the password. Some need the password itself, which the
 // server can then read: see `Exposure`. Neither server proves who it is, unlike PostgreSQL with SCRAM.
-import {
-  constants,
-  createHash,
-  createPrivateKey,
-  pbkdf2Sync,
-  publicEncrypt,
-  randomBytes,
-  sign,
-} from "node:crypto"
+import { createHash, pbkdf2Sync, randomBytes } from "node:crypto"
 import { ConnectionError, type Secret, visible } from "../../../core/index.ts"
 import { PacketReader, ProtocolViolation, xor } from "./bytes.ts"
 import { signWithPassword } from "./ed25519.ts"
 import { answerKind, type Greeting } from "./packets.ts"
+import { encryptFor } from "./rsa.ts"
 
 /**
  * Who could read a password that is sent as it is:
@@ -269,8 +262,7 @@ export function sealPassword(password: Buffer, nonce: Buffer, publicKey: string)
   }
   const text = xor(Buffer.concat([password, Buffer.alloc(1)]), nonce)
   try {
-    const padding = constants.RSA_PKCS1_OAEP_PADDING
-    return publicEncrypt({ key: publicKey, padding, oaepHash: "sha1" }, text)
+    return encryptFor(publicKey, text)
   } catch {
     // Not the error itself, which is about a text that has the password.
     throw new ConnectionError(
@@ -278,23 +270,6 @@ export function sealPassword(password: Buffer, nonce: Buffer, publicKey: string)
       "The password could not be encrypted with the key of the server. Connect with sslmode=require, which does not need this key.",
     )
   }
-}
-
-/** What RFC 8410 puts before the 32 bytes of an Ed25519 seed. */
-const seedHeader = "302e020100300506032b657004220420"
-
-/** A signature of the standard Ed25519, for a seed of 32 bytes. */
-function signWithSeed(seed: Buffer, message: Buffer): Buffer {
-  const key = createPrivateKey({
-    key: Buffer.concat([Buffer.from(seedHeader, "hex"), seed]),
-    format: "der",
-    type: "pkcs8",
-  })
-  // Never the case, but scriptc only links Ed25519 into a program that has this text.
-  if (key.asymmetricKeyType !== "ed25519") {
-    throw new ProtocolViolation("The key of the login is not one of Ed25519.")
-  }
-  return sign(null, message, key)
 }
 
 /**
@@ -311,5 +286,6 @@ export function parsecAnswer(password: Buffer, nonce: Buffer, salt: Buffer, own:
     throw new ProtocolViolation("The server did not follow the steps of the login.")
   }
   const seed = pbkdf2Sync(password, reader.rest(), 1024 << factor, 32, "sha512")
-  return Buffer.concat([own, signWithSeed(seed, Buffer.concat([nonce, own]))])
+  // With 32 bytes, it is the signature of the standard Ed25519, which `parsec` asks for.
+  return Buffer.concat([own, signWithPassword(seed, Buffer.concat([nonce, own]))])
 }
