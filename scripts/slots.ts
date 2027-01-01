@@ -48,7 +48,8 @@ function hasCode(error: unknown, code: string): boolean {
   return error instanceof Error && "code" in error && error.code === code
 }
 
-function isRunning(pid: number): boolean {
+/** Whether a process has this number. */
+export function isRunning(pid: number): boolean {
   try {
     process.kill(pid, 0)
     return true
@@ -95,10 +96,15 @@ async function addTicket(directory: string): Promise<string> {
  * the process gives it back too. Without a queue, there is nothing to wait for and nothing is written.
  *
  * @param options.noticeMs how long to wait before `options.tell` gets a line about it, once.
+ * @param options.describe makes that line, from how many are ahead. By default, it is about compiles.
  */
 export async function takeSlot(
   queue: Queue | null,
-  options: { noticeMs?: number; tell?: (line: string) => void } = {},
+  options: {
+    noticeMs?: number
+    tell?: (line: string) => void
+    describe?: (ahead: number) => string
+  } = {},
 ): Promise<() => void> {
   if (queue === null) {
     return () => {}
@@ -106,6 +112,10 @@ export async function takeSlot(
   const { slots, directory } = queue
   const notice = options.noticeMs ?? noticeMs
   const tell = options.tell ?? console.error
+  const describe =
+    options.describe ??
+    ((ahead) =>
+      `Waiting for a slot to compile: ${ahead} ahead, ${slots} at a time (POSTUISQL_SLOTS).`)
   mkdirSync(directory, { recursive: true })
   let ticket = await addTicket(directory)
 
@@ -143,7 +153,7 @@ export async function takeSlot(
     }
     if (!told && Date.now() - start >= notice) {
       told = true
-      tell(`Waiting for a slot to compile: ${ahead} ahead, ${slots} at a time (POSTUISQL_SLOTS).`)
+      tell(describe(ahead))
     }
     await sleep(pollMs)
   }

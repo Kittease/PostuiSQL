@@ -4,6 +4,8 @@
 // POSTUISQL_JOBS=<n>          at most n test files, or workers of a pool of ours, at the same time
 // POSTUISQL_SLOTS=<n>         at most n compiles at the same time, for every checkout together
 // POSTUISQL_SLOTS_DIR=<dir>   where the checkouts queue for them, by default in the temporary directory
+//
+// One queue there needs no variable: the one for the test servers of MySQL and MariaDB.
 import { tmpdir } from "node:os"
 import { isAbsolute, join } from "node:path"
 
@@ -33,18 +35,27 @@ export function readJobs(env: Environment = process.env): number | null {
   return readCount(env, "POSTUISQL_JOBS")
 }
 
-/** The queue that `POSTUISQL_SLOTS` asks for, or null when compiles do not wait for each other. */
-export function readQueue(env: Environment = process.env): Queue | null {
-  const slots = readCount(env, "POSTUISQL_SLOTS")
-  if (slots === null) {
-    return null
-  }
+function readDirectory(env: Environment): string {
   const directory = env.POSTUISQL_SLOTS_DIR || join(tmpdir(), "postuisql-slots")
   if (!isAbsolute(directory)) {
     // Each checkout would have a queue of its own.
     throw new Error(`POSTUISQL_SLOTS_DIR is "${directory}". Give an absolute path.`)
   }
-  return { slots, directory }
+  return directory
+}
+
+/** The queue that `POSTUISQL_SLOTS` asks for, or null when compiles do not wait for each other. */
+export function readQueue(env: Environment = process.env): Queue | null {
+  const slots = readCount(env, "POSTUISQL_SLOTS")
+  return slots === null ? null : { slots, directory: readDirectory(env) }
+}
+
+/**
+ * The queue for the servers of `login-servers.ts`, which one run has at a time. It is always there,
+ * because those of two runs do not fit in the memory that Docker has on most machines.
+ */
+export function loginServersQueue(env: Environment = process.env): Queue {
+  return { slots: 1, directory: join(readDirectory(env), "login-servers") }
 }
 
 /** The longest delay of a timer: 24 days. */
