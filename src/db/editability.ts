@@ -90,8 +90,7 @@ export function analyzeEditability(
   const names = new Names(catalog, engine.dialect)
   const reads = new Map<number, number>()
   for (const path of relationsRead(sql, engine.dialect)) {
-    const oid = names.find(path)?.oid
-    if (oid !== undefined) {
+    for (const { oid } of names.candidates(path)) {
       reads.set(oid, (reads.get(oid) ?? 0) + 1)
     }
   }

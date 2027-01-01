@@ -348,6 +348,22 @@ export class Names {
     if (schema === undefined) return null
     return this.relations.get(JSON.stringify([this.key(schema), name])) ?? null
   }
+
+  /**
+   * Every relation that the name can be of. Two of them can differ by their case only, as `orders` and
+   * `Orders` on some servers: `find` gives one of them, and only the server knows which is meant.
+   */
+  candidates(path: readonly string[]): readonly Relation[] {
+    const found = this.find(path)
+    if (found === null || !this.dialect.ignoresNameCase) {
+      return found === null ? [] : [found]
+    }
+    const schema = this.key(found.schema)
+    const name = this.key(found.name)
+    return this.all().filter(
+      (one) => this.key(one.name) === name && this.key(one.schema) === schema,
+    )
+  }
 }
 
 /** Describes a relation of the catalog as a source. */
