@@ -1,0 +1,39 @@
+// The words of MariaDB. The reserved ones are those of `information_schema.KEYWORDS` that MariaDB 11.8
+// refuses as the bare name of a table.
+import { createKeywords, type Keywords, sharedSyntax, words } from "../mysql/words.ts"
+
+const reserved: readonly string[] = words(`
+  accessible add all alter analyze and as asc asensitive before between bigint binary blob both by
+  call cascade case change char character check collate column condition constraint continue convert
+  create cross current_date current_role current_time current_timestamp current_user cursor databases
+  day_hour day_microsecond day_minute day_second dec decimal declare default delayed delete
+  delete_domain_id desc describe deterministic distinct distinctrow div do_domain_ids double drop
+  dual each else elseif enclosed escaped except exists exit explain false fetch float float4 float8
+  for force foreign from fulltext grant group having high_priority hour_microsecond hour_minute
+  hour_second if ignore ignore_domain_ids in index infile inner inout insensitive insert int int1
+  int2 int3 int4 int8 integer intersect interval into is iterate join key keys kill leading leave
+  left like limit linear lines load localtime localtimestamp lock long longblob longtext loop
+  low_priority master_demote_to_replica master_demote_to_slave match maxvalue mediumblob mediumint
+  mediumtext middleint minute_microsecond minute_second mod modifies natural no_write_to_binlog not
+  null numeric offset on optimize optionally or order out outer outfile over page_checksum
+  parse_vcol_expr partition portion precision primary procedure purge range read read_write reads
+  real recursive ref_system_id references regexp release rename repeat replace require resignal
+  restrict return returning revoke right rlike rows schemas second_microsecond select sensitive
+  separator set show signal smallint spatial specific sql sql_after_gtids sql_before_gtids
+  sql_big_result sql_calc_found_rows sql_small_result sqlexception sqlstate sqlwarning ssl starting
+  stats_auto_recalc stats_persistent stats_sample_pages straight_join table terminated then tinyblob
+  tinyint tinytext to trailing trigger true undo union unique unlock unsigned update usage use using
+  utc_date utc_time utc_timestamp values varbinary varchar varcharacter varying vector when where
+  while with write xor year_month zerofill
+`)
+
+/** The words of `mariadbDialect`. */
+export const mariadbKeywords: Keywords = createKeywords({
+  reserved,
+  // The first ones are reserved by MySQL only.
+  syntax: [
+    ...sharedSyntax,
+    ...words("cube database function generated get of option row schema window"),
+    ...words("atomic immediate nocycle persistent sql_cache system_time versioning"),
+  ],
+})

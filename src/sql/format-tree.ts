@@ -303,6 +303,9 @@ function isQuery(nodes: Node[], start = 0): boolean {
 /** Returns how many words the join that starts at `index` takes, `JOIN` included; 0 without one. */
 function joinLength(nodes: Node[], index: number): number {
   let at = index
+  // After SELECT or another keyword, STRAIGHT_JOIN only gives an order to the server.
+  const isStraight = keywordAt(nodes, at) === "straight_join"
+  if (isStraight && index > 0 && keywordAt(nodes, index - 1) === "") return 1
   while (joinPrefixes.has(keywordAt(nodes, at))) at += 1
   return keywordAt(nodes, at) === "join" ? at + 1 - index : 0
 }

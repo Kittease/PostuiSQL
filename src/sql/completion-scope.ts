@@ -181,7 +181,9 @@ export function readPlace(
         if (frame.parent) frame = frame.parent
       } else {
         const item = itemOf(token, dialect)
-        if (item) frame.items.push(item)
+        // `SELECT STRAIGHT_JOIN a FROM b` only gives an order to the server.
+        const joins = item?.word === "straight_join" && has(frame, "from", "update")
+        if (item) frame.items.push(joins ? { word: "join", name: null, group: null } : item)
       }
     }
   }

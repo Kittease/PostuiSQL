@@ -113,6 +113,7 @@ function readTyped(
     case "number":
     case "positional-parameter":
     case "named-parameter":
+    case "variable":
       return null
     case "string":
     case "block-comment":
