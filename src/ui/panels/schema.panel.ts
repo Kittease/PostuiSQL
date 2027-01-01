@@ -82,6 +82,6 @@ export const schemaPanel: Panel = {
   footer,
   list: ({ schema }) => schema.list,
   openItem: open,
-  start: (app) => followConnection(app.state, () => followSchema(app)),
+  open: (app) => followConnection(app.state, () => followSchema(app)),
   draw,
 }

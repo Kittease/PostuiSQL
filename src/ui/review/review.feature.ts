@@ -10,7 +10,7 @@ const failed: Focus = { component: failedComponent, around: reviewComponent, mod
 
 /** The SQL of the queued changes, over the panels. While it is open, the panels get no key. */
 export const reviewFeature: Feature = {
-  start: ({ state }) => {
+  open: ({ state }) => {
     // The changes are about the database of the connection: they go with it.
     followConnection(state, () => {
       state.review = null

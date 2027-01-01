@@ -4,5 +4,5 @@ import { dropPlans } from "./explain.ts"
 
 /** The plans go with the connection they were read on. */
 export const explainFeature: Feature = {
-  start: ({ state }) => followConnection(state, () => dropPlans(state)),
+  open: ({ state }) => followConnection(state, () => dropPlans(state)),
 }

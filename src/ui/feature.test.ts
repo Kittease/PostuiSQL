@@ -50,6 +50,20 @@ test("a feature starts, draws over the panels, takes the keys and stops with the
   assert.deepEqual(calls, ["start on profiles", "stop"])
 })
 
+test("a feature follows a workspace from before the start to after the stop", () => {
+  const calls: string[] = []
+  const follower: Feature = {
+    start: () => calls.push("start"),
+    stop: () => calls.push("stop"),
+    open: () => calls.push("open"),
+    close: () => calls.push("close"),
+  }
+  const ui = openUiTest({ features: [follower] })
+  assert.deepEqual(calls, ["open", "start"])
+  ui.app.detach()
+  assert.deepEqual(calls, ["open", "start", "stop", "close"])
+})
+
 test("a feature takes what is typed in its own mode, except the keys that are bound", () => {
   let typed = ""
   const field: Feature = {

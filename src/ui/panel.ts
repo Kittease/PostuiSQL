@@ -65,10 +65,23 @@ export type CommandSet = (app: App) => readonly Command[]
  * named `<name>.feature.ts`.
  */
 export interface Feature {
-  /** Called once when the interface opens, after the panels: to load something, or guard `quit`. */
+  /**
+   * Called once when the interface opens, after the panels: to load what every connection shares. What
+   * is about one connection belongs in `open`.
+   */
   start?: (app: App) => void
-  /** Called once when the interface has closed: to stop a timer, for instance. */
+  /**
+   * Called once when the interface has closed, with the connection that was on the screen, before
+   * `close`: to stop a timer, for instance.
+   */
   stop?: (app: App) => void
+  /**
+   * Called for each workspace when it opens, after the panels and before `start`: to follow its
+   * connection, or guard `quit`.
+   */
+  open?: (app: App) => void
+  /** Called for each workspace when it closes, with the interface or before: to end its work. */
+  close?: (app: App) => void
   /**
    * Called before each frame, with the whole screen: to take away what is no longer true, so that no
    * frame shows it. Only what must be right in that same frame belongs here.
@@ -217,8 +230,12 @@ export interface Panel {
   input?: PanelInput
   /** How many rows the content would fill, for the panels whose height follows it. */
   contentRows?: (state: AppState) => number
-  /** Called once when the interface opens, to load what the panel shows. */
+  /** Called once when the interface opens, to load what the panel shows for every connection. */
   start?: (app: App) => void
+  /** Called for each workspace when it opens, before `start`: to follow its connection. */
+  open?: (app: App) => void
+  /** Called for each workspace when it closes, with the interface or before. */
+  close?: (app: App) => void
   draw: (area: PanelArea) => void
 }
 

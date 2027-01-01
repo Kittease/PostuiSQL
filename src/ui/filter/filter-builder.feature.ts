@@ -8,7 +8,7 @@ const building: Focus = { component: builderComponent, modal: true }
 
 /** The filter builder, over the panels. While it is open, the panels get no key. */
 export const filterBuilderFeature: Feature = {
-  start: ({ state }) => {
+  open: ({ state }) => {
     // The conditions are those of rows that went with the connection.
     followConnection(state, () => {
       state.filterBuilder = null

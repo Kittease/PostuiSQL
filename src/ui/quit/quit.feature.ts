@@ -3,7 +3,7 @@ import { askBeforeQuitting, unsavedOf } from "./quit.ts"
 
 /** Keeps the interface open while quitting would lose something, and asks what to do with it. */
 export const quitFeature: Feature = {
-  start: (app) => {
+  open: (app) => {
     let isAgreed = false
     app.guardQuit(() => {
       const unsaved = unsavedOf(app.state)

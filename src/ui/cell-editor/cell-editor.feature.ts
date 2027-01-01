@@ -25,5 +25,5 @@ export const cellEditorFeature: Feature = {
     }
     return used
   },
-  stop: ({ state }) => closeCellEditor(state),
+  close: ({ state }) => closeCellEditor(state),
 }

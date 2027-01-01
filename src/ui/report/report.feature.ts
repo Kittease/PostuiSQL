@@ -3,8 +3,8 @@ import { followConnection } from "../session.ts"
 import { closeReport } from "./report.state.ts"
 import { followReport } from "./report.ts"
 
-/** Runs the report that is open on each new connection, and stops it with the interface. */
+/** Runs the report that is open on each new connection, and stops it with its workspace. */
 export const reportFeature: Feature = {
-  start: (app) => followConnection(app.state, () => followReport(app)),
-  stop: ({ state }) => closeReport(state),
+  open: (app) => followConnection(app.state, () => followReport(app)),
+  close: ({ state }) => closeReport(state),
 }

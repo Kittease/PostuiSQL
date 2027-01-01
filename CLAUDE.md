@@ -122,7 +122,7 @@ In `docs/spec.md`, a new section goes at the end, under a `## ` heading of its o
   | `src/ui/tabs/<name>.tab.ts` | `<name>Tab` |
   | `src/ui/**/<name>.actions.ts` | `<name>Actions`, a function of the app |
   | `src/ui/**/<name>.state.ts` | the type `<Name>State` and `create<Name>State()`, found in `state.<name>`. Each connection has its own, unless the file says `export const shared = true`: only for what is about no connection, such as a file or a layout |
-  | `src/ui/**/<name>.feature.ts` | `<name>Feature`: work at start and stop, what is drawn over the panels and takes the keys |
+  | `src/ui/**/<name>.feature.ts` | `<name>Feature`: work at start and stop, and at the opening and closing of each connection (`open`, `close`), what is drawn over the panels and takes the keys |
   | `src/ui/**/<name>.commands.ts` | `<name>Commands`, a function of the app: the commands typed after `:` |
   | `src/cli/commands/<name>.commands.ts` | `<name>Commands`, a list |
   | `src/engines/<name>/<name>.engine.ts` | `<name>Engine`, an `Engine`. Found by its id, never by its place in the list |

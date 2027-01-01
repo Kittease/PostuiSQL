@@ -316,6 +316,12 @@ export function createShell(
     start: (connected) => {
       host = connected
       for (const panel of panels) {
+        panel.open?.(app)
+      }
+      for (const feature of features) {
+        feature.open?.(app)
+      }
+      for (const panel of panels) {
         panel.start?.(app)
       }
       for (const feature of features) {
@@ -328,6 +334,12 @@ export function createShell(
       stopSpinner?.()
       for (const feature of features) {
         feature.stop?.(app)
+      }
+      for (const panel of panels) {
+        panel.close?.(app)
+      }
+      for (const feature of features) {
+        feature.close?.(app)
       }
     },
   }
