@@ -52,7 +52,8 @@ In `docs/spec.md`, a new section goes at the end, under a `## ` heading of its o
 - Every acceptance criterion of the ticket is met and demonstrated.
 - `npm run verify` passes: lint and format (Biome), typecheck, unit and UI tests, native check of every module, native build with Node islands forbidden, smoke run of the binary.
 - `npm run guard:tests` passes: no test, snapshot, key or command of `v0.1.0` changed without a reason in `test/guard/approved.json`. Add one with `npm run guard:tests -- --approve "<reason>" "<part of its name>"`, only when the change is right for PostgreSQL users.
-- A ticket of the module "Other engines" also runs `npm run guard` and writes both results in its Outcome. When a guard is red and the ticket cannot make it green, set the session to blocked: it stops the module ("Other engines" in `docs/spec.md`). Never raise a tolerance, record another reference or approve a loss for PostgreSQL users to get past it.
+- A ticket that changes a file under `src/` other than a test also runs `npm run guard` and writes its table in the Outcome. CI does not run it, and its limits on time are 20 times longer: nothing else sees a smaller slowdown there. It measures with the development server, on a machine of `test/guard/speed.json`.
+- A ticket of the module "Other engines" always runs `npm run guard` and writes both results in its Outcome. When a guard is red and the ticket cannot make it green, set the session to blocked: it stops the module ("Other engines" in `docs/spec.md`). Never raise a tolerance, record another reference or approve a loss for PostgreSQL users to get past it.
 - Each behaviour has a test: unit tests for pure code, headless UI tests for anything interactive, integration tests against the seed database for anything that sends SQL.
 - UI changes are checked at 80x24 and at 160x50.
 - Public functions and types have a short doc comment.

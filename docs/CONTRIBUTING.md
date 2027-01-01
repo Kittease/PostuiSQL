@@ -50,7 +50,13 @@ npm run guard         # the executable is not slower, larger or hungrier
 npm run guard:tests   # no test, snapshot, key or command of that version changed
 ```
 
-CI runs the second one. When you change a test for a good reason, say it: `npm run guard:tests -- --approve "<reason>" "<part of the name of the test>"`, and commit `test/guard/approved.json`. It needs the tag: `git fetch origin tag v0.1.0`.
+Both need the tag: `git fetch origin tag v0.1.0`.
+
+Run `npm run guard` when you change a file under `src/` other than a test, and put the table it prints in your pull request. CI cannot judge speed: its machines differ from one run to the next and share their processors with others. So CI does not run this guard, and gives the tests that compare a time limits 20 times longer: a smaller slowdown passes there.
+
+The guard needs the development database. Times of two machines cannot be compared, so it only judges on a machine listed in `test/guard/speed.json`: on another one it stops and says so. Run `npm run guard -- --record` there first, which measures `v0.1.0` and adds your machine to that file. When the guard names something worse, make it faster or smaller. Do not raise a tolerance or record the reference again.
+
+CI runs `npm run guard:tests`. When you change a test for a good reason, say it: `npm run guard:tests -- --approve "<reason>" "<part of the name of the test>"`, and commit `test/guard/approved.json`.
 
 ## Documentation
 
