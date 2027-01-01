@@ -198,8 +198,12 @@ async function connectWith(app: App, destination: Destination): Promise<void> {
   }
 }
 
+/** The number of the last connection that opened. One count for the program: none is used twice. */
+let lastConnectionId = 0
+
 /**
- * Makes an open connection the one of the app, and closes the one there was.
+ * Makes an open connection the one of the app, and closes the one there was. It gets a number of its
+ * own, which the queue takes: what is queued from now on can only be applied to this connection.
  *
  * @param password the one that opened it, to connect to other databases of the server.
  * @param options those it was opened with, for the same use.
@@ -212,8 +216,11 @@ export function showConnection(
   options: SessionOptions = {},
 ): void {
   leaveConnection(app)
+  lastConnectionId++
+  app.state.queue.startFor(lastConnectionId)
   app.state.profile = profile
   app.state.session.connection = connection
+  app.state.session.connectionId = lastConnectionId
   app.state.session.password = password
   app.state.session.options = options
   tellFollowers(app.state)
@@ -327,6 +334,7 @@ export async function endSession({ session }: AppState): Promise<void> {
   session.ended = true
   const { connection } = session
   session.connection = null
+  session.connectionId = 0
   session.password = null
   await connection?.close()
 }
@@ -341,6 +349,7 @@ function leaveConnection(app: App): void {
   leaveTables(state)
   state.profile = null
   state.session.connection = null
+  state.session.connectionId = 0
   state.lastSession.reopening = null
   state.session.password = null
   state.session.options = {}

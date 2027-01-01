@@ -4,6 +4,11 @@ import type { Connection, Secret, SessionOptions } from "../core/index.ts"
 export interface SessionState {
   /** The connection to `state.profile`, or null when there is none. */
   connection: Connection | null
+  /**
+   * The number of `connection`, or 0 when there is none. Each one that opens has another, never used
+   * again. Connecting again after the connection was lost keeps it: the database is the same.
+   */
+  connectionId: number
   /** The password that opened it, for the other databases of the server, or null without one. */
   password: Secret | null
   /** The options it was opened with, for the same use. */
@@ -20,6 +25,7 @@ export interface SessionState {
 export function createSessionState(): SessionState {
   return {
     connection: null,
+    connectionId: 0,
     password: null,
     options: {},
     connecting: null,

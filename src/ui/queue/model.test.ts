@@ -304,6 +304,25 @@ test("the revision is another one after every modification, and only then", () =
   assert.ok(changes(() => queue.reset()))
 })
 
+test("the number of the connection only changes with an empty queue and no history", () => {
+  const queue = new ChangeQueue()
+  assert.equal(queue.connectionId, 0)
+  queue.startFor(1)
+  queue.delete(row("1"))
+  queue.delete(row("2"))
+  queue.settle(new Set(["change-1"]))
+  queue.reset()
+  assert.equal(queue.connectionId, 1)
+  queue.delete(row("3"))
+  const { revision } = queue
+  queue.startFor(2)
+  assert.equal(queue.connectionId, 2)
+  assert.deepEqual(queue.changes, [])
+  assert.equal(queue.find(row("3")), undefined)
+  assert.ok(!queue.undo())
+  assert.notEqual(queue.revision, revision)
+})
+
 describe("undo and redo", () => {
   test("go one change at a time, and report when there is nothing left", () => {
     const queue = new ChangeQueue()

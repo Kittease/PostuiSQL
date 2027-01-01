@@ -438,6 +438,72 @@ describe("one connection at a time", () => {
   })
 })
 
+describe("the number of the connection", () => {
+  /** The number of the connection, which the queue must have too. */
+  const numberOf = (ui: UiTest) => {
+    const { session, queue } = ui.app.state
+    assert.equal(queue.connectionId, session.connectionId)
+    return session.connectionId
+  }
+
+  test("is another one for each connection, and never comes back", async () => {
+    const ui = openUiTest()
+    await ui.settle()
+    assert.equal(numberOf(ui), 0)
+    await press(ui, "enter")
+    const seen = [numberOf(ui)]
+    // Another database, back to the first one, another profile, then the first one again.
+    for (const keys of [[":db postgres"], ["enter"], ["j", "enter"], ["x", "k", "enter"]]) {
+      for (const key of keys) {
+        if (key.startsWith(":")) {
+          ui.press(":")
+          ui.terminal.type(key.slice(1))
+          await press(ui, "enter")
+        } else {
+          await press(ui, key)
+        }
+      }
+      seen.push(numberOf(ui))
+    }
+    assert.equal(ui.services.connections.opened.length, 5)
+    assert.ok(!seen.includes(0))
+    assert.equal(new Set(seen).size, 5)
+    // Another interface of the same program does not use them again.
+    const other = openUiTest()
+    await other.settle()
+    await press(other, "enter")
+    assert.ok(!seen.includes(numberOf(other)))
+  })
+
+  test("is 0 once disconnected", async () => {
+    const ui = openUiTest()
+    await ui.settle()
+    await press(ui, "enter")
+    await press(ui, "x")
+    assert.equal(ui.app.state.session.connection, null)
+    assert.equal(ui.app.state.session.connectionId, 0)
+  })
+
+  test("stays when the connection is lost and opens again, and so does the queue", async () => {
+    const ui = openUiTest()
+    await ui.settle()
+    ui.app.run(() => openSample(ui.app))
+    await ui.settle()
+    ui.update(({ queue }) => {
+      queue.insert({ schema: "public", name: "customers" })
+    })
+    const number = numberOf(ui)
+    const { current } = ui.services.connections
+    assert.ok(current)
+    current.drop()
+    await current.query("SELECT 1")
+    assert.equal(current.reconnections, 1)
+    assert.equal(ui.app.state.session.connection, current)
+    assert.equal(numberOf(ui), number)
+    assert.equal(ui.app.state.queue.changes.length, 1)
+  })
+})
+
 describe("x in the Profiles panel", () => {
   test("disconnects, and says so", async () => {
     const ui = openUiTest()

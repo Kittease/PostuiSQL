@@ -98,6 +98,12 @@ export class ChangeQueue {
   #redo: Step[] = []
   #lastId = 0
   #revision = 0
+  #connectionId = 0
+
+  /** The number of the connection that the changes are about, or 0 before the first one. */
+  get connectionId(): number {
+    return this.#connectionId
+  }
 
   /** A number that is another one after every modification, to know when to read it again. */
   get revision(): number {
@@ -235,6 +241,15 @@ export class ChangeQueue {
     this.#byRow = new Map()
     this.#undo = []
     this.#redo = []
+  }
+
+  /**
+   * Starts an empty queue for another connection, whose number it takes. It is the only way to give
+   * it a number, so that no change goes from one connection to another.
+   */
+  startFor(connectionId: number): void {
+    this.reset()
+    this.#connectionId = connectionId
   }
 
   /**
