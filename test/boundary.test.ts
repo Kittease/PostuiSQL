@@ -1,0 +1,195 @@
+// The boundary of the engines, in docs/spec.md: what serves every engine asks what differs, and never
+// knows which engine it is.
+import assert from "node:assert/strict"
+import { globSync, readFileSync } from "node:fs"
+import { join, sep } from "node:path"
+import { after, describe, test } from "node:test"
+import { fileURLToPath } from "node:url"
+import { createTypeRegistry } from "../src/engines/postgresql/types.ts"
+import { BoundaryReader, isTestFile, sharedFolders } from "./helpers/boundary.ts"
+
+const root = fileURLToPath(new URL("..", import.meta.url))
+const types = createTypeRegistry()
+const builtins = Array.from({ length: 10_000 }, (_, oid) => oid).filter(
+  (oid) => !types.codec(oid).typeName.startsWith("type "),
+)
+const reader = new BoundaryReader(new Set(builtins))
+after(() => reader.close())
+
+const files = globSync(
+  sharedFolders.map((folder) => `${folder}/**/*.ts`),
+  { cwd: root },
+)
+  .map((file) => file.split(sep).join("/"))
+  .toSorted()
+const readSource = (path: string) => readFileSync(join(root, path), "utf8")
+
+/**
+ * Where an engine can be named: in the help and the guide of the command line, which say the same for
+ * every connection. Add a phrase only for a text like those, never to choose what the program does.
+ */
+const documentation: ReadonlyMap<string, readonly string[]> = new Map([
+  ["src/cli/help.ts", ["PostuiSQL is a PostgreSQL client"]],
+  [
+    "src/cli/guide.ts",
+    [
+      "How to work with PostgreSQL databases",
+      "such as `pg_terminate_backend`",
+      "in `PGPASSWORD`, then in the pgpass file",
+      "PGPASSWORD=wrong postuisql",
+      "The password came from PGPASSWORD.",
+    ],
+  ],
+  ["src/cli/commands/profiles.commands.ts", ["as for libpq"]],
+  ["src/cli/commands/schema.commands.ts", ["The schemas of PostgreSQL are only listed"]],
+])
+
+test("what serves every engine knows none of them", () => {
+  const sources = files.filter((file) => !isTestFile(file))
+  for (const folder of sharedFolders) {
+    assert.ok(sources.filter((file) => file.startsWith(`${folder}/`)).length > 5, folder)
+  }
+  const found = sources.flatMap((file) =>
+    reader.read(file, readSource(file), documentation.get(file)),
+  )
+  assert.deepEqual(found, [])
+})
+
+test("every phrase that can name an engine is still written", () => {
+  for (const [file, phrases] of documentation) {
+    const source = readSource(file)
+    for (const phrase of phrases) {
+      const others = phrases.filter((one) => one !== phrase)
+      assert.notDeepEqual(reader.read(file, source, others), [], `${file}: ${phrase}`)
+    }
+  }
+})
+
+test("a test of the interface, the command line or a writer takes the types of the engine", () => {
+  const tests = files.filter((file) => isTestFile(file) && /^src\/(?:ui|cli|io)\//.test(file))
+  assert.ok(tests.length > 50)
+  assert.deepEqual(
+    tests.filter((file) => /"(?:\.\.\/)+pg\//.test(readSource(file))),
+    [],
+  )
+})
+
+/** The problems of a line of code in a file of the interface, without where it is. */
+function problemsOf(code: string, path = "src/ui/run/run.ts"): string[] {
+  return reader.read(path, code).map((problem) => problem.replace(/^\S+ /, "").replace(/: .*$/, ""))
+}
+
+describe("the rule refuses", () => {
+  test("an import of the client or of an engine, in every form", () => {
+    for (const [code, path, target] of [
+      ['import { PgError } from "../../pg/session.ts"', "src/ui/run/run.ts", "src/pg/session.ts"],
+      ['import type { A } from "../pg/types/index.ts"', "src/cli/a.ts", "src/pg/types/index.ts"],
+      ['export * from "../pg/values.ts"', "src/io/a.ts", "src/pg/values.ts"],
+      ['await import("../pg/socket.ts")', "src/db/a.ts", "src/pg/socket.ts"],
+      [
+        'import {\n  ddl,\n} from "../engines/postgresql/ddl.ts"',
+        "src/db/a.ts",
+        "src/engines/postgresql/ddl.ts",
+      ],
+      ['import { a } from "../engines/sqlite/a.ts"', "src/sql/a.ts", "src/engines/sqlite/a.ts"],
+      ['type A = import("../engines/drivers.ts").A', "src/cli/a.ts", "src/engines/drivers.ts"],
+      [
+        'import { engines } from "../generated/engines.ts"',
+        "src/ui/a.ts",
+        "src/generated/engines.ts",
+      ],
+      // These receive their engine as an argument.
+      ['import { engineOf } from "../engines/index.ts"', "src/db/a.ts", "src/engines/index.ts"],
+    ] as const) {
+      assert.deepEqual(problemsOf(code, path), [`imports ${target}`], code)
+    }
+  })
+
+  test("an import of what is made for the tests, which are about PostgreSQL", () => {
+    assert.deepEqual(problemsOf('import { a } from "../filter/testing.ts"'), [
+      "imports src/ui/filter/testing.ts, which is for the tests",
+    ])
+    assert.deepEqual(problemsOf('import { a } from "../../core/fakes/index.ts"'), [
+      "imports src/core/fakes/index.ts, which is for the tests",
+    ])
+  })
+
+  test("the name of an engine, and of what only PostgreSQL has", () => {
+    for (const [code, name] of [
+      ['notify("PostgreSQL cannot sort this.")', "PostgreSQL"],
+      ['if (engine.id === "postgresql") {}', "postgresql"],
+      [`const a = \`\${name} of Postgres \${version}\``, "Postgres"],
+      ["const isMysql = true", "Mysql"],
+      ['const a = ["SQLite"]', "SQLite"],
+      ["/^mariadb:/.test(url)", "mariadb"],
+      ['const a = { pgpass: "a file" }', "pgpass"],
+      ['const a = "Set PGPASSWORD."', "PGPASSWORD"],
+      ['schema === "pg_catalog"', "pg_catalog"],
+    ] as const) {
+      assert.deepEqual(problemsOf(code), [`names ${name}`], code)
+    }
+  })
+
+  test("a SQLSTATE, and any other choice made from the code of an error", () => {
+    assert.deepEqual(problemsOf('const a = "42703"'), ["has a SQLSTATE"])
+    assert.deepEqual(problemsOf("const a = '25P02'"), ["has a SQLSTATE"])
+    for (const code of [
+      'error.code.startsWith("22")',
+      'error.code?.slice(0, 2) === "22"',
+      "error.code === 1045",
+      'error.code !== "ER_DUP_ENTRY"',
+      "switch (error.code) {}",
+      "duplicates.has(error.code)",
+      "/^08/.test(error.code)",
+      "const { code } = error",
+      "const { code: state } = error",
+    ]) {
+      assert.deepEqual(problemsOf(code), ["reads the code of an error"], code)
+    }
+  })
+
+  test("the number of a type, alone or in a list", () => {
+    for (const code of [
+      "const texts = new Set([25, 19])",
+      "const texts: ReadonlySet<number> = new Set<number>([\n  25,\n])",
+      'const names = new Map([[25, "text"]])',
+      "const padded = 1042",
+      "field.typeOid === 16",
+      "25 !== typeOid",
+      "const column = { name, typeOid: 25 }",
+      "const textOid = 25",
+      "switch (typeOid) { case 20: case 21: break }",
+      "types.codec(25)",
+      "[20, 21, 23].includes(typeOid)",
+    ]) {
+      assert.deepEqual(problemsOf(code), ["knows the number of a type"], code)
+    }
+  })
+
+  test("with the file and the line", () => {
+    assert.deepEqual(reader.read("src/ui/a.ts", 'const a = 1\n\nconst b = "42703"\n'), [
+      'src/ui/a.ts:3 has a SQLSTATE: "42703"',
+    ])
+  })
+})
+
+test("the rule accepts what depends on no engine", () => {
+  for (const code of [
+    "// PostgreSQL reads `Orders` as `orders`, and fails with 42P01.",
+    'import { engineOf, typesOf } from "../../engines/index.ts"',
+    'import { type Dialect, quoteIdentifier } from "../../core/index.ts"',
+    "notify(`" + "$" + "{engine.name} cannot sort this.`)",
+    'const title = "PostuiSQL"',
+    'const key = "PgUp"',
+    'error.problem === "read-only"',
+    'const shown = ["code", error.code]',
+    'error.code === "EPIPE"',
+    "tableOid !== 0",
+    "const type = field?.typeOid ?? 0",
+    "for (const [code, meaning] of meanings) {}",
+    "const widths = [20, 25, 1000]",
+    "types.codec(field.typeOid)",
+  ]) {
+    assert.deepEqual(problemsOf(code), [], code)
+  }
+})

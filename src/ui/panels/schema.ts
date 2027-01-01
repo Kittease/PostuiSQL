@@ -133,7 +133,7 @@ export function refreshSchema(app: App): void {
   }
 }
 
-/** Shows the schemas of PostgreSQL itself, or hides them. */
+/** Shows the schemas of the engine itself, or hides them. */
 export function toggleSystemSchemas({ schema: panel }: AppState): void {
   panel.system = !panel.system
   layTree(panel)

@@ -7,7 +7,7 @@ export interface SchemaState {
   status: "disconnected" | "loading" | "ready" | "failed"
   /** What was read last, system schemas included, or null. */
   snapshot: CatalogSnapshot | null
-  /** Whether the schemas of PostgreSQL itself are listed. */
+  /** Whether the schemas of the engine itself are listed. */
   system: boolean
   /** One branch for each schema, with its relations. */
   list: ListState
