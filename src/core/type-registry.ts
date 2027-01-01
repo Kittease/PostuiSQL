@@ -52,4 +52,10 @@ export interface TypeRegistry {
   readonly nameOf: (field: Field) => string
   /** Whether a column of a table holds text, and of which use. Null for another type. */
   readonly textUse: (column: Column) => TextUse | null
+  /**
+   * Why a value that was read cannot be written back or looked for, such as a text whose bytes are
+   * not known: its row must not be changed by it. It follows the name of the column, as in
+   * `note: its text has ...`, without a final period. Null when it can, as for most engines always.
+   */
+  readonly lockOf: (oid: number, value: string) => string | null
 }

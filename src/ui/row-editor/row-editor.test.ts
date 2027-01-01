@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
-import type { Change } from "../../core/index.ts"
+import type { Change, TypeDefinition, TypeRegistry } from "../../core/index.ts"
+import { postgresqlEngine } from "../../engines/postgresql/postgresql.engine.ts"
 import { focusPanel, openObject } from "../actions.ts"
 import { searchDelayMs } from "../cell-editor/referenced-rows.ts"
 import { openSample } from "../demo.ts"
@@ -497,6 +498,64 @@ describe("what cannot be changed says why", () => {
       assert.deepEqual(queued(ui), [])
     })
   }
+
+  test("a value that its engine cannot write back locks its cell, its copy and its row", async (t) => {
+    const types = postgresqlEngine.types
+    t.mock.method(
+      postgresqlEngine,
+      "types",
+      (definitions: readonly TypeDefinition[]): TypeRegistry => ({
+        ...types(definitions),
+        lockOf: (_, value) => (value === "1063" ? "its text is not known" : null),
+      }),
+    )
+    const ui = await openOrders()
+    await run(ui, "SELECT * FROM public.orders;")
+    const told = (...keys: string[]) => {
+      ui.update((state) => {
+        state.notifications = []
+      })
+      ui.press(...keys)
+      return messages(ui)
+    }
+    // The first row has no such value.
+    assert.deepEqual(told("2", "d", "d"), [
+      "A row was not queued for deletion. id: its text is not known.",
+    ])
+    assert.deepEqual(queued(ui), ["delete 1064"])
+    // The key finds the row, so no cell of it can be written.
+    ui.press("j")
+    goTo(ui, "status")
+    assert.deepEqual(told("i"), ["id: its text is not known."])
+    assert.equal(ui.app.state.cellEditor, null)
+    ui.press("j")
+    assert.deepEqual(told("i"), [])
+    assert.notEqual(ui.app.state.cellEditor, null)
+  })
+
+  test("rows with such a value cannot be pasted", async (t) => {
+    const ui = await openOrders()
+    await run(ui, "SELECT * FROM public.orders;")
+    await go(ui, "y y p")
+    assert.deepEqual(queued(ui), ["insert new"])
+    const types = postgresqlEngine.types
+    t.mock.method(
+      postgresqlEngine,
+      "types",
+      (definitions: readonly TypeDefinition[]): TypeRegistry => ({
+        ...types(definitions),
+        lockOf: () => "its text is not known",
+      }),
+    )
+    ui.update((state) => {
+      state.notifications = []
+    })
+    await go(ui, "p")
+    assert.deepEqual(messages(ui), [
+      "The rows were not pasted. customer_id: its text is not known.",
+    ])
+    assert.deepEqual(queued(ui), ["insert new"])
+  })
 
   test("a read-only profile, which has no hint for these keys", async () => {
     const ui = openUiTest()

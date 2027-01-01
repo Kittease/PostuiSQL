@@ -193,5 +193,7 @@ export function createTypeRegistry(definitions: readonly TypeDefinition[] = []):
     elementOid: (type) => definedElement(type, definitions) ?? elements.get(type) ?? null,
     nameOf: ({ typeOid, typeModifier }: Field) => sizedName(codec(typeOid).typeName, typeModifier),
     textUse: (column) => textUseOf(column, definitions),
+    // The server gives every value in a text that it takes back.
+    lockOf: () => null,
   }
 }

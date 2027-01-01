@@ -19,6 +19,8 @@ import {
 import { engineOf, typesOf } from "../../engines/index.ts"
 import type { Grid } from "../grid/grid.ts"
 import type { ChangeQueue, NewRowRef, RowRef, StoredRowRef } from "../queue/model.ts"
+import type { SourceColumn } from "../queue/projection.ts"
+import { lockOfValues } from "../queue/value-lock.ts"
 import type { AppState } from "../state.ts"
 
 /** What can be edited in the rows of a grid. */
@@ -144,6 +146,19 @@ export function cellTarget(
     return locked("This row is queued for deletion: undo that to edit it")
   }
   const original = row[index] ?? null
+  // The value is compared when it is written, and the key finds its row.
+  const lock = lockOfValues(
+    targets.types,
+    grid.fields,
+    [
+      { column: column.name, index },
+      ...target.key.map((one): SourceColumn => ({ column: one.column, index: one.field })),
+    ],
+    row,
+  )
+  if (lock !== null) {
+    return locked(lock)
+  }
   const edit =
     change?.kind === "update" ? change.edits.find((one) => one.column === column.name) : undefined
   return {

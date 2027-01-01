@@ -1,7 +1,7 @@
 // Adding and deleting rows of the grid. Nothing is written to the database: a new row and a deletion
 // go into the queue of changes.
-import type { Assignment, OriginalValue, Relation, Row } from "../../core/index.ts"
-import { engineOf } from "../../engines/index.ts"
+import type { Assignment, OriginalValue, Relation, Row, TypeRegistry } from "../../core/index.ts"
+import { engineOf, typesOf } from "../../engines/index.ts"
 import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { mayEdit } from "../capability.ts"
@@ -11,6 +11,7 @@ import { type Grid, maxRange } from "../grid/grid.ts"
 import type { NewRowSpot } from "../grid/new-rows.ts"
 import type { App } from "../panel.ts"
 import { type RowSource, storedRow } from "../queue/projection.ts"
+import { lockOfValues } from "../queue/value-lock.ts"
 import { rowTargetOf } from "../run/rows.ts"
 import type { AppState } from "../state.ts"
 
@@ -19,6 +20,7 @@ interface Target {
   readonly grid: Grid
   readonly source: RowSource
   readonly table: Relation
+  readonly types: TypeRegistry
 }
 
 /** Finds the table of the rows on the screen, or tells why they cannot be added or deleted. */
@@ -44,7 +46,7 @@ function targetOf(state: AppState): Target | null {
   if (!mayEdit(state, lock) || source === null || table === null) {
     return null
   }
-  return { grid, source, table }
+  return { grid, source, table, types: typesOf(session.connection) }
 }
 
 const tooManyRows = "Too many rows: add at most 10,000 at once."
@@ -158,18 +160,28 @@ function readThenDelete(
 /** `dropped` is how many new rows the same keys took out of the queue. */
 function queueDeletions(
   state: AppState,
-  { source }: Target,
+  { grid, source, types }: Target,
   rows: readonly Row[],
   dropped: number,
 ): void {
   let queued = 0
+  const locks: string[] = []
   for (const row of rows) {
+    const lock = lockOfValues(types, grid.fields, source.columns, row)
+    if (lock !== null) {
+      locks.push(lock)
+      continue
+    }
     const stored = storedRow(source, row)
     if (stored !== null && state.queue.delete(stored, originalOf(source, row))) {
       queued++
     }
   }
-  if (queued + dropped === 0) {
+  const [lock] = locks
+  if (lock !== undefined) {
+    const which = locks.length === 1 ? "A row was" : `${locks.length} rows were`
+    notify(state, `${which} not queued for deletion. ${lock}.`, "warning")
+  } else if (queued + dropped === 0) {
     notify(
       state,
       rows.length === 0
@@ -243,6 +255,15 @@ function addCopies(
     return
   }
   const values = rows.map((row) => copyOf(row, from, target.table))
+  const written = new Set(values[0]?.map(({ column }) => column))
+  const columns = from.columns.filter(({ column }) => written.has(column))
+  for (const row of rows) {
+    const lock = lockOfValues(target.types, copied.fields, columns, row)
+    if (lock !== null) {
+      notify(state, `The rows were not pasted. ${lock}.`, "warning")
+      return
+    }
+  }
   const all: (readonly Assignment[])[] = []
   for (let copy = 0; copy < count; copy++) {
     for (const one of values) {
