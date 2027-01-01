@@ -8,6 +8,7 @@ import { firstPageRows, nextPageRows } from "../../core/pages.ts"
 import type { Row, Value } from "../../core/result.ts"
 import { commandOf, countsChanges, isTransactionCommand, startOfStatement } from "./command.ts"
 import { isHeld, lacksLog, openToRead, refusedWrite, unsafeNode } from "./read-only.ts"
+import { prepareWatched, sourcesOf } from "./sources.ts"
 import { type BoundValue, boundValue, HeldClasses, textOf, typeNumbers } from "./values.ts"
 
 /** The most rows that one answer holds: a larger one would block the interface when it arrives. */
@@ -50,11 +51,14 @@ export interface Failure {
   readonly message: string
 }
 
-/** A column of a result, with where its values come from. Null for what is computed. */
+/** A column of a result, with where its values come from, as `sourcesOf` finds it. */
 export interface SourceColumn {
   readonly name: string
+  /** Null, as the table, for what is computed. */
   readonly schema: string | null
+  /** The table or the view. */
   readonly table: string | null
+  /** Null for what is computed and, when there is a table, for the number of its rows. */
   readonly column: string | null
   /** The type as the table declares it, such as `VARCHAR(20)`. Null when it declares none. */
   readonly type: string | null
@@ -560,20 +564,12 @@ export class DatabaseFile {
 }
 
 function prepare(db: DatabaseSync, sql: string): Prepared {
-  const statement = db.prepare(sql)
+  const { statement, reads } = prepareWatched(db, sql)
   statement.setReturnArrays(true)
   statement.setReadBigInts(true)
-  const columns = statement.columns().map(
-    (one): SourceColumn => ({
-      name: one.name,
-      schema: one.database,
-      table: one.table,
-      column: one.column,
-      type: one.type,
-      held: 0,
-    }),
-  )
-  const classes = columns.map(({ type, column }) => new HeldClasses(type, column === null))
+  const described = statement.columns()
+  const columns = sourcesOf(db, sql, described, reads)
+  const classes = described.map(({ type, column }) => new HeldClasses(type, column === null))
   return { statement, columns, classes, command: commandOf(statement.sourceSQL) }
 }
 

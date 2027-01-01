@@ -28,7 +28,7 @@ import {
 import { sqliteDialect } from "./dialect.ts"
 import { statementError } from "./errors.ts"
 import { quoteIdentifier } from "./keywords.ts"
-import type { Numbers } from "./numbers.ts"
+import { folded, type Numbers, rowid } from "./numbers.ts"
 import { sqliteConnectionOf } from "./service.ts"
 
 /** The schema of the temporary tables, which SQLite only has once there are some. */
@@ -285,6 +285,13 @@ function toRelation(row: Row, parts: RelationParts, numbers: Numbers): Relation 
       : null,
     uniqueKeys: toUniqueKeys(indexes, constraints),
     rowSecurity: { enabled: false, forced: false, policies: [] },
+    // A virtual table gives its rows the numbers it wants, and a column can take the name.
+    rowNumber:
+      type === "table" &&
+      !isKeyed &&
+      !columns.some(([, , column]) => folded(column ?? "") === rowid.name)
+        ? rowid
+        : null,
     schema: schema ?? "",
     name: name ?? "",
   }

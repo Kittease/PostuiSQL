@@ -1,9 +1,13 @@
 // SQLite knows its tables, columns and types by their names only. The rest of the program knows them
 // by numbers, which are given here.
+import type { RowNumber } from "../../core/catalog.ts"
 import type { Field } from "../../core/result.ts"
 import type { TypeDefinition } from "../../core/type-definition.ts"
 import type { SourceColumn } from "./database-file.ts"
 import { declaredNumber, knownTypes } from "./types.ts"
+
+/** The number of the rows of a table, unless one of its columns has this name. */
+export const rowid: RowNumber = { name: "rowid", number: -1 }
 
 /**
  * The numbers of a connection, each given when a name is met for the first time, and the same until
@@ -57,13 +61,14 @@ export class Numbers {
       typeOid: this.type(type) + held,
       typeModifier: -1,
       tableOid,
-      columnNumber: tableOid === 0 || column === null ? 0 : this.column(tableOid, column),
+      columnNumber:
+        tableOid === 0 ? 0 : column === null ? rowid.number : this.column(tableOid, column),
     }
   }
 }
 
 /** SQLite compares names without the case of the letters from A to Z, and of no others. */
-function folded(name: string): string {
+export function folded(name: string): string {
   return name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())
 }
 

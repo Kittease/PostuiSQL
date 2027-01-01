@@ -265,7 +265,8 @@ describe("running statements", () => {
         ["INTEGER", "VARCHAR(20)", "ANY", "ANY", "INTEGER"],
       )
       const view = await connection.execute("SELECT * FROM names", [])
-      same(view.fields[0]?.tableOid, main)
+      // Its rows are not those of the table.
+      assert.equal(view.fields[0]?.tableOid, numbers.table("main", "names"))
     })
   })
 

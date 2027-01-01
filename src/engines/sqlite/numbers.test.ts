@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { SourceColumn } from "./database-file.ts"
-import { Numbers } from "./numbers.ts"
+import { Numbers, rowid } from "./numbers.ts"
 import { affinityOf, affinityOfName, typeNumbers } from "./values.ts"
 
 test("a name keeps its number, whatever the case of its letters from A to Z", () => {
@@ -54,6 +54,8 @@ test("a field says where its values come from, and 0 when they are computed", ()
     tableOid: table,
     columnNumber: numbers.column(table, "name"),
   })
+  // The number of a row, which is in no column.
+  assert.equal(numbers.field({ ...column, column: null }).columnNumber, rowid.number)
   const computed = { ...column, schema: null, table: null, column: null, type: null }
   assert.deepEqual(numbers.field(computed), {
     name: "n",

@@ -114,6 +114,41 @@ describe("the tables", () => {
     })
   })
 
+  test("without a key have the number of their rows, when a result can give it", async () => {
+    const setup = `
+      CREATE TABLE plain (a, b);
+      CREATE TABLE keyed (id INTEGER PRIMARY KEY);
+      CREATE TABLE named (a TEXT PRIMARY KEY);
+      CREATE TABLE odd (a, ROWID TEXT);
+      CREATE TABLE words (word TEXT PRIMARY KEY) WITHOUT ROWID;
+      CREATE VIRTUAL TABLE found USING fts5(body);
+      CREATE VIEW v AS SELECT * FROM plain`
+    await withFile(setup, async (connection) => {
+      const { relations } = await catalog.snapshot(connection)
+      same(
+        relations.map(({ name, rowNumber = null }) => [name, rowNumber?.name ?? null]),
+        [
+          ["found", null],
+          ["keyed", null],
+          ["named", null],
+          ["odd", null],
+          ["plain", "rowid"],
+          ["v", null],
+          ["words", null],
+        ],
+      )
+      const plain = relations.find(({ name }) => name === "plain")
+      const { fields } = await connection.execute("SELECT rowid, * FROM plain", [])
+      same(
+        fields.map(({ tableOid, columnNumber }) => [tableOid, columnNumber]),
+        [
+          [plain?.oid, plain?.rowNumber?.number],
+          ...(plain?.columns ?? []).map(({ number }) => [plain?.oid, number]),
+        ],
+      )
+    })
+  })
+
   test("without rowid and strict ones say what they refuse", async () => {
     const setup = `
       CREATE TABLE words (word TEXT, size INTEGER, PRIMARY KEY (word, size DESC)) WITHOUT ROWID;
