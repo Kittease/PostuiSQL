@@ -73,6 +73,6 @@ export function guardEdits(state: AppState, action: Action): Action {
 export function explainError(state: AppState, error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
   return isReadOnly(state) && error instanceof ServerError && error.problem === "read-only"
-    ? `This profile is read-only: ${message}.`
+    ? `This profile is read-only: ${message.replace(/\.+$/, "")}.`
     : message
 }

@@ -3,7 +3,7 @@ import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../test/helpers/ui.ts"
 import { createFakeServices } from "../core/fakes/index.ts"
 import { PgError, RefusedError } from "../core/index.ts"
-import { guardEdits, mayEdit } from "./capability.ts"
+import { explainError, guardEdits, mayEdit } from "./capability.ts"
 import type { ActionSet } from "./panel.ts"
 
 const readOnlyMessage = "This profile is read-only. Connect with another one to edit."
@@ -148,6 +148,13 @@ describe("a statement the session refuses", () => {
       "This profile is read-only: cannot execute DELETE in a read-only transaction.",
     ])
     assert.match(ui.screen(), /This profile is read-only: /)
+  })
+
+  test("by a server that ends its message with a full stop has only one", async () => {
+    const { ui } = await connected("shop-prod")
+    const message = "Cannot execute statement in a READ ONLY transaction."
+    const error = new PgError({ severity: "ERROR", code: "25006", message })
+    assert.equal(explainError(ui.app.state, error), `This profile is read-only: ${message}`)
   })
 
   test("in a read-only transaction of the user keeps the message of the server", async () => {
