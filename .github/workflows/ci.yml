@@ -118,6 +118,8 @@ jobs:
       - run: npm ci
       - run: npm run guard:tests
 
+  # Those of PostgreSQL. Another engine gets a job of its own, which runs `npm run db:up -- <engine>`
+  # and `npm run test:engine -- <engine>`, so that this one takes no longer.
   integration:
     name: Integration tests
     runs-on: ubuntu-latest
