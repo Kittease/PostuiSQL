@@ -9,6 +9,7 @@ import type { ServerPortal } from "./portal.ts"
 import { mainResult, otherResults, toNotices } from "./results.ts"
 import { mayWrite } from "./rules.ts"
 import type { Execution, PreparedStatement, Session } from "./session.ts"
+import { withTrueOrigins } from "./sources.ts"
 import type { ReadOnlyGuard } from "./xa.ts"
 
 /** What a session is doing, shared by all that use it. */
@@ -97,8 +98,8 @@ async function send(
   const waits = keepsRows && statement.kind === "select"
   // A `?` without a value is found too, and one inside a string only costs a round trip.
   const isPlain = !waits && values.length === 0 && !statement.text.includes("?")
-  const { results, cursor } = isPlain
-    ? { results: await session.query(statement.text), cursor: null }
+  const { results, cursor, described } = isPlain
+    ? { results: await session.query(statement.text), cursor: null, described: null }
     : await runPrepared(session, activity, statement.text, values, waits)
   const { warnings } = mainResult(results)
   // MySQL can end a statement that it was asked to stop as if nothing happened: `SLEEP` then gives 1.
@@ -113,7 +114,16 @@ async function send(
   if (warnings > 0) {
     notices.push(...(await readWarnings(session)))
   }
-  return { results, cursor, notices }
+  const { dialect } = activity
+  const found = await withTrueOrigins(session, statement, dialect, results, described)
+  return { results: found, cursor, notices }
+}
+
+/** What a statement gave. `described` has its columns as they were before it ran, when it was prepared. */
+interface SentStatement {
+  readonly results: readonly TextResult[]
+  readonly cursor: Cursor | null
+  readonly described: readonly ColumnPacket[] | null
 }
 
 /** The statement is over: a request to stop that comes this late must not make it pass for stopped. */
@@ -135,18 +145,18 @@ async function runPrepared(
   text: string,
   values: readonly Value[],
   waits: boolean,
-): Promise<{ results: readonly TextResult[]; cursor: Cursor | null }> {
+): Promise<SentStatement> {
   let prepared: PreparedStatement
   try {
     prepared = await session.prepare(text)
   } catch (error) {
     if (values.length === 0 && error instanceof MysqlError && error.number === notPreparable) {
       activity.checkGoesOn()
-      return { results: await session.query(text), cursor: null }
+      return { results: await session.query(text), cursor: null, described: null }
     }
     throw error
   }
-  const { id } = prepared
+  const { id, columns: described } = prepared
   let isWaiting = false
   try {
     const sent = await valuesFor(session, prepared, text, activity.dialect, values)
@@ -155,7 +165,8 @@ async function runPrepared(
     const execution = await execute(session, activity, id, sent, waits)
     isWaiting = execution.isWaiting
     const { results } = execution
-    return { results, cursor: isWaiting ? { id, columns: mainResult(results).columns } : null }
+    const cursor = isWaiting ? { id, columns: mainResult(results).columns } : null
+    return { results, cursor, described }
   } finally {
     if (!isWaiting) {
       session.forget(id)
