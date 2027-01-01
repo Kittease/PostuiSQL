@@ -1,6 +1,6 @@
 // The profiles whose database is a file: what `path` means, and how it is written.
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type TestContext, test } from "node:test"
@@ -99,6 +99,19 @@ read_only = false`,
     value.map(({ database }) => database),
     [join(root, "shop", "data", name), join(root, "other.db"), join(root, "shop", "a.db")],
   )
+})
+
+test("a file of a repository that is opened through a link is one of the repository", async (t) => {
+  const { root, user, read } = open(t, "")
+  symlinkSync(join(root, "shop"), join(root, "link"), "junction")
+  const repo = join(root, "link", ".postuisql")
+  const store = createProfileStore({ user, repo }, engines)
+  const ref = { scope: "repo", name: "inside" } as const
+  // `data` does not exist yet.
+  await store.create(fileProfile(ref, "sqlite", join(root, "shop", "data", name), false))
+  assert.match(read(), /^path = "\.\.\/data\/my notes é 漢 #1 50%\.db"$/m)
+  const [profile] = (await store.list()).value
+  assert.equal(profile?.database, join(root, "link", "data", name))
 })
 
 test("each engine refuses the keys of the other, with the line", async (t) => {

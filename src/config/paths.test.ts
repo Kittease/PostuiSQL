@@ -8,6 +8,7 @@ import {
   expandHome,
   findRepositoryDirectory,
   type PathEnvironment,
+  pathFromRepository,
   systemEnvironment,
   userDirectory,
 } from "./paths.ts"
@@ -153,6 +154,74 @@ describe("locations", () => {
   test("--project-dir on the home directory leaves only the user scope", () => {
     const environment = linux("/srv", ["/home/ada"])
     assert.equal(configLocations(environment, "/home/ada").repo, undefined)
+  })
+})
+
+describe("the path of a file from .postuisql/", () => {
+  test("is written for a file of the repository, and for no other", () => {
+    const from = (file: string) =>
+      pathFromRepository(linux("/"), "/home/ada/shop/.postuisql", `/home/ada/${file}`)
+    assert.equal(from("shop/notes.db"), "../notes.db")
+    assert.equal(from("shop/data/my notes é.db"), "../data/my notes é.db")
+    assert.equal(from("shop/.postuisql/notes.db"), "notes.db")
+    assert.equal(from("shop/..notes.db"), "../..notes.db")
+    assert.equal(from("shop-2/notes.db"), null)
+    assert.equal(from("notes.db"), null)
+  })
+
+  test("has the separator of every system on Windows, where the case does not matter", () => {
+    const from = (file: string) => pathFromRepository(windows("D:\\"), "D:\\shop\\.postuisql", file)
+    assert.equal(from("D:\\shop\\data\\é 漢.db"), "../data/é 漢.db")
+    assert.equal(from("d:\\Shop\\data\\a.db"), "../data/a.db")
+    assert.equal(from("D:\\a.db"), null)
+    assert.equal(from("C:\\shop\\a.db"), null)
+    assert.equal(from("\\\\server\\shop\\a.db"), null)
+  })
+
+  // As on the machines of GitHub: the repository has the short name that `%TEMP%` gives, and the file
+  // its real one, or the other way round.
+  test("is found behind a short name of Windows", () => {
+    const short = "C:\\Users\\RUNNER~1"
+    const real = "C:\\Users\\runneradmin"
+    const existing = [real, `${real}\\shop`]
+    const environment: PathEnvironment = {
+      ...windows(short),
+      realPath: (path) => {
+        const long = path.replace(short, real)
+        return existing.includes(long) ? long : path
+      },
+    }
+    for (const [home, other] of [
+      [short, real],
+      [real, short],
+    ] as const) {
+      const from = (file: string) =>
+        pathFromRepository(environment, `${home}\\shop\\.postuisql`, `${other}\\${file}`)
+      assert.equal(from("shop\\é.db"), "../é.db")
+      // The folder of the file does not exist yet.
+      assert.equal(from("shop\\data\\new\\é.db"), "../data/new/é.db")
+      assert.equal(from("blog\\é.db"), null)
+    }
+  })
+
+  test("leads to the same file through a link", (t) => {
+    const root = mkdtempSync(join(tmpdir(), "postuisql-"))
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    mkdirSync(join(root, "real", "shop", ".postuisql"), { recursive: true })
+    mkdirSync(join(root, "elsewhere"))
+    symlinkSync(join(root, "real"), join(root, "link"), "junction")
+    symlinkSync(join(root, "elsewhere"), join(root, "real", "shop", "data"), "junction")
+    const from = (repository: string, ...file: string[]) =>
+      pathFromRepository(
+        systemEnvironment(),
+        join(root, repository, "shop", ".postuisql"),
+        join(root, ...file),
+      )
+    assert.equal(from("link", "real", "shop", "a.db"), "../a.db")
+    assert.equal(from("real", "link", "shop", "a.db"), "../a.db")
+    // A folder of the repository that is a link stays a folder of the repository.
+    assert.equal(from("real", "real", "shop", "data", "a.db"), "../data/a.db")
+    assert.equal(from("real", "elsewhere", "a.db"), null)
   })
 })
 

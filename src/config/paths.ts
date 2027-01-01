@@ -46,7 +46,9 @@ export function systemEnvironment(): PathEnvironment {
     },
     realPath: (path) => {
       try {
-        return realpathSync(path)
+        // That of the system, as in the executable: the other one of Node keeps the short names of
+        // Windows, such as `RUNNER~1`.
+        return realpathSync.native(path)
       } catch {
         return path
       }
@@ -64,24 +66,33 @@ function homeDirectory(environment: PathEnvironment): string {
 
 /** The functions of `node:path` that depend on the system. */
 interface PathRules {
+  sep: string
   isAbsolute: (path: string) => boolean
   dirname: (path: string) => string
+  basename: (path: string) => string
   join: (first: string, second: string) => string
+  relative: (from: string, to: string) => string
   resolve: (first: string, second?: string) => string
 }
 
 // Not the modules themselves: on Windows, scriptc 0.6.0 cannot link a program that holds `posix` or
 // `win32` in a variable. It leaves out a part of its runtime that they need.
 const posixRules: PathRules = {
+  sep: "/",
   isAbsolute: (path) => posix.isAbsolute(path),
   dirname: (path) => posix.dirname(path),
+  basename: (path) => posix.basename(path),
   join: (first, second) => posix.join(first, second),
+  relative: (from, to) => posix.relative(from, to),
   resolve: (first, second = "") => posix.resolve(first, second),
 }
 const windowsRules: PathRules = {
+  sep: "\\",
   isAbsolute: (path) => win32.isAbsolute(path),
   dirname: (path) => win32.dirname(path),
+  basename: (path) => win32.basename(path),
   join: (first, second) => win32.join(first, second),
+  relative: (from, to) => win32.relative(from, to),
   resolve: (first, second = "") => win32.resolve(first, second),
 }
 
@@ -150,6 +161,52 @@ export function directoriesUp(environment: PathEnvironment, start = "."): string
 /** The path of an entry of a directory, with the separator of the system. */
 export function entryOf(environment: PathEnvironment, directory: string, name: string): string {
   return pathOf(environment).join(directory, name)
+}
+
+/**
+ * The path of a file from the `.postuisql` directory of its repository, with `/` on every system.
+ * Null when the file is not in that repository. Both paths are whole.
+ *
+ * The repository and the file can be named in two ways: through a symbolic link, a junction, or a
+ * short name of Windows such as `RUNNER~1`. So when the names differ, the real places are compared.
+ */
+export function pathFromRepository(
+  environment: PathEnvironment,
+  directory: string,
+  file: string,
+): string | null {
+  const path = pathOf(environment)
+  const root = path.dirname(directory)
+  const inside =
+    pathInside(path, root, file) ??
+    pathInside(
+      path,
+      realPlace(environment, root),
+      // The name of the file stays: when it is a link itself, the link is what was chosen.
+      path.join(realPlace(environment, path.dirname(file)), path.basename(file)),
+    )
+  if (inside === null) {
+    return null
+  }
+  return path.relative(directory, path.join(root, inside)).split(path.sep).join("/")
+}
+
+/** The path of a file from a folder that it is in, or null when it is elsewhere. */
+function pathInside(path: PathRules, folder: string, file: string): string | null {
+  const from = path.relative(folder, file)
+  // From another drive of Windows, the path stays a whole one.
+  const isOutside = from === ".." || from.startsWith(`..${path.sep}`) || path.isAbsolute(from)
+  return isOutside ? null : from
+}
+
+/** The real path of a folder. What does not exist yet is added to that of the nearest one above. */
+function realPlace(environment: PathEnvironment, folder: string): string {
+  const real = environment.realPath(folder)
+  const path = pathOf(environment)
+  const above = path.dirname(folder)
+  return real !== folder || above === folder
+    ? real
+    : path.join(realPlace(environment, above), path.basename(folder))
 }
 
 /** Tells whether a directory is the home directory, even when a symbolic link leads to either. */

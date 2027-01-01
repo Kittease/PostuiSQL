@@ -1,9 +1,14 @@
 // Profiles whose database is a file: where their path leads, how it is written, and what a URL or a
 // word of the command line names.
-import { readFileSync, realpathSync } from "node:fs"
+import { readFileSync, realpathSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
 import { writeConfigFile } from "../../../src/config/files.ts"
-import { configLocations, systemEnvironment } from "../../../src/config/paths.ts"
+import {
+  configDirectoryName,
+  configLocations,
+  pathFromRepository,
+  systemEnvironment,
+} from "../../../src/config/paths.ts"
 import { createProfileStore } from "../../../src/config/testing.ts"
 import { fileProfile, targetOf } from "../../../src/core/index.ts"
 import { engineOfUrl, hasPassword, isFile, urlRule } from "../../../src/engines/index.ts"
@@ -14,12 +19,15 @@ export const expected: readonly string[] = [
   "same file: true",
   "unchanged: true",
   'path = "../data/notes é 漢 #2 50%.db"',
-  "profiles: first, second",
+  'path = "../notes é 漢 #3.db"',
+  "profiles: first, second, third",
   "file: true, password: false",
   "sqlite: my notes é #1 50%20.db",
   "sqlite: C:/data/a.db",
   "sqlite: The URL names no file.",
   "A connection URL must start with postgres:// or postgresql://.",
+  "on Windows: ../data/é 漢.db",
+  "on Windows: null",
 ]
 
 export async function run(): Promise<void> {
@@ -35,8 +43,18 @@ export async function run(): Promise<void> {
   console.log(`same file: ${first.database === join(repo, "..", "my notes é 漢 #1 50%.db")}`)
   await store.save(first)
   console.log(`unchanged: ${readFileSync(file, "utf8") === text}`)
-  const path = join(realpathSync(join(repo, "..")), "data", "notes é 漢 #2 50%.db")
+  // On the Windows machines of GitHub, the repository has a short name: `C:\Users\RUNNER~1\...`.
+  const project = realpathSync.native(join(repo, ".."))
+  const path = join(project, "data", "notes é 漢 #2 50%.db")
   await store.create(fileProfile({ scope: "repo", name: "second" }, "sqlite", path, true))
+  // The same on any system: the repository is opened through a link.
+  symlinkSync(project, join(project, "..", "link"), "junction")
+  const linked = createProfileStore({
+    user,
+    repo: join(project, "..", "link", configDirectoryName),
+  })
+  const third = join(project, "notes é 漢 #3.db")
+  await linked.create(fileProfile({ scope: "repo", name: "third" }, "sqlite", third, false))
   console.log(readFileSync(file, "utf8"))
   const { value, problems } = await store.list()
   console.log(`profiles: ${value.map(({ name }) => name).join(", ")}`)
@@ -51,4 +69,14 @@ export async function run(): Promise<void> {
     }
   }
   console.log(urlRule())
+  // The rules of Windows, on any system.
+  const windows = {
+    ...systemEnvironment(),
+    platform: "win32" as const,
+    realPath: (place: string) => place.replace("RUNNER~1", "runneradmin"),
+  }
+  const shop = "C:\\Users\\RUNNER~1\\shop\\.postuisql"
+  for (const place of ["C:\\Users\\runneradmin\\shop\\data\\é 漢.db", "D:\\a.db"]) {
+    console.log(`on Windows: ${pathFromRepository(windows, shop, place)}`)
+  }
 }

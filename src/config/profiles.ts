@@ -1,6 +1,6 @@
 // Saved connections: `profiles.toml` in the user scope and in the repository scope.
 import { readFileSync, statSync } from "node:fs"
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { isAbsolute, join, resolve } from "node:path"
 import {
   type ConfigProblem,
   defaultEngineId,
@@ -20,6 +20,7 @@ import {
   sslModes,
 } from "../core/index.ts"
 import { writeConfigFile } from "./files.ts"
+import { pathFromRepository, systemEnvironment } from "./paths.ts"
 import { formatKey, isTable } from "./toml/format.ts"
 import { lineOfKey } from "./toml/locate.ts"
 import {
@@ -493,19 +494,16 @@ function writtenPath(
   engine: Engine | undefined,
 ): string {
   const files = engine?.profile.files ?? null
-  if (typeof written === "string" && files?.resolve(written, directory) === database) {
+  if (files === null) {
+    return database
+  }
+  if (typeof written === "string" && files.resolve(written, directory) === database) {
     return written
   }
   if (scope !== "repo" || !isAbsolute(database)) {
     return database
   }
-  const fromRoot = relative(dirname(directory), database)
-  // On another drive of Windows, the path stays a whole one.
-  const isOutside = fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)
-  if (isOutside) {
-    return database
-  }
-  const shared = relative(directory, database).split(sep).join("/")
+  const shared = pathFromRepository(systemEnvironment(), directory, database) ?? database
   // Alone at the start, `~` is the home directory.
   return shared.startsWith("~") ? `./${shared}` : shared
 }
