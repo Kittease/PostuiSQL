@@ -268,6 +268,8 @@ describe("running statements", () => {
       same([added.command, added.rowCount], ["INSERT 0 1", 1])
       assert.match(await refusal(connection.execute(insert, ["a"])), /has no value/)
       assert.match(await refusal(connection.execute(insert, ["a", "b", "c"])), /more values than/)
+      // The dialect writes a name that is used twice as the same number.
+      same((await connection.execute("SELECT ?1, ?2, ?1", ["a", "b"])).rows, [["a", "b", "a"]])
       assert.match(await refusal(connection.execute("SELECT ?, '?'", [])), /has no value/)
       assert.match(
         await refusal(connection.execute("DELETE FROM t; DELETE FROM t", [])),
