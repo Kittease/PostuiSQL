@@ -270,7 +270,9 @@ function readNodes(words: Word[]): Node[] {
 function isQuery(nodes: Node[], start = 0): boolean {
   const first = keywordAt(nodes, start)
   const second = keywordAt(nodes, start + 1)
-  if (first === "insert" || first === "merge") return second === "into"
+  // `INSERT OR IGNORE INTO` and `REPLACE INTO`: some engines have them.
+  if (first === "insert" && second === "or") return true
+  if (first === "insert" || first === "replace" || first === "merge") return second === "into"
   if (first === "delete") return second === "from"
   if (first === "values") return bracketsAt(nodes, start + 1) !== undefined
   if (first !== "") return queryStarts.has(first)
@@ -313,7 +315,7 @@ function readClauses(nodes: Node[]): Clause[] {
       expectsQuery = false
       inCtes = keyword === "with"
       if (inCtes) return { style: "ctes", head: next === "recursive" ? 2 : 1 }
-      verb = keyword
+      verb = keyword === "replace" ? "insert" : keyword
       if (keyword === "values") return { style: "list", head: 1 }
       if (keyword !== "select") return { style: "flow", head: 1 }
     }
@@ -396,7 +398,7 @@ function readClauses(nodes: Node[]): Clause[] {
 
   // INSERT INTO t (a) and WITH t (a) AS name columns: they are not function calls.
   for (const { nodes: words } of clauses) {
-    if (keywordAt(words, 0) !== "insert" && keywordAt(words, 0) !== "with") continue
+    if (!/^(?:insert|replace|with)$/.test(keywordAt(words, 0))) continue
     for (const { group } of words) if (group?.open.text === "(") group.open.space = true
   }
   return clauses
