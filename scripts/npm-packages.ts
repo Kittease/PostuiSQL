@@ -2,9 +2,18 @@
 // starts it, and one package for each target with its executable, which npm installs on that system
 // only.
 import { spawnSync } from "node:child_process"
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import project from "../package.json" with { type: "json" }
 import { type ArchiveContent, isHost, type Target, targets } from "./archive.ts"
@@ -145,11 +154,41 @@ function bundleTui(destination: string): string {
   return manifest.version
 }
 
+/**
+ * Turns the files of a TypeScript project into JavaScript, in an empty directory. tsc changes the
+ * imports of `./a.ts` into `./a.js`, but not the module that the program starts as another process,
+ * which `new URL("./a.ts", import.meta.url)` names: this does.
+ */
+export function compileProject(project: string, directory: string): void {
+  const tsc = join(root, "node_modules", "typescript", "bin", "tsc")
+  run(process.execPath, [tsc, "--project", project, "--outDir", directory], root)
+  for (const name of readdirSync(directory, { recursive: true, encoding: "utf8" })) {
+    if (!name.endsWith(".js")) {
+      continue
+    }
+    const file = join(directory, name)
+    const source = readFileSync(file, "utf8")
+    const compiled = source.replace(
+      /new URL\("(\.[^"]*)\.ts", import\.meta\.url\)/g,
+      (_, started: string) => {
+        if (!existsSync(join(dirname(file), `${started}.js`))) {
+          throw new Error(
+            `${name} starts ${started}.ts, which is not in the package. Import a type from it, so that it is compiled too.`,
+          )
+        }
+        return `new URL("${started}.js", import.meta.url)`
+      },
+    )
+    if (compiled !== source) {
+      writeFileSync(file, compiled)
+    }
+  }
+}
+
 /** Writes the `@postuisql/cli` package in a directory. Returns the path of its .tgz file. */
 export function createMainPackage(version: string, directory: string): string {
   return pack(mainPackageName, version, directory, (staging) => {
-    const tsc = join(root, "node_modules", "typescript", "bin", "tsc")
-    run(process.execPath, [tsc, "--project", "tsconfig.npm.json", "--outDir", staging], root)
+    compileProject("tsconfig.npm.json", staging)
     const tui = bundleTui(join(staging, "node_modules", "tui"))
     // Replaces the copy that tsc makes, because the program reads its version there.
     writeJson(join(staging, "package.json"), {
