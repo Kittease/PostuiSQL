@@ -30,8 +30,11 @@ const schemasSql = "SELECT schema_name, DATABASE() FROM information_schema.schem
  * tells nothing of its own temporary tables.
  */
 const relationsSql = `
-SELECT table_schema, table_name, table_type, table_rows FROM information_schema.tables
+SELECT table_schema, table_name, table_type, table_rows, engine FROM information_schema.tables
 WHERE table_type NOT IN ('SEQUENCE', 'TEMPORARY')`
+
+/** What can store a table and undo a change there: InnoDB, and the plugins that can too. */
+const transactionalSql = "SELECT engine FROM information_schema.engines WHERE transactions = 'YES'"
 
 const columnsSql = `
 SELECT table_schema, table_name, column_name, column_type, is_nullable, column_default, extra
@@ -94,6 +97,7 @@ export async function readSnapshot(
     keysSql,
     foreignKeysSql,
     actionsSql,
+    transactionalSql,
     // JSON is a type of MySQL, and a text with a check for MariaDB.
     ...(isMariaDb && keepsChecks(connection.server, isMariaDb) ? [checksSql] : []),
   ]
@@ -110,8 +114,9 @@ export async function readSnapshot(
       .toSorted((a, b) => Number(a.system) - Number(b.system) || compareTexts(a.name, b.name)),
     relations: toRelations(
       rowsOf(1),
-      toColumns(rowsOf(2), jsonColumnsIn(namedRows(results[6])), source),
+      toColumns(rowsOf(2), jsonColumnsIn(namedRows(results[7])), source),
       toKeys(rowsOf(3)),
+      new Set(rowsOf(6).map(([engine]) => (engine ?? "").toLowerCase())),
     ),
     foreignKeys: toForeignKeys(rowsOf(4), rowsOf(5)),
     // The labels of an ENUM are in the type of its column.
@@ -214,9 +219,10 @@ function toRelations(
   rows: readonly Row[],
   columnsOf: ReadonlyMap<number, readonly Column[]>,
   keysOf: ReadonlyMap<number, TableKeys>,
+  transactional: ReadonlySet<string>,
 ): readonly Relation[] {
   return rows
-    .map(([schemaText, nameText, type, count]): Relation => {
+    .map(([schemaText, nameText, type, count, engine]): Relation => {
       const schema = schemaText ?? ""
       const name = nameText ?? ""
       const oid = tableNumber(schema, name)
@@ -234,6 +240,11 @@ function toRelations(
         rowSecurity: { enabled: false, forced: false, policies: [] },
         schema,
         name,
+        // A view has none, and neither has a table that the server cannot read.
+        withoutRollback:
+          engine === null || engine === undefined || transactional.has(engine.toLowerCase())
+            ? null
+            : engine,
       }
     })
     .toSorted((a, b) => compareTexts(a.schema, b.schema) || compareTexts(a.name, b.name))

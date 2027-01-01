@@ -121,6 +121,11 @@ export interface Relation extends RelationRef {
   readonly rowSecurity: RowSecurity
   /** Null or absent for a table with a primary key, and where nothing finds the rows. */
   readonly rowNumber?: RowNumber | null
+  /**
+   * What stores the rows, such as `MyISAM`, when it cannot undo a change: what a transaction wrote
+   * there stays when the rest is rolled back. Null or absent for any other table.
+   */
+  readonly withoutRollback?: string | null
 }
 
 /** An index of a table. */
