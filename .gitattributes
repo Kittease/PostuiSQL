@@ -4,6 +4,6 @@
 # Compared byte for byte, with a line break of Windows inside a value.
 test/fixtures/exports/** -text
 
-# Tickets that are built in parallel add lines to them: a merge keeps the lines of both sides.
+# Tickets that are built in parallel add single lines to it: a merge keeps the lines of both sides.
+# Never for docs/spec.md: two long sections added at the same place were woven into one another.
 CLAUDE.md merge=union
-docs/spec.md merge=union

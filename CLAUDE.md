@@ -37,6 +37,8 @@ openboard edit TSQL-12 --agent-session blocked --agent claude --claim <key> --ap
 
 If the orchestrator sends you review feedback, address it with new commits on the same branch and move the ticket back to `Review`. If asked to rebase, rebase onto `main`, resolve conflicts, and re-run the checks.
 
+In `docs/spec.md`, a new section goes at the end, under a `## ` heading of its own. When another ticket added one at the same place, the rebase stops on a conflict: keep both sides whole, one after the other, with an empty line between them. Never mix their lines. `test/documents.test.ts` refuses a section that was cut by another one.
+
 ## Commits
 
 - Atomic: one logical change per commit, each leaving the checks green.
