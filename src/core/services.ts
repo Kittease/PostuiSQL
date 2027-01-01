@@ -9,6 +9,7 @@ import type { Value } from "./result.ts"
 import type { ScopedRef } from "./scope.ts"
 import type { Settings } from "./settings.ts"
 import type { Snippet } from "./snippet.ts"
+import type { StructureOptions, StructurePlan, StructureResult } from "./structure.ts"
 
 /** Opens connections. */
 export interface ConnectionService {
@@ -79,6 +80,20 @@ export interface DataService {
     rows: RowImport,
     options?: ImportOptions,
   ): Promise<ImportResult>
+  /**
+   * Changes a table with the plan that `Engine.structure` made. What the server refuses is in the
+   * result, with what stays. The settings of the session are put back in every case.
+   *
+   * Rejects with a `RefusedError` on a read-only connection, and when a transaction is already open in
+   * the session. Rejects as cancelled when the signal is aborted and nothing was changed. When the
+   * connection is lost, the `ConnectionError` says whether the table may have been changed: read the
+   * catalog again.
+   */
+  changeStructure(
+    connection: Connection,
+    plan: StructurePlan,
+    options?: StructureOptions,
+  ): Promise<StructureResult>
 }
 
 /** Something wrong in a file that did not prevent reading the rest. */

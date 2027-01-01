@@ -10,6 +10,8 @@ import {
   RefusedError,
   type Row,
   type Services,
+  type StructureFailure,
+  type StructurePlan,
 } from "../index.ts"
 import {
   computedField,
@@ -419,6 +421,83 @@ describe("importing rows", () => {
     const { services, connection } = await start(production)
     const rows = rowsOf(services, required, [row(900)])
     await assert.rejects(services.data.importRows(connection, rows), RefusedError)
+  })
+})
+
+describe("changing a table", () => {
+  const plan: StructurePlan = {
+    before: [],
+    statements: [{ sql: "DROP TABLE orders", changes: true }],
+    check: null,
+    after: [],
+    transaction: true,
+    unchanged: null,
+    losses: ["The table orders is dropped."],
+    warnings: [],
+  }
+
+  test("keeps the plan, and leaves the shop as it is", async () => {
+    const { services, connection } = await start()
+    const result = await services.data.changeStructure(connection, plan)
+    assert.deepEqual(result, { ok: true, warning: null })
+    assert.deepEqual(services.data.structurePlans, [plan])
+    assert.ok(services.shop.find("orders") !== null)
+  })
+
+  test("fails as told, once", async () => {
+    const { services, connection } = await start()
+    services.data.failNext(denied)
+    assert.deepEqual(await services.data.changeStructure(connection, plan), {
+      ok: false,
+      message: "permission denied. Nothing was changed.",
+      statement: 0,
+      kept: 0,
+      error: denied,
+    })
+    const partial: StructureFailure = {
+      ok: false,
+      message: "1 statement of 2 had run, and what it changed stays.",
+      statement: 1,
+      kept: 1,
+      error: null,
+    }
+    services.data.structureFailure = partial
+    assert.deepEqual(await services.data.changeStructure(connection, plan), partial)
+    services.data.structureWarning = "Connect again."
+    assert.deepEqual(await services.data.changeStructure(connection, plan), {
+      ok: true,
+      warning: "Connect again.",
+    })
+    assert.equal(services.data.structurePlans.length, 3)
+  })
+
+  test("can be cancelled, or lose its connection, while it waits", async () => {
+    const { services, connection } = await start()
+    services.data.pause()
+    const controller = new AbortController()
+    const { signal } = controller
+    const changing = services.data.changeStructure(connection, plan, { signal })
+    controller.abort()
+    await assert.rejects(changing, isCancelled)
+    services.data.resume()
+
+    services.connections.current?.pause()
+    const lost = services.data.changeStructure(connection, plan)
+    await new Promise(setImmediate)
+    services.connections.current?.drop()
+    await assert.rejects(lost, { problem: "lost", message: /The table may have been changed/ })
+  })
+
+  test("is refused on a read-only profile and in a transaction", async () => {
+    const reading = await start(production)
+    await assert.rejects(
+      reading.services.data.changeStructure(reading.connection, plan),
+      RefusedError,
+    )
+    const { services, connection } = await start()
+    await connection.query("BEGIN")
+    await assert.rejects(services.data.changeStructure(connection, plan), RefusedError)
+    assert.deepEqual(services.data.structurePlans, [])
   })
 })
 

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createFakeServices, type FakeServices } from "../core/fakes/index.ts"
-import type { ConnectionTarget, EngineDriver, FoundPassword } from "../core/index.ts"
+import type { ConnectionTarget, EngineDriver, FoundPassword, StructurePlan } from "../core/index.ts"
 import { driverFactories } from "../generated/drivers.ts"
 import { createServerServices } from "./drivers.ts"
 import { engines } from "./index.ts"
@@ -58,8 +58,21 @@ for (const engine of [undefined, "postgresql", "other"]) {
     assert.deepEqual(await data.apply(connection, []), { ok: true, applied: [] })
     const rows = { relation: customers, columns: customers.columns.slice(0, 1), rows: [] }
     assert.deepEqual(await data.importRows(connection, rows), { ok: true, count: 0 })
+    const plan: StructurePlan = {
+      before: [],
+      statements: [{ sql: "DROP TABLE customers", changes: true }],
+      check: null,
+      after: [],
+      transaction: true,
+      unchanged: null,
+      losses: [],
+      warnings: [],
+    }
+    assert.deepEqual(await data.changeStructure(connection, plan), { ok: true, warning: null })
     assert.equal(used.data.applied.length, 1)
     assert.equal(unused.data.applied.length, 0)
+    assert.deepEqual(used.data.structurePlans, [plan])
+    assert.deepEqual(unused.data.structurePlans, [])
   })
 }
 

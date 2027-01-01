@@ -7,8 +7,10 @@ import { RefusedError } from "../core/errors.ts"
 import type { ImportOptions, ImportResult, RowImport } from "../core/import.ts"
 import type { Value } from "../core/result.ts"
 import type { CatalogService, DataService } from "../core/services.ts"
+import type { StructureOptions, StructurePlan, StructureResult } from "../core/structure.ts"
 import { applyChanges } from "./apply.ts"
 import { type ImportRules, importRows } from "./import.ts"
+import { changeStructure } from "./structure.ts"
 
 /** Runs a statement, as `DataService.open` describes. */
 export type OpenStatement = (
@@ -83,5 +85,13 @@ class ServerData implements DataService {
     options: ImportOptions = {},
   ): Promise<ImportResult> {
     return importRows(connection, rows, this.#engine, this.#rules, options)
+  }
+
+  async changeStructure(
+    connection: Connection,
+    plan: StructurePlan,
+    options: StructureOptions = {},
+  ): Promise<StructureResult> {
+    return changeStructure(connection, plan, options)
   }
 }

@@ -8,6 +8,7 @@ import {
   type DataService,
   RefusedError,
 } from "../../core/index.ts"
+import { changeStructure } from "../../db/structure.ts"
 import { applyChanges } from "./apply.ts"
 import { openDataSource } from "./datasource.ts"
 import { importRows } from "./import.ts"
@@ -22,6 +23,7 @@ export function createDataService(catalog: CatalogService): DataService {
     open: (connection, sql, params, options) => openDataSource(connection, sql, params, options),
     apply: (connection, changes, options) => applyQueue(catalog, connection, changes, options),
     importRows: (connection, rows, options) => importRows(connection, rows, options),
+    changeStructure: (connection, plan, options) => changeStructure(connection, plan, options),
   }
 }
 

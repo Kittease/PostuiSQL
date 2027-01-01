@@ -55,6 +55,8 @@ export function createServerServices(drivers: readonly EngineDriver[]): ServerSe
         driverOf(connection.target).data.apply(connection, changes, options),
       importRows: async (connection, rows, options) =>
         driverOf(connection.target).data.importRows(connection, rows, options),
+      changeStructure: async (connection, plan, options) =>
+        driverOf(connection.target).data.changeStructure(connection, plan, options),
     },
     findPassword: async (target) => driverOf(target).findPassword(target),
   }

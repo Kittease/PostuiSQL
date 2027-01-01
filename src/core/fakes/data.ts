@@ -15,6 +15,13 @@ import { ConnectionError, PgError, RefusedError } from "../errors.ts"
 import type { ImportOptions, ImportResult, RowImport } from "../import.ts"
 import type { Field, Notice, ResultSet, Row, Value } from "../result.ts"
 import type { Clock, DataService } from "../services.ts"
+import {
+  type StructureFailure,
+  type StructureOptions,
+  type StructurePlan,
+  type StructureResult,
+  uncertainStructure,
+} from "../structure.ts"
 import { fakeOf } from "./catalog.ts"
 import type { FakeConnection } from "./connection.ts"
 import type { FakeDatabase, FakeTable } from "./database.ts"
@@ -34,6 +41,12 @@ const importedTogether = 500
 export class FakeData extends Gate implements DataService {
   /** The changes that were written, one entry for each `apply` that succeeded. */
   readonly applied: (readonly Change[])[] = []
+  /** The plans that were run, in order, those that failed or were cancelled included. */
+  readonly structurePlans: StructurePlan[] = []
+  /** What the next plan gives, once. Null for a success. */
+  structureFailure: StructureFailure | null = null
+  /** What the plans that succeed say of the settings of the session. */
+  structureWarning: string | null = null
   private readonly clock: Clock
 
   constructor(clock: Clock) {
@@ -121,6 +134,45 @@ export class FakeData extends Gate implements DataService {
     }
     table.rows = written
     return { ok: true, count: rows.length }
+  }
+
+  /**
+   * Sends an empty text instead of the plan: the database stays as it is, and a test that needs the
+   * change makes it. `failNext` makes the plan fail without a change, and `pause` makes it wait: that
+   * of the connection too, which `drop` can then lose. For a failure that leaves something, set
+   * `structureFailure`.
+   */
+  async changeStructure(
+    connection: Connection,
+    plan: StructurePlan,
+    { signal }: StructureOptions = {},
+  ): Promise<StructureResult> {
+    const fake = fakeOf(connection)
+    if (fake.target.readOnly) {
+      throw new RefusedError("This profile is read-only. Nothing was changed.")
+    }
+    if (fake.transactionState !== "idle") {
+      throw new RefusedError(
+        "A transaction is open. Run COMMIT or ROLLBACK before you change a table.",
+      )
+    }
+    this.structurePlans.push(plan)
+    try {
+      await this.pass(signal)
+      await fake.query("", { signal })
+    } catch (error) {
+      if (error instanceof ConnectionError && error.problem === "lost") {
+        throw new ConnectionError(error.problem, uncertainStructure)
+      }
+      if (error instanceof PgError && signal?.aborted !== true) {
+        const message = `${error.message}. Nothing was changed.`
+        return { ok: false, message, statement: 0, kept: 0, error }
+      }
+      throw error
+    }
+    const failure = this.structureFailure
+    this.structureFailure = null
+    return failure ?? { ok: true, warning: this.structureWarning }
   }
 
   private write(database: FakeDatabase, changes: readonly Change[]): ApplyResult {

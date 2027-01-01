@@ -1,5 +1,6 @@
 // Reads and writes the rows of MySQL and MariaDB, which only differ by their dialect and their types.
 import type { CatalogService, DataService, TypeRegistry } from "../../core/index.ts"
+import { changeStructure } from "../../db/structure.ts"
 import { createApply } from "./apply.ts"
 import type { ChangeSql } from "./create-changes.ts"
 import { openDataSource } from "./datasource.ts"
@@ -25,5 +26,6 @@ export function createData(
       openDataSource(connection, sql, params, options, dialect),
     apply: (connection, changes, options) => apply(connection, changes, options),
     importRows: (connection, rows, options) => importRows(connection, rows, options),
+    changeStructure: (connection, plan, options) => changeStructure(connection, plan, options),
   }
 }
