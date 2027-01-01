@@ -4,7 +4,6 @@ import {
   ConnectionError,
   type ConnectionTarget,
   cancelledError,
-  RefusedError,
   type Row,
   Secret,
   type ServerInfo,
@@ -85,8 +84,9 @@ export interface FetchedRows {
  * With `sslMode` `prefer`, a server that offers encryption but fails to set it up is tried again
  * without encryption.
  *
- * Rejects with a `ConnectionError`, with the `MysqlError` of a server that refuses the login, and with
- * a `RefusedError` for a read-only target, which this client cannot keep read-only yet.
+ * Nothing here keeps the session of a read-only target from writing: see `openConnection`.
+ *
+ * Rejects with a `ConnectionError`, and with the `MysqlError` of a server that refuses the login.
  */
 export async function openSession(
   target: ConnectionTarget,
@@ -94,11 +94,6 @@ export async function openSession(
   settings: SessionSettings,
 ): Promise<Session> {
   const { signal, timeoutMs = defaultTimeoutMs } = settings
-  if (target.readOnly) {
-    throw new RefusedError(
-      "PostuiSQL cannot make sure that nothing is written on this server, so it does not open a read-only profile there. Set read_only = false, and use an account that can only read.",
-    )
-  }
   if (signal?.aborted) {
     throw cancelledError()
   }

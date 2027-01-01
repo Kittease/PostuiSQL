@@ -9,6 +9,7 @@ import type { ServerPortal } from "./portal.ts"
 import { mainResult, otherResults, toNotices } from "./results.ts"
 import { mayWrite } from "./rules.ts"
 import type { Execution, Session } from "./session.ts"
+import type { ReadOnlyGuard } from "./xa.ts"
 
 /** What a session is doing, shared by all that use it. */
 export class Activity {
@@ -16,6 +17,12 @@ export class Activity {
   isStopping = false
   /** The portal that keeps the session, if any. */
   portal: ServerPortal | null = null
+  /** What keeps the session from writing, for a read-only target only. */
+  readonly guard: ReadOnlyGuard | null
+
+  constructor(guard: ReadOnlyGuard | null) {
+    this.guard = guard
+  }
 
   /** Throws when the request has to stop, before anything else is sent for it. */
   checkGoesOn(): void {
@@ -47,11 +54,37 @@ const withoutRows = 1323
 
 /**
  * Runs a statement. Its values are always sent apart from its text. Throws a `RefusedError` before it
- * runs when they cannot be right.
+ * runs when they cannot be right. With a guard, the caller ends with `settle`.
  *
  * @param keepsRows whether the rows of a query wait on the server.
  */
 export async function startStatement(
+  session: Session,
+  activity: Activity,
+  statement: Statement,
+  values: readonly Value[],
+  keepsRows: boolean,
+): Promise<StartedStatement> {
+  const { guard } = activity
+  if (guard === null) {
+    return send(session, activity, statement, values, keepsRows)
+  }
+  const notices = await guard.admit(statement)
+  if (notices !== null) {
+    return { results: [nothing], cursor: null, notices }
+  }
+  activity.checkGoesOn()
+  try {
+    return await send(session, activity, statement, values, keepsRows)
+  } catch (error) {
+    throw guard.explain(error, statement)
+  }
+}
+
+/** The result of a command that the client did itself. */
+const nothing: TextResult = { columns: [], rows: [], affectedRows: 0, warnings: 0, info: "" }
+
+async function send(
   session: Session,
   activity: Activity,
   statement: Statement,

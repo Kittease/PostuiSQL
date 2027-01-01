@@ -11,6 +11,8 @@ test("an error says what it means, from its number and then from its state", () 
     [1044, "42000", "permission"],
     [1142, "42000", "permission"],
     [1792, "25006", "read-only"],
+    [1399, "25006", "read-only"],
+    [1399, "XAE07", "other"],
     [1317, "70100", "cancelled"],
     [1969, "70100", "cancelled"],
     [3024, "HY000", "cancelled"],

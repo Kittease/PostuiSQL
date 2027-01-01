@@ -22,6 +22,7 @@ import { readIdentity, sendKill } from "./cancel.ts"
 import { Runner, rollBack } from "./runner.ts"
 import { openSession, type Session } from "./session.ts"
 import { Activity } from "./statement.ts"
+import { proveReadOnly, ReadOnlyGuard } from "./xa.ts"
 
 /** Options of `openConnection`. */
 export interface ConnectOptions extends RequestOptions {
@@ -45,7 +46,8 @@ export interface ConnectOptions extends RequestOptions {
  * Opens a connection, as `ConnectionService.connect` describes. It keeps the password in memory, to
  * stop a statement and to connect again with the same options.
  *
- * Rejects as `openSession` does.
+ * Rejects as `openSession` does, and with a `RefusedError` for a read-only target on a server that
+ * cannot promise that nothing is written.
  */
 export async function openConnection(
   target: ConnectionTarget,
@@ -86,6 +88,9 @@ async function connect(
     encrypted: undefined,
     setUp: async (opened) => {
       await setUpSession(opened, options.statementTimeoutMs)
+      if (target.readOnly) {
+        await proveReadOnly(opened, options.dialect)
+      }
       identity = await readIdentity(opened)
     },
   })
@@ -130,7 +135,8 @@ async function setUpSession(
 class ServerSession implements SessionConnection {
   readonly #session: Session
   readonly #dialect: Dialect
-  readonly #activity = new Activity()
+  readonly #guard: ReadOnlyGuard | null
+  readonly #activity: Activity
   readonly #requests: Requests
   readonly #runner: Runner
   /** The runner of the transaction of `transaction`, which tells its caller about a drop. */
@@ -146,6 +152,8 @@ class ServerSession implements SessionConnection {
   ) {
     this.#session = session
     this.#dialect = dialect
+    this.#guard = session.target.readOnly ? new ReadOnlyGuard(session, dialect) : null
+    this.#activity = new Activity(this.#guard)
     const { connectionId, channel } = session
     this.#requests = new Requests(() => {
       this.#activity.isStopping = true
@@ -174,7 +182,8 @@ class ServerSession implements SessionConnection {
 
   /** An error breaks no transaction on these servers, but it does break those of `transaction`. */
   get transactionState(): TransactionState {
-    if (!this.#session.channel.inTransaction) {
+    const { inTransaction, implicit } = this.#session.channel
+    if (!inTransaction || implicit) {
       return "idle"
     }
     return (this.#inside?.failure ?? null) === null ? "in-transaction" : "failed"
@@ -249,12 +258,15 @@ class ServerSession implements SessionConnection {
     signal: AbortSignal | undefined,
   ): Promise<T> {
     const session = this.#session
+    const guard = this.#guard
     const inside = this.#runnerWith(true, readOnly)
     this.#inside = inside
     let value: T
     try {
       const begin = readOnly ? "START TRANSACTION READ ONLY" : "START TRANSACTION"
-      await this.#runner.request({ signal }, () => session.query(begin))
+      await this.#runner.request({ signal }, () =>
+        guard === null ? session.query(begin).then(() => {}) : guard.open(),
+      )
       try {
         value = await run(inside)
       } finally {
@@ -264,9 +276,11 @@ class ServerSession implements SessionConnection {
       if (inside.failure !== null) {
         throw inside.failure
       }
-      await this.#runner.request({}, () => session.query("COMMIT"))
+      await this.#runner.request({}, () =>
+        guard === null ? session.query("COMMIT").then(() => {}) : guard.close(),
+      )
     } catch (error) {
-      await rollBack(session).catch(() => {
+      await (guard === null ? rollBack(session) : guard.close()).catch(() => {
         // The connection is gone, and the transaction with it.
       })
       throw error

@@ -67,6 +67,9 @@ export class MysqlError extends ServerError {
     if (problem !== undefined) {
       return problem
     }
+    if (this.sqlState === "25006") {
+      return "read-only"
+    }
     switch (this.sqlState.slice(0, 2)) {
       case "22":
         return "value"

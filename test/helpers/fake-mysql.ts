@@ -89,13 +89,17 @@ export function columnPacket(name: string, type: number, flags = 0, charset = 45
   return Buffer.concat([...names.map(textBytes), numbers])
 }
 
-/** What answers a plain query that gives texts. */
-export function textAnswer(names: readonly string[], rows: readonly string[][]): Buffer[] {
+/** What answers a plain query that gives texts, with the status of the session after it. */
+export function textAnswer(
+  names: readonly string[],
+  rows: readonly string[][],
+  status = 0,
+): Buffer[] {
   return [
     Buffer.from([names.length]),
     ...names.map((name) => columnPacket(name, 253)),
     ...rows.map((row) => Buffer.concat(row.map(textBytes))),
-    endPacket(0),
+    endPacket(status),
   ]
 }
 

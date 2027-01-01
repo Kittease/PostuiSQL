@@ -326,12 +326,6 @@ describe("the server", () => {
     )
   })
 
-  test("a read-only profile is refused, since this client cannot keep the promise", async () => {
-    const server = await fake({ answers: [[okPacket]] })
-    await assert.rejects(open(server.port, { readOnly: true }), RefusedError)
-    assert.equal(server.clients(), 0)
-  })
-
   test("a name cannot hide another one", async () => {
     const server = await fake({ answers: [[okPacket]] })
     await assert.rejects(open(server.port, { user: "ada\0root" }), RefusedError)

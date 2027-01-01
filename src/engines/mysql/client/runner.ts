@@ -14,6 +14,7 @@ import type { Requests } from "../../../core/requests.ts"
 import { Turns } from "../../../core/turns.ts"
 import { type Statement, splitStatements } from "../../../sql/statements.ts"
 import { ServerPortal } from "./portal.ts"
+import { checkReadOnly } from "./read-only.ts"
 import { emptyResult, toResultSet } from "./results.ts"
 import { checkRules, type RunnerRules } from "./rules.ts"
 import type { Session } from "./session.ts"
@@ -23,7 +24,8 @@ import { type Activity, startStatement } from "./statement.ts"
  * Runs statements as `Connection` and `Transaction` describe.
  *
  * Each one is sent alone, and the client never says that it can send several: if we split a text
- * wrongly, the server refuses it, and never runs a statement that was not checked.
+ * wrongly, the server refuses it, and never runs a statement that was not checked. On a read-only
+ * session, each one also runs in a transaction that cannot be left: see `xa.ts`.
  */
 export class Runner {
   readonly #session: Session
@@ -101,17 +103,23 @@ export class Runner {
       (options, work) =>
         this.request(options, () =>
           this.#track(async () => {
-            await work()
+            await this.#held(work)
             this.#checkStillOpen()
           }),
         ),
       () => this.#requests.cancel(),
     )
     this.#activity.portal = portal
-    void portal.released.then(() => {
+    const release = async () => {
       this.#activity.portal = null
+      try {
+        await this.#activity.guard?.settle()
+      } catch {
+        // The session is closed, and the next call opens another.
+      }
       endTurn()
-    })
+    }
+    void portal.released.then(release)
     await portal.open(statement, params, { signal, timeoutMs }, onNotice)
     if (this.#finished) {
       // It was asked for before the end, which now waits for it.
@@ -190,15 +198,34 @@ export class Runner {
   }
 
   async #runOne(statement: Statement, values: readonly Value[]): Promise<ResultSet> {
-    const { results, notices } = await startStatement(
-      this.#session,
-      this.#activity,
-      statement,
-      values,
-      false,
+    const { results, notices } = await this.#held(() =>
+      startStatement(this.#session, this.#activity, statement, values, false),
     )
+    await this.#activity.guard?.settle()
     this.#checkStillOpen()
     return toResultSet(statement, results, notices)
+  }
+
+  /**
+   * Does `work` on behalf of a statement, and checks that a read-only session still is one after it.
+   * An error ends the transaction of that statement. One that says that data may have changed takes
+   * the place of the error of the statement.
+   */
+  async #held<T>(work: () => Promise<T>): Promise<T> {
+    const { guard } = this.#activity
+    let value: T
+    try {
+      value = await work()
+      await guard?.checkHeld()
+    } catch (error) {
+      try {
+        await guard?.settle()
+      } catch (ending) {
+        throw ending instanceof RefusedError ? ending : error
+      }
+      throw error
+    }
+    return value
   }
 
   #checkUsable(): void {
@@ -225,6 +252,9 @@ export class Runner {
     const statements = splitStatements(sql, this.#dialect)
     for (const statement of statements) {
       checkRules(statement, this.#rules)
+      if (this.#activity.guard !== null) {
+        checkReadOnly(statement, this.#dialect)
+      }
     }
     return statements
   }

@@ -21,6 +21,8 @@ interface Exchange {
 export class Channel {
   /** Whether a transaction is open, as the last answer told. False once the connection is gone. */
   inTransaction = false
+  /** Whether that transaction is ours and for one statement: the user has none open. */
+  implicit = false
   /** Settles when the connection is gone, for any reason. */
   readonly gone: Promise<void>
   readonly #socket: Socket
@@ -208,12 +210,11 @@ export class Channel {
     if (this.#problem === null) {
       // The server ends some of its sentences with a dot.
       const reason = cause === "" ? "" : `: ${cause.replace(/\.$/, "")}`
-      this.#droppedInTransaction = this.inTransaction && this.#exchange === null
+      const isOpen = this.inTransaction && !this.implicit
+      this.#droppedInTransaction = isOpen && this.#exchange === null
       // Nobody knows whether a COMMIT that was sent went through.
       const doubt = this.#droppedInTransaction ? "" : ", unless it was being committed"
-      const undone = this.inTransaction
-        ? ` The transaction that was open is rolled back${doubt}.`
-        : ""
+      const undone = isOpen ? ` The transaction that was open is rolled back${doubt}.` : ""
       this.#end("lost", `The connection to the server was lost${reason}.${undone} Try again.`)
     }
     this.#socket.destroy()
