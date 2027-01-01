@@ -153,7 +153,7 @@ class ServerSession implements SessionConnection {
     this.#session = session
     this.#dialect = dialect
     this.#guard = session.target.readOnly ? new ReadOnlyGuard(session, dialect) : null
-    this.#activity = new Activity(this.#guard)
+    this.#activity = new Activity(dialect, this.#guard)
     const { connectionId, channel } = session
     this.#requests = new Requests(() => {
       this.#activity.isStopping = true

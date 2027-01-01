@@ -275,12 +275,7 @@ describe("a connection to MySQL and MariaDB", () => {
           assert.match(await refusalOf(connection.openPortal(sql, values)), message)
         }
         const change = connection.execute("UPDATE events SET name = 'x' WHERE id = ?", ["abc"])
-        if (server.version.isMariaDb) {
-          // It does not tell the types of the parameters, and reads this one as 0.
-          assert.equal((await change).command, "UPDATE 0")
-        } else {
-          assert.match(await refusalOf(change), /^\$1: "abc" is not a valid integer\./)
-        }
+        assert.match(await refusalOf(change), /^\$1: "abc" is not a valid integer\./)
         assert.equal(
           await readValue(connection, "SELECT COUNT(*) FROM events WHERE name = 'x'"),
           "0",

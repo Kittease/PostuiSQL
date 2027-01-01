@@ -1,14 +1,14 @@
 // Runs one statement to its end, or up to where its rows wait on the server.
-import { cancelledError, type Notice, type Value } from "../../../core/index.ts"
+import { cancelledError, type Dialect, type Notice, type Value } from "../../../core/index.ts"
 import type { Statement } from "../../../sql/statements.ts"
 import { MysqlError } from "../errors.ts"
 import type { TextResult } from "./answers.ts"
 import type { ColumnPacket } from "./packets.ts"
-import { checkValues } from "./parameters.ts"
+import { valuesFor } from "./parameters.ts"
 import type { ServerPortal } from "./portal.ts"
 import { mainResult, otherResults, toNotices } from "./results.ts"
 import { mayWrite } from "./rules.ts"
-import type { Execution, Session } from "./session.ts"
+import type { Execution, PreparedStatement, Session } from "./session.ts"
 import type { ReadOnlyGuard } from "./xa.ts"
 
 /** What a session is doing, shared by all that use it. */
@@ -17,10 +17,13 @@ export class Activity {
   isStopping = false
   /** The portal that keeps the session, if any. */
   portal: ServerPortal | null = null
+  /** How the SQL of the session is read. */
+  readonly dialect: Dialect
   /** What keeps the session from writing, for a read-only target only. */
   readonly guard: ReadOnlyGuard | null
 
-  constructor(guard: ReadOnlyGuard | null) {
+  constructor(dialect: Dialect, guard: ReadOnlyGuard | null) {
+    this.dialect = dialect
     this.guard = guard
   }
 
@@ -133,12 +136,9 @@ async function runPrepared(
   values: readonly Value[],
   waits: boolean,
 ): Promise<{ results: readonly TextResult[]; cursor: Cursor | null }> {
-  let id: number
-  let parameters: readonly ColumnPacket[]
+  let prepared: PreparedStatement
   try {
-    const prepared = await session.prepare(text)
-    id = prepared.id
-    parameters = prepared.parameters
+    prepared = await session.prepare(text)
   } catch (error) {
     if (values.length === 0 && error instanceof MysqlError && error.number === notPreparable) {
       activity.checkGoesOn()
@@ -146,12 +146,13 @@ async function runPrepared(
     }
     throw error
   }
+  const { id } = prepared
   let isWaiting = false
   try {
-    checkValues(values, parameters)
+    const sent = await valuesFor(session, prepared, text, activity.dialect, values)
     // The server ignores a request to stop that comes between two commands.
     activity.checkGoesOn()
-    const execution = await execute(session, activity, id, values, waits)
+    const execution = await execute(session, activity, id, sent, waits)
     isWaiting = execution.isWaiting
     const { results } = execution
     return { results, cursor: isWaiting ? { id, columns: mainResult(results).columns } : null }

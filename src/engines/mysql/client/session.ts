@@ -62,6 +62,8 @@ export interface PreparedStatement {
   readonly id: number
   /** What the server knows of each value. MariaDB knows nothing before it has them. */
   readonly parameters: readonly ColumnPacket[]
+  /** The columns of its rows, or none. */
+  readonly columns: readonly ColumnPacket[]
 }
 
 /** What running a prepared statement gave. */
@@ -298,7 +300,7 @@ export class Session {
       count = first.parameters
       return first.parameters + first.columns === 0
     })
-    return { id, parameters: columns.slice(0, count) }
+    return { id, parameters: columns.slice(0, count), columns: columns.slice(count) }
   }
 
   /**

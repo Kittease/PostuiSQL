@@ -6,7 +6,7 @@ import { mysqlDialect } from "../dialect.ts"
 import type { TextResult } from "./answers.ts"
 import { columnNumber, tableNumber, toField } from "./origins.ts"
 import type { ColumnPacket } from "./packets.ts"
-import { checkValues } from "./parameters.ts"
+import { checkedValues } from "./parameters.ts"
 import { commandOf, mainResult, otherResults, toNotices, toResultSet } from "./results.ts"
 
 function column(changes: Partial<ColumnPacket> = {}): ColumnPacket {
@@ -107,8 +107,11 @@ test("a value that cannot be of the type of its parameter is refused", () => {
     [6, "anything"],
   ]
   for (const [type, value] of accepted) {
-    checkValues([value], [column({ type })])
+    assert.deepEqual(checkedValues([value], [type]), [value])
   }
+  // As SQL reads them, but only beside a whole number.
+  const words = ["true", "FALSE", "true", "true"]
+  assert.deepEqual(checkedValues(words, [1, 3, 253, null]), ["1", "0", "true", "true"])
   const refused: [type: number, value: string, message: RegExp][] = [
     [3, "abc", /^\$2: "abc" is not a valid integer\./],
     [3, "", /^\$2: "" is not a valid integer\./],
@@ -118,10 +121,10 @@ test("a value that cannot be of the type of its parameter is refused", () => {
   ]
   for (const [type, value, message] of refused) {
     assert.throws(
-      () => checkValues([null, value], [column({ type }), column({ type })]),
+      () => checkedValues([null, value], [type, type]),
       (error) => error instanceof RefusedError && message.test(error.message),
     )
   }
-  assert.throws(() => checkValues([], [column()]), /needs 1 value, not 0/)
-  assert.throws(() => checkValues(["1"], []), /needs 0 values, not 1/)
+  assert.throws(() => checkedValues([], [253]), /needs 1 value, not 0/)
+  assert.throws(() => checkedValues(["1"], []), /needs 0 values, not 1/)
 })
