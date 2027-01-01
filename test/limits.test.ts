@@ -22,6 +22,39 @@ test("a time limit is longer on a busy machine, and where the load is not known"
   assert.equal(timeLimit(16, { ...linux, system: "win32", load: 0 }), 320)
 })
 
+describe("a time limit", () => {
+  const idle = { load: 0, processors: 4 } as const
+
+  for (const system of ["linux", "darwin"] as const) {
+    test(`is longer on a runner of CI with ${system}, however calm it looks`, () => {
+      assert.equal(timeLimit(16, { ...idle, system, ci: "true" }), 320)
+    })
+
+    test(`is short on the calm machine of a developer with ${system}`, () => {
+      for (const ci of [undefined, "", "false"]) {
+        assert.equal(timeLimit(16, { ...idle, system, ci }), 16)
+      }
+    })
+  }
+
+  test("is not made longer twice", () => {
+    assert.equal(timeLimit(16, { system: "win32", load: 9, processors: 4, ci: "true" }), 320)
+  })
+
+  test("reads the variable of this machine", (t) => {
+    const { CI } = process.env
+    t.after(() => {
+      if (CI === undefined) {
+        delete process.env.CI
+      } else {
+        process.env.CI = CI
+      }
+    })
+    process.env.CI = "true"
+    assert.equal(timeLimit(16), 320)
+  })
+})
+
 describe("the variables", () => {
   test("set nothing when they are not there or empty", () => {
     for (const env of [
