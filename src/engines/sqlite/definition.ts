@@ -1,6 +1,6 @@
 // Reads the statements that `sqlite_schema` keeps, for what no PRAGMA tells: the names of the
-// constraints, the checks, the expressions of an index and the table of a trigger. SQLite accepted
-// them, so nothing here looks for mistakes.
+// constraints, the checks, the expressions and the condition of an index, and the table of a trigger.
+// SQLite accepted them, so nothing here looks for mistakes.
 import type { CheckConstraint } from "../../core/catalog.ts"
 import { unquote } from "../../sql/completion-scope.ts"
 import { type Token, tokenize } from "../../sql/tokenizer.ts"
@@ -159,6 +159,16 @@ export function indexKeysOf(sql: string): readonly string[] {
   const tokens = meaningful(sql)
   const open = tokens.findIndex(({ text }) => text === "(")
   return itemsIn(tokens, open).map((item) => sql.slice(item.at(0)?.start, item.at(-1)?.end))
+}
+
+/** What follows `WHERE` in the `CREATE INDEX` of a partial index, or null for another index. */
+export function indexConditionOf(sql: string): string | null {
+  const tokens = meaningful(sql).filter(({ text }) => text !== ";")
+  const open = tokens.findIndex(({ text }) => text === "(")
+  const where = closeOf(tokens, open) + 1
+  return wordOf(tokens[where]) === "WHERE"
+    ? sql.slice(tokens[where + 1]?.start, tokens.at(-1)?.end)
+    : null
 }
 
 /** The table or the view of a `CREATE TRIGGER`. */

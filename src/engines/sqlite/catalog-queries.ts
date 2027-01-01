@@ -20,6 +20,7 @@ import type { Row, Value } from "../../core/result.ts"
 import { fileOf } from "./connection.ts"
 import {
   constraintsOf,
+  indexConditionOf,
   indexKeysOf,
   type TableConstraints,
   terminated,
@@ -539,6 +540,7 @@ function toIndexes(
       method: "btree",
       keys,
       definition: statement ?? `${primary ? "PRIMARY KEY" : "UNIQUE"} (${keys.join(", ")})`,
+      condition: statement === undefined ? null : indexConditionOf(statement),
     }
   })
 }

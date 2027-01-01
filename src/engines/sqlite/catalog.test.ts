@@ -178,6 +178,7 @@ describe("the tables", () => {
           method: "btree",
           keys: ["word", "size DESC"],
           definition: "PRIMARY KEY (word, size DESC)",
+          condition: null,
         },
       ])
     })
@@ -401,6 +402,7 @@ describe("the detail of a table", () => {
             method: "btree",
             keys: ["v DESC", "lower(n)"],
             definition: byValue,
+            condition: "v IS NOT NULL",
           },
           {
             name: "sqlite_autoindex_t_1",
@@ -409,6 +411,7 @@ describe("the detail of a table", () => {
             method: "btree",
             keys: ["n COLLATE NOCASE"],
             definition: "UNIQUE (n COLLATE NOCASE)",
+            condition: null,
           },
         ],
         checks: [

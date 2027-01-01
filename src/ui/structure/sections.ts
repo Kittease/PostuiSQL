@@ -187,10 +187,12 @@ function columnsSection(relation: Relation, outgoing: readonly ForeignKey[]): Se
 }
 
 /** What follows `USING` in the statement of an index: its method, its keys and its condition. */
-function indexDefinition({ definition, method, keys }: Index, dialect: Dialect): string {
+function indexDefinition(index: Index, dialect: Dialect): string {
+  const { definition, method, keys, condition = null } = index
   const start = `${dialect.quoteIdentifier(method)} (`
   const at = definition.indexOf(` USING ${start}`)
-  return at < 0 ? `${start}${keys.join(", ")})` : definition.slice(at + " USING ".length)
+  const rows = condition === null ? "" : ` WHERE ${condition}`
+  return at < 0 ? `${start}${keys.join(", ")})${rows}` : definition.slice(at + " USING ".length)
 }
 
 function indexesSection({ indexes }: RelationDetail, dialect: Dialect): Section {

@@ -135,6 +135,11 @@ export interface Index {
   readonly keys: readonly string[]
   /** The full `CREATE INDEX` statement. */
   readonly definition: string
+  /**
+   * The condition of the rows that are indexed, as SQL, or null for all of them. Absent when it can be
+   * read in `definition`, after `USING`.
+   */
+  readonly condition?: string | null
 }
 
 /** A check constraint of a table. */
