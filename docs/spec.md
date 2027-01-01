@@ -1121,6 +1121,7 @@ interface TypeRegistry {
   readonly elementOid: (oid: number) => number | null // of an array
   readonly nameOf: (field: Field) => string // "numeric(10,2)"
   readonly textUse: (column: Column) => "plain" | "special" | null // plain: the type that names are written in
+  readonly lockOf: (oid: number, value: string) => string | null // why a value that was read cannot be written back
 }
 ```
 
@@ -1178,6 +1179,16 @@ A capability is added when the interface has something to hide or to say differe
 - The process never outlives ours, whatever it does: it ends when the connection is closed, when we exit, when a signal stops us, and by itself when we disappear. After `kill -9` of ours, it first ends the statement that it runs.
 - `Ctrl+c` in a terminal reaches both processes. Ours decides, as the other ignores it unless a statement runs. During a statement, the other can be stopped first: we then wait 250 ms for the signal to reach us before the statement fails, so that the program ends by the signal and prints no error.
 - On Windows we only listen to `Ctrl+c`, the one of these signals that exists there. scriptc 0.6.0 refuses to listen to `SIGHUP`, and the system itself ends every program of a console that is closed.
+
+**The values of SQLite** have a class each (integer, real, text, blob), whatever their column declares. `src/engines/sqlite/values.ts` says how a class becomes a text and back, and `types.ts` is its `TypeRegistry`.
+
+- An integer is `42`, a real always has a point or an exponent (`3.0`, `1e+21`), and bytes are `\x00ff`. The text of a value and the type of its column give the class back: in a column of text, everything is text; elsewhere, what is written as one of the three others is one.
+- The number of a type (`typeNumbers`) tells its affinity. `numbers.type(declared)` gives it, and nothing else may: 0 is a column without a type, or declared as `ANY`. A computed column has the type of the values that it holds, when they all have the same.
+- `42` kept as text in a column without a type, or bytes in a column of text, look like a value of another class. The type of that column then has `heldOtherwise`, in that result only, and the cells that can be mistaken are locked. Without the lock, such a value is still never overwritten: the comparison with what was read finds no row.
+- `node:sqlite` puts U+FFFD in place of the bytes of a text that are not UTF-8, and does not say so. Every text with that character is therefore locked, one that really holds it included. A lock also covers the cells of a row whose key has such a value, its deletion and its copy (`src/ui/queue/value-lock.ts`).
+- What writes values gives the type of each parameter (`ListedStatement.paramTypes`), so that it is bound as its class. A parameter of the user is a text, which a column of numbers converts. Where no column does, it has to be written: `HAVING count(*) > CAST(:least AS INTEGER)`.
+- A codec writes a number as SQLite gives it back (`007` in an `INTEGER` is `7`), and refuses what SQLite would change without a word: an integer of more than 64 bits, a text in a column of numbers. `true` and `false` are `1` and `0` in a `BOOLEAN`, which is only a name for SQLite. Dates have no format of their own, so they are not checked.
+- The values of an import must go through `Codec.encode` before they are sent, which nothing else does for SQLite.
 
 #### Dialect
 
