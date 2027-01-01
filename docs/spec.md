@@ -1765,6 +1765,202 @@ After a change, and after a failure that may have changed something:
 - The rows of the table are dropped from every buffer that shows some: their columns may be gone. The Results tab says `public.orders has changed. R reads its rows again.` A buffer where nothing was typed reads them by itself, the next time that the Results tab is shown.
 - The buffer of a table that is dropped or renamed closes when nothing was typed in it, and stays as a scratch query otherwise. A renamed table is opened again under its new name when its buffer was on the screen. A new table is opened in the Structure tab.
 - Each statement that changes something is recorded in the history of the profile, with its outcome, so that it can be found again for a migration. The settings and the transaction around it are not.
+## Admin screens
+
+Designed in TSQL-107, and not built yet. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
+
+They are two kinds of screen, not one:
+
+- **Sizes, roles and grants are queries.** `:sizes`, `:roles` and `:grants` write a statement of the engine in the SQL panel and run it, as opening a table does. The rows are in the Results panel, where sorting, filtering, searching, copying, exporting and the chart already work. The user reads the SQL, changes it, or saves it with `:saveas`.
+- **Sessions are a view over the panels**, `:sessions`. It acts on what it lists, it reads again by itself, and it must answer while the connection of the user is busy. A result can do none of these.
+
+What was considered and dropped:
+
+| Dropped | Why |
+| --- | --- |
+| A seventh panel | The numbers of the panels never change, and every layout that is written has six. A list that is looked at once a week would cost room every day |
+| A results tab | A tab is about what is open in the buffer, and these are about the server |
+| One view with three tabs over the panels | It would need its own sort, filter, search, copy and export, which the grid has |
+| Reports that come with the program | A report is a file of the user, it hides SQL, and its SQL would depend on the engine. A user who wants the sizes in a report saves the statement as a snippet and adds it as a block |
+| Sessions as a query, with keys on its rows | It would wait behind the statement that the user wants to look into. In a transaction, PostgreSQL gives the same list each time |
+| A key for each of the four | They are rare. The commands are in the help and are completed by `Tab` |
+
+### Sizes, roles and grants
+
+| Command | What its rows are |
+| --- | --- |
+| `:sizes`, `:sizes tables` | the tables, the largest first, with their data, their indexes and both |
+| `:sizes indexes` | the indexes, the largest first, with their table |
+| `:sizes databases` | the databases of the server, or the file |
+| `:roles` | the roles, or the accounts, and what they may do on the whole server |
+| `:grants` | what each role was given on each object |
+
+- The statement goes in a buffer of its own, named `sizes`, `roles` or `grants`. It runs at once, with the focus on the rows. Typing the command again opens another buffer: `R` is what reads again. Nothing in the queue or in another buffer changes.
+- It is refused, with a message, without a connection and while a statement runs. In a transaction of the user, it runs in it.
+- They only read, so a read-only profile runs them too, through its usual protection. Their cells are locked, as those of every system table.
+- `:sizes` starts with `-- @chart hbar-stacked x=name y=total_mb`, so the Chart tab shows the share of each table.
+- Every engine gives the same names to the columns that mean the same: `schema`, `name`, `total_mb`, `data_bytes`, `index_bytes`, `total_bytes`, `estimated_rows`. Megabytes are for the reader and the chart, and bytes are exact.
+- Nothing in a statement comes from what was typed: the word after `:sizes` chooses one of three texts. To see one role or one schema, filter the rows.
+
+```
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · sizes ────────────────────────────────────╮
+│ ● shop-local      repo ││   2 SELECT n.nspname AS schema, c.relname AS name, │
+╰────────────────────────╯│   1   round(pg_total_relation_size(c.oid) / 104857 │
+╭─ 2 Schema ─────────────╮│ 3   pg_table_size(c.oid) AS data_bytes,            │
+│ ▾ public               │╰────────────────────────────────────────────────────╯
+│   t customers     2.0k │╭─ 6  Results  Chart  Explain ───────────────────────╮
+│   t order_items  50.0k ││ total_bytes ▼                                      │
+│   t orders       20.0k ││   ◻   schema  name         total_mb    data_bytes  │
+│ ▾ audit                ││   ◻   audit   events          118.4      79192064  │
+│   t events        1.0M ││   ◻   public  order_items       5.2       3448832  │
+│                        ││   ◻   public  orders            3.8       2818048  │
+╰────────────────────────╯╰─────────────────────────────── row 1 of 12 · 7 ms ─╯
+```
+
+By engine:
+
+| | PostgreSQL | MySQL, MariaDB | SQLite |
+| --- | --- | --- | --- |
+| Tables | `pg_table_size`, TOAST included, and `pg_indexes_size`. Each partition is a row, and their parent, which stores nothing, is not listed | `information_schema.tables`, for every database that the account sees. The numbers are those of the statistics, and the data of an InnoDB table is its primary key | `dbstat`, which reads every page of the file |
+| Indexes | `pg_relation_size` | `mysql.innodb_index_stats`: InnoDB only, and an account without the right to read that table gets the error of the server | `dbstat` |
+| Databases | `pg_database_size`. NULL for one that the role may not connect to | the sum of their tables | the file, and the part of it that `VACUUM` would give back |
+| Roles | `pg_roles`, without those whose name starts with `pg_`, and the roles that each one is a member of | one row for each account, with the number of its privileges on the server | none |
+| Grants | the database, the schemas, the tables, the views and the sequences, from their `acl`. The owner, who may do everything, is not listed, and everybody is `PUBLIC` | the server, the databases, the tables and the columns, from `information_schema`. An account without rights on `mysql` sees its own only | none |
+
+- On SQLite, `:roles` and `:grants` run nothing and say: `SQLite has no roles: who may read or write the file is decided by its permissions on the disk.` The help gives the same reason in place of the description (`Command.offered`).
+- `:grants` lists what was given, not what follows from it: a superuser, the member of a role and the owner of a table can do more.
+- `pg_total_relation_size` waits for a table that another session locks wholly, as `ALTER TABLE` does. `Ctrl+c` gives up, and `:sessions` shows who holds the lock.
+- `dbstat` takes time in proportion to the file: 0.06 to 0.25 s for 90 MB. The process that holds the file does it, so the interface goes on.
+- On MySQL and MariaDB, the privileges on the server have a row each: `GROUP_CONCAT` cuts what is longer than 1,024 bytes, and an account with all of them has more. `SHOW GRANTS` is never used, because MariaDB writes the hash of the password in it.
+
+**Roles and grants are only read.** A form that creates a role has a password to handle, and the privileges differ more between the engines than anything else here. `CREATE ROLE`, `GRANT` and `REVOKE` are typed in the SQL panel, where the history already leaves out what holds a password.
+
+### Sessions
+
+`:sessions` lists the sessions of the server, the ones to look at first. At 80x24:
+
+```
+ ╭─ Sessions of shop-local ───────────────────────────────────────────────────╮
+ │   id    user    database state             for  statement                  │
+ │ › 8165  app_rw  shop     waits for 8151   12 s  UPDATE orders SET status … │
+ │   8170  app_rw  shop     waits for 8165    9 s  UPDATE orders SET status … │
+ │   8203  etl     shop     running         6 min  SELECT * FROM audit.event… │
+ │   8151  ada     shop     in transaction 14 min  UPDATE orders SET total =… │
+ │   8149  ada     shop     idle              3 s  SELECT * FROM public.orde… │
+ │   8122  app_rw  shop     idle             40 s  COMMIT                     │
+ │   8077  admin   postgres hidden                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │ ────────────────────────────────────────────────────────────────────────── │
+ │ checkout-api from 10.0.4.17 · connected 3 h ago · transaction for 12 s     │
+ │ waits for a lock that 8151 holds                                           │
+ │ UPDATE orders                                                              │
+ │ SET status = 'paid'                                                        │
+ │ WHERE id = 1042                                                            │
+ │                                                                            │
+ ╰─────────────────────────────────────────── 7 sessions · 2 wait · 15:04:12 ─╯
+ NORMAL  shop-local › public.orders
+ x cancel · dd end · Enter use · y copy · R refresh · . server · Esc close
+```
+
+At 160x50 the box has 120 columns, as the history, and the list also has the application. The empty rows are left out here:
+
+```
+╭─ Sessions of shop-local ─────────────────────────────────────────────────────────────────────────────────────────────╮
+│   id     user      database   application      state              for  statement                                     │
+│ › 8165   app_rw    shop       checkout-api     waits for 8151    12 s  UPDATE orders SET status = 'paid' WHERE id =… │
+│   8170   app_rw    shop       checkout-api     waits for 8165     9 s  UPDATE orders SET status = 'void' WHERE id =… │
+│   8203   etl       shop       nightly-export   running          6 min  SELECT * FROM audit.events ORDER BY happened… │
+│   8151   ada       shop       psql             in transaction  14 min  UPDATE orders SET total = total WHERE id = 1… │
+│   8149   ada       shop       PostuiSQL (you)  idle               3 s  SELECT * FROM public.orders                   │
+│   8122   app_rw    shop       checkout-api     idle              40 s  COMMIT                                        │
+│   8077   admin     postgres                    hidden                                                                │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│ checkout-api from 10.0.4.17 · connected 3 h ago · transaction open for 12 s · waits for a lock that 8151 holds       │
+│                                                                                                                      │
+│ UPDATE orders                                                                                                        │
+│ SET status = 'paid'                                                                                                  │
+│ WHERE id = 1042                                                                                                      │
+╰───────────────────────────────────────────────────────────────────────────────────── 7 sessions · 2 wait · 15:04:12 ─╯
+```
+
+- The states are `waits for <id>`, `running`, `in transaction` (open, and nothing runs), `failed transaction`, `idle` and `hidden`. They are words, so nothing depends on a colour. The list is in that order, and the longest time first in each state.
+- The third of the rows below the line is about the session under the cursor, with the start of its statement. For a session that runs nothing, it is the last statement, and the line above says so.
+- A statement that seems to hold a password, by the rule of the history, is not shown, copied or opened: `(hidden: it seems to hold a password)` takes its place.
+- The processes of the server itself, such as the autovacuum of PostgreSQL, are hidden until `.` shows them, as the system schemas are.
+
+| Keys | What they do |
+| --- | --- |
+| the keys of lists, `/` included | move, and search |
+| `x` | cancel the statement of the session, after a question |
+| `dd` | end the session, after a question. A count is refused: one session at a time |
+| `Enter` | put the statement in the SQL panel, in a new buffer, and run nothing |
+| `y` | copy the statement |
+| `R` | read again now |
+| `.` | show or hide the processes of the server |
+| `Esc`, `q`, `Ctrl+c` | close |
+
+**It has a connection of its own**, opened with the view and closed with it, to the same target with the same password and options (`state.session`).
+
+- The connection of the user answers one statement at a time, and a statement that hangs is the first reason to open this view.
+- In a transaction, PostgreSQL gives the list of its first reading again and again, which a test on PostgreSQL 18 confirmed.
+- It costs one more session on the server while the view is open, and nothing otherwise. It is left out of the list.
+- When it cannot be opened, as on a server that has no connection left, the one of the user is used if nothing runs in it and no transaction is open. The view says so. That is when sessions have to be ended.
+
+**It reads again every 2 seconds** after the last answer, never twice at once, with a limit of 10 s. The cursor stays on its session, and goes to the next one when it is gone. It waits while a question is open, so that what is confirmed is what was read. A failure leaves the list as it was and is written in the border, with the time of the last one that worked.
+
+It belongs to the connection, so it closes when another one takes its place (`followConnection`). It can be opened while a statement of the user runs.
+
+What an account sees of the others:
+
+| | Without the right | The right |
+| --- | --- | --- |
+| PostgreSQL | every session with its id, role, database and application, and nothing else: they are `hidden` | `pg_read_all_stats`, which `pg_monitor` includes |
+| MySQL, MariaDB | its own sessions only, and neither transactions nor locks | `PROCESS` |
+
+When something is missing, a line above the list says what and which right gives it, in the words of the engine: `Only the sessions of this account are shown. PROCESS shows the others.`
+
+### Cancelling and ending
+
+`x` cancels what a session runs, and `dd` closes the session. Both act on the work of somebody else, so each one asks, every time, in a `danger` question: `Enter` alone answers no.
+
+```
+╭─ End session 8151 ─────────────────────────────────────────────────────────╮
+│ Close session 8151 of ada on shop (psql from 10.0.4.31)? It has been in a  │
+│ transaction for 14 min, which is rolled back. What it committed before     │
+│ stays. Its program can connect again. This cannot be undone.               │
+│                                                                            │
+│ SELECT pg_terminate_backend(pid) FROM pg_stat_activity                     │
+│ WHERE pid = 8151 AND backend_start = '2027-01-01 12:50:07.412+00';         │
+│                                                                            │
+│                                      End the session   [ Leave it alone ]  │
+╰────────────────────────────────────────────────────────────────────────────╯
+```
+
+- The question names the session, says what is lost, and shows the SQL exactly as it is sent.
+- **It never stops something else than what was shown.** A number can be given to another session, and a session can go on to its next statement while the user reads.
+  - PostgreSQL: the statement also compares `backend_start`, and `query_start` to cancel. It then finds nothing, and the message says that the session, or its statement, is over.
+  - MariaDB: `KILL QUERY ID <number of the statement>` cancels that statement only.
+  - MySQL has no such thing. The list is read once more just before `KILL QUERY <id>`, and nothing is sent when the statement is no longer the same. A statement that ends in the milliseconds between the two can still be followed by another one, which is then stopped.
+  - MySQL and MariaDB never give the number of a session again before they restart. `KILL CONNECTION <id>` also comes after a reading.
+- A hidden session can be neither cancelled nor ended: nobody should confirm what they cannot see. So can none of the processes of the server, except what the server lets a role cancel, such as an autovacuum.
+- `x` on a session that runs nothing says so, and that `dd` ends it. The session of the user in the list is refused too: `Ctrl+c` cancels its statement and `x` in Profiles closes it. It is known by `Connection.sessionId`, the number that the server gave at the login.
+- What the server refuses for lack of a right is shown in its own words. Nothing else is tried.
+- The message after it says what was asked, `Asked the server to end session 8151.`, and not that it is over: a session can take a while to undo its work. The list shows when it is gone.
+
+**A read-only profile refuses both, before anything is asked.** The two actions have `edits: true`, so the check of `src/ui/capability.ts` refuses them and hides their hints. `SessionRules.stop` also refuses a connection whose target is read-only. The server would not: for PostgreSQL, `pg_terminate_backend` is no write, and works in a read-only transaction. Typed in the SQL panel, that call still works for a role that has the right, as "Architecture" says of a read-only connection.
+
+What is undone and what stays:
+
+| | `x`, cancel | `dd`, end |
+| --- | --- | --- |
+| PostgreSQL | the statement is undone. In a transaction, all of it fails, and its program has to roll it back | the open transaction is rolled back and its locks are released |
+| MySQL, MariaDB | the statement is undone, and its transaction stays open with its locks | the open transaction is rolled back, which can take as long as it took to write. Rows written in a table without transactions stay |
+
+Neither is in a transaction of ours, and `ROLLBACK` takes neither back. What the other session had committed always stays.
+
+**SQLite** has no sessions: programs open the file by themselves, and it keeps no list of them. `:sessions` says it: `SQLite has no sessions: each program opens the file by itself. Close the program that holds it.`
 
 ### In the code
 
@@ -1837,3 +2033,54 @@ Throwaway programs, on macOS arm64 only: PostgreSQL 18.7, MySQL 8.4.13 and Maria
 - SQLite created a table of 1,000,000 rows again in 0.3 s with Node and 0.5 s natively, through our own connection. Its index, its view and the rows that reference it stayed. Cancelled in the middle, the file was as before. `DROP TABLE` on a table that others reference with `ON DELETE CASCADE` did delete their rows.
 - The screens above were drawn by the app on its sample data, with the forms and the keys of this design added for the drawing.
 - Not tried: Linux and Windows, older versions of the servers, partitioned tables, a table larger than the memory, and two programs that change one table at the same time. The tickets of each engine have tests for what can be tested.
+interface AdminRules {
+  readonly sizes: AdminQueries // tables, indexes, databases
+  readonly roles: AdminQuery
+  readonly grants: AdminQuery
+  readonly sessions: SessionRules | null
+  readonly withoutSessions: string // the sentence, when `sessions` is null
+}
+
+interface AdminQuery {
+  readonly sql: string | null // one statement that only reads, with its `-- @chart` line if any
+  readonly missing: string // the sentence, when `sql` is null
+}
+
+interface SessionRules {
+  readonly list: (connection: Connection, options: RequestOptions) => Promise<SessionList> // and what the account cannot see
+  readonly stopSql: (session: ServerSession, how: "cancel" | "end") => string
+  readonly effect: (session: ServerSession, how: "cancel" | "end") => string // for the question
+  readonly stop: (connection: Connection, session: ServerSession, how: "cancel" | "end") => Promise<boolean> // false: over already
+}
+```
+
+- It is `Engine.admin`, in a file `admin.ts` of each engine, with the sessions in `sessions.ts`. It is in the `Engine` and not in the driver, as `readPlan` is: it only needs a `Connection`, and the fakes need no new service. MySQL and MariaDB share theirs.
+- `src/ui` and `src/cli` name no engine and hold no SQL of a server. `ServerSession` has the same fields for all of them: id, start, user, database, application, client, state, seconds in that state and in the transaction, what blocks it, its statement, and what tells this statement from the next one.
+- `pg_blocking_pids` is only asked for sessions that wait for a lock, because it stops the lock manager of the server for a moment.
+- `performance_schema.processlist` is read from MySQL 8.0.22 on, where the one of `information_schema` gives a warning.
+- The feature of the interface is `src/ui/sessions/`, and the three commands that open a query are in `src/ui/admin/`. Neither adds a field to `AppState` beside its state file.
+
+### On the command line
+
+```
+postuisql schema sizes  <profile> [--of tables|indexes|databases]
+postuisql sessions list <profile> [--database <name>]
+```
+
+- `schema sizes` prints the rows of `:sizes`, without `total_mb`. Keys: `schema`, `name`, `table` (null except for an index), `data_bytes`, `index_bytes`, `total_bytes`, `estimated_rows`. One that means nothing for what is listed is null.
+- `sessions list` prints the sessions, its own left out. Keys: `id`, `user`, `database`, `application`, `client`, `state`, `state_seconds`, `transaction_seconds`, `blocked_by` (a JSON list of ids), `started_at`, `statement`. A statement that seems to hold a password is replaced there too. What the account cannot see is a warning on stderr.
+- Both take `--format table|json|csv`, only read, and work on a read-only profile. Nothing to list gives `[]` in JSON and `0`. An error of the server ends with `1`, a mistake in the command with `2`, a connection that fails with `3`, and `sessions list` on an engine without sessions with `4`.
+- **No command cancels or ends a session.** A script can already do it, in the open, with `query --write` and the SQL of its server. Without somebody to read a question, a command would only make it easier to stop the wrong one.
+- **Roles and grants have no command either**: `query` reads them, and their columns differ too much between the engines to be promised to scripts.
+- `sessions` becomes a command, so a profile with that name is opened with `postuisql -- sessions`.
+- The guide for agents has 383 of its 400 lines, and the lines of `v0.1.0` cannot change. So a command can be `brief`: the guide then has its usage and the names of its keys on one line, and its `--help` has the rest with the example. These two are.
+
+### Left out of this version
+
+- Creating and changing roles and grants, and what a role may do in the end, through its memberships.
+- The members of the roles of MySQL and MariaDB. `SHOW GRANTS FOR` gives them, typed by the user.
+- Ending several sessions at once, or those that match a rule.
+- Bloat, indexes that nothing uses, statistics of statements (`pg_stat_statements`), replication, and the settings of the server.
+- Graphs of the activity over time: nothing is kept between two readings.
+- A view of the locks. Who waits for whom is in the list.
+- Sizes beside each table in the Schema panel: they would be read for everybody at each connection.
