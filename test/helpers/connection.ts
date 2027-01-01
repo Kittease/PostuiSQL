@@ -60,6 +60,17 @@ export async function errorOf(promise: Promise<unknown>): Promise<unknown> {
   throw new Error("It did not fail.")
 }
 
+/**
+ * Waits until the call that was just made is on its way to the server, when no other one is before it.
+ * To stop it then never comes too early, nor too late on a machine that stops for a moment, as it can
+ * after a number of milliseconds.
+ */
+export function sent(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve)
+  })
+}
+
 /** Compares two values of one type, which scriptc needs to compile the comparison. */
 export function same<T>(actual: T, expected: T): void {
   assert.deepEqual(actual, expected)

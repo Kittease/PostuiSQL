@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { constants, copyFileSync, existsSync, readdirSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { describe, test } from "node:test"
-import { errorOf } from "../../../test/helpers/connection.ts"
+import { errorOf, sent } from "../../../test/helpers/connection.ts"
 import { timeLimit } from "../../../test/helpers/speed.ts"
 import {
   fileName,
@@ -607,18 +607,41 @@ describe("stopping a statement", () => {
 
   test("inside of transaction undoes it, and runs nothing more in it", async () => {
     await withFile(table, async (connection) => {
+      // The second one takes as long as on a slow machine, and the moment of the stop must not change.
+      const addedSlowly = `INSERT INTO t (name) SELECT 'a' FROM (${slowQuery.replace("1000000000", "5000000")})`
+      for (const first of [added, addedSlowly]) {
+        const controller = new AbortController()
+        const error = await serverError(
+          connection.transaction(async (transaction) => {
+            await transaction.query(first)
+            const slow = errorOf(transaction.query(slowQuery, { signal: controller.signal }))
+            await sent()
+            controller.abort()
+            await slow
+            await transaction.query(added)
+          }),
+        )
+        assert.equal(error.problem, "cancelled")
+        assert.equal(await readOne(connection, "SELECT count(*) FROM t"), "0")
+        same(connection.warnings, [])
+      }
+    })
+  })
+
+  test("before the turn of a call of transaction never sends it, and undoes the others", async () => {
+    await withFile(table, async (connection) => {
       const controller = new AbortController()
-      const running = serverError(
+      const error = await serverError(
         connection.transaction(async (transaction) => {
-          await transaction.query(added)
-          const slow = transaction.query(slowQuery, { signal: controller.signal })
-          await slow.catch(() => {})
-          await transaction.query(added)
+          const first = transaction.query(added)
+          const second = errorOf(transaction.query(added, { signal: controller.signal }))
+          await sent()
+          controller.abort()
+          await first
+          throw await second
         }),
       )
-      await pause(100)
-      controller.abort()
-      assert.equal((await running).problem, "cancelled")
+      assert.equal(error.problem, "cancelled")
       assert.equal(await readOne(connection, "SELECT count(*) FROM t"), "0")
       same(connection.warnings, [])
     })
