@@ -22,6 +22,18 @@ const cases: [
   ["a negative zero", "-0", 5, "-0", "'-0'", "'-0'"],
   ["no number at all", "1 or 1", 3, "'1 or 1'", "'1 or 1'", "'1 or 1'"],
   ["a boolean", "t", booleanType, "true", "true", "true"],
+  ["a boolean with another number", "5", booleanType, "5", "5", "5"],
+  // The server compares a FLOAT as a DOUBLE: only the exact value finds it.
+  ["a float", "0.1", 4, "0.10000000149011612", "'0.1'", "0.1"],
+  [
+    "the largest float",
+    "3.4028235e+38",
+    4,
+    "3.4028234663852886e+38",
+    "'3.4028234663852886e+38'",
+    "3.4028234663852886e+38",
+  ],
+  ["a float that is exact", "1.5", 4, "1.5", "'1.5'", "1.5"],
   ["a TINYINT", "1", 1, "1", "1", "1"],
   ["a bit string", "101", 16, "b'101'", "b'101'", "b'101'"],
   ["bytes", "\\x4142", bytesType(252), "X'4142'", "X'4142'", "X'4142'"],

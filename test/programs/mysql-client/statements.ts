@@ -95,9 +95,19 @@ function responder(sent: string[]): (message: Buffer, client: number) => Promise
     stop = resolve
   })
   let pages = 0
-  const shapes = valueColumns.map((packet, index) =>
-    index === 6 ? shaped(packet, 23, 3) : index === 8 ? shaped(packet, 3, 0) : packet,
-  )
+  const shapes = valueColumns.map((packet, index) => {
+    switch (index) {
+      case 4:
+        // As many decimals as the value needs.
+        return shaped(packet, 22, 31)
+      case 6:
+        return shaped(packet, 23, 3)
+      case 8:
+        return shaped(packet, 3, 0)
+      default:
+        return packet
+    }
+  })
   return async (message, client) => {
     const text = message.subarray(1).toString("utf8")
     const id = message.length > 4 ? message.readUInt8(1) : 0
