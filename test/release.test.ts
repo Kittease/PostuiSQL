@@ -220,8 +220,12 @@ Full list of commits: https://example.test/log
       "✨ feat(TSQL-199): close the backticks that quote a name",
       "✨ feat(TSQL-199): open MySQL and MariaDB servers",
       "👷 ci(TSQL-227): build the app once for the tests of a run",
+      "🐛 fix(TSQL-229): destroy the TLS socket before the one below it",
+      "✅ test(TSQL-230): give the slow runners more time",
     )
-    assert.deepEqual(text.match(/^## .*/gm), ["## Features", "## Maintenance"])
+    assert.deepEqual(text.match(/^## .*/gm), ["## Features", "## Bug fixes", "## Maintenance"])
+    assert.match(text, /^## Bug fixes\n\n- .* runs on Node: .* PostgreSQL .* \(abc4\)$/m)
+    assert.match(text, /^## Maintenance\n\n- .* \(abc3\)\n- .* \(abc5\)$/m)
     const features = text.split("\n").filter((line) => line.startsWith("- ") && /2\)$/.test(line))
     const order = [
       /^- \*\*open MySQL and MariaDB servers\*\*: .*`engine = "mysql"`.*`DATABASE_URL`/,

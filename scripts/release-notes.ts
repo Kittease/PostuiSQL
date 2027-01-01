@@ -141,6 +141,7 @@ const internalTickets = new Set([
   "TSQL-215",
   "TSQL-218",
   "TSQL-227",
+  "TSQL-230",
 ])
 
 /**
@@ -210,6 +211,10 @@ const wordings = new Map<string, string | readonly string[]>([
       "without a profile or a URL, `postuisql` now offers the server of a `DATABASE_URL` that starts with `mysql://` or `mariadb://`. It ignored such a URL before. As for the others, nothing connects before you press Enter",
       "MySQL and MariaDB are inside for everyone, so the download is larger: 9.6 MB in place of 8.7 MB on macOS arm64, 10.2 MB in place of 9.2 MB on macOS x64, 10.6 MB in place of 9.6 MB on Linux x64, 9.8 MB in place of 8.9 MB on Linux arm64, and 9.0 MB in place of 8.2 MB on Windows. PostuiSQL also takes about 0.3 MB more memory, 8.4 MB in place of 8.0 MB when it is connected and waits. Everything else works with PostgreSQL and with SQLite files as it did",
     ],
+  ],
+  [
+    "destroy the TLS socket before the one below it",
+    "on a system without an executable, such as Alpine, where the npm package runs on Node: giving up a connection just as its encryption starts could end PostuiSQL, with PostgreSQL as with the other servers. The executables did not have this problem",
   ],
   [
     "read paths with accents right in the Windows executable",
