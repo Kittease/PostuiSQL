@@ -140,6 +140,31 @@ jobs:
         if: failure()
         run: docker compose logs postgres
 
+  # SQLite is a file, so nothing is started, and its tests run on every system. Those that need no seed
+  # are in npm test.
+  sqlite:
+    name: Integration tests (SQLite, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - if: runner.os == 'Windows'
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.16.0
+      - run: npm ci
+      - run: npm run test:engine -- sqlite
+
   # A release does not run the jobs of an engine that it does not have: a failure there must not stop
   # it. GitHub counts a skipped job as a success. The ticket that adds the two files of the engine
   # removes the condition of its job: test/workflows.test.ts refuses one without the other.
