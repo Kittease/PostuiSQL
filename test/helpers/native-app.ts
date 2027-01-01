@@ -11,7 +11,10 @@ import { takeSlot } from "../../scripts/slots.ts"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
 
-/** How long the build of the app can take. It only catches a hang: CI needs 100 to 150 s on Linux. */
+/**
+ * How long the build of the app can take. It only catches a hang: on Linux, CI needs 80 to 150 s for
+ * it alone, and was seen to need more than 300 s beside other tests.
+ */
 const limitMs = 600_000
 
 /**
