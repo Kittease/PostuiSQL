@@ -604,7 +604,7 @@ Context: `panel:profiles`
 | --- | --- | --- |
 | `x` | `session.disconnect` | close the connection |
 | `n` | `profiles.new` | create a profile |
-| `N` | `profiles.new-other` | create a profile of SQLite |
+| `N` | `profiles.new-other` | create a profile of MariaDB, MySQL or SQLite |
 | `e` | `profiles.edit` | edit the profile |
 | `y` | `profiles.duplicate` | duplicate the profile |
 | `dd` | `profiles.delete` | delete the profile |
