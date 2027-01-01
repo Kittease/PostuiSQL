@@ -136,6 +136,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
 npm run db:up        # Postgres 18 on localhost:54329, database shop
 npm run db:reset     # restore the seed
 npm run test:int     # each test file gets its own database cloned from the seed template
+npm run test:engine -- postgresql   # only the tests of an engine, with the checks that all of them pass
 ```
 
 Several agents share this server. Never write to the `shop` database from a test: use the helper in `test/helpers/db.ts`. Do not stop, remove or reset the container unless your ticket is about it.

@@ -1215,13 +1215,17 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
 
 ### Tests of the engines
 
+Built, with PostgreSQL as the only engine.
+
 - **The tests of `v0.1.0` are the proof.** They change in their import lines only. When a function gains a dialect, `src/engines/postgresql/` exports the version bound to PostgreSQL, with the old name and arguments, and its tests import that one. For a function of the interface, which an engine cannot import, that version is in the `testing.ts` of its folder. `guard:tests` ignores the paths of imports and follows files that move.
 - The fakes of `src/core/fakes` stay PostgreSQL, and so does `--demo`.
 - Each engine has the same `shop` data, as far as its types go: `seed/*.sql` for PostgreSQL, where they are, `seed/mysql/` for MySQL and MariaDB, `seed/sqlite/`. A table that only makes sense for one engine is only there.
-- `docker-compose.yml` has one service per server, behind a profile so that `npm run db:up` still starts PostgreSQL alone: 54329 PostgreSQL, 54330 MySQL, 54331 MariaDB. SQLite is a file in a temporary directory.
-- `npm run test:int` still means PostgreSQL. `npm run test:int:<engine>` runs `src/engines/<engine>/**/*.int.test.ts` and `test/engines/<engine>/`, each file on a database of its own, and natively too.
-- One set of checks runs on every engine: connect, cancel, refuse writes when read-only, page to the last row, edit, conflict, apply, import, export, explain. What a capability turns off is checked to be refused, not skipped.
-- In CI each engine is a job of its own, so that PostgreSQL's takes no longer. MySQL and MariaDB run on Linux, SQLite on the three systems.
+- `docker-compose.yml` has one service per server. PostgreSQL has no profile, and any other is behind the profile named after its engine, so that `npm run db:up` starts PostgreSQL alone and `npm run db:up -- <engine>` that engine alone: 54329 PostgreSQL, 54330 MySQL, 54331 MariaDB. SQLite is a file in a temporary directory. `db:reset` takes an engine too, and `db:down` stops them all.
+- `scripts/servers.ts` lists the development servers, by the id of their engine: how one loads the seed, copies it, runs SQL without our client and drops a copy (`DevelopmentServer`). That of PostgreSQL is in `scripts/database.ts`. An engine without a server, such as SQLite, has no `service`. `createDatabaseOn(server)` of `test/helpers/db.ts` gives a test file a database of its own on any of them; `createTestDatabase()` stays that of PostgreSQL.
+- `npm run test:int` still means PostgreSQL, and leaves out the folders of the other engines. `npm run test:engine -- <engine>` runs `src/engines/<engine>/**/*.int.test.ts` and `test/engines/<engine>/`, each file on a database of its own. It is one script for all, because a test of `v0.1.0` lists those that run tests. They run natively too, with `passNatively` of `test/helpers/native-tests.ts`, in `test/engines/<engine>/native.int.test.ts`. For PostgreSQL that file has the common checks only: `test/connection-native.int.test.ts` runs the others.
+- One set of checks runs on every engine, `checkEngine` of `test/engines/checks.ts`, called by `test/engines/<engine>/checks.int.test.ts`: connect, the seed, cancel, refuse writes when read-only, page to the last row, edit, conflict, apply, import, export, explain. The engine gives what cannot be written the same way everywhere, such as a slow query and its own ways to write. What a capability turns off is checked to be refused, not skipped: with a `RefusedError`, by `connect` for a read-only target, by `CatalogService.databases` and by `readPlan`. `test/engines/checks.test.ts` proves it on engines in memory, since PostgreSQL has every capability.
+- In CI each engine is a job of its own, so that PostgreSQL's takes no longer: `integration` in `ci.yml` is that of PostgreSQL, and another engine adds one that runs `npm run db:up -- <engine>` and `npm run test:engine -- <engine>`. MySQL and MariaDB run on Linux, SQLite on the three systems.
+- `test/servers.test.ts` fails when an engine of the app has no server, no common checks, no native run of them or no job in CI.
 
 ### What must survive
 
@@ -1312,7 +1316,7 @@ It fails when a test, a snapshot, or a line of `docs/keys.md` or `docs/cli.md` o
 
 - Unit tests (`*.test.ts`, node:test) next to the code.
 - UI tests drive the real app headlessly on fakes (`openUiTest` in `test/helpers/ui.ts`): press keys, read the screen, assert.
-- Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere. Those of `src/pg`, `src/db` and `src/engines/postgresql` run a second time compiled to a native executable, TLS included, against a server started by the test with the certificates of `test/fixtures/tls/`. `test/cli.int.test.ts` runs the command line itself, with Node and as a native executable.
+- Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere. Those of `src/pg`, `src/db`, `src/engines/postgresql` and `test/engines/postgresql` run a second time compiled to a native executable, TLS included, against a server started by the test with the certificates of `test/fixtures/tls/`. `test/cli.int.test.ts` runs the command line itself, with Node and as a native executable.
 - End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
 - CI (`.github/workflows/ci.yml`) runs the steps of `npm run verify` on Linux, macOS and Windows, the keychain test on macOS and Windows, the clipboard test on all three (on Linux with `xclip`, in a virtual screen), the interface in a pseudo console on Windows (`test/windows-console.int.test.ts`), and, on Linux, the integration tests and `npm run guard:tests`. Windows builds need `zig`, which scriptc links with there. A step runs even when an earlier one failed.
 - `.github/workflows/binaries.yml` runs `npm run package` for each target on a runner of that system, which runs the packed binary before uploading it.

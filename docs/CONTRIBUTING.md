@@ -31,6 +31,7 @@ To make the native executable, run `npm run build`, which writes `dist/postuisql
 npm run verify      # everything that needs no server, as CI does
 npm run test:int    # the tests that need the development database
 npm run test:e2e    # only the scenarios of test/e2e/, in less than a minute
+npm run test:engine -- postgresql   # only the tests of that engine
 npm run format      # fix the format
 ```
 
@@ -70,6 +71,8 @@ npm run db:psql     # open psql on the shop database
 npm run db:reset    # put the shop database back to the seed
 npm run db:down     # stop the server and keep its data
 ```
+
+`db:up` and `db:reset` take the id of an engine, as in `npm run db:up -- postgresql`. Without one they are for PostgreSQL, the only engine today.
 
 To open it in PostuiSQL:
 
@@ -129,5 +132,7 @@ test("counts the events", () => {
 `db.url()` returns the connection URL of the copy, and `db.url("readonly")` the same for the read-only role. Never write to `shop` from a test.
 
 Roles belong to the whole server, which other runs use at the same time. A test that needs one calls `db.createRole()`, which gives it a name of its own and drops it after the database.
+
+`test/engines/checks.ts` has what every engine must do, and `test/engines/postgresql/` runs it on PostgreSQL. [spec.md](spec.md) says what another engine needs, in "Tests of the engines".
 
 `test/e2e/` holds the scenarios: someone at the keyboard, from the connection to what is left in the database, at 80x24 and at 160x50. One of them builds the executable and opens it in a terminal, with the `script` command: Windows has none, so it is skipped there. `npm run test:int` runs them with the others, and `npm run test:e2e` runs them alone. `test/helpers/scenario.ts` has what they share.
