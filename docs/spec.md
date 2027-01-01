@@ -402,6 +402,7 @@ Each table, snippet or scratch query that is opened is a buffer, with its own te
 
 - `:explain analyze` runs the statement to measure it, always inside a transaction that is rolled back, or back to a savepoint when the user has a transaction open. It therefore asks nothing, even for a `DELETE` without `WHERE`. What PostgreSQL never rolls back, such as the values taken from a sequence, stays.
 - The values of the `:name` parameters are asked for as when the statement runs, and the plan is the one for these values.
+- An engine that cannot measure a statement does not offer it: the help, the command line and the empty tab leave `analyze` out. Typed all the same, it says why before it asks for anything.
 - On a read-only profile, a statement that writes is not measured. Without `analyze` it can be planned, as nothing runs.
 - Each node has a bar: its own time, then the time of those below it. Without `analyze`, it is the cost. The heading has a legend, `█ own ░ below`, in the colours of the bars. It is beside them, since it would look like one more bar above them, and is left out when there is no room for all of it. `*` marks the node with the most time of its own, and `!` those whose rows the planner missed by more than a factor of 10. The border says it in words for the node under the cursor.
 - The total is the time of the top node. The details of that node also have the times of planning and execution, triggers included.
@@ -1220,8 +1221,13 @@ Which schemas belong to the system is a question to the dialect (`isSystemSchema
 #### Plans, import and export
 
 - `readPlan` gives a tree of `PlanNode` (`src/core/plan.ts`). The label of a node is made by the engine, and the interface only makes it safe to show. Costs, rows and times can be null: the Explain tab leaves out what no node has, such as the bars and their column without costs and times. It never shows a cost among times.
+- `capabilities.explain` says what can be measured, and `src/ui/explain/measuring.ts` what the user is told about the rest. A command whose help depends on the engine has `Command.offered`.
 - The position of an error of `readPlan` is the one in the statement that was given, whatever the engine sent around it.
 - PostgreSQL always has its costs and the rows that it expects: its own `PlanNode`, in `src/engines/postgresql/explain.ts`, says so. `datasource.ts`, beside it, reads it to choose its windows.
+- **SQLite** has `readPlan` in `src/engines/sqlite/explain.ts`, for an engine whose `explain` is `plan`. No engine uses it yet, so it cannot be reached from the app.
+  - It reads `EXPLAIN QUERY PLAN`, which has no cost, time or count of rows. Its steps are under a node `QUERY PLAN`, as in the program `sqlite3`. The table and the index of a step are only in its label: SQLite writes the alias in place of the table, and quotes no name. `Enter` shows the whole step, whose end can be cut in a narrow panel. The plan is copied as JSON, a row of the answer on each line.
+  - A statement for which SQLite gives no step, such as `INSERT ... VALUES`, `CREATE TABLE` or a `DELETE` of a whole table, is refused with the reason. So is a `PRAGMA`: SQLite applies `EXPLAIN PRAGMA foreign_keys = 0`.
+  - To cancel a plan only stops waiting for it. The statement goes on for a few milliseconds, as stopping it would end the session, and the transaction of the user with it.
 - An import checks values with the codecs and inserts them through the driver. `src/db/import.ts` cuts the rows and looks for the one at fault. How many parameters a statement takes, and what an error says about the rows, the value and the columns, are the engine's: `ImportRules`, which `createDataService` receives.
 - CSV and JSON are the same for every engine. The SQL export uses `literal` with `export`, the names of the dialect, `identityOverride` and `defaultRow`.
 
