@@ -294,6 +294,7 @@ const withKeywords: Dialect = {
   isSystemSchema: inventedDialect.isSystemSchema,
   searchedFirst: inventedDialect.searchedFirst,
   transaction: inventedDialect.transaction,
+  commits: inventedDialect.commits,
   identityOverride: inventedDialect.identityOverride,
   defaultRow: inventedDialect.defaultRow,
 }

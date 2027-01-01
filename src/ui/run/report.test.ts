@@ -1,9 +1,12 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import type { Notice } from "../../core/index.ts"
+import { mysqlDialect } from "../../engines/mysql/dialect.ts"
+import { postgresqlDialect } from "../../engines/postgresql/dialect.ts"
 import { splitStatements } from "../../engines/postgresql/sql.ts"
+import { splitStatements as splitWith } from "../../sql/statements.ts"
 import { writeDuration } from "../duration.ts"
-import { describeRisks, reportOf, summaryOf } from "./report.ts"
+import { committedBy, describeCommits, describeRisks, reportOf, summaryOf } from "./report.ts"
 import type { RunFailure, StatementResult } from "./run.state.ts"
 
 function result(
@@ -59,6 +62,36 @@ describe("the statements to confirm", () => {
     const text = describeRisks(splitStatements(long.repeat(5)))
     assert.equal(text.split("…").length - 1, 3)
     assert.match(text, /\n\nAnd 2 more like these\.$/)
+  })
+})
+
+describe("the statements that commit the transaction that is open", () => {
+  const found = (sql: string, isOpen: boolean, dialect = mysqlDialect) =>
+    committedBy(splitWith(sql, dialect), isOpen, dialect).map(({ text }) => text)
+
+  test("are those of the engine, once one is open", () => {
+    const sql = "create table a (id int); drop table a"
+    assert.deepEqual(found(sql, true), ["create table a (id int)"])
+    assert.deepEqual(found(sql, false), [])
+    assert.deepEqual(found(`begin; update a set b = 1; ${sql}`, false), ["create table a (id int)"])
+    assert.deepEqual(found("start transaction; commit; drop table a", false), [])
+    assert.deepEqual(found("rollback to savepoint s; drop table a", true), ["drop table a"])
+    assert.deepEqual(found("rollback; drop table a", true), [])
+    assert.deepEqual(found("create temporary table a (id int); lock tables a read", true), [
+      "lock tables a read",
+    ])
+  })
+
+  test("are none for PostgreSQL", () => {
+    assert.deepEqual(found("drop table a; truncate b", true, postgresqlDialect), [])
+  })
+
+  test("are said to be out of reach of ROLLBACK", () => {
+    const statements = splitWith("drop table a", mysqlDialect)
+    assert.equal(
+      describeCommits(statements, mysqlDialect),
+      "drop table a\nIt commits the transaction that is open: ROLLBACK will no longer undo what was done before it.",
+    )
   })
 })
 

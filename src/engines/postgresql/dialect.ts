@@ -51,6 +51,8 @@ export const postgresqlDialect: Dialect = {
   isSystemSchema: (schema) => schema === "information_schema" || /^pg_(?!temp_)/.test(schema),
   searchedFirst: ["pg_catalog"],
   transaction: { begin: "BEGIN", commit: "COMMIT", rollback: "ROLLBACK" },
+  // What cannot be undone, such as VACUUM, is refused in a transaction.
+  commits: () => false,
   identityOverride: "OVERRIDING SYSTEM VALUE",
   defaultRow: "DEFAULT VALUES",
 }

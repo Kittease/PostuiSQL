@@ -2,6 +2,7 @@
 // statements commit what was written before them, so nothing could be undone any more.
 import { RefusedError } from "../../../core/index.ts"
 import type { Statement } from "../../../sql/statements.ts"
+import { commits, firstWord } from "../commits.ts"
 
 /** What a runner lets through. */
 export interface RunnerRules {
@@ -11,20 +12,14 @@ export interface RunnerRules {
   readonly readOnly: boolean
 }
 
-/** The first word of a statement in upper case, even in a comment that the server runs. */
+/** The first word of a statement, as `firstWord` gives it. */
 export function verbOf({ text }: Statement): string {
-  return (/^(?:[\s(]|\/\*M?!\d*)*([a-z]+)/i.exec(text)?.[1] ?? "").toUpperCase()
+  return firstWord(text)
 }
 
 /** The statements of the kind `other` that only read, whatever they call. */
 const reading: ReadonlySet<string> = new Set([
   ...["ANALYZE", "DESC", "DESCRIBE", "DO", "EXPLAIN", "HELP", "SHOW", "USE"],
-])
-
-/** Those that commit what was written before them, besides the definition of tables and accounts. */
-const committing: ReadonlySet<string> = new Set([
-  ...["CACHE", "CHANGE", "CHECK", "FLUSH", "LOCK", "OPTIMIZE", "PURGE", "REPAIR", "RESET"],
-  ...["START", "STOP", "UNLOCK"],
 ])
 
 /**
@@ -33,23 +28,6 @@ const committing: ReadonlySet<string> = new Set([
  */
 export function mayWrite(statement: Statement): boolean {
   return statement.writes || (statement.kind === "other" && !reading.has(verbOf(statement)))
-}
-
-function commits(statement: Statement): boolean {
-  const { kind, text } = statement
-  switch (kind) {
-    case "ddl":
-      return !/^(?:create(?:\s+or\s+replace)?|drop)\s+temporary\b/i.test(text)
-    case "set":
-      return /\bautocommit\b/i.test(text)
-    case "other":
-      return (
-        committing.has(verbOf(statement)) ||
-        /^analyze\s+(?:(?:local|no_write_to_binlog)\s+)?tables?\b/i.test(text)
-      )
-    default:
-      return false
-  }
 }
 
 /** Throws a `RefusedError` for a statement that the rules do not let through. */
@@ -64,7 +42,7 @@ export function checkRules(statement: Statement, { inTransaction, readOnly }: Ru
       `${verb} is refused here: these statements already run in one transaction, which ends by itself. Remove it to run the rest.`,
     )
   }
-  if (commits(statement)) {
+  if (commits(kind, text)) {
     throw new RefusedError(
       `${verb} is refused here: it would commit the transaction that it runs in, so nothing could be undone. Run it on its own.`,
     )

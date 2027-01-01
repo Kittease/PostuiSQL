@@ -239,6 +239,11 @@ export interface Dialect {
   readonly searchedFirst: readonly string[]
   readonly transaction: TransactionWords
   /**
+   * Whether a statement commits the transaction that it runs in, without being `COMMIT`, as
+   * `CREATE TABLE` does on some servers: nothing that came before it can be undone any more.
+   */
+  readonly commits: (kind: StatementKind, text: string) => boolean
+  /**
    * What an `INSERT` needs between its columns and `VALUES` to write in an identity column that the
    * server always numbers itself, or an empty text when it needs nothing.
    */

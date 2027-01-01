@@ -80,6 +80,7 @@ export const sqliteDialect: Dialect = {
   searchedFirst: ["temp"],
   // The right to write is asked for at once: halfway, another program could have taken it.
   transaction: { begin: "BEGIN IMMEDIATE", commit: "COMMIT", rollback: "ROLLBACK" },
+  commits: () => false,
   identityOverride: "",
   defaultRow: "DEFAULT VALUES",
 }

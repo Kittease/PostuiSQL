@@ -1,6 +1,7 @@
 // What the SQL of MySQL and MariaDB has in common, which is most of it.
 import type { CompletionWords, Dialect } from "../../core/index.ts"
 import { classify, nesting } from "./classify.ts"
+import { commits } from "./commits.ts"
 import { formatWords } from "./format-words.ts"
 import { createLiteral } from "./literal.ts"
 import { precedesPassword } from "./passwords.ts"
@@ -101,6 +102,7 @@ export function createDialect({
     isSystemSchema: (schema) => systemSchemas.has(schema.toLowerCase()),
     searchedFirst: [],
     transaction: { begin: "START TRANSACTION", commit: "COMMIT", rollback: "ROLLBACK" },
+    commits,
     identityOverride: "",
     defaultRow: "() VALUES ()",
   }

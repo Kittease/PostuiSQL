@@ -1,6 +1,7 @@
 // What a run did, in words: for the status line, and for the Results tab.
 import { truncate } from "tui"
 import {
+  type Dialect,
   type Notice,
   type StatementRisk,
   type TransactionState,
@@ -58,6 +59,54 @@ export function describeRisks(statements: readonly Statement[]): string {
     described.push(`And ${left} more like ${left === 1 ? "this" : "these"}.`)
   }
   return described.join("\n\n")
+}
+
+/** Whether a transaction of the user is open after a statement that is about one. */
+function isOpenAfter(text: string, isOpen: boolean): boolean {
+  if (/^(?:begin|start)\b/i.test(text)) {
+    return true
+  }
+  const isEnd =
+    /^(?:commit|end|abort|rollback)\b/i.test(text) &&
+    !/^rollback\s+(?:\w+\s+)?to\b/i.test(text) &&
+    !/\band\s+chain\b/i.test(text)
+  return isOpen && !isEnd
+}
+
+/**
+ * The statements that would commit a transaction of the user, without being told to.
+ *
+ * @param isOpen whether one is open before the first statement.
+ */
+export function committedBy(
+  statements: readonly Statement[],
+  isOpen: boolean,
+  dialect: Dialect,
+): readonly Statement[] {
+  const found: Statement[] = []
+  let open = isOpen
+  for (const statement of statements) {
+    const { kind, text } = statement
+    if (kind === "transaction") {
+      open = isOpenAfter(text, open)
+    } else if (dialect.commits(kind, text)) {
+      if (open) {
+        found.push(statement)
+      }
+      open = false
+    }
+  }
+  return found
+}
+
+/** Says that what came before these statements can no longer be undone. */
+export function describeCommits(statements: readonly Statement[], dialect: Dialect): string {
+  const quoted = statements.map(({ text }) => excerptOf(text))
+  const { rollback } = dialect.transaction
+  return [
+    ...quoted,
+    `It commits the transaction that is open: ${rollback} will no longer undo what was done before it.`,
+  ].join("\n")
 }
 
 /** Says that statements which wrote something would do it again. */

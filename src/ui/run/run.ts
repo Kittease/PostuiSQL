@@ -33,7 +33,7 @@ import { bringPanels, showPanel } from "../panel-sizes/arrangement.ts"
 import { describeProfile } from "../profile-name.ts"
 import type { AppState, Notification } from "../state.ts"
 import { askParameters } from "./parameters.ts"
-import { describeRepeat, describeRisks, summaryOf } from "./report.ts"
+import { committedBy, describeCommits, describeRepeat, describeRisks, summaryOf } from "./report.ts"
 import { type CellPlace, showRows } from "./rows.ts"
 import type { RunFailure, StatementResult } from "./run.state.ts"
 
@@ -386,13 +386,24 @@ async function mayRun(
 ): Promise<boolean> {
   const risky = statements.filter(({ risks }) => risks.length > 0)
   const written = repeated ? statements.filter(({ writes }) => writes) : []
-  if (connection.target.readOnly || (risky.length === 0 && written.length === 0)) {
+  const { dialect } = engineOf(connection.target)
+  const isOpen = connection.transactionState === "in-transaction"
+  const committing = committedBy(statements, isOpen, dialect)
+  const reasons = [
+    ...(risky.length > 0
+      ? [describeRisks(risky)]
+      : written.length > 0
+        ? [describeRepeat(written)]
+        : []),
+    ...(committing.length > 0 ? [describeCommits(committing, dialect)] : []),
+  ]
+  if (connection.target.readOnly || reasons.length === 0) {
     return true
   }
   const name = describeProfile(app.state) ?? connection.target.database
   return confirm(app, {
     title: `Run ${repeated ? "again " : ""}on ${name}?`,
-    message: risky.length > 0 ? describeRisks(risky) : describeRepeat(written),
+    message: reasons.join("\n\n"),
     yes: "Run",
     danger: true,
   })
