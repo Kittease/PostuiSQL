@@ -11,6 +11,8 @@ import { isFree, switchDatabase, untilAborted } from "./session.ts"
 /** The command that changes the database. */
 export function databaseCommands(app: App): readonly Command[] {
   const engine = () => engineOfSession(app.state.session)
+  /** Without other databases, a file has only one, and a server lists its own as schemas. */
+  const isFile = () => engine().profile.files !== null
   return [
     {
       name: "db",
@@ -19,11 +21,16 @@ export function databaseCommands(app: App): readonly Command[] {
       offered: () =>
         engine().capabilities.databases
           ? null
-          : { argument: null, description: `not for ${engine().name}: use another profile` },
+          : {
+              argument: null,
+              description: `not for ${engine().name}: ${isFile() ? "use another profile" : "see the Schema panel"}`,
+            },
       run: (argument) => {
         const { capabilities, name } = engine()
         if (!capabilities.databases) {
-          const message = `${name} has one database per connection. Open another profile.`
+          const message = isFile()
+            ? `${name} has one database per connection. Open another profile.`
+            : `One connection shows every database of ${name}: see the Schema panel.`
           notify(app.state, message, "warning")
           return
         }

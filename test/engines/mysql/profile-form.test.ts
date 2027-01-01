@@ -129,6 +129,18 @@ for (const [columns, rows] of [
       assert.equal(connection?.target.allowCleartextPassword, true)
     })
 
+    test(":db says that the Schema panel has every database", async () => {
+      const ui = await open(columns, rows, shop)
+      await press(ui, "enter", ":")
+      ui.terminal.type("db other")
+      await press(ui, "enter")
+      assert.match(
+        ui.screen(),
+        /One connection shows every database of MySQL: see the Schema panel\./,
+      )
+      assert.equal(ui.app.state.session.connection?.target.database, "shop")
+    })
+
     test("a URL that is saved keeps the consent", async () => {
       const ui = await open(columns, rows)
       const server = serverOf("mysql://ada@db.internal/shop?allow_cleartext_password=true")
