@@ -29,8 +29,13 @@ function endAll(): void {
   }
 }
 
-/** What stops a program that does not listen to it, without an `exit` event. */
-const endingSignals = ["SIGHUP", "SIGINT", "SIGTERM"] as const
+/**
+ * What stops a program that does not listen to it, without an `exit` event. Windows only has `Ctrl+C`
+ * of these, and scriptc refuses to listen to SIGHUP there. When it closes a console, or for
+ * `Ctrl+Break`, Windows ends every program of the console itself.
+ */
+const endingSignals: readonly NodeJS.Signals[] =
+  process.platform === "win32" ? ["SIGINT"] : ["SIGHUP", "SIGINT", "SIGTERM"]
 
 function onSignal(signal: NodeJS.Signals): void {
   if (process.listenerCount(signal) > 1) {
@@ -48,12 +53,13 @@ function keep(child: ChildProcess): void {
     endsWithUs = true
     process.on("exit", endAll)
   }
-  if (running.size === 0) {
+  // First, so that nothing that fails below leaves a process that nobody ends.
+  running.add(child)
+  if (running.size === 1) {
     for (const signal of endingSignals) {
       process.on(signal, onSignal)
     }
   }
-  running.add(child)
 }
 
 /** Forgets a process that ended. Without any, signals have their usual effect again. */

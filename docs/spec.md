@@ -1177,6 +1177,7 @@ A capability is added when the interface has something to hide or to say differe
 - SQLite knows its tables, columns and types by their names. `SqliteConnection.numbers` numbers them: the catalog must ask it, so that the fields of a result name the same ones.
 - The process never outlives ours, whatever it does: it ends when the connection is closed, when we exit, when a signal stops us, and by itself when we disappear. After `kill -9` of ours, it first ends the statement that it runs.
 - `Ctrl+c` in a terminal reaches both processes. Ours decides, as the other ignores it unless a statement runs.
+- On Windows we only listen to `Ctrl+c`, the one of these signals that exists there. scriptc 0.6.0 refuses to listen to `SIGHUP`, and the system itself ends every program of a console that is closed.
 
 #### Dialect
 
