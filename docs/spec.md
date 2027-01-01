@@ -1278,6 +1278,17 @@ Which schemas belong to the system is a question to the dialect (`isSystemSchema
 - The count of rows is the one of `ANALYZE`, and is not known before.
 - `Relation.rowNumber` is `rowid` for a table without a primary key. A table `WITHOUT ROWID` has a key, a virtual table numbers its rows as it wants, and in a table with a column named `rowid` the name means that column: these have none.
 
+**MySQL and MariaDB** share their catalog, in `src/engines/mysql/` (`create-catalog.ts`): each has a `createCatalogService`, in the `catalog.ts` of its folder. No driver uses them yet, so they cannot be reached from the app.
+
+- It reads `information_schema`, whole: a schema is a database, and those that the account may see are all listed, with those of the system. The rows are put together by our code, because MariaDB compares the names there without their case. A snapshot of a thousand tables takes about 0.1 s.
+- Both servers give the same model of the same tables. A type is written as MySQL 8 does, without the widths that only say how a number is shown, and `tinyint(1)` is `boolean`. A default is SQL, such as `'EUR'`, `0` or `CURRENT_TIMESTAMP`. `RESTRICT` and `NO ACTION` mean the same there, and both are `no-action`. Only the names of the checks differ, since the servers choose them, and the SQL of what one of them rewrites.
+- JSON is a `longtext` with a check for MariaDB. The catalog shows `json` and leaves that check out. An account that can read single tables, and not the whole database, does not see the checks: its JSON columns are then `longtext`.
+- An index has the name that the server gives, and is written with the length of a prefix, `DESC`, `INVISIBLE` or `IGNORED`. A unique index on an expression is not a key. Every foreign key has an index, which the server adds.
+- The DDL is `SHOW CREATE TABLE`, then `SHOW CREATE TRIGGER` for each trigger, in the order that they run. A trigger with semicolons is between two `DELIMITER` commands, which our editor and the programs of the servers read. `ON UPDATE CURRENT_TIMESTAMP` is only there, since the model has no place for it.
+- The count of rows is that of the statistics of InnoDB, and is not known while it is 0: a table that was just filled can say so. The session of MySQL asks for the count of the moment (`information_schema_stats_expiry`), which is up to a day old otherwise.
+- The servers keep an emoji in a label of an `ENUM` or a `SET` as `?`, in their own statements too. When a label has a `?`, the labels are not offered, so that none is wrong.
+- Sequences and temporary tables are not listed. A view whose table is gone has no columns. An account without the privilege `TRIGGER` sees no trigger.
+
 #### Change queue
 
 - Merging changes, their order and the report of a conflict are shared, in `src/db/changeset.ts` and `src/db/apply.ts`. `buildChanges` calls the first with a function that writes one row, and `render` of `src/db/change-parts.ts` makes what is sent and what is shown from the same parts. `buildComparison` writes the query that tells which columns changed. The driver gives them the engine, with `createDataService` of `src/db/data.ts`, which also takes how a statement is opened: `openDataSource` for PostgreSQL. The engine writes the SQL: PostgreSQL compares with `IS NOT DISTINCT FROM`, MySQL with `<=>`, SQLite with `IS`.
