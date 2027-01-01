@@ -12,6 +12,24 @@ export const rfcExchange = {
   final: "v=6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4=",
 }
 
+/**
+ * The same exchange with the other two headers, computed with the `hashlib` of Python. The login is
+ * bound to `test/fixtures/tls/server.crt`, whose hash was made with OpenSSL.
+ */
+export const boundExchanges = {
+  certificateHash: "8de15d4c33a1f11b3254a0096b85ee0907059f5bf3ba70ec30757a88f0995aca",
+  notOffered: {
+    response:
+      "c=eSws,r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0,p=FoqiHTtQEDE8lz1CdaEe3tK4mS+iMDTl77SPyDS53DY=",
+    final: "v=dI4KpiQJwBr1+V+K6U1dA6l6I4I9DUNXWND4pcpRU3U=",
+  },
+  bound: {
+    response:
+      "c=cD10bHMtc2VydmVyLWVuZC1wb2ludCwsjeFdTDOh8RsyVKAJa4XuCQcFn1vzunDsMHV6iPCZWso=,r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0,p=LRPBs1CWdsnau5EFpLmceKo/lprZyUfUttgEDjP3FQk=",
+    final: "v=t3IOPHm11OCmkbrmiNTCsgQ8JydH/ktdFkPtnaoa3F8=",
+  },
+}
+
 /** Passwords with the hash PostgreSQL 18 stored for each (`pg_authid.rolpassword`). */
 export const storedPasswords = [
   {
@@ -40,10 +58,14 @@ export class ScramServer {
   readonly #iterations: string
   readonly #storedKey: Buffer
   readonly #serverKey: Buffer
+  readonly #certificateHash: Buffer
+  #header = ""
   #first = ""
   #challenge = ""
 
-  constructor(stored: string) {
+  /** `certificateHash` is the one of its own certificate, for a login that is bound to it. */
+  constructor(stored: string, certificateHash: Buffer = Buffer.alloc(0)) {
+    this.#certificateHash = certificateHash
     const [, parameters = "", keys = ""] = stored.split("$")
     const [iterations = "", salt = ""] = parameters.split(":")
     const [storedKey = "", serverKey = ""] = keys.split(":")
@@ -55,15 +77,29 @@ export class ScramServer {
 
   /** Answers the first message of the client. */
   challenge(first: Buffer): Buffer {
-    this.#first = first.toString("utf8").slice("n,,".length)
+    const text = first.toString("utf8")
+    const end = text.indexOf(",,") + 2
+    this.#header = text.slice(0, end)
+    this.#first = text.slice(end)
     const nonce = this.#first.slice(this.#first.indexOf("r=") + 2)
     this.#challenge = `r=${nonce}SERVER,s=${this.#salt},i=${this.#iterations}`
     return Buffer.from(this.#challenge)
   }
 
-  /** Answers the proof of the client, or returns null when the password is wrong. */
+  /**
+   * Answers the proof of the client, or returns null when the password is wrong or when the login is
+   * bound to another certificate.
+   */
   final(response: Buffer): Buffer | null {
     const [unproven = "", proof = ""] = response.toString("utf8").split(",p=")
+    const isBound = this.#header.startsWith("p=")
+    const binding = Buffer.concat([
+      Buffer.from(this.#header),
+      isBound ? this.#certificateHash : Buffer.alloc(0),
+    ])
+    if (!unproven.startsWith(`c=${binding.toString("base64")},`)) {
+      return null
+    }
     const exchange = `${this.#first},${this.#challenge},${unproven}`
     const signature = createHmac("sha256", this.#storedKey).update(exchange).digest()
     const key = Buffer.from(proof, "base64")
