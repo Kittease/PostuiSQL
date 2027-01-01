@@ -15,9 +15,15 @@ export const expected: readonly string[] = [
   "0) A ) closes nothing. Remove it, or open it before.",
   "/*!50001 0 */ The server runs what is in a comment that starts with /*!50001. Write it without the comment.",
   "delimiter = ',' accepted",
+  "0, drop column b A comma adds another part to the statement, and this field is only one. Remove it, or write it in parentheses.",
+  "list: a, lower(b) desc accepted",
+  "list: a, b; c A semicolon ends the statement, and this is only a part of it. Remove it.",
 ]
 
+const lists: readonly string[] = ["", "a", "a, lower(b) desc", "a, b; c", "a, (b"]
+
 const pieces: readonly string[] = [
+  "0, drop column b",
   "",
   "'a;b'",
   "now()",
@@ -43,6 +49,9 @@ const pieces: readonly string[] = [
 function show(name: string, dialect: Dialect): void {
   console.log(`== ${name}`)
   for (const sql of pieces) console.log(sql, fragmentProblem(sql, dialect) ?? "accepted")
+  for (const sql of lists) {
+    console.log("list:", sql, fragmentProblem(sql, dialect, { isList: true }) ?? "accepted")
+  }
 }
 
 export async function run(): Promise<void> {

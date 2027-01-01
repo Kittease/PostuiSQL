@@ -33,14 +33,29 @@ function tokenProblem(token: Token): string | null {
   }
 }
 
+/** What the field of a form takes. */
+export interface FragmentOptions {
+  /**
+   * Whether the field is a list, whose parts are separated by commas: the columns or expressions of
+   * an index, and the columns of a primary key, a unique constraint or a foreign key. False by
+   * default, as for a type, a default, a check, the expression of a computed column or the condition
+   * of an index: a comma there would add a part to the statement, as `0, DROP COLUMN b` does.
+   */
+  readonly isList?: boolean
+}
+
 /**
  * Tells what stops a piece of SQL from being written inside a statement: null, or a sentence for the
- * user about the first problem. The piece is a type, a default, a condition or an expression.
+ * user about the first problem. The piece is a type, a default, a condition or an expression, or a
+ * list of them when `isList` is true.
  *
- * It only checks that the piece stays in its place. Whether it means something, and whether a comma
- * can be there, is left to the server.
+ * It only checks that the piece stays in its place. Whether it means something is left to the server.
  */
-export function fragmentProblem(sql: string, dialect: Dialect): string | null {
+export function fragmentProblem(
+  sql: string,
+  dialect: Dialect,
+  { isList = false }: FragmentOptions = {},
+): string | null {
   if (sql.trim() === "") return "This SQL is empty. Write at least one word."
 
   // Read as what follows a parenthesis, because it never starts a statement: a column can be named
@@ -56,7 +71,9 @@ export function fragmentProblem(sql: string, dialect: Dialect): string | null {
     const { text } = token
     if (text === "(") closings.push(")")
     else if (text === "[") closings.push("]")
-    else if (text === ")" || text === "]") {
+    else if (text === "," && closings.length === 0 && !isList) {
+      return "A comma adds another part to the statement, and this field is only one. Remove it, or write it in parentheses."
+    } else if (text === ")" || text === "]") {
       const expected = closings.at(-1)
       if (expected === undefined) return `A ${text} closes nothing. Remove it, or open it before.`
       if (expected !== text) return `A ${text} is where a ${expected} was expected. Correct it.`

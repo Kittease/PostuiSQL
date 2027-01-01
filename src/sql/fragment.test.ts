@@ -20,6 +20,8 @@ const comment = "A comment cannot be written here. Remove it."
 const openString = "A string is not closed. Write ' where it ends."
 const openParenthesis = "A ( is not closed. Write ) where it ends."
 const closesNothing = "A ) closes nothing. Remove it, or open it before."
+const comma =
+  "A comma adds another part to the statement, and this field is only one. Remove it, or write it in parentheses."
 
 function check(dialect: Dialect, cases: readonly [sql: string, problem: string | null][]): void {
   for (const [sql, problem] of cases) assert.equal(fragmentProblem(sql, dialect), problem, sql)
@@ -76,6 +78,32 @@ for (const [name, dialect] of dialects) {
         ["0), b int", closesNothing],
         ["(1)) + (2", closesNothing],
       ])
+    })
+
+    test("is refused with a comma outside of parentheses and strings", () => {
+      check(dialect, [
+        ["0, drop column b", comma],
+        ["'a', 'b'", comma],
+        ["f(1, 2), 3", comma],
+        ["0,", comma],
+        [",", comma],
+        ["f(1, 'a,b')", null],
+        ["'a,b'", null],
+        ["((1, 2), 3)", null],
+      ])
+    })
+
+    test("can have commas when the field is a list, and nothing else", () => {
+      const list = (sql: string) => fragmentProblem(sql, dialect, { isList: true })
+      assert.equal(list("a, lower(b) desc, c"), null)
+      assert.equal(list("a"), null)
+      assert.equal(list(" "), empty)
+      assert.equal(list("a, b; drop table c"), semicolon)
+      assert.equal(list("a, b -- c"), comment)
+      assert.equal(list("a, 'b"), openString)
+      assert.equal(list("a, (b"), openParenthesis)
+      assert.equal(list("a), b"), closesNothing)
+      assert.equal(fragmentProblem("a, b", dialect, { isList: false }), comma)
     })
 
     test("is accepted when it stays in its place", () => {
@@ -137,7 +165,7 @@ describe("the rules of the engine decide for", () => {
     check(sqliteDialect, [
       ['"a', openName('"')],
       ["`a;b`", null],
-      ["[a;(b]", null],
+      ["[a;(b,c]", null],
       ["[a", openName("]")],
     ])
     for (const dialect of [mysqlDialect, mariadbDialect]) {
@@ -153,6 +181,7 @@ describe("the rules of the engine decide for", () => {
     check(postgresqlDialect, [
       ["text[]", null],
       ["array[f(1), 2]", null],
+      ["array[1, 2], 3", comma],
       ["array[1", "A [ is not closed. Write ] where it ends."],
       ["1]", "A ] closes nothing. Remove it, or open it before."],
       ["f(a[1)]", "A ) is where a ] was expected. Correct it."],
