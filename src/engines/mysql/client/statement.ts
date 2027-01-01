@@ -1,0 +1,148 @@
+// Runs one statement to its end, or up to where its rows wait on the server.
+import { cancelledError, type Notice, type Value } from "../../../core/index.ts"
+import type { Statement } from "../../../sql/statements.ts"
+import { MysqlError } from "../errors.ts"
+import type { TextResult } from "./answers.ts"
+import type { ColumnPacket } from "./packets.ts"
+import { checkValues } from "./parameters.ts"
+import type { ServerPortal } from "./portal.ts"
+import { mainResult, otherResults, toNotices } from "./results.ts"
+import { mayWrite } from "./rules.ts"
+import type { Execution, Session } from "./session.ts"
+
+/** What a session is doing, shared by all that use it. */
+export class Activity {
+  /** Whether the server was asked to stop the request that runs. */
+  isStopping = false
+  /** The portal that keeps the session, if any. */
+  portal: ServerPortal | null = null
+
+  /** Throws when the request has to stop, before anything else is sent for it. */
+  checkGoesOn(): void {
+    if (this.isStopping) {
+      throw cancelledError()
+    }
+  }
+}
+
+/** Rows that wait on the server. */
+export interface Cursor {
+  readonly id: number
+  readonly columns: readonly ColumnPacket[]
+}
+
+/** A statement that ran. */
+export interface StartedStatement {
+  readonly results: readonly TextResult[]
+  /** Null when the results have all the rows. */
+  readonly cursor: Cursor | null
+  readonly notices: readonly Notice[]
+}
+
+/** The statement cannot be prepared, which only matters when it has values. */
+const notPreparable = 1295
+
+/** `SELECT … INTO` gives no rows, so none can wait. The server says so before it runs. */
+const withoutRows = 1323
+
+/**
+ * Runs a statement. Its values are always sent apart from its text. Throws a `RefusedError` before it
+ * runs when they cannot be right.
+ *
+ * @param keepsRows whether the rows of a query wait on the server.
+ */
+export async function startStatement(
+  session: Session,
+  activity: Activity,
+  statement: Statement,
+  values: readonly Value[],
+  keepsRows: boolean,
+): Promise<StartedStatement> {
+  const waits = keepsRows && statement.kind === "select"
+  // A `?` without a value is found too, and one inside a string only costs a round trip.
+  const isPlain = !waits && values.length === 0 && !statement.text.includes("?")
+  const { results, cursor } = isPlain
+    ? { results: await session.query(statement.text), cursor: null }
+    : await runPrepared(session, activity, statement.text, values, waits)
+  const { warnings } = mainResult(results)
+  // MySQL can end a statement that it was asked to stop as if nothing happened: `SLEEP` then gives 1.
+  // A write that went to its end is done all the same, and saying otherwise would be false.
+  if (activity.isStopping && !mayWrite(statement)) {
+    if (cursor !== null) {
+      session.forget(cursor.id)
+    }
+    throw cancelledError()
+  }
+  const notices = otherResults(results)
+  if (warnings > 0) {
+    notices.push(...(await readWarnings(session)))
+  }
+  return { results, cursor, notices }
+}
+
+/** The statement is over: a request to stop that comes this late must not make it pass for stopped. */
+async function readWarnings(session: Session): Promise<Notice[]> {
+  try {
+    const told = await session.query("SHOW WARNINGS")
+    return toNotices(told[0]?.rows ?? [])
+  } catch (error) {
+    if (error instanceof MysqlError) {
+      return []
+    }
+    throw error
+  }
+}
+
+async function runPrepared(
+  session: Session,
+  activity: Activity,
+  text: string,
+  values: readonly Value[],
+  waits: boolean,
+): Promise<{ results: readonly TextResult[]; cursor: Cursor | null }> {
+  let id: number
+  let parameters: readonly ColumnPacket[]
+  try {
+    const prepared = await session.prepare(text)
+    id = prepared.id
+    parameters = prepared.parameters
+  } catch (error) {
+    if (values.length === 0 && error instanceof MysqlError && error.number === notPreparable) {
+      activity.checkGoesOn()
+      return { results: await session.query(text), cursor: null }
+    }
+    throw error
+  }
+  let isWaiting = false
+  try {
+    checkValues(values, parameters)
+    // The server ignores a request to stop that comes between two commands.
+    activity.checkGoesOn()
+    const execution = await execute(session, activity, id, values, waits)
+    isWaiting = execution.isWaiting
+    const { results } = execution
+    return { results, cursor: isWaiting ? { id, columns: mainResult(results).columns } : null }
+  } finally {
+    if (!isWaiting) {
+      session.forget(id)
+    }
+  }
+}
+
+async function execute(
+  session: Session,
+  activity: Activity,
+  id: number,
+  values: readonly Value[],
+  waits: boolean,
+): Promise<Execution> {
+  try {
+    return await session.execute(id, values, waits)
+  } catch (error) {
+    if (waits && error instanceof MysqlError && error.number === withoutRows) {
+      activity.checkGoesOn()
+      return session.execute(id, values, false)
+    }
+    throw error
+  }
+}

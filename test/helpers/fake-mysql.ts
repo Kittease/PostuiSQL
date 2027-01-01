@@ -22,6 +22,8 @@ export interface FakeMysqlOptions {
   readonly greeting?: Buffer
   /** What it answers to each message of the client, the login first. It then says nothing more. */
   readonly answers?: readonly (readonly Buffer[])[]
+  /** What it answers once the login is accepted, in place of `answers`. Clients count from 1. */
+  readonly respond?: (message: Buffer, client: number) => Promise<readonly Buffer[]>
   /** Leaves once the answers are given. */
   readonly leaves?: boolean
 }
@@ -57,6 +59,44 @@ export function morePacket(data: Buffer): Buffer {
 export function errorPacket(code: number, state: string, message: string): Buffer {
   const start = Buffer.from([0xff, code % 256, Math.floor(code / 256)])
   return Buffer.concat([start, Buffer.from(state === "" ? message : `#${state}${message}`)])
+}
+
+/** Ends a statement, with the status and the number of warnings in place of zeros. */
+export function donePacket(status: number, affectedRows = 0, warnings = 0): Buffer {
+  return Buffer.from([0, affectedRows, 0, status, 0, warnings, 0])
+}
+
+/** Ends rows. */
+export function endPacket(status: number, warnings = 0): Buffer {
+  return Buffer.from([0xfe, 0, 0, status, 0, warnings, 0])
+}
+
+/** A text after its length, which is less than 251 bytes. */
+export function textBytes(value: string): Buffer {
+  const bytes = Buffer.from(value, "utf8")
+  return Buffer.concat([Buffer.from([bytes.length]), bytes])
+}
+
+/** Describes a column of the table `shop.things`. */
+export function columnPacket(name: string, type: number, flags = 0, charset = 45): Buffer {
+  const numbers = Buffer.alloc(13)
+  numbers.writeUInt8(12, 0)
+  numbers.writeUInt16LE(charset, 1)
+  numbers.writeUInt32LE(255, 3)
+  numbers.writeUInt8(type, 7)
+  numbers.writeUInt16LE(flags, 8)
+  const names = ["def", "shop", "t", "things", name, name]
+  return Buffer.concat([...names.map(textBytes), numbers])
+}
+
+/** What answers a plain query that gives texts. */
+export function textAnswer(names: readonly string[], rows: readonly string[][]): Buffer[] {
+  return [
+    Buffer.from([names.length]),
+    ...names.map((name) => columnPacket(name, 253)),
+    ...rows.map((row) => Buffer.concat(row.map(textBytes))),
+    endPacket(0),
+  ]
 }
 
 /** Puts the header of a packet before its content. */
@@ -111,19 +151,27 @@ export async function startFakeMysql(options: FakeMysqlOptions = {}): Promise<Fa
   }
 
   /** Returns what answers the messages of a client as its bytes come. */
-  const serve = (socket: Socket): ((chunk: Buffer) => void) => {
-    const answers = [...(options.answers ?? [])]
+  const serve = (socket: Socket, client: number): ((chunk: Buffer) => void) => {
+    const { respond } = options
+    const answers = [...(options.answers ?? (respond === undefined ? [] : [[okPacket]]))]
     let bytes = Buffer.alloc(0)
     return (chunk) => {
       bytes = Buffer.concat([bytes, chunk])
       while (bytes.length >= 4 && bytes.length >= 4 + bytes.readUIntLE(0, 3)) {
         const end = 4 + bytes.readUIntLE(0, 3)
-        let sequence = bytes.readUInt8(3)
-        received.push(Buffer.from(bytes.subarray(4, end)))
+        const sequence = bytes.readUInt8(3)
+        const message = Buffer.from(bytes.subarray(4, end))
+        received.push(message)
         bytes = bytes.subarray(end)
-        for (const packet of answers.shift() ?? []) {
-          sequence = (sequence + 1) % 256
-          socket.write(framed(packet, sequence))
+        const send = (packets: readonly Buffer[]) => {
+          for (const [index, packet] of packets.entries()) {
+            socket.write(framed(packet, (sequence + 1 + index) % 256))
+          }
+        }
+        if (respond !== undefined && answers.length === 0) {
+          void respond(message, client).then(send)
+        } else {
+          send(answers.shift() ?? [])
         }
         if (options.leaves === true && answers.length === 0) {
           socket.end()
@@ -145,7 +193,7 @@ export async function startFakeMysql(options: FakeMysqlOptions = {}): Promise<Fa
       keep(socket)
       const secure = new TLSSocket(socket, { isServer: true, cert, key })
       keep(secure)
-      const answer = serve(secure)
+      const answer = serve(secure, clients)
       secure.on("data", (chunk: Buffer) => answer(chunk))
     })
     servers.push(inner)
@@ -157,7 +205,7 @@ export async function startFakeMysql(options: FakeMysqlOptions = {}): Promise<Fa
     keep(socket)
     socket.on("close", () => tellLeft())
     socket.write(options.greeting ?? framed(greetingPacket(options), 0))
-    const answer = serve(socket)
+    const answer = serve(socket, clients)
     let first = Buffer.alloc(0)
     let pass: ((chunk: Buffer) => void) | null = tls === undefined ? answer : null
     socket.on("data", (chunk: Buffer) => {
