@@ -455,6 +455,13 @@ describe("reachable", () => {
     )
   })
 
+  test("goes on to what is outside of what is around", () => {
+    assert.deepEqual(
+      contextsOf({ component: "list", around: "form", outside: "profile-form", modal: true }),
+      ["component:list", "component:form", "component:profile-form"],
+    )
+  })
+
   test("stops at a modal component", () => {
     add("quit", on("global", "q"))
     add("close", on("component:help", "escape"))
