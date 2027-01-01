@@ -615,6 +615,7 @@ postuisql ... --theme <name>              open the UI in this theme, not in the 
 postuisql profiles list | show <name>
 postuisql schema list <profile> [--schema <s>]
 postuisql schema show <profile> <[schema.]table>
+postuisql schema sizes <profile> [--of tables|indexes|databases]
 postuisql query <profile> [sql] [--file <path> | -] [--param k=v]... [--limit n] [--write] [--summary]
 postuisql snippets list | show <name> | run <name> --profile <p> [--param k=v]...
 postuisql reports  list | show <name> | run <name> --profile <p>
@@ -636,7 +637,8 @@ postuisql --version
 - Help is generated from the command definitions in `src/cli/commands/`. It documents the keys of the JSON output: keys may be added, never renamed or removed.
 - `agent-guide` prints one Markdown text: concepts, safety rules, output, exit codes, and every command with its arguments, flags, keys and examples. `docs/cli.md` is the same text.
   - `src/cli/guide.ts` writes it from the command definitions. It stays under 400 lines, so that an agent can read all of it.
-  - An example is a command line with its answer. `test/agent-guide.int.test.ts` reads them in the printed guide, saves the files that it shows, and runs them on the seed. Only durations can differ.
+  - A command with `brief: true` has one line there: its usage and the names of its keys. Its `--help` has the rest. It keeps the guide short when a command is added, and no command of `v0.1.0` can become one.
+  - An example is a command line with its answer. `test/agent-guide.int.test.ts` reads them in the printed guide, saves the files that it shows, and runs them on the seed. Only durations can differ. It takes those of a brief command from its definition.
   - `--format json` and `csv` give the text in one row, under `guide`.
 - A first word that is not a command is a profile or a URL. When it is nearly a command name it is refused with a suggestion; `postuisql -- <profile>` opens it anyway. After `--` nothing is read as a flag or a command.
 - JSON and CSV come from the writers of `src/io/`, so the CLI and exports share their conventions. JSON is an array with one object per row. A repeated column name gets a suffix (`id`, `id_2`). In CSV, NULL is an empty field and empty text is `""`. In a table, NULL is `NULL` and control characters are shown as escapes.
@@ -661,6 +663,7 @@ postuisql --version
   - A block left out because of a mistake in the file is only a warning.
 - `schema show` gives one row, whose `columns`, keys, `foreign_keys`, `referenced_by`, `indexes` and `policies` are JSON lists, and `row_security` a JSON object. As a table, it is laid out in sections instead. Without a schema, a table is found through the search path, as in a query.
 - `schema list` leaves out the schemas of PostgreSQL, unless `--schema` names one.
+- `schema sizes` has the same keys for every engine and for the three values of `--of`: "On the command line" of "Admin screens" has them.
 - A command that takes a `<profile>` takes the name of a saved one, not a URL. It looks for the password in the keychain, in `PGPASSWORD`, then in the pgpass file, and never asks for it. Mistakes in `profiles.toml` are warnings on stderr.
 - A profile, a schema or a table that does not exist is a usage error (`2`) that names what exists. Whatever prevents connecting ends with `3`, a database that does not exist included. A profile that its engine could not keep read-only is refused (`4`).
 - Never prompts, and does not open the UI, unless stdin and stdout are both terminals. The UI does not open with `TERM=dumb` either.
@@ -1868,7 +1871,7 @@ Throwaway programs, on macOS arm64 only: PostgreSQL 18.7, MySQL 8.4.13 and Maria
 
 ## Admin screens
 
-Designed in TSQL-107. **Built**: the statements of `:sizes`, `:roles` and `:grants` for the four engines, in `Engine.admin`. Nothing shows them yet. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
+Designed in TSQL-107. **Built**: the statements of `:sizes`, `:roles` and `:grants` for the four engines, in `Engine.admin`, and `postuisql schema sizes`. The interface shows none of them yet. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
 
 They are two kinds of screen, not one:
 
@@ -2101,13 +2104,13 @@ postuisql schema sizes  <profile> [--of tables|indexes|databases]
 postuisql sessions list <profile> [--database <name>]
 ```
 
-- `schema sizes` prints the rows of `:sizes`, without `total_mb`. Keys: `schema`, `name`, `table` (null except for an index), `data_bytes`, `index_bytes`, `total_bytes`, `estimated_rows`. One that means nothing for what is listed is null.
+- `schema sizes` prints the rows of `:sizes`, without `total_mb`. Keys: `schema`, `name`, `table` (null except for an index), `data_bytes`, `index_bytes`, `total_bytes`, `estimated_rows`. One that means nothing for what is listed, or that the engine does not know, is null. An index only has `total_bytes`.
 - `sessions list` prints the sessions, its own left out. Keys: `id`, `user`, `database`, `application`, `client`, `state`, `state_seconds`, `transaction_seconds`, `blocked_by` (a JSON list of ids), `started_at`, `statement`. A statement that seems to hold a password is replaced there too. What the account cannot see is a warning on stderr.
 - Both take `--format table|json|csv`, only read, and work on a read-only profile. Nothing to list gives `[]` in JSON and `0`. An error of the server ends with `1`, a mistake in the command with `2`, a connection that fails with `3`, and `sessions list` on an engine without sessions with `4`.
 - **No command cancels or ends a session.** A script can already do it, in the open, with `query --write` and the SQL of its server. Without somebody to read a question, a command would only make it easier to stop the wrong one.
 - **Roles and grants have no command either**: `query` reads them, and their columns differ too much between the engines to be promised to scripts.
 - `sessions` becomes a command, so a profile with that name is opened with `postuisql -- sessions`.
-- The guide for agents has 383 of its 400 lines, and the lines of `v0.1.0` cannot change. So a command can be `brief`: the guide then has its usage and the names of its keys on one line, and its `--help` has the rest with the example. These two are.
+- The guide for agents may have 400 lines, and had 381 before these two. The lines of `v0.1.0` cannot change. So a command can be `brief`, as both are: the guide then has its usage and the names of its keys on one line, and its `--help` has the rest with the example. Each takes 4 lines.
 
 ### Left out of this version
 
