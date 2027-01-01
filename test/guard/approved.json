@@ -141,6 +141,11 @@
       "reason": "TSQL-142 adds the row level security to the details of a table, and the sample tables of the tests need it."
     },
     {
+      "name": "src/db/datasource.int.test.ts › giving up a window keeps the transaction of the user",
+      "now": "1560863dfa2b",
+      "reason": "The test gives up the window as soon as it is asked for, not after 50 ms: a machine that stops for a moment had the rows by then. What it checks is the same."
+    },
+    {
       "name": "src/db/import.int.test.ts › an import can be cancelled between two statements and during one",
       "now": "711c5b9012d9",
       "reason": "TSQL-230: its time is compared through timeLimit instead of a bare number, so a busy machine or a runner of CI does not fail it. The trigger sleeps for 60 s, far above the longest limit, and a calm machine allows 2 s instead of 15."
@@ -166,9 +171,29 @@
       "reason": "TSQL-153 runs the program away from the profiles of the user. What is checked is the same."
     },
     {
+      "name": "src/pg/connection.test.ts › cancelling a statement › a cancellation that was never sent does not hold the next statement",
+      "now": "1ad8d1703eee",
+      "reason": "The fake server answers the second statement once it has received it, not after 50 ms. What the tests check is the same."
+    },
+    {
+      "name": "src/pg/connection.test.ts › cancelling a statement › function encryptsOnce",
+      "now": "0d0b2581dfcf",
+      "reason": "The fake server answers the second statement once it has received it, not after 50 ms. What the tests check is the same."
+    },
+    {
+      "name": "src/pg/connection.test.ts › cancelling a statement › says when the server cannot be asked, and the statement goes on",
+      "now": "79208d091045",
+      "reason": "The fake server answers the second statement once it has received it, not after 50 ms. What the tests check is the same."
+    },
+    {
       "name": "src/pg/reconnect.int.test.ts › function sessions",
       "now": "fdd5ce622439",
       "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
+    },
+    {
+      "name": "src/pg/reconnect.test.ts › function serverOf",
+      "now": "1428a3d48b2b",
+      "reason": "The test waits until the client saw the end of its session, not for 20 ms. What the tests check is the same."
     },
     {
       "name": "src/pg/service.test.ts › PGCONNECT_TIMEOUT limits the wait, unless the caller does",

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { once } from "node:events"
 import type { Socket } from "node:net"
 import { test } from "node:test"
 import { listen, ready, welcome } from "../../test/helpers/servers.ts"
@@ -39,8 +40,12 @@ async function serverOf(...steps: ((socket: Socket) => void)[]) {
   })
   /** Ends the last session, and waits until the client saw it. */
   const drop = async () => {
-    sockets.at(-1)?.destroy()
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    const last = sockets.at(-1)
+    assert.ok(last !== undefined)
+    const closed = once(last, "close")
+    // The client ends its side once it saw the end of this one, and only then is this one closed.
+    last.end()
+    await closed
   }
   /** Waits until the client has connected `count` times. */
   const connected = async (count: number) => {

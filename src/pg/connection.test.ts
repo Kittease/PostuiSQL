@@ -505,19 +505,28 @@ describe("cancelling a statement", () => {
 
   /**
    * A server that encrypts the session, then gives the sockets that ask to cancel to `onCancel`.
-   * `finish` ends the statement that is running.
+   * `finish` ends the statement that is running, and `second` settles when it receives `select 2`.
    */
   async function encryptsOnce(
     onCancel: (socket: Socket) => void,
-  ): Promise<{ port: number; finish: () => void }> {
+  ): Promise<{ port: number; finish: () => void; second: Promise<void> }> {
     let connections = 0
     let finish = () => {}
+    let received = () => {}
+    const second = new Promise<void>((resolve) => {
+      received = resolve
+    })
     const plain = await listen((socket) => {
       socket.once("data", () => {
         socket.write(welcomeWithKey)
         socket.once("data", () => {
           socket.write(ready)
           finish = () => socket.write(Buffer.concat([serverMessage("C", "SELECT 0\0"), ready]))
+          socket.on("data", (chunk: Buffer) => {
+            if (chunk.includes("select 2")) {
+              received()
+            }
+          })
         })
       })
     })
@@ -533,7 +542,7 @@ describe("cancelling a statement", () => {
       upstream.pipe(socket)
       socket.pipe(upstream)
     })
-    return { port, finish: () => finish() }
+    return { port, finish: () => finish(), second }
   }
 
   test("a cancellation that was never sent does not hold the next statement", async (t) => {
@@ -542,7 +551,9 @@ describe("cancelling a statement", () => {
       asked = resolve
     })
     // Never says whether it can encrypt, so the client never sends the key.
-    const { port, finish } = await encryptsOnce((socket) => socket.once("data", () => asked()))
+    const { port, finish, second } = await encryptsOnce((socket) =>
+      socket.once("data", () => asked()),
+    )
     const connection = await connect(target(port, { sslMode: "prefer" }), null)
     t.mock.timers.enable({ apis: ["setTimeout"] })
     const abort = new AbortController()
@@ -555,7 +566,7 @@ describe("cancelling a statement", () => {
     await assert.rejects(running, failsWith("timeout", /could not be cancelled/))
     t.mock.timers.reset()
     finish()
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await second
     finish()
     assert.equal((await next)[0]?.command, "SELECT 0")
     await connection.close()
@@ -563,7 +574,7 @@ describe("cancelling a statement", () => {
 
   test("says when the server cannot be asked, and the statement goes on", async () => {
     // Like a server that lets no other connection in: the second one gets no encryption.
-    const { port, finish } = await encryptsOnce((socket) =>
+    const { port, finish, second } = await encryptsOnce((socket) =>
       socket.once("data", () => socket.write("N")),
     )
     const connection = await connect(target(port, { sslMode: "prefer" }), null)
@@ -579,7 +590,7 @@ describe("cancelling a statement", () => {
     await assert.rejects(running, refused)
     assert.equal(connection.closed, false)
     finish()
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await second
     finish()
     assert.equal((await next)[0]?.command, "SELECT 0")
     await connection.close()

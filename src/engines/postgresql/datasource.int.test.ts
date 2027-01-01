@@ -10,6 +10,7 @@ import {
   pgErrorOf,
   readValue,
   same,
+  sent,
 } from "../../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../../test/helpers/db.ts"
 import { timeLimit } from "../../../test/helpers/speed.ts"
@@ -302,7 +303,7 @@ test("giving up a window keeps the transaction of the user", async () => {
     )
     const abort = new AbortController()
     const window = errorOf(source.fetch(100, 5, { signal: abort.signal }))
-    await pause(50)
+    await sent()
     abort.abort()
     assert.ok(isCancelled(await window))
     await connection.query("COMMIT")
