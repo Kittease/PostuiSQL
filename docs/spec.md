@@ -970,6 +970,9 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - TypeScript must be erasable: no enums, parameter properties or namespaces.
 - No dynamic `import()` or `require` with computed names, no `eval`, no `new Function`.
 - Avoid `Intl` features that need ICU data beside the executable.
+- One call can bring a large part of the runtime of scriptc into the executable, which everyone downloads. The linter refuses those that were found, in `src/`: measure the executable with and without another one before allowing it in `biome.json`.
+  - The keys of `node:crypto` (`publicEncrypt`, `createPrivateKey`, `sign`) bring every kind of key: 0.24 MB. The login of MySQL has its own RSA and Ed25519, in `src/engines/mysql/client/`.
+  - `pathToFileURL`, as `URL`, brings the tables of international domain names: 0.13 MB. `new URL("./owner.ts", import.meta.url)`, given to `fork`, brings nothing: scriptc reads it when it compiles.
 - Two TypeScript configs. `tsconfig.json` is the one scriptc reads, and scriptc applies it to the sources of our dependencies too, so it holds only options that `tui` satisfies. `tsconfig.check.json` extends it with stricter options for our own code (`noUncheckedIndexedAccess`) and is the one `npm run typecheck` uses.
 - scriptc skips code that the entry does not use, so a passing build says nothing about a module that is not wired in yet. `npm run check:native` compiles every module under `src/`, used or not. `CLAUDE.md` lists what makes it fail.
 - Keep a timer running while a child process runs, as `src/config/run-tool.ts` does. With scriptc 0.6.0 on macOS, the native program can miss the end of the child, and then sleeps until its next timer.
@@ -1385,7 +1388,15 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
   | The same with the PostgreSQL client | 3.0 MB |
   | The same with its catalog, rows, DDL, import, queue and plans | 4.7 MB |
 
-  A server engine should therefore add at most about 3 MB, and less as it shares code. SQLite adds 3.6 MB: its library, and about as much for our modules. The whole is 21.5 MB, where the guard allows 24 MB.
+  A server engine should therefore add at most about 3 MB, and less as it shares code.
+- Each engine was then measured in the app itself (TSQL-223), by a build with it and one without it. The guard allows 24 MB:
+
+  | In the app | Adds | The whole |
+  | --- | --- | --- |
+  | PostgreSQL alone | | 18.0 MB |
+  | SQLite: 1.75 MB for its library, the rest for our modules | 3.4 MB | 21.3 MB |
+  | MySQL, before its queue, its rows and its profiles were written: copies of those of PostgreSQL stood for them | 1.6 MB | 23.0 MB |
+  | MariaDB, which shares nearly all of MySQL | 0.1 MB | 23.1 MB |
 
 ### Tests of the engines
 
