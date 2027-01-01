@@ -84,6 +84,10 @@ export function findUnevenRow(header: Row, rows: readonly Row[]): number {
   return rows.findIndex((row) => row.length !== header.length)
 }
 
+/** What to say of a value that is NULL, for a column that refuses it. */
+export const needsValue =
+  'It is empty, which means NULL, and it needs a value. "" is an empty text.'
+
 /** Says what is wrong with a value in a sentence, or null when nothing is known to be. */
 export type CellCheck = (value: Value) => string | null
 
@@ -121,9 +125,7 @@ export function cellChecks(
 
 function problemOf(value: Value, column: Column, codec: Codec): string | null {
   if (value === null) {
-    return column.nullable
-      ? null
-      : 'It is empty, which means NULL, and it needs a value. "" is an empty text.'
+    return column.nullable ? null : needsValue
   }
   try {
     return sizeProblem(codec.encode(value), column.typeName)
