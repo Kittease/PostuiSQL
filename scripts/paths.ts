@@ -5,6 +5,12 @@ const suffix = process.platform === "win32" ? ".exe" : ""
 /** Where the native executable is built, relative to the root of the repository. */
 export const binaryPath = join("dist", `postuisql${suffix}`)
 
+/**
+ * The environment variable with the directory that the test files of one run share. `scripts/test.ts`
+ * sets it, and removes the directory at the end.
+ */
+export const runDirectoryVariable = "POSTUISQL_TEST_RUN_DIR"
+
 /** Where the smoke test builds its minimal tui program, relative to the root of the repository. */
 export const tuiBinaryPath = join("dist", `smoke-tui${suffix}`)
 

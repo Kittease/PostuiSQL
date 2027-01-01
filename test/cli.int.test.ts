@@ -1,18 +1,16 @@
 // Runs the command line on a copy of the seed, with Node and as a native executable.
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
-import { fileURLToPath } from "node:url"
 import { createSecretStore } from "../src/config/testing.ts"
 import type { ScopedRef } from "../src/core/index.ts"
 import { type CliResult, cliProfile, createCliProject, type Env } from "./helpers/cli.ts"
 import { createTestDatabase } from "./helpers/db.ts"
+import { nativeApp } from "./helpers/native-app.ts"
 import { closedPort } from "./helpers/servers.ts"
 import { runInTerminal, withoutTerminal } from "./helpers/terminal.ts"
 
-const root = fileURLToPath(new URL("..", import.meta.url))
 const db = createTestDatabase()
 const { hostname, port } = new URL(db.url())
 const server = { url: db.url(), user: "readonly" }
@@ -179,24 +177,10 @@ describe("the password", () => {
   })
 })
 
-/** The app as its users run it, built by the first test that needs it. */
-const executable = join(directory, "postuisql.exe")
-
-function buildExecutable(): void {
-  if (existsSync(executable)) {
-    return
-  }
-  const build = spawnSync(process.execPath, ["scripts/build.ts", "src/main.ts", executable], {
-    cwd: root,
-    encoding: "utf8",
-  })
-  assert.equal(build.status, 0, build.stdout + build.stderr)
-}
-
 test("the native executable gives the count and the time to a terminal, not to a pipe", {
   skip: withoutTerminal,
 }, async () => {
-  buildExecutable()
+  const executable = await nativeApp(directory)
   const errors = join(directory, "stderr")
   const query = `"${executable}" query seed "SELECT id FROM orders ORDER BY id" --limit 3 --format csv`
   /** Runs a command line in a terminal, where only `stdout` and `stderr` say where they go. */
@@ -221,8 +205,8 @@ test("the native executable gives the count and the time to a terminal, not to a
   assert.match(readFileSync(errors, "utf8"), summary)
 })
 
-test("the native executable prints the same as Node", () => {
-  buildExecutable()
+test("the native executable prints the same as Node", async () => {
+  const executable = await nativeApp(directory)
   writeFileSync(join(cli.cwd, "q.sql"), "\uFEFFSELECT 1 AS n;\n")
   for (const folder of ["queries", "reports"]) {
     mkdirSync(join(cli.cwd, folder))

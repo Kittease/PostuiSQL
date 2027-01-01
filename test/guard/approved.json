@@ -406,9 +406,14 @@
       "reason": "TSQL-160: in a pipe or a file, stderr no longer has the count and the time, unless query has --summary. The rows, the errors and the exit codes are the same, and new tests check the line in a terminal."
     },
     {
+      "name": "test/cli.int.test.ts › const root",
+      "now": "removed",
+      "reason": "TSQL-227 takes the executable from one build that the test files of a run share, since two at the same time passed the time limit in CI. What the tests do with it and expect is the same."
+    },
+    {
       "name": "test/cli.int.test.ts › the native executable prints the same as Node",
-      "now": "0a9de9ae0e77",
-      "reason": "TSQL-160 shares the build of the executable with a new test, and compares one more command."
+      "now": "d10265fb21ff",
+      "reason": "TSQL-227 takes the executable from one build that the test files of a run share. It runs every command that it ran, and expects the same. TSQL-160 had added a command to compare."
     },
     {
       "name": "test/config-native.test.ts › compareNatively(\"config\", { where: (name) => { const home = join(directory, name) rmSync(home, { rec… (43541e0608b7)",
@@ -419,6 +424,16 @@
       "name": "test/connect.int.test.ts › function expectSessions",
       "now": "94952e90d662",
       "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
+    },
+    {
+      "name": "test/e2e/native.int.test.ts › const root",
+      "now": "removed",
+      "reason": "TSQL-227 takes the executable from one build that the test files of a run share, since two at the same time passed the time limit in CI. What the tests do with it and expect is the same."
+    },
+    {
+      "name": "test/e2e/native.int.test.ts › the native executable in a terminal › connects, opens a table and quits",
+      "now": "ddde13404b15",
+      "reason": "TSQL-227 takes the executable from one build that the test files of a run share, since two at the same time passed the time limit in CI. What the tests do with it and expect is the same."
     },
     {
       "name": "test/npm.test.ts › function run",
