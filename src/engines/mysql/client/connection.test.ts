@@ -71,13 +71,13 @@ function gate(): { readonly opened: Promise<void>; readonly open: () => void } {
 
 const interrupted = errorPacket(1317, "70100", "Query execution was interrupted")
 
-test("the session drops the modes that change how SQL is read", async () => {
+test("the session drops the modes that change how SQL is read, and counts rows now", async () => {
   const { connection, statements } = await connectTo(
     async () => [okPacket],
     "REAL_AS_FLOAT,ANSI_QUOTES,ANSI,STRICT_ALL_TABLES,NO_BACKSLASH_ESCAPES",
   )
   assert.deepEqual(statements, [
-    "1: SET NAMES utf8mb4, SESSION sql_mode = 'REAL_AS_FLOAT,STRICT_ALL_TABLES', SESSION max_execution_time = 1500",
+    "1: SET NAMES utf8mb4, SESSION sql_mode = 'REAL_AS_FLOAT,STRICT_ALL_TABLES', SESSION information_schema_stats_expiry = 0, SESSION max_execution_time = 1500",
   ])
   await connection.close()
 })

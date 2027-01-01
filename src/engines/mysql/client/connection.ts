@@ -107,10 +107,13 @@ const otherSyntax: ReadonlySet<string> = new Set([
   ...["DB2", "MAXDB", "MSSQL", "ORACLE", "POSTGRESQL"],
 ])
 
+/** From 8.0.3, MySQL shows the counts of rows that it read up to a day before. */
+const firstWithKeptCounts = 80_003
+
 /**
  * Prepares a session for what the rest of the program relies on: the strings and the quoted names of
- * the dialect, and the comparisons of text that the server uses by default, rather than those that
- * the login asks for.
+ * the dialect, the comparisons of text that the server uses by default, rather than those that the
+ * login asks for, and the counts of rows of the moment for the catalog.
  */
 async function setUpSession(
   session: Session,
@@ -120,6 +123,9 @@ async function setUpSession(
   const modes = (result?.rows[0]?.[0] ?? "").split(",")
   const kept = modes.filter((mode) => /^\w+$/.test(mode) && !otherSyntax.has(mode))
   const settings = ["NAMES utf8mb4", `SESSION sql_mode = '${kept.join(",")}'`]
+  if (!session.isMariaDb && session.server.versionNumber >= firstWithKeptCounts) {
+    settings.push("SESSION information_schema_stats_expiry = 0")
+  }
   if (statementTimeoutMs !== undefined) {
     const limit = statementTimeoutMs > 0 ? Math.min(Math.ceil(statementTimeoutMs), maxTimeoutMs) : 0
     settings.push(
