@@ -28,7 +28,7 @@ To make the native executable, run `npm run build`, which writes `dist/postuisql
 ## Checks
 
 ```sh
-npm run verify      # everything that needs no server, as CI does
+npm run verify      # every check but the integration tests and the guards, as CI does
 npm run test:int    # the tests that need the development database
 npm run test:e2e    # only the scenarios of test/e2e/, in less than a minute
 npm run test:engine -- postgresql   # only the tests of that engine: also sqlite, which needs no server
@@ -71,7 +71,7 @@ You need Docker, with Compose. The server runs PostgreSQL 18 and holds an exampl
 npm run db:up       # start the server and load the seed
 npm run db:psql     # open psql on the shop database
 npm run db:reset    # put the shop database back to the seed
-npm run db:down     # stop the server and keep its data
+npm run db:down     # stop it, with those of MySQL and MariaDB, and keep the data
 ```
 
 `db:up` and `db:reset` take the id of an engine, as in `npm run db:up -- mysql`. Without one they are for PostgreSQL. `npm run db:up -- sqlite` needs no Docker: it writes the shop in a file of the temporary directory of your system, and prints the URL that opens it. MySQL and MariaDB have a server for the work on their engines, which starts only when you name it:
@@ -88,7 +88,7 @@ docker compose exec mysql mysql -upostuisql -ppostuisql shop
 docker compose exec mariadb mariadb -upostuisql -ppostuisql shop
 ```
 
-To open it in PostuiSQL:
+PostuiSQL cannot open MySQL and MariaDB yet. To open the shop of PostgreSQL in it:
 
 ```sh
 npm run dev -- postgres://postuisql:postuisql@127.0.0.1:54329/shop
@@ -135,7 +135,7 @@ The seed is loaded once into a template database, `seed_<hash>`, named after the
 
 ### Integration tests
 
-`npm run test:int` runs the `*.int.test.ts` files against the server. Each file gets its own copy of the seed, dropped at the end:
+`npm run test:int` runs the `*.int.test.ts` files against the server, without those of the other engines, which `npm run test:engine` runs. Each file gets its own copy of the seed, dropped at the end:
 
 ```ts
 import { createTestDatabase } from "../helpers/db.ts"
