@@ -1,0 +1,159 @@
+exports[`the rows of :sizes, then their chart, at160x50 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · sizes ────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   -- @chart hbar-stacked x=name y=total_mb                                                                               │
+│ ○ shop-staging            repo ││   1 SELECT n.nspname AS schema, c.relname AS name,                                                                         │
+│ ○ shop-prod            RO user ││   2   round(pg_total_relation_size(c.oid)::numeric / 1048576.0, 1) AS total_mb,                                            │
+╰────────────────────────────────╯│   3   pg_table_size(c.oid) AS data_bytes,                                                                                  │
+╭─ 2 Schema ─────────────────────╮│   4   pg_indexes_size(c.oid) AS index_bytes,                                                                               │
+│ ▾ public                       ││   5   pg_total_relation_size(c.oid) AS total_bytes,                                                                        │
+│   t customers            12.4k ││   6   nullif(c.reltuples::bigint, -1) AS estimated_rows                                                                    │
+│   t order_items           3.2M ││   7 FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace                                                    │
+│   t orders                1.0M ││   8 WHERE c.relkind IN ('r', 'm') -- tables and materialized views                                                         │
+│   t products                 8 ││   9   AND n.nspname NOT IN ('pg_catalog', 'pg_toast', 'information_schema')                                                │
+│   v v_monthly_revenue          ││  10 ORDER BY total_bytes DESC, schema, name;                                                                               │
+│ ▾ audit                        │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t events               48.0M │╭─ 6  Results  Structure  Chart  Explain ────────────────────────────────────────────────────────────────────────────────────╮
+│                                ││   ◻ schema  name         total_mb  data_bytes  index_bytes  total_bytes                                                    │
+│                                ││   ◻ audit   events          118.4    79192064     44957696    124149760                                                    │
+│                                ││   ◻ public  order_items       5.2     3448832      2002944      5451776                                                    │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────── row 1 of 2 · schema text · 0 ms ─╯
+  NORMAL  shop-local › sizes  postgres@localhost:5432/shop · PostgreSQL 18.1
+ i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`the rows of :sizes, then their chart, at160x50 2`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · sizes ────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   -- @chart hbar-stacked x=name y=total_mb                                                                               │
+│ ○ shop-staging            repo ││   1 SELECT n.nspname AS schema, c.relname AS name,                                                                         │
+│ ○ shop-prod            RO user ││   2   round(pg_total_relation_size(c.oid)::numeric / 1048576.0, 1) AS total_mb,                                            │
+╰────────────────────────────────╯│   3   pg_table_size(c.oid) AS data_bytes,                                                                                  │
+╭─ 2 Schema ─────────────────────╮│   4   pg_indexes_size(c.oid) AS index_bytes,                                                                               │
+│ ▾ public                       ││   5   pg_total_relation_size(c.oid) AS total_bytes,                                                                        │
+│   t customers            12.4k ││   6   nullif(c.reltuples::bigint, -1) AS estimated_rows                                                                    │
+│   t order_items           3.2M ││   7 FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace                                                    │
+│   t orders                1.0M ││   8 WHERE c.relkind IN ('r', 'm') -- tables and materialized views                                                         │
+│   t products                 8 ││   9   AND n.nspname NOT IN ('pg_catalog', 'pg_toast', 'information_schema')                                                │
+│   v v_monthly_revenue          ││  10 ORDER BY total_bytes DESC, schema, name;                                                                               │
+│ ▾ audit                        │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t events               48.0M │╭─ 6  Results  Structure  Chart  Explain ────────────────────────────────────────────────────────────────────────────────────╮
+│                                ││ ████████████████████████████████████████████████████████████████████████████████████████████████████████████████████▉█████ │
+│                                ││ ████████████████████████████████████████████████████████████████████████████████████████████████████████████████████▉█████ │
+│                                ││ ████████████████████████████████████████████████████████████████████████████████████████████████████████████████████▉█████ │
+│                                ││                                                                                                                            │
+│                                ││ ■ events       95.8%  118.4                                                                                                │
+│                                ││ ■ order_items   4.2%    5.2                                                                                                │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 3 Changes ────────────────────╮│                                                                                                                            │
+│ Nothing queued                 ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ repo  …/shop/.postuisql        ││                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+│ ◇ revenue-by-month             ││                                                                                                                            │
+│ ▦ sales-dashboard              ││                                                                                                                            │
+│ user  ~/.postuisql             ││                                                                                                                            │
+│ ◇ scratch                      ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+╰────────────────────── snippet ─╯╰──────────────────────────────────────────────────────────────────────────────────────────────────── hbar-stacked · 2 rows ─╯
+  NORMAL  shop-local › sizes  postgres@localhost:5432/shop · PostgreSQL 18.1
+ c chart settings · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
+
+exports[`the rows of :sizes, then their chart, at80x24 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · sizes ────────────────────────────────────╮
+│ ● shop-local      repo ││ 1   -- @chart hbar-stacked x=name y=total_mb       │
+│ ○ shop-staging    repo ││   1 SELECT n.nspname AS schema, c.relname AS name, │
+│ ○ shop-prod    RO user ││   2   round(pg_total_relation_size(c.oid)::numeric │
+│                        ││   3   pg_table_size(c.oid) AS data_bytes,          │
+│                        ││   4   pg_indexes_size(c.oid) AS index_bytes,       │
+│                        ││   5   pg_total_relation_size(c.oid) AS total_bytes │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain ────────────╮
+│                        ││   ◻ schema  name         total_mb  data_bytes  in… │
+│                        ││   ◻ audit   events          118.4    79192064  44… │
+│                        ││   ◻ public  order_items       5.2     3448832  20… │
+╰────────────────────────╯│                                                    │
+╭─ 2 Schema ─────────────╮│                                                    │
+│ ▾ public               ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────── row 1 of 2 · schema text · 0 ms ─╯
+  NORMAL  shop-local › sizes  postgres@localhost:5432/shop · PostgreSQL 18.1
+ i edit · o new · dd delete · Space select · / find · f filter · ? help
+`;
+
+exports[`the rows of :sizes, then their chart, at80x24 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · sizes ────────────────────────────────────╮
+│ ● shop-local      repo ││ 1   -- @chart hbar-stacked x=name y=total_mb       │
+│ ○ shop-staging    repo ││   1 SELECT n.nspname AS schema, c.relname AS name, │
+│ ○ shop-prod    RO user ││   2   round(pg_total_relation_size(c.oid)::numeric │
+│                        ││   3   pg_table_size(c.oid) AS data_bytes,          │
+│                        ││   4   pg_indexes_size(c.oid) AS index_bytes,       │
+│                        ││   5   pg_total_relation_size(c.oid) AS total_bytes │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭─ 6  Results  Structure  Chart  Explain ────────────╮
+│                        ││ ███████████████████████████████████████████████▉██ │
+│                        ││ ███████████████████████████████████████████████▉██ │
+│                        ││ ███████████████████████████████████████████████▉██ │
+╰────────────────────────╯│                                                    │
+╭─ 2 Schema ─────────────╮│ ■ events       95.8%  118.4                        │
+│ ▾ public               ││ ■ order_items   4.2%    5.2                        │
+╰────────────────────────╯│                                                    │
+╭─ 3 Changes ────────────╮│                                                    │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰──────────────────────────── hbar-stacked · 2 rows ─╯
+  NORMAL  shop-local › sizes  postgres@localhost:5432/shop · PostgreSQL 18.1
+ c chart settings · [ ] tabs · Tab next panel · + zoom · q quit · ? help
+`;
