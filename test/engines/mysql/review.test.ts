@@ -44,7 +44,7 @@ for (const isMariaDb of [false, true]) {
       await ui.settle()
       const review = async (changes: readonly Change[]) => {
         ui.update((state) => {
-          state.review = new Review(changes, catalog, engineFor(isMariaDb))
+          state.review = new Review(changes, catalog, engineFor(isMariaDb), 1)
         })
         await ui.settle()
         return ui.screen().replace(/[│\s]+/g, " ")

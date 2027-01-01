@@ -114,8 +114,57 @@ for (const [columns, rows] of sizes) {
       assert.ok(at)
       assert.equal(ui.terminal.cell(at.x, at.y).fg, shownTheme.error)
     })
+
+    test("a review of another connection writes nothing, and the queue stays", async () => {
+      const ui = await open({ columns, rows })
+      queueThree(ui)
+      await openReview(ui)
+      const old = stateOf(ui).review
+      assert.ok(old)
+      // Another server that has the same tables.
+      await go(ui, "escape")
+      await go(ui, "g", "1", "j", "enter")
+      await go(ui, "y")
+      assert.equal(stateOf(ui).profile?.name, "shop-staging")
+      queueThree(ui)
+      // Nothing in the interface can do this: the review goes with its connection.
+      ui.update((state) => {
+        state.review = old
+      })
+      for (const key of ["enter", "a"]) {
+        await go(ui, key)
+        assert.match(
+          ui.screen().replace(/[│╭╮╰╯\s]+/g, " "),
+          /Nothing was written: these changes were queued on another connection, not on shop-staging\. Discard them in Changes, then make them again\./,
+        )
+        assert.match(ui.screen(), /BEGIN;/)
+      }
+      assert.deepEqual(ui.services.data.applied, [])
+      const { queue, review, run } = stateOf(ui)
+      assert.equal(queue.changes.length, 3)
+      assert.equal(review, old)
+      assert.equal(run.running, false)
+      // The review of what is queued on this connection is applied.
+      await go(ui, "escape")
+      await openReview(ui)
+      await go(ui, "enter")
+      assert.equal(ui.services.data.applied.length, 1)
+    })
   })
 }
+
+test("a queue of another connection is not written either", async () => {
+  const ui = await open()
+  queueThree(ui)
+  ui.update(({ session }) => {
+    session.connectionId += 1
+  })
+  await openReview(ui)
+  await go(ui, "enter")
+  assert.match(ui.screen(), /Nothing was written: these changes were queued on another connection/)
+  assert.deepEqual(ui.services.data.applied, [])
+  assert.equal(stateOf(ui).queue.changes.length, 3)
+})
 
 describe("after a failure", () => {
   test("Enter goes to the row of the change, and does not write", async () => {

@@ -119,6 +119,6 @@ test("the Structure tab has policies only when the engine has a way to tell them
 test("the review shows the statements and the transaction of the engine", () => {
   const relation = { schema: "shop", name: "orders" }
   const change: Change = { kind: "insert", id: "a", relation, values: [] }
-  const review = new Review([change], { relations: [], foreignKeys: [] }, invented)
+  const review = new Review([change], { relations: [], foreignKeys: [] }, invented, 1)
   assert.deepEqual(review.script, ["OPEN;", 'ADD "1";', "KEEP;"])
 })

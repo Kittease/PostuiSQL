@@ -21,6 +21,7 @@ import { WrappedRows } from "../detail/rows.ts"
 import { RowScroll } from "../detail/scroll.ts"
 import type { App } from "../panel.ts"
 import { isShown } from "../panel-sizes/arrangement.ts"
+import { describeProfile } from "../profile-name.ts"
 import { missingColumns } from "../queue/required.ts"
 import { goToChangedRow, showApplied } from "../queued-rows.ts"
 import { firstLines, ScriptLines } from "./script.ts"
@@ -49,6 +50,8 @@ interface Failure {
 /** The queue as it was when the review opened, and the SQL that writes it. */
 export class Review {
   readonly changes: readonly Change[]
+  /** The number of the connection that the changes are about, the only one they are written to. */
+  readonly connectionId: number
   /** What the SQL was made from: it runs with the same. */
   readonly catalog: Catalog
   readonly statements: readonly ChangeStatement[]
@@ -61,13 +64,18 @@ export class Review {
   applying = false
   failure: Failure | null = null
 
-  /** Throws a `RefusedError` when a change cannot be written as SQL. */
-  constructor(changes: readonly Change[], catalog: Catalog, engine: Engine) {
+  /**
+   * Throws a `RefusedError` when a change cannot be written as SQL.
+   *
+   * @param connectionId that of the queue that the changes come from.
+   */
+  constructor(changes: readonly Change[], catalog: Catalog, engine: Engine, connectionId: number) {
     const { statements, warnings } = engine.buildChanges(changes, catalog)
     const { dialect } = engine
     const { begin, commit } = dialect.transaction
     const script = [`${begin};`, ...statements.map(({ display }) => `${display};`), `${commit};`]
     this.changes = changes
+    this.connectionId = connectionId
     this.catalog = catalog
     this.statements = statements
     this.warnings = [...warnings, ...missingWarnings(changes, catalog)]
@@ -142,7 +150,7 @@ export function openReview(app: App): void {
 
 async function showReview(app: App, connection: Connection): Promise<void> {
   const { state, services } = app
-  const { revision, changes } = state.queue
+  const { revision, changes, connectionId } = state.queue
   const label = "Reading the tables"
   const { relations, foreignKeys } = await busy(app, { label, cancellable: false }, () =>
     services.catalog.snapshot(connection),
@@ -152,15 +160,26 @@ async function showReview(app: App, connection: Connection): Promise<void> {
     openReview(app)
     return
   }
-  state.review = new Review(changes, { relations, foreignKeys }, engineOf(connection.target))
+  const engine = engineOf(connection.target)
+  state.review = new Review(changes, { relations, foreignKeys }, engine, connectionId)
 }
 
-/** Runs the statements of the review in one transaction. */
+/**
+ * Runs the statements of the review in one transaction, on the connection that its changes are about
+ * and on no other: another database can have the same tables.
+ */
 export function applyReview(app: App, review: Review): void {
   const { state } = app
   const { run, session } = state
   const { connection } = session
   if (review.applying || connection === null) {
+    return
+  }
+  // Must never happen: the queue and the review go with their connection.
+  if (review.connectionId !== session.connectionId) {
+    const here = describeProfile(state) ?? "this server"
+    const text = `Nothing was written: these changes were queued on another connection, not on ${here}. Discard them in Changes, then make them again.`
+    review.fail(null, [{ text, tone: "error" }])
     return
   }
   if (run.running) {
@@ -222,7 +241,7 @@ async function write(app: App, connection: Connection, review: Review): Promise<
       notify(state, lines.map(({ text }) => text).join(" "), "error")
       return
     }
-    const next = new Review(left, catalog, engineOf(connection.target))
+    const next = new Review(left, catalog, engineOf(connection.target), review.connectionId)
     next.fail(change === null || ids.has(change.id) ? null : change, lines)
     state.review = next
     return
