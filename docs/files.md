@@ -37,6 +37,12 @@ sslmode = "verify-full"
 sslrootcert = "system"
 read_only = true
 
+[profiles.shop-mysql]
+engine = "mysql"
+host = "localhost"
+database = "shop"
+user = "ada"
+
 [profiles.notes]
 engine = "sqlite"
 path = "../data/notes.db"
@@ -59,7 +65,7 @@ In the interface, the Profiles panel lists the profiles of both places:
 | `Enter` | Connect |
 | `x` | Disconnect |
 | `n` | Create a profile, with a form that a pasted `postgres://` URL fills |
-| `N` | Create a profile for a SQLite file |
+| `N` | Create a profile for MySQL, MariaDB or a SQLite file |
 | `e` | Edit it |
 | `y` | Create another one from it |
 | `dd` | Delete it, after a question |
@@ -67,6 +73,24 @@ In the interface, the Profiles panel lists the profiles of both places:
 In the form, `Ctrl+t` tries the connection. `sslrootcert` has no field: write it in the file, or paste a URL that has it.
 
 A name cannot contain a slash. A profile with an unknown key is refused as a whole, so that a typo in `read_only` does not open a connection that can write.
+
+### MySQL and MariaDB profiles
+
+They have the keys above, and these:
+
+| Key | Default | What it is |
+| --- | --- | --- |
+| `engine` | required | `"mysql"` or `"mariadb"`. A profile without `engine` is for PostgreSQL |
+| `port` | `3306` | The port |
+| `host` | required | As above. For a Unix socket, it is the whole path of the socket, such as `"/tmp/mysql.sock"`. `localhost` is always reached by the network |
+| `database` | required | The database where names without one are looked for. The others that the account can see are listed too |
+| `allow_cleartext_password` | `false` | Whether [the password itself](faq.md#mysql-asks-for-the-password-itself-what-does-it-mean) can be sent to a server that does not prove who it is |
+
+`engine` must be the one of the server, because the two do not read SQL in the same way. With the other one, the connection is refused before anything is sent, and the message says what to write.
+
+A URL starts with `mysql://` or `mariadb://`, and names a database. Its options are `sslmode`, `sslrootcert`, `connect_timeout`, `socket` and `allow_cleartext_password`. `ssl-mode` and `ssl-ca` are read too, with the values that the `mysql` program gives them. The options that other programs add, such as `charset`, are ignored with a warning, and any other is refused.
+
+`postuisql profiles show` does not print `allow_cleartext_password`.
 
 ### SQLite profiles
 
@@ -90,6 +114,8 @@ A password is never in these files, and a profile that has one is refused. Postu
 2. The `PGPASSWORD` variable.
 3. The pgpass file: `~/.pgpass`, `%APPDATA%\postgresql\pgpass.conf` on Windows, or the one that `PGPASSFILE` names.
 
+For MySQL and MariaDB, it looks in the keychain, then in the `MYSQL_PWD` variable. `PGPASSWORD` and the pgpass file are never used for them, and neither is `~/.my.cnf`.
+
 If there is none, or if the server refuses it, the interface asks for the password, then offers to save it in the keychain. Commands never ask: they end with exit code 3.
 
 ### Read-only profiles
@@ -97,6 +123,13 @@ If there is none, or if the server refuses it, the interface asks for the passwo
 With `read_only = true`, every statement runs in a read-only transaction, so the server itself refuses to write. Statements that would lift this protection are refused before they are sent.
 
 It does not replace the privileges of the role. PostgreSQL does not count everything as a write: functions such as `pg_terminate_backend` still work for a role that may call them.
+
+MySQL and MariaDB have a weaker protection of their own, which a typed `SET` can lift. PostuiSQL runs each statement in a transaction that only it can end, and refuses what such a transaction does not cover: `SET GLOBAL`, `INTO OUTFILE`, `PREPARE`, and the commands that stop the server or change its replication. Your tables are then safe from what you type. Two things are not covered, because PostuiSQL cannot read what is inside a procedure or a function:
+
+- When the account has the right to, a procedure that you call can still change the settings of the server (`SET GLOBAL`), write a file on its disk (`INTO OUTFILE`), change its replication, or stop it.
+- When a MariaDB server records its statements in `performance_schema`, which it does not do by default, a procedure written to get around the protection can write in your tables. PostuiSQL says so afterwards, and closes the session.
+
+An account that can only read has neither of these limits: use one for a database that matters. A server or a proxy that does not know `XA` transactions cannot open a read-only profile, and the message says so.
 
 A SQLite file is opened to read only, so SQLite itself refuses to write, and `ATTACH` and `VACUUM` are refused because they can write other files. When the file is in WAL mode, SQLite can create two files beside it, which end with `-wal` and `-shm`, even to read. It changes nothing in the file. With the npm package, a read-only SQLite profile needs Node 24.15 or later, or 25.8 or later for Node 25: on an older one the connection is refused, and the message says what to install.
 
@@ -122,7 +155,7 @@ The lines that start with `-- @` come before the statement, and are all optional
 - `-- @param <name> [type] [= default]` describes a parameter, one line for each. The default is written without quotes.
 - `-- @chart <type> x=<column> y=<column>[,<column>] [series=<column>] [decimals=<0 to 9>]` says how to draw the rows. The types are those of [reports](#charts). A column name with spaces goes between double quotes. In the Chart tab of the interface, <kbd>c</kbd> changes this line with a form.
 
-In the SQL, `:name` stands for the value of a parameter. The value is sent apart from the statement and never becomes a part of its text. Add a cast, as in `:since::date`, when the server cannot tell the type. SQLite has no `::`: write `CAST(:least AS INTEGER)` where a number is compared with something else than a column, [such as a count](faq.md#why-does-a-parameter-find-nothing-in-a-sqlite-file).
+In the SQL, `:name` stands for the value of a parameter. The value is sent apart from the statement and never becomes a part of its text. Add a cast, as in `:since::date`, when the server cannot tell the type. MySQL, MariaDB and SQLite have no `::`: write `CAST(:since AS DATE)` for the first two. For SQLite, write `CAST(:least AS INTEGER)` where a number is compared with something else than a column, [such as a count](faq.md#why-does-a-parameter-find-nothing-in-a-sqlite-file).
 
 ```sh
 postuisql snippets run sales/revenue --profile shop --param since=2026-06-01

@@ -1,6 +1,6 @@
 # PostuiSQL
 
-A PostgreSQL client for the terminal with vim-style keys. It opens SQLite files too.
+A PostgreSQL client for the terminal with vim-style keys. It opens MySQL, MariaDB and SQLite too.
 
 ```sh
 npx @postuisql/cli --help     # run it without installing it

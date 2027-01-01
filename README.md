@@ -4,7 +4,7 @@
 
 # PostuiSQL
 
-A PostgreSQL client for the terminal with vim-style keys: browse and edit your data, write SQL, and keep queries and reports as files beside your code. It opens [SQLite files](#sqlite-files) too.
+A PostgreSQL client for the terminal with vim-style keys: browse and edit your data, write SQL, and keep queries and reports as files beside your code. It opens [MySQL and MariaDB](#mysql-and-mariadb) and [SQLite files](#sqlite-files) too.
 
 https://github.com/user-attachments/assets/b2379a4c-90ab-4dea-b229-d0deee2b0626
 
@@ -26,6 +26,7 @@ https://github.com/user-attachments/assets/b2379a4c-90ab-4dea-b229-d0deee2b0626
   - [Protect a database with a read-only profile](#protect-a-database-with-a-read-only-profile)
   - [Use it from scripts and AI agents](#use-it-from-scripts-and-ai-agents)
 - [First connection](#first-connection)
+- [MySQL and MariaDB](#mysql-and-mariadb)
 - [SQLite files](#sqlite-files)
 - [Keys](#keys)
 - [Configuration](#configuration)
@@ -213,6 +214,25 @@ postuisql postgres://ada@localhost/shop
 
 Without either, `postuisql` also offers the database of `DATABASE_URL`, from the environment or a `.env` file, as [the last row of the Profiles panel](docs/faq.md#does-it-read-database_url-and-env).
 
+## MySQL and MariaDB
+
+Give a URL to connect to MySQL 5.7, MariaDB 10.2, or a later version:
+
+```sh
+postuisql mysql://ada@localhost/shop
+postuisql mariadb://ada@localhost/shop
+```
+
+To keep it as a profile, press <kbd>N</kbd> in the Profiles panel, or write its `engine` in [the file of the profiles](docs/files.md#mysql-and-mariadb-profiles). The password comes from the keychain or from `MYSQL_PWD`, or is asked for.
+
+The features above work there too. Each database of the server is a schema of the Schema panel, so one connection shows them all. Before you rely on them, read what these servers do not promise:
+
+- [A read-only profile](docs/files.md#read-only-profiles) protects your tables, but not always the server itself. Use an account that can only read.
+- [A table that is not transactional](docs/faq.md#which-mysql-and-mariadb-tables-cannot-undo-a-change), such as one of MyISAM, keeps what was written before a failure.
+- [Some logins send the password itself](docs/faq.md#mysql-asks-for-the-password-itself-what-does-it-mean). PostuiSQL only does it for a server that proves who it is, or when you allow it.
+
+The rest is in [Known limits](#known-limits).
+
 ## SQLite files
 
 Give the path of a file to open it, without a server, a user or a password:
@@ -269,13 +289,30 @@ Settings, colours, keys and layouts are in `config.toml`, in `~/.postuisql/` for
 
 ## Known limits
 
-- PostuiSQL only works with PostgreSQL, version 14 and later, and with SQLite files.
+- PostuiSQL only works with PostgreSQL 14 and later, MySQL 5.7 and later, MariaDB 10.2 and later, and SQLite files.
 - The executables are not signed, so macOS or Windows can [warn about them](docs/faq.md#macos-or-windows-warns-about-the-executable).
 - One connection is open at a time. `:db` goes to another database of the same server.
 - Tables, columns and roles are created and changed in SQL: there is no form for them.
 - There is no SSH tunnel. Open one with `ssh -L`, and give its local port to the profile.
 - Several panels cannot share one place as tabs, and the mouse does not move or resize them: [the keys](docs/layout.md#the-keys) do.
 - The editor does not have the text objects, registers, macros and `.` of vim.
+
+With MySQL and MariaDB:
+
+- The tests run on MySQL 8.4 and 9, and on MariaDB 10.11 and 11. Older versions are accepted, but were not tried.
+- A [read-only profile](docs/files.md#read-only-profiles) cannot stop a procedure that changes the settings or the files of the server, when the account has the right to.
+- Changes, and an import, are not all or nothing in [tables that are not transactional](docs/faq.md#which-mysql-and-mariadb-tables-cannot-undo-a-change), such as those of MyISAM.
+- There is no `RETURNING` in MySQL. MariaDB has it for `INSERT` and `DELETE`, not for `UPDATE`.
+- `:explain analyze` only measures what reads, and nothing is explained by MySQL before 8.0.21. A read-only profile does not explain a write.
+- `:db` is refused: the databases of the server are all in the Schema panel.
+- Filters have no `ILIKE`. Whether `LIKE` ignores the case depends on the collation of the column.
+- An error says what is wrong, without the place in the statement.
+- Three values change when you edit them or paste them elsewhere, without a message: a character of an old encoding that Unicode does not have becomes `?`, a date inside a JSON of MySQL becomes a text, and a `TIMESTAMP` in the hour that comes twice at the end of summer time becomes the first of the two.
+- A trigger or a procedure whose body has several statements needs `BEGIN ... END`, or a `DELIMITER` line before it.
+- An account that cannot see the triggers or the checks of a table does not see them here either. MariaDB then shows its JSON columns as `longtext`.
+- A query that the server has to sort is sorted again as you scroll, which takes about a second for a million rows.
+- The Schema panel has no number of rows for a table that the server counts as empty, which it can do just after it was filled.
+- `~/.my.cnf` is not read.
 
 With a SQLite file:
 

@@ -2,7 +2,7 @@
   "name": "postuisql",
   "version": "0.2.0",
   "private": true,
-  "description": "A PostgreSQL client for the terminal with vim-style keys, which opens SQLite files too",
+  "description": "A PostgreSQL client for the terminal with vim-style keys, which opens MySQL, MariaDB and SQLite too",
   "license": "MIT",
   "repository": {
     "type": "git",

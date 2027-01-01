@@ -88,11 +88,15 @@ docker compose exec mysql mysql -upostuisql -ppostuisql shop
 docker compose exec mariadb mariadb -upostuisql -ppostuisql shop
 ```
 
-PostuiSQL cannot open MySQL and MariaDB yet. To open the shop of PostgreSQL in it:
+To open the shop of each server in PostuiSQL:
 
 ```sh
 npm run dev -- postgres://postuisql:postuisql@127.0.0.1:54329/shop
+npm run dev -- "mysql://postuisql:postuisql@127.0.0.1:54330/shop?allow_cleartext_password=true"
+npm run dev -- mariadb://postuisql:postuisql@127.0.0.1:54331/shop
 ```
+
+The server of MySQL has a certificate that proves nothing, and asks for the password itself: [the option of the URL](faq.md#mysql-asks-for-the-password-itself-what-does-it-mean) lets it be sent.
 
 `db:reset` discards everything you changed in `shop` and closes the sessions that use it. To delete the data of the server as well, run `npm run db:down -- --volumes`.
 

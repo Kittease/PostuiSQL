@@ -4,6 +4,38 @@
 
 PostgreSQL 14 and later. The tests run on PostgreSQL 18.
 
+## Does it open MySQL and MariaDB?
+
+Yes: `postuisql mysql://ada@localhost/shop`, `postuisql mariadb://ada@localhost/shop`, or [a profile](files.md#mysql-and-mariadb-profiles). It needs MySQL 5.7, MariaDB 10.2, or a later version. The tests run on MySQL 8.4 and 9, and on MariaDB 10.11 and 11. Name the right one of the two: they do not read SQL in the same way.
+
+Most of PostuiSQL works the same there. [Known limits](../README.md#known-limits) lists what does not, and these questions explain the main ones:
+
+- [MySQL asks for the password itself. What does it mean?](#mysql-asks-for-the-password-itself-what-does-it-mean)
+- [Which tables cannot undo a change?](#which-mysql-and-mariadb-tables-cannot-undo-a-change)
+- [What does a read-only profile not protect?](files.md#read-only-profiles)
+
+## MySQL asks for the password itself. What does it mean?
+
+Most logins only send a proof that you know the password. Some need the password itself: the accounts of `sha256_password` and `mysql_clear_password`, and those of `caching_sha2_password`, the usual ones since MySQL 8, the first time that they log in after the server has started.
+
+PostuiSQL sends it when the certificate of the server proves which server it is, and through a Unix socket when you allow it. Otherwise it refuses, because another computer could be answering in its place, and nothing is sent. You can then:
+
+- write `sslmode = "verify-full"` and the certificate of its authority as `sslrootcert` in the profile, which is the safe way;
+- or write `allow_cleartext_password = true` in the profile, when you trust the network, as for a server in a container of your own computer. It is "Cleartext password" in the form, and `?allow_cleartext_password=true` at the end of a URL.
+
+With the second one, a message says so each time that the password was sent over the network.
+
+## Which MySQL and MariaDB tables cannot undo a change?
+
+Those whose storage engine has no transactions, such as MyISAM, Aria and MEMORY. InnoDB, the usual one, has them. In the others, each statement is written as soon as it runs, and nothing takes it back:
+
+- The review of your changes names these tables before you apply anything. Their changes run last. If one fails, those before it stay, and a message lists them.
+- `:import <path>` writes the rows one by one. If it fails or is cancelled, the rows before stay, and a message gives their number.
+- `ROLLBACK` does not take back what was written there. Neither does `:explain analyze`, when a function of the query writes there.
+- What a trigger writes in such a table stays too, and no message says it.
+
+With GTIDs, which MySQL 9.7 and later turn on by default, the server refuses a transaction that writes both in such a table and in one of InnoDB. Nothing is written then, and the message asks you to apply the changes of that table apart.
+
 ## Does it open SQLite files?
 
 Yes: `postuisql notes.db`, or [a profile with the path of the file](files.md#sqlite-profiles). The version of SQLite is the one inside PostuiSQL, shown on the line above the last one of the screen, so there is nothing to install. The file must exist: PostuiSQL does not create one.
@@ -22,27 +54,29 @@ Yes. `postuisql --demo` opens the interface on sample data in memory, with your 
 
 ## Where are my passwords?
 
-In the keychain of your system, if you accepted to save them there. Otherwise PostuiSQL reads `PGPASSWORD` or your pgpass file, or asks. They are never written in the files of `.postuisql/`. See [Passwords](files.md#passwords).
+In the keychain of your system, if you accepted to save them there. Otherwise PostuiSQL reads `PGPASSWORD` or your pgpass file, or `MYSQL_PWD` for MySQL and MariaDB, or asks. They are never written in the files of `.postuisql/`. See [Passwords](files.md#passwords).
 
 ## Does it read DATABASE_URL and `.env`?
 
 Yes, when you start it without a profile or a URL. The connection of `DATABASE_URL`, or else of the nearest `.env` file up to the root of the repository, is the last row of the Profiles panel, marked `temp`. Press <kbd>Enter</kbd> to connect. Nothing about it is saved unless you press <kbd>y</kbd> to make a profile of it, and its password is never written. The options that Prisma adds to the URL, such as `schema`, are ignored with a warning. Commands such as `postuisql query` take a saved profile only.
 
+A URL of MySQL or MariaDB is offered in the same way: `mysql://ada@localhost/shop`. Write `mariadb://` for a server of MariaDB.
+
 For a SQLite file, write `sqlite:` before its path, as in `DATABASE_URL=sqlite:data/notes.db`. In a `.env` file, the path starts from the directory of that file. Nothing is offered when the file is not there, or when the URL starts with `file:`, as Prisma writes it: open the file by its path instead.
 
 ## PostuiSQL says that the keychain is not available. What can I do?
 
-On Linux, install the `secret-tool` command, which is in the package `libsecret-tools` or `libsecret`. It also needs a running keyring, such as GNOME Keyring or KWallet. Over SSH or in a container there is usually none: use a pgpass file, which only you can read (`chmod 600 ~/.pgpass`).
+On Linux, install the `secret-tool` command, which is in the package `libsecret-tools` or `libsecret`. It also needs a running keyring, such as GNOME Keyring or KWallet. Over SSH or in a container there is usually none: use a pgpass file, which only you can read (`chmod 600 ~/.pgpass`), or `MYSQL_PWD` for MySQL and MariaDB.
 
 ## How do I protect a production database?
 
-Give its profile `read_only = true`, and connect with a role that cannot write. The first refuses every write, on the server too. The second still holds with another client. See [Read-only profiles](files.md#read-only-profiles).
+Give its profile `read_only = true`, and connect with a role that cannot write. The first refuses every write, on the server too. The second still holds with another client, and on MySQL and MariaDB it covers what the first cannot. See [Read-only profiles](files.md#read-only-profiles).
 
 ## When is a change written?
 
 What you add, edit or delete in the grid waits in the Changes panel. <kbd>a</kbd> there, or `:w`, shows the SQL, and nothing is written before you apply it. <kbd>u</kbd> takes back the last step.
 
-The SQL that you run in the SQL panel is committed at once, unless you start a transaction with `BEGIN`. `:import <path>` writes the rows of the file in one transaction, after it has shown you the first ones.
+The SQL that you run in the SQL panel is committed at once, unless you start a transaction with `BEGIN`. `:import <path>` writes the rows of the file in one transaction, after it has shown you the first ones. Some tables of MySQL and MariaDB [have no transactions](#which-mysql-and-mariadb-tables-cannot-undo-a-change). There, `CREATE`, `ALTER` and `DROP` also commit the transaction that is open, and PostuiSQL asks first.
 
 ## Why can I not edit this cell?
 
