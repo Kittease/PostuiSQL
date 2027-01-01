@@ -2,4 +2,4 @@
 // they run with the unit tests, on every system.
 import { passNatively } from "../../helpers/native-tests.ts"
 
-passNatively("src/engines/sqlite/{connection,database-file,explain}.test.ts")
+passNatively("src/engines/sqlite/{catalog,connection,database-file,explain}.test.ts")
