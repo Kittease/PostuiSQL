@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { defaultEngineId, type Engine, findEngine } from "./engine.ts"
 import { RefusedError } from "./errors.ts"
-import { inventedDialect, inventedProfile } from "./fakes/index.ts"
+import { inventedAdmin, inventedDialect, inventedProfile } from "./fakes/index.ts"
 
 function engine(id: string): Engine {
   return {
@@ -23,6 +23,7 @@ function engine(id: string): Engine {
     buildChanges: () => assert.fail("No change is written."),
     buildComparison: () => assert.fail("No row is compared."),
     readPlan: () => assert.fail("No plan is asked for."),
+    admin: inventedAdmin,
   }
 }
 

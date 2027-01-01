@@ -1,5 +1,6 @@
 // MariaDB, as the interface and the CLI know it. It shares most of its code with MySQL.
 import type { Engine } from "../../core/index.ts"
+import { mysqlAdmin } from "../mysql/admin.ts"
 import { createProfileRules } from "../mysql/create-profile-rules.ts"
 import { mariadbChanges } from "./changes.ts"
 import { mariadbDialect } from "./dialect.ts"
@@ -27,4 +28,5 @@ export const mariadbEngine: Engine = {
   buildChanges: (changes, catalog) => mariadbChanges.buildChangeSet(changes, catalog),
   buildComparison: (statement, catalog) => mariadbChanges.buildComparison(statement, catalog),
   readPlan: (connection, sql, options) => readPlan(connection, sql, options),
+  admin: mysqlAdmin,
 }

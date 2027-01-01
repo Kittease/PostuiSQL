@@ -1,5 +1,6 @@
 // MySQL, as the interface and the CLI know it. It opens no connection.
 import type { Engine } from "../../core/index.ts"
+import { mysqlAdmin } from "./admin.ts"
 import { mysqlChanges } from "./changes.ts"
 import { createProfileRules } from "./create-profile-rules.ts"
 import { mysqlDialect } from "./dialect.ts"
@@ -26,4 +27,5 @@ export const mysqlEngine: Engine = {
   buildChanges: (changes, catalog) => mysqlChanges.buildChangeSet(changes, catalog),
   buildComparison: (statement, catalog) => mysqlChanges.buildComparison(statement, catalog),
   readPlan: (connection, sql, options) => readPlan(connection, sql, options),
+  admin: mysqlAdmin,
 }

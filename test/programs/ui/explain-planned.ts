@@ -35,6 +35,7 @@ const planning: Engine = {
   buildComparison: postgresqlEngine.buildComparison,
   readPlan: () =>
     Promise.resolve(barePlan({ label: "QUERY PLAN", below: [{ label: "SCAN orders" }] })),
+  admin: postgresqlEngine.admin,
 }
 
 function withEngine(profile: Profile): Profile {

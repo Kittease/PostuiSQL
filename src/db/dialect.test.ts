@@ -6,6 +6,7 @@ import {
   createFakeServices,
   fakeColumn,
   fakeTable,
+  inventedAdmin,
   inventedDialect,
   inventedProfile,
   sampleProfiles,
@@ -112,6 +113,7 @@ const invented: Engine = {
     params: original.map((one) => one.value),
   }),
   readPlan: () => assert.fail("No plan is asked for."),
+  admin: inventedAdmin,
 }
 
 const { relation: customers } = fakeTable({

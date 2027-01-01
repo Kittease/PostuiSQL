@@ -1,4 +1,5 @@
 // In-memory implementations of the contracts, for tests and the demo.
+export { inventedAdmin } from "./admin.ts"
 export { FakeCatalog } from "./catalog.ts"
 export { FakeConfig, FakeStore, sampleProfiles, sampleReports, sampleSnippets } from "./config.ts"
 export { FakeConnection } from "./connection.ts"

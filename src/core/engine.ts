@@ -1,3 +1,4 @@
+import type { AdminRules } from "./admin.ts"
 import type { Policy, RelationRef, RowSecurity } from "./catalog.ts"
 import type {
   Change,
@@ -92,6 +93,8 @@ export interface Engine {
     sql: string,
     options: ReadPlanOptions,
   ) => Promise<ReadPlan>
+  /** The queries that tell how much room things take, and who may do what. */
+  readonly admin: AdminRules
 }
 
 /**

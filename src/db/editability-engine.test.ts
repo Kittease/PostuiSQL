@@ -6,6 +6,7 @@ import {
   createShopDatabase,
   fakeColumn,
   fakeTable,
+  inventedAdmin,
   inventedDialect,
   inventedProfile,
 } from "../core/fakes/index.ts"
@@ -30,6 +31,7 @@ const invented: Engine = {
   buildChanges: () => assert.fail("No change is written."),
   buildComparison: () => assert.fail("No row is compared."),
   readPlan: () => assert.fail("No plan is asked for."),
+  admin: inventedAdmin,
 }
 
 test("a table of the system belongs to the engine of the connection", () => {

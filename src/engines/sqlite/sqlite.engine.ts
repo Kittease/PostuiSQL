@@ -1,6 +1,7 @@
 // SQLite, as the interface and the CLI know it. It opens no file, and never loads `node:sqlite`: only
 // the process that holds the file does.
 import type { Engine } from "../../core/index.ts"
+import { sqliteAdmin } from "./admin.ts"
 import { buildChangeSet, buildComparison } from "./changes.ts"
 import { sqliteDialect } from "./dialect.ts"
 import { readPlan } from "./explain.ts"
@@ -26,4 +27,5 @@ export const sqliteEngine: Engine = {
   buildChanges: buildChangeSet,
   buildComparison,
   readPlan: (connection, sql, options) => readPlan(connection, sql, options),
+  admin: sqliteAdmin,
 }

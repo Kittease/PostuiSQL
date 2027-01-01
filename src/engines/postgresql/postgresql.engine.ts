@@ -1,5 +1,6 @@
 // PostgreSQL, as the interface and the CLI know it. It opens no connection.
 import type { Engine } from "../../core/index.ts"
+import { postgresqlAdmin } from "./admin.ts"
 import { buildChangeSet, buildComparison } from "./changes.ts"
 import { postgresqlDialect } from "./dialect.ts"
 import { readPlan } from "./explain-run.ts"
@@ -30,4 +31,5 @@ export const postgresqlEngine: Engine = {
   buildChanges: buildChangeSet,
   buildComparison,
   readPlan: (connection, sql, options) => readPlan(connection, sql, options),
+  admin: postgresqlAdmin,
 }
