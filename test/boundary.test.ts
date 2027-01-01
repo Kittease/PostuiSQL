@@ -1,8 +1,9 @@
 // The boundary of the engines, in docs/spec.md: what serves every engine asks what differs, and never
-// knows which engine it is.
+// knows which engine it is. And that of the shell: nothing else knows which connection is on the
+// screen.
 import assert from "node:assert/strict"
 import { globSync, readFileSync } from "node:fs"
-import { join, sep } from "node:path"
+import { join, posix, sep } from "node:path"
 import { after, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { createTypeRegistry } from "../src/engines/postgresql/types.ts"
@@ -91,6 +92,53 @@ test("a test of the interface, the command line or a writer takes the types of t
     tests.filter((file) => /"(?:\.\.\/)+pg\//.test(readSource(file))),
     [],
   )
+})
+
+/** What alone knows which connection is on the screen, and the only file that may import it. */
+const shell = "src/ui/shell.ts"
+const shellOwner = "src/ui/app.ts"
+
+/** Whether a file has the path of the shell, in any form of import. */
+function importsShell(path: string, code: string): boolean {
+  return [...code.matchAll(/["'`](\.\.?\/[^"'`\n]+)["'`]/g)].some(
+    ([, target = ""]) => posix.join(posix.dirname(path), target) === shell,
+  )
+}
+
+describe("which connection is on the screen", () => {
+  test("only the file that creates the app can ask", () => {
+    const sources = globSync("src/**/*.ts", { cwd: root }).map((file) => file.split(sep).join("/"))
+    assert.deepEqual(
+      sources.filter((file) => importsShell(file, readSource(file))),
+      [shellOwner],
+    )
+  })
+
+  test("the rule refuses an import of the shell, in every form and from any folder", () => {
+    for (const [path, code] of [
+      ["src/ui/workspace.ts", 'import { createShell } from "./shell.ts"'],
+      ["src/ui/run/run.ts", 'import type { Shell } from "../shell.ts"'],
+      ["src/ui/run/run.test.ts", 'import {\n  createShell,\n} from "../../ui/shell.ts"'],
+      ["src/main.ts", 'import "./ui/shell.ts"'],
+      ["src/cli/a.ts", 'export * from "../ui/shell.ts"'],
+      ["src/core/a.ts", "const shell = await import('../ui/shell.ts')"],
+      ["src/core/a.ts", "const shell = await import(`../ui/shell.ts`)"],
+      ["src/db/a.ts", 'type Shell = import("../ui/shell.ts").Shell'],
+    ] as const) {
+      assert.ok(importsShell(path, code), code)
+    }
+  })
+
+  test("the rule accepts the other files, and those with the same name elsewhere", () => {
+    for (const [path, code] of [
+      ["src/ui/run/run.ts", 'import type { App } from "../panel.ts"'],
+      ["src/ui/session.ts", 'import { createWorkspace } from "./workspace.ts"'],
+      ["src/cli/a.ts", 'import { a } from "./shell.ts"'],
+      ["src/ui/a.ts", "// The shell is in src/ui/shell.ts."],
+    ] as const) {
+      assert.ok(!importsShell(path, code), code)
+    }
+  })
 })
 
 /** The problems of a line of code in a file of the interface, without where it is. */
