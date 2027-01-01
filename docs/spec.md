@@ -2586,3 +2586,207 @@ On macOS arm64, with the seed (1,077,347 rows, most of them in `audit.events`), 
 - Several databases in one file, the roles of the server, and backups of only what changed.
 - Installing a schedule, and a message when one fails: the exit code is for the scheduler.
 - The objects of Supabase Storage.
+## SSH tunnels
+
+Decided in TSQL-108, and not built yet: its tickets do it. A profile can name the SSH server that leads to its database. PostuiSQL then runs the `ssh` program of the system, which forwards a port of this machine, and its own clients connect to that port.
+
+```toml
+[profiles.shop-prod]
+host = "db.internal"      # as the SSH server sees it
+database = "shop"
+user = "ada"
+sslmode = "verify-full"
+ssh = "bastion"           # a Host of ~/.ssh/config, or [user@]host[:port]
+```
+
+### What the user sees
+
+One field more in the form of a profile, "SSH server", after "SSL mode". It fits at 80x24, and a form that is too high for the terminal scrolls already. At 80x24:
+
+```
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
+│ ○ shop-local      repo ││ 1                                                  │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│       ╭─ New profile ────────────────────────────────────────────────╮       │
+│       │ Paste a postgres:// URL to fill the form.                    │       │
+│       │                                                              │       │
+│       │   Name        shop                                           │───────╯
+│       │   Host        db.internal                                    │───────╮
+│       │   Port        5432                                           │       │
+│       │   Database    shop                                           │       │
+│       │   User        ada                                            │       │
+╰───────│   Password    asked when connecting                          │       │
+╭─ 2 Sch│   SSL mode    ‹ prefer ›                                     │       │
+│ No tab│ › SSH server  bastion                                        │       │
+╰───────│   Read-only   ‹ no ›                                         │       │
+╭─ 3 Cha│   Save in     ‹ the repository (…/shop/.postuisql) ›         │       │
+│ Nothin╰──────────────────────────────────────────────────────────────╯       │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
+  INSERT  not connected
+ Tab next field · Ctrl+t test connection · Enter accept · Esc cancel
+```
+
+Connecting looks as it does today, with the same label and `Ctrl+c`. A dialog comes only when `ssh` cannot go on without the user:
+
+```
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
+│ ○ shop-local      repo ││ 1                                                  │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│       ╭─ Could not connect to shop-prod ─────────────────────────────╮───────╯
+│       │ bastion did not accept a login without a question. ssh can   │───────╮
+│       │ ask it in the terminal: a passphrase, a password or a code.  │       │
+│       │ PostuiSQL does not see the answer.                           │       │
+│       │                                                              │       │
+╰───────│ [ Answer in the terminal ]   Close                           │       │
+╭─ 2 Sch╰──────────────────────────────────────────────────────────────╯       │
+│ No tables yet          ││                    ▀█▀▄██▄▄▄▀█▀                    │
+╰────────────────────────╯│                      ▀ ████ ▀                      │
+╭─ 3 Changes ────────────╮│                        ▀██▄█▀                      │
+│ Nothing queued         ││                                                    │
+╰────────────────────────╯│                                                    │
+╭─ 4 Queries & reports ──╮│                                                    │
+│ ◇ pending-orders       ││                                                    │
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
+  NORMAL  not connected
+ y yes · n no · Tab other button · Enter accept · Esc cancel
+```
+
+At 160x50 both are the same boxes, in the middle of the screen. Rows 14 to 34 of the form, the rest being empty or as in "Layout":
+
+```
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││             ╭─ New profile ────────────────────────────────────────────────╮                                               │
+│                                ││             │ Paste a postgres:// URL to fill the form.                    │                                               │
+│                                ││             │                                                              │                                               │
+│                                ││             │   Name        shop                                           │                                               │
+│                                ││             │   Host        db.internal                                    │                                               │
+│                                ││             │   Port        5432                                           │                                               │
+│                                ││             │   Database    shop                                           │                                               │
+│                                ││             │   User        ada                                            │                                               │
+╰────────────────────────────────╯│             │   Password    asked when connecting                          │                                               │
+╭─ 3 Changes ────────────────────╮│             │   SSL mode    ‹ prefer ›                                     │                                               │
+│ Nothing queued                 ││             │ › SSH server  bastion                                        │                                               │
+│                                ││             │   Read-only   ‹ no ›                                         │                                               │
+│                                ││             │   Save in     ‹ the repository (…/shop/.postuisql) ›         │                                               │
+│                                ││             ╰──────────────────────────────────────────────────────────────╯                                               │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+│                                ││                                                                                                                            │
+```
+
+- "Answer in the terminal" leaves the interface, as the external editor does (`lendTerminal`), and starts `ssh` again, which asks by itself. The interface comes back when the tunnel is open, when `ssh` gives up, or after `Ctrl+C`.
+- A connection that goes through a tunnel has `SSH` beside `TLS` where the connection is described. They are two things: `TLS` is between PostuiSQL and the database, `SSH` stops at the SSH server.
+- No new key, command or panel. Testing a connection (`Ctrl+t`), `:db`, the cancel of a statement and the reconnection go through the tunnel, and the user has nothing to start or to stop.
+
+Considered and dropped:
+
+- **A panel or a list of tunnels.** A tunnel has no life of its own: it opens for a connection and ends with the last one.
+- **Fields for the user, the port and the key of the SSH server.** Three more rows do not fit at 80x24. `ada@bastion:2222` says the first two. The path of a key belongs to one person, and a profile of the repository is shared: `~/.ssh/config` and the agent are where `ssh` looks already.
+- **A prompt of ours for the passphrase.** PostuiSQL would hold a secret that it does not need, and the questions are not always the same: a code, a key to touch, a host key to trust.
+- **An option in the URL.** No other program reads one, and `postuisql <url>` has no name to remember it by. A connection that needs a tunnel is a profile.
+
+### The profile
+
+- `ssh` is optional: `bastion`, `ada@bastion`, `bastion.example.com:2222` or `ada@[2001:db8::1]:2222`. A `Host` of `~/.ssh/config` brings its address, user, port, key and jumps (`ProxyJump`): PostuiSQL reads none of them, `ssh` does.
+- `host` and `port` are those that the SSH server sees: `localhost` is then the SSH server itself. When that one runs Windows and the database only listens on 127.0.0.1, write `127.0.0.1`: its forward to `localhost` closes. Messages, the keychain and the check of the TLS certificate keep them.
+- The value is checked when the file is read, and refused with the file, the line and the key like any other. The user and the host take letters, digits, `.`, `_` and `-`, and `+` and `@` for the user, and never start with `-`; an IPv6 address is in brackets. A cloned repository can bring a profile, and `ssh` and the commands of `~/.ssh/config` must never take its text for an option or for a command. With `ssh`, `host` follows the same rule.
+- `ssh` with a `host` that is a path is refused: a Unix socket is on this machine.
+- In memory it is `ConnectionTarget.ssh`, a text, absent without a tunnel. Whatever copies or compares a target keeps it, as for `engine`.
+- There is no key for a password or a passphrase, and a profile that has one is refused as today.
+- A pgpass entry for `localhost` or a loopback address is not used through a tunnel: it has the password of a server of this machine. `PGPASSWORD`, the keychain and the other entries are.
+- Older versions refuse a profile with `ssh`, as any key they do not know, and load the others.
+
+### By engine
+
+| Engine | Tunnel |
+| --- | --- |
+| PostgreSQL, MySQL, MariaDB | Yes, TLS inside the tunnel included. A cancel (`CancelRequest`, `KILL QUERY`) goes through the same tunnel |
+| SQLite | No: a file is read from a disk. Its form has no such field |
+
+- `"ssh"` is one of the `ProfileRules.fields` of an engine, which is all that the interface and the command line ask. Nothing in `src/ui` or `src/cli` names an engine.
+- A SQLite profile with `ssh` is refused: "A SQLite file is opened on this machine, so `ssh` has no use here. Run postuisql on the server that has the file, or copy it." `docs/files.md` and `docs/faq.md` say it too.
+- A tunnel does not count as TLS. What is between the SSH server and the database stays in the clear without it, so the rule of `allow_cleartext_password` does not change.
+
+### How it works
+
+```sh
+ssh -v -N -T -a -x -S none -o BatchMode=yes -o ExitOnForwardFailure=yes \
+    -o ConnectTimeout=10 -o ServerAliveInterval=30 \
+    -L 127.0.0.1:<free port>:<host>:<port> [-l <user>] [-p <port>] -- <SSH server>
+```
+
+- **One process for each tunnel**, shared by the connections that have the same `ssh`, `host` and `port`, and counted. It ends with the last of them.
+- `-L` rather than `ssh -W`, which gives the connection on the input and the output of the process. `-W` needs no port, but each cancel would be another login on the SSH server, with its questions, and the native executable cannot use TLS on anything but a socket (`tls.connect`, SC2020).
+- **Ready** is the line `Entering interactive session.`, which `ssh` writes once it has the port. `Local forwarding listening` comes before it takes the port, also when it then fails to: a quick client is refused. No client connects before the tunnel is ready, so another program that took the port gets nothing. When the port is taken, another one is tried, 3 times at most.
+- `-S none` leaves the shared connections of the user alone (`ControlMaster`): a forward would stay in them after PostuiSQL. `-a` and `-x` forward neither the agent nor X11. `StrictHostKeyChecking` is never set: the choice of the user stands.
+- **The client is given a route, not another target.** `ConnectOptions.route` gives the local port, and opens the tunnel again when it has ended. `dial` of each client asks it each time, so that a cancel and a reconnection find the tunnel of the moment, while the target keeps the name that TLS checks.
+- `src/ssh/` has the code, which only imports `src/core` and Node. `src/services.ts` creates it and gives it to `createServerServices`. Engines know of a route, and nothing of `ssh`.
+- `ConnectionService.openTunnel(target, { asks, signal })` opens a tunnel and holds it until `close()`. The interface holds it from the first try to the end of the login, so that a prompt for the password of the database does not make `ssh` ask twice. The command line does not need it: `connect` opens the tunnel by itself.
+- **For another program that we run**, such as `pg_dump`, `openTunnel` also gives the `port` of 127.0.0.1, which listens until `close()`. `pg_dump` takes `PGHOSTADDR=127.0.0.1` and that `PGPORT`, and keeps the real name in `PGHOST` for TLS. `mysqldump` and `mariadb-dump` have no such pair: with `verify-full`, they would check the name `127.0.0.1`, so that backup is refused.
+- **Several connections** can use the same tunnel, and each only gives back what it opened. So a tunnel ends with its last connection, as if it was of that connection, and a second connection to the same server, for a list of sessions for example, asks nothing again. Two databases behind one SSH server have two tunnels. The dialog of `ssh` belongs to the `App` of its connection: behind, it waits.
+- **It never stays behind.** Without care, `ssh` outlives a native program that is killed.
+  - On macOS and Linux, it is started by `/bin/sh`, which becomes `ssh` and leaves a reader on a pipe of ours: when PostuiSQL disappears, the pipe closes, and the reader ends `ssh`.
+  - On Windows, a native program puts `ssh` in a job object (`CreateJobObjectW`, `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`), which the system ends with the program. Node needs nothing: its children end with it. The bindings go in the manifest of `scripts/native-calls.ts`, which gives one to scriptc today.
+- `Ctrl+C` in a program that has the terminal, such as the external editor, does not reach the tunnel: `ssh` ignores it, except while it asks. On macOS and Linux, the shell sets it before it becomes `ssh` (`trap '' INT`). Windows needs another way, which its ticket finds: nothing was tried there.
+- While `ssh` runs, a timer wakes the event loop, as for the other programs we run (`src/config/run-tool.ts`).
+
+### Errors
+
+`BatchMode` makes `ssh` fail rather than ask. What it wrote decides the sentence. The technical lines stay out of it, and a cause that we do not know shows the last line of `ssh`.
+
+| `ssh` says | The user reads |
+| --- | --- |
+| the program is not there | The ssh program was not found. Install OpenSSH, or remove the SSH server of the profile. |
+| `Could not resolve hostname` | ssh does not know bastion. Check the name in the profile, or add it to ~/.ssh/config. |
+| `connect to host … refused`, `timed out`, `No route to host` | bastion does not answer. Check its address, its port and your network. |
+| `Host key verification failed`, for a new key | ssh does not know the key of bastion yet. The interface offers to answer in the terminal, where `ssh` shows the key. |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` | The key of bastion is not the one that ssh knows. Another machine may be answering. Ask who runs it before you remove the old key with `ssh-keygen -R`. Never offered to be accepted. |
+| `Permission denied` | bastion refused the login. The interface offers to answer in the terminal. |
+| `open failed: … refused`, name not known | bastion cannot reach db.internal:5432. The host and the port are those that the SSH server sees. |
+| `administratively prohibited` | bastion does not allow tunnels to db.internal:5432. Ask who runs it. |
+
+- On the command line, nothing is asked: the two that could be say to run `ssh bastion` once, or to add the key to the agent with `ssh-add`. The exit code is `3`.
+- When the far side refuses, our client only sees a connection that closes. `connect` then waits for the line of `ssh`, half a second at most, and prefers its reason. The SSH server of Windows gives none, it only closes. Then the sentence is: "bastion opened the tunnel, then db.internal:5432 closed it or could not be reached. The host and the port are those that the SSH server sees."
+- **A tunnel that closes** is a lost connection: "The connection to the server was lost. Try again." The next statement opens the tunnel and the session again, without a question. When `ssh` needs an answer then, the message says to connect to the profile again, where the dialog is.
+- **Cancel** while the tunnel opens ends `ssh`, unless another connection uses it. The 10 seconds of our clients start once the tunnel is ready. The tunnel has 30 seconds, and no limit while `ssh` asks.
+
+### Safety
+
+- The feature sends no SQL. A read-only profile is as read-only through a tunnel, and the checks at login are the same.
+- A lost tunnel is a lost connection for the server too: PostgreSQL, MySQL and MariaDB roll back the open transaction. MySQL and MariaDB keep what a DDL statement committed on the way. When the connection is lost during `COMMIT`, nobody knows whether it was done, and the message says so, as today.
+- While the tunnel is open, the other programs of this machine can reach its port, as with `ssh -L`: they still need a login of the database. A Unix socket would be more private, but Windows would need another way, and its file stays behind.
+- A forward that `~/.ssh/config` has for this server opens too: the option that clears them clears ours.
+- Nothing that `ssh` writes is kept or logged beyond the sentence shown. Its debug lines have the paths of keys.
+
+### Command line
+
+- No new command. Every command that takes a profile goes through its tunnel.
+- `profiles list` and `profiles show` have a key more, `ssh`, after `engine`: `null` without a tunnel. Keys may be added, never renamed or removed.
+
+### Systems
+
+- macOS and Linux have `ssh`, or a package for it. Windows 10 and later have `OpenSSH Client`, an optional feature which is usually installed. The first `ssh` of `PATH` is used: the one of Git for Windows works too.
+
+### Budgets
+
+- **Size:** 0.25 to 0.45 MB, when 0.37 MB are left under 24 MB. A prototype of 230 lines, joined to the whole program, added 0.116 MB on macOS arm64 (23.632 to 23.748 MB), which is 500 bytes for a line. The whole program has 270 for a line, and the feature takes 800 to 900. So it may not fit, and the ticket that joins it to the program waits for TSQL-235.
+- **Memory at rest:** no difference could be measured with the same prototype (8.67 MB with it, 8.72 MB without, the middle of 18 values each, which vary by 0.4 MB). The guard connects without a tunnel. `ssh`, and the small shell that watches it, are other processes: the guard does not count them.
+- **Time:** nothing without a tunnel. With one, the login on the SSH server comes first: 50 to 170 ms on the same machine on macOS and Linux, 0.1 to 1.1 s on a busy Windows runner, and several round trips on a real network. Queries were as fast in the tunnel as out of it: 1,000,000 rows in 449 to 627 ms natively, and 460 to 596 ms without.
+
+### Out of this version
+
+- SSH inside PostuiSQL, without the program: a second protocol to keep safe, and no agent, configuration or security key of the user.
+- Reading `~/.ssh/config` to suggest servers, an SSH server in a URL or in an option of the command line, sharing the `ControlMaster` of the user, `-R` and `-D`.
+- A command to run on the SSH server to reach the database, such as `docker exec`.
+- Opening a SQLite file of another machine.
