@@ -160,7 +160,7 @@ const toldAsAWhole = new Set([
   "TSQL-189",
   "TSQL-221",
   "TSQL-224",
-  // MySQL and MariaDB, which no release can open yet, and the size of the executable with them.
+  // MySQL and MariaDB, after v0.2.0, and the size of the executable with them.
   "TSQL-190",
   "TSQL-191",
   "TSQL-192",
@@ -196,6 +196,10 @@ const toldAsAWhole = new Set([
  * subject. In a section, these come first, in this order.
  */
 const wordings = new Map([
+  [
+    "open MySQL and MariaDB servers",
+    "**open MySQL and MariaDB**: `postuisql mysql://ada@localhost/shop`, `postuisql mariadb://ada@localhost/shop`, or a profile made with `N` in the Profiles panel. What you do with PostgreSQL works there too, except for a few things: [MySQL and MariaDB](https://github.com/Kittease/PostuiSQL/blob/main/README.md#mysql-and-mariadb) lists them, with what a read-only profile cannot promise on these servers",
+  ],
   [
     "read paths with accents right in the Windows executable",
     "on Windows, save your profiles and queries when a folder has an accent or a non-English letter in its name, such as C:\\\\Users\\\\José: versions 0.1.0 to 0.1.2 could save nothing there",

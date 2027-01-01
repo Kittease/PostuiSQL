@@ -214,6 +214,19 @@ Full list of commits: https://example.test/log
     assert.match(text, /^- `Ctrl\+w =` in a zoomed panel no longer resets the sizes/m)
   })
 
+  test("tell MySQL and MariaDB once, whatever the number of their commits", () => {
+    const text = notes(
+      "✨ feat(TSQL-190): log in to MySQL and MariaDB",
+      "✨ feat(TSQL-199): open MySQL and MariaDB servers",
+      "✨ feat(TSQL-199): close the backticks that quote a name",
+    )
+    assert.match(text, /^## Features\n\n- \*\*open MySQL and MariaDB\*\*.* \(abc1\)$/m)
+    assert.doesNotMatch(text, /abc0|abc2/)
+    const readme = readFileSync(join(root, "README.md"), "utf8")
+    const [, anchor = ""] = /README\.md#([\w-]+)\)/.exec(text) ?? []
+    assert.ok(readme.includes(`](#${anchor})`), anchor)
+  })
+
   test("tell SQLite files first, then what changes with PostgreSQL, and no other engine", () => {
     const text = notes(
       "♻️ refactor(TSQL-179): ask the engine which column names a row",
