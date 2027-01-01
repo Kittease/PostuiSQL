@@ -15,8 +15,15 @@ import type { Value } from "./result.ts"
 export type StatementKind =
   "select" | "insert" | "update" | "delete" | "ddl" | "transaction" | "set" | "other"
 
-/** A reason to ask before running. `drop` includes `ALTER TABLE ... DROP COLUMN`. */
-export type StatementRisk = "update-without-where" | "delete-without-where" | "drop" | "truncate"
+/**
+ * A reason to ask before running.
+ *
+ * - `drop` includes `ALTER TABLE ... DROP COLUMN`.
+ * - `replace`: a row that is written deletes those with the same key, as `REPLACE INTO` does.
+ * - `damage`: a setting with which the database can be corrupted.
+ */
+export type StatementRisk =
+  "update-without-where" | "delete-without-where" | "drop" | "truncate" | "replace" | "damage"
 
 /** What the text of a statement tells about it. */
 export interface Classification {

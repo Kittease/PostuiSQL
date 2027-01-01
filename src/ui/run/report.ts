@@ -39,6 +39,8 @@ const consequences: Readonly<Record<StatementRisk, string>> = {
   "delete-without-where": "It has no WHERE: it can delete every row.",
   drop: "It drops an object of the database, with what is in it.",
   truncate: "It deletes every row.",
+  replace: "It deletes the rows that have the same key as those it writes.",
+  damage: "With this setting, the database can be damaged.",
 }
 
 /** Statements to confirm that are described one by one. The others are only counted. */
