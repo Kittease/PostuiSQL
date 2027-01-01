@@ -31,7 +31,7 @@ To make the native executable, run `npm run build`, which writes `dist/postuisql
 npm run verify      # everything that needs no server, as CI does
 npm run test:int    # the tests that need the development database
 npm run test:e2e    # only the scenarios of test/e2e/, in less than a minute
-npm run test:engine -- postgresql   # only the tests of that engine
+npm run test:engine -- postgresql   # only the tests of that engine: also sqlite, which needs no server
 npm run format      # fix the format
 ```
 
@@ -74,7 +74,7 @@ npm run db:reset    # put the shop database back to the seed
 npm run db:down     # stop the server and keep its data
 ```
 
-`db:up` and `db:reset` take the id of an engine, as in `npm run db:up -- mysql`. Without one they are for PostgreSQL, the only engine of PostuiSQL today. MySQL and MariaDB have a server for the work on their engines, which starts only when you name it:
+`db:up` and `db:reset` take the id of an engine, as in `npm run db:up -- mysql`. Without one they are for PostgreSQL. `npm run db:up -- sqlite` needs no Docker: it writes the shop in a file of the temporary directory of your system, and prints the URL that opens it. MySQL and MariaDB have a server for the work on their engines, which starts only when you name it:
 
 | Engine | Server | Port | Memory |
 | --- | --- | --- | --- |
@@ -125,7 +125,9 @@ The files in `seed/` run in alphabetical order. They always produce the same row
 | `mv_product_sales` | 40 | materialized view |
 | `audit.events` | 1,000,000 | large table |
 
-`seed/mysql/` has the same shop for MySQL and MariaDB, with the same rows. `audit.events` is in a second database, `shop_audit`. There is no materialized view, and `type_samples` has the types of those servers. To change a row of the shop, change it in both seeds.
+`seed/mysql/` has the same shop for MySQL and MariaDB, with the same rows. `audit.events` is in a second database, `shop_audit`. There is no materialized view, and `type_samples` has the types of those servers.
+
+`seed/sqlite/` has it for SQLite, all in one file: `audit.events` is `events` there. It also has what only SQLite does: a table without `rowid`, a `STRICT` one and a full-text search. To change a row of the shop, change it in the three seeds.
 
 `seed/.postuisql/queries/` has a sample snippet for this database, with a chart.
 
@@ -149,6 +151,6 @@ test("counts the events", () => {
 
 Roles belong to the whole server, which other runs use at the same time. A test that needs one calls `db.createRole()`, which gives it a name of its own and drops it after the database.
 
-`test/engines/checks.ts` has what every engine must do, and `test/engines/postgresql/` runs it on PostgreSQL. [spec.md](spec.md) says what another engine needs, in "Tests of the engines".
+`test/engines/checks.ts` has what every engine must do, and the folder of each engine beside it runs it there, as `test/engines/postgresql/` does on PostgreSQL. [spec.md](spec.md) says what another engine needs, in "Tests of the engines".
 
 `test/e2e/` holds the scenarios: someone at the keyboard, from the connection to what is left in the database, at 80x24 and at 160x50. One of them builds the executable and opens it in a terminal, with the `script` command: Windows has none, so it is skipped there. `npm run test:int` runs them with the others, and `npm run test:e2e` runs them alone. `test/helpers/scenario.ts` has what they share.

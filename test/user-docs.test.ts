@@ -144,6 +144,9 @@ describe("the commands of the documents", () => {
     }
     try {
       const call = parse(words, commands)
+      if (call.kind === "ui" && call.target === "notes.db") {
+        return null // The SQLite file of the examples.
+      }
       // Any word that is not a command is read as a profile.
       return call.kind === "ui" && !/^shop$|:\/\/|^$/.test(call.target ?? "")
         ? `"${call.target}" is not a command`

@@ -4,7 +4,7 @@
 
 # PostuiSQL
 
-A PostgreSQL client for the terminal with vim-style keys: browse and edit your data, write SQL, and keep queries and reports as files beside your code.
+A PostgreSQL client for the terminal with vim-style keys: browse and edit your data, write SQL, and keep queries and reports as files beside your code. It opens [SQLite files](#sqlite-files) too.
 
 https://github.com/user-attachments/assets/b2379a4c-90ab-4dea-b229-d0deee2b0626
 
@@ -26,6 +26,7 @@ https://github.com/user-attachments/assets/b2379a4c-90ab-4dea-b229-d0deee2b0626
   - [Protect a database with a read-only profile](#protect-a-database-with-a-read-only-profile)
   - [Use it from scripts and AI agents](#use-it-from-scripts-and-ai-agents)
 - [First connection](#first-connection)
+- [SQLite files](#sqlite-files)
 - [Keys](#keys)
 - [Configuration](#configuration)
 - [Documentation](#documentation)
@@ -212,6 +213,18 @@ postuisql postgres://ada@localhost/shop
 
 Without either, `postuisql` also offers the database of `DATABASE_URL`, from the environment or a `.env` file, as [the last row of the Profiles panel](docs/faq.md#does-it-read-database_url-and-env).
 
+## SQLite files
+
+Give the path of a file to open it, without a server, a user or a password:
+
+```sh
+postuisql notes.db
+```
+
+To keep it as a profile, press <kbd>N</kbd> in the Profiles panel, or write its `engine` and its `path` in [the file of the profiles](docs/files.md#sqlite-profiles). The command line then takes it by its name, as any other profile.
+
+The features above work on a SQLite file as they do on PostgreSQL: rows read as you scroll, filters, edits with their review, relations, completion, charts, snippets, reports, export, import and read-only profiles. What does not is in [Known limits](#known-limits).
+
 ## Keys
 
 They follow vim, counts included: <kbd>5j</kbd> goes down five rows. The bottom line shows the main keys of the panel you are in, and <kbd>?</kbd> shows them all, where <kbd>/</kbd> searches them. These work everywhere:
@@ -256,13 +269,25 @@ Settings, colours, keys and layouts are in `config.toml`, in `~/.postuisql/` for
 
 ## Known limits
 
-- PostuiSQL only works with PostgreSQL, version 14 and later.
+- PostuiSQL only works with PostgreSQL, version 14 and later, and with SQLite files.
 - The executables are not signed, so macOS or Windows can [warn about them](docs/faq.md#macos-or-windows-warns-about-the-executable).
 - One connection is open at a time. `:db` goes to another database of the same server.
 - Tables, columns and roles are created and changed in SQL: there is no form for them.
 - There is no SSH tunnel. Open one with `ssh -L`, and give its local port to the profile.
 - Several panels cannot share one place as tabs, and the mouse does not move or resize them: [the keys](docs/layout.md#the-keys) do.
 - The editor does not have the text objects, registers, macros and `.` of vim.
+
+With a SQLite file:
+
+- `:explain` shows the steps of a statement, without a cost. `:explain analyze` is refused: SQLite does not tell how long a step takes.
+- PostuiSQL opens a file that exists, and never creates one. An encrypted file cannot be opened.
+- A file is one database, so `:db` is refused. Open another profile, or run `ATTACH`, which a read-only profile refuses.
+- [Cancelling a statement](docs/faq.md#what-do-i-lose-when-i-cancel-a-statement-on-a-sqlite-file) opens the file again: an open transaction, temporary tables, attached files and `PRAGMA` settings are lost.
+- While another program writes to the file, a write waits for 5 seconds, then fails.
+- Extensions cannot be loaded, and functions that SQLite leaves to them, such as `REGEXP`, are missing.
+- The Schema panel has the number of rows of a table only after `ANALYZE` ran on the file.
+- Dates are not checked when you edit or import them, because SQLite has no type for them.
+- The npm package opens a read-only profile on Node 24.15 and later only. The executable has no such limit.
 
 ## Licence
 

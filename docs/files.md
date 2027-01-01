@@ -36,6 +36,10 @@ user = "ada"
 sslmode = "verify-full"
 sslrootcert = "system"
 read_only = true
+
+[profiles.notes]
+engine = "sqlite"
+path = "../data/notes.db"
 ```
 
 | Key | Default | What it is |
@@ -55,6 +59,7 @@ In the interface, the Profiles panel lists the profiles of both places:
 | `Enter` | Connect |
 | `x` | Disconnect |
 | `n` | Create a profile, with a form that a pasted `postgres://` URL fills |
+| `N` | Create a profile for a SQLite file |
 | `e` | Edit it |
 | `y` | Create another one from it |
 | `dd` | Delete it, after a question |
@@ -62,6 +67,20 @@ In the interface, the Profiles panel lists the profiles of both places:
 In the form, `Ctrl+t` tries the connection. `sslrootcert` has no field: write it in the file, or paste a URL that has it.
 
 A name cannot contain a slash. A profile with an unknown key is refused as a whole, so that a typo in `read_only` does not open a connection that can write.
+
+### SQLite profiles
+
+The profile of a SQLite file has these keys, and none of the others:
+
+| Key | Default | What it is |
+| --- | --- | --- |
+| `engine` | required | `"sqlite"`. A profile without `engine` is for PostgreSQL |
+| `path` | required | The file, which must exist. A path that is not whole starts from the `.postuisql/` directory, and `~` is your home directory |
+| `read_only` | `false` | Whether every write is refused |
+
+Here `../data/notes.db` is in the repository, beside `.postuisql/`, so the profile works for everyone who has the file there. In the form, a path that you type starts from the directory where you opened PostuiSQL instead. In a profile of the repository, it is saved from `.postuisql/` when the file is inside the repository, and whole otherwise.
+
+There is no password, so none is asked for or looked for.
 
 ### Passwords
 
@@ -78,6 +97,8 @@ If there is none, or if the server refuses it, the interface asks for the passwo
 With `read_only = true`, every statement runs in a read-only transaction, so the server itself refuses to write. Statements that would lift this protection are refused before they are sent.
 
 It does not replace the privileges of the role. PostgreSQL does not count everything as a write: functions such as `pg_terminate_backend` still work for a role that may call them.
+
+A SQLite file is opened to read only, so SQLite itself refuses to write, and `ATTACH` and `VACUUM` are refused because they can write other files. When the file is in WAL mode, SQLite can create two files beside it, which end with `-wal` and `-shm`, even to read. It changes nothing in the file. With the npm package, a read-only SQLite profile needs Node 24.15 or later, or 25.8 or later for Node 25: on an older one the connection is refused, and the message says what to install.
 
 ## Snippets
 
@@ -101,7 +122,7 @@ The lines that start with `-- @` come before the statement, and are all optional
 - `-- @param <name> [type] [= default]` describes a parameter, one line for each. The default is written without quotes.
 - `-- @chart <type> x=<column> y=<column>[,<column>] [series=<column>] [decimals=<0 to 9>]` says how to draw the rows. The types are those of [reports](#charts). A column name with spaces goes between double quotes. In the Chart tab of the interface, <kbd>c</kbd> changes this line with a form.
 
-In the SQL, `:name` stands for the value of a parameter. The value is sent apart from the statement and never becomes a part of its text. Add a cast, as in `:since::date`, when the server cannot tell the type.
+In the SQL, `:name` stands for the value of a parameter. The value is sent apart from the statement and never becomes a part of its text. Add a cast, as in `:since::date`, when the server cannot tell the type. SQLite has no `::`: write `CAST(:least AS INTEGER)` where a number is compared with something else than a column, [such as a count](faq.md#why-does-a-parameter-find-nothing-in-a-sqlite-file).
 
 ```sh
 postuisql snippets run sales/revenue --profile shop --param since=2026-06-01

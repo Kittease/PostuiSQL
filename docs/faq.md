@@ -4,6 +4,18 @@
 
 PostgreSQL 14 and later. The tests run on PostgreSQL 18.
 
+## Does it open SQLite files?
+
+Yes: `postuisql notes.db`, or [a profile with the path of the file](files.md#sqlite-profiles). The version of SQLite is the one inside PostuiSQL, which the last line of the screen shows, so there is nothing to install. The file must exist: PostuiSQL does not create one.
+
+Most of PostuiSQL works the same on a SQLite file. [Known limits](../README.md#known-limits) lists what does not, and these questions explain the main ones:
+
+- [Why can I not edit this cell?](#why-can-i-not-edit-this-cell)
+- [What is the column rowid?](#what-is-the-column-rowid-in-a-sqlite-table)
+- [Why does a parameter find nothing?](#why-does-a-parameter-find-nothing-in-a-sqlite-file)
+- [What do I lose when I cancel a statement?](#what-do-i-lose-when-i-cancel-a-statement-on-a-sqlite-file)
+- [The file is locked. What can I do?](#the-sqlite-file-is-locked-what-can-i-do)
+
 ## Can I try it without a database?
 
 Yes. `postuisql --demo` opens the interface on sample data in memory, with your settings and your keys. Nothing is saved, except the files you export.
@@ -15,6 +27,8 @@ In the keychain of your system, if you accepted to save them there. Otherwise Po
 ## Does it read DATABASE_URL and `.env`?
 
 Yes, when you start it without a profile or a URL. The connection of `DATABASE_URL`, or else of the nearest `.env` file up to the root of the repository, is the last row of the Profiles panel, marked `temp`. Press <kbd>Enter</kbd> to connect. Nothing about it is saved unless you press <kbd>y</kbd> to make a profile of it, and its password is never written. The options that Prisma adds to the URL, such as `schema`, are ignored with a warning. Commands such as `postuisql query` take a saved profile only.
+
+For a SQLite file, write `sqlite:` before its path, as in `DATABASE_URL=sqlite:data/notes.db`. In a `.env` file, the path starts from the directory of that file. Nothing is offered when the file is not there, or when the URL starts with `file:`, as Prisma writes it: open the file by its path instead.
 
 ## PostuiSQL says that the keychain is not available. What can I do?
 
@@ -33,6 +47,32 @@ The SQL that you run in the SQL panel is committed at once, unless you start a t
 ## Why can I not edit this cell?
 
 A cell can be edited when it comes from a column of a table, and the primary key of that table is among the columns of the result. The value of an expression, the rows of a view and those of a table without a primary key cannot. When you try, the status line says why. Nothing can be edited with a read-only profile.
+
+A SQLite file has two differences. A table without a primary key can be edited, because SQLite numbers its rows: see [the column rowid](#what-is-the-column-rowid-in-a-sqlite-table). And these cells are locked too:
+
+- those of a virtual table, such as a full-text search, and of the tables where it keeps its data;
+- those of the tables of SQLite itself, such as `sqlite_sequence`;
+- a text whose bytes are not valid UTF-8, which would be damaged if it was written back.
+
+To change them, write the statement in the SQL panel.
+
+## What is the column rowid in a SQLite table?
+
+The number that SQLite gives to each row. PostuiSQL opens a table that has no primary key with `SELECT rowid, *`, so that it knows which row you edit or delete. Without that column in the result, the rows cannot be changed.
+
+It is not a column of the table, so rows copied or exported as SQL cannot have it: <kbd>zc</kbd> hides it first. CSV and JSON take it as it is.
+
+## Why does a parameter find nothing in a SQLite file?
+
+A parameter is sent as a text. SQLite turns it into a number when it is compared with a column of numbers, as in `WHERE id = :id`, but not with the result of a function or a calculation, and there a number is never equal to a text. Say the type yourself: `HAVING count(*) >= CAST(:least AS INTEGER)`.
+
+## What do I lose when I cancel a statement on a SQLite file?
+
+SQLite gives no other way to stop a statement than to close the file, so PostuiSQL closes it and opens it again. What was written and committed is safe. An open transaction is undone, and temporary tables, attached files and the settings made with `PRAGMA` are gone: a message says so when there were some. The Schema panel still lists the temporary tables until you press <kbd>R</kbd> there.
+
+## The SQLite file is locked. What can I do?
+
+Another program is writing to it. PostuiSQL waits for 5 seconds, then says so, and nothing is written. Try again when the other program is done, or end the transaction that it left open. It can be PostuiSQL itself, in another terminal where you typed `BEGIN`.
 
 ## Can I let an AI agent use it?
 

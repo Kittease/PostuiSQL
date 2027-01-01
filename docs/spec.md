@@ -28,7 +28,7 @@ This document records the decisions taken before the backlog was written. A tick
 - **Everything is configurable**: keys, theme, mouse.
 - **Platforms:** macOS (arm64, x64), Linux (x64, arm64), Windows (x64). Distributed as native binaries on GitHub Releases, an install script, and npm (`npx @postuisql/cli`).
 - **Server versions:** PostgreSQL 14 and later, tested on 18.
-- **Other engines.** PostuiSQL is for PostgreSQL. SQLite, MySQL and MariaDB may follow, each with a client of our own, and only as long as nothing gets worse for PostgreSQL users: see "Engines".
+- **Other engines.** PostuiSQL is for PostgreSQL. It opens SQLite files too, and MySQL and MariaDB may follow, each with a client of our own, and only as long as nothing gets worse for PostgreSQL users: see "Engines".
 
 Out of v1 (tickets exist in the Backlog lane): UI-driven DDL, admin screens, SSH tunnels, advanced vim (repeat, text objects, registers, macros), MCP server, package managers, several connections at once, COPY protocol.
 
@@ -1270,7 +1270,7 @@ Which schemas belong to the system is a question to the dialect (`isSystemSchema
 
 - It reads `sqlite_schema` and the PRAGMA functions. What no PRAGMA tells is read in the stored statements, by `definition.ts`: the names of the constraints, the checks, the expressions of an index, its `WHERE` (`Index.condition`) and the table of a temporary trigger.
 - The DDL is what `sqlite_schema` keeps, as it is: a name has no schema there, and a temporary table does not say that it is one.
-- The tables of SQLite itself (`sqlite_...`) and those where a virtual table stores its rows are not listed, nor are the hidden columns of a virtual table. Everything that is virtual is a `table`.
+- The tables of SQLite itself (`sqlite_...`) and those where a virtual table stores its rows are not listed, nor are the hidden columns of a virtual table. Everything that is virtual is a `table`. `CatalogSnapshot.unlisted` has the numbers of the tables left out, so that a locked cell of one says whose it is instead of asking to refresh the schema.
 - A key that is the number of the row (`INTEGER PRIMARY KEY`) is an identity `by-default`, and is never NULL. Any other primary key can be NULL, unless the table is `STRICT` or `WITHOUT ROWID`, or the column says `NOT NULL`.
 - A constraint without a name has the one that SQLite gives: that of its index, its condition for a check, or `foreign key 0` with the number of `PRAGMA foreign_key_list`. A key that is the number of the row is `primary key`.
 - A foreign key can point to a table that is missing: it is kept as it is written, without columns when it names none.
@@ -1379,14 +1379,15 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
 
 ### Tests of the engines
 
-Built, and used by PostgreSQL. Those of SQLite come with TSQL-189, which `test/servers.test.ts` waits for. MySQL and MariaDB have their servers, their seed and their jobs in CI already.
+Built, and used by PostgreSQL and SQLite. MySQL and MariaDB have their servers, their seed and their jobs in CI already.
 
 - **The tests of `v0.1.0` are the proof.** They change in their import lines only. When a function gains a dialect, `src/engines/postgresql/` exports the version bound to PostgreSQL, with the old name and arguments, and its tests import that one. For a function of the interface, which an engine cannot import, that version is in the `testing.ts` of its folder. `guard:tests` ignores the paths of imports and follows files that move.
 - The fakes of `src/core/fakes` stay PostgreSQL, and so does `--demo`.
 - Each engine has the same `shop` data, as far as its types go: `seed/*.sql` for PostgreSQL, where they are, `seed/mysql/` for MySQL and MariaDB, `seed/sqlite/`. A table that only makes sense for one engine is only there.
 - MySQL and MariaDB run the same files of `seed/mysql/`, and hold the same rows. A file such as `04-objects.mariadb.sql` is for one of them only. A schema is a database there, so each copy is two: `shop` has the tables, and `shop_audit` has `events`. The files write `` `audit` `` for the second one, and `auditOf` of `scripts/mysql.ts` gives its name. Neither server can copy a database, so a copy creates the tables and the objects again and takes the rows from the template: about 2 s.
-- `docker-compose.yml` has one service per server. PostgreSQL has no profile, and any other is behind the profile named after its engine, so that `npm run db:up` starts PostgreSQL alone and `npm run db:up -- <engine>` that engine alone: 54329 PostgreSQL, 54330 MySQL, 54331 MariaDB. SQLite is a file in a temporary directory. `db:reset` takes an engine too, and `db:down` stops them all.
-- `scripts/servers.ts` lists the development servers, by the id of their engine: how one loads the seed, copies it, runs SQL without our client and drops a copy (`DevelopmentServer`). That of PostgreSQL is in `scripts/database.ts`, those of MySQL and MariaDB in `scripts/mysql.ts`. An engine without a server, such as SQLite, has no `service`. `createDatabaseOn(server)` of `test/helpers/db.ts` gives a test file a database of its own on any of them; `createTestDatabase()` stays that of PostgreSQL.
+- SQLite has one file, so `events` is in `main` with the rest. Its seed also has what only SQLite does: a table `WITHOUT ROWID`, a `STRICT` one, a full-text search and a value of another class than its column. A template and its copies are files in `postuisql-sqlite-databases`, in the temporary directory of the system, and a copy takes a few milliseconds.
+- `docker-compose.yml` has one service per server. PostgreSQL has no profile, and any other is behind the profile named after its engine, so that `npm run db:up` starts PostgreSQL alone and `npm run db:up -- <engine>` that engine alone: 54329 PostgreSQL, 54330 MySQL, 54331 MariaDB. For SQLite, it makes the file and prints its URL. `db:reset` takes an engine too, and `db:down` stops them all.
+- `scripts/servers.ts` lists the development servers, by the id of their engine: how one loads the seed, copies it, runs SQL without our client and drops a copy (`DevelopmentServer`). That of PostgreSQL is in `scripts/database.ts`, those of MySQL and MariaDB in `scripts/mysql.ts`, that of SQLite in `scripts/sqlite.ts`. An engine without a server, such as SQLite, has no `service`. `createDatabaseOn(server)` of `test/helpers/db.ts` gives a test file a database of its own on any of them; `createTestDatabase()` stays that of PostgreSQL.
 - `npm run test:int` still means PostgreSQL, and leaves out the folders of the other engines. `npm run test:engine -- <engine>` runs `src/engines/<engine>/**/*.int.test.ts` and `test/engines/<engine>/`, each file on a database of its own. It is one script for all, because a test of `v0.1.0` lists those that run tests. They run natively too, with `passNatively` of `test/helpers/native-tests.ts`, in `test/engines/<engine>/native.int.test.ts`. For PostgreSQL that file has the common checks only: `test/connection-native.int.test.ts` runs the others.
 - What a shared server cannot do, such as several versions, accounts for each way to log in or global settings, runs on four servers of its own: MySQL 8.4 and 9, MariaDB 10.11 and 11. A test file gets them with `useLoginServers` of `test/helpers/login-servers.ts`.
   - A run starts them once, for the files with Node and for their native runs, in a process of its own (`scripts/keep-login-servers.ts`). It removes them at the end, also when the run is stopped or killed. `npm run test:engine` starts it, and a file that runs alone starts its own.
@@ -1442,7 +1443,7 @@ The middle of the measured times counts, as other programs slow down some of the
 
 ## Other engines
 
-SQLite, MySQL and MariaDB are planned. They must cost nothing to those who use PostgreSQL: the reference is what they have in `v0.1.0`, and two guards compare every change with it.
+SQLite is there, MySQL and MariaDB are planned. They must cost nothing to those who use PostgreSQL: the reference is what they have in `v0.1.0`, and two guards compare every change with it.
 
 **Every ticket of the module "Other engines" runs both guards before its review, and writes their result on the ticket. A red guard that cannot be made green inside the ticket stops the whole module, and is reported to the user, who decides whether to abandon it.** Raising a tolerance, recording another reference or approving a loss for PostgreSQL users does not make a guard green: only the user can decide that.
 
