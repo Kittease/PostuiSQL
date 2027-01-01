@@ -40,7 +40,7 @@ test("a table of the system belongs to the engine of the connection", () => {
   const fields = table.relation.columns.map((column) => columnField(table.relation, column))
   const sql = "SELECT * FROM pg_catalog.settings"
   const { rows } = analyzeEditability(fields, sql, shop.snapshot(), invented)
-  // Its dialect does not search this schema first, so the name of the table needs it.
-  const reason = "pg_catalog.settings belongs to InventedDB itself"
+  // Its dialect does not search this schema first, so the name of the table needs it, and quotes it.
+  const reason = "`pg_catalog`.`settings` belongs to InventedDB itself"
   assert.deepEqual(rows, { kind: "locked", reason })
 })

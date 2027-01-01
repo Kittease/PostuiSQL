@@ -7,8 +7,8 @@ import {
   relationRef,
 } from "../core/catalog.ts"
 import type { OriginalValue } from "../core/change.ts"
+import type { Dialect } from "../core/dialect.ts"
 import type { Engine } from "../core/engine.ts"
-import { quoteIdentifier } from "../core/quote.ts"
 import type { Field, Row } from "../core/result.ts"
 import { Names } from "../sql/completion-scope.ts"
 import { relationsRead } from "../sql/relations-read.ts"
@@ -86,6 +86,7 @@ export function analyzeEditability(
       reads.set(oid, (reads.get(oid) ?? 0) + 1)
     }
   }
+  const shown = new ShownNames(names, engine.dialect)
   const systemSchemas = new Set(
     catalog.schemas.filter(({ system }) => system).map(({ name }) => name),
   )
@@ -98,7 +99,7 @@ export function analyzeEditability(
       const lock =
         relation === null
           ? notInCatalog
-          : lockOf(relation, key, names, {
+          : lockOf(relation, key, shown, {
               owner: systemSchemas.has(relation.schema) ? engine.name : null,
               repeated: (reads.get(tableOid) ?? 0) > 1,
             })
@@ -106,8 +107,8 @@ export function analyzeEditability(
     }
   }
   return {
-    columns: fields.map((field) => columnTarget(field, sources.get(field.tableOid), names)),
-    rows: rowTarget(fields, [...sources.values()], names),
+    columns: fields.map((field) => columnTarget(field, sources.get(field.tableOid), shown)),
+    rows: rowTarget(fields, [...sources.values()], shown),
   }
 }
 
@@ -136,6 +137,28 @@ export function keyOfRow(key: readonly KeyField[], row: Row): OriginalValue[] | 
   return values.some(({ value }) => value === null) ? null : values
 }
 
+/** Names as the user can write them. */
+class ShownNames {
+  private readonly names: Names
+  private readonly dialect: Dialect
+
+  constructor(names: Names, dialect: Dialect) {
+    this.names = names
+    this.dialect = dialect
+  }
+
+  /** The name of a table, without its schema when it is not needed. */
+  table(relation: Relation): string {
+    return this.names.isVisible(relation)
+      ? this.dialect.quoteIdentifier(relation.name)
+      : this.dialect.relationName({ schema: relation.schema, name: relation.name })
+  }
+
+  column(relation: Relation, name: string): string {
+    return `${this.table(relation)}.${this.dialect.quoteIdentifier(name)}`
+  }
+}
+
 const notInCatalog = "Its table is not in the schema that was read: refresh the schema"
 
 /** Finds the columns of the primary key that are in the result. */
@@ -161,10 +184,10 @@ function keyFields(relation: Relation, fields: readonly Field[]): KeyField[] {
 function lockOf(
   relation: Relation,
   key: readonly KeyField[],
-  names: Names,
+  names: ShownNames,
   { owner, repeated }: { readonly owner: string | null; readonly repeated: boolean },
 ): string | null {
-  const table = shownName(relation, names)
+  const table = names.table(relation)
   if (relation.kind === "view") {
     return `${table} is a view`
   }
@@ -182,14 +205,18 @@ function lockOf(
   }
   const missing = relation.primaryKey.columns
     .filter((name) => !key.some(({ column }) => column === name))
-    .map((name) => `${table}.${quoteIdentifier(name)}`)
+    .map((name) => names.column(relation, name))
   if (missing.length > 0) {
     return `${listed(missing)} ${missing.length === 1 ? "is" : "are"} not in the result`
   }
   return null
 }
 
-function columnTarget(field: Field, source: Source | undefined, names: Names): EditTarget | Locked {
+function columnTarget(
+  field: Field,
+  source: Source | undefined,
+  names: ShownNames,
+): EditTarget | Locked {
   if (source === undefined) {
     return locked("The query computes this value: it is not a column of a table")
   }
@@ -198,7 +225,7 @@ function columnTarget(field: Field, source: Source | undefined, names: Names): E
     return locked(notInCatalog)
   }
   if (field.columnNumber < 0) {
-    return locked(`This is a system column of ${shownName(relation, names)}`)
+    return locked(`This is a system column of ${names.table(relation)}`)
   }
   const column = relation.columns.find(({ number }) => number === field.columnNumber)
   if (column === undefined) {
@@ -211,8 +238,8 @@ function columnTarget(field: Field, source: Source | undefined, names: Names): E
 }
 
 /** Says why the server refuses any value of ours in a column, or returns null. */
-function columnLock(relation: Relation, column: Column, names: Names): string | null {
-  const name = `${shownName(relation, names)}.${quoteIdentifier(column.name)}`
+function columnLock(relation: Relation, column: Column, names: ShownNames): string | null {
+  const name = names.column(relation, column.name)
   if (column.generated) {
     return `${name} is generated from other columns`
   }
@@ -222,7 +249,7 @@ function columnLock(relation: Relation, column: Column, names: Names): string | 
 function rowTarget(
   fields: readonly Field[],
   sources: readonly Source[],
-  names: Names,
+  names: ShownNames,
 ): RowTarget | Locked {
   const [source, ...others] = sources
   if (fields.length === 0) {
@@ -233,7 +260,7 @@ function rowTarget(
   }
   if (others.length > 0) {
     const tables = sources.map(({ relation }) =>
-      relation === null ? "an unknown table" : shownName(relation, names),
+      relation === null ? "an unknown table" : names.table(relation),
     )
     return locked(`The rows come from several tables: ${listed(tables)}`)
   }
@@ -245,12 +272,6 @@ function rowTarget(
 
 function locked(reason: string): Locked {
   return { kind: "locked", reason }
-}
-
-/** The name of a relation as the user can write it: without its schema when it is not needed. */
-function shownName(relation: Relation, names: Names): string {
-  const name = quoteIdentifier(relation.name)
-  return names.isVisible(relation) ? name : `${quoteIdentifier(relation.schema)}.${name}`
 }
 
 function listed(items: readonly string[]): string {
