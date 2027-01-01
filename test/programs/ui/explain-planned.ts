@@ -36,6 +36,7 @@ const planning: Engine = {
   readPlan: () =>
     Promise.resolve(barePlan({ label: "QUERY PLAN", below: [{ label: "SCAN orders" }] })),
   admin: postgresqlEngine.admin,
+  structure: null,
 }
 
 function withEngine(profile: Profile): Profile {

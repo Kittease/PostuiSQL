@@ -24,6 +24,7 @@ function engine(id: string): Engine {
     buildComparison: () => assert.fail("No row is compared."),
     readPlan: () => assert.fail("No plan is asked for."),
     admin: inventedAdmin,
+    structure: null,
   }
 }
 

@@ -32,4 +32,5 @@ export const postgresqlEngine: Engine = {
   buildComparison,
   readPlan: (connection, sql, options) => readPlan(connection, sql, options),
   admin: postgresqlAdmin,
+  structure: null,
 }

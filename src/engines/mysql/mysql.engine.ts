@@ -28,4 +28,5 @@ export const mysqlEngine: Engine = {
   buildComparison: (statement, catalog) => mysqlChanges.buildComparison(statement, catalog),
   readPlan: (connection, sql, options) => readPlan(connection, sql, options),
   admin: mysqlAdmin,
+  structure: null,
 }

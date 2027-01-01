@@ -28,4 +28,5 @@ export const sqliteEngine: Engine = {
   buildComparison,
   readPlan: (connection, sql, options) => readPlan(connection, sql, options),
   admin: sqliteAdmin,
+  structure: null,
 }

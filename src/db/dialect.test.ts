@@ -114,6 +114,7 @@ const invented: Engine = {
   }),
   readPlan: () => assert.fail("No plan is asked for."),
   admin: inventedAdmin,
+  structure: null,
 }
 
 const { relation: customers } = fakeTable({

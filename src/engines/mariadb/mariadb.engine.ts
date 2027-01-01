@@ -29,4 +29,5 @@ export const mariadbEngine: Engine = {
   buildComparison: (statement, catalog) => mariadbChanges.buildComparison(statement, catalog),
   readPlan: (connection, sql, options) => readPlan(connection, sql, options),
   admin: mysqlAdmin,
+  structure: null,
 }

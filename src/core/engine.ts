@@ -13,6 +13,7 @@ import { RefusedError } from "./errors.ts"
 import type { ReadPlan, ReadPlanOptions } from "./plan.ts"
 import type { ProfileRules } from "./profile-rules.ts"
 import type { CatalogService, ConnectionService, DataService, FoundPassword } from "./services.ts"
+import type { StructureRules } from "./structure.ts"
 import type { TypeDefinition } from "./type-definition.ts"
 import type { TypeRegistry } from "./type-registry.ts"
 import { visible } from "./visible.ts"
@@ -95,6 +96,8 @@ export interface Engine {
   ) => Promise<ReadPlan>
   /** The queries that tell how much room things take, and who may do what. */
   readonly admin: AdminRules
+  /** How its tables are changed from forms. Null for an engine that has no form for it yet. */
+  readonly structure: StructureRules | null
 }
 
 /**
