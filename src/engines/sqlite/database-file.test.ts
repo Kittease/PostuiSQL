@@ -16,9 +16,11 @@ const options = {
 }
 
 test("the URL of a file leads to it, whatever its name", async () => {
-  const names = ["a b.db", "é 漢 🐬.db", "50%.db", "%41.db", "a#1.db", "a&b=c+d;e.db", "a'\"[~].db"]
-  // Windows refuses these in a name.
-  const others = process.platform === "win32" ? [] : ["a?mode=memory.db", "a\\b.db", "a\nb:*.db"]
+  const names = ["a b.db", "é 漢 🐬.db", "50%.db", "%41.db", "a#1.db", "a&b=c+d;e.db"]
+  // Every sign of ASCII that Windows takes in a name, then all those that it refuses.
+  names.push("a !#$%&'()+,-.;=@[]^_`{}~.db")
+  const others =
+    process.platform === "win32" ? [] : ["a?mode=memory.db", "a\\b.db", 'a"*:<>?\\|.db', "a\n\t.db"]
   await withFolder(async (folder) => {
     for (const name of [...names, ...others]) {
       const path = join(folder, name)
