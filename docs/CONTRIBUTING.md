@@ -39,6 +39,8 @@ npm run format      # fix the format
 
 To run the checks of several checkouts at the same time on one machine, set `POSTUISQL_JOBS` and `POSTUISQL_SLOTS`, explained in `scripts/limits.ts`: they limit how many tests and compiles run at once.
 
+`npm run test:engine -- mysql` also starts four servers of its own, for about 2 GB, and removes them at the end. Only one run has them at a time: another one says that it waits.
+
 `npm run bench` builds the executable and measures its start, its frames and its memory against the budgets in [spec.md](spec.md). It needs the development database, and a machine that does little else.
 
 Two guards protect what PostgreSQL users have since `v0.1.0`, as [spec.md](spec.md) explains:
