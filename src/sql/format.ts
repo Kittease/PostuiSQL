@@ -13,6 +13,7 @@ import {
   type Statement,
   type Word,
 } from "./format-tree.ts"
+import { type Statement as SqlStatement, splitStatements } from "./statements.ts"
 import { type Token, tokenize } from "./tokenizer.ts"
 
 /** The width that lines stay under when they can be broken. */
@@ -396,6 +397,17 @@ function haveSameTokens(before: Token[], after: Token[]): boolean {
   )
 }
 
+/** The statements that hold others, when the dialect keeps them as they were written. */
+function bodiesIn(sql: string, tokens: Token[], dialect: Dialect): SqlStatement[] {
+  if (!dialect.words.format.keepsBodies) return []
+  const semicolons = tokens.filter((token) => token.text === ";").map((token) => token.start)
+  let next = 0
+  return splitStatements(sql, dialect).filter(({ start, end }) => {
+    while (next < semicolons.length && (semicolons[next] ?? 0) < start) next += 1
+    return next < semicolons.length && (semicolons[next] ?? 0) < end
+  })
+}
+
 /** Formats what is between two offsets, each at the start or the end of a line. */
 function formatBetween(sql: string, from: number, to: number, dialect: Dialect): string {
   const tokens = tokenize(sql, dialect)
@@ -405,11 +417,15 @@ function formatBetween(sql: string, from: number, to: number, dialect: Dialect):
   /** The end of the last token written; before `from` as long as there is none. */
   let previous = from === 0 ? 0 : -1
   let index = -1
+  const bodies = bodiesIn(sql, tokens, dialect)
+  let body = 0
 
   for (const token of tokens) {
     if (token.kind === "whitespace") continue
     index += 1
     if (token.start >= to) break
+    while (body < bodies.length && (bodies[body]?.end ?? 0) <= token.start) body += 1
+    const bodyStart = body < bodies.length ? (bodies[body]?.start ?? sql.length) : sql.length
     if (token.end <= from) {
       if (token.end === from) previous = from
       continue
@@ -418,6 +434,8 @@ function formatBetween(sql: string, from: number, to: number, dialect: Dialect):
     if (token.start < from) {
       // The end of a string or comment that starts above: its text is not ours to change.
       text += sql.slice(from, Math.min(token.end, to))
+    } else if (token.start > bodyStart) {
+      text += sql.slice(previous === -1 ? from : previous, Math.min(token.end, to))
     } else {
       if (previous === -1) {
         const indent = gap.breaks > 0 ? gap.spaces : gap.hang
@@ -425,7 +443,8 @@ function formatBetween(sql: string, from: number, to: number, dialect: Dialect):
       } else {
         text += newline.repeat(gap.breaks) + " ".repeat(gap.spaces)
       }
-      text += token.end <= to ? gap.text : sql.slice(token.start, to)
+      const isWritten = token.end <= to && token.start !== bodyStart
+      text += isWritten ? gap.text : sql.slice(token.start, Math.min(token.end, to))
     }
     previous = token.end
   }

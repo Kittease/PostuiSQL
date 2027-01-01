@@ -30,6 +30,7 @@ function isComplete(tokens: Token[]): boolean {
 /** Splits SQL into its statements. What holds only spaces and comments is not a statement. */
 export function splitStatements(sql: string, dialect: Dialect): Statement[] {
   const statements: Statement[] = []
+  const changesDelimiter = dialect.lexical.delimiterCommand !== null
   // Those of the current statement, from its first word on.
   let tokens: Token[] = []
   let words: string[] = []
@@ -61,7 +62,9 @@ export function splitStatements(sql: string, dialect: Dialect): Statement[] {
   }
 
   for (const token of tokenize(sql, dialect)) {
-    if (token.text === ";" && depth <= 0) {
+    const ends = changesDelimiter ? token.kind === "delimiter" : token.text === ";"
+    // What was chosen in place of `;` ends a statement whatever it holds.
+    if (ends && (depth <= 0 || token.text !== ";")) {
       finish(token)
       continue
     }

@@ -19,4 +19,5 @@ export const formatWords: FormatWords = {
   keywordsAfterAs: words(`
     delete execute function insert materialized merge not on range select table update values with
   `),
+  keepsBodies: false,
 }

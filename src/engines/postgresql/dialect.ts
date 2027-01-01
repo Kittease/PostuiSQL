@@ -20,6 +20,9 @@ export const postgresqlDialect: Dialect = {
     namedParameter: /:[A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*/y,
     operatorCharacters: "~!@#^&|`?+-*/%<>=",
     operator: null,
+    variable: null,
+    executedComment: null,
+    delimiterCommand: null,
     isKeyword,
   },
   words: {

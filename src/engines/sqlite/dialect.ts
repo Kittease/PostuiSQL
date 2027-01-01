@@ -25,6 +25,9 @@ export const sqliteDialect: Dialect = {
     namedParameter: /[:@$][\w$\u0080-\uffff]+/y,
     operatorCharacters: "-+*/%=<>!|&~",
     operator: /->>|->|\|\||<<|<=|<>|>>|>=|==|!=|[-+*/%=<>|&~]/y,
+    variable: null,
+    executedComment: null,
+    delimiterCommand: null,
     isKeyword,
   },
   words: {
@@ -49,6 +52,8 @@ export const sqliteDialect: Dialect = {
       ]),
       functions: new Set(["cast", "glob", "if", "raise", "replace"]),
       keywordsAfterAs: new Set(["materialized", "not", "select", "values", "with"]),
+      // The statements of a trigger.
+      keepsBodies: true,
     },
   },
   classify,

@@ -1,7 +1,15 @@
 // The tokens of a text that is being edited. Reading a long text takes longer than a frame, so only
 // what an edit changed is read again.
 import type { Dialect } from "../core/dialect.ts"
-import { lastSpaceBefore, readTokens, type Token, tokenAfter, wordBefore } from "./tokenizer.ts"
+import {
+  hasLastingEffects,
+  lastSpaceBefore,
+  readTokens,
+  type Token,
+  tokenAfter,
+  tokenize,
+  wordBefore,
+} from "./tokenizer.ts"
 
 /** The offset of each line in the text they make together. */
 function startsOf(lines: readonly string[]): number[] {
@@ -20,6 +28,8 @@ export class EditedTokens {
   #lines: readonly string[] = []
   #starts: readonly number[] = []
   #tokens: Token[] = []
+  /** Whether the text has to be read from its start: see `hasLastingEffects`. */
+  #isWhole = false
 
   constructor(dialect: Dialect) {
     this.#dialect = dialect
@@ -45,6 +55,15 @@ export class EditedTokens {
     const old = this.#lines
     const tokens = this.#tokens
     const starts = startsOf(lines)
+    const sql = lines.join("\n")
+    const wasWhole = this.#isWhole
+    this.#isWhole = hasLastingEffects(sql, this.#dialect)
+    if (this.#isWhole || wasWhole) {
+      this.#tokens = tokenize(sql, this.#dialect)
+      this.#lines = lines
+      this.#starts = starts
+      return
+    }
     const shortest = Math.min(old.length, lines.length)
     let first = 0
     while (first < shortest && lines[first] === old[first]) {
@@ -75,7 +94,7 @@ export class EditedTokens {
     }
     const from = space === -1 ? 0 : (tokens[space]?.start ?? 0)
     const before = wordBefore(tokens, kept) ?? ""
-    const read = readTokens(lines.join("\n"), from, before, isKnown, this.#dialect)
+    const read = readTokens(sql, from, before, isKnown, this.#dialect)
 
     const after = isFound ? tokens.slice(next) : []
     if (moved !== 0) {

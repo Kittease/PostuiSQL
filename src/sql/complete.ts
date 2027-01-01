@@ -89,7 +89,7 @@ const clausesWithoutFunctions: ReadonlySet<string> = new Set([
 ])
 
 function isSemicolon(token: Token | undefined): boolean {
-  return token?.text === ";"
+  return token?.text === ";" || token?.kind === "delimiter"
 }
 
 /** Reads what is being typed, or returns null where nothing can be suggested. */

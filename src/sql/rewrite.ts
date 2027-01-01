@@ -8,7 +8,7 @@ import { RefusedError } from "../core/errors.ts"
 import type { Value } from "../core/result.ts"
 import type { FilterOperator } from "../core/type-registry.ts"
 import { type Statement, splitStatements } from "./statements.ts"
-import { closingQuote, type Token, tokenize } from "./tokenizer.ts"
+import { closingQuote, isCommentMark, type Token, tokenize } from "./tokenizer.ts"
 
 export type { FilterOperator } from "../core/type-registry.ts"
 
@@ -326,6 +326,8 @@ function parse(sql: string, statement: Statement, dialect: Dialect): Query | nul
     (token) => token.start >= start && token.end <= end,
   )
   if (!isWord(tokens[0], "select")) return null
+  // A condition that starts in a comment and ends after it cannot be removed alone.
+  if (tokens.some(isCommentMark)) return null
 
   // Only plain columns: a condition cannot use the name given by `AS`, and a function in the list
   // may be an aggregate or return several rows.

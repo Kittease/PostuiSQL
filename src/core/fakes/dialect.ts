@@ -33,6 +33,9 @@ export const inventedDialect: Dialect = {
     namedParameter: /[:&][a-z]+/y,
     operatorCharacters: "+-*/<>=!",
     operator: /<>|[<>!]=|[-+*/<>=!]/y,
+    variable: /%\w+/y,
+    executedComment: /\/\*>/y,
+    delimiterCommand: /until +(\S+)[^\n]*/y,
     isKeyword: (word) => keywords.has(word),
   },
   words: {
@@ -58,6 +61,7 @@ export const inventedDialect: Dialect = {
       values: new Set(["done"]),
       functions: new Set(["secret"]),
       keywordsAfterAs: new Set(["body"]),
+      keepsBodies: true,
     },
   },
   classify,

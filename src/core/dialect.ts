@@ -71,6 +71,18 @@ export interface LexicalRules {
    * any run of `operatorCharacters` is an operator, as for PostgreSQL.
    */
   readonly operator: RegExp | null
+  /** A variable with its mark, or the host of an account, such as `@a`, `@@global.a` and `@'a'`. */
+  readonly variable: RegExp | null
+  /**
+   * What opens a comment that the server runs, such as `/*!50001`, up to where its SQL starts. What
+   * is inside is read as any other SQL, or a write could hide there.
+   */
+  readonly executedComment: RegExp | null
+  /**
+   * The line of a client, not of the server, that changes what ends a statement, such as
+   * `DELIMITER $$`. Its first group is what ends them from there on. It is read as a comment.
+   */
+  readonly delimiterCommand: RegExp | null
   /**
    * Whether an unquoted word is syntax, given the word or symbol before it. Both are in lower case,
    * and there is an empty text before the first one.
@@ -128,6 +140,8 @@ export interface FormatWords {
   readonly functions: ReadonlySet<string>
   /** The keywords that stay so after `AS`. Any other is the name of a column: `AS first`. */
   readonly keywordsAfterAs: ReadonlySet<string>
+  /** Whether a statement that holds others, such as `CREATE PROCEDURE`, stays as it was written. */
+  readonly keepsBodies: boolean
 }
 
 /** The words of an engine that mean something to PostuiSQL. */
@@ -170,7 +184,8 @@ export interface Dialect {
   readonly words: DialectWords
   /**
    * Tells what a statement does. It is given as words: its tokens in lower case, without spaces and
-   * comments. A quoted name or a string keeps its quotes, so it is never mistaken for syntax.
+   * comments. A quoted name or a string keeps its quotes, so it is never mistaken for syntax. What
+   * opens and closes a comment that the server runs is there too.
    */
   readonly classify: (words: string[]) => Classification
   /**

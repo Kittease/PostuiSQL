@@ -10,10 +10,15 @@ import type { Dialect } from "../core/dialect.ts"
  * - `string`: any form of literal, prefix and quotes included, such as `'a'`, `E'\n'` or
  *   `$tag$a$tag$` for PostgreSQL.
  * - `operator`: includes `*`, `::` and `:=`.
- * - `punctuation`: `( ) [ ] , ; .`, `..`, and a `:` that starts nothing else.
+ * - `punctuation`: `( ) [ ] , ; .`, `..`, a `:` that starts nothing else, and what opens and closes
+ *   a comment that the server runs.
+ * - `delimiter`: what ends a statement, in a dialect with a command that changes it. A `;` that no
+ *   longer ends one is `punctuation`.
+ * - `variable`: `@a`, `@@global.a`, or the host of an account.
  * - `positional-parameter`: `$1`.
  * - `named-parameter`: `:name`, and `@name` or `$name` for some engines.
- * - `line-comment`: does not include the line break that ends it.
+ * - `line-comment`: does not include the line break that ends it. Also a command of a client, such as
+ *   `DELIMITER $$`, which the server must not receive.
  * - `unknown`: one character that means nothing in SQL, such as `{` or a lone `$`.
  */
 export type TokenKind =
@@ -27,6 +32,8 @@ export type TokenKind =
   | "number"
   | "operator"
   | "punctuation"
+  | "delimiter"
+  | "variable"
   | "positional-parameter"
   | "named-parameter"
   | "unknown"
@@ -133,6 +140,57 @@ function endOfOperator(
   return end
 }
 
+/** Whether there are only blanks between the start of a line and an offset. */
+function startsLine(sql: string, offset: number): boolean {
+  let at = offset - 1
+  while (at >= 0 && (sql[at] === " " || sql[at] === "\t")) at -= 1
+  return at < 0 || sql[at] === "\n"
+}
+
+/**
+ * Whether what was chosen to end the statements is at `start`. A word, such as `go`, does not end
+ * them when it is the start of a longer one.
+ */
+function isDelimiterAt(sql: string, start: number, delimiter: string): boolean {
+  if (!sql.startsWith(delimiter, start)) return false
+  return !/\w$/.test(delimiter) || !/^\w/.test(sql.charAt(start + delimiter.length))
+}
+
+/** Where a word ends: before the delimiter in `END$$`, although `$` can be part of a word. */
+function endBeforeDelimiter(
+  sql: string,
+  start: number,
+  end: number,
+  delimiter: string | null,
+): number {
+  if (delimiter === null || /^\w/.test(delimiter)) return end
+  const at = sql.slice(start, end).indexOf(delimiter)
+  return at > 0 ? start + at : end
+}
+
+/**
+ * Whether a text has something that changes how all that follows is read, however far it is: a
+ * comment that the server runs, or a command that changes what ends a statement. The tokens after it
+ * then depend on more than `wordBefore` tells, and the text has to be read from its start.
+ */
+export function hasLastingEffects(sql: string, { lexical }: Dialect): boolean {
+  const { executedComment, delimiterCommand } = lexical
+  if (executedComment !== null) {
+    for (let at = sql.indexOf("/*"); at !== -1; at = sql.indexOf("/*", at + 1)) {
+      if (match(executedComment, sql, at) !== -1) return true
+    }
+  }
+  if (delimiterCommand !== null) {
+    let at = 0
+    do {
+      while (sql[at] === " " || sql[at] === "\t") at += 1
+      if (match(delimiterCommand, sql, at) !== -1) return true
+      at = sql.indexOf("\n", at) + 1
+    } while (at > 0)
+  }
+  return false
+}
+
 /**
  * Splits SQL into tokens. Joining their texts gives the input back, whatever the input is.
  *
@@ -146,7 +204,8 @@ export function tokenize(sql: string, dialect: Dialect): Token[] {
 /**
  * Reads the tokens from the offset `from` on, where a token starts. `before` is what `wordBefore`
  * gives there. It stops at the end of the text, or before a token for which `isKnown` is true: it
- * receives the offset of that token, and what `wordBefore` gives there.
+ * receives the offset of that token, and what `wordBefore` gives there. See `hasLastingEffects` for
+ * the texts that cannot be read from their middle.
  */
 export function readTokens(
   sql: string,
@@ -167,6 +226,9 @@ export function readTokens(
     namedParameter,
     operatorCharacters,
     operator,
+    variable,
+    executedComment,
+    delimiterCommand,
     isKeyword,
   } = dialect.lexical
   const tokens: Token[] = []
@@ -176,6 +238,9 @@ export function readTokens(
   // 'a' 'b' on two lines is one string: after E'a', 'b' has backslash escapes too.
   let afterEscapeString = false
   let lineBreakSince = false
+  // What a command chose to end the statements, or null as long as `;` does.
+  let delimiter: string | null = null
+  let isInExecutedComment = false
 
   /** Adds the token that ends at `end`; -1 means that it is not closed and takes all the rest. */
   function add(kind: TokenKind, end: number): void {
@@ -200,6 +265,11 @@ export function readTokens(
       continue
     }
 
+    if (delimiter !== null && isDelimiterAt(sql, start, delimiter)) {
+      add("delimiter", start + delimiter.length)
+      continue
+    }
+
     end = match(lineComment, sql, start)
     if (end !== -1) {
       add("line-comment", end)
@@ -207,6 +277,12 @@ export function readTokens(
     }
 
     if (sql.startsWith("/*", start)) {
+      end = executedComment === null ? -1 : match(executedComment, sql, start)
+      if (end !== -1) {
+        add("punctuation", end)
+        isInExecutedComment = true
+        continue
+      }
       add("block-comment", endOfBlockComment(sql, start, nestedComments))
       continue
     }
@@ -228,8 +304,24 @@ export function readTokens(
       continue
     }
 
+    if (
+      delimiterCommand !== null &&
+      (previous === "" || previous === ";" || previous === delimiter) &&
+      startsLine(sql, start)
+    ) {
+      delimiterCommand.lastIndex = start
+      const command = delimiterCommand.exec(sql)
+      if (command !== null) {
+        const chosen = command[1] ?? ";"
+        delimiter = chosen === ";" ? null : chosen
+        add("line-comment", start + command[0].length)
+        continue
+      }
+    }
+
     end = match(word, sql, start)
     if (end !== -1) {
+      end = endBeforeDelimiter(sql, start, end, delimiter)
       const lower = sql.slice(start, end).toLowerCase()
       add(isKeyword(lower, previous) ? "keyword" : "identifier", end)
       previous = lower
@@ -239,6 +331,12 @@ export function readTokens(
     end = match(number, sql, start)
     if (end !== -1) {
       add("number", end)
+      continue
+    }
+
+    end = variable === null ? -1 : match(variable, sql, start)
+    if (end !== -1) {
+      add("variable", endBeforeDelimiter(sql, start, end, delimiter))
       continue
     }
 
@@ -269,7 +367,14 @@ export function readTokens(
 
     end = match(punctuation, sql, start)
     if (end !== -1) {
-      add("punctuation", end)
+      const ends = delimiterCommand !== null && delimiter === null && sql[start] === ";"
+      add(ends ? "delimiter" : "punctuation", end)
+      continue
+    }
+
+    if (isInExecutedComment && sql.startsWith("*/", start)) {
+      add("punctuation", start + 2)
+      isInExecutedComment = false
       continue
     }
 
@@ -308,6 +413,11 @@ export function wordBefore(tokens: readonly Token[], index: number): string | nu
     }
   }
   return ""
+}
+
+/** Whether a token opens or closes a comment that the server runs. */
+export function isCommentMark({ kind, text }: Token): boolean {
+  return kind === "punctuation" && (text === "*/" || text.startsWith("/*"))
 }
 
 /** The index of the first token that ends after `offset`, or how many there are. */

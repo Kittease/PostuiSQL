@@ -1,7 +1,7 @@
 // Finds which relations a place in a statement can use. This is a heuristic for completion, made
 // for text that is being typed: it looks for clauses and never fails on what it cannot read.
 import type { CatalogSnapshot, Dialect, Relation } from "../core/index.ts"
-import { closingQuote, type Token } from "./tokenizer.ts"
+import { closingQuote, isCommentMark, type Token } from "./tokenizer.ts"
 
 /** A token that is not a space or a comment, or everything between two parentheses. */
 export interface Item {
@@ -152,8 +152,10 @@ function itemOf(token: Token, dialect: Dialect): Item | null {
       return { word: "", name: lower, group: null }
     case "quoted-identifier":
       return { word: "", name: nameKey(unquote(token.text, dialect), dialect), group: null }
-    case "operator":
     case "punctuation":
+      return isCommentMark(token) ? null : { word: token.text, name: null, group: null }
+    case "operator":
+    case "delimiter":
     case "unknown":
       return { word: token.text, name: null, group: null }
     default:

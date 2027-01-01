@@ -94,7 +94,12 @@ const operands: ReadonlySet<string> = new Set([
   "number",
   "positional-parameter",
   "named-parameter",
+  "variable",
 ])
+/** What can come between `INSERT` and `INTO`, or `DELETE` and `FROM`. */
+const changeModifiers: ReadonlySet<string> = new Set(
+  "ignore low_priority high_priority delayed quick".split(" "),
+)
 const queryStarts: ReadonlySet<string> = new Set(
   "select with values insert update delete merge table".split(" "),
 )
@@ -124,6 +129,11 @@ function bracketsAt(nodes: Node[], index: number): Group | undefined {
   return group !== undefined && group.open.text === "(" ? group : undefined
 }
 
+/** Tells whether a word ends a statement, or separates those that another one holds. */
+function isEnd({ kind, text }: Word): boolean {
+  return text === ";" || kind === "delimiter"
+}
+
 /** Tells whether nothing on the left of an operator can be its operand. */
 function expectsOperand(before: Word | undefined, { words }: Dialect): boolean {
   if (before === undefined || before.kind === "operator") return true
@@ -148,6 +158,8 @@ function needsSpace(before: Word, word: Word, dialect: Dialect): boolean {
   if (left === "(" || left === "[") return false
   if (right === ")" || right === "]" || right === "," || right === ";") return false
   if (left === "," || left === ";") return true
+  // `END$$` and `END $$` are both usual.
+  if (word.kind === "delimiter") return word.apart
 
   const tight =
     (before.unary && word.kind !== "operator") ||
@@ -187,7 +199,7 @@ function readWords(tokens: Token[], dialect: Dialect): Word[] {
       space: false,
       unary: kind === "operator" && unaryOperators.has(text) && expectsOperand(before, dialect),
       startsLine: kind === "string" && before?.kind === "string" && breaks > 0,
-      startsStatement: before === undefined || before.text === ";" || text === "",
+      startsStatement: before === undefined || isEnd(before) || text === "",
     }
     if (before !== undefined && text !== "") word.space = needsSpace(before, word, dialect)
     words.push(word)
@@ -269,7 +281,9 @@ function readNodes(words: Word[]): Node[] {
 /** Tells whether the nodes from `start` on, in brackets or in a statement, are a query. */
 function isQuery(nodes: Node[], start = 0): boolean {
   const first = keywordAt(nodes, start)
-  const second = keywordAt(nodes, start + 1)
+  let next = start + 1
+  while (changeModifiers.has(keywordAt(nodes, next))) next += 1
+  const second = keywordAt(nodes, next)
   // `INSERT OR IGNORE INTO` and `REPLACE INTO`: some engines have them.
   if (first === "insert" && second === "or") return true
   if (first === "insert" || first === "replace" || first === "merge") return second === "into"
@@ -334,7 +348,7 @@ function readClauses(nodes: Node[]): Clause[] {
         return { style: "list", head: on ? 4 : 2 }
       }
       case "from":
-        if (previous === "delete") return undefined
+        if (previous === "delete" || changeModifiers.has(previous)) return undefined
         if (previous === "distinct" && /^(is|not)$/.test(keywordAt(nodes, index - 2))) {
           return undefined
         }
@@ -353,10 +367,13 @@ function readClauses(nodes: Node[]): Clause[] {
       case "window":
         return { style: "list", head: 1 }
       case "values":
-        return verb === "insert" ? { style: "list", head: 1 } : undefined
+        // In ON DUPLICATE KEY UPDATE a = VALUES(a), it is a function.
+        return verb === "insert" && current !== "on" ? { style: "list", head: 1 } : undefined
       case "using":
         return verb === "delete" && current !== "join" ? { style: "list", head: 1 } : undefined
       case "on":
+        // ON DUPLICATE KEY UPDATE
+        if (next === "duplicate") return { style: "list", head: 4 }
         return next === "conflict" ? { style: "flow", head: 2 } : undefined
       case "union":
       case "intersect":
@@ -454,7 +471,7 @@ export function readScript(tokens: Token[], dialect: Dialect): Script {
   // typing, does not change the next ones.
   for (let index = 0; index < words.length; index += 1) {
     const word = words[index] as Word
-    if (word !== end && word.text !== ";") continue
+    if (word !== end && !isEnd(word)) continue
     if (word !== end || index > start) {
       statements.push(readStatement(words.slice(start, index), word === end ? undefined : word))
     }

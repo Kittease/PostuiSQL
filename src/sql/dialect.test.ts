@@ -117,6 +117,78 @@ describe("the tokenizer follows the dialect for", () => {
         ["keyword", "fetch"],
       ],
     ],
+    [
+      "a list of operators",
+      "a!=-1*/2",
+      [
+        ["identifier", "a"],
+        ["operator", "!="],
+        ["operator", "-"],
+        ["number", "1"],
+        ["operator", "*"],
+        ["operator", "/"],
+        ["number", "2"],
+      ],
+    ],
+    [
+      "variables",
+      "%a=%b",
+      [
+        ["variable", "%a"],
+        ["operator", "="],
+        ["variable", "%b"],
+      ],
+    ],
+    [
+      "comments that the server runs",
+      "/*> erase /* b */ a */*/* c */b",
+      [
+        ["punctuation", "/*>"],
+        ["keyword", "erase"],
+        ["block-comment", "/* b */"],
+        ["identifier", "a"],
+        ["punctuation", "*/"],
+        ["operator", "*"],
+        ["block-comment", "/* c */"],
+        ["identifier", "b"],
+      ],
+    ],
+    [
+      "the command that changes what ends a statement",
+      "until $$ now\nfetch; a$$\n  until ;\nb;",
+      [
+        ["line-comment", "until $$ now"],
+        ["keyword", "fetch"],
+        ["punctuation", ";"],
+        ["identifier", "a"],
+        ["delimiter", "$$"],
+        ["line-comment", "until ;"],
+        ["identifier", "b"],
+        ["delimiter", ";"],
+      ],
+    ],
+    [
+      "a word that ends the statements, which a longer word does not",
+      "until go\ngone go",
+      [
+        ["line-comment", "until go"],
+        ["identifier", "gone"],
+        ["delimiter", "go"],
+      ],
+    ],
+    [
+      "no such command in the middle of a statement or of a line",
+      "a\nuntil $$; until b",
+      [
+        ["identifier", "a"],
+        ["identifier", "until"],
+        ["unknown", "$"],
+        ["unknown", "$"],
+        ["delimiter", ";"],
+        ["identifier", "until"],
+        ["identifier", "b"],
+      ],
+    ],
   ]
   for (const [name, sql, tokens] of cases) {
     test(name, () => assert.deepEqual(read(sql), tokens))
@@ -128,6 +200,15 @@ test("the tokens of an edited text are those of its dialect", () => {
   edited.read(["fetch 1", "from a"])
   const lines = ["fetch 1 # it's", "from `a`"]
   assert.deepEqual(edited.read(lines), tokenize(lines.join("\n"), inventedDialect))
+})
+
+test("an edit that changes how all that follows is read", () => {
+  const edited = new EditedTokens(inventedDialect)
+  const end = ["a b */* c", "d; e$$ f", "g */ h"]
+  for (const start of ["fetch", "/*> fetch", "", "until $$", "  until $$", "until ;", "fetch"]) {
+    const lines = [start, ...end]
+    assert.deepEqual(edited.read(lines), tokenize(lines.join("\n"), inventedDialect), start)
+  }
 })
 
 test("the kind, the writes and the risks of a statement are those of the dialect", () => {
@@ -149,6 +230,21 @@ test("the dialect tells which semicolons end a statement", () => {
   assert.equal(statementAt(sql, 9, inventedDialect)?.text, "body a; b done")
 })
 
+test("what was chosen to end the statements ends them, and the command is in none", () => {
+  const sql = "until //\nfetch a; b//\nbody c; d//\nuntil ;\nerase e; f"
+  const statements = splitStatements(sql, inventedDialect)
+  const texts = statements.map(({ text }) => text)
+  assert.deepEqual(texts, ["fetch a; b", "body c; d", "erase e", "f"])
+  assert.equal(statements[2]?.writes, true)
+})
+
+test("a filter goes around a query that has a comment that the server runs", () => {
+  const sql = "SELECT * FROM a WHERE b = 1 /*> AND c = 2 */"
+  assert.deepEqual(readFilters(sql, withKeywords), { conditions: [], sorts: [] })
+  const filtered = addCondition(sql, { kind: "raw", sql: "d = 3" }, withKeywords)
+  assert.equal(filtered, `SELECT * FROM (${sql}) AS q\nWHERE d = 3`)
+})
+
 /**
  * The invented dialect with the keywords of PostgreSQL, for what reads or edits a statement: it looks
  * for clauses such as `FROM`, which are the same everywhere.
@@ -165,6 +261,9 @@ const withKeywords: Dialect = {
     namedParameter: inventedDialect.lexical.namedParameter,
     operatorCharacters: inventedDialect.lexical.operatorCharacters,
     operator: inventedDialect.lexical.operator,
+    variable: inventedDialect.lexical.variable,
+    executedComment: inventedDialect.lexical.executedComment,
+    delimiterCommand: inventedDialect.lexical.delimiterCommand,
     isKeyword: (word, previous) =>
       postgresqlDialect.lexical.isKeyword(word, previous) ||
       inventedDialect.lexical.isKeyword(word, previous),

@@ -84,7 +84,8 @@ export function relationsRead(sql: string, dialect: Dialect): string[][] {
         const compares = previous === "distinct" && /^(?:is|not)$/.test(wordAt(frame, at - 2))
         expected = !compares
         inList = inList || expected
-      } else if (word === "join") {
+      } else if (word === "join" || (word === "straight_join" && inList)) {
+        // `SELECT STRAIGHT_JOIN a FROM b` only gives an order to the server.
         expected = true
         joined = true
       } else if (word === "using") {
