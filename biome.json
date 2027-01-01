@@ -53,6 +53,20 @@
                     ],
                     "message": "On Windows, scriptc misreads the paths given to the others. Use src/config/disk.ts."
                   },
+                  "node:crypto": {
+                    "allowImportNames": [
+                      "createHash",
+                      "createHmac",
+                      "pbkdf2Sync",
+                      "randomBytes",
+                      "timingSafeEqual"
+                    ],
+                    "message": "Others can add up to 0.24 MB to the executable. Measure it first: see \"Native build rules\" in docs/spec.md."
+                  },
+                  "node:url": {
+                    "importNames": ["pathToFileURL", "URL", "URLSearchParams"],
+                    "message": "They add 0.13 MB to the executable. See \"Native build rules\" in docs/spec.md."
+                  },
                   "node:fs/promises": "On Windows, scriptc misreads paths. Use src/config/disk.ts.",
                   "fs": "Import node:fs, or src/config/disk.ts to create and remove files.",
                   "fs/promises": "On Windows, scriptc misreads paths. Use src/config/disk.ts."

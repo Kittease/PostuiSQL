@@ -151,6 +151,23 @@ describe("lint", { concurrency }, () => {
     })
   }
 
+  // They bring large parts of the runtime of scriptc: see "Native build rules" in docs/spec.md.
+  const large = {
+    publicEncrypt:
+      'import { publicEncrypt } from "node:crypto"\n\npublicEncrypt("a", Buffer.of(1))\n',
+    pathToFileURL: 'import { pathToFileURL } from "node:url"\n\npathToFileURL("a")\n',
+  }
+  for (const [name, source] of Object.entries(large)) {
+    test(`refuses ${name} in src, and accepts it in tests`, async () => {
+      const { status, output } = await lintAt("src/engines/a.ts", source)
+      assert.notEqual(status, 0)
+      assert.match(output, /noRestrictedImports/)
+      assert.match(output, /MB to the executable/)
+      const accepted = await lintAt("src/engines/a.test.ts", source)
+      assert.equal(accepted.status, 0, accepted.output)
+    })
+  }
+
   test("accepts reading in src, and any function in disk.ts and in tests", async () => {
     const reading = 'import { readFileSync } from "node:fs"\n\nreadFileSync("a")\n'
     const all = await Promise.all([
