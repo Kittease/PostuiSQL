@@ -1,13 +1,13 @@
 // A table of every type, on two versions of MySQL and two of MariaDB: each value is typed, written,
 // read, found again, edited and found again, with the statements of the change queue.
 import assert from "node:assert/strict"
-import { after, before, describe, test } from "node:test"
+import { describe, test } from "node:test"
 import { errorOf, readValue, same } from "../../../../test/helpers/connection.ts"
 import {
   type LoginServer,
   onEach,
   rootPassword,
-  startLoginServers,
+  useLoginServers,
 } from "../../../../test/helpers/login-servers.ts"
 import {
   type Connection,
@@ -260,19 +260,8 @@ async function checkType(
 }
 
 describe("values", () => {
-  let servers: readonly LoginServer[] = []
-
-  before(async () => {
-    servers = await startLoginServers()
-    for (const server of servers) {
-      server.run("CREATE DATABASE shop")
-    }
-  })
-
-  after(() => {
-    for (const server of servers) {
-      server.stop()
-    }
+  const servers = useLoginServers((server) => {
+    server.run("CREATE DATABASE shop")
   })
 
   test("a table of every type reads, edits and matches again", async () => {

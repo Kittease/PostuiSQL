@@ -1,13 +1,13 @@
 // Tries to write on sessions that can only read, by every way we know, as an account with every
-// privilege, on two versions of MySQL and two of MariaDB. They are started for this file.
+// privilege, on two versions of MySQL and two of MariaDB.
 import assert from "node:assert/strict"
-import { after, before, describe, test } from "node:test"
+import { describe, test } from "node:test"
 import { errorOf, readValue, same } from "../../../../test/helpers/connection.ts"
 import {
   type LoginServer,
   onEach,
   rootPassword,
-  startLoginServers,
+  useLoginServers,
 } from "../../../../test/helpers/login-servers.ts"
 import {
   type Connection,
@@ -361,19 +361,8 @@ async function send(server: LoginServer, mode: Mode, statements: readonly string
 }
 
 describe("a read-only session of MySQL and MariaDB", () => {
-  let servers: LoginServer[] = []
-
-  before(async () => {
-    servers = await startLoginServers()
-    for (const server of servers) {
-      server.run(preparation(server.version.isMariaDb))
-    }
-  })
-
-  after(() => {
-    for (const server of servers) {
-      server.stop()
-    }
+  const servers = useLoginServers((server) => {
+    server.run(preparation(server.version.isMariaDb))
   })
 
   test("nothing is written, but for the limits that the documents tell", async () => {

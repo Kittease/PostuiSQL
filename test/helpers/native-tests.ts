@@ -16,8 +16,11 @@ const root = fileURLToPath(new URL("../..", import.meta.url))
 /** The line of a test that is not compiled. What follows it says why. */
 const excluded = /^\/\/ Not run natively: \S/m
 
-/** How long a build or a run can take: it only catches a hang. */
+/** How long a build can take: it only catches a hang. */
 const limitMs = 300_000
+
+/** The same for a run, which can wait until other files have left the servers that they share. */
+const runLimitMs = 1_200_000
 
 /**
  * Declares one test for each file of tests that a pattern finds, from the root of the repository.
@@ -46,7 +49,7 @@ export function passNatively(pattern: string): void {
       // scriptc can succeed and still report statements that throw, or behave differently from Node.
       assert.doesNotMatch(build.output, /defer|warning/)
 
-      const { status, output } = run(executable, [], limitMs)
+      const { status, output } = run(executable, [], runLimitMs)
       assert.equal(status, 0, output)
       assert.match(output, /pass [1-9]\d*\n/)
       assert.match(output, /fail 0\n/)

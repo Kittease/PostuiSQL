@@ -1,13 +1,13 @@
 // The login on real servers: every account, in every TLS mode, on two versions of MySQL and two of
-// MariaDB. They are started for this file, and removed after it.
+// MariaDB.
 import assert from "node:assert/strict"
-import { after, before, describe, test } from "node:test"
+import { describe, test } from "node:test"
 import {
   accountPassword,
   type LoginServer,
   onEach,
   rootPassword,
-  startLoginServers,
+  useLoginServers,
 } from "../../../../test/helpers/login-servers.ts"
 import { certificate } from "../../../../test/helpers/servers.ts"
 import {
@@ -62,16 +62,12 @@ function accountsOf({ version }: LoginServer): Account[] {
 }
 
 function createAccounts(server: LoginServer): void {
-  const { version } = server
   const statements = ["CREATE DATABASE shop;"]
-  if (version.isMariaDb) {
-    statements.push("INSTALL SONAME 'auth_ed25519';")
-    if (version.image === "mariadb:11") {
-      statements.push("INSTALL SONAME 'auth_parsec';")
-    }
+  if (server.version.isMariaDb) {
     const rules = "auth required pam_unix.so\\naccount required pam_unix.so\\n"
+    // The account of the system is still there when this file runs again, as a native executable.
     server.shell(
-      `useradd pam && echo 'pam:${accountPassword}' | chpasswd && printf '${rules}' > /etc/pam.d/postuisql`,
+      `(id pam || useradd pam) && echo 'pam:${accountPassword}' | chpasswd && printf '${rules}' > /etc/pam.d/postuisql`,
     )
   }
   for (const { user, by } of accountsOf(server)) {
@@ -143,20 +139,7 @@ async function outcomeOf(server: LoginServer, changes: Changes): Promise<string>
 }
 
 describe("logging in to MySQL and MariaDB", () => {
-  let servers: LoginServer[] = []
-
-  before(async () => {
-    servers = await startLoginServers()
-    for (const server of servers) {
-      createAccounts(server)
-    }
-  })
-
-  after(() => {
-    for (const server of servers) {
-      server.stop()
-    }
-  })
+  const servers = useLoginServers(createAccounts)
 
   test("every account logs in, in every mode, and no password is readable without consent", async () => {
     await onEach(servers, async (server) => {

@@ -1,37 +1,23 @@
-// Servers of MySQL and MariaDB that live as long as a test, for what a shared one cannot do: several
-// versions, the certificates of `test/fixtures/tls/`, and accounts for each way to log in.
+// Servers of MySQL and MariaDB for what a shared one cannot do: several versions, the certificates of
+// `test/fixtures/tls/`, and accounts for each way to log in. A file has them for itself while it
+// runs, and may change anything. `scripts/login-servers.ts` says how a run starts them once.
 import { spawnSync } from "node:child_process"
-import { fileURLToPath } from "node:url"
+import { connect } from "node:net"
+import { after, before } from "node:test"
+import {
+  keeperVariable,
+  type LoginServerVersion,
+  type RunningServer,
+  rootPassword,
+  startKeeper,
+  type Turn,
+  versions,
+} from "../../scripts/login-servers.ts"
 
-const certificates = fileURLToPath(new URL("../fixtures/tls", import.meta.url))
+export { rootPassword }
 
-/** The password of `root`, and the one of the accounts, longer than a nonce and not only ASCII. */
-export const rootPassword = "root secret"
+/** The password of the accounts, longer than a nonce and not only ASCII. */
 export const accountPassword = "pässword of the tests, 日本 🐬"
-
-/** A version to test. */
-export interface LoginServerVersion {
-  readonly image: string
-  readonly isMariaDb: boolean
-  /** What its program needs besides the certificates. */
-  readonly args: readonly string[]
-}
-
-// Four of them run at the same time, so each one gets little memory.
-const small = ["--innodb-buffer-pool-size=32M", "--max-allowed-packet=64M"]
-const withPam = ["--plugin-load-add=auth_pam", "--pam-use-cleartext-plugin=ON"]
-
-/** The versions of the spike, TSQL-148: two with long-term support for each engine. */
-export const versions: readonly LoginServerVersion[] = [
-  {
-    image: "mysql:8.4",
-    isMariaDb: false,
-    args: [...small, "--performance-schema=OFF", "--mysql-native-password=ON"],
-  },
-  { image: "mysql:9", isMariaDb: false, args: small },
-  { image: "mariadb:10.11", isMariaDb: true, args: [...small, ...withPam] },
-  { image: "mariadb:11", isMariaDb: true, args: [...small, ...withPam] },
-]
 
 /** A server that runs. */
 export interface LoginServer {
@@ -41,43 +27,126 @@ export interface LoginServer {
   readonly run: (sql: string) => string
   /** Runs a command in the container, as its `root`. */
   readonly shell: (command: string) => string
-  readonly stop: () => void
 }
 
-function docker(args: readonly string[], input = ""): { status: number | null; output: string } {
-  // Not destructured: scriptc cannot, and this also runs as a native executable.
-  const result = spawnSync("docker", [...args], { encoding: "utf8", input })
-  return { status: result.status, output: `${result.stdout}${result.stderr}`.trim() }
+/** Makes sure that the tests of this process, and the programs that they run, have a keeper. */
+async function provideKeeper(): Promise<() => Promise<void>> {
+  if ((process.env[keeperVariable] ?? "") !== "") {
+    return async () => {}
+  }
+  const keeper = await startKeeper()
+  process.env[keeperVariable] = String(keeper.port)
+  return async () => {
+    process.env[keeperVariable] = ""
+    await keeper.stop()
+  }
+}
+
+/**
+ * Starts the servers once for the programs that the tests of this file run, when they were not
+ * started for the whole run. Call it once, at the top of a file that runs others natively.
+ */
+export function shareLoginServers(): void {
+  let stop = async () => {}
+  before(async () => {
+    stop = await provideKeeper()
+  })
+  after(() => stop())
+}
+
+/**
+ * Gives a file a server of each version, as new: without a database, an account or a setting of
+ * another file. Call it once, at the top of a file or of its `describe`. The list is empty until the
+ * tests start. The file waits for its turn, and the next one has the servers after its last test.
+ *
+ * ```ts
+ * const servers = useLoginServers((server) => {
+ *   server.run("CREATE DATABASE shop")
+ * })
+ *
+ * test("answers", () => onEach(servers, async (server) => { ... }))
+ * ```
+ *
+ * @param prepare what to do on each server before the tests.
+ */
+export function useLoginServers(
+  prepare: (server: LoginServer) => void | Promise<void> = () => {},
+): readonly LoginServer[] {
+  const servers: LoginServer[] = []
+  let stop = async () => {}
+  let giveBack = () => {}
+  const end = async () => {
+    giveBack()
+    await stop()
+  }
+  before(async () => {
+    try {
+      stop = await provideKeeper()
+      const turn = await takeTurn(Number(process.env[keeperVariable]), (leave) => {
+        giveBack = leave
+      })
+      for (const running of turn.servers) {
+        servers.push(serverOf(running))
+      }
+      await onEach(servers, async (server) => {
+        await prepare(server)
+      })
+    } catch (error) {
+      // A native executable then skips `after`, and would wait forever with its connection open.
+      await end()
+      throw error
+    }
+  })
+  after(end)
+  return servers
+}
+
+/** Waits for the servers, without a limit: other files have them first. */
+function takeTurn(port: number, onConnect: (giveBack: () => void) => void): Promise<Turn> {
+  return new Promise((resolve, reject) => {
+    const socket = connect(port, "127.0.0.1")
+    onConnect(() => socket.destroy())
+    let text = ""
+    socket.on("data", (chunk: Buffer) => {
+      text += chunk.toString("utf8")
+      if (text.endsWith("\n")) {
+        const turn: Turn = JSON.parse(text)
+        if (turn.error === "") {
+          resolve(turn)
+        } else {
+          reject(new Error(turn.error))
+        }
+      }
+    })
+    socket.on("error", (error) => reject(error))
+    socket.on("close", () => reject(new Error("The keeper of the test servers is gone.")))
+  })
 }
 
 function need(args: readonly string[], input = ""): string {
-  const { status, output } = docker(args, input)
-  if (status !== 0) {
+  // Not destructured: scriptc cannot, and this also runs as a native executable.
+  const result = spawnSync("docker", [...args], { encoding: "utf8", input })
+  const output = `${result.stdout}${result.stderr}`.trim()
+  if (result.status !== 0) {
     throw new Error(`docker ${args[0]} failed: ${output}`)
   }
   return output
 }
 
-/** Starts a server of each version. When one does not start, none is left. */
-export async function startLoginServers(): Promise<LoginServer[]> {
-  const servers: LoginServer[] = []
-  const failures: string[] = []
-  await Promise.all(
-    versions.map(async (version) => {
-      try {
-        servers.push(await startLoginServer(version))
-      } catch (error) {
-        failures.push(error instanceof Error ? error.message : String(error))
-      }
-    }),
-  )
-  if (failures.length > 0) {
-    for (const server of servers) {
-      server.stop()
-    }
-    throw new Error(failures.join("\n"))
+function serverOf({ image, name, port }: RunningServer): LoginServer {
+  const version = versions.find((one) => one.image === image)
+  if (version === undefined) {
+    throw new Error(`The keeper of the test servers has ${image}, which is not in the list.`)
   }
-  return servers
+  const client = version.isMariaDb ? "mariadb" : "mysql"
+  const env = ["--env", `MYSQL_PWD=${rootPassword}`]
+  return {
+    version,
+    port,
+    run: (sql) =>
+      need(["exec", "--interactive", ...env, name, client, "--user=root", "--batch"], sql),
+    shell: (command) => need(["exec", "--user", "root", name, "sh", "-c", command]),
+  }
 }
 
 /** Runs the same checks on every server at the same time, and says which one fails. */
@@ -98,66 +167,4 @@ export async function onEach(
       }
     }),
   )
-}
-
-async function startLoginServer(version: LoginServerVersion): Promise<LoginServer> {
-  // When many containers start at once, Docker can run one without publishing its port.
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const server = await tryLoginServer(version)
-    if (server !== null) {
-      return server
-    }
-  }
-  throw new Error(`Docker published no port for ${version.image}, three times in a row.`)
-}
-
-/**
- * Starts a server on a free port of 127.0.0.1, and waits until it takes connections. Returns null
- * when Docker published no port for it.
- */
-async function tryLoginServer(version: LoginServerVersion): Promise<LoginServer | null> {
-  const { image, isMariaDb, args } = version
-  const name = `postuisql-login-${crypto.randomUUID().slice(0, 8)}`
-  const client = isMariaDb ? "mariadb" : "mysql"
-  const pinger = isMariaDb ? "mariadb-admin" : "mysqladmin"
-  const stop = () => {
-    docker(["rm", "--force", "--volumes", name])
-  }
-  try {
-    need([
-      ...["run", "--detach", "--rm", "--name", name],
-      ...["--publish", "127.0.0.1:0:3306", "--tmpfs", "/var/lib/mysql"],
-      ...["--volume", `${certificates}:/certificates:ro`],
-      ...["--env", `MYSQL_ROOT_PASSWORD=${rootPassword}`, image],
-      ...["--ssl-ca=/certificates/ca.crt", "--ssl-cert=/certificates/server.crt"],
-      ...["--ssl-key=/certificates/server.key", ...args],
-    ])
-    // Over TCP: while the image prepares its files, the server listens on its socket only.
-    const ping = ["exec", name, pinger, "ping", "--host=127.0.0.1", "--silent"]
-    const limit = Date.now() + 300_000
-    while (docker(ping).status !== 0) {
-      if (Date.now() > limit) {
-        throw new Error(`${image} did not start: ${docker(["logs", name]).output.slice(-2000)}`)
-      }
-      await new Promise((resolve) => setTimeout(resolve, 500))
-    }
-    const published = docker(["port", name, "3306/tcp"])
-    const port = Number(/:(\d+)$/m.exec(published.output)?.[1] ?? 0)
-    if (published.status !== 0 || port === 0) {
-      stop()
-      return null
-    }
-    const env = ["--env", `MYSQL_PWD=${rootPassword}`]
-    return {
-      version,
-      port,
-      run: (sql) =>
-        need(["exec", "--interactive", ...env, name, client, "--user=root", "--batch"], sql),
-      shell: (command) => need(["exec", "--user", "root", name, "sh", "-c", command]),
-      stop,
-    }
-  } catch (error) {
-    stop()
-    throw error
-  }
 }

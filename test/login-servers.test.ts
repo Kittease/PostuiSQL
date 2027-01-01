@@ -11,17 +11,19 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs"
-import { connect, type Socket } from "node:net"
+import { connect, createServer, type Socket } from "node:net"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 import { after, describe, test } from "node:test"
 import { setTimeout as sleep } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
-import { readJobs } from "../scripts/limits.ts"
-import type { Turn } from "../scripts/login-servers.ts"
+import { buildLimit, readJobs } from "../scripts/limits.ts"
+import { keeperVariable, type Turn, versions } from "../scripts/login-servers.ts"
 
 const keeper = fileURLToPath(new URL("../scripts/keep-login-servers.ts", import.meta.url))
 const fakeDocker = fileURLToPath(new URL("fixtures/fake-docker.ts", import.meta.url))
+const buildProgram = fileURLToPath(new URL("../scripts/build.ts", import.meta.url))
+const refused = fileURLToPath(new URL("fixtures/refused-login-servers.ts", import.meta.url))
 const temporary = mkdtempSync(join(tmpdir(), "postuisql-login-"))
 const started: ChildProcess[] = []
 
@@ -248,5 +250,62 @@ describe("the keeper of the test servers", { concurrency: readJobs() ?? true }, 
     child.stdin.end()
     assert.equal(await ended, 0)
     assert.deepEqual(machine.containers, ["postuisql-login-kept"])
+  })
+})
+
+describe("a file whose servers cannot be used", () => {
+  /** Runs it with a keeper that gives this turn, and waits until both the file and its turn end. */
+  async function runWith(turn: Turn, command: string, args: readonly string[]): Promise<string> {
+    const left = { connections: 0 }
+    const giving = createServer((socket) => {
+      left.connections++
+      socket.on("error", () => {})
+      socket.on("close", () => {
+        left.connections--
+      })
+      // The connection stays open on this side, as with the real keeper: the file must close it.
+      socket.write(`${JSON.stringify(turn)}\n`)
+      socket.resume()
+    })
+    await new Promise<void>((done) => giving.listen(0, "127.0.0.1", done))
+    const address = giving.address()
+    const port = typeof address === "object" ? address?.port : 0
+    const child = spawn(command, args, {
+      env: { ...process.env, [keeperVariable]: String(port), NODE_TEST_CONTEXT: "" },
+      stdio: ["ignore", "pipe", "inherit"],
+    })
+    started.push(child)
+    let output = ""
+    child.stdout.on("data", (chunk: Buffer) => {
+      output += chunk.toString()
+    })
+    assert.equal(await new Promise((done) => child.on("close", done)), 1, output)
+    await until(() => left.connections === 0)
+    giving.close()
+    return output
+  }
+
+  async function check(command: string, args: readonly string[]): Promise<void> {
+    const refusal: Turn = { servers: [], error: "mysql:9 is not as it was." }
+    assert.match(await runWith(refusal, command, args), /mysql:9 is not as it was\./)
+    const servers = versions.map(({ image }) => ({ image, name: "none", port: 1 }))
+    const output = await runWith({ servers, error: "" }, command, args)
+    assert.match(output, /mysql:8\.4: .*The servers cannot be prepared\./)
+  }
+
+  test("says why and ends with Node", { timeout: 300_000 }, () =>
+    check(process.execPath, [refused]),
+  )
+
+  // Compiled, a `describe` whose `before` fails does not run its `after`.
+  test("says why and ends as a native executable", {
+    timeout: buildLimit(300_000),
+    skip: process.platform === "win32" && "the tests that use these servers do not run there",
+  }, async () => {
+    const executable = join(temporary, "refused.exe")
+    const build = spawn(process.execPath, [buildProgram, refused, executable], { stdio: "inherit" })
+    started.push(build)
+    assert.equal(await new Promise((done) => build.on("close", done)), 0)
+    await check(executable, [])
   })
 })

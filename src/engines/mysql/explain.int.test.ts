@@ -1,13 +1,13 @@
-// The plans of two versions of MySQL and two of MariaDB. They are started for this file, and removed
-// after it. `explain-tree.test.ts` and `explain-json.test.ts` have the details of what is read.
+// The plans of two versions of MySQL and two of MariaDB. `explain-tree.test.ts` and
+// `explain-json.test.ts` have the details of what is read.
 import assert from "node:assert/strict"
-import { after, before, describe, test } from "node:test"
+import { describe, test } from "node:test"
 import { errorOf, readValue, same } from "../../../test/helpers/connection.ts"
 import {
   type LoginServer,
   onEach,
   rootPassword,
-  startLoginServers,
+  useLoginServers,
 } from "../../../test/helpers/login-servers.ts"
 import { nodesOf, outlineOf } from "../../../test/helpers/plans.ts"
 import { timeLimit } from "../../../test/helpers/speed.ts"
@@ -94,41 +94,30 @@ async function refusalOf(promise: Promise<unknown>): Promise<string> {
 
 const logged = (connection: Connection) => readValue(connection, "SELECT count(*) FROM log")
 
-let servers: readonly LoginServer[] = []
-
-before(async () => {
-  servers = await startLoginServers()
-  await onEach(servers, async (server) => {
-    server.run(`
-      SET GLOBAL log_bin_trust_function_creators = 1;
-      CREATE DATABASE shop;
-      USE shop;
-      CREATE TABLE digits (d INT PRIMARY KEY);
-      INSERT INTO digits VALUES (0), (1), (2), (3), (4), (5), (6), (7), (8), (9);
-      CREATE TABLE customers (
-        id INT PRIMARY KEY, name VARCHAR(50), city VARCHAR(50), KEY customers_city (city)
-      );
-      CREATE TABLE orders (
-        id INT PRIMARY KEY, customer_id INT, total DECIMAL(10, 2), KEY orders_customer (customer_id)
-      );
-      CREATE TABLE log (id INT PRIMARY KEY AUTO_INCREMENT, n INT);
-      INSERT INTO customers SELECT n, concat('name ', n), concat('city ', n % 20)
-        FROM (SELECT 1 + a.d + 10 * b.d + 100 * c.d AS n FROM digits a, digits b, digits c) AS s;
-      INSERT INTO orders SELECT id * 2, id, id FROM customers;
-      INSERT INTO orders SELECT id * 2 + 1, id, id FROM customers;
-      ANALYZE TABLE customers, orders;
-      DELIMITER $$
-      CREATE FUNCTION writes(x INT) RETURNS INT
-        BEGIN INSERT INTO log (n) VALUES (x); RETURN x; END $$
-      DELIMITER ;
-    `)
-  })
-})
-
-after(() => {
-  for (const server of servers) {
-    server.stop()
-  }
+const servers = useLoginServers((server) => {
+  server.run(`
+    SET GLOBAL log_bin_trust_function_creators = 1;
+    CREATE DATABASE shop;
+    USE shop;
+    CREATE TABLE digits (d INT PRIMARY KEY);
+    INSERT INTO digits VALUES (0), (1), (2), (3), (4), (5), (6), (7), (8), (9);
+    CREATE TABLE customers (
+      id INT PRIMARY KEY, name VARCHAR(50), city VARCHAR(50), KEY customers_city (city)
+    );
+    CREATE TABLE orders (
+      id INT PRIMARY KEY, customer_id INT, total DECIMAL(10, 2), KEY orders_customer (customer_id)
+    );
+    CREATE TABLE log (id INT PRIMARY KEY AUTO_INCREMENT, n INT);
+    INSERT INTO customers SELECT n, concat('name ', n), concat('city ', n % 20)
+      FROM (SELECT 1 + a.d + 10 * b.d + 100 * c.d AS n FROM digits a, digits b, digits c) AS s;
+    INSERT INTO orders SELECT id * 2, id, id FROM customers;
+    INSERT INTO orders SELECT id * 2 + 1, id, id FROM customers;
+    ANALYZE TABLE customers, orders;
+    DELIMITER $$
+    CREATE FUNCTION writes(x INT) RETURNS INT
+      BEGIN INSERT INTO log (n) VALUES (x); RETURN x; END $$
+    DELIMITER ;
+  `)
 })
 
 describe("the plan of a statement", () => {

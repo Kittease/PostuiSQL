@@ -1,14 +1,13 @@
-// What `Connection` of `src/core` promises, on two versions of MySQL and two of MariaDB. They are
-// started for this file, and removed after it.
+// What `Connection` of `src/core` promises, on two versions of MySQL and two of MariaDB.
 import assert from "node:assert/strict"
 import { connect as dial } from "node:net"
-import { after, before, describe, test } from "node:test"
+import { describe, test } from "node:test"
 import { connectionErrorOf, errorOf, readValue, same } from "../../../../test/helpers/connection.ts"
 import {
   type LoginServer,
   onEach,
   rootPassword,
-  startLoginServers,
+  useLoginServers,
 } from "../../../../test/helpers/login-servers.ts"
 import { certificate, listen } from "../../../../test/helpers/servers.ts"
 import { timeLimit } from "../../../../test/helpers/speed.ts"
@@ -149,33 +148,22 @@ function rowsOf(rows: readonly Row[]): Value[][] {
 }
 
 describe("a connection to MySQL and MariaDB", () => {
-  let servers: LoginServer[] = []
-
-  before(async () => {
-    servers = await startLoginServers()
-    for (const server of servers) {
-      server.run(`
-        CREATE DATABASE shop;
-        USE shop;
-        CREATE TABLE digits (d INT PRIMARY KEY);
-        INSERT INTO digits VALUES (0), (1), (2), (3), (4), (5), (6), (7), (8), (9);
-        CREATE TABLE events (id INT PRIMARY KEY, name VARCHAR(40));
-        INSERT INTO events
-          SELECT 1 + a.d + 10 * b.d + 100 * c.d + 1000 * e.d + 10000 * f.d, CONCAT('event ', a.d)
-          FROM digits a, digits b, digits c, digits e, digits f;
-        CREATE TABLE notes (id INT PRIMARY KEY, text VARCHAR(40));
-        DELIMITER $$
-        CREATE PROCEDURE two_results() BEGIN SELECT 1 AS a; SELECT 2 AS b UNION SELECT 3; END $$
-        CREATE PROCEDURE add_note(n INT) BEGIN INSERT INTO notes VALUES (n, 'added'); END $$
-        CREATE PROCEDURE ends_all() BEGIN COMMIT; END $$
-        DELIMITER ;`)
-    }
-  })
-
-  after(() => {
-    for (const server of servers) {
-      server.stop()
-    }
+  const servers = useLoginServers((server) => {
+    server.run(`
+      CREATE DATABASE shop;
+      USE shop;
+      CREATE TABLE digits (d INT PRIMARY KEY);
+      INSERT INTO digits VALUES (0), (1), (2), (3), (4), (5), (6), (7), (8), (9);
+      CREATE TABLE events (id INT PRIMARY KEY, name VARCHAR(40));
+      INSERT INTO events
+        SELECT 1 + a.d + 10 * b.d + 100 * c.d + 1000 * e.d + 10000 * f.d, CONCAT('event ', a.d)
+        FROM digits a, digits b, digits c, digits e, digits f;
+      CREATE TABLE notes (id INT PRIMARY KEY, text VARCHAR(40));
+      DELIMITER $$
+      CREATE PROCEDURE two_results() BEGIN SELECT 1 AS a; SELECT 2 AS b UNION SELECT 3; END $$
+      CREATE PROCEDURE add_note(n INT) BEGIN INSERT INTO notes VALUES (n, 'added'); END $$
+      CREATE PROCEDURE ends_all() BEGIN COMMIT; END $$
+      DELIMITER ;`)
   })
 
   test("each statement of a text gives one result", async () => {
