@@ -15,6 +15,7 @@ import type {
 import { openConnection } from "../../../src/engines/mysql/client/connection.ts"
 import { same } from "../../helpers/connection.ts"
 import { createDatabaseOn } from "../../helpers/db.ts"
+import { timeLimit } from "../../helpers/speed.ts"
 
 /** What is checked, and what only this server has. */
 export interface CatalogChecks {
@@ -313,6 +314,28 @@ export function checkCatalog(given: CatalogChecks): void {
         assert.ok(count > 15_000 && count < 25_000, String(count))
         same(find(snapshot, "v_monthly_revenue").estimatedRows, null)
       })
+    })
+
+    // Here and not on the servers of `useLoginServers`, which have too little memory for it.
+    test("reads a thousand tables quickly", async () => {
+      const names = Array.from({ length: 1000 }, (_, index) => `many_${index}`)
+      db.run(
+        names
+          .map((name) => `CREATE TABLE ${name} (id INT PRIMARY KEY, a INT, b TEXT, KEY (a));`)
+          .join("\n"),
+      )
+      await connected(async (connection, catalog) => {
+        await catalog.snapshot(connection)
+        const started = Date.now()
+        const { relations } = await catalog.refresh(connection)
+        const elapsed = Date.now() - started
+        const many = relations.filter(
+          ({ schema, name }) => schema === db.name && name.startsWith("many_"),
+        )
+        same(many.length, 1000)
+        assert.ok(elapsed < timeLimit(2000), `${elapsed} ms`)
+      })
+      db.run(`DROP TABLE ${names.join(", ")}`)
     })
 
     test("has the indexes, the checks and the triggers", async () => {

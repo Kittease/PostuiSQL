@@ -9,7 +9,6 @@ import {
   rootPassword,
   useLoginServers,
 } from "../../../test/helpers/login-servers.ts"
-import { timeLimit } from "../../../test/helpers/speed.ts"
 import {
   type CatalogService,
   type CatalogSnapshot,
@@ -522,27 +521,5 @@ describe("the catalog", () => {
         login,
       )
     })
-  })
-
-  test("reads a thousand tables quickly", async () => {
-    await onEach(servers, async (server) => {
-      const tables = Array.from(
-        { length: 1000 },
-        (_, index) => `CREATE TABLE many.t${index} (id INT PRIMARY KEY, a INT, b TEXT, KEY (a));`,
-      )
-      server.run(`CREATE DATABASE many; ${tables.join("\n")}`)
-    })
-    // One after the other, once no server creates tables any more: that is what would be measured.
-    for (const server of servers) {
-      await withConnection(server, async (connection, catalog) => {
-        await catalog.snapshot(connection)
-        const started = Date.now()
-        const snapshot = await catalog.refresh(connection)
-        const elapsed = Date.now() - started
-        same(snapshot.relations.filter(({ schema }) => schema === "many").length, 1000)
-        assert.ok(elapsed < timeLimit(2000), `${server.version.image}: ${elapsed} ms`)
-      })
-      server.run("DROP DATABASE many")
-    }
   })
 })
