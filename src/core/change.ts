@@ -112,7 +112,10 @@ export interface ApplyOptions extends RequestOptions {
 /** A row as the server holds it after its change. */
 export interface AppliedChange {
   readonly changeId: string
-  /** Every column of the row, or null when it was deleted. */
+  /**
+   * Every column of the row, or null when it was deleted. Empty when it was written but could not be
+   * found again, by an engine that has to read it: a trigger can give it another key, for example.
+   */
   readonly row: readonly OriginalValue[] | null
 }
 
@@ -130,7 +133,10 @@ export function applyProblemOf({ problem }: ServerError): ApplyProblem {
   return problem === "constraint" || problem === "value" ? "constraint" : "error"
 }
 
-/** Names the change that failed. Nothing was written, for it or for the others. */
+/**
+ * Names the change that failed. Nothing was written, for it or for the others, unless `written` says
+ * otherwise.
+ */
 export interface ApplyFailure {
   readonly ok: false
   /** Null when no single change is at fault, as when `COMMIT` fails. */
@@ -142,8 +148,17 @@ export interface ApplyFailure {
   readonly column: string | null
   /** What the server said. Null when it said nothing, as for a conflict. */
   readonly error: ServerError | null
+  /**
+   * The changes that stay written all the same, in tables that cannot undo them
+   * (`Relation.withoutRollback`). `message` says so. They must not be applied again. Absent when
+   * everything was undone.
+   */
+  readonly written?: readonly AppliedChange[]
 }
 
-/** The outcome of applying a queue: every change was written, or none. */
+/**
+ * The outcome of applying a queue: every change was written, or none but those that `written` of the
+ * failure has.
+ */
 export type ApplyResult =
   { readonly ok: true; readonly applied: readonly AppliedChange[] } | ApplyFailure

@@ -268,6 +268,22 @@ describe("removing changes", () => {
     assert.ok(!queue.redo())
     assert.notEqual(queue.insert(orders).id, first.id)
   })
+
+  test("settle removes what was written for good, and keeps the rest", () => {
+    const queue = new ChangeQueue()
+    const written = queue.insert(orders)
+    queue.delete(row("1"))
+    const { revision } = queue
+    queue.settle(new Set([written.id]))
+    assert.deepEqual(
+      queue.changes.map(({ kind }) => kind),
+      ["delete"],
+    )
+    assert.equal(queue.find(written), undefined)
+    assert.equal(queue.find(row("1"))?.kind, "delete")
+    assert.notEqual(queue.revision, revision)
+    assert.ok(!queue.undo())
+  })
 })
 
 test("the revision is another one after every modification, and only then", () => {

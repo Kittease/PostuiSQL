@@ -205,9 +205,26 @@ async function write(app: App, connection: Connection, review: Review): Promise<
     return
   }
   if (!result.ok) {
-    const { changeId } = result
+    const { changeId, written = [] } = result
     const change = changes.find(({ id }) => id === changeId) ?? null
-    review.fail(change, explainFailure(result, change))
+    const lines = explainFailure(result, change)
+    if (written.length === 0) {
+      review.fail(change, lines)
+      return
+    }
+    // These must not be written again, by the review or by the queue.
+    const ids = new Set(written.map((one) => one.changeId))
+    showApplied(state, written)
+    state.queue.settle(ids)
+    const left = state.queue.changes
+    if (left.length === 0) {
+      state.review = null
+      notify(state, lines.map(({ text }) => text).join(" "), "error")
+      return
+    }
+    const next = new Review(left, catalog, engineOf(connection.target))
+    next.fail(change === null || ids.has(change.id) ? null : change, lines)
+    state.review = next
     return
   }
   showApplied(state, result.applied)
@@ -226,7 +243,9 @@ function explainFailure(failure: ApplyFailure, change: Change | null): ReviewLin
     const text = visible(`Failed: ${schema}.${name} ${describeChange(change)}`)
     lines.push({ text, tone: "text" })
   }
-  const end = message.includes("Nothing was written") ? "" : " Nothing was written."
+  // The message already says what stays, when something does.
+  const isSaid = failure.written !== undefined || message.includes("Nothing was written")
+  const end = isSaid ? "" : " Nothing was written."
   const said = message.replace(/\s+/g, " ").trim()
   const sentence = /[.!?]$/.test(said) ? said : `${said}.`
   lines.push({ text: visible(sentence + end), tone: "error" })

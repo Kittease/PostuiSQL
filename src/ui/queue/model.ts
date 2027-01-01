@@ -237,6 +237,17 @@ export class ChangeQueue {
     this.#redo = []
   }
 
+  /**
+   * Removes the changes that were written when the others were not, and forgets the history as `reset`
+   * does.
+   */
+  settle(written: ReadonlySet<string>): void {
+    const left = this.#changes.filter(({ id }) => !written.has(id))
+    this.reset()
+    this.#changes = left
+    this.#byRow = new Map(left.map((change) => [identify(rowOf(change)), change]))
+  }
+
   /** Reverses the last step. Returns false when there is nothing to undo. */
   undo(): boolean {
     const step = this.#undo.pop()
