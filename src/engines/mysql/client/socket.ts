@@ -43,9 +43,12 @@ export class SocketList {
     }
   }
 
-  /** Destroys the sockets opened so far, before another try. */
+  /**
+   * Destroys the sockets opened so far, before another try. The last one goes first: Node crashes
+   * when the socket below goes before the one of TLS, as the handshake ends.
+   */
   clear(): void {
-    for (const destroy of this.#destroyers) {
+    for (const destroy of this.#destroyers.reverse()) {
       destroy()
     }
     this.#destroyers = []
