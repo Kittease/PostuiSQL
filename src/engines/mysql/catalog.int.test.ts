@@ -66,8 +66,7 @@ CREATE TABLE links (
   KEY pair (b, a),
   KEY one (c),
   CONSTRAINT both_columns FOREIGN KEY (b, a) REFERENCES parents (b, a)
-    ON UPDATE CASCADE ON DELETE SET NULL,
-  CONSTRAINT elsewhere FOREIGN KEY (c) REFERENCES \`other db\`.targets (id) ON DELETE RESTRICT
+    ON UPDATE CASCADE ON DELETE SET NULL
 );
 CREATE TABLE names (id INT PRIMARY KEY, parent INT,
   CONSTRAINT up FOREIGN KEY (parent) REFERENCES names (id) ON DELETE CASCADE);
@@ -197,8 +196,6 @@ describe("the catalog", () => {
     server.run(`SET NAMES utf8mb4;
       CREATE DATABASE things CHARACTER SET utf8mb4;
       CREATE DATABASE copy CHARACTER SET utf8mb4;
-      CREATE DATABASE \`other db\`;
-      CREATE TABLE \`other db\`.targets (id INT PRIMARY KEY);
       USE things;
       ${objects}`)
   })
@@ -260,7 +257,16 @@ describe("the catalog", () => {
   test("has the foreign keys, to other databases too", async () => {
     await onEach(servers, async (server) => {
       await withConnection(server, async (connection, catalog) => {
+        await connection.query(`CREATE DATABASE \`other db\`;
+          CREATE TABLE \`other db\`.targets (id INT PRIMARY KEY);
+          ALTER TABLE links ADD CONSTRAINT elsewhere
+            FOREIGN KEY (c) REFERENCES \`other db\`.targets (id) ON DELETE RESTRICT`)
         const { foreignKeys } = await catalog.snapshot(connection)
+        // Before the checks, which can fail: a database that another one refers to cannot be dropped,
+        // so the next file would not have clean servers.
+        await connection.query(
+          "ALTER TABLE links DROP FOREIGN KEY elsewhere; DROP DATABASE `other db`",
+        )
         same(
           foreignKeys
             .filter(({ from }) => from.schema === "things")
