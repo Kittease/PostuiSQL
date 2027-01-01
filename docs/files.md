@@ -57,6 +57,7 @@ path = "../data/notes.db"
 | `sslmode` | `"prefer"` | `disable`, `prefer`, `require`, `verify-ca` or `verify-full`, with the meaning they have in `psql` |
 | `sslrootcert` | not set | The certificate authorities to trust: `"system"`, or a path that starts from the `.postuisql/` directory. `"system"` needs `verify-full`, which is then the default |
 | `channel_binding` | `"prefer"` | `prefer`, `require` or `disable`: whether the login is [bound to the certificate of the server](faq.md#what-does-channel_binding-protect). Without it, the `PGCHANNELBINDING` variable chooses |
+| `ssh` | not set | The SSH server that leads to the host: a `Host` of `~/.ssh/config`, or `[user@]host[:port]`. `host` and `port` are then those that this server sees, so `localhost` is the SSH server itself. This version keeps the key, but [cannot open the tunnel yet](../README.md#known-limits): the connection is refused |
 | `read_only` | `false` | Whether every write is refused |
 
 In the interface, the Profiles panel lists the profiles of both places:
@@ -71,7 +72,7 @@ In the interface, the Profiles panel lists the profiles of both places:
 | `y` | Create another one from it |
 | `dd` | Delete it, after a question |
 
-In the form, `Ctrl+t` tries the connection. `sslrootcert` has no field: write it in the file, or paste a URL that has it. `channel_binding` is "SSL binding" there, and `postuisql profiles show` does not print it.
+In the form, `Ctrl+t` tries the connection. `sslrootcert` has no field: write it in the file, or paste a URL that has it. `channel_binding` is "SSL binding" there, and `postuisql profiles show` does not print it. `ssh` has no field either: write it in the file, and the form keeps it.
 
 A name cannot contain a slash. A profile with an unknown key is refused as a whole, so that a typo in `read_only` does not open a connection that can write.
 
@@ -105,7 +106,7 @@ The profile of a SQLite file has these keys, and none of the others:
 
 Here `../data/notes.db` is in the repository, beside `.postuisql/`, so the profile works for everyone who has the file there. In the form, a path that you type starts from the directory where you opened PostuiSQL instead. In a profile of the repository, it is saved from `.postuisql/` when the file is inside the repository, and whole otherwise.
 
-There is no password, so none is asked for or looked for.
+There is no password, so none is asked for or looked for. There is no `ssh` either, because the file is opened on this machine: run PostuiSQL on the server that has the file, or copy it.
 
 ### Passwords
 

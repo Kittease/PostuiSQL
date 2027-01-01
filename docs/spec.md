@@ -444,7 +444,7 @@ sslmode = "prefer"
 read_only = false
 ```
 
-- `host`, `database` and `user` are required. `port` defaults to 5432, `sslmode` to `prefer` and `read_only` to `false`. `sslrootcert` is optional: `system`, or a path that starts from the `.postuisql/` directory when it is relative. Only a profile without it takes `PGSSLROOTCERT`. `channel_binding` is optional too, for PostgreSQL only: it is written when it was chosen, and only a profile without it takes `PGCHANNELBINDING`.
+- `host`, `database` and `user` are required. `port` defaults to 5432, `sslmode` to `prefer` and `read_only` to `false`. `sslrootcert` is optional: `system`, or a path that starts from the `.postuisql/` directory when it is relative. Only a profile without it takes `PGSSLROOTCERT`. `channel_binding` is optional too, for PostgreSQL only: it is written when it was chosen, and only a profile without it takes `PGCHANNELBINDING`. `ssh` is optional, for the engines that have servers: see "SSH tunnels".
 - A profile with an unknown key, a wrong value or a `password` is refused with the file, line and key; the other profiles still load. A typo in `read_only` must not open a writable connection.
 - A user profile is not used in place of a refused repository profile of the same name.
 - A profile name cannot contain a slash, which would make the names of keychain entries ambiguous.
@@ -697,7 +697,7 @@ test/            helpers and end-to-end scenarios
 usage/           what runs most in the app, recorded for scriptc: see "The usage profile"
 ```
 
-Dependency direction: `core` imports nothing of ours. `sql` and `io` import `core`. `db` imports `core` and `sql`. `config` imports `core`, and `sql` to find where a comment in the header of a snippet ends. `pg` imports `core`, `sql` to guard read-only sessions, and the dialect of `src/engines/postgresql`, whose client it is. An engine of `engines` imports those, and nothing else below imports an engine: functions receive theirs, or its dialect, as an argument. `createConfigService` receives all of them, for the profiles. `ui` and `cli` find the engine of a connection with `src/engines/index.ts`, and import everything else through the `Services` interface defined in `core`, so UI code is tested on fakes without a database. `src/core/layering.test.ts` checks the imports of `core`, and `test/boundary.test.ts` that `ui`, `cli`, `sql`, `db` and `io` import neither `pg` nor the files of an engine.
+Dependency direction: `core` imports nothing of ours. `sql` and `io` import `core`. `db` imports `core` and `sql`. `config` imports `core`, `sql` to find where a comment in the header of a snippet ends, and `src/ssh/server.ts` to check the SSH server of a profile. `pg` imports `core`, `sql` to guard read-only sessions, and the dialect of `src/engines/postgresql`, whose client it is. An engine of `engines` imports those, and nothing else below imports an engine: functions receive theirs, or its dialect, as an argument. `createConfigService` receives all of them, for the profiles. `ui` and `cli` find the engine of a connection with `src/engines/index.ts`, and import everything else through the `Services` interface defined in `core`, so UI code is tested on fakes without a database. `src/core/layering.test.ts` checks the imports of `core`, and `test/boundary.test.ts` that `ui`, `cli`, `sql`, `db` and `io` import neither `pg` nor the files of an engine.
 
 Contracts that every module relies on (`src/core/index.ts`):
 
@@ -1115,7 +1115,7 @@ interface Capabilities {
 }
 
 interface ProfileRules {
-  readonly fields: readonly ProfileField[] // host, port, database, user, password, sslMode, channelBinding, or path
+  readonly fields: readonly ProfileField[] // host, port, database, user, password, sslMode, channelBinding, ssh, or path
   readonly defaultPort: number | null
   readonly urlSchemes: readonly string[] // "postgres", "postgresql"
   readonly files: FileRules | null // how a path is read, for an engine whose databases are files
@@ -1414,7 +1414,7 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
 - `PG*`, `PGPASSWORD` and pgpass belong to PostgreSQL, and are never sent to another server: `SecretService.find` looks in the keychain, then calls `findPassword` of the driver of the target, and of no other. The keychain serves every engine, under the same names. When a password is refused, `passwordPlace` says where it was found: an engine with other places adds them to `EnginePasswordSource`.
 - The form of a new profile is that of PostgreSQL, as today, without a field for the engine. A URL pasted in it gives its engine to the profile, and changes the form to the fields of its engine (`ProfileRules.fields`). `N`, in the Profiles panel, creates a profile of another engine: `profiles.new-other`, which asks which one when there are several. During a search, `N` stays the previous match. SQLite has a path, `read_only`, and no password.
 - No password is looked for, asked or kept for an engine whose `fields` have none.
-- CLI: the commands do not change. `profiles list` and `profiles show` have a last key, `engine`, always there. A profile of a file has its path in `database`, and `null` in `host`, `port`, `user` and `sslmode`. Commands take the name of a saved profile, whatever its engine.
+- CLI: the commands do not change. `profiles list` and `profiles show` have a key `engine`, always there, after those of a profile of PostgreSQL. Only `ssh` comes after it. A profile of a file has its path in `database`, and `null` in `host`, `port`, `user` and `sslmode`. Commands take the name of a saved profile, whatever its engine.
 
 ### In the native binary
 
@@ -2758,6 +2758,7 @@ Considered and dropped:
 - The value is checked when the file is read, and refused with the file, the line and the key like any other. The user and the host take letters, digits, `.`, `_` and `-`, and `+` and `@` for the user, and never start with `-`; an IPv6 address is in brackets. A cloned repository can bring a profile, and `ssh` and the commands of `~/.ssh/config` must never take its text for an option or for a command. With `ssh`, `host` follows the same rule.
 - `ssh` with a `host` that is a path is refused: a Unix socket is on this machine.
 - In memory it is `ConnectionTarget.ssh`, a text, absent without a tunnel. Whatever copies or compares a target keeps it, as for `engine`.
+- Until the tunnel is built, `connect` of `createServerServices` refuses a target that has it, before anything is sent: without its tunnel, the password would go to what this machine calls by the name of the host.
 - There is no key for a password or a passphrase, and a profile that has one is refused as today.
 - A pgpass entry for `localhost` or a loopback address is not used through a tunnel: it has the password of a server of this machine. `PGPASSWORD`, the keychain and the other entries are.
 - Older versions refuse a profile with `ssh`, as any key they do not know, and load the others.
@@ -2770,7 +2771,7 @@ Considered and dropped:
 | SQLite | No: a file is read from a disk. Its form has no such field |
 
 - `"ssh"` is one of the `ProfileRules.fields` of an engine, which is all that the interface and the command line ask. Nothing in `src/ui` or `src/cli` names an engine.
-- A SQLite profile with `ssh` is refused: "A SQLite file is opened on this machine, so `ssh` has no use here. Run postuisql on the server that has the file, or copy it." `docs/files.md` and `docs/faq.md` say it too.
+- A SQLite profile with `ssh` is refused: "profiles.notes.ssh has no use here, because a SQLite file is opened on this machine. Run postuisql on the server that has the file, or copy it." `docs/files.md` and `docs/faq.md` say it too.
 - A tunnel does not count as TLS. What is between the SSH server and the database stays in the clear without it, so the rule of `allow_cleartext_password` does not change.
 
 ### How it works
