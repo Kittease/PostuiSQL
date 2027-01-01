@@ -39,7 +39,7 @@ interface Subject {
 async function withSubject(
   { port, version }: LoginServer,
   use: (subject: Subject) => Promise<void>,
-  statementTimeoutMs?: number,
+  changes: { readonly statementTimeoutMs?: number; readonly readOnly?: boolean } = {},
 ): Promise<void> {
   const { isMariaDb } = version
   const connection = await openConnection(
@@ -50,14 +50,14 @@ async function withSubject(
       user: "root",
       sslMode: "require",
       sslRootCert: null,
-      readOnly: false,
+      readOnly: changes.readOnly ?? false,
     },
     rootPassword,
     {
       dialect: isMariaDb ? mariadbDialect : mysqlDialect,
       allowCleartextPassword: true,
       timeoutMs: 120_000,
-      statementTimeoutMs,
+      statementTimeoutMs: changes.statementTimeoutMs,
     },
   )
   const readPlan = isMariaDb ? readMariadbPlan : readMysqlPlan
@@ -324,7 +324,7 @@ describe("a statement that is measured", () => {
           assert.equal(error.problem, "cancelled")
           assert.equal(connection.transactionState, "idle")
         },
-        300,
+        { statementTimeoutMs: 300 },
       ),
     )
   })
@@ -394,6 +394,38 @@ describe("what a plan would write", () => {
         assert.match(message, /^The server does not plan a statement that writes while nothing can/)
         await connection.query("ROLLBACK")
       }),
+    )
+  })
+
+  test("is refused on a read-only profile, where what reads is planned and measured", async () => {
+    await onEach(servers, (server) =>
+      withSubject(
+        server,
+        async (subject) => {
+          const { connection, read } = subject
+          const check = async () => {
+            const state = connection.transactionState
+            for (const options of [planOnly, measured]) {
+              assert.match(outlineOf((await planOf(subject, join, options)).root), /customers_city/)
+              const refusal = await refusalOf(read(writing, options))
+              assert.match(refusal, /^This statement calls a function that writes/)
+              assert.equal(connection.transactionState, state)
+            }
+            for (const sql of ["DELETE FROM orders", "INSERT INTO log (n) VALUES (1)"]) {
+              const refusal = await refusalOf(read(sql, planOnly))
+              assert.match(refusal, /^The server does not plan a statement that writes while/)
+              assert.equal(connection.transactionState, state)
+            }
+          }
+          await check()
+          await connection.query("BEGIN")
+          await check()
+          assert.equal(connection.transactionState, "in-transaction")
+          await connection.query("ROLLBACK")
+          assert.equal(await logged(connection), "0")
+        },
+        { readOnly: true },
+      ),
     )
   })
 })
