@@ -12,10 +12,14 @@ export function isSslMode(value: string): value is SslMode {
   return (sslModes as readonly string[]).includes(value)
 }
 
-/** Where and how to connect. The password is never part of it, so it is safe to show. */
+/**
+ * Where and how to connect. The password is never part of it, so it is safe to show. `fileTarget`
+ * makes the one of an engine whose databases are files.
+ */
 export interface ConnectionTarget {
   readonly host: string
   readonly port: number
+  /** Its name, or the whole path of its file. */
   readonly database: string
   readonly user: string
   readonly sslMode: SslMode

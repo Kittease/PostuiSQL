@@ -1,11 +1,12 @@
 // Saved connections: `profiles.toml` in the user scope and in the repository scope.
 import { readFileSync, statSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import {
   type ConfigProblem,
   defaultEngineId,
   type Engine,
   endWithLineBreak,
+  fileProfile,
   hasControlCharacter,
   isProfileHost,
   isSslMode,
@@ -34,7 +35,8 @@ import { patchToml, renameTomlKey } from "./toml/patch.ts"
 
 /**
  * A profile to save, with the password the user typed, if any. A relative `sslRootCert` is saved
- * as it is and starts from the `.postuisql` directory of the profile.
+ * as it is and starts from the `.postuisql` directory of the profile, as does the relative path of a
+ * file in `database`.
  */
 export interface ProfileDraft extends Profile {
   readonly password?: string | null
@@ -111,6 +113,7 @@ const keysOfField: Readonly<Record<ProfileField, readonly string[]>> = {
   user: ["user"],
   password: [],
   sslMode: ["sslmode", "sslrootcert"],
+  path: ["path"],
 }
 
 /** The keys of a profile of an engine, without `engine`, which PostgreSQL does without. */
@@ -359,6 +362,23 @@ function readProfile(
   if (engine === undefined) {
     return null
   }
+  const flag = (key: string): boolean => {
+    const field = value[key] ?? false
+    if (typeof field !== "boolean") {
+      refuse([...path, key], "must be true or false, without quotes.")
+      return false
+    }
+    return field
+  }
+
+  const { files } = engine.profile
+  if (files !== null) {
+    const written = text("path", true)
+    const readOnly = flag("read_only")
+    return written === null || faults.length > count
+      ? null
+      : fileProfile({ scope, name }, engine.id, files.resolve(written, directory), readOnly)
+  }
 
   const host = text("host", true)
   if (host !== null && !isProfileHost(host)) {
@@ -374,10 +394,7 @@ function readProfile(
   if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535) {
     refuse([...path, "port"], "must be a whole number from 1 to 65535, without quotes.")
   }
-  const readOnly = value.read_only ?? false
-  if (typeof readOnly !== "boolean") {
-    refuse([...path, "read_only"], "must be true or false, without quotes.")
-  }
+  const readOnly = flag("read_only")
 
   const certificate = text("sslrootcert", false)
   const mode = value.sslmode ?? defaultSslMode(certificate)
@@ -394,8 +411,7 @@ function readProfile(
     database === null ||
     user === null ||
     sslMode === undefined ||
-    typeof port !== "number" ||
-    typeof readOnly !== "boolean"
+    typeof port !== "number"
   ) {
     return null
   }
@@ -436,6 +452,8 @@ function toTable(
   add("host", profile.host, null)
   add("port", profile.port, known?.profile.defaultPort ?? null)
   add("database", profile.database, null)
+  const path = writtenPath(profile.scope, profile.database, current?.path, directory, known)
+  add("path", path, null)
   add("user", profile.user, null)
   add("sslmode", profile.sslMode, defaultSslMode(certificate))
   if (certificate !== null) {
@@ -460,6 +478,36 @@ function writtenCertificate(
   }
   // `system` is refused with a weaker mode, which does not need it.
   return written === "system" && sslMode !== "verify-full" ? null : written
+}
+
+/**
+ * Returns the `path` to write. What the file says is kept when it still means the same. A file of the
+ * repository is written from its `.postuisql` directory, since the repository is elsewhere on the
+ * machine of each person who shares the profile.
+ */
+function writtenPath(
+  scope: Scope,
+  database: string,
+  written: TomlValue | undefined,
+  directory: string,
+  engine: Engine | undefined,
+): string {
+  const files = engine?.profile.files ?? null
+  if (typeof written === "string" && files?.resolve(written, directory) === database) {
+    return written
+  }
+  if (scope !== "repo" || !isAbsolute(database)) {
+    return database
+  }
+  const fromRoot = relative(dirname(directory), database)
+  // On another drive of Windows, the path stays a whole one.
+  const isOutside = fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)
+  if (isOutside) {
+    return database
+  }
+  const shared = relative(directory, database).split(sep).join("/")
+  // Alone at the start, `~` is the home directory.
+  return shared.startsWith("~") ? `./${shared}` : shared
 }
 
 /** `prefer`, except that the authorities of the system only make sense with a full check. */

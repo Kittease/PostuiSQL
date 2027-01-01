@@ -48,6 +48,7 @@ export const postgresqlProfile: ProfileRules = {
   fields: ["host", "port", "database", "user", "password", "sslMode"],
   defaultPort,
   urlSchemes: ["postgres", "postgresql"],
+  files: null,
   readUrl: (url, system) => readUrl(url, system),
   readUrlFields,
   passwordHelp:

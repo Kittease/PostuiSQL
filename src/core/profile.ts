@@ -8,7 +8,10 @@ export interface Profile extends ScopedRef, ConnectionTarget {}
 export interface ActiveProfile extends ConnectionTarget {
   /** Where the profile is saved, or null when it is not: nothing may then be kept about it. */
   readonly scope: Scope | null
-  /** The name of the profile. Without one, `host/database`, which no saved profile can be called. */
+  /**
+   * The name of the profile. Without one, `host/database` or `folder/file`, which no saved profile can
+   * be called.
+   */
   readonly name: string
 }
 
@@ -31,6 +34,47 @@ export function profileWithName(profile: Profile, name: string): Profile {
   return engine === undefined
     ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
     : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
+}
+
+/**
+ * The target of a database that is a file. It has no server: what would describe one is empty, and
+ * means nothing.
+ *
+ * @param engine the id of its engine.
+ * @param path the whole path of the file.
+ */
+export function fileTarget(engine: string, path: string, readOnly: boolean): ConnectionTarget {
+  return {
+    host: "",
+    port: 0,
+    database: path,
+    user: "",
+    sslMode: "disable",
+    sslRootCert: null,
+    readOnly,
+    engine,
+  }
+}
+
+/** The profile of a database that is a file, as `fileTarget`. */
+export function fileProfile(
+  { scope, name }: ScopedRef,
+  engine: string,
+  path: string,
+  readOnly: boolean,
+): Profile {
+  return {
+    scope,
+    name,
+    host: "",
+    port: 0,
+    database: path,
+    user: "",
+    sslMode: "disable",
+    sslRootCert: null,
+    readOnly,
+    engine,
+  }
 }
 
 /** The same target on another database of its server. */

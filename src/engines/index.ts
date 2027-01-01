@@ -34,16 +34,41 @@ export function defaultEngine(): Engine {
   return findEngine(engines, defaultEngineId)
 }
 
-/** The engine whose URLs start as this text does, or null when it starts as none of them. */
-export function engineOfUrl(text: string): Engine | null {
-  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(text)?.[1]?.toLowerCase()
-  return scheme === undefined
-    ? null
-    : (engines.find(({ profile }) => profile.urlSchemes.includes(scheme)) ?? null)
+/** The engines other than `defaultEngine`, by their name. */
+export function otherEngines(): readonly Engine[] {
+  return engines
+    .filter(({ id }) => id !== defaultEngineId)
+    .toSorted((a, b) => (a.name < b.name ? -1 : 1))
 }
 
-/** What a URL must start with, as a sentence. */
+/** Whether the database of a target is a file, whose path is then its `database`. */
+export function isFile(target: ConnectionTarget): boolean {
+  return engineOf(target).profile.files !== null
+}
+
+/** Whether the engine of a target knows passwords. Without them, never look for one. */
+export function hasPassword(target: ConnectionTarget): boolean {
+  return engineOf(target).profile.fields.includes("password")
+}
+
+/**
+ * The engine whose URLs start as this text does, or null when it starts as none of them. The slashes
+ * can only be left out for a file, as in `sqlite:notes.db`.
+ */
+export function engineOfUrl(text: string): Engine | null {
+  const start = /^([a-z][a-z0-9+.-]*):(\/\/)?/i.exec(text)
+  const scheme = start?.[1]?.toLowerCase()
+  if (scheme === undefined) {
+    return null
+  }
+  const engine = engines.find(({ profile }) => profile.urlSchemes.includes(scheme)) ?? null
+  return engine?.profile.files === null && start?.[2] === undefined ? null : engine
+}
+
+/** What the URL of a server must start with, as a sentence. */
 export function urlRule(): string {
-  const starts = engines.flatMap(({ profile }) => profile.urlSchemes.map((name) => `${name}://`))
+  const starts = engines
+    .filter(({ profile }) => profile.files === null)
+    .flatMap(({ profile }) => profile.urlSchemes.map((name) => `${name}://`))
   return `A connection URL must start with ${starts.join(" or ")}.`
 }

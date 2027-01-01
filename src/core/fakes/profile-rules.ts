@@ -16,6 +16,7 @@ export const inventedProfile: ProfileRules = {
   fields: ["host", "port", "database", "user", "password"],
   defaultPort: 1234,
   urlSchemes: ["invented"],
+  files: null,
   readUrl: (url) => {
     const { user, host, database } = partsOf(url)
     return {
