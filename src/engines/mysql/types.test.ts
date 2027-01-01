@@ -166,6 +166,33 @@ test("the labels are those of an ENUM, which holds one of them", () => {
   assert.equal(mysql.labels(numberOf("int")), null)
 })
 
+test("a value that cannot be written back as it was read is locked, and says why", () => {
+  const text = /^its text has the character \uFFFD.* Write an UPDATE or a DELETE to change it$/
+  for (const type of ["varchar(5)", "char(5)", "longtext", "enum('a')", "set('a')"]) {
+    assert.match(mysql.lockOf(numberOf(type), "a\uFFFD") ?? "", text, type)
+    assert.match(mariadb.lockOf(numberOf(type), "a\uFFFD") ?? "", text, type)
+  }
+  // MariaDB keeps JSON as a text. MySQL checks it, so that the character is the real one.
+  const json = numberOf("json")
+  assert.match(mariadb.lockOf(json, '"\uFFFD"') ?? "", text)
+  assert.equal(mysql.lockOf(json, '"\uFFFD"'), null)
+  const binary = '{"a": "base64:type15:AAE="}'
+  assert.match(mysql.lockOf(json, binary) ?? "", /^its JSON holds binary data/)
+  assert.equal(mariadb.lockOf(json, binary), null)
+  const free: [type: string, value: string][] = [
+    ["varchar(5)", "a?"],
+    ["text", '"base64:type15:AAE="'],
+    ["blob", "\\xeda080"],
+    ["date", "0000-00-00"],
+    ["enum('a')", ""],
+    ["json", '{"a": "base64"}'],
+    ["float", "0.1"],
+  ]
+  for (const [type, value] of free) {
+    assert.equal(mysql.lockOf(numberOf(type), value), null, type)
+  }
+})
+
 test("the output is that of the files that are written", () => {
   const outputs: [type: string, output: string][] = [
     ["int", "whole-number"],

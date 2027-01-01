@@ -192,6 +192,36 @@ function nameOf({ typeOid, typeModifier }: Field): string {
   return name.replace(/^\w+/, (first) => `${first}${size}`)
 }
 
+const unreadable =
+  "its text has the character \uFFFD, which also stands for what cannot be read, so what the server holds is not known. Write an UPDATE or a DELETE to change it"
+
+const binaryInJson =
+  "its JSON holds binary data, which would become a text. Write an UPDATE or a DELETE to change it"
+
+/**
+ * Says why a value cannot be written back as it was read, or null when it can.
+ *
+ * MariaDB stores halves of surrogate pairs in UTF-8, both servers do in UCS-2, and some character sets
+ * have codes without a character. A date such as `0000-00-00` is not locked, although a strict server
+ * refuses to write it: it is found as it is, so that its row can be repaired or deleted.
+ */
+function lockOf(typeOid: number, value: string, comparesJson: boolean): string | null {
+  switch (classOf(typeOid)) {
+    case "json":
+      if (comparesJson) {
+        // MySQL checks the text of its JSON, and writes there what is not JSON in its own way.
+        return /"base64:type\d+:/.test(value) ? binaryInJson : null
+      }
+      return value.includes("\uFFFD") ? unreadable : null
+    case "text":
+    case "enum":
+    case "set":
+      return value.includes("\uFFFD") ? unreadable : null
+    default:
+      return null
+  }
+}
+
 /**
  * Makes `Engine.types` of a server of the family. These servers let nobody define a type, so the
  * registry is the same for every connection: the labels of an `ENUM` come with the type of its column.
@@ -219,7 +249,7 @@ export function createTypes(comparesJson: boolean, hasAddresses: boolean): () =>
     elementOid: () => null,
     nameOf,
     textUse: ({ typeOid }) => textUseOf(typeOid),
-    lockOf: () => null,
+    lockOf: (typeOid, value) => lockOf(typeOid, value, comparesJson),
   }
   return () => registry
 }

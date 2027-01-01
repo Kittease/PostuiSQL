@@ -230,6 +230,7 @@ async function checkType(
     assert.equal(first.field.typeOid, number)
   }
   assert.equal(types.nameOf(first.field), name)
+  same([types.lockOf(number, read), types.lockOf(number, readAgain)], [null, null])
   same([await found(read), await found(codec.encode(edited)), await found(null)], [1, 0, 1])
 
   const edit = (from: Value, to: Value) =>
@@ -304,6 +305,48 @@ describe("values", () => {
         for (const [index, { name, typeOid }] of fields.entries()) {
           const match = sameValueParts(name, name, row[index] ?? null, typeOid)
           assert.equal(await count(connection, dialect, ["SELECT 1 FROM old WHERE ", ...match]), 1)
+          // So their row can be repaired or deleted.
+          assert.equal(typesOf(server).lockOf(typeOid, row[index] ?? ""), null)
+        }
+      })
+    })
+  })
+
+  test("values that would be lost are locked", async () => {
+    await onEach(servers, async (server) => {
+      await withConnection(server, async (connection) => {
+        const types = typesOf(server)
+        const { isMariaDb } = server.version
+        const lost: [type: string, value: string, stored: string, lock: RegExp][] = [
+          // Half of a surrogate pair, then a code that has no character.
+          ["VARCHAR(5) CHARACTER SET ucs2", "_binary X'D800'", "D800", /^its text has/],
+          ["VARCHAR(5) CHARACTER SET tis620", "_binary X'DB'", "DB", /^its text has/],
+        ]
+        if (isMariaDb) {
+          lost.push(["VARCHAR(5)", "_binary X'EDA080'", "EDA080", /^its text has/])
+        } else {
+          lost.push([
+            "JSON",
+            "JSON_ARRAY(CAST(X'0001' AS BINARY))",
+            "BLOB",
+            /^its JSON holds binary data/,
+          ])
+        }
+        for (const [index, [type, value, stored, lock]] of lost.entries()) {
+          const table = `lost_${index}`
+          await connection.query(
+            `CREATE TABLE ${table} (c ${type}); INSERT INTO ${table} VALUES (${value})`,
+          )
+          const { rows, fields } = await connection.execute(`SELECT c FROM ${table}`, [])
+          const read = rows[0]?.[0] ?? ""
+          const typeOid = fields[0]?.typeOid ?? 0
+          assert.match(types.lockOf(typeOid, read) ?? "", lock, type)
+          // What the lock is for: the value is another one once it is written back.
+          const held = type === "JSON" ? "JSON_TYPE(JSON_EXTRACT(c, '$[0]'))" : "HEX(c)"
+          const now = `SELECT ${held} FROM ${table}`
+          assert.equal(await readValue(connection, now), stored)
+          await connection.execute(`UPDATE ${table} SET c = ?`, [read])
+          assert.notEqual(await readValue(connection, now), stored)
         }
       })
     })
