@@ -1561,6 +1561,58 @@ The Structure tab at 80x24:
 │ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
 │ ○ shop-staging    repo ││                                                    │
 │ ○ shop-prod    RO user ││                                                    │
+## Several connections
+
+**Not built yet.** This is the design of TSQL-112, and the tickets that build it are on its board. Until they are merged, "One active connection at a time" in "Product decisions" is what the program does. The ticket that lifts it changes that line, and the one of "Known limits" in the README.
+
+Several profiles can be open at the same time. One of them is *on the screen*: the six panels are about it, and every key acts on it alone. The others stay connected *behind*, with all that they had: their tables, rows, text, queued changes, open report and focus. Going from one to the other sends nothing to a server and reads nothing again.
+
+Whoever opens one connection sees no difference: same keys, same screens, same messages.
+
+### What the user does
+
+| Keys | What they do |
+| --- | --- |
+| `o` in Profiles | open the profile and keep the connections that are open. It is then on the screen |
+| `Enter` in Profiles | on a profile that is open, go to it. On any other, replace the connection on the screen, as with one connection |
+| `x` in Profiles | close the connection of the row, once several are open. Its text and its tables go with it |
+| `gs`, `gS` | go to the next connection, or to the previous one, in the order in which they were opened. `2gs` goes to the second one |
+| `:connect <name>` | go to that profile, or else open it as `o` does |
+| `:connect` | list the open connections with what they are doing, and go to the one picked |
+
+- **`Enter` still replaces.** Whoever goes through ten profiles in a day must not end with ten connections on ten servers, and each one costs memory. It is also what the hands know since `v0.1.0`.
+- **`gs`, not `gc`.** `gs` does nothing useful in vim, and "s" is the session. `gc` is what vim uses for comments, which the editor may want. `gt` already goes through the buffers, and a digit alone is a count.
+- `o` on a profile that is open goes to it: a profile is open once at most. With no connection at all, `o` does what `Enter` does.
+- A connection opened with `o` is on the screen at once, while it connects, with the focus on Schema as when PostuiSQL starts on a profile. Going elsewhere meanwhile does not stop it. When it fails or is given up, it goes away and the one before is back.
+- What was going on is where it was left: the focus, the zoom and the tab belong to the connection. The layout, the theme and the settings are those of the app, and do not change.
+- `:db` replaces the database of the connection on the screen, as with one connection.
+- Nine connections can be open. A tenth is refused: `9 connections are open, which is the most. Close one with x in Profiles.`
+- `o` has no hint until several are open, so that the hint line stays as it is. The help has all these keys.
+
+### What is on the screen
+
+These only appear once two connections are open:
+
+- **The name of the connection** in the border of every panel that depends on it: after the title in Schema, Changes and SQL, and before the rest at the bottom of Results. `RO` follows that of a read-only one. When there is no room, the name is cut and never `RO`. Profiles and Queries & reports are the same for every connection.
+- **The status line** has the number of the connection after its name: `shop-local 1/2`.
+- **Profiles** marks the one on the screen with `●`, those behind with `◐` (`@` in ASCII) and the closed ones with `○`. One more character, before `RO`, says what an open one is up to, the first of these that is true:
+
+  | Mark | What it means | In the border, for the row of the cursor |
+  | --- | --- | --- |
+  | `?` | it has a question, which waits until it is on the screen | `waits for an answer` |
+  | `…` | something is running | `running` |
+  | `T` | a transaction is open | `transaction open` |
+  | `~` | changes are queued | `2 queued` |
+
+- A connection from a URL, which no row stands for, has one at the end of Profiles while several are open.
+
+At 80x24, `shop-local` is on the screen and `shop-prod` runs a statement behind:
+
+```
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · shop-local · orders ──────────────────────╮
+│ ● shop-local    ~ repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│ ◐ shop-prod  … RO user ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │
@@ -2084,3 +2136,169 @@ postuisql sessions list <profile> [--database <name>]
 - Graphs of the activity over time: nothing is kept between two readings.
 - A view of the locks. Who waits for whom is in the list.
 - Sizes beside each table in the Schema panel: they would be read for everybody at each connection.
+│                        ││   ◻ id pk  customer_id fk  status      total  cur… │
+│                        ││ ~ ◻  1064            19 →  refunded   348.54  EUR  │
+│                        ││   ◻  1063            13 →  refunded   354.86  USD  │
+╰────── 2 of 2 · running ╯│   ◻  1062            17 →  refunded   310.49  USD  │
+╭─ 2 Schema · shop-local ╮│   ◻  1061            20 →  cancelled  484.51  EUR  │
+│ ▾ public               ││   ◻  1060             3 →  refunded   346.25  EUR  │
+╰────────────────────────╯│   ◻  1059            11 →  cancelled  396.07  USD  │
+╭─ 3 Changes (1) · shop… ╮│   ◻  1058             4 →  paid       400.91  EUR  │
+│ public.orders          ││   ◻  1057            10 →  paid       228.27  USD  │
+╰────────────────────────╯│   ◻  1056             9 →  paid       365.85  EUR  │
+╭─ 4 Queries & reports ──╮│   ◻  1055             8 →  refunded   177.76  EUR  │
+│ ◇ pending-orders       ││   ◻  1054            22 →  paid        39.63  EUR  │
+╰────────────── snippet ─╯╰────── shop-local · row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local 1/2 › public.orders  1 queued  postgres@localhost:5432/shop
+ Enter open · / search · x disconnect · n new · e edit · y duplicate · ? help
+```
+
+At 160x50, after `gs`. The rows in the middle are left out:
+
+```
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · shop-prod RO · events ────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ◐ shop-local            ~ repo ││ 1   SELECT * FROM audit.events;                                                                                            │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ● shop-prod          … RO user ││                                                                                                                            │
+╰──────────── 1 of 2 · 1 queued ─╯│                                                                                                                            │
+╭─ 2 Schema · shop-prod RO ──────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t orders                1.0M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│ ▾ audit                        ││   ◻ id pk  actor         action      at                                                                                    │
+│   t events               48.0M ││   ◻     1  ada           login       2026-12-28 17:04:11+00                                                                │
+╰────────────────────────────────╯│   ◻     2  grace         update      2026-12-28 17:04:12+00                                                                │
+╭─ 3 Changes · shop-prod RO ─────╮│   ◻     3  ada           logout      2026-12-28 17:09:40+00                                                                │
+│ Nothing queued                 ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 4 Queries & reports ──────────╮│                                                                                                                            │
+│ ◇ pending-orders               ││                                                                                                                            │
+╰────────────────────── snippet ─╯╰───────────────────────────────────────────────────────────────────── shop-prod RO · row 1 of ~48000000 · id bigint · 3 ms ─╯
+  NORMAL  shop-prod 2/2 › audit.events   READ-ONLY   reader@db.example.com:5432/shop · PostgreSQL 18.1 · TLS
+ Enter open · o open beside · / search · x disconnect · n new · e edit · y duplicate · dd delete · Tab next panel · + zoom · q quit · ? help
+```
+
+`:connect` opens this list:
+
+```
+╭─ Go to a connection ───────────────────────────────────╮
+│ 1  shop-local (on the screen) · 1 queued               │
+│ 2  shop-prod RO · running · audit.events               │
+╰────────────────────────────────────────────────────────╯
+```
+
+Considered, and dropped:
+
+- **A seventh panel, or tabs for the connections.** Profiles already lists them, and a strip would take a row from every screen for what most people never use.
+- **The buffers of every connection in one strip**, as some clients do. The next buffer could then be on another server, and `Enter` would run a statement there. This is the accident to avoid.
+- **Two connections side by side.** Each panel exists once in a layout. Two terminals do it today.
+- **`Enter` that opens beside.** See above.
+
+### What happens behind
+
+- **Nothing new is sent.** A connection behind ends what was started on it, and begins nothing. A report that refreshes by itself waits until it is on the screen again. Counts of rows are given up, as when a buffer is left.
+- **A statement goes on**, and so do an export, an import and the queue that is being applied. The result is in its buffer when the user comes back. Its message has the name of the connection: `shop-prod: UPDATE 3 · 5 ms`. An error stays until `Esc`, as any other.
+- **`Ctrl+c` only cancels what runs on the screen.** To cancel the other one, go to it.
+- **A question waits.** When an export behind has to ask something, Profiles shows `?`, and a message says it once: `shop-prod asks a question. 2gs goes to it.` The question is never drawn over another connection: a `y` typed for one could answer the other.
+- **Queued changes stay queued**, with their undo.
+- **An open transaction stays open**, and can make others wait. Going away from it says so, once for each transaction: `shop-local still has a transaction open. Run COMMIT or ROLLBACK there, since others can wait for it.`
+- **A connection that is lost** closes nothing, and the others do not notice. As with one connection, its next statement connects again, and a message says what the session lost: the transaction, the temporary tables, the settings. The rows, the text and the queue stay. When connecting again fails, the error is that of this connection alone.
+- **Closing one** asks what quitting asks, for it alone: the text, the snippets, the changes and the transaction that would be lost. It is refused while a statement runs. The one that was on the screen before is then shown. When only one is left, `x` does what it does today: the panels stay, not connected, with the text.
+- **Quitting** asks one question for all, where each line starts with the name of its connection. To review the changes goes to the first connection that has some.
+- **The same snippet** can be open in two connections. Each has its own text, and saving one follows the rules of a file that another program changed.
+- `state/session.json` remembers the connection that was on the screen last. The others are not opened again.
+
+### By engine
+
+Every engine can have several connections, and two of different engines can be open together. So there is no capability to add: what is on the screen asks its own engine, as today.
+
+| | PostgreSQL | MySQL, MariaDB | SQLite |
+| --- | --- | --- | --- |
+| What one more costs to the server | a process, one of `max_connections` | a thread, one of `max_connections` | nothing: a process on this machine, of 4.3 MB |
+| What a transaction left open holds | the rows that it wrote; `VACUUM` may not clean what changed since it began | the rows that it wrote; an `ALTER` of any table that it read waits | once it wrote, the whole file: every other writer is refused after 5 s |
+| What ends it without us | `idle_in_transaction_session_timeout`, when it is set | `wait_timeout`, 8 hours by default | nothing |
+| What is undone when its connection closes | all of it | all of it, except what DDL committed and what is in tables without transactions | all of it |
+| What a read-only one relies on | `BEGIN READ ONLY` around each statement | an XA transaction around each statement | a connection that is opened to read |
+
+- A server that has no room for one more refuses it. That is an error of the connection that opens, and the others stay.
+- Two profiles can lead to the same database, one of them read-only. They are two sessions: each sees what the other committed, after `R`.
+- Two profiles can be the same SQLite file. They wait for each other as two programs do, and the message is the same.
+
+### Nothing written for one reaches another
+
+The danger is not a read-only profile, whose server refuses what should not reach it. It is a change meant for one writable database that runs on another one with the same tables. Five things prevent it. The first makes it impossible in the code, and the others do not rely on it.
+
+1. **No code can ask which connection is on the screen.** Each connection has an `App` of its own, with its own state, actions and keymap. Work that starts gets that `App`, and keeps it over every `await`: there is no other to find. Only the shell knows which one is drawn and gets the keys.
+   - The other way was to keep one state and exchange its fields, as buffers do. `src/ui` has more than 300 places that wait for something or start work. After each of them, `state.session.connection` could be another server. That is unlikely to go wrong, not impossible.
+2. **The queue knows its connection.** Each connection that opens has a number, never used again. The queue and the review take it, and `applyReview` refuses when it is not that of the connection it is about to write to. This must never happen, and a test makes it happen.
+3. **The server refuses.** A read-only profile has a session that only reads, whatever our code sends to it: see "By engine".
+4. **Keys follow what is seen.** Changing the connection drops the keys typed so far, so a `d` typed on one is never completed on another. Only a key of the user changes what is on the screen, never the end of some work, except that a connection that could not open gives its place back.
+5. **A test for every action.** It opens two connections, runs each registered action on the first with the services slowed down, goes to the second before the answer, and lets it end. Every call must have gone to the first, and the state of the second must be as it was. It reads the list of the actions, so a new one is covered without being added.
+
+What writes still shows its SQL first, in the review of its own connection, whose border has the name. A copy of rows is pasted in the connection that it comes from: `p` in another one says so. Text goes anywhere, since the user reads it before running it: the register of the editors and the clipboard are shared.
+
+### In the code
+
+- **A workspace** is a connection and all that is about it: an `App` with its `AppState`, its keymap, its commands, and the work that it runs. There is always one, connected or not. It keeps its state when it connects, disconnects or changes its database, as today.
+- **The shell** (`src/ui/shell.ts`) has the list of the workspaces and the one on the screen. It draws it, and gives it the keys and the mouse. `createApp` still creates both, and its `state` is that of the workspace on the screen, for the tests. `test/boundary.test.ts` refuses an import of the shell from anything but `src/ui/app.ts`.
+- **A state belongs to a connection unless it says otherwise.** A `<name>.state.ts` that exports `shared = true` is one object that every workspace has. To forget it gives a feature one state for each connection, which can surprise and cannot mix two servers. `npm run generate` writes the shared ones as `readonly` fields, so none can be replaced in one workspace only.
+
+  | Shared | Of a connection |
+  | --- | --- |
+  | `commandLine`, `panelSizes`, `profiles`, `queries`, and two new ones: `passwords` (what the user answered about the keychain) and `connections` (what Profiles and the status line show of each) | everything else: `session`, `buffers`, `run`, `queue`, `changes`, `review`, `schema`, `completion`, `report`, `history`, `parameters`, `copy`, `messages`, `lastSession`... |
+  | | the fields of the shell: `profile`, `open`, `editor`, `grid`, `tab`, `focus`, `recentPanels`, `zoomed`, `mode`, `busy`, `dialogs`, `searching`, `notifications` |
+
+- `settings` and `theme` are in each workspace. The shell gives those in force to the workspace that comes on the screen: they can only change there, and no other is drawn.
+- **No getter that reads a shared object.** It was tried: with accessors in the literal of the state, scriptc copies objects all over the interface (101 warnings, which `check:native` refuses) and the program weighs 4 MB more. Shared objects that are only passed by reference give no warning.
+- **A feature** reaches its connection by the `App` it is given, `app.state.session.connection`, as today. What it may ask about the rest:
+  - `state.connections.items`: for each open connection its number, its name, whether it is read-only, and its mark. No state, no connection.
+  - `app.workspaces`: `open()`, `show(id)` and `close(id)`. `open()` gives the `App` of the new one, to connect it.
+  - `app.isShown()`, for a timer that must wait behind.
+  - `app.everyWorkspace(visit)`, for what really is about all of them: quitting, a snippet whose file changed, a profile that is renamed. `test/boundary.test.ts` lists the folders that may call it.
+- `Feature.start` and `stop` are called once. `Feature.open` and `close` are called for each workspace: what follows a connection (`followConnection`) moves there.
+- A message of a workspace behind goes to its own `state.notifications`. Before each frame the shell moves it to the one on the screen, with the name before it. So no feature has to know where it is. `:messages` has those of the connection on the screen, and those that were moved there.
+- Services do not change: they already take the connection as an argument.
+
+### The command line
+
+It has nothing to add. Each command opens the one connection that it needs and closes it, and a script that works on two databases runs two commands, at the same time if it wants. `postuisql` still takes one profile. The guide for agents does not change.
+
+### What it costs
+
+Measured with a throwaway program, compiled on macOS arm64, which opened several connections of the interface, 5 at most. Linux and Windows were not measured.
+
+| | Memory |
+| --- | --- |
+| One connection to the seed, as today | 8.1 MB. The guard measures 8.6 MB in PostuiSQL itself |
+| Each one more | 1.1 MB: 0.3 MB for the interface (state, actions, keymap), the rest for the client and the catalog of the seed |
+| Each one more on a database of 1,000 tables with 10 columns | 6 MB, nearly all of it the catalog. Measured on SQLite, whose catalog has the same shape |
+| Each one more on a small SQLite file | 0.5 MB, and 4.3 MB for its process |
+| The rows of a connection behind | what they took on the screen: they stay in memory |
+
+- **The memory at rest of the guard must not move.** It has one connection, and the first workspace holds what the app holds today. A ticket that makes it grow is wrong.
+- **A measure of its own.** `npm run bench` gets "Memory with a second connection", with a budget of 12 MB in all on the seed, where about 9.7 MB is expected. `v0.1.0` has nothing to compare it with, so it is not in the reference and raises no tolerance.
+- Creating the state and the actions of one more connection takes about 1 ms, so `gs` and `o` stay far below a frame.
+- Closing a connection should free its memory for the next one, but the system does not get it back at once: when 4 of 5 connections were closed, the program still took 12.4 MB.
+- **The executable** grows by about 0.25 MB: some 1,200 lines, at the 190 bytes a line that MySQL and MariaDB took. 0.34 MB were left when this was written, which other features want too. The steps that change nothing on the screen move code rather than add some. The others wait for the ticket that wins room back.
+
+### Out of this version
+
+- The same profile open twice, such as on two of its databases. Duplicate the profile.
+- Two connections on the screen at the same time, and comparing or copying rows between them. `:export` and `:import` do the second.
+- Opening again all that was open the last time, and several profiles on the command line.
+- Running one statement on several connections.
+- A name or a colour that the user gives to a connection.
+
+### Order of the steps
+
+The first four change nothing that a user can see, and leave both guards green.
+
+1. The shell and the workspace are two things, and there is one workspace.
+2. A state says whether it is shared.
+3. Features follow each workspace, and the shell can hold several. No key opens a second one.
+4. The queue and the review have the number of their connection.
+5. The keys and the commands.
+6. The names, the marks and the status line.
+7. What happens behind: questions, reports, transactions, closing and quitting.
+8. The same checks for every engine, and the measure of the memory.
+9. The documents.
