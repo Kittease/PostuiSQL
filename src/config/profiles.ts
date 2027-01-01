@@ -23,6 +23,7 @@ import {
   serverTarget,
   sslModes,
 } from "../core/index.ts"
+import { isTunnelHost, readSshServer, sshServerRule } from "../ssh/server.ts"
 import { writeConfigFile } from "./files.ts"
 import { pathFromRepository, systemEnvironment } from "./paths.ts"
 import { formatKey, isTable } from "./toml/format.ts"
@@ -120,6 +121,7 @@ const keysOfField: Readonly<Record<ProfileField, readonly string[]>> = {
   sslMode: ["sslmode", "sslrootcert"],
   channelBinding: ["channel_binding"],
   allowCleartextPassword: ["allow_cleartext_password"],
+  ssh: ["ssh"],
   path: ["path"],
 }
 
@@ -362,6 +364,11 @@ function readProfile(
   for (const key of Object.keys(value)) {
     if (passwordKey.test(key)) {
       refuse([...path, key], passwordRule)
+    } else if (key === "ssh" && engine !== undefined && engine.profile.files !== null) {
+      refuse(
+        [...path, key],
+        `has no use here, because a ${engine.name} file is opened on this machine. Run postuisql on the server that has the file, or copy it.`,
+      )
     } else if (keys !== null && key !== "engine" && !keys.includes(key)) {
       refuse([...path, key], `is not a key of a profile. Use ${keys.join(", ")}.`)
     }
@@ -393,6 +400,24 @@ function readProfile(
       [...path, "host"],
       "must be one host name, an IP address without brackets, or the absolute path of a socket directory. The port has its own key.",
     )
+  }
+  const ssh = text("ssh", false)
+  if (ssh !== null && readSshServer(ssh) === null) {
+    refuse([...path, "ssh"], sshServerRule)
+  }
+  // `ssh` also takes the host. One that no profile can have is refused above.
+  if (ssh !== null && host !== null && isProfileHost(host) && !isTunnelHost(host)) {
+    if (host.startsWith("/")) {
+      refuse(
+        [...path, "ssh"],
+        "cannot be used with a host that is a path, because a Unix socket is on this machine. Write the host as the SSH server sees it, such as localhost, or remove ssh.",
+      )
+    } else {
+      refuse(
+        [...path, "host"],
+        "must be a name made of letters, digits, dots, hyphens and underscores, or an IP address, when the profile has ssh.",
+      )
+    }
   }
   const database = text("database", true)
   const user = text("user", true)
@@ -436,6 +461,7 @@ function readProfile(
     engine.id === defaultEngineId ? null : engine.id,
     allowCleartextPassword,
     channelBinding,
+    ssh,
   )
   return profileOf({ scope, name }, target)
 }
@@ -485,6 +511,9 @@ function toTable(
   }
   if (profile.allowCleartextPassword === true || current?.allow_cleartext_password !== undefined) {
     add("allow_cleartext_password", profile.allowCleartextPassword === true, null)
+  }
+  if (profile.ssh !== undefined) {
+    add("ssh", profile.ssh, null)
   }
   add("read_only", profile.readOnly, false)
   return table

@@ -18,7 +18,11 @@ export interface ActiveProfile extends ConnectionTarget {
 /**
  * A profile that is connected, under a name. Like every copy of a profile or a target, which the
  * native build would make too, it keeps the engine: without it, the server would be taken for one of
- * PostgreSQL, and could be offered its passwords.
+ * PostgreSQL, and could be offered its passwords. It keeps the SSH server too: without it, the password
+ * would go to what this machine calls by the name of the host.
+ *
+ * With an SSH server, what the target can do without is `undefined` rather than absent: a literal for
+ * each combination would double those below, and the native build refuses a key that is added later.
  *
  * @param scope null when the profile is not saved.
  */
@@ -28,7 +32,24 @@ export function activeProfileOf(
   scope: Scope | null,
 ): ActiveProfile {
   const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = target
-  const { channelBinding } = target
+  const { channelBinding, allowCleartextPassword, ssh } = target
+  if (ssh !== undefined) {
+    return {
+      scope,
+      name,
+      host,
+      port,
+      database,
+      user,
+      sslMode,
+      sslRootCert,
+      readOnly,
+      channelBinding,
+      engine,
+      allowCleartextPassword,
+      ssh,
+    }
+  }
   if (engine === undefined && channelBinding !== undefined) {
     return {
       scope,
@@ -71,7 +92,24 @@ export function activeProfile(profile: Profile): ActiveProfile {
 /** The profile of a target. */
 export function profileOf({ scope, name }: ScopedRef, target: ConnectionTarget): Profile {
   const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = target
-  const { channelBinding } = target
+  const { channelBinding, allowCleartextPassword, ssh } = target
+  if (ssh !== undefined) {
+    return {
+      scope,
+      name,
+      host,
+      port,
+      database,
+      user,
+      sslMode,
+      sslRootCert,
+      readOnly,
+      channelBinding,
+      engine,
+      allowCleartextPassword,
+      ssh,
+    }
+  }
   if (engine === undefined && channelBinding !== undefined) {
     return {
       scope,
@@ -161,6 +199,7 @@ export function targetOnDatabase(target: ConnectionTarget, database: string): Co
     engine ?? null,
     allowCleartextPassword,
     target.channelBinding ?? null,
+    target.ssh ?? null,
   )
 }
 
@@ -181,13 +220,30 @@ export interface ServerPlace {
  * @param engine null for PostgreSQL.
  * @param channelBinding null when nobody chose. Only PostgreSQL has it: it is left out with another
  * engine.
+ * @param ssh the SSH server that leads to it, or null.
  */
 export function serverTarget(
   { host, port, database, user, sslMode, sslRootCert, readOnly }: ServerPlace,
   engine: string | null,
   allowCleartextPassword: boolean,
   channelBinding: ChannelBinding | null,
+  ssh: string | null,
 ): ConnectionTarget {
+  if (ssh !== null) {
+    return {
+      host,
+      port,
+      database,
+      user,
+      sslMode,
+      sslRootCert,
+      readOnly,
+      channelBinding: engine === null && channelBinding !== null ? channelBinding : undefined,
+      engine: engine === null ? undefined : engine,
+      allowCleartextPassword: engine !== null && allowCleartextPassword ? true : undefined,
+      ssh,
+    }
+  }
   if (engine === null) {
     return channelBinding === null
       ? { host, port, database, user, sslMode, sslRootCert, readOnly }
@@ -251,5 +307,6 @@ export function targetOf(profile: Profile): ConnectionTarget {
     engine ?? null,
     profile.allowCleartextPassword === true,
     profile.channelBinding ?? null,
+    profile.ssh ?? null,
   )
 }

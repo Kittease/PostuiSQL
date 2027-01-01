@@ -50,13 +50,22 @@ export interface ConnectionTarget {
    * engine whose `ProfileRules.fields` do not have it.
    */
   readonly channelBinding?: ChannelBinding | undefined
-  /** The id of its engine. Absent for PostgreSQL. `engineOf` of `src/engines` finds the engine. */
+  /**
+   * The id of its engine. Absent or undefined for PostgreSQL. `engineOf` of `src/engines` finds the
+   * engine.
+   */
   readonly engine?: string
   /**
    * Whether the user accepts that the password is sent as it is to a server that proves nothing.
    * Absent when not, and for an engine whose `ProfileRules.fields` do not have it.
    */
   readonly allowCleartextPassword?: boolean
+  /**
+   * The SSH server that leads to `host`, as `[user@]host[:port]`: `host` and `port` are then those
+   * that it sees. Absent without a tunnel, and for an engine whose `ProfileRules.fields` do not have
+   * it. `readSshServer` of `src/ssh` reads it.
+   */
+  readonly ssh?: string
 }
 
 /** What the server told us when the connection opened. */

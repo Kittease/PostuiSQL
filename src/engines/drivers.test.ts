@@ -76,6 +76,18 @@ test("a target of an engine without a driver is refused by its name, and reaches
   await assert.rejects(catalog.snapshot(connection), refused)
 })
 
+test("a target behind an SSH server is refused, and reaches no server without its tunnel", async () => {
+  const fakes = createFakeServices()
+  const { connections } = createServerServices([driver("postgresql", fakes)])
+  await assert.rejects(connections.connect({ ...target, ssh: "ada@bastion" }, "hunter2"), {
+    name: "ConnectionError",
+    problem: "unreachable",
+    message:
+      "This version of PostuiSQL cannot open the SSH tunnel through ada@bastion that the profile asks for. Open one with ssh -L, and give its local port to a profile without ssh.",
+  })
+  assert.equal(fakes.connections.current, null)
+})
+
 test("PGPASSWORD and the pgpass file are never offered to a target of another engine", async () => {
   const fakes = createFakeServices()
   const asked: string[] = []

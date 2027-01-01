@@ -76,6 +76,7 @@ export function targetWith(target: ConnectionTarget, readOnly: boolean): Connect
     engine ?? null,
     target.allowCleartextPassword === true,
     target.channelBinding ?? null,
+    target.ssh ?? null,
   )
 }
 

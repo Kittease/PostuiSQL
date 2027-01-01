@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { listen } from "../../test/helpers/servers.ts"
+import { listen, ready, welcome } from "../../test/helpers/servers.ts"
 import { timeLimit } from "../../test/helpers/speed.ts"
 import type { ConnectionTarget } from "../core/connection.ts"
 import { ConnectionError } from "../core/errors.ts"
@@ -59,6 +59,21 @@ test("the target says where to connect, and the environment only adds to it", as
   assert.equal(sent("application_name"), "nightly")
   assert.equal(sent("options"), "-c search_path=sales")
   assert.equal(sent("default_transaction_read_only"), "on")
+})
+
+test("the connection keeps the SSH server of its target, for another database of it", async () => {
+  const port = await listen((socket) => {
+    socket.once("data", () => {
+      socket.write(welcome)
+      socket.on("data", () => socket.write(ready))
+    })
+  })
+  const service = createConnectionService(system({}))
+  const wanted = target(port, { readOnly: false, ssh: "ada@bastion" })
+  const connection = await service.connect(wanted, null)
+  assert.equal(connection.target.ssh, "ada@bastion")
+  assert.equal(connection.target.host, wanted.host)
+  await connection.close()
 })
 
 test("the options of the call win over the environment", async () => {

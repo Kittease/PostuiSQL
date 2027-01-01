@@ -199,7 +199,7 @@ export function createProfileRules(id: string): ProfileRules {
     }
     const place = { host, port, database, user, sslMode, sslRootCert, readOnly: false }
     return {
-      target: serverTarget(place, id, found.allowCleartextPassword, null),
+      target: serverTarget(place, id, found.allowCleartextPassword, null, null),
       password: passwordOf(found.url),
       options: { timeoutMs: connectTimeout === null ? undefined : connectTimeout * 1000 },
       warnings,
@@ -221,7 +221,16 @@ export function createProfileRules(id: string): ProfileRules {
     }
   }
   return {
-    fields: ["host", "port", "database", "user", "password", "sslMode", "allowCleartextPassword"],
+    fields: [
+      "host",
+      "port",
+      "database",
+      "user",
+      "password",
+      "sslMode",
+      "allowCleartextPassword",
+      "ssh",
+    ],
     defaultPort,
     urlSchemes: [id],
     files: null,

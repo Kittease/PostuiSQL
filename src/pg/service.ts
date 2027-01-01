@@ -49,6 +49,7 @@ export function createConnectionService(system: System = currentSystem()): Conne
           null,
           false,
           params.channelBinding ?? null,
+          target.ssh ?? null,
         ),
         password,
         {

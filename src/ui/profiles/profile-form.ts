@@ -42,6 +42,8 @@ export interface ProfileDraft {
   readonly certificate: string | null
   /** The id of the engine of the profile, which has no field. */
   readonly engine: string
+  /** The SSH server of the profile, which has no field yet, or null. */
+  readonly ssh: string | null
 }
 
 /** What to ask with the form. */
@@ -73,11 +75,12 @@ export function draftOf(profile: Profile, name: string = profile.name): ProfileD
     values,
     certificate: profile.sslRootCert,
     engine: profile.engine ?? defaultEngineId,
+    ssh: profile.ssh ?? null,
   }
 }
 
 /** The profile that the fields make. Their values must be valid. */
-export function profileOfDraft({ values, certificate, engine }: ProfileDraft): Profile {
+export function profileOfDraft({ values, certificate, engine, ssh }: ProfileDraft): Profile {
   const text = (name: string) => (values[name] ?? "").trim()
   const mode = text("sslMode")
   const sslMode = isSslMode(mode) ? mode : "prefer"
@@ -98,6 +101,7 @@ export function profileOfDraft({ values, certificate, engine }: ProfileDraft): P
     text("allowCleartextPassword") === "true",
     // The default is the same as no choice, and then it is not written in a file that does without.
     isChannelBinding(binding) && binding !== channelBindings[0] ? binding : null,
+    ssh,
   )
   return profileOf({ scope, name }, target)
 }
@@ -251,6 +255,7 @@ export async function askProfile(
   options: ProfileFormOptions,
 ): Promise<ProfileDraft | null> {
   const { title, draft, saved, note } = options
+  const { ssh } = draft
   let { certificate, engine } = draft
   const take = (pasted: PastedUrl | null, current: FormValues): PastedFields | null => {
     if (pasted === null || !pasted.valid) {
@@ -261,7 +266,7 @@ export async function askProfile(
       return pasted.fields
     }
     engine = pasted.engine
-    const next: ProfileDraft = { values: current, certificate, engine }
+    const next: ProfileDraft = { values: current, certificate, engine, ssh }
     return {
       values: pasted.fields.values,
       note: pasted.fields.note,
@@ -286,11 +291,11 @@ export async function askProfile(
       label: "Testing the connection",
       needs: testedFields,
       run: (current, signal) => {
-        const target = targetOf(profileOfDraft({ values: current, certificate, engine }))
+        const target = targetOf(profileOfDraft({ values: current, certificate, engine, ssh }))
         const password = current.password ?? ""
         return testConnection(app, target, saved, password === "" ? null : password, signal)
       },
     },
   })
-  return values === null ? null : { values, certificate, engine }
+  return values === null ? null : { values, certificate, engine, ssh }
 }

@@ -1,6 +1,7 @@
 // The services that talk to a server: each call goes to the driver of the engine of its connection.
 import {
   type CatalogService,
+  ConnectionError,
   type ConnectionService,
   type ConnectionTarget,
   type DataService,
@@ -26,8 +27,17 @@ export function createServerServices(drivers: readonly EngineDriver[]): ServerSe
   const driverOf = (target: ConnectionTarget) => findDriver(drivers, target)
   return {
     connections: {
-      connect: async (target, password, options) =>
-        driverOf(target).connections.connect(target, password, options),
+      connect: async (target, password, options) => {
+        const { connections } = driverOf(target)
+        // Without its tunnel, the password would go to another server that has this name or address here.
+        if (target.ssh !== undefined) {
+          throw new ConnectionError(
+            "unreachable",
+            `This version of PostuiSQL cannot open the SSH tunnel through ${target.ssh} that the profile asks for. Open one with ssh -L, and give its local port to a profile without ssh.`,
+          )
+        }
+        return connections.connect(target, password, options)
+      },
     },
     catalog: {
       databases: async (connection) => driverOf(connection.target).catalog.databases(connection),

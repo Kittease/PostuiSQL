@@ -22,6 +22,7 @@ function readUrl(url: string, system?: System): UnsavedServer {
       null,
       false,
       params.channelBinding ?? null,
+      null,
     ),
     password: options.password ?? null,
     options: {
@@ -57,7 +58,7 @@ function readUrlFields(url: string, userByDefault: string): UrlFields {
 
 /** The rules of `postgresqlEngine`. */
 export const postgresqlProfile: ProfileRules = {
-  fields: ["host", "port", "database", "user", "password", "sslMode", "channelBinding"],
+  fields: ["host", "port", "database", "user", "password", "sslMode", "channelBinding", "ssh"],
   defaultPort,
   urlSchemes: ["postgres", "postgresql"],
   files: null,

@@ -8,7 +8,7 @@ import type { EnginePasswordSource } from "./services.ts"
  * authorities, and `password` is never in a file. `path` is for an engine whose databases are files:
  * it is then the `database` of the target. `allowCleartextPassword` is for an engine whose servers can
  * ask for the password itself, and `channelBinding` for one whose logins can be bound to the
- * certificate of the server.
+ * certificate of the server. `ssh` is for one whose servers can be reached through an SSH server.
  */
 export type ProfileField =
   | "host"
@@ -19,6 +19,7 @@ export type ProfileField =
   | "sslMode"
   | "channelBinding"
   | "allowCleartextPassword"
+  | "ssh"
   | "path"
 
 /** The facts about the machine that a connection depends on, so that tests can replace them. */

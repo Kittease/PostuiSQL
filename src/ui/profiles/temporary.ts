@@ -126,6 +126,7 @@ export function draftOfTemporary(
     engine ?? null,
     target.allowCleartextPassword === true,
     target.channelBinding ?? null,
+    target.ssh ?? null,
   )
   return {
     draft: draftOf(profileOf({ scope, name }, kept)),
