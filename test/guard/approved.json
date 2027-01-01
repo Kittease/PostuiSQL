@@ -186,6 +186,16 @@
       "reason": "The fake server answers the second statement once it has received it, not after 50 ms. What the tests check is the same."
     },
     {
+      "name": "src/pg/params.test.ts › connection strings › const refused",
+      "now": "e1b701c465bc",
+      "reason": "TSQL-116 gives PostgreSQL users channel_binding, as libpq has it: a URL with this option is now followed, where it was ignored with a warning. A wrong value is refused, as that of sslmode."
+    },
+    {
+      "name": "src/pg/params.test.ts › connection strings › ignores options of hosting providers with a warning",
+      "now": "removed",
+      "reason": "TSQL-116 gives PostgreSQL users channel_binding, as libpq has it: a URL with this option is now followed, where it was ignored with a warning. A wrong value is refused, as that of sslmode."
+    },
+    {
       "name": "src/pg/reconnect.int.test.ts › function sessions",
       "now": "fdd5ce622439",
       "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
@@ -326,9 +336,59 @@
       "reason": "TSQL-154: a click in the help says that it does nothing there, so the test ends that message first."
     },
     {
+      "name": "src/ui/profiles/manage.test.ts › a new profile › goes to the repository by default only when it already has profiles",
+      "now": "c9d9543ea5ec",
+      "reason": "TSQL-116 adds the field SSL binding to the form of a PostgreSQL profile, filled by channel_binding in a URL. The other fields are the same, two columns to the right. An option that is still ignored is named as before."
+    },
+    {
+      "name": "src/ui/profiles/manage.test.ts.snapshot › the form and the questions at 160x50 2",
+      "now": "040ae211a687",
+      "reason": "TSQL-116 adds the field SSL binding to the form of a PostgreSQL profile, filled by channel_binding in a URL. The other fields are the same, two columns to the right. An option that is still ignored is named as before."
+    },
+    {
+      "name": "src/ui/profiles/manage.test.ts.snapshot › the form and the questions at 160x50 3",
+      "now": "9c7533b4e342",
+      "reason": "TSQL-116 adds the field SSL binding to the form of a PostgreSQL profile, filled by channel_binding in a URL. The other fields are the same, two columns to the right. An option that is still ignored is named as before."
+    },
+    {
+      "name": "src/ui/profiles/manage.test.ts.snapshot › the form and the questions at 160x50 4",
+      "now": "a7f1c4abe80d",
+      "reason": "TSQL-116 adds the field SSL binding to the form of a PostgreSQL profile, filled by channel_binding in a URL. The other fields are the same, two columns to the right. An option that is still ignored is named as before."
+    },
+    {
+      "name": "src/ui/profiles/manage.test.ts.snapshot › the form and the questions at 80x24 2",
+      "now": "0a9617b66efb",
+      "reason": "TSQL-116 adds the field SSL binding to the form of a PostgreSQL profile, filled by channel_binding in a URL. The other fields are the same, two columns to the right. An option that is still ignored is named as before."
+    },
+    {
+      "name": "src/ui/profiles/manage.test.ts.snapshot › the form and the questions at 80x24 3",
+      "now": "e95185992096",
+      "reason": "TSQL-116 adds the field SSL binding to the form of a PostgreSQL profile, filled by channel_binding in a URL. The other fields are the same, two columns to the right. An option that is still ignored is named as before."
+    },
+    {
+      "name": "src/ui/profiles/manage.test.ts.snapshot › the form and the questions at 80x24 4",
+      "now": "c6085fb83e0a",
+      "reason": "TSQL-116 adds the field SSL binding to the form of a PostgreSQL profile, filled by channel_binding in a URL. The other fields are the same, two columns to the right. An option that is still ignored is named as before."
+    },
+    {
+      "name": "src/ui/profiles/pasted-url.test.ts › a whole URL fills every field it speaks of, the password decoded",
+      "now": "371b7cdd6837",
+      "reason": "TSQL-116 adds the field SSL binding to the form of a PostgreSQL profile, filled by channel_binding in a URL. The other fields are the same, two columns to the right. An option that is still ignored is named as before."
+    },
+    {
       "name": "src/ui/profiles/pasted-url.test.ts › any other text is not for the form",
       "now": "5bbd36f4f1be",
       "reason": "TSQL-199 opens MySQL and MariaDB, so a mysql:// URL is no longer that of an unknown system. The same checks run with oracle://. Nothing changes for a PostgreSQL URL."
+    },
+    {
+      "name": "src/ui/profiles/pasted-url.test.ts › the options that a profile cannot keep are named",
+      "now": "9f7a9a8c483e",
+      "reason": "TSQL-116 adds the field SSL binding to the form of a PostgreSQL profile, filled by channel_binding in a URL. The other fields are the same, two columns to the right. An option that is still ignored is named as before."
+    },
+    {
+      "name": "src/ui/profiles/pasted-url.test.ts › what a URL leaves out has the default of libpq, not the value of the form",
+      "now": "184ba573dd66",
+      "reason": "TSQL-116 adds the field SSL binding to the form of a PostgreSQL profile, filled by channel_binding in a URL. The other fields are the same, two columns to the right. An option that is still ignored is named as before."
     },
     {
       "name": "src/ui/queries/queries.test.ts.snapshot › the tree > at 160x50 2",
