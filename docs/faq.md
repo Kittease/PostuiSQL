@@ -6,7 +6,7 @@ PostgreSQL 14 and later. The tests run on PostgreSQL 18.
 
 ## Does it open SQLite files?
 
-Yes: `postuisql notes.db`, or [a profile with the path of the file](files.md#sqlite-profiles). The version of SQLite is the one inside PostuiSQL, which the last line of the screen shows, so there is nothing to install. The file must exist: PostuiSQL does not create one.
+Yes: `postuisql notes.db`, or [a profile with the path of the file](files.md#sqlite-profiles). The version of SQLite is the one inside PostuiSQL, shown on the line above the last one of the screen, so there is nothing to install. The file must exist: PostuiSQL does not create one.
 
 Most of PostuiSQL works the same on a SQLite file. [Known limits](../README.md#known-limits) lists what does not, and these questions explain the main ones:
 
