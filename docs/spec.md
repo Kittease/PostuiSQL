@@ -1555,6 +1555,168 @@ The Structure tab already lists the parts of the open table, so they are changed
 - All of them have `edits: true`. There is no command after `:`, since every change starts from a row or from a table.
 
 The Structure tab at 80x24:
+## Backups
+
+Designed in TSQL-236, not built yet. A backup is one file with a whole database, made by a command that a scheduler can run. It only reads the database.
+
+```sh
+postuisql backup run shop --to ~/postuisql-backups --keep 14
+```
+
+### What was decided
+
+- **A command, not a daemon.** PostuiSQL runs, writes one file and ends. When it runs is the work of the system: cron, launchd, a systemd timer, the Task Scheduler of Windows, or a workflow of GitHub Actions.
+- **A backup is complete, or it says that it is not.** There are two kinds, and the user chooses:
+  - `complete`, the default: everything that the account can read in the database. It is made by the tool of the server (`pg_dump`, `mysqldump`, `mariadb-dump`), or by SQLite itself.
+  - `tables`, only with `--kind tables`: the tables, their rows and what PostuiSQL can read of them, without any tool.
+- **One kind never replaces the other by itself.** When the tool is missing or too old, `complete` fails, and the message says what to install and that `--kind tables` exists. A scheduler often has a shorter `PATH` than a shell: with a silent replacement, a backup that was complete by hand would have no function, trigger or policy each night, and nobody would know before the restore.
+- **We do not write our own complete dump.** It needs every kind of object of every version. A trial of ours on the seed had two faults in its first version: it did not create a domain, so nothing could be restored, and it forgot where the sequences were, so the restored tables looked right and refused the next insert.
+- **The format is the one that the tools of each server restore best**, rather than one for all of them: see "Each engine".
+- **No `restore` command.** Restoring writes, in a database that often has something already, and the tools do it well. `docs/backups.md` gives the commands, and the tests run them.
+
+### What it must never do
+
+- Write to the server, be it a temporary table. A read-only profile can therefore be backed up.
+- Delete or replace a file that it did not make, or that changed since: see "Keeping".
+- Leave a file that looks like a backup and is not one. The file gets its name only once it is whole and was read again.
+- Show, log or write a password, or put it in the arguments of a program.
+- Use a connection less safe than that of the profile: see "The tool".
+- Ask a question, or install something in the scheduler of the system.
+
+### The command line
+
+| Command | What it does |
+| --- | --- |
+| `backup run <profile>` | makes a backup |
+| `backup list [profile]` | lists the backups made on this computer, the newest first |
+| `backup schedule <profile> --at <HH:MM>` | prints what the scheduler needs, and installs nothing |
+
+`backup run` has these flags:
+
+| Flag | Meaning |
+| --- | --- |
+| `--to <folder>` | where to write, `~/postuisql-backups` by default. It is created when it is missing |
+| `--keep <n>` | then remove the oldest backups, and keep this many, at least 1. Without it, nothing is removed |
+| `--kind complete\|tables` | see "What was decided" |
+| `--schema <name>` | only this schema. Can be repeated. Refused (`4`) by an engine without schemas |
+| `--tool <path>` | the program to run, instead of looking for it |
+
+- Stdout has one row: `profile`, `database`, `engine`, `kind`, `file`, `bytes`, `seconds`, `made_by` (`pg_dump 18.6`), `server`, `started_at` and `removed`, the list of the files that `--keep` removed.
+- `backup list` has `profile`, `scope`, `database`, `kind`, `file`, `bytes`, `made_by`, `started_at` and `state`: `there`, `missing` or `changed`. A script finds in it how old the last backup is.
+- `backup schedule` takes the flags of `backup run`, `--every hour|day|week` (`day` by default) and `--for launchd|cron|systemd|schtasks|github`: the usual one of the system by default. It gives one row for each thing to do: `path`, where to put a text, or null, `text`, and `command`, what to run then, or null. As a table, it is a text to read and copy.
+- The three take `--format table|json|csv`, as every command does.
+- Exit codes:
+
+  | Code | When |
+  | --- | --- |
+  | `0` | the backup is made. A file that `--keep` could not remove is only a warning on stderr |
+  | `1` | no backup: the tool is missing, too old or failed, the disk is full, the file could not be read again, or a table stayed locked for a minute |
+  | `2` | the command line is wrong |
+  | `3` | the server cannot be reached, or refused the login |
+  | `4` | refused: the account cannot see everything, the tool cannot follow the encryption of the profile, or the engine has no such backup |
+
+- What the tool says goes to stderr. When it fails, its own sentence comes first, then ours.
+- `Ctrl+c` and the signal that ends a program stop the tool, and remove the part that was written.
+
+### One backup, step by step
+
+1. Find the profile and its password, as every command does, and connect with our own client. What is wrong there is said in our words, with `3`. Read the version of the server.
+2. Find the tool and ask for its version.
+3. Write in a hidden folder beside the target, `.<name>.<random>.tmp`, that only the user can open. `VACUUM INTO` refuses a file that is already there, so its permissions cannot be set before: those of the folder protect it.
+4. Read the whole file again: see "Checked" below.
+5. Give the file its permissions (`0600`), wait until it is on the disk, and move it to its name.
+6. Write it in the list, then apply `--keep`.
+
+- **The name** is `<profile>-<UTC time>` and the extension of its format: `shop-20270101T030000Z.dump`. The time is in UTC because an hour comes twice at the end of summer time. In the name of the profile, what is not an ASCII letter, a digit, `.`, `-` or `_` becomes `_`. A name that is taken gets `-2`.
+- **Nothing large is in memory.** `pg_dump` and SQLite write their file themselves. What we compress comes in parts of 1 MB.
+
+### Keeping
+
+- `state/backups/<name>.jsonl`, in the user scope, has one line for each backup that was made, and one when it is removed. The name of this file is made as that of a history, with a hash of the scope, the repository and the profile. It never has a password.
+- `--keep` only looks at the files of this list. One is removed when it has the same profile, database, kind, schemas and folder, and still has the size and the time of change that were written. A file that is not in the list, or that changed, stays, whatever its name.
+- So two computers that write in one shared folder each remove their own. Without the list, as on a new machine, nothing is removed: a full disk is better than a lost backup.
+- It happens only after the new backup is in place, so a night that fails removes nothing.
+- A hidden folder that a killed backup left is in the list too, from its start. The next backup of the profile removes it once it is a day old.
+
+### Each engine
+
+| | PostgreSQL | MySQL | MariaDB | SQLite |
+| --- | --- | --- | --- | --- |
+| Made by | `pg_dump` | `mysqldump` | `mariadb-dump` | SQLite, in our process for files |
+| File | `.dump`, the custom format, compressed | `.sql.gz` | `.sql.gz` | `.db`, a database |
+| One moment for all the rows | `REPEATABLE READ, READ ONLY` | `--single-transaction`, for InnoDB | the same | one read transaction |
+| Checked | `pg_restore` reads it to its end | the last line of the tool, and the sum of gzip | the same | `PRAGMA quick_check` |
+| Restored with | `pg_restore` | `gunzip -c ... \| mysql` | `gunzip -c ... \| mariadb` | a copy of the file |
+| Not in it | roles, tablespaces, other databases | accounts, other databases | the same | nothing |
+
+- **PostgreSQL.** The custom format leaves the choices to the restore: one schema, one table, without the owners, several at a time. `pg_restore -f -` gives its SQL. `pg_restore --list` is no check: it accepts a file that was cut. Reading it all refuses one that was cut, and one with a single wrong bit.
+  - `pg_dump` must be of the major version of the server or a later one: it refuses a newer server. An older one in `PATH` is passed over for a later one elsewhere.
+  - It takes `--lock-wait-timeout`, of a minute. Without it, a backup would wait for ever behind a table that somebody locked.
+  - While it runs, it holds `ACCESS SHARE` on every table. Reading and writing go on, but an `ALTER TABLE` waits for its end, and what comes after that one on the same table waits too. So a backup is for a quiet hour.
+- **MySQL and MariaDB.** The options are `--no-defaults` first, so that no `~/.my.cnf` changes what is saved, then `--single-transaction --quick --routines --events --triggers --hex-blob --no-tablespaces`, and `--set-gtid-purged=OFF` for MySQL only.
+  - **An account that cannot see the triggers gives a dump without them**, with the code 0 and `Dump completed`: this was seen on both servers. So the privileges are read first. Without `TRIGGER`, `EVENT`, `SHOW VIEW` and the right to read the routines, the backup is refused (`4`), and the message has the `GRANT` to run.
+  - Tables that cannot be rolled back (`Relation.withoutRollback`), such as those of MyISAM, are not of the same moment as the others. A warning names them. A table that is altered meanwhile makes the backup fail.
+  - Each engine only takes its own tool: in some systems `mysqldump` is that of MariaDB, and `--version` tells them apart.
+- **SQLite.** `VACUUM INTO` copies the file through a connection of its own, opened to read, which runs this statement and nothing else. That of a read-only profile has no room to attach a file and cannot do it, and keeps that lock. The source does not change by a byte, except that the two files of the WAL mode can appear beside it, as for any reader. Without that mode, a program that wants to write waits for the end of the copy.
+- An engine without backups says it in a sentence: `PostuiSQL cannot back up a <engine> database yet.`
+
+### The tool
+
+- **Where it is looked for**: `--tool`, then `PATH`, then the usual folders, which the engine gives: those of Homebrew, `/usr/lib/postgresql/*/bin`, `C:\Program Files\PostgreSQL\*\bin` and the like. The first one that is recent enough is used. `backup schedule` writes the whole path of the one it found.
+- **What it receives**: fixed arguments of ours, and the host, port, user and database apart. For PostgreSQL they are `PG*` variables: in an argument, a database named `a=b` would be read as a connection string. Nothing typed by the user becomes an option.
+- **Its environment** is made from nothing: `PATH`, what the system needs, and the variables of the connection. So `PGOPTIONS` or `PGSERVICE` of the user change nothing.
+- **The password** is in a variable of this one program, `PGPASSWORD` or `MYSQL_PWD`. It is not in its arguments, which everybody can list, nor in a file. The same user and the administrator can read it while the tool runs, on most systems. MySQL says that `MYSQL_PWD` will be removed one day: `mysqldump` 8.4 and 9 accept it. On macOS and Linux, `--defaults-file=/dev/stdin` works too and can take its place. Windows has no such file.
+- **Encryption** is that of the profile, or nothing: a mode that the tool does not have is refused (`4`), never weakened.
+  - `verify-full` without authorities means those of the system for us, and the file `~/.postgresql/root.crt` for libpq: it receives `sslrootcert=system`, which needs `pg_dump` 16. libpq refuses this value with `verify-ca`, so that mode needs the `sslrootcert` of the profile.
+  - The tools of MySQL and MariaDB check a certificate against a file only.
+
+### Passwords when nobody is there
+
+`docs/backups.md` has to say this, and `backup schedule` says what applies to the profile.
+
+- The password is looked for where every command looks: the keychain, then `PGPASSWORD`, then pgpass, or `MYSQL_PWD` for MySQL and MariaDB. There is no new place, and nothing is ever written for the user.
+- A keychain belongs to an open session. On macOS it was seen not to answer at all while the screen was locked (TSQL-227). PostuiSQL waits for a minute, then goes on with the other places.
+- So for PostgreSQL, a backup at night needs a line in the pgpass file, which is the file of PostgreSQL itself and that only the user can read. For MySQL and MariaDB, the scheduler has to give `MYSQL_PWD` from the place where it keeps secrets.
+- The account should be one that only reads. In PostgreSQL, one with `pg_read_all_data` made a complete dump of the seed. Row security can refuse it some tables: `pg_dump` then fails, and never leaves rows out in silence.
+- A backup has everything that the database has, hashes of passwords included, and is not encrypted. The file is for its owner only. Where it is copied is up to the user.
+
+### Schedules
+
+| `--for` | What is printed | A run that was missed |
+| --- | --- | --- |
+| `launchd` | a property list for `~/Library/LaunchAgents`, and its `launchctl bootstrap` | asleep: runs at wake. Off: waits for the next time |
+| `systemd` | a service and a timer of the user, and `systemctl --user enable --now` | `Persistent=true` runs it at start |
+| `cron` | one line for `crontab -e` | is lost |
+| `schtasks` | one `schtasks /create` | is lost, unless the task is changed |
+| `github` | a workflow with `schedule`, and the secret to create | can be late when GitHub is busy |
+
+- Every path is whole: PostuiSQL, the tool, the folder, and `--project-dir` for a profile of a repository. Each text is escaped for where it goes: a `%` is a line break in cron, and a specifier in systemd.
+- On macOS, a program started by launchd or cron may not read or write in `Documents`, `Desktop`, `Downloads` or iCloud without a permission. The default folder is none of these, and a `--to` inside one is a warning.
+- On Linux, the timers of a user stop when they log out, unless `loginctl enable-linger` was run. The text says so.
+- The workflow of GitHub gives the password as `PGPASSWORD`, from a secret, to a profile of the repository. The times are in UTC. It installs the `pg_dump` of the version of the server, and keeps the file as an artifact of the run. **It is for a private repository only**: in a public one, other people can download the artifacts, and GitHub stops the schedule after 60 days without activity.
+
+### Supabase
+
+Read in the documents of Supabase on 2027-01-01. Nothing here was tried on a project yet: the ticket that writes `docs/backups.md` has to.
+
+- Supabase makes a daily backup for the Pro, Team and Enterprise plans, and keeps it 7, 14 and up to 30 days. It tells the users of the Free plan to export their data themselves. Objects of Storage are in no backup of the database, ours included: only their names are.
+- **Which address.** `pg_dump` needs a session, so it takes one of these two:
+
+  | | Host | Port | User | Network |
+  | --- | --- | --- | --- | --- |
+  | Direct, which Supabase recommends for `pg_dump` | `db.<project>.supabase.co` | 5432 | `postgres` | IPv6, unless the project pays for IPv4 |
+  | Session pooler | `aws-<n>-<region>.pooler.supabase.com`, to copy from the project | 5432 | `postgres.<project>` | IPv4 |
+
+  The machines of GitHub have IPv4 only, so they need the session pooler. The port 6543 is the pooler by transaction, and cannot be used.
+- `sslmode=verify-full` needs the certificate that the settings of the project give, as `sslrootcert`. `require` encrypts and proves nothing.
+- **Which schemas.** All of them are saved: `auth` has the accounts that the tables of `public` point to, and a file cannot give back what it left out. What is chosen is what is restored. A new project already has `auth`, `storage` and the others, so the documents restore `public` whole, then the rows of `auth` alone. When the account cannot read a schema, `pg_dump` names it, and `--schema` says what to take.
+- The code never names Supabase. The documents do.
+
+### In the interface
+
+`:backup [folder]` makes a complete backup of the database in use. It is there for what comes before a risky change. It has no default key, no panel and no tab.
+
+At 80x24:
 
 ```
 ╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
@@ -2013,6 +2175,78 @@ What is undone and what stays:
 Neither is in a transaction of ours, and `ROLLBACK` takes neither back. What the other session had committed always stays.
 
 **SQLite** has no sessions: programs open the file by themselves, and it keeps no list of them. `:sessions` says it: `SQLite has no sessions: each program opens the file by itself. Close the program that holds it.`
+│                        ││                                                    │
+│                        ││                                                    │
+│       ╭─ Back up shop-local ─────────────────────────────────────────╮       │
+│       │ Everything in the database shop, as it is now, made by       │───────╯
+│       │ pg_dump 18.6. It only reads, and you can go on working       │tions ─╮
+│       │ meanwhile.                                                   │  cur… │
+│       │                                                              │  EUR  │
+│       │ › Folder  ~/postuisql-backups                                │  USD  │
+╰───────│                                                              │  USD  │
+╭─ 2 Sch│ The file will be shop-local-20270101T200100Z.dump.           │  EUR  │
+│ ▾ publ╰──────────────────────────────────────────────────────────────╯  EUR  │
+╰────────────────────────╯│   ◻  1059            11 →  cancelled  396.07  USD  │
+╭─ 3 Changes ────────────╮│   ◻  1058             4 →  paid       400.91  EUR  │
+│ Nothing queued         ││   ◻  1057            10 →  paid       228.27  USD  │
+╰────────────────────────╯│   ◻  1056             9 →  paid       365.85  EUR  │
+╭─ 4 Queries & reports ──╮│   ◻  1055             8 →  refunded   177.76  EUR  │
+│ ◇ pending-orders       ││   ◻  1054            22 →  paid        39.63  EUR  │
+╰────────────── snippet ─╯╰─────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  INSERT  shop-local › public.orders  postgres@localhost:5432/shop
+ Enter accept · Esc cancel
+```
+
+While it runs, then once it is done:
+
+```
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ i edit · o new · ? help   ⠙ Backing up shop-local · 8.4 MB 3 s · Ctrl+c cancel
+
+ Backed up everything in shop:
+ ~/postuisql-backups/shop-local-20270101T200100Z.dump (13 MB in 4 s).
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ i edit · o new · dd delete · Space select · / find · f filter · ? help
+```
+
+At 160x50, the same dialog is in the middle of the screen, and both lines have room for everything. These are its rows 20 to 29, then the last two rows while it runs, and the status line once it is done:
+
+```
+│                                ││   ◻  1055   ╭─ Back up shop-local ─────────────────────────────────────────╮5"}  2026-12-26 09:11:00+00  2026-12-24 01…+00 │
+│                                ││   ◻  1054   │ Everything in the database shop, as it is now, made by       │1"}  NULL                    2026-12-24 18…+00 │
+│                                ││   ◻  1053   │ pg_dump 18.6. It only reads, and you can go on working       │2"}  NULL                    2026-12-23 06…+00 │
+│                                ││   ◻  1052   │ meanwhile.                                                   │3"}  NULL                    2026-12-23 04…+00 │
+│                                ││   ◻  1051   │                                                              │7"}  NULL                    2026-12-22 01…+00 │
+│                                ││   ◻  1050   │ › Folder  ~/postuisql-backups                                │0"}  2026-12-24 09:57:00+00  2026-12-22 06…+00 │
+╰────────────────────────────────╯│   ◻  1049   │                                                              │5"}  2026-12-24 09:04:00+00  2026-12-22 13…+00 │
+╭─ 3 Changes ────────────────────╮│   ◻  1048   │ The file will be shop-local-20270101T200100Z.dump.           │1"}  2026-12-23 09:22:00+00  2026-12-21 03…+00 │
+│ Nothing queued                 ││   ◻  1047   ╰──────────────────────────────────────────────────────────────╯5"}  2026-12-23 09:26:00+00  2026-12-21 08…+00 │
+│                                ││   ◻  1046            12 →  shipped    147.81  EUR       {"qty":4,"sku":"CB-07"}  2026-12-22 09:12:00+00  2026-12-20 03…+00 │
+
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · PostgreSQL 18.1
+ i edit · o new · dd delete · Space select · / find · f filter · K whole value · [ ] tabs · ? help         ⠙ Backing up shop-local · 8.4 MB 3 s · Ctrl+c cancel
+
+  NORMAL  shop-local › public.orders                         Backed up everything in shop: ~/postuisql-backups/shop-local-20270101T200100Z.dump (13 MB in 4 s).
+```
+
+- With a folder after the command, there is no form.
+- The tool has a connection of its own, so statements run meanwhile. Queued changes and those of an open transaction are not in the backup, and the form says so when there are some.
+- It removes no file: only `--keep` does, and it is not here. The backup is in `backup list`, unless the connection came from a URL, which has no profile.
+- Quitting while it runs asks first, in the question that there is for the rest.
+- When nothing can make the backup, a dialog says what to install, before any form.
+
+Dropped: a panel or a tab, which would take room on every screen for what runs at night; a list of the backups, which `backup list` gives; a key, since `:backup` is rare; the age of the last backup in the Profiles panel, since the file can be on another machine.
+
+### The kind `tables`
+
+For those who cannot install a tool. It is built last, and only after the complete one is used.
+
+- It is a `.sql.gz` of `INSERT` statements, which any client can run. `COPY` is faster to restore, but only `psql` reads it, and who has `psql` has `pg_dump`. So it does not wait for the COPY tickets.
+- It has the schemas, the enums and the domains, the tables with their columns, defaults, keys and checks, the rows, where the sequences are, the indexes, the foreign keys and the views, in this order.
+- Its first lines say what it does not have: functions, triggers, policies, roles, privileges, comments, extensions and other types. The command says it on stderr too. Before it writes anything, it refuses a table that uses one of those types, and a default or a check that calls a function of the database, since the file could not be restored.
+- Its last line says that it is whole.
+- The rows come from a portal, in one transaction of one moment: a new option of `Connection.transaction`, `snapshot`. It is `REPEATABLE READ, READ ONLY` for PostgreSQL, with `ACCESS SHARE` on the tables, and `WITH CONSISTENT SNAPSHOT, READ ONLY` for MySQL and MariaDB.
+- SQLite does not have this kind: its complete one needs no tool.
 
 ### In the code
 
@@ -2302,3 +2536,53 @@ The first four change nothing that a user can see, and leave both guards green.
 7. What happens behind: questions, reports, transactions, closing and quitting.
 8. The same checks for every engine, and the measure of the memory.
 9. The documents.
+/** `EngineDriver.backups`, and `Services.backups`, which sends each call to the engine of the target. */
+interface BackupService {
+  /** What would make the backup, or a `RefusedError` or an `Error` that says why nothing can. */
+  prepare(connection: Connection, request: BackupRequest): Promise<BackupPlan>
+  /** Writes the file and reads it again. When it rejects, nothing is left at the path. */
+  write(plan: BackupPlan, password: string | null, path: string, options: BackupOptions): Promise<void>
+}
+
+interface BackupPlan {
+  readonly target: ConnectionTarget
+  readonly kind: "complete" | "tables"
+  readonly madeBy: string // "pg_dump 18.6"
+  readonly tool: string | null // its whole path
+  readonly schemas: readonly string[] // empty for all
+  readonly extension: string // ".dump"
+  readonly warnings: readonly string[]
+}
+```
+
+- What differs is in `src/engines/<name>/backup.ts`. What is shared, finding a tool, running it, compressing and the list of the files, is in `src/config/`. The UI and the CLI name no tool and no engine.
+- `gzipSync` compresses, one part of 1 MB after the other: gzip files put end to end are one gzip file. It adds 0.05 MB to a small program, and the streams of `node:zlib` 0.47 MB. `biome.json` should refuse those.
+- SSH tunnels: a tool can only use a tunnel that listens on `127.0.0.1`. With `verify-full`, `PGHOST` keeps the name of the server and `PGHOSTADDR` has the address of the tunnel.
+
+### Measured
+
+On macOS arm64, with the seed (1,077,347 rows, most of them in `audit.events`), by throwaway programs. Linux and Windows were not tried.
+
+| What | Time | File | Memory |
+| --- | --- | --- | --- |
+| `pg_dump`, custom format | 1.2 s | 13 MB | 20 MB |
+| `pg_restore` in an empty database | 0.8 s | | |
+| `pg_restore`, to check the file | 0.1 s | | |
+| Kind `tables`, native program | 2.2 s | 14 MB | 26 MB |
+| Its restore with `psql` | 6.4 s | | |
+| `VACUUM INTO`, 89 MB, native program | 0.7 s | 89 MB | 9 MB |
+| Compressing 89 MB that a program writes, native program | 1.3 s | 23 MB | 18 MB |
+| `mysqldump` and `mariadb-dump`, whose seed is smaller | 0.2 s | 0.7 MB | |
+
+- After `pg_restore`, every table had the same rows, and `pg_dump --schema-only` gave the same 687 lines on both sides, without the lines of `pg_attver`, an option that the development server writes on columns by itself.
+- The dumps of `mysqldump` and `mariadb-dump` were restored too, with the same rows, tables and triggers. Compare the rows as texts: `CHECKSUM TABLE` of MySQL differs for `customers`, whose rows and definition read the same.
+- **Size.** The engines of MySQL and MariaDB weigh about 190 bytes for each line of their source, and that of SQLite 270 without its library. The complete kind needs about 1,300 lines, so 0.25 to 0.35 MB, and 0.05 MB for gzip. The kind `tables` needs about 600 more, 0.12 to 0.16 MB. Only 0.34 MB is left under the budget, so this waits for the room that TSQL-235 wins back.
+- **Memory at rest.** Nothing is read or kept before a backup starts: it should not change.
+
+### Not in this version
+
+- A `restore` command, and a restore that is tried by itself after each backup.
+- Encrypting the files, and sending them elsewhere (S3, SFTP). The folder can be one that another program copies.
+- Several databases in one file, the roles of the server, and backups of only what changed.
+- Installing a schedule, and a message when one fails: the exit code is for the scheduler.
+- The objects of Supabase Storage.
