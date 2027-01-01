@@ -8,6 +8,7 @@ import {
   findByName,
   isCancelled,
   type Profile,
+  type ProfileRules,
   ServerError,
   targetOf,
 } from "../core/index.ts"
@@ -100,10 +101,13 @@ async function connect({ services }: CommandContext, profile: Profile): Promise<
   }
 }
 
-const sources: Readonly<Record<FoundPassword["source"], string>> = {
-  keychain: "the system keychain",
-  environment: "PGPASSWORD",
-  pgpass: "the pgpass file",
+function rulesOf(profile: Profile): ProfileRules {
+  return engineOf(targetOf(profile)).profile
+}
+
+/** What the place of a password is called: the keychain serves every engine. */
+function placeOf({ source }: FoundPassword, rules: ProfileRules): string {
+  return source === "keychain" ? "the system keychain" : rules.passwordPlace(source)
 }
 
 function connectionFailure(
@@ -113,7 +117,7 @@ function connectionFailure(
 ): CliError {
   if (error instanceof ConnectionError && error.problem === "password-missing") {
     return new CliError(
-      `The server asks for a password, and none was found for the profile "${profile.name}". ${engineOf(targetOf(profile)).profile.passwordHelp}`,
+      `The server asks for a password, and none was found for the profile "${profile.name}". ${rulesOf(profile).passwordHelp}`,
       exitCodes.connection,
     )
   }
@@ -122,7 +126,9 @@ function connectionFailure(
     return new CliError(message, exitCodes.connection)
   }
   const isWrongPassword = error.problem === "wrong-password" && found !== null
-  const origin = isWrongPassword ? ` The password came from ${sources[found.source]}.` : ""
+  const origin = isWrongPassword
+    ? ` The password came from ${placeOf(found, rulesOf(profile))}.`
+    : ""
   return new CliError(
     `The server refused the connection: ${message}.${origin}`,
     exitCodes.connection,

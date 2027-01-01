@@ -1,6 +1,7 @@
 // What differs from one engine to another in a profile, a connection URL and a password.
 import type { ConnectionTarget, SessionOptions, SslMode } from "./connection.ts"
 import type { Secret } from "./secret.ts"
+import type { EnginePasswordSource } from "./services.ts"
 
 /**
  * What a profile can say about its server, as the form asks it. `sslMode` goes with the certificate
@@ -69,4 +70,9 @@ export interface ProfileRules {
   readonly readUrlFields: (url: string, user: string) => UrlFields
   /** Where a password was looked for in vain and how to give one, as sentences. */
   readonly passwordHelp: string
+  /**
+   * What a place where the driver found a password is called in a sentence, such as `PGPASSWORD`. It
+   * is only asked about a source that `EngineDriver.findPassword` gave.
+   */
+  readonly passwordPlace: (source: EnginePasswordSource) => string
 }

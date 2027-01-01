@@ -378,7 +378,7 @@ async function logIn(app: App, destination: Destination): Promise<Login | null> 
     const { error, source } = attempt
     if (needsPassword(error)) {
       if (error instanceof ServerError) {
-        logFailure(state, name, refusedMessage(error, source))
+        logFailure(state, name, refusedMessage(target, error, source))
       }
       typed = await prompt(app, {
         title: `Password for ${profile.name}`,
@@ -493,12 +493,18 @@ function needsPassword(error: unknown): boolean {
     : error instanceof ServerError && error.problem === "wrong-password"
 }
 
-const sources: Readonly<Record<PasswordSource, string>> = {
-  connection: "the password of the current connection",
-  keychain: "the password of the system keychain",
-  environment: "the password of PGPASSWORD",
-  pgpass: "the password of the pgpass file",
-  url: "the password of the URL",
+/** What the place of a password is called: only the engine of its server knows its own places. */
+function placeOf(target: ConnectionTarget, source: PasswordSource): string {
+  switch (source) {
+    case "connection":
+      return "the current connection"
+    case "keychain":
+      return "the system keychain"
+    case "url":
+      return "the URL"
+    default:
+      return engineOf(target).profile.passwordPlace(source)
+  }
 }
 
 function passwordMessage(
@@ -507,12 +513,17 @@ function passwordMessage(
   source: PasswordSource | null,
 ): string {
   return error instanceof ServerError
-    ? refusedMessage(error, source)
+    ? refusedMessage(target, error, source)
     : `${visible(describeTarget(target))} asks for a password.`
 }
 
-function refusedMessage(error: ServerError, source: PasswordSource | null): string {
-  return `The server refused ${source === null ? "this password" : sources[source]}: ${sentence(error)}`
+function refusedMessage(
+  target: ConnectionTarget,
+  error: ServerError,
+  source: PasswordSource | null,
+): string {
+  const password = source === null ? "this password" : `the password of ${placeOf(target, source)}`
+  return `The server refused ${password}: ${sentence(error)}`
 }
 
 function failureMessage(error: unknown): string {
@@ -565,7 +576,7 @@ export async function testConnection(
     return { level: "error", text: failureMessage(error) }
   }
   return error instanceof ServerError
-    ? { level: "error", text: refusedMessage(error, source) }
+    ? { level: "error", text: refusedMessage(target, error, source) }
     : { level: "warning", text: "The server asks for a password. Type it above to test it." }
 }
 

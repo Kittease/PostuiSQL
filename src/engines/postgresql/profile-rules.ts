@@ -52,4 +52,5 @@ export const postgresqlProfile: ProfileRules = {
   readUrlFields,
   passwordHelp:
     "PostuiSQL looks in the system keychain, in PGPASSWORD, then in the pgpass file. Set PGPASSWORD, or add a line host:port:database:user:password to the pgpass file.",
+  passwordPlace: (source) => (source === "environment" ? "PGPASSWORD" : "the pgpass file"),
 }

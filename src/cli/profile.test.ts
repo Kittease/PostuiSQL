@@ -46,3 +46,18 @@ for (const [profile, help] of [
     )
   })
 }
+
+test("a refused password comes from a place that the engine names", async () => {
+  const services = createFakeServices()
+  services.config.profiles.items = [{ ...shop, engine: "invented" }]
+  services.connections.password = "right"
+  const fails = async () => {
+    const { status, stderr } = await runInMemory(["schema", "list", "shop"], { commands, services })
+    assert.equal(status, 3)
+    return stderr
+  }
+  services.secrets.fallback = { password: "wrong", source: "environment" }
+  assert.match(await fails(), /The password came from the invented environment\.\n$/)
+  await services.secrets.set({ scope: "repo", name: "shop" }, "wrong")
+  assert.match(await fails(), /The password came from the system keychain\.\n$/)
+})

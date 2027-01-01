@@ -144,3 +144,12 @@ test("a URL of the engine is opened, offered and saved with it", async () => {
   await press(other, "G", "y", "enter")
   assert.equal(other.services.config.profiles.items.at(-1)?.engine, "invented")
 })
+
+test("a refused password comes from a place that the engine names", async () => {
+  const ui = await open()
+  ui.services.connections.password = "right"
+  ui.services.secrets.fallback = { password: "wrong", source: "environment" }
+  await press(ui, "enter")
+  const logged = ui.app.state.messages.log.messages.map(({ message }) => message).join("\n")
+  assert.match(logged, /The server refused the password of the invented environment: password auth/)
+})

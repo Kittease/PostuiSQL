@@ -148,8 +148,11 @@ export type SecretStatus =
 /** A password found without asking the user. Never log, print or save it. */
 export interface FoundPassword {
   readonly password: string
-  readonly source: "keychain" | "environment" | "pgpass"
+  readonly source: "keychain" | EnginePasswordSource
 }
+
+/** Where a driver can find a password. Its engine says what each place is called. */
+export type EnginePasswordSource = "environment" | "pgpass"
 
 /** Passwords of saved profiles, kept in the keychain of the system. */
 export interface SecretService {
