@@ -1,5 +1,8 @@
 import type { Commands } from "./registry.ts"
 
+/** A line can be recalled on another connection. */
+export const shared = true
+
 /** The names that Tab goes through, and the one shown. */
 interface Completion {
   readonly names: readonly string[]

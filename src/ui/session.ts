@@ -593,16 +593,16 @@ export async function offerToSave(
   engine: string | undefined,
 ): Promise<void> {
   const { state, services } = app
-  const { session } = state
+  const { passwords } = state
   const { scope, name } = key
   const id = `${scope}/${name}`
-  if (session.declined.has(id)) {
+  if (passwords.declined.has(id)) {
     return
   }
   const status = await services.secrets.status(engine)
   if (!status.available) {
-    if (!session.keychainReported) {
-      session.keychainReported = true
+    if (!passwords.keychainReported) {
+      passwords.keychainReported = true
       notify(state, `The password cannot be saved. ${status.reason}`, "warning")
     }
     return
@@ -614,7 +614,7 @@ export async function offerToSave(
     no: "Not now",
   })
   if (!accepted) {
-    session.declined.add(id)
+    passwords.declined.add(id)
     return
   }
   try {

@@ -110,7 +110,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
   | `src/ui/panels/<name>.panel.ts` | `<name>Panel`, and `place`: `"sidebar"` or `"main"` |
   | `src/ui/tabs/<name>.tab.ts` | `<name>Tab` |
   | `src/ui/**/<name>.actions.ts` | `<name>Actions`, a function of the app |
-  | `src/ui/**/<name>.state.ts` | the type `<Name>State` and `create<Name>State()`, found in `state.<name>` |
+  | `src/ui/**/<name>.state.ts` | the type `<Name>State` and `create<Name>State()`, found in `state.<name>`. Each connection has its own, unless the file says `export const shared = true`: only for what is about no connection, such as a file or a layout |
   | `src/ui/**/<name>.feature.ts` | `<name>Feature`: work at start and stop, what is drawn over the panels and takes the keys |
   | `src/ui/**/<name>.commands.ts` | `<name>Commands`, a function of the app: the commands typed after `:` |
   | `src/cli/commands/<name>.commands.ts` | `<name>Commands`, a list |

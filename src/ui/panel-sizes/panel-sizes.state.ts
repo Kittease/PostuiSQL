@@ -1,6 +1,9 @@
 import { defaultLayoutName, type PanelLayout } from "../../core/index.ts"
 import type { LayoutMessage } from "./say.ts"
 
+/** The panels stay where they are when another connection is shown. */
+export const shared = true
+
 /** Where the panels are and how large, and what their file holds. */
 export interface PanelSizesState {
   /**

@@ -6,7 +6,12 @@ import {
   type Settings,
 } from "../core/index.ts"
 import { mainPanels, sidebarPanels, type tabIds } from "../generated/ids.ts"
-import { createFeatureStates, type FeatureStates } from "../generated/states.ts"
+import {
+  createFeatureStates,
+  createSharedStates,
+  type FeatureStates,
+  type SharedStates,
+} from "../generated/states.ts"
 import type { Dialog } from "./components/dialog.ts"
 import { createEditor, type EditorState } from "./editor/editor.ts"
 import { Highlighter } from "./editor/highlight.ts"
@@ -91,6 +96,7 @@ export interface TypedSearch {
  *
  * These are the fields of the shell. A feature has its own in a file named `<name>.state.ts`, which
  * exports the type `<Name>State` and the function `create<Name>State`: they are in `state.<name>`.
+ * When the file also has `export const shared = true`, every connection has the same object.
  */
 export interface AppState extends FeatureStates {
   /**
@@ -145,12 +151,14 @@ export interface AppState extends FeatureStates {
  * The state of the app when it starts.
  *
  * @param editorOptions what the SQL editors use besides their text.
+ * @param shared the states that it has in common with those of the other connections.
  */
 export function createState(
   settings: Settings = defaultSettings,
   editorOptions: VimOptions = {},
+  shared: SharedStates = createSharedStates(),
 ): AppState {
-  const features = createFeatureStates()
+  const features = createFeatureStates(shared)
   const highlighter = new Highlighter(() => engineOfSession(features.session))
   return {
     settings,

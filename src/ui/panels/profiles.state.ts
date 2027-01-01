@@ -1,6 +1,9 @@
 import type { Profile, ScopedRef, UnsavedServer } from "../../core/index.ts"
 import { createList, type ListState } from "../components/list.ts"
 
+/** The files are the same whatever is connected. */
+export const shared = true
+
 /** A connection that the environment or a `.env` file gives. It is in no file of PostuiSQL. */
 export interface TemporaryProfile {
   /** Where it comes from: `DATABASE_URL`, `.env` or `../.env`. */

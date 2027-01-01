@@ -345,7 +345,7 @@ async function finish(
   }
   if (password !== "" && keepsPassword) {
     // The user has just typed it: an offer declined for another one does not count.
-    state.session.declined.delete(`${scope}/${name}`)
+    state.passwords.declined.delete(`${scope}/${name}`)
     await offerToSave(app, ref, password, target.engine)
   }
 }

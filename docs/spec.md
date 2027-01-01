@@ -758,7 +758,7 @@ Contracts that every module relies on (`src/core/index.ts`):
 Rules that keep parallel work from colliding:
 
 - A feature adds its own files and edits no shared one. `scripts/generate.ts` finds panels, tabs, actions, states, features, commands and engines by the names of their files, listed in `CLAUDE.md`, and writes the registries in `src/generated/`. That directory is not tracked: `npm ci` and the npm scripts write it.
-- What a feature keeps is in a `<name>.state.ts` file and appears as `state.<name>`. What it adds to the shell (work at start and stop, something drawn over the panels, taking the keys and what is typed) is in a `<name>.feature.ts` file.
+- What a feature keeps is in a `<name>.state.ts` file and appears as `state.<name>`. It is about one connection, unless the file has `export const shared = true`: see "Several connections". What it adds to the shell (work at start and stop, something drawn over the panels, taking the keys and what is typed) is in a `<name>.feature.ts` file.
 - A panel is a file of `src/ui/panels/` and a results tab a file of `src/ui/tabs/`. The number of a panel is its place on the screen, down the sidebar, then down the main pane. The shell draws the frame around them. They never import each other: they share the state (`src/ui/state.ts`), and a test enforces it.
 - The UI is one state object, actions that mutate it, and async effects that go through `Services` and then redraw.
 - Every key binding is a registered action with an id and a description. Help, hints, documentation and remapping are generated from that registry.

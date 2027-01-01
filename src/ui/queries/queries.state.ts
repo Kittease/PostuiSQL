@@ -1,6 +1,9 @@
 import type { ConfigProblem, Report, Scope, Snippet } from "../../core/index.ts"
 import { createList, type ListState } from "../components/list.ts"
 
+/** The files are the same whatever is connected. */
+export const shared = true
+
 /** What a row of the panel is about. */
 export interface QueryEntry {
   readonly kind: "folder" | "snippet" | "report"
