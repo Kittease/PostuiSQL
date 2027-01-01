@@ -21,6 +21,9 @@ This document records the decisions taken before the backlog was written. A tick
 - **SSL** modes `disable`, `prefer` (default), `require`, `verify-ca`, `verify-full`, with the meaning libpq gives them.
   - `prefer` tries again without encryption when the server fails to set it up, or when its rules refuse an encrypted connection. It does not after a wrong password.
   - `require` accepts any certificate, unless `sslrootcert` names authorities to check it against. A Unix socket is never encrypted.
+  - **Channel binding** (`channel_binding`: `prefer` by default, `require`, `disable`, as libpq) is `SCRAM-SHA-256-PLUS` with `tls-server-end-point`. `require` sends nothing about the user without encryption, and no password unless the server offers it. Our own rules, where libpq differs:
+    - When the server refuses what the client said about channel binding, someone is in between: `sslmode=prefer` then does not try again without encryption, and the message says it.
+    - With `prefer`, a certificate that gives no hash, such as one signed with Ed25519, does not make the login fail: it goes on without channel binding, and `Connection.warnings` says so. This is for Node: the TLS of scriptc 0.6.0 cannot agree with a server that has an Ed25519 certificate.
   - A password the server asks for in clear text on an unencrypted connection is sent, as libpq does, and `Connection.warnings` says so.
 - **Paging.** Continuous virtual scrolling with windowed fetches; `G` reaches the real last row. Explicit pages are the accepted fallback if performance targets cannot be met.
 - **Snippets and reports** are files that can be committed and shared with a team.
@@ -440,7 +443,7 @@ sslmode = "prefer"
 read_only = false
 ```
 
-- `host`, `database` and `user` are required. `port` defaults to 5432, `sslmode` to `prefer` and `read_only` to `false`. `sslrootcert` is optional: `system`, or a path that starts from the `.postuisql/` directory when it is relative. Only a profile without it takes `PGSSLROOTCERT`.
+- `host`, `database` and `user` are required. `port` defaults to 5432, `sslmode` to `prefer` and `read_only` to `false`. `sslrootcert` is optional: `system`, or a path that starts from the `.postuisql/` directory when it is relative. Only a profile without it takes `PGSSLROOTCERT`. `channel_binding` is optional too, for PostgreSQL only: it is written when it was chosen, and only a profile without it takes `PGCHANNELBINDING`.
 - A profile with an unknown key, a wrong value or a `password` is refused with the file, line and key; the other profiles still load. A typo in `read_only` must not open a writable connection.
 - A user profile is not used in place of a refused repository profile of the same name.
 - A profile name cannot contain a slash, which would make the names of keychain entries ambiguous.
@@ -971,7 +974,7 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - No dynamic `import()` or `require` with computed names, no `eval`, no `new Function`.
 - Avoid `Intl` features that need ICU data beside the executable.
 - One call can bring a large part of the runtime of scriptc into the executable, which everyone downloads. The linter refuses those that were found, in `src/`: measure the executable with and without another one before allowing it in `biome.json`.
-  - The keys of `node:crypto` (`publicEncrypt`, `createPrivateKey`, `sign`) bring every kind of key: 0.24 MB. The login of MySQL has its own RSA and Ed25519, in `src/engines/mysql/client/`.
+  - The keys of `node:crypto` (`publicEncrypt`, `createPrivateKey`, `sign`) bring every kind of key: 0.24 MB. The login of MySQL has its own RSA and Ed25519, in `src/engines/mysql/client/`, and that of PostgreSQL reads how a certificate is signed by itself, in `src/pg/auth/certificate.ts`.
   - `pathToFileURL`, as `URL`, brings the tables of international domain names: 0.13 MB. `new URL("./owner.ts", import.meta.url)`, given to `fork`, brings nothing: scriptc reads it when it compiles.
 - Two TypeScript configs. `tsconfig.json` is the one scriptc reads, and scriptc applies it to the sources of our dependencies too, so it holds only options that `tui` satisfies. `tsconfig.check.json` extends it with stricter options for our own code (`noUncheckedIndexedAccess`) and is the one `npm run typecheck` uses.
 - scriptc skips code that the entry does not use, so a passing build says nothing about a module that is not wired in yet. `npm run check:native` compiles every module under `src/`, used or not. `CLAUDE.md` lists what makes it fail.
@@ -1086,7 +1089,7 @@ interface Capabilities {
 }
 
 interface ProfileRules {
-  readonly fields: readonly ProfileField[] // host, port, database, user, password, sslMode, or path
+  readonly fields: readonly ProfileField[] // host, port, database, user, password, sslMode, channelBinding, or path
   readonly defaultPort: number | null
   readonly urlSchemes: readonly string[] // "postgres", "postgresql"
   readonly files: FileRules | null // how a path is read, for an engine whose databases are files
@@ -1521,7 +1524,7 @@ It fails when a test, a snapshot, or a line of `docs/keys.md` or `docs/cli.md` o
 
 - Unit tests (`*.test.ts`, node:test) next to the code.
 - UI tests drive the real app headlessly on fakes (`openUiTest` in `test/helpers/ui.ts`): press keys, read the screen, assert.
-- Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere. Those of `src/pg`, `src/db`, `src/engines/postgresql` and `test/engines/postgresql` run a second time compiled to a native executable, TLS included, against a server started by the test with the certificates of `test/fixtures/tls/`. `test/cli.int.test.ts` runs the command line itself, with Node and as a native executable.
+- Integration tests (`*.int.test.ts`) run against the Docker Postgres 18 seed. Each test file gets its own database cloned from a template, so parallel runs never interfere. Those of `src/pg`, `src/db`, `src/engines/postgresql` and `test/engines/postgresql` run a second time compiled to a native executable, TLS included, against a server started by the test with the certificates of `test/fixtures/tls/`. Channel binding needs a PostgreSQL that has TLS itself: `test/helpers/tls-server.ts` gives one to a file, in a container of its own. `test/cli.int.test.ts` runs the command line itself, with Node and as a native executable.
 - The test files that run the whole app as a native executable share one, built by the first that needs it (`nativeApp` in `test/helpers/native-app.ts`). It is made in each run, so it is never older than the sources. Its build takes up to a few minutes in CI, beside the other tests, so its time limit only catches a hang.
 - End-to-end scenarios in `test/e2e/` at 80x24 and 160x50.
 - CI (`.github/workflows/ci.yml`) runs the steps of `npm run verify` on Linux, macOS and Windows, the keychain test on macOS and Windows, the clipboard test on all three (on Linux with `xclip`, in a virtual screen), the interface in a pseudo console on Windows (`test/windows-console.int.test.ts`), and, on Linux, the integration tests and `npm run guard:tests`. Windows builds need `zig`, which scriptc links with there. A step runs even when an earlier one failed.

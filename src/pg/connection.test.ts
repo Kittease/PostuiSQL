@@ -22,6 +22,7 @@ import {
   PgError,
   RefusedError,
 } from "../core/errors.ts"
+import { ScramServer, storedPasswords } from "./auth/testing.ts"
 import { connect, parseVersion } from "./connection.ts"
 import { encodeCancelRequest, encodeSslRequest } from "./protocol/encode.ts"
 
@@ -338,6 +339,105 @@ describe("encryption", () => {
       )
     }
     assert.equal(reached, false)
+  })
+})
+
+describe("channel binding", () => {
+  const [example] = storedPasswords
+  assert.ok(example)
+
+  /** The rest of a login with SCRAM, for a server that did not choose its certificate well. */
+  function scramServer(): Promise<number> {
+    const offer = "\0\0\0\x0aSCRAM-SHA-256-PLUS\0SCRAM-SHA-256\0\0"
+    return listen((socket) => {
+      const server = new ScramServer(example?.stored ?? "")
+      const steps: ((message: Buffer) => Buffer)[] = [
+        () => serverMessage("R", offer),
+        (message) => {
+          const first = message.subarray(message.indexOf("n,,"))
+          return serverMessage("R", `\0\0\0\x0b${server.challenge(first).toString("latin1")}`)
+        },
+        (message) => {
+          const final = server.final(message.subarray(5))?.toString("latin1") ?? ""
+          return Buffer.concat([serverMessage("R", `\0\0\0\x0c${final}`), welcome])
+        },
+        () => ready,
+      ]
+      socket.on("data", (message: Buffer) => {
+        const step = steps.shift()
+        if (step !== undefined) {
+          socket.write(step(message))
+        }
+      })
+    })
+  }
+
+  test("with a certificate that gives no hash, prefer logs in and says so", async () => {
+    const port = await listenWithTls(await scramServer(), "ed25519")
+    for (const [channelBinding, warnings] of [
+      [undefined, 1],
+      ["prefer", 1],
+      ["disable", 0],
+    ] as const) {
+      const connection = await connect(
+        target(port, { sslMode: "require", channelBinding }),
+        example.password,
+      )
+      assert.equal(connection.server.encrypted, true)
+      assert.equal(connection.warnings.length, warnings)
+      assert.match(connection.warnings.join(), warnings === 0 ? /^$/ : /is not bound to the cert/)
+      await connection.close()
+    }
+    await assert.rejects(
+      connect(target(port, { sslMode: "require", channelBinding: "require" }), example.password),
+      failsWith("login", /signed in a way that no login can be bound to.*No password was sent/),
+    )
+  })
+
+  test("require never sends the password another way, nor goes without encryption", async () => {
+    for (const request of ["\0\0\0\x03", "\0\0\0\x05salt", "\0\0\0\x0aSCRAM-SHA-256\0\0"]) {
+      let answers = 0
+      const plain = await listen((socket) => {
+        socket.once("data", () => {
+          socket.write(serverMessage("R", request))
+          socket.on("data", () => answers++)
+        })
+      })
+      const port = await listenWithTls(plain)
+      await assert.rejects(
+        connect(target(port, { sslMode: "prefer", channelBinding: "require" }), password),
+        failsWith("login", /did not offer to bind the login to its certificate/),
+      )
+      assert.equal(answers, 0)
+    }
+  })
+
+  test("require refuses a server that asks for nothing", async () => {
+    const port = await listenWithTls(await script(welcome))
+    await assert.rejects(
+      connect(target(port, { sslMode: "require", channelBinding: "require" }), null),
+      failsWith("login", /did not offer to bind the login/),
+    )
+  })
+
+  test("require reports a failure of TLS, without a try in clear text", async () => {
+    let plainAttempts = 0
+    const port = await listen((socket) => {
+      socket.once("data", (chunk: Buffer) => {
+        if (asksForTls(chunk)) {
+          socket.write("S")
+          socket.once("data", () => socket.destroy())
+        } else {
+          plainAttempts++
+          socket.destroy()
+        }
+      })
+    })
+    await assert.rejects(
+      connect(target(port, { sslMode: "prefer", channelBinding: "require" }), password),
+      failsWith("tls", /encrypted/),
+    )
+    assert.equal(plainAttempts, 0)
   })
 })
 

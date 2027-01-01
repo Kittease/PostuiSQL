@@ -12,6 +12,20 @@ export function isSslMode(value: string): value is SslMode {
   return (sslModes as readonly string[]).includes(value)
 }
 
+/** The supported values of `ChannelBinding`. The first one is the default. */
+export const channelBindings = ["prefer", "require", "disable"] as const
+
+/**
+ * Whether a login is bound to the certificate of the server, so that nobody in between can pass it
+ * on: when the server can (`prefer`), always or there is no login (`require`), or never (`disable`).
+ */
+export type ChannelBinding = (typeof channelBindings)[number]
+
+/** Whether a text is a supported `ChannelBinding`. */
+export function isChannelBinding(value: string): value is ChannelBinding {
+  return (channelBindings as readonly string[]).includes(value)
+}
+
 /**
  * Where and how to connect. The password is never part of it, so it is safe to show. `fileTarget`
  * makes the one of an engine whose databases are files.
@@ -31,6 +45,11 @@ export interface ConnectionTarget {
   readonly sslRootCert: string | null
   /** Refuses every write, here and on the server. */
   readonly readOnly: boolean
+  /**
+   * Absent when nobody chose, which means `prefer` unless `PGCHANNELBINDING` chooses, and for an
+   * engine whose `ProfileRules.fields` do not have it.
+   */
+  readonly channelBinding?: ChannelBinding | undefined
   /** The id of its engine. Absent for PostgreSQL. `engineOf` of `src/engines` finds the engine. */
   readonly engine?: string
   /**

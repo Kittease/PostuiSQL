@@ -171,8 +171,8 @@ export class PgError extends ServerError {
  * - `timeout`: it took too long.
  * - `tls`: encryption failed, or the certificate of the server cannot be trusted.
  * - `password-missing`: the server asks for a password and none was given. Ask the user for it.
- * - `login`: the server asks for a login method we do not have, or could not prove that it knows
- *   the password.
+ * - `login`: the server asks for a login method we do not have, could not prove that it knows the
+ *   password, or is not the one that presented the certificate.
  * - `protocol`: what answers does not follow the PostgreSQL protocol.
  * - `lost`: an open connection dropped.
  * - `closed`: we closed it ourselves.

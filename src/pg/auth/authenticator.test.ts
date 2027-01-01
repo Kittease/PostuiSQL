@@ -7,7 +7,7 @@ import {
   encodeSaslResponse,
 } from "../protocol/encode.ts"
 import type { BackendMessage } from "../protocol/messages.ts"
-import { Authenticator } from "./authenticator.ts"
+import { Authenticator, type BindingRules } from "./authenticator.ts"
 import { AuthenticationError, type AuthenticationProblem } from "./errors.ts"
 import { md5Password } from "./md5.ts"
 import { scramProof } from "./scram.ts"
@@ -127,6 +127,87 @@ describe("SCRAM", () => {
     const secret = new Secret(password)
     const answers = [1, 2].map(() => new Authenticator("ada", secret).answer(sasl))
     assert.notDeepEqual(answers[0], answers[1])
+  })
+})
+
+describe("channel binding", () => {
+  const [example] = storedPasswords
+  assert.ok(example)
+  const hash = Buffer.alloc(32, 7)
+  const plain: BackendMessage = { type: "authenticationSasl", mechanisms: ["SCRAM-SHA-256"] }
+
+  function login(rules: Partial<BindingRules>) {
+    const binding = { mode: "prefer", encrypted: true, certificateHash: hash, ...rules } as const
+    return new Authenticator("ada", new Secret(example?.password ?? ""), "abc", binding)
+  }
+
+  function opens(mechanism: string, header: string): Buffer {
+    return encodeSaslInitialResponse(mechanism, Buffer.from(`${header}n=,r=abc`))
+  }
+
+  const bound = opens("SCRAM-SHA-256-PLUS", "p=tls-server-end-point,,")
+
+  test("is used when the server offers it, and the login goes through", () => {
+    for (const mode of ["prefer", "require"] as const) {
+      const authenticator = login({ mode })
+      assert.equal(authenticator.checksBinding, false)
+      assert.deepEqual(authenticator.answer(sasl), bound)
+      assert.equal(authenticator.checksBinding, true)
+      const server = new ScramServer(example.stored, hash)
+      const first = Buffer.from("p=tls-server-end-point,,n=,r=abc")
+      const data = server.challenge(first)
+      const { response } = scramProof(example.password, first, data, hash)
+      assert.deepEqual(
+        authenticator.answer({ type: "authenticationSaslContinue", data }),
+        encodeSaslResponse(response),
+      )
+      const final = server.final(response)
+      assert.ok(final)
+      assert.equal(authenticator.answer({ type: "authenticationSaslFinal", data: final }), null)
+      assert.equal(authenticator.checksBinding, false)
+      assert.equal(authenticator.answer(ok), null)
+      assert.equal(authenticator.warning, null)
+    }
+  })
+
+  test("the server is told when it did not offer it, and only then", () => {
+    const cases: [Partial<BindingRules>, BackendMessage, string][] = [
+      [{}, plain, "y,,"],
+      [{ mode: "disable" }, plain, "n,,"],
+      [{ mode: "disable" }, sasl, "n,,"],
+      [{ encrypted: false, certificateHash: null }, plain, "n,,"],
+      [{ encrypted: false, certificateHash: null }, sasl, "n,,"],
+      [{ certificateHash: null }, plain, "n,,"],
+    ]
+    for (const [rules, request, header] of cases) {
+      const authenticator = login(rules)
+      assert.deepEqual(authenticator.answer(request), opens("SCRAM-SHA-256", header))
+      assert.equal(authenticator.checksBinding, header === "y,,")
+      assert.equal(authenticator.warning, null)
+    }
+  })
+
+  test("with a certificate that has no hash, the login goes on and says so", () => {
+    const authenticator = login({ certificateHash: null })
+    assert.deepEqual(authenticator.answer(sasl), opens("SCRAM-SHA-256", "n,,"))
+    assert.match(authenticator.warning ?? "", /not bound to the certificate.*Ed25519/)
+  })
+
+  test("when it is required, nothing else is answered", () => {
+    const refused = fails("channel-binding", /channel_binding=require.*channel_binding=prefer\.$/)
+    for (const request of [ok, cleartext, md5, plain]) {
+      assert.throws(() => login({ mode: "require" }).answer(request), refused)
+    }
+    for (const encrypted of [true, false]) {
+      const rules: Partial<BindingRules> = { mode: "require", encrypted, certificateHash: null }
+      assert.throws(() => login(rules).answer(sasl), refused)
+    }
+  })
+
+  test("a server that only has the mechanism with binding is refused without it", () => {
+    const only: BackendMessage = { type: "authenticationSasl", mechanisms: ["SCRAM-SHA-256-PLUS"] }
+    assert.deepEqual(login({}).answer(only), bound)
+    assert.throws(() => login({ mode: "disable" }).answer(only), fails("unsupported", /-PLUS/))
   })
 })
 

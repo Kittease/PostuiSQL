@@ -1,14 +1,29 @@
-// The client side of SCRAM-SHA-256 (RFC 5802 and RFC 7677), without channel binding. Each function
-// takes and returns the data of the SASL messages.
+// The client side of SCRAM-SHA-256 (RFC 5802 and RFC 7677), with or without channel binding. Each
+// function takes and returns the data of the SASL messages.
 import { createHash, createHmac, pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto"
 import { AuthenticationError } from "./errors.ts"
 import { saslprep } from "./saslprep.ts"
 
 /** The name of the mechanism, as the server offers it. */
 export const scramSha256 = "SCRAM-SHA-256"
+/** The same with channel binding: the login is then only good for one server certificate. */
+export const scramSha256Plus = "SCRAM-SHA-256-PLUS"
 
-/** Says that the client does not support channel binding, and names no other user to act as. */
-const header = "n,,"
+/**
+ * What the client says about channel binding: it does without (`n`), it could but the server did not
+ * offer it (`y`), or it does it (`p`). The server refuses `y` when it did offer it: someone between
+ * the two then took the offer away. None of them names another user to act as.
+ */
+export const scramHeaders = {
+  without: "n,,",
+  notOffered: "y,,",
+  bound: "p=tls-server-end-point,,",
+} as const
+
+/** One of `scramHeaders`. */
+export type ScramHeader = (typeof scramHeaders)[keyof typeof scramHeaders]
+
+const noBytes: Buffer = Buffer.alloc(0)
 const keyLength = 32
 /**
  * PostgreSQL uses 4096 unless `scram_iterations` says otherwise. The hash blocks the program, about
@@ -28,16 +43,28 @@ export function scramNonce(): string {
 }
 
 /** Opens the exchange. The user is left empty: PostgreSQL uses the one of the startup message. */
-export function scramFirstMessage(nonce: string): Buffer {
+export function scramFirstMessage(
+  nonce: string,
+  header: ScramHeader = scramHeaders.without,
+): Buffer {
   return Buffer.from(`${header}n=,r=${nonce}`, "latin1")
 }
 
 /**
  * Answers the challenge of the server with a proof that we know the password. `firstMessage` is
  * what we sent, and `challenge` what the server replied.
+ *
+ * @param certificateHash what the login is bound to, when the first message says that it is.
  */
-export function scramProof(password: string, firstMessage: Buffer, challenge: Buffer): ScramProof {
+export function scramProof(
+  password: string,
+  firstMessage: Buffer,
+  challenge: Buffer,
+  certificateHash: Buffer = noBytes,
+): ScramProof {
   const first = firstMessage.toString("latin1")
+  // The header ends with the second comma.
+  const header = firstMessage.subarray(0, first.indexOf(",", first.indexOf(",") + 1) + 1)
   const { nonce, salt, iterations } = readChallenge(challenge)
   if (!nonce.startsWith(first.slice(first.indexOf(",r=") + 3))) {
     throw new AuthenticationError(
@@ -46,7 +73,8 @@ export function scramProof(password: string, firstMessage: Buffer, challenge: Bu
     )
   }
 
-  const unproven = `c=${Buffer.from(header, "latin1").toString("base64")},r=${nonce}`
+  const binding = Buffer.concat([header, certificateHash]).toString("base64")
+  const unproven = `c=${binding},r=${nonce}`
   const exchange = Buffer.concat([
     firstMessage.subarray(header.length),
     Buffer.from(",", "latin1"),

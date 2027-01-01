@@ -13,6 +13,8 @@ const keepAliveDelayMs = 30_000
 export interface OpenSocket {
   readonly socket: net.Socket
   readonly encrypted: boolean
+  /** The certificate that the server presented, in DER. Null without encryption. */
+  readonly certificate: Buffer | null
 }
 
 /** The sockets opened for one purpose. Once destroyed, it lets no other one live. */
@@ -84,14 +86,13 @@ export async function openSocket(
     encrypts && checksCertificate(target, sslMode) ? readAuthorities(target) : null
   const socket = await dial(target, track)
   if (!encrypts) {
-    return { socket, encrypted: false }
+    return { socket, encrypted: false, certificate: null }
   }
   if (await offersEncryption(socket, target)) {
-    const secure = await encrypt(socket, target, sslMode, authorities, track)
-    return { socket: secure, encrypted: true }
+    return encrypt(socket, target, sslMode, authorities, track)
   }
   if (sslMode === "prefer") {
-    return { socket, encrypted: false }
+    return { socket, encrypted: false, certificate: null }
   }
   throw new ConnectionError(
     "tls",
@@ -182,7 +183,7 @@ function encrypt(
   sslMode: SslMode,
   authorities: string[] | null,
   track: (socket: net.Socket) => void,
-): Promise<net.Socket> {
+): Promise<OpenSocket> {
   return new Promise((resolve, reject) => {
     const secure = tls.connect({
       socket,
@@ -203,7 +204,13 @@ function encrypt(
         ),
       ),
     )
-    secure.once("secureConnect", () => resolve(secure))
+    secure.once("secureConnect", () =>
+      resolve({
+        socket: secure,
+        encrypted: true,
+        certificate: secure.getPeerCertificate().raw ?? null,
+      }),
+    )
     track(secure)
   })
 }

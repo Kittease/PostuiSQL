@@ -3,14 +3,17 @@
 import { readFileSync } from "node:fs"
 import { type AddressInfo, connect, createServer, type Server, type Socket } from "node:net"
 import { after } from "node:test"
-import { TLSSocket } from "node:tls"
+import { connect as connectTls, TLSSocket } from "node:tls"
 import { fileURLToPath } from "node:url"
 
 /** What a request to cancel has in place of the version of the protocol. */
 const cancelRequestCode = 80877102
 
+/** A certificate of `test/fixtures/tls/` whose key is there too. */
+export type CertificateName = "server" | "self-signed" | "sha384" | "ed25519"
+
 /** The path of a certificate of `test/fixtures/tls/`, all made for `localhost`. */
-export function certificate(name: "ca" | "server" | "self-signed"): string {
+export function certificate(name: "ca" | CertificateName): string {
   return fileURLToPath(new URL(`../fixtures/tls/${name}.crt`, import.meta.url))
 }
 
@@ -52,7 +55,7 @@ export async function closedPort(): Promise<number> {
  */
 export function listenWithTls(
   serverPort: number,
-  name: "server" | "self-signed" = "server",
+  name: CertificateName = "server",
 ): Promise<number> {
   const cert = readFileSync(certificate(name))
   const key = readFileSync(certificate(name).replace(/crt$/, "key"))
@@ -71,6 +74,57 @@ export function listenWithTls(
       server.pipe(secure)
     })
   })
+}
+
+/** Someone between the client and a server that has TLS, who reads all that they say. */
+export interface Eavesdropper {
+  readonly port: number
+  /** What the clients sent so far once it was decrypted, one character for each byte. */
+  heard(): string
+}
+
+/**
+ * Listens in front of a PostgreSQL server that has TLS. It decrypts what each client sends, with a
+ * certificate of its own, and encrypts it again for the server. With the certificate of the server,
+ * nobody can notice it.
+ *
+ * @param change what the clients receive in place of some bytes of the server.
+ */
+export async function eavesdrop(
+  serverPort: number,
+  name: CertificateName,
+  change: (fromServer: Buffer) => Buffer = (bytes) => bytes,
+): Promise<Eavesdropper> {
+  const cert = readFileSync(certificate(name))
+  const key = readFileSync(certificate(name).replace(/crt$/, "key"))
+  let text = ""
+  const port = await listen((socket) => {
+    const upstream = connect(serverPort, "127.0.0.1")
+    upstream.on("error", () => {})
+    upstream.on("close", () => socket.destroy())
+    socket.on("close", () => upstream.destroy())
+    socket.once("data", (request: Buffer) => {
+      upstream.write(request)
+      // The server accepts to encrypt.
+      upstream.once("data", (answer: Buffer) => {
+        const server = connectTls({ socket: upstream, rejectUnauthorized: false })
+        server.on("error", () => {})
+        server.once("secureConnect", () => {
+          socket.write(answer)
+          const client = new TLSSocket(socket, { isServer: true, cert, key })
+          client.on("error", () => {})
+          client.on("data", (chunk: Buffer) => {
+            text += chunk.toString("latin1")
+            server.write(chunk)
+          })
+          server.on("data", (chunk: Buffer) => client.write(change(chunk)))
+          server.on("close", () => client.destroy())
+          client.on("close", () => server.destroy())
+        })
+      })
+    })
+  })
+  return { port, heard: () => text }
 }
 
 /** A way to the server that keeps the requests to cancel until it is told to pass them on. */

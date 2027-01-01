@@ -1,8 +1,14 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { AuthenticationError, type AuthenticationProblem } from "./errors.ts"
-import { checkServerSignature, scramFirstMessage, scramNonce, scramProof } from "./scram.ts"
-import { rfcExchange, ScramServer, storedPasswords } from "./testing.ts"
+import {
+  checkServerSignature,
+  scramFirstMessage,
+  scramHeaders,
+  scramNonce,
+  scramProof,
+} from "./scram.ts"
+import { boundExchanges, rfcExchange, ScramServer, storedPasswords } from "./testing.ts"
 
 const { password, first, challenge, response, final } = rfcExchange
 
@@ -25,6 +31,43 @@ test("the example of RFC 7677 gives the same messages", () => {
   assert.equal(proof.response.toString(), response)
   assert.equal(`v=${proof.serverSignature.toString("base64")}`, final)
   checkServerSignature(proof.serverSignature, Buffer.from(final))
+})
+
+describe("channel binding", () => {
+  const hash = Buffer.from(boundExchanges.certificateHash, "hex")
+
+  for (const [name, header, binding, expected] of [
+    ["not offered by the server", scramHeaders.notOffered, undefined, boundExchanges.notOffered],
+    ["to the certificate", scramHeaders.bound, hash, boundExchanges.bound],
+  ] as const) {
+    test(`${name} is in the proof and in the signature of the server`, () => {
+      const message = Buffer.from(first.replace("n,,", header))
+      const proof = scramProof(password, message, Buffer.from(challenge), binding)
+      assert.equal(proof.response.toString(), expected.response)
+      checkServerSignature(proof.serverSignature, Buffer.from(expected.final))
+    })
+  }
+
+  test("is the start of the first message", () => {
+    assert.equal(
+      scramFirstMessage("abc", scramHeaders.bound).toString(),
+      "p=tls-server-end-point,,n=,r=abc",
+    )
+    assert.equal(scramFirstMessage("abc", scramHeaders.notOffered).toString(), "y,,n=,r=abc")
+  })
+
+  test("to the certificate of someone else is refused by the server", () => {
+    const [{ password: typed, stored }] = storedPasswords as [(typeof storedPasswords)[number]]
+    for (const [theirs, isAccepted] of [
+      [hash, true],
+      [Buffer.alloc(32), false],
+    ] as const) {
+      const server = new ScramServer(stored, theirs)
+      const message = scramFirstMessage("abc", scramHeaders.bound)
+      const proof = scramProof(typed, message, server.challenge(message), hash)
+      assert.equal(server.final(proof.response) !== null, isAccepted)
+    }
+  })
 })
 
 test("the first message has no channel binding, no user, and a new nonce", () => {

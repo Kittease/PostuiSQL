@@ -15,15 +15,17 @@ import type { SessionConnection } from "../core/lasting.ts"
 import { type CancelRequest, maxTimeoutMs, Requests } from "../core/requests.ts"
 import type { ResultSet, Value } from "../core/result.ts"
 import type { TypeDefinition } from "../core/type-definition.ts"
-import { Authenticator } from "./auth/authenticator.ts"
+import { Authenticator, type BindingRules } from "./auth/authenticator.ts"
+import { certificateHash } from "./auth/certificate.ts"
 import { AuthenticationError } from "./auth/errors.ts"
+import { scramNonce } from "./auth/scram.ts"
 import { sendCancelRequest } from "./cancel.ts"
 import { Channel } from "./channel.ts"
 import { encodeStartup } from "./protocol/encode.ts"
 import { toPgError } from "./results.ts"
 import { endTransaction, Runner, runQuery } from "./runner.ts"
 import { type SessionSetup, setUpSession } from "./session.ts"
-import { isLocalSocket, openSocket, SocketList, timeoutError } from "./socket.ts"
+import { addressOf, isLocalSocket, openSocket, SocketList, timeoutError } from "./socket.ts"
 import { type CodecRegistry, createTypeRegistry } from "./types/index.ts"
 
 const defaultTimeoutMs = 10_000
@@ -48,7 +50,8 @@ export interface ConnectOptions extends RequestOptions {
  * Opens a session on a server. `openConnection` gives one that connects again when it drops.
  *
  * With `sslMode` `prefer`, a server that offers encryption but fails to set it up, or that refuses
- * this user when encrypted, is tried again without encryption.
+ * this user when encrypted, is tried again without encryption. It is not with `channelBinding`
+ * `require`, nor when someone between us and the server was found out.
  */
 export async function connect(
   target: ConnectionTarget,
@@ -92,7 +95,8 @@ async function open(
   options: ConnectOptions,
   sockets: SocketList,
 ): Promise<SessionConnection> {
-  if (target.sslMode !== "prefer") {
+  // Without encryption there is nothing to bind the login to.
+  if (target.sslMode !== "prefer" || target.channelBinding === "require") {
     return openWith(target.sslMode, target, password, options, sockets)
   }
   try {
@@ -127,10 +131,26 @@ async function openWith(
   options: ConnectOptions,
   sockets: SocketList,
 ): Promise<SessionConnection> {
-  const { socket, encrypted } = await openSocket(target, sslMode, (opened) => sockets.add(opened))
+  const { socket, encrypted, certificate } = await openSocket(target, sslMode, (opened) =>
+    sockets.add(opened),
+  )
+  const mode = target.channelBinding ?? "prefer"
+  if (mode === "require" && !encrypted) {
+    throw new ConnectionError(
+      "tls",
+      `The connection to ${addressOf(target)} is not encrypted, and channel_binding=require needs it. No password was sent. Use sslmode=require on a server that has TLS, or choose channel_binding=prefer.`,
+    )
+  }
   const channel = new Channel(socket)
   try {
-    const warnings = await logIn(channel, target, password, options, encrypted)
+    const binding: BindingRules = {
+      mode,
+      encrypted,
+      certificateHash:
+        certificate === null || mode === "disable" ? null : certificateHash(certificate),
+    }
+    const authenticator = new Authenticator(target.user, password, scramNonce(), binding)
+    const warnings = await logIn(channel, target, authenticator, options, encrypted)
     const setup = await setUpSession((sql) => runQuery(channel, sql), serverLimit(options))
     const server = describeServer(channel, encrypted)
     return new ServerSession(channel, target, server, setup, warnings)
@@ -151,17 +171,24 @@ function serverLimit({ statementTimeoutMs }: ConnectOptions): number | null {
 async function logIn(
   channel: Channel,
   target: ConnectionTarget,
-  password: Secret | undefined,
+  authenticator: Authenticator,
   options: ConnectOptions,
   encrypted: boolean,
 ): Promise<string[]> {
-  const authenticator = new Authenticator(target.user, password)
   const warnings: string[] = []
   let authenticated = false
   await channel.exchange(encodeStartup(startupParameters(target, options)), (message) => {
     switch (message.type) {
-      case "errorResponse":
-        throw toPgError(message.fields)
+      case "errorResponse": {
+        const error = toPgError(message.fields)
+        // Not an error of the server: it would be tried again without encryption.
+        throw authenticator.checksBinding && refusesConnection(error)
+          ? new ConnectionError(
+              "login",
+              `${addressOf(target)} refused the login because the encrypted connection does not lead straight to it: something between you and the server decrypts what you send. If it is a proxy that you trust, choose channel_binding=disable.`,
+            )
+          : error
+      }
       case "noticeResponse":
         if (message.fields.severity === "WARNING") {
           warnings.push(message.fields.message)
@@ -197,7 +224,7 @@ async function logIn(
       }
     }
   })
-  return warnings
+  return authenticator.warning === null ? warnings : [...warnings, authenticator.warning]
 }
 
 function startupParameters(
