@@ -63,7 +63,7 @@ const longestMs = 2 ** 31 - 1
 
 /**
  * The time limit of a build started by a test: `ms`, or none in practice when builds queue, because
- * the wait for a slot has no limit.
+ * the wait for a slot has no limit. `scriptc.ts` then limits the compile itself, from its slot on.
  */
 export function buildLimit(ms: number, env: Environment = process.env): number {
   return readQueue(env) === null ? ms : longestMs

@@ -61,7 +61,7 @@ If the orchestrator sends you review feedback, address it with new commits on th
 ## Shared machine
 
 - `POSTUISQL_JOBS=<n>` runs at most `n` test files at the same time. `POSTUISQL_SLOTS=<n>` lets at most `n` compiles run on the whole machine: the others wait in a queue, in `POSTUISQL_SLOTS_DIR`, an absolute path that every worktree must share. Unset, they limit nothing.
-- When they are set, keep them for every command, and run tests with `npm test` or `node scripts/test.ts <file>`: `node --test` does not read `POSTUISQL_JOBS`. A command that seems to do nothing can be waiting for its slot: let it wait.
+- When they are set, keep them for every command, and run tests with `npm test` or `node scripts/test.ts <file>`: `node --test` does not read `POSTUISQL_JOBS`. A command that seems to do nothing can be waiting for its slot: let it wait. Once it has its slot, a compile that does not end in 10 minutes is given up, and says so.
 - Start scriptc only through `scripts/build.ts` or `runScriptc` of `scripts/scriptc.ts`, which take the slot. A test that limits the time of a build uses `buildLimit` of `scripts/limits.ts`. One that runs the whole app as a native executable gets it from `nativeApp` of `test/helpers/native-app.ts`, which builds it once for a run.
 
 ## Native check
