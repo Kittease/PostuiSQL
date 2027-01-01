@@ -19,6 +19,14 @@ export function missingSshError(): ConnectionError {
   )
 }
 
+/** The error when `ssh` was still opening the tunnel at the end of the time it was given. */
+export function slowSshError({ host }: SshServer, limitMs: number): ConnectionError {
+  return new ConnectionError(
+    "timeout",
+    `${host} did not open the tunnel in ${limitMs / 1000} seconds. Check its address, its port and your network.`,
+  )
+}
+
 /**
  * The error when `ssh` ended before the tunnel was ready.
  *

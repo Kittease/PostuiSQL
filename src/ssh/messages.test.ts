@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import * as said from "../../test/helpers/ssh-output.ts"
 import type { ConnectionProblem } from "../core/index.ts"
-import { endedSshError, missingSshError, refusedForwardError } from "./messages.ts"
+import { endedSshError, missingSshError, refusedForwardError, slowSshError } from "./messages.ts"
 
 const server = { user: null, host: "bastion", port: null }
 
@@ -129,6 +129,15 @@ test("the SSH server tells why it does not reach the database", () => {
   assert.equal(
     refusedForwardError(server, "2001:db8::5", 5432, said.prohibitedForward)?.message,
     "bastion does not allow tunnels to [2001:db8::5]:5432. Ask who runs it.",
+  )
+})
+
+test("a tunnel that takes too long to open says how long it had", () => {
+  const error = slowSshError(server, 30_000)
+  assert.equal(error.problem, "timeout")
+  assert.equal(
+    error.message,
+    "bastion did not open the tunnel in 30 seconds. Check its address, its port and your network.",
   )
 })
 
