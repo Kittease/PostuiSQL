@@ -631,11 +631,13 @@ function readWaiting(waiting: WaitingRows): RowPage {
 
 /** The values of a row as texts. Takes note of what its columns hold. */
 function textsOf(row: readonly unknown[], classes: readonly HeldClasses[]): Value[] {
-  const texts = row.map(textOf)
-  for (const [index, held] of classes.entries()) {
-    held.add(row[index], texts[index] ?? null)
-  }
-  return texts
+  // Neither `row[index]`, for the reason of `jsonObjectOf` of src/core/json.ts, nor `entries()`, which
+  // makes a pair for each cell: a large read then took 20 % longer.
+  return row.map((value, index) => {
+    const text = textOf(value)
+    classes[index]?.add(value, text)
+    return text
+  })
 }
 
 function checkInside(command: string): void {

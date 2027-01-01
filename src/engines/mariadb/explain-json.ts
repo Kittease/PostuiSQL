@@ -1,10 +1,9 @@
 // Reads the JSON of `EXPLAIN FORMAT=JSON` and `ANALYZE FORMAT=JSON` of MariaDB.
 // See https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/analyze-and-explain-statements/analyze-format-json.
+import { type JsonObject, jsonObjectOf } from "../../core/json.ts"
 import type { PlanDetail, QueryPlan } from "../../core/plan.ts"
 import type { PlannedKind } from "../mysql/explain-run.ts"
 import { accessOf, PlanFormatError, planOf, type Step } from "../mysql/plan-steps.ts"
-
-type JsonObject = Record<string, unknown>
 
 /** What a plan is the one of. */
 export interface Planned {
@@ -64,13 +63,13 @@ export function readJson(text: string, { kind, limited }: Planned): QueryPlan {
   } catch {
     throw new PlanFormatError("it is not valid JSON")
   }
-  const whole = objectOf(answer)
-  const block = whole === null ? null : objectOf(whole.query_block)
+  const whole = jsonObjectOf(answer)
+  const block = whole === null ? null : jsonObjectOf(whole.get("query_block"))
   if (whole === null || block === null) {
     throw new PlanFormatError("it has no query_block")
   }
   const word = { select: "Select", insert: "Insert", update: "Update", delete: "Delete" }[kind]
-  const planning = objectOf(whole.query_optimization)
+  const planning = jsonObjectOf(whole.get("query_optimization"))
   return {
     root: planOf(blockStep(block, kind === "select" ? null : word, false, limited)),
     planningMs: planning === null ? null : numberIn(planning, "r_total_time_ms"),
@@ -79,23 +78,17 @@ export function readJson(text: string, { kind, limited }: Planned): QueryPlan {
   }
 }
 
-function objectOf(value: unknown): JsonObject | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as JsonObject)
-    : null
-}
-
 function listOf(value: unknown): unknown[] | null {
   return Array.isArray(value) ? (value as unknown[]) : null
 }
 
 function numberIn(source: JsonObject, name: string): number | null {
-  const value = source[name]
+  const value = source.get(name)
   return typeof value === "number" ? value : null
 }
 
 function textIn(source: JsonObject, name: string): string | null {
-  const value = source[name]
+  const value = source.get(name)
   return typeof value === "string" ? value : null
 }
 
@@ -105,10 +98,10 @@ function holdsStep(value: unknown): boolean {
   if (list !== null) {
     return list.some(holdsStep)
   }
-  const source = objectOf(value)
+  const source = jsonObjectOf(value)
   return (
     source !== null &&
-    Object.keys(source).some((key) => steps.has(key.replace(mark, "")) || holdsStep(source[key]))
+    [...source].some(([key, inner]) => steps.has(key.replace(mark, "")) || holdsStep(inner))
   )
 }
 
@@ -123,11 +116,10 @@ function contentOf(source: JsonObject, apart: boolean): Content {
   const below: Step[] = []
   const details: PlanDetail[] = []
   const tables: Step[] = []
-  for (const marked of Object.keys(source)) {
+  for (const [marked, value] of source) {
     const key = marked.replace(mark, "")
-    const value = source[marked]
     const list = listOf(value)
-    const inner = objectOf(value)
+    const inner = jsonObjectOf(value)
     if (key === "nested_loop" && list !== null) {
       tables.push(...itemsOf(list, apart, false))
     } else if (list !== null && (lists.has(key) || holdsStep(list))) {
@@ -135,7 +127,7 @@ function contentOf(source: JsonObject, apart: boolean): Content {
       below.push(...itemsOf(list, apart, key === "subqueries"))
     } else if (inner !== null && marked !== key) {
       tables.push(stepOf(key, inner, apart, false))
-    } else if (inner !== null && (steps.has(key) || holdsStep(inner))) {
+    } else if (inner !== null && (steps.has(key) || holdsStep(value))) {
       below.push(stepOf(key, inner, apart, false))
     } else if (!placed.has(key)) {
       details.push({ name: key, value: detailText(value) })
@@ -152,9 +144,8 @@ function contentOf(source: JsonObject, apart: boolean): Content {
 function itemsOf(list: readonly unknown[], apart: boolean, cut: boolean): Step[] {
   const found: Step[] = []
   for (const item of list) {
-    const source = objectOf(item)
-    for (const key of source === null ? [] : Object.keys(source)) {
-      const inner = objectOf(source?.[key])
+    for (const [key, value] of jsonObjectOf(item) ?? []) {
+      const inner = jsonObjectOf(value)
       if (inner !== null) {
         found.push(stepOf(key.replace(mark, ""), inner, apart, cut))
       }
@@ -265,9 +256,9 @@ function tableStep(source: JsonObject, apart: boolean, cut: boolean): Step {
       ? { type: reason, label: reason }
       : access === null
         ? { type: "Table", label: `Table ${table}` }
-        : accessOf(access, table, index, source.using_index === true)
+        : accessOf(access, table, index, source.get("using_index") === true)
   // The row of a key with a known value is read to plan the statement. It counts as never read.
-  const isPlanned = type === "Single row" && source.r_loops === 0
+  const isPlanned = type === "Single row" && source.get("r_loops") === 0
   const loops = isPlanned ? null : numberIn(source, "r_loops")
   return {
     label,
@@ -284,7 +275,7 @@ function tableStep(source: JsonObject, apart: boolean, cut: boolean): Step {
     ms: sumIn(source, ["r_table_time_ms", "r_other_time_ms"], loops),
     apart,
     // The semi-joins that only look for one row.
-    cut: cut || source.first_match !== undefined || source.not_exists === true,
+    cut: cut || source.get("first_match") !== undefined || source.get("not_exists") === true,
     readsAll: false,
     details,
     below,
@@ -301,9 +292,9 @@ function otherStep(key: string, source: JsonObject, apart: boolean, cut: boolean
   const isJoin = key === "block-nl-join"
   // Sorting one table reads it, and its time has that. A temporary table is made before.
   const readsBelow =
-    key === "filesort" && Object.keys(source).some((name) => name.replace(mark, "") === "table")
+    key === "filesort" && [...source.keys()].some((name) => name.replace(mark, "") === "table")
   // `materialized` only holds what makes the table.
-  const inner = key === "materialized" ? objectOf(source.materialization) : null
+  const inner = key === "materialized" ? jsonObjectOf(source.get("materialization")) : null
   const { below, details } = contentOf(inner ?? source, !readsBelow)
   const type = typeOf(key, source)
   const sortKey = textIn(source, "sort_key")

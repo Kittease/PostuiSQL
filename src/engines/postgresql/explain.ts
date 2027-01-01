@@ -6,6 +6,7 @@ import {
   RefusedError,
   type TransactionState,
 } from "../../core/index.ts"
+import { type JsonObject, jsonObjectOf } from "../../core/json.ts"
 import type * as shared from "../../core/plan.ts"
 import { splitStatements } from "../../sql/statements.ts"
 import { postgresqlDialect } from "./dialect.ts"
@@ -130,8 +131,6 @@ interface Surroundings {
   cutShort: boolean
 }
 
-type JsonObject = Record<string, unknown>
-
 /**
  * Reads the output of `EXPLAIN (FORMAT JSON)`, with or without ANALYZE.
  *
@@ -157,7 +156,7 @@ export function parseExplain(text: string): QueryPlan[] {
 
 function readQuery(query: JsonObject): QueryPlan {
   const drafts: Draft[] = []
-  readNode(drafts, asObject(query.Plan, "Plan"), -1, { processes: 1, cutShort: false })
+  readNode(drafts, asObject(query.get("Plan"), "Plan"), -1, { processes: 1, cutShort: false })
   chargeDeferred(drafts)
   return {
     root: finishNode(drafts, 0, slowestOf(drafts)),
@@ -205,7 +204,7 @@ function readNode(
     alias: optionalText(plan, "Alias"),
     index: optionalText(plan, "Index Name"),
     subplan: optionalText(plan, "Subplan Name"),
-    deferred: plan["Parent Relationship"] === "InitPlan",
+    deferred: plan.get("Parent Relationship") === "InitPlan",
     startupCost: requiredNumber(plan, "Startup Cost"),
     totalCost: requiredNumber(plan, "Total Cost"),
     estimatedRows: requiredNumber(plan, "Plan Rows"),
@@ -223,13 +222,13 @@ function readNode(
   const childrenCutShort =
     // With fewer rows than its limit, it is the input that ended.
     (type === "Limit" && draft.actualRows !== null && draft.actualRows >= draft.estimatedRows) ||
-    (cutShort && !readsAllItsInput(type, plan.Strategy))
-  const children: unknown = plan.Plans ?? []
+    (cutShort && !readsAllItsInput(type, plan.get("Strategy")))
+  const children: unknown = plan.get("Plans") ?? []
   if (!Array.isArray(children)) throw new PlanFormatError(`Plans of ${type} is not a list`)
   const plans: unknown[] = children
   for (const item of plans) {
     const child = asObject(item, `a node below ${type}`)
-    const relationship = child["Parent Relationship"]
+    const relationship = child.get("Parent Relationship")
     const isSubquery = relationship === "InitPlan" || relationship === "SubPlan"
     const isCte = (optionalText(child, "Subplan Name") ?? "").startsWith("CTE ")
     const at = readNode(drafts, child, position, {
@@ -459,8 +458,8 @@ function finishNode(drafts: Draft[], position: number, slowest: number): PlanNod
 
 function readDetails(source: JsonObject, fields: ReadonlySet<string>): PlanDetail[] {
   const details: PlanDetail[] = []
-  for (const name of Object.keys(source)) {
-    if (!fields.has(name)) details.push({ name, value: detailText(source[name]) })
+  for (const [name, value] of source) {
+    if (!fields.has(name)) details.push({ name, value: detailText(value) })
   }
   return details
 }
@@ -476,21 +475,22 @@ function detailText(value: unknown): string {
 }
 
 function asObject(value: unknown, what: string): JsonObject {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  const object = jsonObjectOf(value)
+  if (object === null) {
     throw new PlanFormatError(`${what} is missing or is not an object`)
   }
-  return value as JsonObject
+  return object
 }
 
 function optionalText(source: JsonObject, name: string): string | null {
-  const value = source[name]
+  const value = source.get(name)
   if (value === undefined) return null
   if (typeof value !== "string") throw new PlanFormatError(`${name} is not a text`)
   return value
 }
 
 function optionalNumber(source: JsonObject, name: string): number | null {
-  const value = source[name]
+  const value = source.get(name)
   if (value === undefined) return null
   if (typeof value !== "number") throw new PlanFormatError(`${name} is not a number`)
   return value

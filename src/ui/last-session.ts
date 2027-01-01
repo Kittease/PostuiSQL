@@ -2,6 +2,7 @@
 // the table to open again. A connection from a URL is never written there, not even its host.
 import { join } from "node:path"
 import type { ActiveProfile, RelationRef, ScopedRef, Services } from "../core/index.ts"
+import { type JsonObject, jsonObjectOf } from "../core/json.ts"
 import { rowNumberIn, wholeTableSql } from "../db/linked-rows.ts"
 import { notify, openObject } from "./actions.ts"
 import { dialectOf } from "./engine.ts"
@@ -15,16 +16,8 @@ export function lastSessionPath({ config }: Services): string {
   return join(config.directories.state, "session.json")
 }
 
-type JsonObject = Record<string, unknown>
-
-function objectOf(value: unknown): JsonObject | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as JsonObject)
-    : null
-}
-
 function textOf(source: JsonObject | null, key: string): string | null {
-  const value = source?.[key]
+  const value = source?.get(key)
   return typeof value === "string" ? value : null
 }
 
@@ -36,14 +29,14 @@ export function parseLastSession(text: string): LastSession | null {
   } catch {
     return null
   }
-  const root = objectOf(content)
-  const profile = objectOf(root?.profile)
+  const root = jsonObjectOf(content)
+  const profile = jsonObjectOf(root?.get("profile"))
   const scope = textOf(profile, "scope")
   const name = textOf(profile, "name")
   if ((scope !== "repo" && scope !== "user") || name === null) {
     return null
   }
-  const table = objectOf(root?.table)
+  const table = jsonObjectOf(root?.get("table"))
   const schema = textOf(table, "schema")
   const relation = textOf(table, "name")
   return {
