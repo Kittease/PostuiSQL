@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { test } from "node:test"
 import { same } from "../../../test/helpers/sqlite.ts"
+import { removeFolder } from "../../config/disk.ts"
 import { systemEnvironment } from "../../config/paths.ts"
 import { pathOfUrl, sqliteProfile } from "./profile-rules.ts"
 
@@ -66,14 +67,17 @@ test("a relative path starts from the directory that is given, or from the curre
 
 test("a database is an empty file, or one that starts as SQLite does", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "postuisql-"))
-  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  t.after(() => removeFolder(folder))
   const write = (name: string, content: string) => {
     writeFileSync(join(folder, name), content)
     return join(folder, name)
   }
   assert.equal(files.isDatabase(write("empty é #1", "")), true)
   assert.equal(files.isDatabase(write("notes", "SQLite format 3\0 and the rest")), true)
+  // Its first bytes are read too, which an empty file does not need.
+  assert.equal(files.isDatabase(write("notes é 漢.db", "SQLite format 3\0 and the rest")), true)
   assert.equal(files.isDatabase(write("text.db", "SQLite format 3, or so")), false)
+  assert.equal(files.isDatabase(write("text é 漢.db", "SQLite format 3, or so")), false)
   assert.equal(files.isDatabase(write("short.db", "SQL")), false)
   assert.equal(files.isDatabase(join(folder, "missing.db")), false)
   assert.equal(files.isDatabase(`${folder}\0`), false)
