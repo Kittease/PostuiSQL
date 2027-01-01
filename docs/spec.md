@@ -1165,9 +1165,17 @@ A capability is added when the interface has something to hide or to say differe
 
 - The file is open in a process of its own, for each connection, started by `connect` and by nothing else. `node:sqlite` blocks the process that calls it: in ours, a long statement would stop the interface. The executable starts itself again (`fork` of `owner.ts`), and Node starts the same module.
 - The process answers one question at a time. An answer holds at most 5,000 rows and about a million characters, so that reading it never delays a frame: a statement of 10 s pauses the program for about 30 ms at most.
-- A statement runs to its end before its first rows arrive, and they wait in the process: stopped half-way, it would keep the file locked. What reads a large table must ask for windows.
+- A statement runs to its end before its first rows arrive: stopped half-way, it would keep the file locked. With `query` and `execute`, the rows wait in the memory of the process. What reads a large table asks for windows, or opens a portal.
+- A portal puts the rows of a query in a temporary table, `temp.postuisql_waiting_rows`, and reads its pages there: a million rows take about 100 ms to write and never fill the memory. The table is dropped after the last page, or when the portal is closed.
+  - Its columns have no type, so each value keeps its class. One of them is `NOT NULL`, which makes SQLite able to undo that statement alone: when the disk is full, the transaction of the user stays as it was, and the error says that there is no room for the temporary file.
+  - `PortalOptions.maxRows` says how many rows will be read at most, and SQLite then looks for no more. `query --limit` and the reports give it. The other engines, which stop a portal on the way, ignore it.
+  - After `PRAGMA query_only = ON`, no temporary table can be made, and the rows wait in memory. So do those of `INSERT ... RETURNING` and of a `PRAGMA`, which cannot be part of another statement.
+  - What `changes()` and `last_insert_rowid()` say after an export is about this table.
 - To stop a statement is to end its process, which takes a few milliseconds: SQLite gives no other way here. The file is opened again at once, because a change that was half written is undone by the next connection that can write. The error and `Connection.warnings` say what is lost: the open transaction, the temporary tables, the attached files and the settings made with `PRAGMA`. When nothing is lost, nothing is said.
-- So a request that runs in the background must not be aborted while the user has a transaction open.
+- So a request that is given up does not always stop its statement (`src/engines/sqlite/datasource.ts`). Who asked is told at once, and:
+  - For a window or a count, the statement is stopped after 100 ms, and never when the session has something to lose. It then goes to its end, and what comes next waits for it.
+  - For a statement that the user stops, or an export, it is stopped at once, unless a transaction is open.
+  - Once the rows of an export are written, closing its portal is enough.
 - The path is the `database` of the target. A file that is missing is refused, never created. Each reason not to open one has its sentence: missing, a folder, not a database, locked by another program for 5 s, or left in the middle of a change by a crash, which a read-only connection cannot undo.
 - What only reads, a read-only profile or a transaction with `readOnly`, has a connection that SQLite opens to read, with no room to attach a file (`limits: { attach: 0 }`). Both are needed: `VACUUM INTO` attaches the file that it writes, and creates it through a connection that is only open to read. SQL can change neither. So nothing reads the statements to refuse them: SQLite does, whatever is typed. `src/engines/sqlite/read-only.ts` has it.
   - A read-only profile therefore has no `ATTACH`. Temporary tables stay possible: they are not in the file.
@@ -1188,7 +1196,16 @@ A capability is added when the interface has something to hide or to say differe
 - `node:sqlite` puts U+FFFD in place of the bytes of a text that are not UTF-8, and does not say so. Every text with that character is therefore locked, one that really holds it included. A lock also covers the cells of a row whose key has such a value, its deletion and its copy (`src/ui/queue/value-lock.ts`).
 - What writes values gives the type of each parameter (`ListedStatement.paramTypes`), so that it is bound as its class. A parameter of the user is a text, which a column of numbers converts. Where no column does, it has to be written: `HAVING count(*) > CAST(:least AS INTEGER)`.
 - A codec writes a number as SQLite gives it back (`007` in an `INTEGER` is `7`), and refuses what SQLite would change without a word: an integer of more than 64 bits, a text in a column of numbers. `true` and `false` are `1` and `0` in a `BOOLEAN`, which is only a name for SQLite. Dates have no format of their own, so they are not checked.
-- The values of an import must go through `Codec.encode` before they are sent, which nothing else does for SQLite.
+- The type of a computed column, and `heldOtherwise`, come from the first page of an export or the first window of a result. In a column without a type, a text such as `42` that only comes later is exported as a number in JSON and SQL.
+
+**The rows of SQLite** are read and written by `createDataService` of `src/engines/sqlite/data.ts`. No driver uses it yet, so it cannot be reached from the app.
+
+- `openDataSource` runs the statement again for each window, inside `SELECT * FROM (...) LIMIT n OFFSET m`. SQLite gives equal rows in the same order each time, so the windows follow each other like the whole result. The last rows of a million arrive in about 10 ms, and in less than a second when a sort has no index.
+- The names, the tables and the errors are those of the statement alone: inside another, SQLite renames the second `id` to `id:1`.
+- There is no estimate of a count: it is null until the rows are counted or the end is seen.
+- An export is refused when the columns are no longer those that were read.
+- The windows that are kept and shared are in `src/db/shared-windows.ts`, and the rows of a statement that runs once in `src/db/kept-rows.ts`. PostgreSQL uses both.
+- An import (`import.ts`) writes each value with `Codec.encode` first, since SQLite would keep `12,5` as a text in a column of numbers. Its rows go by 1,000 in one transaction, one `INSERT` each, so the row that fails is known at once, with no second search. A foreign key that is only checked at the end is about all of them. It can be cancelled between two groups, and the session goes on.
 
 #### Dialect
 
