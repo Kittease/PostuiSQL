@@ -11,12 +11,14 @@ import type {
   UpdateChange,
 } from "../../core/index.ts"
 
-/** Names a row the server holds, by its primary key as it was read. */
+/** Names a row the server holds, by its primary key as it was read, or by its number. */
 export interface StoredRowRef {
   readonly kind: "stored"
   readonly relation: RelationRef
-  /** Every column of the primary key, in any order. */
+  /** Every column of the primary key, in any order, or the `Relation.rowNumber` of the row. */
   readonly key: readonly OriginalValue[]
+  /** As `UpdateChange.original`, for an edit. It is not a part of the name. */
+  readonly original?: readonly OriginalValue[]
 }
 
 /** Names a row that only exists in the queue, by the id of its insert. */
@@ -55,6 +57,19 @@ function rowOf(change: Change): RowRef {
   return change.kind === "insert"
     ? { kind: "new", id: change.id }
     : { kind: "stored", relation: change.relation, key: change.key }
+}
+
+/** The change that sets some cells of a row. Its first original values are the ones that count. */
+function updateOf(
+  id: string,
+  relation: RelationRef,
+  key: readonly OriginalValue[],
+  edits: readonly CellEdit[],
+  original: readonly OriginalValue[] | undefined,
+): UpdateChange {
+  return original === undefined
+    ? { kind: "update", id, relation, key, edits }
+    : { kind: "update", id, relation, key, edits, original }
 }
 
 function sameValue(a: NewValue, b: NewValue): boolean {
@@ -147,18 +162,12 @@ export class ChangeQueue {
       ? edits.filter(({ column }) => column !== edit.column)
       : withColumn(edits, { column: edit.column, from, to: edit.to })
     if (queued === undefined) {
-      const { relation, key } = row
-      const change: UpdateChange = {
-        kind: "update",
-        id: this.#nextId(),
-        relation,
-        key,
-        edits: kept,
-      }
-      return this.#do([this.#append(change)])
+      const { relation, key, original } = row
+      const added = updateOf(this.#nextId(), relation, key, kept, original)
+      return this.#do([this.#append(added)])
     }
-    const { id, relation, key } = queued
-    const change: UpdateChange = { kind: "update", id, relation, key, edits: kept }
+    const { id, relation, key, original } = queued
+    const change = updateOf(id, relation, key, kept, original)
     return this.#do([this.#replace(queued, kept.length === 0 ? null : change)])
   }
 
@@ -181,6 +190,9 @@ export class ChangeQueue {
     const { relation, key } = row
     let values = original
     if (queued?.kind === "update") {
+      for (const { column, value } of queued.original ?? []) {
+        values = withColumn(values, { column, value })
+      }
       for (const { column, from } of queued.edits) {
         values = withColumn(values, { column, value: from })
       }

@@ -4,6 +4,7 @@ import {
   type Column,
   type Relation,
   type RelationRef,
+  type RowNumber,
   relationRef,
 } from "../core/catalog.ts"
 import type { OriginalValue } from "../core/change.ts"
@@ -13,7 +14,7 @@ import type { Field, Row } from "../core/result.ts"
 import { Names } from "../sql/completion-scope.ts"
 import { relationsRead } from "../sql/relations-read.ts"
 
-/** Where a result has a column of a primary key. */
+/** Where a result has a column of a primary key, or the number of a row. */
 export interface KeyField {
   readonly column: string
   /** The index of its field in the result. */
@@ -33,15 +34,20 @@ export interface EditTarget {
   readonly relation: RelationRef
   /** Its name in the table, which the query may have changed. */
   readonly column: string
-  /** Every column of the primary key of the table. */
+  /** Every column of the primary key of the table, or its `rowNumber` when it has none. */
   readonly key: readonly KeyField[]
+  /**
+   * Every column of a table whose rows are found by their number, which can be the one of another row
+   * by now: all of them have to be compared. Absent for a table with a primary key.
+   */
+  readonly compared?: readonly KeyField[]
 }
 
 /** The table where rows can be added, and from which those of the result can be deleted. */
 export interface RowTarget {
   readonly kind: "editable"
   readonly relation: RelationRef
-  /** Every column of the primary key of the table. */
+  /** As in `EditTarget`. */
   readonly key: readonly KeyField[]
 }
 
@@ -58,6 +64,8 @@ interface Source {
   /** Null when the catalog does not have it. */
   readonly relation: Relation | null
   readonly key: readonly KeyField[]
+  /** As in `EditTarget`, or null for a table with a primary key. */
+  readonly compared: readonly KeyField[] | null
   /** Why none of its rows can be changed, or null when they can. */
   readonly lock: string | null
 }
@@ -66,8 +74,9 @@ interface Source {
  * Finds where each value of a result can be written.
  *
  * A column is editable when it is a plain column of a table whose whole primary key is in the
- * result. The server tells which table a column is from but not through which alias, so a table
- * that `sql` joins to itself is locked: the key could be the one of another row.
+ * result. For a table without such a key, the number of its rows and all its columns have to be there.
+ * The server tells which table a column is from but not through which alias, so a table that `sql`
+ * joins to itself is locked: the key could be the one of another row.
  *
  * @param sql the statement that gave the result, which has to be a single one.
  * @param engine that of the connection the result came from.
@@ -96,14 +105,16 @@ export function analyzeEditability(
     if (tableOid !== 0 && !sources.has(tableOid)) {
       const relation = catalog.relations.find(({ oid }) => oid === tableOid) ?? null
       const key = relation === null ? [] : keyFields(relation, fields)
+      const isNumbered = relation !== null && rowNumberOf(relation) !== null
+      const compared = isNumbered ? columnFields(relation, namesIn(relation), fields) : null
       const lock =
         relation === null
           ? notInCatalog
-          : lockOf(relation, key, shown, {
+          : lockOf(relation, key, compared, shown, {
               owner: systemSchemas.has(relation.schema) ? engine.name : null,
               repeated: (reads.get(tableOid) ?? 0) > 1,
             })
-      sources.set(tableOid, { relation, key, lock })
+      sources.set(tableOid, { relation, key, compared, lock })
     }
   }
   return {
@@ -129,8 +140,8 @@ export function rowKeyOf(
 }
 
 /**
- * Reads the primary key of a row, to put it in a change. Returns null when the row has none: an
- * outer join found nothing in that table, so there is nothing to edit or to delete.
+ * Reads the key of a row, to put it in a change. Returns null when the row has none: an outer join
+ * found nothing in that table, so there is nothing to edit or to delete.
  */
 export function keyOfRow(key: readonly KeyField[], row: Row): OriginalValue[] | null {
   const values = key.map(({ column, field }) => ({ column, value: row[field] ?? null }))
@@ -161,10 +172,35 @@ class ShownNames {
 
 const notInCatalog = "Its table is not in the schema that was read: refresh the schema"
 
-/** Finds the columns of the primary key that are in the result. */
+/** The number that finds the rows of a table without a primary key, or null. */
+function rowNumberOf({ primaryKey, rowNumber = null }: Relation): RowNumber | null {
+  return primaryKey === null ? rowNumber : null
+}
+
+function namesIn({ columns }: Relation): readonly string[] {
+  return columns.map(({ name }) => name)
+}
+
+/** Finds what names a row in the result: the columns of the primary key, or its number. */
 function keyFields(relation: Relation, fields: readonly Field[]): KeyField[] {
+  const rowNumber = rowNumberOf(relation)
+  if (rowNumber === null) {
+    return columnFields(relation, relation.primaryKey?.columns ?? [], fields)
+  }
+  const field = fields.findIndex(
+    ({ tableOid, columnNumber }) => tableOid === relation.oid && columnNumber === rowNumber.number,
+  )
+  return field === -1 ? [] : [{ column: rowNumber.name, field }]
+}
+
+/** Finds those of the columns that are in the result. */
+function columnFields(
+  relation: Relation,
+  columns: readonly string[],
+  fields: readonly Field[],
+): KeyField[] {
   const found: KeyField[] = []
-  for (const column of relation.primaryKey?.columns ?? []) {
+  for (const column of columns) {
     const number = relation.columns.find(({ name }) => name === column)?.number
     const field = fields.findIndex(
       ({ tableOid, columnNumber }) => tableOid === relation.oid && columnNumber === number,
@@ -184,6 +220,7 @@ function keyFields(relation: Relation, fields: readonly Field[]): KeyField[] {
 function lockOf(
   relation: Relation,
   key: readonly KeyField[],
+  compared: readonly KeyField[] | null,
   names: ShownNames,
   { owner, repeated }: { readonly owner: string | null; readonly repeated: boolean },
 ): string | null {
@@ -197,13 +234,19 @@ function lockOf(
   if (owner !== null) {
     return `${table} belongs to ${owner} itself`
   }
-  if (relation.primaryKey === null) {
+  const rowNumber = rowNumberOf(relation)
+  if (relation.primaryKey === null && rowNumber === null) {
     return `${table} has no primary key`
   }
   if (repeated) {
     return `${table} is in the query more than once, so the row to change is uncertain`
   }
-  const missing = relation.primaryKey.columns
+  if (rowNumber !== null) {
+    return key.length > 0 && compared?.length === relation.columns.length
+      ? null
+      : `${table} has no primary key, so its rows can only be changed when ${names.column(relation, rowNumber.name)} and all its columns are in the result`
+  }
+  const missing = (relation.primaryKey?.columns ?? [])
     .filter((name) => !key.some(({ column }) => column === name))
     .map((name) => names.column(relation, name))
   if (missing.length > 0) {
@@ -220,7 +263,7 @@ function columnTarget(
   if (source === undefined) {
     return locked("The query computes this value: it is not a column of a table")
   }
-  const { relation, key, lock } = source
+  const { relation, key, compared, lock } = source
   if (relation === null) {
     return locked(notInCatalog)
   }
@@ -232,9 +275,12 @@ function columnTarget(
     return locked("This column is not in the schema that was read: refresh the schema")
   }
   const reason = columnLock(relation, column, names) ?? lock
-  return reason === null
+  if (reason !== null) {
+    return locked(reason)
+  }
+  return compared === null
     ? { kind: "editable", relation: relationRef(relation), column: column.name, key }
-    : locked(reason)
+    : { kind: "editable", relation: relationRef(relation), column: column.name, key, compared }
 }
 
 /** Says why the server refuses any value of ours in a column, or returns null. */

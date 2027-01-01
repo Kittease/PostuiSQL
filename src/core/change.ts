@@ -40,9 +40,14 @@ export interface UpdateChange {
   /** Unique in the queue. */
   readonly id: string
   readonly relation: RelationRef
-  /** The primary key of the row, as it was read. */
+  /** The primary key of the row, as it was read, or its `Relation.rowNumber`. */
   readonly key: readonly OriginalValue[]
   readonly edits: readonly CellEdit[]
+  /**
+   * Every value of a row that only its number finds: that number can be the one of another row by
+   * now. Absent for a row with a primary key.
+   */
+  readonly original?: readonly OriginalValue[]
 }
 
 /** A row to delete. */
@@ -51,7 +56,7 @@ export interface DeleteChange {
   /** Unique in the queue. */
   readonly id: string
   readonly relation: RelationRef
-  /** The primary key of the row, as it was read. */
+  /** The primary key of the row, as it was read, or its `Relation.rowNumber`. */
   readonly key: readonly OriginalValue[]
   /** The other values that were read, used to notice that the row changed elsewhere. */
   readonly original: readonly OriginalValue[]

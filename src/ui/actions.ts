@@ -1,7 +1,7 @@
 // The changes of the shell's own state. They take the state and do nothing else, so that keys,
 // commands and tests share them.
 import { type PanelLayout, type Settings, type ThemeName, withThemeName } from "../core/index.ts"
-import { wholeTableSql } from "../db/linked-rows.ts"
+import { rowNumberIn, wholeTableSql } from "../db/linked-rows.ts"
 import { openBuffer } from "./buffers/buffers.ts"
 import { dialectOf } from "./engine.ts"
 import { hiddenPanels, showPanel } from "./panel-sizes/arrangement.ts"
@@ -85,7 +85,11 @@ export function showTab(state: AppState, id: TabId): void {
 
 /** The statement that shows the rows of what is open. */
 function statementOf(state: AppState, open: OpenObject): string {
-  return open.kind === "table" ? `${wholeTableSql(open.relation, dialectOf(state))};` : ""
+  if (open.kind !== "table") {
+    return ""
+  }
+  const { relation } = open
+  return `${wholeTableSql(relation, dialectOf(state), rowNumberIn(state.schema.snapshot, relation))};`
 }
 
 /**

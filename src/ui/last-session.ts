@@ -2,7 +2,9 @@
 // the table to open again. A connection from a URL is never written there, not even its host.
 import { join } from "node:path"
 import type { ActiveProfile, RelationRef, ScopedRef, Services } from "../core/index.ts"
+import { rowNumberIn, wholeTableSql } from "../db/linked-rows.ts"
 import { notify, openObject } from "./actions.ts"
+import { dialectOf } from "./engine.ts"
 import type { LastSession } from "./last-session.state.ts"
 import type { App } from "./panel.ts"
 import { runOpened } from "./run/run.ts"
@@ -155,11 +157,13 @@ async function reopen(app: App, table: RelationRef): Promise<void> {
   }
   state.lastSession.reopening = table
   try {
-    const { relations } = await services.catalog.snapshot(connection)
+    const snapshot = await services.catalog.snapshot(connection)
     const { schema, name } = table
-    const exists = relations.some((one) => one.schema === schema && one.name === name)
+    const exists = snapshot.relations.some((one) => one.schema === schema && one.name === name)
     if (exists && !connection.closed && isUntouched(state)) {
-      if (openObject(state, { kind: "table", relation: table })) {
+      // The Schema panel may not have the snapshot yet.
+      const sql = wholeTableSql(table, dialectOf(state), rowNumberIn(snapshot, table))
+      if (openObject(state, { kind: "table", relation: table }, `${sql};`)) {
         runOpened(app)
       }
     }

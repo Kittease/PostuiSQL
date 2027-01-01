@@ -2,8 +2,13 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { columnField, computedField } from "../core/fakes/database.ts"
 import type { CatalogSnapshot, Field } from "../core/index.ts"
+import { postgresqlDialect } from "../engines/postgresql/dialect.ts"
 import { linkedRowsSql, linksFrom, linksTo } from "../engines/postgresql/linked-rows.ts"
-import type { ResultShape } from "./linked-rows.ts"
+import {
+  type ResultShape,
+  rowNumberIn,
+  linkedRowsSql as sharedLinkedRowsSql,
+} from "./linked-rows.ts"
 import { catalogOf } from "./testing.ts"
 
 const catalog = catalogOf({ a: "id x y", b: "p q", c: "id", "Odd Name": "id" }, [
@@ -106,6 +111,24 @@ describe("linkedRowsSql", () => {
     assert.equal(
       linkedRowsSql(several, ["-2", "it's"]),
       "SELECT * FROM public.b\nWHERE p = -2\n  AND q = 'it''s'",
+    )
+  })
+
+  test("reads the number of the rows first, for a table that is only changed with it", () => {
+    const [one] = linksFrom(whole, 1)
+    assert.ok(one !== undefined)
+    const c = { schema: "public", name: "c" }
+    assert.equal(rowNumberIn(catalog, c), null)
+    assert.equal(rowNumberIn(null, c), null)
+    const relations = catalog.relations.map((relation) =>
+      relation.name === "c"
+        ? { ...relation, rowNumber: { name: "row number", number: -1 } }
+        : relation,
+    )
+    const number = rowNumberIn({ ...catalog, relations }, c)
+    assert.equal(
+      sharedLinkedRowsSql(one, ["17"], postgresqlDialect, number),
+      'SELECT "row number", * FROM public.c\nWHERE id = 17',
     )
   })
 })

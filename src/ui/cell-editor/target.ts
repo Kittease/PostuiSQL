@@ -140,19 +140,30 @@ export function cellTarget(
   if (key === null) {
     return locked(`The query found no row of ${relation.name} here, so there is nothing to edit`)
   }
-  const stored: StoredRowRef = { kind: "stored", relation, key }
+  const { compared } = target
+  const stored: StoredRowRef =
+    compared === undefined
+      ? { kind: "stored", relation, key }
+      : {
+          kind: "stored",
+          relation,
+          key,
+          original: compared.map((one) => ({ column: one.column, value: row[one.field] ?? null })),
+        }
   const change = queue.find(stored)
   if (change?.kind === "delete") {
     return locked("This row is queued for deletion: undo that to edit it")
   }
   const original = row[index] ?? null
-  // The value is compared when it is written, and the key finds its row.
+  // The value is compared when it is written, as are all those of a row that has no key.
   const lock = lockOfValues(
     targets.types,
     grid.fields,
     [
       { column: column.name, index },
-      ...target.key.map((one): SourceColumn => ({ column: one.column, index: one.field })),
+      ...[...target.key, ...(compared ?? [])].map(
+        (one): SourceColumn => ({ column: one.column, index: one.field }),
+      ),
     ],
     row,
   )

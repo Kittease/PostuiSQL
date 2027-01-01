@@ -61,6 +61,33 @@ describe("editing a stored row", () => {
     assert.equal(queue.changes.length, 1)
   })
 
+  test("keeps the first values of a row that only its number finds", () => {
+    const queue = new ChangeQueue()
+    const read = (total: string): StoredRowRef => ({
+      ...row("1"),
+      original: [{ column: "total", value: total }],
+    })
+    queue.update(read("5"), edit("status", "paid", "refunded"))
+    queue.update(read("6"), edit("total", "6", "7"))
+    const change = queue.find(row("1"))
+    assert.ok(change?.kind === "update")
+    assert.deepEqual(change.original, [{ column: "total", value: "5" }])
+    assert.equal(change.edits.length, 2)
+
+    const other = new ChangeQueue()
+    other.update(read("5"), edit("status", "paid", "refunded"))
+    other.delete(row("1"), [
+      { column: "status", value: "pending" },
+      { column: "total", value: "6" },
+    ])
+    const [deletion] = other.changes
+    assert.ok(deletion?.kind === "delete")
+    assert.deepEqual(deletion.original, [
+      { column: "status", value: "paid" },
+      { column: "total", value: "5" },
+    ])
+  })
+
   test("removes the edit when the cell is set back to its original", () => {
     const queue = new ChangeQueue()
     queue.update(row("1"), edit("status", "paid", "refunded"))

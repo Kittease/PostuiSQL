@@ -430,6 +430,26 @@ WHERE id = 1
     )
   })
 
+  test("the values of a row without a key are still compared after an edit or a deletion", () => {
+    const read = originals({ status: "paid", total: "5" })
+    const numbered = (edits: Record<string, [Value, Value]>): Change => {
+      const change = update(at("orders"), { number: "1" }, edits)
+      return change.kind === "update" ? { ...change, original: read } : change
+    }
+    const first = numbered({ status: ["paid", "shipped"] })
+    const second = numbered({ status: ["shipped", "refunded"] })
+    const drop = remove(at("orders"), { number: "1" }, { total: "6" })
+    const expected = `WHERE number = '1'
+  AND status IS NOT DISTINCT FROM 'paid'
+  AND total IS NOT DISTINCT FROM 5`
+    assert.equal(
+      single([first, second]).display,
+      `UPDATE public.orders\nSET status = 'refunded'\n${expected}\nRETURNING *`,
+    )
+    // What was read first counts.
+    assert.equal(single([first, drop]).display, `DELETE FROM public.orders\n${expected}`)
+  })
+
   test("two inserts are never merged", () => {
     const rows = [insert(at("orders"), { total: "1" }), insert(at("orders"), { total: "1" })]
     assert.deepEqual(order(rows), ids(...rows))

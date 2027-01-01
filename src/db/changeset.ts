@@ -146,7 +146,10 @@ function mergeTwo(
       const { from } = edits.get(edit.column) ?? edit
       edits.set(edit.column, { column: edit.column, from, to: edit.to })
     }
-    return { kind: "update", id, relation, key, edits: [...edits.values()] }
+    const { original } = earlier
+    return original === undefined
+      ? { kind: "update", id, relation, key, edits: [...edits.values()] }
+      : { kind: "update", id, relation, key, edits: [...edits.values()], original }
   }
   const original = new Map<string, OriginalValue>()
   for (const one of [...originalOf(earlier), ...originalOf(later)]) {
@@ -158,9 +161,14 @@ function mergeTwo(
 }
 
 function originalOf(change: UpdateChange | DeleteChange): readonly OriginalValue[] {
-  return change.kind === "delete"
-    ? change.original
-    : change.edits.map(({ column, from }) => ({ column, value: from }))
+  if (change.kind === "delete") {
+    return change.original
+  }
+  const { edits, original = [] } = change
+  return [
+    ...edits.map(({ column, from }) => ({ column, value: from })),
+    ...original.filter(({ column }) => !edits.some((edit) => edit.column === column)),
+  ]
 }
 
 // Ordering

@@ -14,6 +14,7 @@ import {
   linksFrom,
   linksTo,
   type ResultShape,
+  rowNumberIn,
   wholeTableSql,
 } from "../../db/linked-rows.ts"
 import { focusPanel, notify, openObject } from "../actions.ts"
@@ -87,6 +88,7 @@ function leadOf(
   valueAt: (index: number) => NewValue,
   whenNull: string,
   dialect: Dialect,
+  { catalog }: ResultShape,
 ): Lead {
   if (link.problem !== null) {
     return { link, sql: "", problem: link.problem }
@@ -103,7 +105,8 @@ function leadOf(
     }
     values.push(found.value)
   }
-  return { link, sql: linkedRowsSql(link, values, dialect), problem: null }
+  const rowNumber = rowNumberIn(catalog, link.relation)
+  return { link, sql: linkedRowsSql(link, values, dialect, rowNumber), problem: null }
 }
 
 /**
@@ -152,7 +155,8 @@ function openRows(app: App, relation: RelationRef, sql: string): void {
     rememberActive(state)
   }
   // `X` gives the whole table back.
-  state.filter.originals.set(sql, wholeTableSql(relation, dialectOf(state)))
+  const rowNumber = rowNumberIn(state.schema.snapshot, relation)
+  state.filter.originals.set(sql, wholeTableSql(relation, dialectOf(state), rowNumber))
   replaceRows(app, { text, values: {}, row: 0, column: 0 })
 }
 
@@ -173,7 +177,13 @@ export function followForeignKey(app: App): void {
   const dialect = dialectOf(state)
   const links = linksFrom(shape, grid.column, dialect)
   const leads = links.map((link) =>
-    leadOf(link, (index) => shownValue(state, grid, index), "there is nothing to follow", dialect),
+    leadOf(
+      link,
+      (index) => shownValue(state, grid, index),
+      "there is nothing to follow",
+      dialect,
+      shape,
+    ),
   )
   const open = leads.filter(({ problem }) => problem === null)
   const [first] = open
@@ -258,6 +268,7 @@ export function listReferencing(app: App): void {
       (index) => ({ kind: "value", value: row[index] ?? null }),
       "nothing references this row",
       dialect,
+      shape,
     ),
   )
   const open = leads.filter(({ problem }) => problem === null)

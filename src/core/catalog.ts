@@ -47,6 +47,18 @@ export interface Key {
   readonly columns: readonly string[]
 }
 
+/**
+ * What finds the rows of a table without a primary key: a number that the engine gives to each, which
+ * is in no column, such as the `rowid` of SQLite. It can be given again to another row, once the first
+ * one is deleted or the file is packed: it only names a row together with all the values of the row.
+ */
+export interface RowNumber {
+  /** How SQL names it. */
+  readonly name: string
+  /** `Field.columnNumber` of a result that has it: a negative one, as for any system column. */
+  readonly number: number
+}
+
 /** What the server does to the referencing rows when the referenced one changes. */
 export type ForeignKeyAction = "no-action" | "restrict" | "cascade" | "set-null" | "set-default"
 
@@ -107,6 +119,8 @@ export interface Relation extends RelationRef {
   readonly primaryKey: Key | null
   readonly uniqueKeys: readonly Key[]
   readonly rowSecurity: RowSecurity
+  /** Null or absent for a table with a primary key, and where nothing finds the rows. */
+  readonly rowNumber?: RowNumber | null
 }
 
 /** An index of a table. */

@@ -163,9 +163,26 @@ export function linksTo(shape: ResultShape, at: number, dialect: Dialect): Refer
   }
 }
 
-/** The statement that reads every row of a table, without a final semicolon. */
-export function wholeTableSql(relation: RelationRef, dialect: Dialect): string {
-  return `SELECT * FROM ${dialect.relationName(relation)}`
+/** How SQL names the number of the rows of a table without a primary key, or null. */
+export function rowNumberIn(catalog: CatalogSnapshot | null, table: RelationRef): string | null {
+  const relation = catalog?.relations.find(
+    ({ schema, name }) => schema === table.schema && name === table.name,
+  )
+  return relation?.rowNumber?.name ?? null
+}
+
+/**
+ * The statement that reads every row of a table, without a final semicolon.
+ *
+ * @param rowNumber that of `rowNumberIn`: without it in the result, no row can be changed.
+ */
+export function wholeTableSql(
+  relation: RelationRef,
+  dialect: Dialect,
+  rowNumber: string | null = null,
+): string {
+  const number = rowNumber === null ? "" : `${dialect.quoteIdentifier(rowNumber)}, `
+  return `SELECT ${number}* FROM ${dialect.relationName(relation)}`
 }
 
 /**
@@ -173,13 +190,15 @@ export function wholeTableSql(relation: RelationRef, dialect: Dialect): string {
  *
  * @param values those of `link.pairs`, in the same order. None is NULL: a foreign key with a NULL
  * points to nothing.
+ * @param rowNumber as for `wholeTableSql`.
  */
 export function linkedRowsSql(
   { relation, pairs }: Link,
   values: readonly Value[],
   dialect: Dialect,
+  rowNumber: string | null = null,
 ): string {
-  let sql = wholeTableSql(relation, dialect)
+  let sql = wholeTableSql(relation, dialect, rowNumber)
   for (const [index, { column, typeOid }] of pairs.entries()) {
     // The type is that of the value: `5.00` is a number for an integer column, but not as a text.
     const value = values[index] ?? null

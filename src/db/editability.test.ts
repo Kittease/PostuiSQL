@@ -275,6 +275,51 @@ test("system columns are locked", () => {
   ])
 })
 
+test("the number of its rows stands for a missing key, with every column to compare", () => {
+  const signups: Relation = {
+    ...relation("signups"),
+    columns: relation("order_lines").columns,
+    rowNumber: { name: "row number", number: -1 },
+  }
+  const numbered = {
+    ...catalog,
+    relations: catalog.relations.map((one) => (one.oid === signups.oid ? signups : one)),
+  }
+  const number: Field = { ...computedField("n"), tableOid: signups.oid, columnNumber: -1 }
+  const analyze = (fields: readonly Field[], sql = "SELECT ... FROM signups") =>
+    analyzeEditability(fields, sql, numbered)
+
+  const full = analyze([number, ...fieldsOf(signups)])
+  const key = [{ column: "row number", field: 0 }]
+  assert.deepEqual(outcomes(full), ["This is a system column of signups", ...allOf(signups)])
+  assert.deepEqual(full.rows, {
+    kind: "editable",
+    relation: { schema: "public", name: "signups" },
+    key,
+  })
+  assert.deepEqual(full.columns[1], {
+    kind: "editable",
+    relation: { schema: "public", name: "signups" },
+    column: "line_number",
+    key,
+    compared: [
+      { column: "line_number", field: 1 },
+      { column: "order_id", field: 2 },
+      { column: "quantity", field: 3 },
+    ],
+  })
+
+  const reason =
+    'signups has no primary key, so its rows can only be changed when signups."row number" and all its columns are in the result'
+  for (const fields of [fieldsOf(signups), [number, ...fieldsOf(signups, "quantity")]]) {
+    const result = analyze(fields)
+    assert.equal(outcomes(result).at(-1), reason)
+    assert.deepEqual(result.rows, { kind: "locked", reason })
+  }
+  const twice = analyze([number, ...fieldsOf(signups)], "SELECT a.n, b.* FROM signups a, signups b")
+  assert.match(outcomes(twice).at(-1) ?? "", /in the query more than once/)
+})
+
 test("what the catalog does not have yet is locked until it is read again", () => {
   const [id] = fieldsOf(relation("orders"), "id")
   assert.ok(id)
