@@ -73,6 +73,50 @@ test("a state is under the name of its file, and commands are put in one list", 
   assert.deepEqual(listed(module("ui-commands.ts")), ["queryCommands"])
 })
 
+describe("a state that every connection shares", () => {
+  const state = (name: string, shared = "") =>
+    `${shared}export type ${name}State = object\nexport const create${name}State = () => ({})\n`
+  /** What is between the braces that follow a text. */
+  const block = (module: string, start: string) =>
+    module.slice(module.indexOf(start)).split("\n}\n")[0] ?? ""
+
+  test("is in both types, where nothing replaces it, and is created once", () => {
+    const module = generate({
+      "src/ui/queue.state.ts": state("Queue"),
+      "src/ui/panel-sizes.state.ts": state("PanelSizes", "export const shared = true\n"),
+    })("states.ts")
+    const sharedType = block(module, "export interface SharedStates")
+    assert.match(sharedType, /^ {2}readonly panelSizes: PanelSizesState$/m)
+    assert.doesNotMatch(sharedType, /queue/)
+    const type = block(module, "export interface FeatureStates")
+    assert.match(type, /^ {2}readonly panelSizes: PanelSizesState$/m)
+    assert.match(type, /^ {2}queue: QueueState$/m)
+    const createShared = block(module, "export function createSharedStates(): SharedStates")
+    assert.match(createShared, /^ {4}panelSizes: createPanelSizesState\(\),$/m)
+    assert.doesNotMatch(createShared, /queue/)
+    const create = block(module, "export function createFeatureStates(shared: SharedStates)")
+    assert.match(create, /^ {4}panelSizes: shared\.panelSizes,$/m)
+    assert.match(create, /^ {4}queue: createQueueState\(\),$/m)
+  })
+
+  // A line that is nearly right must not give each connection its own without a word.
+  for (const line of [
+    "export const shared = false",
+    "export const shared = 1",
+    "export const shared = true as const",
+    "export const shared: boolean = true",
+    "export let shared = true",
+  ]) {
+    test(`is refused when it is written as "${line}"`, () => {
+      const files = { "src/ui/grid/a.state.ts": state("A", `${line}\n`) }
+      assert.throws(
+        () => generate(files),
+        /^Error: src\/ui\/grid\/a\.state\.ts: write "export const shared = true"/,
+      )
+    })
+  }
+})
+
 test("an engine and its driver are found in its folder, each in its own list", () => {
   const modules = generate({
     "src/engines/zeta/zeta.engine.ts": "export const zetaEngine = {}\n",

@@ -186,18 +186,44 @@ function idsModule(panels: readonly Entry[], tabs: readonly Entry[]): string {
   )
 }
 
+/** Whether every connection has the same object of a state. Without the line, each has its own. */
+function isShared({ path, source }: Entry): boolean {
+  const written = /^export (?:const|let|var|function) shared\b.*$/m.exec(source)?.[0]
+  if (written === undefined) {
+    return false
+  }
+  if (written !== "export const shared = true") {
+    throw new Error(
+      `${path}: write "export const shared = true" for a state that every connection shares, or remove the line.`,
+    )
+  }
+  return true
+}
+
+/** The states of the features: those that every connection shares, and those that each has. */
 function statesModule(entries: readonly Entry[]): string {
   const type = ({ name }: Entry) => `${capitalized(name)}State`
-  const fields = entries.map((entry) => `  ${entry.name}: ${type(entry)}\n`)
-  const values = entries.map((entry) => `    ${entry.name}: create${type(entry)}(),\n`)
+  const shared = entries.filter(isShared)
+  const field = (entry: Entry) =>
+    `  ${shared.includes(entry) ? "readonly " : ""}${entry.name}: ${type(entry)}\n`
+  const created = (entry: Entry) => `    ${entry.name}: create${type(entry)}(),\n`
+  const given = (entry: Entry) =>
+    shared.includes(entry) ? `    ${entry.name}: shared.${entry.name},\n` : created(entry)
+  const lines = (from: readonly Entry[], line: (entry: Entry) => string) => from.map(line).join("")
+  // The linter refuses an empty interface and a parameter that nothing reads.
+  const none = shared.length === 0
+  const sharedType = `/** The states that every connection shares. None can be replaced: the others would keep the old one. */\nexport interface SharedStates {\n${lines(shared, field)}}`
+  const sharedFunction = `/** Creates the states that every connection shares, as they are when the app starts. */\nexport function createSharedStates(): SharedStates {\n  return {\n${lines(shared, created)}  }\n}`
   return moduleOf(
     entries.map((entry) => ({
       path: entry.path,
       names: [`create${type(entry)}`, `type ${type(entry)}`],
     })),
     [
-      `/** The state of each feature, under its name. */\nexport interface FeatureStates {\n${fields.join("")}}`,
-      `/** Creates the state of each feature, as it is when the app starts. */\nexport function createFeatureStates(): FeatureStates {\n  return {\n${values.join("")}  }\n}`,
+      ...(none ? [] : [sharedType]),
+      `/** The state of each feature, under its name. */\nexport interface FeatureStates {\n${lines(entries, field)}}`,
+      ...(none ? [] : [sharedFunction]),
+      `/** Creates the state of each feature for one connection, with the shared ones it is given. */\nexport function createFeatureStates(${none ? "" : "shared: SharedStates"}): FeatureStates {\n  return {\n${lines(entries, given)}  }\n}`,
     ],
   )
 }
