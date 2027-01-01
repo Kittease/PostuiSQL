@@ -621,7 +621,7 @@ postuisql --version
 
 - Without an argument, the UI opens on the Profiles panel, not connected, with the cursor on the last profile used. On a profile or a URL, it connects at once and opens on the Schema panel.
   - A profile that does not exist, or a URL that cannot be used, is a usage error (`2`) before the UI opens. A connection that fails is a dialog in the UI, which then goes to the profiles.
-  - A URL starts with `postgres://` or `postgresql://`. The `PG*` variables complete it. It is not saved as a profile, and is named `host/database`, which no profile can be called.
+  - A URL starts with the scheme of its engine: `postgres://` or `postgresql://`, `mysql://`, `mariadb://`, or `sqlite:` before the path of a file. The `PG*` variables complete one of PostgreSQL. It is not saved as a profile, and is named `host/database`, which no profile can be called.
   - The password of a URL stays in memory: it is never written to a file, offered to the keychain or shown. The shell can still keep the command line in its history, and other users can see it in the list of processes: `PGPASSWORD` and pgpass avoid both.
 - Without an argument, the connection of `DATABASE_URL` is offered as a temporary profile, the last row of the Profiles panel. The variable of the environment goes first, then the one of the nearest `.env` file that has it, from the working directory (or `--project-dir`) up to the root of the repository or the home directory, both included.
   - What the user chose goes before it. With a profile or a URL on the command line, neither the variable nor a `.env` is read. The cursor starts on the last profile used, and on the temporary one only when there is none to go back to. It is never connected to without `Enter`.
