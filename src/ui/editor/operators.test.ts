@@ -465,7 +465,7 @@ describe("an operator that waits for its motion", () => {
 
   test("is cancelled by any other key, which does nothing else", () => {
     // Given to the keymap, the q of dq would quit the app and Enter would run the statement.
-    for (const keys of ["dq", "di", "dy", "dgt", "d\r", "dp", "dv", "d2x"]) {
+    for (const keys of ["dq", "dix", "dy", "dgt", "d\r", "dp", "dv", "d2x"]) {
       const vim = editorAt("one two")
       assert.deepEqual(unhandledText(press(vim, keys)), [], keys)
       assert.equal(vim.buffer.text, "one two")

@@ -40,6 +40,16 @@ function comparePositions(a: Position, b: Position): number {
   return a.line - b.line || a.column - b.column
 }
 
+/** Whether `a` is before `b` in the text. */
+export function isBefore(a: Position, b: Position): boolean {
+  return comparePositions(a, b) < 0
+}
+
+/** Whether two positions are the same place. */
+export function isSamePosition(a: Position, b: Position): boolean {
+  return comparePositions(a, b) === 0
+}
+
 /** `text` with every line break as `\n`. */
 function normalize(text: string): string {
   return text.replace(/\r\n?/g, "\n")
@@ -127,12 +137,18 @@ export class TextBuffer {
     return { line: position.line, column }
   }
 
+  /** Where the selection started, which may be after the cursor. Undefined without a selection. */
+  get anchor(): Position | undefined {
+    return this.#anchor
+  }
+
   /**
    * Starts a selection at the cursor. When there is one already, it only changes the mode, so
-   * going from characters to lines keeps the place where the selection started.
+   * going from characters to lines keeps the place where the selection started, unless it is given
+   * another one.
    */
-  select(mode: SelectionMode): void {
-    this.#anchor ??= this.#cursor
+  select(mode: SelectionMode, anchor: Position = this.#anchor ?? this.#cursor): void {
+    this.#anchor = this.clamp(anchor)
     this.#mode = mode
   }
 

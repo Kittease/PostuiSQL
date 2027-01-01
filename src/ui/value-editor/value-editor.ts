@@ -76,6 +76,8 @@ export class ValueEditor {
         format: (buffer) => this.#format(buffer),
         // The whole value, wherever `==` is typed.
         linesToFormat: (buffer): Range => ({ start: { line: 0, column: 0 }, end: buffer.end }),
+        // A value is no SQL.
+        statements: () => [],
       },
       kind === "json" ? jsonHighlighter : plainHighlighter,
     )

@@ -451,6 +451,19 @@ describe("$EDITOR", () => {
   })
 })
 
+test("the text objects of the SQL editor work in a value, apart from statements", async () => {
+  const ui = await openNotes()
+  on(ui, "data", "enter", "j", "d", "i", '"')
+  assert.match(bufferOf(ui).text, /^\{\n {2}"": 4,/)
+  ui.press("u", "j", "d", "i", "[")
+  assert.match(bufferOf(ui).text, /"tags": \[\n {2}\],/)
+  ui.press("u")
+  const before = bufferOf(ui).text
+  ui.press("d", "a", "s")
+  assert.equal(bufferOf(ui).text, before)
+  assert.equal(editorOf(ui).editor.vim.pending, "")
+})
+
 test("rows that are replaced close the editor, and say so", async () => {
   const ui = await openNotes()
   ui.update((state) => focusPanel(state, "sql"))

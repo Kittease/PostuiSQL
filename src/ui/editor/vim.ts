@@ -2,6 +2,7 @@
 // `vimCommands`, so that the help can list them and the configuration can change them.
 import type { Key } from "tui"
 import type { Clipboard } from "../../core/index.ts"
+import type { Statement } from "../../sql/statements.ts"
 import type { Token } from "../../sql/tokenizer.ts"
 import type { ActiveBinding, Mode } from "../keymap/keymap.ts"
 import { chordOf, formatKeys, parseKeys } from "../keymap/keys.ts"
@@ -30,8 +31,17 @@ import {
   wordForward,
 } from "./motions.ts"
 import {
+  blockObject,
+  type ObjectTarget,
+  paragraphObject,
+  quoteObject,
+  statementObject,
+  type TextObject,
+  wordObject,
+} from "./objects.ts"
+import {
   type Covered,
-  coveredByMotion,
+  coveredBetween,
   coveredBySelection,
   coveredLines,
   deleteCovered,
@@ -83,12 +93,14 @@ export interface VimCharacterCommand extends VimCommandBase {
 
 /**
  * Something the editor does when its keys are pressed: moves the cursor (`motion`), acts on the
- * text that the next motion covers (`operator`), uses the next character (`character`), or anything
- * else (`action`, which is given the count typed before it).
+ * text that the next motion covers (`operator`), tells an operator or the selection what to take
+ * (`object`), uses the next character (`character`), or anything else (`action`, which is given the
+ * count typed before it).
  */
 export type VimCommand =
   | VimMotionCommand
   | VimCharacterCommand
+  | (VimCommandBase & { kind: "object"; object: TextObject })
   | (VimCommandBase & { kind: "operator"; operator: OperatorName })
   | (VimCommandBase & { kind: "action"; run: (vim: Vim, count: number | undefined) => void })
 
@@ -111,6 +123,8 @@ export interface VimOptions {
    * it, those same lines.
    */
   linesToFormat?: (buffer: TextBuffer, lines: Range) => Range
+  /** The statements of the text, which `is` and `as` cover. Without it, they cover nothing. */
+  statements?: (buffer: TextBuffer) => readonly Statement[]
   /**
    * The keys in force in a mode, where `action` is the id of a command. They are read at each key,
    * so the user can change them while the editor is open. Without it, the commands have their
@@ -187,7 +201,42 @@ function operator(name: OperatorName, description: string, keys: string): VimCom
   return { kind: "operator", id: `editor.${name}`, description, bindings, operator: name }
 }
 
-/** Every command of the editor with its default keys, in the order the help shows them. */
+/**
+ * A text object. Its keys are bound in visual mode, and work after an operator too: bound in normal
+ * mode, `iw` would hide the `i` that inserts.
+ */
+function object(id: string, description: string, keys: string, covers: TextObject): VimCommand {
+  const bindings = keys.split(" ").map((one): VimBinding => ({ keys: one, modes: ["visual"] }))
+  return { kind: "object", id: `editor.${id}`, description, bindings, object: covers }
+}
+
+/** The text objects, whose keys give way to those of the other commands. */
+export const objectCommands: readonly VimCommand[] = [
+  object("inner-word", "the word, or the blanks", "iw", wordObject(false, false)),
+  object("a-word", "the word with its blanks", "aw", wordObject(false, true)),
+  object("inner-big-word", "the text between blanks", "iW", wordObject(true, false)),
+  object("a-big-word", "the text between blanks, with them", "aW", wordObject(true, true)),
+  object("inner-statement", "the statement that would run", "is", statementObject(false)),
+  object("a-statement", "the statement with its semicolon", "as", statementObject(true)),
+  object("inner-paragraph", "the lines up to a blank one", "ip", paragraphObject(false)),
+  object("a-paragraph", "the lines and the blank ones after", "ap", paragraphObject(true)),
+  object("inner-parentheses", "what is in ( )", "i( i) ib", blockObject("(", ")", false)),
+  object("a-parentheses", "( ) and what is in them", "a( a) ab", blockObject("(", ")", true)),
+  object("inner-brackets", "what is in [ ]", "i[ i]", blockObject("[", "]", false)),
+  object("a-brackets", "[ ] and what is in them", "a[ a]", blockObject("[", "]", true)),
+  object("inner-braces", "what is in { }", "i{ i} iB", blockObject("{", "}", false)),
+  object("a-braces", "{ } and what is in them", "a{ a} aB", blockObject("{", "}", true)),
+  object("inner-angles", "what is in < >", "i< i>", blockObject("<", ">", false)),
+  object("a-angles", "< > and what is in them", "a< a>", blockObject("<", ">", true)),
+  object("inner-quotes", "what is in ' '", "i'", quoteObject("'", false)),
+  object("a-quotes", "' ' with its blanks", "a'", quoteObject("'", true)),
+  object("inner-double-quotes", 'what is in " "', 'i"', quoteObject('"', false)),
+  object("a-double-quotes", '" " with its blanks', 'a"', quoteObject('"', true)),
+  object("inner-backticks", "what is in backticks", "i`", quoteObject("`", false)),
+  object("a-backticks", "the backticks with their blanks", "a`", quoteObject("`", true)),
+]
+
+/** The other commands of the editor with their default keys, in the order the help shows them. */
 export const vimCommands: readonly VimCommand[] = [
   motion("left", "move left", "h", left, "left"),
   motion("down", "move down", "j", down, "down"),
@@ -356,7 +405,7 @@ export class Vim {
 
   constructor(
     buffer: TextBuffer,
-    commands: readonly VimCommand[] = vimCommands,
+    commands: readonly VimCommand[] = [...vimCommands, ...objectCommands],
     options: VimOptions = {},
   ) {
     this.buffer = buffer
@@ -673,29 +722,41 @@ export class Vim {
     return true
   }
 
-  /** The keys in force and what they run. */
-  #entries(): readonly Entry[] {
-    const bindings = this.#options.bindings?.(this.#mode)
-    if (bindings === undefined) {
-      return this.#defaults
+  /** The keys in force in a mode and what they run. */
+  #entries(mode: VimMode): readonly Entry[] {
+    const bindings = this.#options.bindings?.(mode)
+    const entries =
+      bindings === undefined
+        ? this.#defaults
+        : bindings.flatMap(({ action, chords, modes }) => {
+            const command = this.#commands.get(action)
+            return command === undefined
+              ? []
+              : [{ chords, modes: modes.filter(isVimMode), command }]
+          })
+    return entries.filter(({ modes }) => modes.includes(mode))
+  }
+
+  /** The keys that do something now: those of the mode, or what an operator can act on. */
+  #usable(): readonly Entry[] {
+    const entries = this.#entries(this.#mode)
+    const operator = this.#operator
+    if (operator === undefined) {
+      return entries
     }
-    return bindings.flatMap(({ action, chords, modes }) => {
-      const command = this.#commands.get(action)
-      return command === undefined ? [] : [{ chords, modes: modes.filter(isVimMode), command }]
-    })
+    // A motion, the operator again, or a text object, which has its keys in visual mode.
+    return [
+      ...entries.filter(({ command }) => command.kind === "motion" || command.id === operator.id),
+      ...this.#entries("visual").filter(({ command }) => command.kind === "object"),
+    ]
   }
 
   #handleChord(chord: string, key: Key): VimResult {
     const chords = [...this.#chords, chord]
     const keys = [...this.#keys, key]
     const operator = this.#operator
-    const candidates = this.#entries().filter(
-      ({ modes, chords: bound, command }) =>
-        modes.includes(this.#mode) &&
-        startsWith(bound, chords) &&
-        // After an operator: a motion, or the operator again.
-        (operator === undefined || command.kind === "motion" || command.id === operator.id),
-    )
+    const usable = this.#usable()
+    const candidates = usable.filter((entry) => startsWith(entry.chords, chords))
     const match = candidates.find((entry) => entry.chords.length === chords.length)
     if (match !== undefined) {
       const { command } = match
@@ -723,9 +784,15 @@ export class Vim {
       this.#keys = keys
       return { type: "pending" }
     }
+    const isObject =
+      this.#chords.length > 0 &&
+      usable.some(
+        (entry) => entry.command.kind === "object" && startsWith(entry.chords, this.#chords),
+      )
     this.reset()
-    if (operator !== undefined) {
-      // As in vim, the key only cancels the operator: the `q` of `dq` must not quit the app.
+    if (operator !== undefined || isObject) {
+      // As in vim, the key only cancels the operator: the `q` of `dq` must not quit the app. Nor must
+      // that of `viq`, where the selection stays.
       return { type: "handled" }
     }
     const text = this.#mode === "insert" ? typedText(key) : undefined
@@ -810,11 +877,33 @@ export class Vim {
       // It runs once its character is read.
       return
     }
+    if (command.kind === "object") {
+      this.#select(this.#objectOf(command.object, count))
+      return
+    }
     const target = this.#targetOf(command, count)
     if (target === undefined) {
       return
     }
     this.#go(target)
+  }
+
+  #objectOf(object: TextObject, count: number | undefined): ObjectTarget | undefined {
+    const { statements } = this.#options
+    return object(this.buffer, {
+      count,
+      anchor: this.buffer.anchor,
+      isLines: this.buffer.selection?.mode === "line",
+      statements: () => statements?.(this.buffer) ?? [],
+    })
+  }
+
+  /** Selects what a text object covers. As in vim, it also decides between characters and lines. */
+  #select(target: ObjectTarget | undefined): void {
+    if (target !== undefined) {
+      this.buffer.select(target.span === "line" ? "line" : "character", target.start)
+      this.moveTo(target.to)
+    }
   }
 
   /** Goes to a target in any mode. */
@@ -855,11 +944,22 @@ export class Vim {
       : `"${this.#pattern}" was not found.`
   }
 
-  /** Runs an operator on what `command` covers: a motion, or lines for the operator again. */
+  /**
+   * Runs an operator on what `command` covers: a motion, a text object, or lines for the operator
+   * again.
+   */
   #runOperator(operator: PendingOperator, command: VimCommand, count: number | undefined): void {
     const total = multiplied(operator.count, count)
     if (command.kind === "motion") {
       this.#operateOnMotion(operator.name, this.#targetOf(command, total, operator.name))
+      return
+    }
+    if (command.kind === "object") {
+      const target = this.#objectOf(command.object, total)
+      if (target !== undefined) {
+        const { start, to, span } = target
+        this.#operateOnMotion(operator.name, { to, span }, start)
+      }
       return
     }
     const { cursor } = this.buffer
@@ -873,9 +973,13 @@ export class Vim {
   }
 
   /** Runs an operator up to `target`, or does nothing when the motion was not possible. */
-  #operateOnMotion(name: OperatorName, target: MotionTarget | undefined): void {
+  #operateOnMotion(
+    name: OperatorName,
+    target: MotionTarget | undefined,
+    from: Position = this.buffer.cursor,
+  ): void {
     if (target !== undefined) {
-      this.#operate(name, coveredByMotion(this.buffer, target, name))
+      this.#operate(name, coveredBetween(this.buffer, from, target, name))
     }
   }
 

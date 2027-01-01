@@ -89,9 +89,19 @@ export function splitStatements(sql: string, dialect: Dialect): Statement[] {
  */
 export function statementAt(sql: string, offset: number, dialect: Dialect): Statement | undefined {
   const statements = splitStatements(sql, dialect)
+  const index = indexOfStatementAt(statements, sql, offset)
+  return index === -1 ? undefined : statements[index]
+}
+
+/** The index in `statements`, which are those of `sql`, of what `statementAt` returns, or -1. */
+export function indexOfStatementAt(
+  statements: readonly Statement[],
+  sql: string,
+  offset: number,
+): number {
   const next = statements.findIndex((statement) => statement.start > offset)
-  const previous = statements[next === -1 ? statements.length - 1 : next - 1]
-  if (next === -1 || !previous) return previous ?? statements[next]
-  const isAfter = /[\n\r]/.test(sql.slice(previous.stop, offset))
-  return isAfter ? statements[next] : previous
+  const previous = (next === -1 ? statements.length : next) - 1
+  if (next === -1 || previous === -1) return Math.max(next, previous)
+  const isAfter = /[\n\r]/.test(sql.slice(statements[previous]?.stop ?? 0, offset))
+  return isAfter ? next : previous
 }

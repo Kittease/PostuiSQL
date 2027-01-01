@@ -52,7 +52,10 @@ test("the keys document lists every action with all its default keys", () => {
     assert.ok(document.includes(`| \`${id}\` |`), id)
     for (const { context, keys } of bindings) {
       const listed = keysIn(document, `Context: \`${context}\``, id)?.split(" or ") ?? []
-      assert.ok(listed.includes(`\`${formatKeys(parseKeys(keys))}\``), `${id}: ${keys}`)
+      const text = formatKeys(parseKeys(keys))
+      // Markdown needs two backticks around code that has one.
+      const code = text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``
+      assert.ok(listed.includes(code), `${id}: ${keys}`)
     }
   }
 })

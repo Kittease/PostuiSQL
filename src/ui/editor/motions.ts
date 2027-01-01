@@ -137,7 +137,7 @@ export const bottom: Motion = (buffer, { count }) =>
   toLine(buffer, count === undefined ? lastLine(buffer) : count - 1)
 
 /** What a character is to the word motions. A word is a run of characters of one kind. */
-type CharacterKind = "blank" | "word" | "symbol"
+export type CharacterKind = "blank" | "word" | "symbol"
 
 function kindOf(character: string): CharacterKind {
   if (/^\s/.test(character)) {
@@ -147,14 +147,24 @@ function kindOf(character: string): CharacterKind {
   return /^[\w\u0080-\uffff]/.test(character) ? "word" : "symbol"
 }
 
-/** Gives the kinds of the characters of a line. It keeps the last line read: words share lines. */
-function kindReader(buffer: TextBuffer): (line: number) => readonly CharacterKind[] {
+/**
+ * Gives the kinds of the characters of a line. It keeps the last line read: words share lines.
+ *
+ * @param isBig whether only blanks separate words: none of the characters is then a symbol.
+ */
+export function kindReader(
+  buffer: TextBuffer,
+  isBig = false,
+): (line: number) => readonly CharacterKind[] {
   let read = -1
   let kinds: readonly CharacterKind[] = []
   return (line) => {
     if (line !== read) {
       read = line
-      kinds = clustersOf(lineAt(buffer, line)).map(kindOf)
+      kinds = clustersOf(lineAt(buffer, line)).map((character) => {
+        const kind = kindOf(character)
+        return isBig && kind === "symbol" ? "word" : kind
+      })
     }
     return kinds
   }

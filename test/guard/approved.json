@@ -231,6 +231,11 @@
       "reason": "TSQL-213 adds the section [layout], the layouts with a name, after the settings of before: it is in the list of the sections and in the values of the settings. Nothing is removed."
     },
     {
+      "name": "src/ui/editor/operators.test.ts › an operator that waits for its motion › is cancelled by any other key, which does nothing else",
+      "now": "83fdc0987fb2",
+      "reason": "TSQL-109 adds text objects: after an operator, i and a wait for the key of an object, as in vim. A key that ends none, such as the x of dix, still cancels the operator and does nothing else."
+    },
+    {
       "name": "src/ui/editor/view.test.ts › keys › the letters of the app are text in insert mode",
       "now": "63fa8e2f8d73",
       "reason": "TSQL-143: with editor.auto_pairs, a bracket typed in insert mode also writes the one that closes it. The setting turns it off."
@@ -239,6 +244,11 @@
       "name": "src/ui/editor/view.test.ts › typing in 1,000 lines draws a frame quickly",
       "now": "removed",
       "reason": "TSQL-143 runs the same test on 1,000 and 5,000 lines, under new titles."
+    },
+    {
+      "name": "src/ui/editor/vim.test.ts › visual mode › the insert keys are not visual commands",
+      "now": "eca2e6399ba8",
+      "reason": "TSQL-109 adds text objects: in visual mode, i and a start one, as in vim. Before, they did nothing there. I, A, o and O are checked as before."
     },
     {
       "name": "src/ui/explain/explain.test.ts › function open",
@@ -534,6 +544,11 @@
       "name": "test/connect.int.test.ts › function expectSessions",
       "now": "94952e90d662",
       "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
+    },
+    {
+      "name": "test/docs.test.ts › the keys document lists every action with all its default keys",
+      "now": "9c4163d084ab",
+      "reason": "TSQL-109 binds a key with a backtick, which Markdown writes between two backticks. Every other key is checked as before."
     },
     {
       "name": "test/e2e/native.int.test.ts › const root",

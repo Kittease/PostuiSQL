@@ -38,15 +38,17 @@ export function coveredLines(
 }
 
 /**
- * What `operator` covers between the cursor and the target of a motion. The rules are vim's
- * (`:help exclusive-linewise` and `:help d-special`), which turn some motions into whole lines.
+ * What `operator` covers between two ends: the cursor and the target of a motion, or those of a text
+ * object. The rules are vim's (`:help exclusive-linewise` and `:help d-special`), which turn some
+ * motions into whole lines.
  */
-export function coveredByMotion(
+export function coveredBetween(
   buffer: TextBuffer,
+  from: Position,
   { to, span }: MotionTarget,
   operator: OperatorName,
 ): Covered {
-  const { start, end } = ordered({ start: buffer.cursor, end: to })
+  const { start, end } = ordered({ start: from, end: to })
   if (span === "line" || operator === "format") {
     return coveredLines(buffer, start.line, end.line, start)
   }

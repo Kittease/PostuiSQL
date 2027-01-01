@@ -393,8 +393,15 @@ describe("visual mode", () => {
   test("the insert keys are not visual commands", () => {
     const vim = editorAt("one")
     press(vim, "v")
-    assert.deepEqual(unhandledText(press(vim, "iaIAoO")), ["i", "a", "I", "A", "o", "O"])
-    assert.equal(vim.mode, "visual")
+    assert.deepEqual(unhandledText(press(vim, "IAoO")), ["I", "A", "o", "O"])
+    // These two start a text object.
+    for (const key of ["i", "a"]) {
+      assert.deepEqual(unhandledText(press(vim, key)), [])
+      assert.equal(vim.pending, key)
+      press(vim, esc)
+      assert.equal(vim.mode, "visual")
+    }
+    assert.equal(vim.buffer.text, "one")
   })
 })
 

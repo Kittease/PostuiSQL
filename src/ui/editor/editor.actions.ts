@@ -1,16 +1,18 @@
 // The commands of the editor as actions of the app, for the help, the hints and the settings.
 import type { Dialect, Services } from "../../core/index.ts"
+import { splitStatements } from "../../sql/statements.ts"
 import type { Action, Binding, Context, Focus, Hint, Keymap } from "../keymap/keymap.ts"
 import { formatInBuffer, statementLines } from "./format.ts"
 import { Register } from "./operators.ts"
-import { type VimCommand, type VimOptions, vimCommands } from "./vim.ts"
+import { objectCommands, type VimCommand, type VimOptions, vimCommands } from "./vim.ts"
 
 export const order = 30
 
-const context: Context = "component:editor"
-
-/** Where the keys of the editor are looked up. */
-const place: Focus = { panel: "sql", component: "editor" }
+/**
+ * Where the keys of the editor are looked up. The text objects are around it: a user who gave `i` or
+ * `a` to a motion keeps it, and the objects that start with that key wait for others.
+ */
+const place: Focus = { panel: "sql", component: "editor", around: "text-objects" }
 
 /** The commands of the hint line. */
 const hints: ReadonlyMap<string, Hint> = new Map([
@@ -20,7 +22,7 @@ const hints: ReadonlyMap<string, Hint> = new Map([
   ["editor.leave-insert", { label: "normal mode" }],
 ])
 
-function actionOf({ id, description, bindings }: VimCommand): Action {
+function actionOf({ id, description, bindings }: VimCommand, context: Context): Action {
   const action: Action = {
     id,
     description,
@@ -38,7 +40,10 @@ function actionOf({ id, description, bindings }: VimCommand): Action {
 
 /** The actions of the editor. */
 export function editorActions(): readonly Action[] {
-  return vimCommands.map(actionOf)
+  return [
+    ...vimCommands.map((command) => actionOf(command, "component:editor")),
+    ...objectCommands.map((command) => actionOf(command, "component:text-objects")),
+  ]
 }
 
 /**
@@ -61,6 +66,7 @@ export function editorOptions(
     register: new Register(),
     format: (buffer, lines) => formatInBuffer(buffer, lines, dialect()),
     linesToFormat: (buffer, lines) => statementLines(buffer, lines, dialect()),
+    statements: (buffer) => splitStatements(buffer.text, dialect()),
     bindings: (mode) => keymap.reachable(mode, place),
     autoPairs,
   }

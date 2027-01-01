@@ -100,7 +100,7 @@ function search(
   const index = count > 0 ? reached + count - 1 : before + count
   // The remainder is negative before the first match: `at` counts those from the end.
   const to = starts.at(index % starts.length)
-  return to && { to, span: "exclusive" }
+  return to === undefined ? undefined : { to, span: "exclusive" }
 }
 
 /** `n`, and `/` once its pattern is typed: the next match. Undefined when there is none. */
