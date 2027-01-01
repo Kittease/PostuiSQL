@@ -44,6 +44,25 @@ describe("the development servers", () => {
     assert.throws(() => serverOf(""), /for the engine ""/)
   })
 
+  test("each have a job in CI that starts theirs only", () => {
+    const jobs = read(".github/workflows/ci.yml").split(/^(?= {2}[a-z-]+:$)/m)
+    for (const { engine, service } of developmentServers) {
+      const [up, tests] =
+        engine === "postgresql"
+          ? ["npm run db:up", "npm run test:int"]
+          : [`npm run db:up -- ${engine}`, `npm run test:engine -- ${engine}`]
+      const own = jobs.filter((job) => job.includes(`- run: ${tests}\n`))
+      assert.equal(own.length, 1, `ci.yml does not run ${tests} in one job`)
+      if (service !== null) {
+        const started = [...(own[0] ?? "").matchAll(/- run: (npm run db:up.*)$/gm)]
+        assert.deepEqual(
+          started.map(([, command]) => command),
+          [up],
+        )
+      }
+    }
+  })
+
   test("npm run db:up and the others refuse an engine that has none", () => {
     for (const command of ["up", "reset", "template"]) {
       assert.deepEqual(failureOf("db.ts", [command, "oracle"]), { status: 1, stderr: unknown })
