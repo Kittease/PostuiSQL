@@ -1,7 +1,7 @@
 // A real SQLite file, in a real process. `test/engines/sqlite/native.test.ts` compiles this file and
 // runs it again as a native executable.
 import assert from "node:assert/strict"
-import { copyFileSync, existsSync, readdirSync, statSync, writeFileSync } from "node:fs"
+import { constants, copyFileSync, existsSync, readdirSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { describe, test } from "node:test"
 import { errorOf } from "../../../test/helpers/connection.ts"
@@ -128,8 +128,9 @@ describe("opening a file", () => {
       // So little memory that the change goes to the file before its end.
       await connection.query("PRAGMA cache_size = 5; BEGIN; UPDATE t SET v = 'changed ' || name")
       const crashed = join(dirname(file), "crashed é.db")
-      copyFileSync(file, crashed)
-      copyFileSync(`${file}-journal`, `${crashed}-journal`)
+      // On Windows, scriptc 0.6.0 misreads these names when it is given no mode.
+      copyFileSync(file, crashed, constants.COPYFILE_EXCL)
+      copyFileSync(`${file}-journal`, `${crashed}-journal`, constants.COPYFILE_EXCL)
       await connection.query("ROLLBACK")
 
       assert.equal(
@@ -158,9 +159,16 @@ describe("opening a file", () => {
       const opening = errorOf(service.connect(target, null, { signal: during.signal }))
       during.abort()
       assert.ok(isCancelled(await opening))
-      const late = await errorOf(service.connect(target, null, { timeoutMs: 1 }))
+      same(runningOwners(), [])
+
+      // The opening waits for the lock, so that the limit always comes first.
+      const holder = await openFile(target.database)
+      await holder.query("BEGIN EXCLUSIVE")
+      const late = await errorOf(service.connect(target, null, { timeoutMs: 100 }))
       assert.ok(late instanceof ConnectionError)
       assert.equal(late.problem, "timeout")
+      assert.equal(runningOwners().length, 1)
+      await holder.close()
       same(runningOwners(), [])
     })
   })
