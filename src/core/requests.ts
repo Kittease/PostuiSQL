@@ -1,6 +1,5 @@
-import type { RequestOptions } from "../core/connection.ts"
-import { cancelledError, isCancelled, timedOutError } from "../core/errors.ts"
-import type { CancelRequest } from "./cancel.ts"
+import type { RequestOptions } from "./connection.ts"
+import { cancelledError, isCancelled, timedOutError } from "./errors.ts"
 
 /** A longer delay would overflow the timer, which then fires at once. */
 export const maxTimeoutMs = 2 ** 31 - 1
@@ -8,6 +7,20 @@ export const maxTimeoutMs = 2 ** 31 - 1
 /** How long the server has to stop before it is asked again, at first and at most. */
 const firstRetryMs = 250
 const maxRetryMs = 4000
+
+/** A request to cancel, which can reach the server until it is settled. */
+export interface CancelRequest {
+  /**
+   * Resolves when the server has passed it on, whether or not something was running. Rejects with
+   * a `ConnectionError` when the server cannot be reached, or takes too long.
+   */
+  readonly delivered: Promise<void>
+  /**
+   * Settles when the server can no longer receive it. A request that took too long may still be on
+   * its way, and would stop whatever the session runs when it arrives.
+   */
+  readonly settled: Promise<void>
+}
 
 /** A request that was started. */
 export interface StartedRequest<T> {

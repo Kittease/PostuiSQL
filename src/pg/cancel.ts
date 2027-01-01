@@ -1,25 +1,12 @@
 import type { ConnectionTarget } from "../core/connection.ts"
 import { ConnectionError } from "../core/errors.ts"
+import type { CancelRequest } from "../core/requests.ts"
 import type { BackendKey } from "./channel.ts"
 import { encodeCancelRequest } from "./protocol/encode.ts"
 import { openSocket, SocketList, timeoutError } from "./socket.ts"
 
 /** How long the server has to take the request. */
 const deliveryMs = 5000
-
-/** A request to cancel, which can reach the server until it is settled. */
-export interface CancelRequest {
-  /**
-   * Resolves when the server has passed it on, whether or not something was running. Rejects with
-   * a `ConnectionError` when the server cannot be reached, or takes too long.
-   */
-  readonly delivered: Promise<void>
-  /**
-   * Settles when the server can no longer receive it. A request that took too long may still be on
-   * its way, and would stop whatever the session runs when it arrives.
-   */
-  readonly settled: Promise<void>
-}
 
 /**
  * Asks the server to cancel what the session of `key` is running, through a connection of its own

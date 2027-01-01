@@ -1,5 +1,4 @@
 import type {
-  Connection,
   ConnectionTarget,
   Portal,
   PortalOptions,
@@ -12,14 +11,15 @@ import type {
 } from "../core/connection.ts"
 import { ConnectionError, cancelledError, PgError, RefusedError } from "../core/errors.ts"
 import { Secret } from "../core/index.ts"
+import type { SessionConnection } from "../core/lasting.ts"
+import { type CancelRequest, maxTimeoutMs, Requests } from "../core/requests.ts"
 import type { ResultSet, Value } from "../core/result.ts"
 import type { TypeDefinition } from "../core/type-definition.ts"
 import { Authenticator } from "./auth/authenticator.ts"
 import { AuthenticationError } from "./auth/errors.ts"
-import { type CancelRequest, sendCancelRequest } from "./cancel.ts"
+import { sendCancelRequest } from "./cancel.ts"
 import { Channel } from "./channel.ts"
 import { encodeStartup } from "./protocol/encode.ts"
-import { maxTimeoutMs, Requests } from "./requests.ts"
 import { toPgError } from "./results.ts"
 import { endTransaction, Runner, runQuery } from "./runner.ts"
 import { type SessionSetup, setUpSession } from "./session.ts"
@@ -54,7 +54,7 @@ export async function connect(
   target: ConnectionTarget,
   password: string | null,
   options: ConnectOptions = {},
-): Promise<Session> {
+): Promise<SessionConnection> {
   const { signal, timeoutMs = defaultTimeoutMs } = options
   if (signal?.aborted) {
     throw cancelledError()
@@ -63,7 +63,7 @@ export async function connect(
   const sockets = new SocketList()
   let cleanUp = () => {}
   try {
-    return await new Promise<Session>((resolve, reject) => {
+    return await new Promise<SessionConnection>((resolve, reject) => {
       // Rejecting comes first: destroying a socket also makes `open` reject, for a lesser reason.
       const abort = () => reject(cancelledError())
       const timer =
@@ -91,7 +91,7 @@ async function open(
   password: Secret | undefined,
   options: ConnectOptions,
   sockets: SocketList,
-): Promise<Session> {
+): Promise<SessionConnection> {
   if (target.sslMode !== "prefer") {
     return openWith(target.sslMode, target, password, options, sockets)
   }
@@ -126,7 +126,7 @@ async function openWith(
   password: Secret | undefined,
   options: ConnectOptions,
   sockets: SocketList,
-): Promise<Session> {
+): Promise<SessionConnection> {
   const { socket, encrypted } = await openSocket(target, sslMode, (opened) => sockets.add(opened))
   const channel = new Channel(socket)
   try {
@@ -262,17 +262,8 @@ function parameterTypes(types: readonly TypeDefinition[]): CodecRegistry {
   return registry
 }
 
-/** A `Connection` that never connects again: it is closed once it has dropped. */
-export interface Session extends Connection {
-  /**
-   * Whether it dropped inside a transaction of the user and between two statements, so that no
-   * call could tell.
-   */
-  readonly lostTransaction: boolean
-}
-
 /** A session on a real server. */
-class ServerSession implements Session {
+class ServerSession implements SessionConnection {
   readonly target: ConnectionTarget
   readonly server: ServerInfo
   readonly warnings: readonly string[]
