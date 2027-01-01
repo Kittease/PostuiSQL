@@ -190,6 +190,15 @@ Versions 0.1.0 to 0.1.2 could not save a file whose path has an accent or anothe
 
 Those versions could also create a folder with a garbled name beside the right one. The new version does not read it. No profile, snippet or report was saved there: at most a history of your statements, in `.postuisql\state`. You can delete that folder.
 
+## On Windows, can a repository that I cloned run a program?
+
+Not by being there. Up to version 0.3.0, it could: <kbd>Ctrl+e</kbd> started the editor by its name, and Windows looks for a name in the current folder first. A `notepad.exe` or a `code.cmd` in the folder where you started PostuiSQL ran in place of your editor, unless your editor was set with its full path. Update PostuiSQL. Until then, set `NoDefaultCurrentDirectoryInExePath` to `1` in your environment variables, or do not press <kbd>Ctrl+e</kbd> in a repository that you do not trust. The clipboard and the keychain did not have this problem, nor did macOS and Linux.
+
+PostuiSQL now only starts what is in your `PATH`. Two things stay yours to decide:
+
+- An entry of `PATH` such as `.` still lets the editor be found in the current folder. Remove it if you have one.
+- In a terminal opened inside the editor, `cmd.exe` runs a program of the current folder as `.\tool`, no longer as `tool`.
+
 ## Why is there no pie chart?
 
 Lengths are easier to compare than angles, above all in a terminal. `hbar-stacked` shows the same shares in one horizontal bar. See [Charts](files.md#charts).
