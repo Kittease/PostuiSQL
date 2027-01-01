@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { matchesGlob } from "node:path"
 import { describe, test } from "node:test"
 import { runInNewContext } from "node:vm"
+import { engines } from "../src/engines/index.ts"
 
 function read(name: string): string {
   return readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), "utf8")
@@ -82,6 +83,83 @@ test("the workflows that a release calls do not wait for each other", () => {
   const release = run("push", "refs/tags/v1.2.3", "1", "Release")
   const groups = ["ci.yml", "binaries.yml"].map((name) => concurrencyOf(read(name), release).group)
   assert.equal(new Set(groups).size, 2)
+})
+
+describe("the jobs of an engine", () => {
+  const release = run("push", "refs/tags/v1.2.3", "1", "Release")
+  const others = [
+    run("push", "refs/heads/main", "1"),
+    run("push", "refs/heads/a", "1"),
+    run("pull_request", "refs/pull/1/merge", "1"),
+  ]
+
+  /** What is wrong in the jobs of a workflow that a release calls, when it has these engines. */
+  function mistakesIn(text: string, shipped: readonly string[]): string[] {
+    const mistakes: string[] = []
+    const [, jobs = ""] = text.replace(/^ *#.*\n/gm, "").split("\njobs:\n")
+    for (const job of jobs.split(/^(?= {2}[\w-]+:$)/m)) {
+      const id = /^ {2}([\w-]+):$/m.exec(job)?.[1] ?? ""
+      const condition = /^ {4}if: (.*)$/m.exec(job)?.[1] ?? "true"
+      const runsIn = (github: Run) => {
+        const answer = evaluate(condition, github)
+        assert.match(answer, /^(true|false)$/, `the condition of ${id}`)
+        return answer === "true"
+      }
+      const named = [...job.matchAll(/npm run (?:db:\w+|test:engine) -- (\S+)/g)]
+      const missing = named.some(([, engine = ""]) => !shipped.includes(engine))
+      if (missing && runsIn(release)) {
+        mistakes.push(`${id} can stop a release, which does not have its engine`)
+      }
+      if (!missing && !runsIn(release)) {
+        mistakes.push(`${id} does not run in a release, which needs it`)
+      }
+      if (!others.every(runsIn)) {
+        mistakes.push(`${id} does not run on every branch and pull request`)
+      }
+      // A job that needs a skipped one is skipped too, without a word.
+      if (/^ {4}needs:/m.test(job)) {
+        mistakes.push(`${id} waits for another job, which a release can skip`)
+      }
+    }
+    return mistakes
+  }
+
+  test("run in a release when it has the engine, and only then", () => {
+    const called = [...read("release.yml").matchAll(/^ {4}uses: \.\/\.github\/workflows\/(.*)$/gm)]
+    assert.ok(called.some(([, name]) => name === "ci.yml"))
+    for (const [, name = ""] of called) {
+      assert.deepEqual(
+        mistakesIn(
+          read(name),
+          engines.map(({ id }) => id),
+        ),
+        [],
+        name,
+      )
+    }
+  })
+
+  test("are refused when they would stop a release, or are missing from one", () => {
+    const workflow = (...lines: string[]) =>
+      `on:\n  push:\n\njobs:\n  first:\n    steps:\n      - run: npm test\n\n  own:\n${lines.join("\n")}\n`
+    const tests = "      - run: npm run test:engine -- oracle"
+    const when = (condition: string) => `    if: \${{ ${condition} }}`
+    const skipped = when("!startsWith(github.ref, 'refs/tags/')")
+    const stops = ["own can stop a release, which does not have its engine"]
+    assert.deepEqual(mistakesIn(workflow(tests), ["postgresql"]), stops)
+    assert.deepEqual(mistakesIn(workflow("      - run: npm run db:up -- oracle"), []), stops)
+    assert.deepEqual(mistakesIn(workflow(skipped, tests), ["postgresql"]), [])
+    assert.deepEqual(mistakesIn(workflow(tests), ["postgresql", "oracle"]), [])
+    const needed = ["own does not run in a release, which needs it"]
+    assert.deepEqual(mistakesIn(workflow(skipped, tests), ["postgresql", "oracle"]), needed)
+    assert.deepEqual(mistakesIn(workflow(skipped, "      - run: npm test"), []), needed)
+    assert.deepEqual(mistakesIn(workflow(when("github.ref == 'refs/heads/main'"), tests), []), [
+      "own does not run on every branch and pull request",
+    ])
+    assert.deepEqual(mistakesIn(workflow("    needs: first"), []), [
+      "own waits for another job, which a release can skip",
+    ])
+  })
 })
 
 describe("the triggers", () => {

@@ -140,8 +140,12 @@ jobs:
         if: failure()
         run: docker compose logs postgres
 
+  # A release does not run the jobs of an engine that it does not have: a failure there must not stop
+  # it. GitHub counts a skipped job as a success. The ticket that adds the two files of the engine
+  # removes the condition of its job: test/workflows.test.ts refuses one without the other.
   mysql:
     name: Integration tests (MySQL)
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -161,6 +165,7 @@ jobs:
 
   mariadb:
     name: Integration tests (MariaDB)
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
