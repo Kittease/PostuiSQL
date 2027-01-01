@@ -1,0 +1,444 @@
+// A SQLite file that is open. Only the process that owns it uses this module, since each of its calls
+// blocks until SQLite is done: see owner.ts.
+import { statSync } from "node:fs"
+import { resolve } from "node:path"
+import { DatabaseSync, type StatementSync } from "node:sqlite"
+import { pathToFileURL } from "node:url"
+import type { Row, Value } from "../../core/result.ts"
+import { commandOf, countsChanges, isTransactionCommand, startOfStatement } from "./command.ts"
+
+/** The most rows that one answer holds: a larger one would block the interface when it arrives. */
+export const maxAnswerRows = 5000
+
+/** The most characters of values in one answer, for the same reason. One row always fits. */
+const maxAnswerLength = 1_000_000
+
+/** `SQLITE_RANGE`: a value for a parameter that is not there. */
+const outOfRange = 25
+
+const severalStatements = "Only one statement can run at a time here. Remove the others."
+
+/** How to open a file. */
+export interface FileOptions {
+  readonly file: string
+  readonly readOnly: boolean
+  /** How long a statement waits for another program that locks the file. */
+  readonly lockTimeoutMs: number
+}
+
+/** Why something failed. */
+export interface Failure {
+  /**
+   * `sqlite` for an error of SQLite, `refused` for what we did not let it do, and `missing`,
+   * `folder` and `denied` for a file that cannot be opened.
+   */
+  readonly reason: "sqlite" | "refused" | "missing" | "folder" | "denied"
+  /** The extended code of SQLite, or 0. */
+  readonly code: number
+  readonly message: string
+}
+
+/** A column of a result, with where its values come from. Null for what is computed. */
+export interface SourceColumn {
+  readonly name: string
+  readonly schema: string | null
+  readonly table: string | null
+  readonly column: string | null
+  /** The type as the table declares it, such as `VARCHAR(20)`. Null when it declares none. */
+  readonly type: string | null
+}
+
+/** How to run a statement of a text. */
+export interface RunOptions {
+  /** Where to look for it in the text. */
+  readonly from: number
+  /** Refuses a text with other statements. */
+  readonly only: boolean
+  /** Refuses what would end the transaction that it runs in. */
+  readonly inside: boolean
+  /** Runs it on a connection that can only read. */
+  readonly reading: boolean
+}
+
+/** What one statement did. Its rows come apart, in pages. */
+export interface Outcome {
+  readonly columns: readonly SourceColumn[]
+  /** As `commandOf` names it. */
+  readonly command: string
+  /** How many rows it gives, or changed when it gives none. Null when it has no count. */
+  readonly rowCount: number | null
+}
+
+/** Some of the rows that wait to be read. */
+export interface RowPage {
+  readonly rows: readonly Row[]
+  /** Whether other rows are left. */
+  readonly more: boolean
+}
+
+/** A statement of a list, with what it is expected to do. */
+export interface ListedStatement {
+  readonly sql: string
+  readonly params: readonly Value[]
+  /** How many rows it must give or change: any other count undoes the list. Null for any count. */
+  readonly expectedRows: number | null
+}
+
+/** What the statements of a list that have the same text have in common. */
+export interface Shape {
+  readonly columns: readonly SourceColumn[]
+  readonly command: string
+}
+
+/** What one statement of a list did. */
+export interface ListedOutcome {
+  /** Its place in `ListOutcome.shapes`. */
+  readonly shape: number
+  /** As in `Outcome`. */
+  readonly rowCount: number | null
+}
+
+/** What a list of statements did. */
+export interface ListOutcome {
+  readonly shapes: readonly Shape[]
+  /** One for each statement, when every one of them worked. Empty otherwise. */
+  readonly outcomes: readonly ListedOutcome[]
+  /** The statement that undid the list, from 0. Null when it is none, as when `COMMIT` fails. */
+  readonly failedAt: number | null
+  /** What SQLite said. Null for a statement that only had another count of rows. */
+  readonly failure: Failure | null
+  /** How many rows that statement gave or changed. */
+  readonly rowCount: number | null
+}
+
+/** An error that carries a `Failure`. */
+export class FileError extends Error {
+  readonly failure: Failure
+
+  constructor(failure: Failure) {
+    super(failure.message)
+    this.name = "FileError"
+    this.failure = failure
+  }
+}
+
+/** The fields that Node adds to an error of SQLite. */
+interface SqliteFailure extends Error {
+  readonly errcode?: number
+}
+
+/** What to say of an error that a call of this module threw. */
+export function failureOf(error: unknown): Failure {
+  if (error instanceof FileError) {
+    const { reason, code, message } = error.failure
+    return { reason, code, message }
+  }
+  const { errcode, message } = error as SqliteFailure
+  return { reason: "sqlite", code: errcode ?? 0, message }
+}
+
+function refused(message: string): FileError {
+  return new FileError({ reason: "refused", code: 0, message })
+}
+
+/** The error of `statSync`, which is right for any name natively on Windows, unlike others. */
+interface SystemFailure extends Error {
+  readonly code?: string
+}
+
+/** Refuses what SQLite would only call "unable to open database file". */
+function checkFile(path: string): void {
+  let isFolder = false
+  try {
+    isFolder = statSync(path).isDirectory()
+  } catch (error) {
+    const { code, message } = error as SystemFailure
+    const reason = code === "ENOENT" || code === "ENOTDIR" ? "missing" : "denied"
+    throw new FileError({ reason, code: 0, message })
+  }
+  if (isFolder) {
+    throw new FileError({ reason: "folder", code: 0, message: "" })
+  }
+}
+
+function openDatabase({ file, readOnly, lockTimeoutMs }: FileOptions): DatabaseSync {
+  // A path alone would create a file that is missing. The URL also takes any character of a name.
+  const url = `${pathToFileURL(resolve(file)).href}?mode=${readOnly ? "ro" : "rw"}`
+  if (!readOnly) {
+    return new DatabaseSync(url, { timeout: lockTimeoutMs })
+  }
+  // VACUUM INTO writes another file through a connection that can only read, unless it has no room
+  // to attach it.
+  return new DatabaseSync(url, { readOnly: true, timeout: lockTimeoutMs, limits: { attach: 0 } })
+}
+
+/** A value of SQLite in the text form that every engine gives. */
+export function textOf(value: unknown): Value {
+  if (value === null || value === undefined) {
+    return null
+  }
+  if (value instanceof Uint8Array) {
+    return `\\x${Buffer.from(value).toString("hex")}`
+  }
+  // Integers are read as bigint, so a number is a real one, even without decimals.
+  if (typeof value === "number" && Number.isInteger(value)) {
+    const text = String(value)
+    return text.includes("e") ? text : `${text}.0`
+  }
+  return String(value)
+}
+
+/** A statement that is ready to run, several times if need be. */
+interface Prepared {
+  readonly statement: StatementSync
+  readonly columns: readonly SourceColumn[]
+  readonly command: string
+}
+
+/** A SQLite file that is open, and the rows that the last statement gave. */
+export class DatabaseFile {
+  readonly #options: FileOptions
+  readonly #main: DatabaseSync
+  /** A second connection, for the transactions that may only read on a file that can be written. */
+  #reader: DatabaseSync | null = null
+  #rows: Row[] = []
+  #given = 0
+
+  /** Opens a file that exists. Throws a `FileError` or an error of SQLite, and then keeps nothing. */
+  constructor(options: FileOptions) {
+    this.#options = options
+    checkFile(options.file)
+    this.#main = openDatabase(options)
+    try {
+      // SQLite reads nothing before it is asked to. This also undoes what a crash left.
+      this.#main.prepare("SELECT count(*) FROM sqlite_schema").all()
+    } catch (error) {
+      // Windows neither renames nor removes a file that is still open.
+      this.#main.close()
+      throw error
+    }
+  }
+
+  /** The version of SQLite, such as `3.53.4`. */
+  get version(): string {
+    return String(this.#main.prepare("SELECT sqlite_version() AS version").get()?.version)
+  }
+
+  /** Whether a transaction is open. */
+  get inTransaction(): boolean {
+    return this.#main.isTransaction || this.#reader?.isTransaction === true
+  }
+
+  /**
+   * Runs the first statement of a text that starts at `from`, and keeps its rows for `nextRows`.
+   * Returns null when there is none.
+   */
+  run(
+    sql: string,
+    params: readonly Value[],
+    { from, only, inside, reading }: RunOptions,
+  ): { readonly outcome: Outcome; readonly end: number } | null {
+    this.dropRows()
+    const start = startOfStatement(sql, from)
+    if (start >= sql.length) {
+      return null
+    }
+    const db = reading ? this.#readingConnection() : this.#main
+    const text = sql.slice(start)
+    const prepared = prepare(db, text)
+    // SQLite reads one statement and leaves the rest, without a word.
+    const end = start + prepared.statement.sourceSQL.length
+    if (only && startOfStatement(sql, end) < sql.length) {
+      throw refused(severalStatements)
+    }
+    if (inside) {
+      checkInside(prepared.command)
+    }
+    checkCount(db, sql.slice(start, end), prepared.command, params)
+    return { outcome: this.#execute(prepared, params), end }
+  }
+
+  /**
+   * Runs statements in one transaction, and keeps their rows one after the other for `nextRows`.
+   * The first that fails, or that has another count of rows than expected, undoes them all.
+   */
+  runList(statements: readonly ListedStatement[]): ListOutcome {
+    this.dropRows()
+    const known = new Map<string, number>()
+    const prepared: Prepared[] = []
+    const outcomes: ListedOutcome[] = []
+    let at: number | null = null
+    const undone = (failure: Failure | null, rowCount: number | null): ListOutcome => {
+      this.#undo()
+      return { shapes: [], outcomes: [], failedAt: at, failure, rowCount }
+    }
+    try {
+      // Takes the right to write first: to ask for it halfway can fail when another program writes.
+      this.#main.exec(this.#options.readOnly ? "BEGIN" : "BEGIN IMMEDIATE")
+      for (const [index, { sql, params, expectedRows }] of statements.entries()) {
+        at = index
+        // The same text with fewer values must be checked again.
+        const key = `${params.length} ${sql}`
+        const shape = known.get(key) ?? prepared.length
+        if (shape === prepared.length) {
+          prepared.push(this.#prepareListed(sql, params))
+          known.set(key, shape)
+        }
+        const one = prepared[shape]
+        if (one === undefined) {
+          continue
+        }
+        const { rowCount } = this.#execute(one, params)
+        if (expectedRows !== null && rowCount !== expectedRows) {
+          return undone(null, rowCount)
+        }
+        outcomes.push({ shape, rowCount })
+      }
+      at = null
+      this.#main.exec("COMMIT")
+    } catch (error) {
+      return undone(failureOf(error), null)
+    }
+    const shapes = prepared.map(({ columns, command }): Shape => ({ columns, command }))
+    return { shapes, outcomes, failedAt: null, failure: null, rowCount: null }
+  }
+
+  /** The next rows of what ran last, at most `maxAnswerRows` of them. */
+  nextRows(): RowPage {
+    const from = this.#given
+    const last = Math.min(this.#rows.length, from + maxAnswerRows)
+    let end = from
+    let length = 0
+    while (end < last && (end === from || length < maxAnswerLength)) {
+      for (const value of this.#rows[end] ?? []) {
+        length += value?.length ?? 0
+      }
+      end++
+    }
+    const rows = this.#rows.slice(from, end)
+    const more = end < this.#rows.length
+    this.#given = end
+    if (!more) {
+      this.dropRows()
+    }
+    return { rows, more }
+  }
+
+  /** Forgets the rows that were not read. */
+  dropRows(): void {
+    this.#rows = []
+    this.#given = 0
+  }
+
+  /** Closes the file. An open transaction is undone. */
+  close(): void {
+    this.#reader?.close()
+    this.#main.close()
+  }
+
+  #readingConnection(): DatabaseSync {
+    if (this.#options.readOnly) {
+      return this.#main
+    }
+    const { file, lockTimeoutMs } = this.#options
+    this.#reader ??= openDatabase({ file, readOnly: true, lockTimeoutMs })
+    return this.#reader
+  }
+
+  #prepareListed(sql: string, params: readonly Value[]): Prepared {
+    const prepared = prepare(this.#main, sql)
+    if (startOfStatement(sql, prepared.statement.sourceSQL.length) < sql.length) {
+      throw refused(severalStatements)
+    }
+    checkInside(prepared.command)
+    checkCount(this.#main, sql, prepared.command, params)
+    return prepared
+  }
+
+  /** Runs a statement to its end: one that stops halfway would keep the file locked. */
+  #execute({ statement, columns, command }: Prepared, params: readonly Value[]): Outcome {
+    if (columns.length === 0) {
+      const { changes } = runChecked(() => statement.run(...params))
+      return { columns, command, rowCount: countsChanges(command) ? Number(changes) : null }
+    }
+    const before = this.#rows.length
+    runChecked(() => {
+      for (const row of statement.iterate(...params) as unknown as Iterable<unknown[]>) {
+        this.#rows.push(row.map(textOf))
+      }
+    })
+    return { columns, command, rowCount: this.#rows.length - before }
+  }
+
+  #undo(): void {
+    this.dropRows()
+    // SQLite undoes some errors by itself, such as a full disk.
+    if (this.#main.isTransaction) {
+      this.#main.exec("ROLLBACK")
+    }
+  }
+}
+
+function prepare(db: DatabaseSync, sql: string): Prepared {
+  const statement = db.prepare(sql)
+  statement.setReturnArrays(true)
+  statement.setReadBigInts(true)
+  const columns = statement.columns().map(
+    (one): SourceColumn => ({
+      name: one.name,
+      schema: one.database,
+      table: one.table,
+      column: one.column,
+      type: one.type,
+    }),
+  )
+  return { statement, columns, command: commandOf(statement.sourceSQL) }
+}
+
+function checkInside(command: string): void {
+  if (isTransactionCommand(command)) {
+    throw refused(
+      `${command} is refused here: these statements already run in one transaction, which ends by itself. Remove it to run the rest.`,
+    )
+  }
+}
+
+/** Does `work`, and says in our words that there are too many values. Nothing ran then. */
+function runChecked<T>(work: () => T): T {
+  try {
+    return work()
+  } catch (error) {
+    throw isOutOfRange(error)
+      ? refused("There are more values than parameters in the statement. Remove some.")
+      : error
+  }
+}
+
+function isOutOfRange(error: unknown): boolean {
+  return (error as SqliteFailure).errcode === outOfRange
+}
+
+/**
+ * Refuses a statement with a parameter that has no value, which SQLite would take for NULL. SQLite
+ * does not tell how many it has, but it refuses a value too many: so one more is given to its
+ * `EXPLAIN`, which has the same parameters and runs nothing.
+ */
+function checkCount(
+  db: DatabaseSync,
+  sql: string,
+  command: string,
+  params: readonly Value[],
+): void {
+  // EXPLAIN does apply a PRAGMA, which takes no parameter anyway.
+  if (command === "PRAGMA" || command === "EXPLAIN" || !/[?:@$]/.test(sql)) {
+    return
+  }
+  const oneMore = [...params, null]
+  try {
+    db.prepare(`EXPLAIN ${sql.slice(startOfStatement(sql))}`).all(...oneMore)
+  } catch {
+    // Either every parameter has its value, or the statement itself will say what is wrong.
+    return
+  }
+  throw refused("A parameter of the statement has no value. Give one value for each.")
+}
