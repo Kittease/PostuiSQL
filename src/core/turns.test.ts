@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { isCancelled } from "../core/errors.ts"
+import { isCancelled } from "./errors.ts"
 import { Turns } from "./turns.ts"
 
 test("callers go one at a time, in the order they came", async () => {

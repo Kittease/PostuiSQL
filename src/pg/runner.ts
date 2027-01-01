@@ -1,6 +1,7 @@
 import type { Portal, PortalOptions, RequestOptions } from "../core/connection.ts"
 import { isCancelled, PgError, RefusedError } from "../core/errors.ts"
 import type { ResultSet, Value } from "../core/result.ts"
+import { Turns } from "../core/turns.ts"
 import { postgresqlDialect } from "../engines/postgresql/dialect.ts"
 import { type Statement, splitStatements } from "../sql/statements.ts"
 import type { Channel } from "./channel.ts"
@@ -10,7 +11,6 @@ import { beginReadOnly, checkReadOnly } from "./read-only.ts"
 import type { Requests } from "./requests.ts"
 import { copyRefusal, movedBy, ResultCollector } from "./results.ts"
 import { executeStatement } from "./statement.ts"
-import { Turns } from "./turns.ts"
 import type { CodecRegistry } from "./types/index.ts"
 
 /** Runs statements with the simple protocol, as `Connection.query` describes. */

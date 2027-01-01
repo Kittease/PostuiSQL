@@ -1,6 +1,7 @@
 import type { Portal, PortalPage, RequestOptions } from "../core/connection.ts"
 import { ConnectionError, RefusedError } from "../core/errors.ts"
 import type { Field, Notice, Value } from "../core/result.ts"
+import { Turns } from "../core/turns.ts"
 import type { Channel } from "./channel.ts"
 import {
   encodeBind,
@@ -15,7 +16,6 @@ import {
 import type { BackendMessage } from "./protocol/messages.ts"
 import type { Requests } from "./requests.ts"
 import { copyRefusal, ResultCollector, toNotice } from "./results.ts"
-import { Turns } from "./turns.ts"
 import type { CodecRegistry } from "./types/index.ts"
 import { PendingValues } from "./values.ts"
 

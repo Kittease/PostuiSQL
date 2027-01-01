@@ -1,4 +1,4 @@
-import { cancelledError } from "../core/errors.ts"
+import { cancelledError } from "./errors.ts"
 
 /** A line of callers that use something one at a time, in the order they came. */
 export class Turns {
