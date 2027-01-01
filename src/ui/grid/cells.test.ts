@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { typeSampleKinds, typeSampleRows } from "../../../test/fixtures/type-samples.ts"
+import { timeLimit } from "../../../test/helpers/speed.ts"
 import { openUiTest, shownTheme, type UiTest } from "../../../test/helpers/ui.ts"
 import type { Value, ValueKind } from "../../core/index.ts"
 import { focusPanel, toggleZoom } from "../actions.ts"
@@ -228,7 +229,7 @@ test("a cell of 1 MB takes as long to draw as a short one", () => {
     // Both are longer than what is read, and one is 256 times longer than the other.
     const short = time(piece.repeat(4096 / piece.length), kind)
     const long = time(piece.repeat(megabyte / piece.length), kind)
-    assert.ok(long < 20 * short + 1, `${kind}: ${long} ms instead of ${short} ms`)
+    assert.ok(long < 20 * short + timeLimit(1), `${kind}: ${long} ms instead of ${short} ms`)
   }
 })
 

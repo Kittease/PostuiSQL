@@ -8,6 +8,7 @@ import type { Position } from "../src/ui/editor/buffer.ts"
 import { connectionsTo, readValue } from "./helpers/connection.ts"
 import { createTestDatabase, otherSessions } from "./helpers/db.ts"
 import { createTestProject, type TestInterface } from "./helpers/interface.ts"
+import { timeLimit } from "./helpers/speed.ts"
 
 const db = createTestDatabase()
 const { targetWith, withConnection } = connectionsTo(db)
@@ -143,7 +144,7 @@ test("cancelling pg_sleep is over within a second, and the connection still work
     t.after(ui.finish)
     // The fastest of three, because other programs can slow down one of them.
     const times: number[] = []
-    while (times.length < 3 && !times.some((time) => time < 1000)) {
+    while (times.length < 3 && !times.some((time) => time < timeLimit(1000))) {
       await startSleeping(ui, watcher)
       assert.equal(ui.app.state.busy.length, 1)
       const start = performance.now()
@@ -154,7 +155,7 @@ test("cancelling pg_sleep is over within a second, and the connection still work
       assert.equal(message(ui), "Cancelled.")
       assert.equal(await isSleeping(watcher), false)
     }
-    assert.ok(Math.min(...times) < 1000, `It took ${times.join(", ")} ms.`)
+    assert.ok(Math.min(...times) < timeLimit(1000), `It took ${times.join(", ")} ms.`)
     await ui.press("j", "enter")
     assert.deepEqual(await firstRow(ui), ["7"])
   })

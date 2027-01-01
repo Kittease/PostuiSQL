@@ -141,6 +141,11 @@
       "reason": "TSQL-142 adds the row level security to the details of a table, and the sample tables of the tests need it."
     },
     {
+      "name": "src/db/import.int.test.ts › an import can be cancelled between two statements and during one",
+      "now": "711c5b9012d9",
+      "reason": "TSQL-230: its time is compared through timeLimit instead of a bare number, so a busy machine or a runner of CI does not fail it. The trigger sleeps for 60 s, far above the longest limit, and a calm machine allows 2 s instead of 15."
+    },
+    {
       "name": "src/launch.test.ts › a URL › for (const [url, message] of [ [\"mysql://eve:hunter2@db/shop\", /must start with postgres:\\/\\//], [\"p… (1ecaaa3af147)",
       "now": "removed",
       "reason": "TSQL-199 opens MySQL and MariaDB, so a mysql:// URL is no longer that of an unknown system. The same checks run with oracle://. Nothing changes for a PostgreSQL URL."
@@ -234,6 +239,11 @@
       "name": "src/ui/focus.test.ts › the last feature that wants the keys gets them, below a search and the help",
       "now": "bd07c6bf3430",
       "reason": "TSQL-154 and TSQL-155 add fields to the state of the help, which these tests write by hand."
+    },
+    {
+      "name": "src/ui/grid/cells.test.ts › a cell of 1 MB takes as long to draw as a short one",
+      "now": "d407c5cd756e",
+      "reason": "TSQL-230: its time is compared through timeLimit instead of a bare number, so a busy machine or a runner of CI does not fail it. A calm machine still allows 20 times the short cell and 1 ms."
     },
     {
       "name": "src/ui/help.test.ts › a resize keeps the help full, and scrolling goes on from what is shown",
@@ -529,6 +539,11 @@
       "name": "test/report.int.test.ts › const sleeping",
       "now": "acc569ab291e",
       "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
+    },
+    {
+      "name": "test/run.int.test.ts › cancelling pg_sleep is over within a second, and the connection still works",
+      "now": "7f636e2e5071",
+      "reason": "TSQL-230: its time is compared through timeLimit instead of a bare number, so a busy machine or a runner of CI does not fail it. A calm machine still allows one second, and what is cancelled would take 30."
     },
     {
       "name": "test/run.int.test.ts › const sleeping",

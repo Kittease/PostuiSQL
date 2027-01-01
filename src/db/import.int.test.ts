@@ -11,6 +11,7 @@ import {
   same,
 } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
+import { timeLimit } from "../../test/helpers/speed.ts"
 import type { Relation } from "../core/catalog.ts"
 import type { Connection } from "../core/connection.ts"
 import { isCancelled, RefusedError } from "../core/errors.ts"
@@ -214,14 +215,14 @@ test("an import can be cancelled between two statements and during one", async (
     db.psql(`
       CREATE TABLE slow (a int);
       CREATE FUNCTION slowly() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN PERFORM pg_sleep(20); RETURN NEW; END $$;
+      BEGIN PERFORM pg_sleep(60); RETURN NEW; END $$;
       CREATE TRIGGER slowly BEFORE INSERT ON slow FOR EACH ROW EXECUTE FUNCTION slowly()`)
     const during = new AbortController()
     const started = Date.now()
     setTimeout(() => during.abort(), 200)
     const slow = importText(connection, "slow", "a\n1", { signal: during.signal })
     assert.ok(isCancelled(await errorOf(slow)))
-    assert.ok(Date.now() - started < 15_000)
+    assert.ok(Date.now() - started < timeLimit(2000))
     assert.equal(db.psql("SELECT count(*) FROM slow"), "0")
     assert.equal(connection.transactionState, "idle")
   })
