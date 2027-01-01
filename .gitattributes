@@ -4,6 +4,10 @@
 # Compared byte for byte, with a line break of Windows inside a value.
 test/fixtures/exports/** -text
 
+# Recorded by `npm run record:usage`, never merged or read line by line.
+usage/app.profdata binary
+usage/app.blocks -text -diff -merge linguist-generated
+
 # Tickets that are built in parallel add single lines to it: a merge keeps the lines of both sides.
 # Never for docs/spec.md: two long sections added at the same place were woven into one another.
 CLAUDE.md merge=union

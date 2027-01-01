@@ -44,6 +44,8 @@
     "smoke": "node scripts/smoke.ts",
     "prebench": "node scripts/generate.ts",
     "bench": "node scripts/bench.ts",
+    "prerecord:usage": "node scripts/generate.ts",
+    "record:usage": "node scripts/record-usage.ts",
     "preguard": "node scripts/generate.ts",
     "guard": "node scripts/guard.ts",
     "preguard:tests": "node scripts/generate.ts",

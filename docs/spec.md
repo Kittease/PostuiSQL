@@ -689,6 +689,7 @@ npm/             command and README of the npm package
 scripts/         build, smoke test, packaging, benchmark and guards of the native executable, limits of a shared machine
 seed/            SQL for the development database
 test/            helpers and end-to-end scenarios
+usage/           what runs most in the app, recorded for scriptc: see "The usage profile"
 ```
 
 Dependency direction: `core` imports nothing of ours. `sql` and `io` import `core`. `db` imports `core` and `sql`. `config` imports `core`, and `sql` to find where a comment in the header of a snippet ends. `pg` imports `core`, `sql` to guard read-only sessions, and the dialect of `src/engines/postgresql`, whose client it is. An engine of `engines` imports those, and nothing else below imports an engine: functions receive theirs, or its dialect, as an argument. `createConfigService` receives all of them, for the profiles. `ui` and `cli` find the engine of a connection with `src/engines/index.ts`, and import everything else through the `Services` interface defined in `core`, so UI code is tested on fakes without a database. `src/core/layering.test.ts` checks the imports of `core`, and `test/boundary.test.ts` that `ui`, `cli`, `sql`, `db` and `io` import neither `pg` nor the files of an engine.
@@ -982,12 +983,24 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - One call can bring a large part of the runtime of scriptc into the executable, which everyone downloads. The linter refuses those that were found, in `src/`: measure the executable with and without another one before allowing it in `biome.json`.
   - The keys of `node:crypto` (`publicEncrypt`, `createPrivateKey`, `sign`) bring every kind of key: 0.24 MB. The login of MySQL has its own RSA and Ed25519, in `src/engines/mysql/client/`, and that of PostgreSQL reads how a certificate is signed by itself, in `src/pg/auth/certificate.ts`.
   - `pathToFileURL`, as `URL`, brings the tables of international domain names: 0.13 MB. `new URL("./owner.ts", import.meta.url)`, given to `fork`, brings nothing: scriptc reads it when it compiles.
+- Read JSON of unknown content with `jsonObjectOf` of `src/core/json.ts`, never with `value[name]` on a `Record<string, unknown>`, nor `row[index]` on a value of unknown type. When the name is only known at run time, scriptc 0.6.0 adds to the program a way to read every member of every class: 0.93 MB, for four modules that did it (TSQL-235). A name written in the source costs little. What costs is not always what a small program shows: interfaces with both classes and plain objects behind them double one, and making them all classes saved nothing in the app.
 - Two TypeScript configs. `tsconfig.json` is the one scriptc reads, and scriptc applies it to the sources of our dependencies too, so it holds only options that `tui` satisfies. `tsconfig.check.json` extends it with stricter options for our own code (`noUncheckedIndexedAccess`) and is the one `npm run typecheck` uses.
 - scriptc skips code that the entry does not use, so a passing build says nothing about a module that is not wired in yet. `npm run check:native` compiles every module under `src/`, used or not. `CLAUDE.md` lists what makes it fail.
 - Keep a timer running while a child process runs, as `src/config/run-tool.ts` does. With scriptc 0.6.0 on macOS, the native program can miss the end of the child, and then sleeps until its next timer.
 - `src/config/disk.ts` is the only module that creates, opens to write and removes files and folders. On Windows, scriptc 0.6.0 misreads a path that is not ASCII in most of the functions that do it. For such a path, the module makes the folder above the current one for the time of the call, works there under a name in ASCII, and gives the right name with `renameSync`, which reads it well. ASCII paths, macOS and Linux use the functions of `node:fs` as they are.
 - The functions of Windows that a program calls are in `src/ui/windows-console.ffi.json`, given to scriptc for Windows only. `scripts/native-calls.ts` lists the programs built with it. In any other program, a call throws, and the console is read by scriptc.
 - The smoke test runs the built binary, not the TypeScript. It also builds and runs a minimal `tui` program (`test/fixtures/tui.ts`), so a change that stops `tui` from compiling is noticed, and a program that computes the answers of each login method (`test/programs/auth.ts`), so the cryptography is proven natively. When `TEST_DATABASE_URL` is set, it also builds and runs a program that connects to that server and runs a query.
+
+### The usage profile
+
+`npm run build` gives scriptc a record of how often each part of PostuiSQL runs (`--profile-use`): it compiles for speed what runs much, and the rest to be small. It has nothing to do with the connection profiles.
+
+- `npm run record:usage` makes it: it builds an instrumented executable, and works with it on a copy of the seed of each engine as a user does, then with the large table as `npm run bench` does, then with the commands. What it does is in `scripts/usage-scenarios.ts`. It needs the three development servers, and macOS or Linux, since scriptc cannot record on Windows.
+- It is committed, in `usage/`, and serves every system. So a build needs no server, CI and the release have nothing to do, and the guard measures what users get. `app.profdata` has the counts. `app.blocks` lets scriptc find a function again after it changed, and names those that never ran.
+- **A ticket does not record it again**, unless what it adds must be fast and no scenario does it: then it adds a few keys to the scenarios and records. Code that the profile does not know is compiled as without one: as fast, but larger. Code that it has seen idle stays small, and can be slower, until the next recording.
+- Record it again before a release, and when the guard says that the size has grown more than the code. scriptc warns when more than one function in ten no longer matches. Two branches that both recorded are not merged: take either and record again.
+- The session on the large table counts a thousand times. LLVM takes as hot the blocks that make 99.9999 % of all the runs, so without this weight a block that ran a few times is compiled for speed.
+- `test/programs/bench.ts` and `bench-added.ts` are compiled from a copy in `dist/entries/`, in the place of `src/main.ts`: scriptc names a function after the path of its module from the entry, so anywhere else they would match nothing in the profile, and the guard would measure other code than that of the app. Any other program is compiled without it.
 
 ### Distributed archives
 
@@ -1419,6 +1432,8 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
   | PostgreSQL alone | | 18.0 MB |
   | SQLite: 1.75 MB for its library, the rest for our modules | 3.4 MB | 21.4 MB |
   | MySQL and MariaDB, which share nearly all their code, once they were registered (TSQL-199) | 2.2 MB | 23.6 MB |
+
+  These were builds without the usage profile. TSQL-235 then brought the whole from 23.7 to 21.2 MB: 0.9 MB by reading JSON in another way ("Native build rules"), and 1.55 MB with the profile ("The usage profile"). An engine weighs less since, and was not measured again.
 
 ### Tests of the engines
 

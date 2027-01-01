@@ -8,6 +8,7 @@ import { nativeCallOptions } from "./native-calls.ts"
 import { describeCrash } from "./native-findings.ts"
 import { binaryPath } from "./paths.ts"
 import { runScriptc } from "./scriptc.ts"
+import { withUsage } from "./usage.ts"
 
 const [entry = "src/main.ts", output = binaryPath] = process.argv.slice(2)
 
@@ -17,8 +18,10 @@ mkdirSync(dirname(output), { recursive: true })
 
 let status: number | null = null
 try {
-  const args = ["build", entry, "-o", output, "--node-islands=off", "--strip", "--no-keep-llvm"]
-  args.push(...nativeCallOptions(entry))
+  // The entry of what measures the app is another file: see usage.ts.
+  const { entry: compiled, options } = withUsage(entry)
+  const args = ["build", compiled, "-o", output, "--node-islands=off", "--strip", "--no-keep-llvm"]
+  args.push(...options, ...nativeCallOptions(entry))
   status = (await runScriptc(args, "inherit")).status
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)

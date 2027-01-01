@@ -100,6 +100,12 @@ In `docs/spec.md`, a new section goes at the end, under a `## ` heading of its o
 - The check loads each module except `src/main.ts` in Node to list its exports, so a module must not start work when it is imported.
 - `eval` compiles and then throws when it runs. The linter refuses it, not this check.
 
+## Size of the executable
+
+- `npm run build` compiles for speed what the usage profile of `usage/` has seen run much, and the rest to be small ("The usage profile" in `docs/spec.md`). Do not record it again in a ticket: two recordings cannot be merged. New code works without it, as fast, but weighs more until the next recording.
+- Only when what you add must be fast at each key or over many rows, and no scenario of `scripts/usage-scenarios.ts` does it: add the keys there, try them with `npm run record:usage -- --try` after a first `npm run record:usage`, commit `usage/`, and say so on the ticket.
+- Read JSON of unknown content with `jsonObjectOf` of `src/core/json.ts`, never with `value[name]` on a `Record<string, unknown>`: scriptc would add a way to read every member of every class.
+
 ## Code rules
 
 - TypeScript must be erasable (no enums, parameter properties, namespaces); Node 24 runs the files directly.

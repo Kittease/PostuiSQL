@@ -58,6 +58,8 @@ The guard needs the development database. Times of two machines cannot be compar
 
 CI runs `npm run guard:tests`. When you change a test for a good reason, say it: `npm run guard:tests -- --approve "<reason>" "<part of the name of the test>"`, and commit `test/guard/approved.json`.
 
+The build reads `usage/`, a record of what runs most in PostuiSQL, so that only this is compiled for speed and the executable stays small. You do not need to record it again. Before a release, `npm run record:usage` does, on macOS or Linux, with the three servers below.
+
 ## Documentation
 
 | File | Where it comes from |
