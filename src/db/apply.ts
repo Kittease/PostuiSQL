@@ -9,8 +9,10 @@ import {
   type ChangeStatement,
 } from "../core/change.ts"
 import type { Connection, RequestOptions, Transaction } from "../core/connection.ts"
+import type { Dialect } from "../core/dialect.ts"
 import type { Engine } from "../core/engine.ts"
 import { ConnectionError, RefusedError, ServerError } from "../core/errors.ts"
+import type { Row } from "../core/result.ts"
 
 /**
  * Writes every change in one transaction, or none, as `DataService.apply` describes.
@@ -153,10 +155,33 @@ async function explainNoRow(
 ): Promise<FailedChange> {
   const { sql, params } = engine.buildComparison(statement, catalog)
   const { rows } = await transaction.execute(sql, params, options)
-  const [same] = rows
-  const row = describeRow(statement, engine)
+  return new FailedChange(
+    conflictOf(statement, changes, rows[0], engine.dialect) ??
+      stoppedAt(
+        statement,
+        changes,
+        "error",
+        null,
+        `${describeRow(statement, engine.dialect)} was left as it is by the server: a trigger, a rule or a row security policy may protect it. Nothing was written.`,
+      ),
+  )
+}
+
+/**
+ * Names the row that an update or a delete did not find, and says what changed in it. Gives null when
+ * nothing did.
+ *
+ * @param same the row of `Engine.buildComparison`, or undefined when it gave none.
+ */
+export function conflictOf(
+  statement: ChangeStatement,
+  changes: readonly Change[],
+  same: Row | undefined,
+  dialect: Dialect,
+): ApplyFailure | null {
+  const row = describeRow(statement, dialect)
   if (same === undefined) {
-    return stopped(
+    return stoppedAt(
       statement,
       changes,
       "conflict",
@@ -167,16 +192,10 @@ async function explainNoRow(
   const changed = statement.original.filter((_, index) => same[index] !== "t")
   const [first] = changed
   if (first === undefined) {
-    return stopped(
-      statement,
-      changes,
-      "error",
-      null,
-      `${row} was left as it is by the server: a trigger, a rule or a row security policy may protect it. Nothing was written.`,
-    )
+    return null
   }
   const names = changed.map(({ column }) => column).join(", ")
-  return stopped(
+  return stoppedAt(
     statement,
     changes,
     "conflict",
@@ -194,24 +213,27 @@ function wrongCount(
   const message =
     statement.kind === "insert"
       ? `The server did not add exactly one row to ${engine.dialect.relationName(statement.relation)}: a trigger or a rule may be the cause. Nothing was written.`
-      : `${describeRow(statement, engine)} is not the only one with this key: tables that inherit from it may have others. Nothing was written.`
-  return stopped(statement, changes, "error", null, message)
+      : `${describeRow(statement, engine.dialect)} is not the only one with this key: tables that inherit from it may have others. Nothing was written.`
+  return new FailedChange(stoppedAt(statement, changes, "error", null, message))
 }
 
-function stopped(
+/** What to report of a statement that stopped the queue. */
+export function stoppedAt(
   statement: ChangeStatement,
   changes: readonly Change[],
   problem: ApplyFailure["problem"],
   column: string | null,
   message: string,
-): FailedChange {
+  error: ServerError | null = null,
+): ApplyFailure {
   const changeId = changeAbout(statement, column, changes)
-  return new FailedChange({ ok: false, changeId, problem, message, column, error: null })
+  return { ok: false, changeId, problem, message, column, error }
 }
 
-function describeRow({ relation, key }: ChangeStatement, engine: Engine): string {
+/** Names the row of an update or of a delete, at the start of a sentence. */
+export function describeRow({ relation, key }: ChangeStatement, dialect: Dialect): string {
   const values = key.map(({ column, value }) => `${column} ${value ?? "NULL"}`).join(", ")
-  return `The row of ${engine.dialect.relationName(relation)} with ${values}`
+  return `The row of ${dialect.relationName(relation)} with ${values}`
 }
 
 /** Among the changes a statement writes, the last one about `column`, or else the last one. */
