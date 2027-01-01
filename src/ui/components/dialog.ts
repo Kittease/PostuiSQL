@@ -13,6 +13,7 @@ import { busy } from "../busy.ts"
 import type { Area } from "../draw.ts"
 import type { App } from "../panel.ts"
 import type { AppState } from "../state.ts"
+import { FormSuggestions, type Suggest } from "./form-suggestions.ts"
 import { createList, goToItem, type ListState, setItems } from "./list.ts"
 
 /** What the user looks at before answering, between the message and the buttons. */
@@ -86,6 +87,8 @@ export interface FieldState {
   readonly placeholder: string
   readonly required: (values: FormValues) => boolean
   readonly validate: Validate
+  /** What can be put in it, or null when nothing is suggested. */
+  readonly suggestions: FormSuggestions | null
   value: string
   /** What was wrong when the form was submitted, or an empty string. */
   error: string
@@ -150,7 +153,10 @@ export interface FormDialog {
   note: FormNote | null
   /** Stops the check that is running, or null when there is none. */
   stop: (() => void) | null
-  /** How many times a text has filled the form: the cursors of its fields then start again. */
+  /**
+   * How many times a text has filled the form, or a suggestion one of its fields: the cursors of its
+   * fields then start again.
+   */
   filled: number
   readonly answer: (values: FormValues | null) => void
 }
@@ -268,6 +274,11 @@ export interface FormField {
   readonly requiredWhen?: (values: FormValues) => boolean
   /** Checks a value that is not empty, when the form is submitted. */
   readonly validate?: Validate
+  /**
+   * For a `text`: what is suggested below it, when there is too much to go through with a `choice`.
+   * It is asked at each change and matched with what is typed. Any other text is accepted too.
+   */
+  readonly suggest?: Suggest
 }
 
 /** What `form` asks. */
@@ -313,6 +324,8 @@ function openField(field: FormField): FieldState {
     placeholder,
     required: field.requiredWhen ?? (() => required),
     validate: field.validate ?? (() => null),
+    suggestions:
+      kind === "text" && field.suggest !== undefined ? new FormSuggestions(field.suggest) : null,
     value: known ? value : (options[0]?.value ?? ""),
     error: "",
   }
@@ -422,6 +435,33 @@ export function changeField(dialog: FormDialog, field: FieldState, value: string
   field.value = value
   field.error = ""
   valuesChanged(dialog)
+  field.suggestions?.follow(value, valuesOf(dialog))
+}
+
+/** Goes to the suggestion that many further in the field with the cursor, and lists them if needed. */
+export function moveSuggestion(state: AppState, step: number): void {
+  const dialog = openedDialog(state)
+  const field = focusedField(dialog)
+  if (dialog?.kind === "form" && field !== null) {
+    field.suggestions?.move(step, field.value, valuesOf(dialog))
+  }
+}
+
+/** Puts the highlighted suggestion in the field with the cursor, if there is one. */
+export function takeSuggestion(dialog: FormDialog): void {
+  const field = focusedField(dialog)
+  const taken = field?.suggestions?.current ?? null
+  if (field !== null && taken !== null) {
+    changeField(dialog, field, taken.value)
+    field.suggestions?.close()
+    dialog.filled++
+  }
+}
+
+/** Puts the cursor in a field. What was suggested in the one it leaves is closed. */
+function focusField(dialog: FormDialog, index: number): void {
+  focusedField(dialog)?.suggestions?.leave()
+  dialog.focused = index
 }
 
 /** Gives a pasted text to the form that is open. Returns false when it has no use for it. */
@@ -455,7 +495,7 @@ function fillForm(dialog: FormDialog, pasted: PastedFields): void {
     }
   }
   const focused = dialog.fields.findIndex((field) => field.name === pasted.focus)
-  dialog.focused = focused < 0 ? dialog.focused : focused
+  focusField(dialog, focused < 0 ? dialog.focused : focused)
   dialog.note = pasted.note
   dialog.filled++
 }
@@ -480,7 +520,7 @@ function takeTyped(dialog: FormDialog): boolean {
 /** Goes to another field, as many further as `step`, unless what was typed fills the form. */
 export function moveField(dialog: FormDialog, step: number): void {
   if (!takeTyped(dialog)) {
-    dialog.focused = wrapIndex(dialog.focused + step, dialog.fields.length)
+    focusField(dialog, wrapIndex(dialog.focused + step, dialog.fields.length))
   }
 }
 
@@ -569,13 +609,14 @@ function validate(dialog: FormDialog, values: FormValues, names?: readonly strin
   }
   const invalid = dialog.fields.findIndex((field) => field.error !== "")
   if (invalid >= 0) {
-    dialog.focused = invalid
+    focusField(dialog, invalid)
   }
   return invalid < 0
 }
 
 /** Checks the form, then closes it with its values or goes to the first field that is wrong. */
 function submitForm(state: AppState, dialog: FormDialog): void {
+  takeSuggestion(dialog)
   if (takeTyped(dialog)) {
     return
   }
@@ -596,6 +637,8 @@ export async function checkForm(app: App): Promise<void> {
     return
   }
   const { label, needs, run } = dialog.check
+  // The list would cover what the form is about to say.
+  focusedField(dialog)?.suggestions?.close()
   takeTyped(dialog)
   valuesChanged(dialog)
   const values = valuesOf(dialog)

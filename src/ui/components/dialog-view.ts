@@ -1,5 +1,6 @@
 // Draws the dialog over the panels.
 import { center, type Key, type Rect, Dialog as Trap, truncate, widthOf, wrap } from "tui"
+import { visible } from "../../core/index.ts"
 import { type Area, drawOverlay, put } from "../draw.ts"
 import type { AppState } from "../state.ts"
 import { overlayTheme } from "../theme.ts"
@@ -18,7 +19,9 @@ import {
   rowsBelow,
   type SelectDialog,
 } from "./dialog.ts"
+import type { FormSuggestions } from "./form-suggestions.ts"
 import { drawList, putLabel, type RowArea } from "./list-view.ts"
+import { drawSuggestionList } from "./suggestion-list.ts"
 import { drawTextField, drawTextLines } from "./text-field.ts"
 
 /** The rows and the columns of the box around its content. */
@@ -150,7 +153,26 @@ function drawNote(area: Area, note: FormNote): number {
   return Math.max(1, start - 1)
 }
 
-function formContent(dialog: FormDialog): Content {
+/** Draws what is suggested in a field next to its row, over the form and as far as there is room. */
+function drawSuggestions(around: Area, place: Rect, suggestions: FormSuggestions): void {
+  const { items, highlighted } = suggestions
+  drawSuggestionList(around, {
+    count: items.length,
+    lineAt: (index) => ({
+      label: visible(items[index]?.value ?? ""),
+      detail: visible(items[index]?.detail ?? ""),
+      marker: null,
+      special: false,
+    }),
+    highlighted,
+    total: String(items.length),
+    x: place.x,
+    line: place.y,
+  })
+}
+
+/** @param work where the suggestions of a field can go. */
+function formContent(dialog: FormDialog, work: Rect): Content {
   const { fields, focused, note } = dialog
   const labels = Math.max(0, ...fields.map((field) => widthOf(field.label)))
   // Without labels, a prompt has the whole width.
@@ -185,6 +207,7 @@ function formContent(dialog: FormDialog): Content {
       const first = Math.min(Math.max(0, own), Math.max(0, last - rows + 1))
       const start = startOf(rect.columns)
       const shown = lines.slice(first, first + rows)
+      let current: Rect | null = null
       for (const [row, line] of shown.entries()) {
         const field = fields[line.field]
         const above = row === 0 ? undefined : shown[row - 1]
@@ -206,13 +229,14 @@ function formContent(dialog: FormDialog): Content {
           continue
         }
         const on = line.field === focused
+        current = on ? place : current
         if (labels > 0) {
           const label = `${on ? "›" : " "} ${truncate(field.label, start - 4)}`
           const fg = on ? theme.focus : theme.text
           put(area, 0, row, label, { fg, bg: theme.overlay, bold: on })
         }
         // Two forms in a row do not share the cursors of their fields, nor does a form with what it
-        // was before a paste filled it.
+        // was before a paste or a suggestion filled it.
         const id = `dialog-${dialog.serial % 2}-${dialog.filled % 2}.${line.field}`
         const label = field.label === "" ? dialog.title : field.label
         if (field.kind === "lines") {
@@ -241,16 +265,21 @@ function formContent(dialog: FormDialog): Content {
           drawChoice(inside, field, on)
         }
       }
+      // Last, over the other fields.
+      const suggestions = fields[focused]?.suggestions ?? null
+      if (suggestions !== null && current !== null) {
+        drawSuggestions({ frame, theme, rect: work }, current, suggestions)
+      }
     },
   }
 }
 
-function contentOf(dialog: Dialog): Content {
+function contentOf(dialog: Dialog, work: Rect): Content {
   return dialog.kind === "confirm"
     ? confirmContent(dialog)
     : dialog.kind === "select"
       ? selectContent(dialog)
-      : formContent(dialog)
+      : formContent(dialog, work)
 }
 
 /** Cuts a message to a number of rows. The last one says when there was more. */
@@ -280,7 +309,7 @@ export function drawDialog(area: Area, state: AppState, onKey: (key: Key) => boo
   // The two lines at the bottom stay visible: they have the keys.
   const { x, y, columns } = rect
   const work: Rect = { x, y, columns, rows: Math.max(0, rect.rows - 2) }
-  const content = contentOf(dialog)
+  const content = contentOf(dialog, work)
   const { title, message } = dialog
   const danger = dialog.kind === "confirm" && dialog.danger
   // Sentences are hard to read on long lines. Rows are not.

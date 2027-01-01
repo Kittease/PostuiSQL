@@ -1,4 +1,5 @@
 import { focusedField, isTyped, openedDialog } from "./components/dialog.ts"
+import { formSuggestionsComponent } from "./components/form-suggestions.ts"
 import type { Focus, Mode } from "./keymap/keymap.ts"
 import type { Feature, Panel } from "./panel.ts"
 import type { AppState } from "./state.ts"
@@ -70,6 +71,10 @@ export function focusOf(
   }
   if (dialog.kind === "select") {
     return { component: "list", around: "select", modal: true }
+  }
+  if (dialog.kind === "form" && (focusedField(dialog)?.suggestions ?? null) !== null) {
+    const focus: Focus = { component: formSuggestionsComponent, around: "form", modal: true }
+    return dialog.component === "" ? focus : { ...focus, outside: dialog.component }
   }
   return dialog.kind === "form" && dialog.component !== ""
     ? { component: "form", around: dialog.component, modal: true }
