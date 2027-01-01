@@ -266,7 +266,8 @@ function toRelation(row: Row, parts: RelationParts, numbers: Numbers): Relation 
   const isKeyed = keyColumns.length > 0
   // Its key is then the number of the row itself, which SQLite gives when it is missing. A table
   // that is `WITHOUT ROWID` always has an index, and so has an `INTEGER PRIMARY KEY DESC`.
-  const isNumbered = isKeyed && keyIndex === null
+  // The indexes of a virtual table are its own business: nothing is known of its key.
+  const isNumbered = type === "table" && isKeyed && keyIndex === null
   const [count] = parts.counts.get(oid) ?? []
   return {
     oid,
