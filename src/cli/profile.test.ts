@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createFakeServices, inventedProfile } from "../core/fakes/index.ts"
-import { ConnectionError, type Engine, type Profile } from "../core/index.ts"
+import { ConnectionError, type Engine, type Profile, RefusedError } from "../core/index.ts"
 import { engines } from "../engines/index.ts"
 import { postgresqlEngine } from "../engines/postgresql/postgresql.engine.ts"
 import { commands } from "./commands/index.ts"
@@ -46,6 +46,17 @@ for (const [profile, help] of [
     )
   })
 }
+
+test("a profile that its engine refuses to open is a refusal, not a failed connection", async () => {
+  const services = createFakeServices()
+  services.config.profiles.items = [{ ...shop, readOnly: true }]
+  services.connections.failNext(new RefusedError("It could not be kept read-only."))
+  const { status, stderr } = await runInMemory(["query", "shop", "SELECT 1"], {
+    commands,
+    services,
+  })
+  assert.deepEqual([status, stderr], [4, "error: It could not be kept read-only.\n"])
+})
 
 test("a refused password comes from a place that the engine names", async () => {
   const services = createFakeServices()

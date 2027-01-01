@@ -9,6 +9,7 @@ import {
   isCancelled,
   type Profile,
   type ProfileRules,
+  RefusedError,
   ServerError,
   targetOf,
 } from "../core/index.ts"
@@ -68,7 +69,8 @@ export function chooseProfile(profiles: readonly Profile[], name: string): Profi
 
 /**
  * Connects to the server of a profile, gives the connection to `use`, then closes it. The password
- * is looked for and never asked. Any failure to connect ends the command with exit code 3.
+ * is looked for and never asked. Any failure to connect ends the command with exit code 3, and a
+ * refusal of ours with 4.
  */
 export async function withConnection(
   context: CommandContext,
@@ -97,7 +99,10 @@ async function connect({ services }: CommandContext, profile: Profile): Promise<
   try {
     return await services.connections.connect(target, found === null ? null : found.password)
   } catch (error) {
-    throw isCancelled(error) ? error : connectionFailure(error, profile, found)
+    // An engine refuses to open a profile that it could not keep read-only.
+    throw isCancelled(error) || error instanceof RefusedError
+      ? error
+      : connectionFailure(error, profile, found)
   }
 }
 
