@@ -605,7 +605,7 @@ The Chart tab draws the last result as the `-- @chart` line of the SQL panel say
 ## CLI
 
 ```
-postuisql [profile | url]                 open the UI
+postuisql [profile | url | file]          open the UI
 postuisql --demo                          open the UI on sample data in memory, with your settings
 postuisql ... --theme <name>              open the UI in this theme, not in the one of config.toml
 postuisql profiles list | show <name>
@@ -1022,7 +1022,7 @@ Pushing a tag such as `v1.2.3` runs `.github/workflows/release.yml`: all of CI a
 
 ## Engines
 
-PostgreSQL is the only engine today. SQLite, MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine will follow and the order in which the code moves behind it. The moves are done: PostgreSQL is behind it, and the first other engine can start. **Built**: the errors of a server; `Engine` with `id`, `name`, `capabilities`, `profile`, `types`, `dialect`, `describeServer`, `rowSecurity`, `buildChanges`, `buildComparison` and `readPlan`, its registry, and PostgreSQL in it; `EngineDriver`, its registry, and the driver of PostgreSQL; the profiles, their form, the URLs and the passwords, which follow `ProfileRules`; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema`, `searchedFirst`, and what the change queue, the import and the export write, from `transaction` to `defaultRow`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. What only another engine needs, such as the comments that a server runs, comes with that engine.
+PostgreSQL and SQLite are the engines today. MySQL and MariaDB are planned; SQL Server is not. This section is the contract that an engine follows. **Built**: SQLite; the errors of a server; `Engine` with `id`, `name`, `capabilities`, `profile`, `types`, `dialect`, `describeServer`, `rowSecurity`, `buildChanges`, `buildComparison` and `readPlan`, its registry, and PostgreSQL in it; `EngineDriver`, its registry, and the driver of PostgreSQL; the profiles, their form, the URLs and the passwords, which follow `ProfileRules`; the interface, the exports and the CLI ask `types`. `Dialect` has `lexical`, `words`, `classify`, `nesting`, what writes names, values and parameters, from `quoteIdentifier` to `ordersNulls`, `isSystemSchema`, `searchedFirst`, and what the change queue, the import and the export write, from `transaction` to `defaultRow`; everything that reads SQL receives one, and so do the filters, the sorts, the parameters and the statements that follow foreign keys. What only another engine needs, such as the comments that a server runs, comes with that engine.
 
 PostgreSQL comes first. If another engine makes PostuiSQL worse for its users, the work on engines stops and the user is told. "Worse" is what the two guards measure, `npm run guard` (size, speed, memory) and `npm run guard:tests` (tests, screens, keys, commands, messages), against `v0.1.0`.
 
@@ -1079,13 +1079,15 @@ interface Capabilities {
   readonly databases: boolean // whether `:db` can go to another database of the server
   readonly readOnly: boolean // whether the engine itself can refuse every write
   readonly explain: "plan" | "measure-reads" | "measure" // what `:explain` can run
+  readonly enforcesSizes: boolean // whether `varchar(3)` refuses a longer text: an import checks it first
 }
 
 interface ProfileRules {
-  readonly fields: readonly ProfileField[] // host, port, database, user, password, sslMode; path comes with SQLite
+  readonly fields: readonly ProfileField[] // host, port, database, user, password, sslMode, or path
   readonly defaultPort: number | null
   readonly urlSchemes: readonly string[] // "postgres", "postgresql"
-  readonly readUrl: (url: string, system?: System) => UnsavedServer // to connect: PG* variables included
+  readonly files: FileRules | null // how a path is read, for an engine whose databases are files
+  readonly readUrl: (url: string, system?: System, directory?: string) => UnsavedServer // to connect: PG* variables included
   readonly readUrlFields: (url: string, user: string) => UrlFields // to fill the form: only what the URL says
   readonly passwordHelp: string // what the CLI says when it has no password
   readonly passwordPlace: (source: EnginePasswordSource) => string // "PGPASSWORD", "the pgpass file"
@@ -1106,6 +1108,7 @@ interface Dialect {
   readonly placeholder: (index: number) => string // $1, ?
   readonly repeatsPlaceholders: boolean // true for `?`: a parameter used twice is sent twice
   readonly ordersNulls: boolean // whether NULLS FIRST and NULLS LAST exist
+  readonly booleans: readonly [no: string, yes: string] // how FALSE and TRUE are read back: f and t, 0 and 1
   readonly isSystemSchema: (schema: string) => boolean
   readonly searchedFirst: readonly string[] // schemas searched before the path: pg_catalog
   readonly transaction: { readonly begin: string; readonly commit: string; readonly rollback: string }
@@ -1169,7 +1172,7 @@ A capability is added when the interface has something to hide or to say differe
 - When a statement ended the transaction all the same, the client says that data may have changed, closes the session, and runs nothing more in it.
 - **Limits.** We cannot read a procedure or a function. With an account that has the privileges, one can still change the server, not the tables: its settings (`SET GLOBAL`), its files (`INTO OUTFILE`), its replication on MariaDB (`CHANGE MASTER`, `START SLAVE`, which then brings rows from elsewhere), or stop it. On MariaDB, a procedure that is given our id can end the transaction and write. We give it to nobody, but a server told to record statements in `performance_schema`, which it does not do by default, shows it there: a procedure written for this then writes, and the client says so afterwards. MySQL refuses to run `XA` from a string, which a procedure would need. `read-only.int.test.ts` tries these ways on four versions. An account that can only read has none of these limits.
 
-**SQLite** has its connection, `createConnectionService` of `src/engines/sqlite/service.ts`. No driver uses it yet, so it cannot be reached from the app.
+**SQLite** has its connection, `createConnectionService` of `src/engines/sqlite/service.ts`.
 
 - The file is open in a process of its own, for each connection, started by `connect` and by nothing else. `node:sqlite` blocks the process that calls it: in ours, a long statement would stop the interface. The executable starts itself again (`fork` of `owner.ts`), and Node starts the same module.
 - The process answers one question at a time. An answer holds at most 5,000 rows and about a million characters, so that reading it never delays a frame: a statement of 10 s pauses the program for about 30 ms at most.
@@ -1207,7 +1210,7 @@ A capability is added when the interface has something to hide or to say differe
 - A codec writes a number as SQLite gives it back (`007` in an `INTEGER` is `7`), and refuses what SQLite would change without a word: an integer of more than 64 bits, a text in a column of numbers. `true` and `false` are `1` and `0` in a `BOOLEAN`, which is only a name for SQLite. Dates have no format of their own, so they are not checked.
 - The type of a computed column, and `heldOtherwise`, come from the first page of an export or the first window of a result. In a column without a type, a text such as `42` that only comes later is exported as a number in JSON and SQL.
 
-**The rows of SQLite** are read and written by `createDataService` of `src/engines/sqlite/data.ts`. No driver uses it yet, so it cannot be reached from the app.
+**The rows of SQLite** are read and written by `createDataService` of `src/engines/sqlite/data.ts`.
 
 - `openDataSource` runs the statement again for each window, inside `SELECT * FROM (...) LIMIT n OFFSET m`. SQLite gives equal rows in the same order each time, so the windows follow each other like the whole result. The last rows of a million arrive in about 10 ms, and in less than a second when a sort has no index.
 - The names, the tables and the errors are those of the statement alone: inside another, SQLite renames the second `id` to `id:1`.
@@ -1235,7 +1238,7 @@ A capability is added when the interface has something to hide or to say differe
 - Paging is not in the dialect: windows are the work of the driver.
 - An engine with a fixed list of operators gives a pattern for one (`LexicalRules.operator`), so that `a!=-1` is `a != -1`. For PostgreSQL, which lets users create operators, any run of their characters is one. What a named parameter starts with is the engine's too (`namedParameter`). A name opened by `[` is closed by `]`.
 
-**SQLite** has its dialect, in `src/engines/sqlite/dialect.ts`. No engine uses it yet, so it cannot be reached from the app.
+**SQLite** has its dialect, in `src/engines/sqlite/dialect.ts`.
 
 - `:name`, `@name` and `$name` are the same parameter when they have the same name, and are sent as `?1`. A `?` or a `?1` that is typed cannot be given a value, like `$1` for PostgreSQL.
 - SQLite only runs the first statement of a text, so the split is ours. The body of a trigger goes from its `BEGIN` to an `END` that follows a semicolon: cut, its statements would run on their own.
@@ -1263,9 +1266,9 @@ A capability is added when the interface has something to hide or to say differe
 
 Which schemas belong to the system is a question to the dialect (`isSystemSchema`), which the completion asks. The catalog also marks them (`Schema.system`), for the sidebar, the editing and `withoutSystemSchemas`: the server of PostgreSQL says it with the rest, and a test checks that both agree. The DDL and the detail of a relation come from its driver: a server that prints them (`SHOW CREATE TABLE`, `sqlite_schema`) is asked, and PostgreSQL still writes its own from its catalog.
 
-**SQLite** has its catalog, `createCatalogService` of `src/engines/sqlite/catalog.ts`. No driver uses it yet, so it cannot be reached from the app.
+**SQLite** has its catalog, `createCatalogService` of `src/engines/sqlite/catalog.ts`.
 
-- It reads `sqlite_schema` and the PRAGMA functions. What no PRAGMA tells is read in the stored statements, by `definition.ts`: the names of the constraints, the checks, the expressions of an index and the table of a temporary trigger.
+- It reads `sqlite_schema` and the PRAGMA functions. What no PRAGMA tells is read in the stored statements, by `definition.ts`: the names of the constraints, the checks, the expressions of an index, its `WHERE` (`Index.condition`) and the table of a temporary trigger.
 - The DDL is what `sqlite_schema` keeps, as it is: a name has no schema there, and a temporary table does not say that it is one.
 - The tables of SQLite itself (`sqlite_...`) and those where a virtual table stores its rows are not listed, nor are the hidden columns of a virtual table. Everything that is virtual is a `table`.
 - A key that is the number of the row (`INTEGER PRIMARY KEY`) is an identity `by-default`, and is never NULL. Any other primary key can be NULL, unless the table is `STRICT` or `WITHOUT ROWID`, or the column says `NOT NULL`.
@@ -1288,7 +1291,7 @@ Which schemas belong to the system is a question to the dialect (`isSystemSchema
 - What the review shows (`BEGIN`, the statements, `COMMIT`) is what is sent, so its first and last lines come from the dialect (`transaction`).
 - A table without a primary key is locked, unless its engine numbers its rows (`Relation.rowNumber`). That number can be given to another row later. So the rows can only be changed when the number and every column are in the result, and all the values are compared: `EditTarget.compared` says which, and `UpdateChange.original` has them.
 
-**SQLite** has its queue, in `src/engines/sqlite/changes.ts` and `apply.ts`. No driver uses it yet, so it cannot be reached from the app.
+**SQLite** has its queue, in `src/engines/sqlite/changes.ts` and `apply.ts`.
 
 - `applyChanges` sends the whole queue in one message. It starts with `BEGIN IMMEDIATE`, which takes the right to write at once: a file that another program writes is said to be locked before anything runs, and the queue keeps its changes.
 - After a statement that found no row, everything is undone, then a second message asks what changed in that row. Another program can change it again in between: what is said is the row as it is then.
@@ -1303,7 +1306,7 @@ Which schemas belong to the system is a question to the dialect (`isSystemSchema
 - `capabilities.explain` says what can be measured, and `src/ui/explain/measuring.ts` what the user is told about the rest. A command whose help depends on the engine has `Command.offered`.
 - The position of an error of `readPlan` is the one in the statement that was given, whatever the engine sent around it.
 - PostgreSQL always has its costs and the rows that it expects: its own `PlanNode`, in `src/engines/postgresql/explain.ts`, says so. `datasource.ts`, beside it, reads it to choose its windows.
-- **SQLite** has `readPlan` in `src/engines/sqlite/explain.ts`, for an engine whose `explain` is `plan`. No engine uses it yet, so it cannot be reached from the app.
+- **SQLite** has `readPlan` in `src/engines/sqlite/explain.ts`: its `explain` is `plan`.
   - It reads `EXPLAIN QUERY PLAN`, which has no cost, time or count of rows. Its steps are under a node `QUERY PLAN`, as in the program `sqlite3`. The table and the index of a step are only in its label: SQLite writes the alias in place of the table, and quotes no name. `Enter` shows the whole step, whose end can be cut in a narrow panel. The plan is copied as JSON, a row of the answer on each line.
   - A statement for which SQLite gives no step, such as `INSERT ... VALUES`, `CREATE TABLE` or a `DELETE` of a whole table, is refused with the reason. So is a `PRAGMA`: SQLite applies `EXPLAIN PRAGMA foreign_keys = 0`.
   - To cancel a plan only stops waiting for it. The statement goes on for a few milliseconds, as stopping it would end the session, and the transaction of the user with it.
@@ -1336,11 +1339,16 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
 - An engine that this version does not know refuses that profile only, with the file and the line. So does a key that its engine does not have, such as `path` for PostgreSQL. Nothing is said of the other keys of an unknown engine, except of a password.
 - `engine = "postgresql"`, written by hand, is accepted and kept in the file, and is absent in memory.
 - Whatever copies a profile or a target copies its `engine`: without it, the server would be taken for one of PostgreSQL and be offered `PGPASSWORD`. `src/core/profile.ts` has the usual copies.
-- URL schemes: `postgres`, `postgresql`; `mysql`; `mariadb`; `sqlite`, as in `sqlite:notes.db`. `postuisql <word>` looks for a profile first, then for an existing SQLite file.
-- `DATABASE_URL` of another system counts as none, as today, until its engine is there.
+- URL schemes: `postgres`, `postgresql`; `mysql`; `mariadb`; `sqlite`, as in `sqlite:notes.db`. The slashes can only be left out for a file.
+- **The path of a file** is the `database` of its target, whole. In `profiles.toml` it starts from `.postuisql/`, and `~` is the home directory. A file of the repository is written from `.postuisql/` in a profile of the repository, so that a team can share it. Any other path is written whole, and one that means the same file is kept as it was typed. In the form, in a URL and on the command line, it starts from the current directory.
+- Nothing is decoded in the URL of a file, and nothing is an option: `%20`, `#` and `?` can be in its name. `sqlite::memory:` is refused.
+- `postuisql <word>` looks for a profile first, then for an existing SQLite file: an empty one, or one that starts as SQLite does. A word that ends as its files do (`.db`, `.db3`, `.sqlite`, `.sqlite3`) and leads to none says where it looked.
+- `DATABASE_URL` of another system counts as none, until its engine is there. So does the one of a SQLite file that is not there: a relative path starts from the folder of the `.env` file, which is not the rule of every program. `file:` URLs are left alone.
+- A file that is opened without a profile is named with its folder, as in `data/notes.db`.
 - `PG*`, `PGPASSWORD` and pgpass belong to PostgreSQL, and are never sent to another server: `SecretService.find` looks in the keychain, then calls `findPassword` of the driver of the target, and of no other. The keychain serves every engine, under the same names. When a password is refused, `passwordPlace` says where it was found: an engine with other places adds them to `EnginePasswordSource`.
-- The form of a new profile is that of PostgreSQL, as today, without a field for the engine. A URL pasted in it gives its engine to the profile, and changes the form to the fields of its engine (`ProfileRules.fields`): this change of the fields comes with the first engine that is added, and so does an action of its own, in the Profiles panel, that creates a profile of another engine. SQLite has a path, `read_only`, and no password.
-- CLI: the commands do not change. `profiles list` and `profiles show` get a last key, `engine`, with the first engine that is added and not before. A profile without a host has `null` in the keys it does not have.
+- The form of a new profile is that of PostgreSQL, as today, without a field for the engine. A URL pasted in it gives its engine to the profile, and changes the form to the fields of its engine (`ProfileRules.fields`). `N`, in the Profiles panel, creates a profile of another engine: `profiles.new-other`, which asks which one when there are several. During a search, `N` stays the previous match. SQLite has a path, `read_only`, and no password.
+- No password is looked for, asked or kept for an engine whose `fields` have none.
+- CLI: the commands do not change. `profiles list` and `profiles show` have a last key, `engine`, always there. A profile of a file has its path in `database`, and `null` in `host`, `port`, `user` and `sslmode`. Commands take the name of a saved profile, whatever its engine.
 
 ### In the native binary
 
@@ -1356,11 +1364,11 @@ path = "../notes.db"      # from the .postuisql/ directory, like sslrootcert
   | The same with the PostgreSQL client | 3.0 MB |
   | The same with its catalog, rows, DDL, import, queue and plans | 4.7 MB |
 
-  A server engine should therefore add at most about 3 MB, and less as it shares code. SQLite is not known before TSQL-147 says how its library is linked or shipped.
+  A server engine should therefore add at most about 3 MB, and less as it shares code. SQLite adds 3.6 MB: its library, and about as much for our modules. The whole is 21.5 MB, where the guard allows 24 MB.
 
 ### Tests of the engines
 
-Built, with PostgreSQL as the only engine of the app. MySQL and MariaDB have their servers, their seed and their jobs in CI already.
+Built, and used by PostgreSQL. Those of SQLite come with TSQL-189, which `test/servers.test.ts` waits for. MySQL and MariaDB have their servers, their seed and their jobs in CI already.
 
 - **The tests of `v0.1.0` are the proof.** They change in their import lines only. When a function gains a dialect, `src/engines/postgresql/` exports the version bound to PostgreSQL, with the old name and arguments, and its tests import that one. For a function of the interface, which an engine cannot import, that version is in the `testing.ts` of its folder. `guard:tests` ignores the paths of imports and follows files that move.
 - The fakes of `src/core/fakes` stay PostgreSQL, and so does `--demo`.
