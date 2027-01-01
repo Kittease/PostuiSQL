@@ -1149,7 +1149,7 @@ A capability is added when the interface has something to hide or to say differe
 - The path is the `database` of the target. A file that is missing is refused, never created. Each reason not to open one has its sentence: missing, a folder, not a database, locked by another program for 5 s, or left in the middle of a change by a crash, which a read-only connection cannot undo.
 - `SqliteConnection.executeAll` runs a list of statements in one transaction with one message: 1,000 updates by key take about 5 ms. `sqliteConnectionOf` gives it from a `Connection`.
 - SQLite knows its tables, columns and types by their names. `SqliteConnection.numbers` numbers them: the catalog must ask it, so that the fields of a result name the same ones.
-- The process never outlives ours, whatever it does: it ends when the connection is closed, when we exit, and by itself when we disappear. After `kill -9` of ours, it first ends the statement that it runs.
+- The process never outlives ours, whatever it does: it ends when the connection is closed, when we exit, when a signal stops us, and by itself when we disappear. After `kill -9` of ours, it first ends the statement that it runs.
 - `Ctrl+c` in a terminal reaches both processes. Ours decides, as the other ignores it unless a statement runs.
 
 #### Dialect
