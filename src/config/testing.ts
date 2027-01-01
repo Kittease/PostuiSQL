@@ -1,7 +1,7 @@
 // The stores of this folder on the engines of PostuiSQL and the passwords of PostgreSQL, for the
 // tests that are about neither.
 import type { ConfigService, ConnectionTarget, SecretService } from "../core/index.ts"
-import { engines } from "../engines/index.ts"
+import { engines, engineWithId } from "../engines/index.ts"
 import { findPassword } from "../engines/postgresql/passwords.ts"
 import type { ConfigLocations } from "./paths.ts"
 import * as profiles from "./profiles.ts"
@@ -28,6 +28,7 @@ export function createSecretStore(options: PostgresqlSecretStoreOptions): Secret
   return secrets.createSecretStore({
     repository,
     findPassword: (target) => findPassword(target, { env, pgpass }),
+    passwordElsewhere: (engine) => engineWithId(engine).profile.passwordElsewhere,
     env,
     service: options.service,
     platform,

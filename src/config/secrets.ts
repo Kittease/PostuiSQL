@@ -16,6 +16,8 @@ export type SecretStoreOptions = {
   repository: string | null
   /** Looks for a password where the programs of the engine of the target do. */
   findPassword: (target: ConnectionTarget) => Promise<FoundPassword | null>
+  /** `ProfileRules.passwordElsewhere` of an engine, by its id. Absent for PostgreSQL. */
+  passwordElsewhere: (engine: string | undefined) => string
   env?: Record<string, string | undefined>
   /** The name entries are filed under in the keychain. Tests use their own. */
   service?: string
@@ -68,10 +70,18 @@ export function createSecretStore(options: SecretStoreOptions): SecretService {
     if (keychain === null) {
       throw new SecretStoreError(
         "unavailable",
-        "PostuiSQL has no keychain support on this system. You can use PGPASSWORD or a pgpass file instead.",
+        "PostuiSQL has no keychain support on this system.",
+        true,
       )
     }
     return keychain
+  }
+
+  /** The same error, which also says where else the password can be. */
+  function advised(engine: string | undefined, error: unknown): unknown {
+    return error instanceof SecretStoreError && error.hasOtherPlace
+      ? new SecretStoreError(error.failure, `${error.message} ${options.passwordElsewhere(engine)}`)
+      : error
   }
 
   // The path keeps two repositories with a profile of the same name apart. Without it, a
@@ -103,22 +113,34 @@ export function createSecretStore(options: SecretStoreOptions): SecretService {
   }
 
   return {
-    async status() {
+    async status(engine) {
       try {
         await opened().get(service, "availability check")
         return { available: true }
       } catch (error) {
-        return { available: false, reason: reasonOf(error) }
+        return { available: false, reason: reasonOf(advised(engine, error)) }
       }
     },
-    async get(key) {
-      return await opened().get(service, account(key))
+    async get(key, engine) {
+      try {
+        return await opened().get(service, account(key))
+      } catch (error) {
+        throw advised(engine, error)
+      }
     },
-    async set(key, secret) {
-      await opened().set(service, account(key), secret)
+    async set(key, secret, engine) {
+      try {
+        await opened().set(service, account(key), secret)
+      } catch (error) {
+        throw advised(engine, error)
+      }
     },
-    async remove(key) {
-      await opened().delete(service, account(key))
+    async remove(key, engine) {
+      try {
+        await opened().delete(service, account(key))
+      } catch (error) {
+        throw advised(engine, error)
+      }
     },
     async find(target, key) {
       const saved = key === null ? null : await savedPassword(key)

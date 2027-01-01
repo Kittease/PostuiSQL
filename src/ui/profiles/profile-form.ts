@@ -10,8 +10,10 @@ import {
   type Profile,
   type ProfileField,
   profileNameRule,
+  profileOf,
   type Scope,
   type ScopedRef,
+  serverTarget,
   sslModes,
   targetOf,
 } from "../../core/index.ts"
@@ -61,6 +63,7 @@ export function draftOf(profile: Profile, name: string = profile.name): ProfileD
   values.user = profile.user
   values.password = ""
   values.sslMode = profile.sslMode
+  values.allowCleartextPassword = String(profile.allowCleartextPassword === true)
   values.readOnly = String(profile.readOnly)
   values.scope = profile.scope
   return {
@@ -85,9 +88,12 @@ export function profileOfDraft({ values, certificate, engine }: ProfileDraft): P
   const port = text("port") === "" ? (defaultPort ?? 0) : Number(text("port"))
   // The authorities of the system are only accepted with a full check.
   const sslRootCert = certificate === "system" && sslMode !== "verify-full" ? null : certificate
-  return engine === defaultEngineId
-    ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
-    : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
+  const target = serverTarget(
+    { host, port, database, user, sslMode, sslRootCert, readOnly },
+    engine === defaultEngineId ? null : engine,
+    text("allowCleartextPassword") === "true",
+  )
+  return profileOf({ scope, name }, target)
 }
 
 /** The end of a path, which is what tells two projects apart in a narrow place. */
@@ -183,6 +189,12 @@ function fieldsOf(
       kind: "choice",
       value: values.sslMode ?? "",
       options: sslModes.map((mode) => ({ value: mode, label: mode })),
+    },
+    {
+      name: "allowCleartextPassword",
+      label: "Cleartext password",
+      kind: "toggle",
+      value: values.allowCleartextPassword ?? "",
     },
     {
       name: "path",

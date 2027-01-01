@@ -1,4 +1,4 @@
-import type { ConnectionTarget } from "./connection.ts"
+import type { ConnectionTarget, SslMode } from "./connection.ts"
 import type { Scope, ScopedRef } from "./scope.ts"
 
 /** A saved connection. It never holds a password. */
@@ -16,13 +16,61 @@ export interface ActiveProfile extends ConnectionTarget {
 }
 
 /**
- * A saved profile as the one that is connected: a copy, which the native build would make too. Like
- * every copy of a profile or a target, it keeps the engine: without it, the server would be taken for
- * one of PostgreSQL, and could be offered its passwords.
+ * A profile that is connected, under a name. Like every copy of a profile or a target, which the
+ * native build would make too, it keeps the engine: without it, the server would be taken for one of
+ * PostgreSQL, and could be offered its passwords.
+ *
+ * @param scope null when the profile is not saved.
  */
+export function activeProfileOf(
+  target: ConnectionTarget,
+  name: string,
+  scope: Scope | null,
+): ActiveProfile {
+  const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = target
+  if (engine !== undefined && target.allowCleartextPassword === true) {
+    return {
+      scope,
+      name,
+      host,
+      port,
+      database,
+      user,
+      sslMode,
+      sslRootCert,
+      readOnly,
+      engine,
+      allowCleartextPassword: true,
+    }
+  }
+  return engine === undefined
+    ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
+    : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
+}
+
+/** A saved profile as the one that is connected. */
 export function activeProfile(profile: Profile): ActiveProfile {
-  const { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine } =
-    profile
+  return activeProfileOf(targetOf(profile), profile.name, profile.scope)
+}
+
+/** The profile of a target. */
+export function profileOf({ scope, name }: ScopedRef, target: ConnectionTarget): Profile {
+  const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = target
+  if (engine !== undefined && target.allowCleartextPassword === true) {
+    return {
+      scope,
+      name,
+      host,
+      port,
+      database,
+      user,
+      sslMode,
+      sslRootCert,
+      readOnly,
+      engine,
+      allowCleartextPassword: true,
+    }
+  }
   return engine === undefined
     ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
     : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
@@ -30,10 +78,7 @@ export function activeProfile(profile: Profile): ActiveProfile {
 
 /** The same profile under another name. */
 export function profileWithName(profile: Profile, name: string): Profile {
-  const { scope, host, port, database, user, sslMode, sslRootCert, readOnly, engine } = profile
-  return engine === undefined
-    ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
-    : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
+  return profileOf({ scope: profile.scope, name }, targetOf(profile))
 }
 
 /**
@@ -80,8 +125,50 @@ export function fileProfile(
 /** The same target on another database of its server. */
 export function targetOnDatabase(target: ConnectionTarget, database: string): ConnectionTarget {
   const { host, port, user, sslMode, sslRootCert, readOnly, engine } = target
-  return engine === undefined
-    ? { host, port, database, user, sslMode, sslRootCert, readOnly }
+  const allowCleartextPassword = target.allowCleartextPassword === true
+  return serverTarget(
+    { host, port, database, user, sslMode, sslRootCert, readOnly },
+    engine ?? null,
+    allowCleartextPassword,
+  )
+}
+
+/** The seven things that every target says. */
+export interface ServerPlace {
+  readonly host: string
+  readonly port: number
+  readonly database: string
+  readonly user: string
+  readonly sslMode: SslMode
+  readonly sslRootCert: string | null
+  readonly readOnly: boolean
+}
+
+/**
+ * The target of a server. What is the default of a target is left out of it.
+ *
+ * @param engine null for PostgreSQL.
+ */
+export function serverTarget(
+  { host, port, database, user, sslMode, sslRootCert, readOnly }: ServerPlace,
+  engine: string | null,
+  allowCleartextPassword: boolean,
+): ConnectionTarget {
+  if (engine === null) {
+    return { host, port, database, user, sslMode, sslRootCert, readOnly }
+  }
+  return allowCleartextPassword
+    ? {
+        host,
+        port,
+        database,
+        user,
+        sslMode,
+        sslRootCert,
+        readOnly,
+        engine,
+        allowCleartextPassword,
+      }
     : { host, port, database, user, sslMode, sslRootCert, readOnly, engine }
 }
 
@@ -123,7 +210,9 @@ export function isProfileHost(host: string): boolean {
  */
 export function targetOf(profile: Profile): ConnectionTarget {
   const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = profile
-  return engine === undefined
-    ? { host, port, database, user, sslMode, sslRootCert, readOnly }
-    : { host, port, database, user, sslMode, sslRootCert, readOnly, engine }
+  return serverTarget(
+    { host, port, database, user, sslMode, sslRootCert, readOnly },
+    engine ?? null,
+    profile.allowCleartextPassword === true,
+  )
 }

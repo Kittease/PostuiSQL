@@ -53,6 +53,9 @@ export function readPastedUrl(text: string, current: FormValues): PastedUrl | nu
     values.user = read.user
     values.password = read.password?.reveal() ?? ""
     values.sslMode = read.sslMode
+    if (engine.profile.fields.includes("allowCleartextPassword")) {
+      values.allowCleartextPassword = String(read.allowCleartextPassword === true)
+    }
     // From where would a relative path start? The URL does not say it.
     const isKept = certificate === "system" || (certificate !== null && isAbsolute(certificate))
     const notes = ["Filled from the URL."]

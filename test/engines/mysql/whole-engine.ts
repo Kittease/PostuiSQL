@@ -53,6 +53,7 @@ function profileFor(engine: string): ProfileRules {
     readUrl: (url) => readUrl(engine, url),
     readUrlFields: inventedProfile.readUrlFields,
     passwordHelp: inventedProfile.passwordHelp,
+    passwordElsewhere: inventedProfile.passwordElsewhere,
     passwordPlace: inventedProfile.passwordPlace,
   }
 }

@@ -2,14 +2,22 @@
 import {
   type ActiveProfile,
   activeProfile,
+  activeProfileOf,
   fileProfile,
   type Profile,
   profileWithName,
   type Scope,
   type ScopedRef,
+  serverTarget,
   targetOf,
 } from "../../core/index.ts"
-import { defaultEngine, engineWithId, hasPassword, otherEngines } from "../../engines/index.ts"
+import {
+  defaultEngine,
+  engineWithId,
+  hasPassword,
+  listOf,
+  otherEngines,
+} from "../../engines/index.ts"
 import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { confirm, type FormNote, select } from "../components/dialog.ts"
@@ -49,9 +57,7 @@ export async function createProfile(app: App): Promise<void> {
 
 /** What `createOtherProfile` does, with the names of the engines. */
 export function describeOtherProfile(): string {
-  return `create a profile of ${otherEngines()
-    .map(({ name }) => name)
-    .join(" or ")}`
+  return `create a profile of ${listOf(otherEngines().map(({ name }) => name))}`
 }
 
 /** Asks for a new profile of another engine than the one of `createProfile`, and saves it. */
@@ -153,8 +159,9 @@ export async function deleteProfile(app: App): Promise<void> {
   await services.config.profiles.remove(ref)
   await loadProfiles(app)
   notify(state, `The profile ${name} is deleted.`, "success")
-  if (hasPassword(targetOf(profile))) {
-    await offerToForget(app, ref)
+  const target = targetOf(profile)
+  if (hasPassword(target)) {
+    await offerToForget(app, ref, target.engine)
   }
 }
 
@@ -168,12 +175,13 @@ function isConnecting({ state }: App, { name }: Profile): boolean {
 }
 
 /** Offers to delete the password of a profile that is gone, when the keychain has one. */
-async function offerToForget(app: App, ref: ScopedRef): Promise<void> {
+async function offerToForget(app: App, ref: ScopedRef, engine: string | undefined): Promise<void> {
   const { state, services } = app
   const { secrets } = services
   try {
     // Without a keychain, no password was ever saved.
-    if (!(await secrets.status()).available || (await secrets.get(ref)) === null) {
+    const { available } = await secrets.status(engine)
+    if (!available || (await secrets.get(ref, engine)) === null) {
       return
     }
     const accepted = await confirm(app, {
@@ -185,7 +193,7 @@ async function offerToForget(app: App, ref: ScopedRef): Promise<void> {
     })
     if (accepted) {
       const label = "Deleting the password"
-      await busy(app, { label, cancellable: false }, () => secrets.remove(ref))
+      await busy(app, { label, cancellable: false }, () => secrets.remove(ref, engine))
       notify(state, `The password of ${ref.name} is deleted from the system keychain.`, "success")
     }
   } catch (error) {
@@ -296,9 +304,12 @@ async function write(app: App, profile: Profile, from: ScopedRef | null): Promis
 /** What the app is connected to, under the name and the scope that its profile now has. */
 function renamed(profile: ActiveProfile, { scope, name }: ScopedRef): ActiveProfile {
   const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = profile
-  return engine === undefined
-    ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
-    : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
+  const target = serverTarget(
+    { host, port, database, user, sslMode, sslRootCert, readOnly },
+    engine ?? null,
+    profile.allowCleartextPassword === true,
+  )
+  return activeProfileOf(target, name, scope)
 }
 
 /** Shows the profile that was saved, then takes care of its password. */
@@ -320,35 +331,41 @@ async function finish(
   } else {
     notify(state, `${name} is saved in ${place}.`, "success")
   }
-  const keepsPassword = hasPassword(targetOf(profile))
+  const target = targetOf(profile)
+  const keepsPassword = hasPassword(target)
   if (saved !== null && hasPassword(targetOf(saved))) {
     const from: ScopedRef = { scope: saved.scope, name: saved.name }
     if (!keepsPassword) {
       // A later profile with this name would use it.
-      await offerToForget(app, from)
+      await offerToForget(app, from, targetOf(saved).engine)
     } else if (saved.scope !== scope || saved.name !== name) {
-      await movePassword(app, from, ref)
+      await movePassword(app, from, ref, target.engine)
     }
   }
   if (password !== "" && keepsPassword) {
     // The user has just typed it: an offer declined for another one does not count.
     state.session.declined.delete(`${scope}/${name}`)
-    await offerToSave(app, ref, password)
+    await offerToSave(app, ref, password, target.engine)
   }
 }
 
 /** Files the password of a profile under its new name or scope. */
-async function movePassword(app: App, from: ScopedRef, to: ScopedRef): Promise<void> {
+async function movePassword(
+  app: App,
+  from: ScopedRef,
+  to: ScopedRef,
+  engine: string | undefined,
+): Promise<void> {
   const { secrets } = app.services
   try {
-    if (!(await secrets.status()).available) {
+    if (!(await secrets.status(engine)).available) {
       return
     }
     await busy(app, { label: "Moving the password", cancellable: false }, async () => {
-      const password = await secrets.get(from)
+      const password = await secrets.get(from, engine)
       if (password !== null) {
-        await secrets.set(to, password)
-        await secrets.remove(from)
+        await secrets.set(to, password, engine)
+        await secrets.remove(from, engine)
       }
     })
   } catch (error) {

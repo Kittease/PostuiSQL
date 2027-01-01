@@ -73,6 +73,11 @@ for (const size of sizes) {
     test("N asks for a name and a file, and saves them without asking for a password", async () => {
       const ui = await open(size)
       await press(ui, "N")
+      // The engines are in a list first, when there are several.
+      const others = otherEngines()
+      assert.equal(openedDialog(ui.app.state)?.kind, others.length > 1 ? "select" : "form")
+      const moves = others.length > 1 ? [...others.slice(0, others.indexOf(engine)), engine] : []
+      await press(ui, ...moves.map((one) => (one === engine ? "enter" : "j")))
       assert.deepEqual(fieldsOf(ui), fields)
       assert.match(ui.screen(), new RegExp(`New ${engineName} profile`))
       assert.doesNotMatch(ui.screen(), /Password|SSL|Host|postgres:/)

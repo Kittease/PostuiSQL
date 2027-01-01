@@ -14,9 +14,11 @@ import {
   type Profile,
   type ProfileField,
   profileNameRule,
+  profileOf,
   type Scope,
   type ScopedRef,
   type SslMode,
+  serverTarget,
   sslModes,
 } from "../core/index.ts"
 import { writeConfigFile } from "./files.ts"
@@ -114,6 +116,7 @@ const keysOfField: Readonly<Record<ProfileField, readonly string[]>> = {
   user: ["user"],
   password: [],
   sslMode: ["sslmode", "sslrootcert"],
+  allowCleartextPassword: ["allow_cleartext_password"],
   path: ["path"],
 }
 
@@ -396,6 +399,8 @@ function readProfile(
     refuse([...path, "port"], "must be a whole number from 1 to 65535, without quotes.")
   }
   const readOnly = flag("read_only")
+  const allowCleartextPassword =
+    engine.profile.fields.includes("allowCleartextPassword") && flag("allow_cleartext_password")
 
   const certificate = text("sslrootcert", false)
   const mode = value.sslmode ?? defaultSslMode(certificate)
@@ -417,9 +422,12 @@ function readProfile(
     return null
   }
   const sslRootCert = certificate === null ? null : certificatePath(certificate, directory)
-  return engine.id === defaultEngineId
-    ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
-    : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine: engine.id }
+  const target = serverTarget(
+    { host, port, database, user, sslMode, sslRootCert, readOnly },
+    engine.id === defaultEngineId ? null : engine.id,
+    allowCleartextPassword,
+  )
+  return profileOf({ scope, name }, target)
 }
 
 /** Returns the lines to write for a profile. `current` is what the file already says about it. */
@@ -459,6 +467,10 @@ function toTable(
   add("sslmode", profile.sslMode, defaultSslMode(certificate))
   if (certificate !== null) {
     add("sslrootcert", certificate, null)
+  }
+  // Only written where it was chosen: nobody should find it in a profile that does not need it.
+  if (profile.allowCleartextPassword === true || current?.allow_cleartext_password !== undefined) {
+    add("allow_cleartext_password", profile.allowCleartextPassword === true, null)
   }
   add("read_only", profile.readOnly, false)
   return table

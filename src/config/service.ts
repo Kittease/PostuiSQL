@@ -50,6 +50,21 @@ function savedProfiles(directories: ProfileDirectories, engines: readonly Engine
 function draftOf(profile: Profile): ProfileDraft {
   const { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine } =
     profile
+  if (engine !== undefined && profile.allowCleartextPassword === true) {
+    return {
+      scope,
+      name,
+      host,
+      port,
+      database,
+      user,
+      sslMode,
+      sslRootCert,
+      readOnly,
+      engine,
+      allowCleartextPassword: true,
+    }
+  }
   return engine === undefined
     ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
     : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }

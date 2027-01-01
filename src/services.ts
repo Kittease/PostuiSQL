@@ -8,7 +8,7 @@ import { createSecretStore } from "./config/secrets.ts"
 import { createConfigService } from "./config/service.ts"
 import { type Clipboard, type Services, systemClock } from "./core/index.ts"
 import { createServerServices } from "./engines/drivers.ts"
-import { engines } from "./engines/index.ts"
+import { engines, engineWithId } from "./engines/index.ts"
 import { driverFactories } from "./generated/drivers.ts"
 
 /** Settings of `createServices`. */
@@ -46,6 +46,7 @@ export function createServices({ projectDir, warn }: ServicesOptions): Services 
     secrets: createSecretStore({
       repository: locations.repo === undefined ? null : dirname(locations.repo),
       findPassword,
+      passwordElsewhere: (engine) => engineWithId(engine).profile.passwordElsewhere,
     }),
     connections,
     catalog,

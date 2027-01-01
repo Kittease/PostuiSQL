@@ -3,6 +3,7 @@
 import {
   type ActiveProfile,
   activeProfile,
+  activeProfileOf,
   type Connection,
   ConnectionError,
   type ConnectionTarget,
@@ -88,11 +89,9 @@ export async function connectTo(app: App, profile: Profile): Promise<void> {
 
 /** A server that is not saved, as what the app is connected to. */
 function unsavedProfile(target: ConnectionTarget): ActiveProfile {
-  const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = target
+  const { host, database } = target
   const name = visible(isFile(target) ? shortPath(database) : `${host}/${database}`)
-  return engine === undefined
-    ? { scope: null, name, host, port, database, user, sslMode, sslRootCert, readOnly }
-    : { scope: null, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
+  return activeProfileOf(target, name, null)
 }
 
 /**
@@ -195,7 +194,7 @@ async function connectWith(app: App, destination: Destination): Promise<void> {
   app.redraw()
   const key = savedRef(profile)
   if (typed !== null && key !== null) {
-    await offerToSave(app, key, typed)
+    await offerToSave(app, key, typed, profile.engine)
   }
 }
 
@@ -582,8 +581,17 @@ export async function testConnection(
     : { level: "warning", text: "The server asks for a password. Type it above to test it." }
 }
 
-/** Offers to keep a password in the keychain, once for each profile when the user says no. */
-export async function offerToSave(app: App, key: ScopedRef, password: string): Promise<void> {
+/**
+ * Offers to keep a password in the keychain, once for each profile when the user says no.
+ *
+ * @param engine that of the profile, as its target has it.
+ */
+export async function offerToSave(
+  app: App,
+  key: ScopedRef,
+  password: string,
+  engine: string | undefined,
+): Promise<void> {
   const { state, services } = app
   const { session } = state
   const { scope, name } = key
@@ -591,7 +599,7 @@ export async function offerToSave(app: App, key: ScopedRef, password: string): P
   if (session.declined.has(id)) {
     return
   }
-  const status = await services.secrets.status()
+  const status = await services.secrets.status(engine)
   if (!status.available) {
     if (!session.keychainReported) {
       session.keychainReported = true
@@ -611,7 +619,9 @@ export async function offerToSave(app: App, key: ScopedRef, password: string): P
   }
   try {
     const label = "Saving the password"
-    await busy(app, { label, cancellable: false }, () => services.secrets.set(key, password))
+    await busy(app, { label, cancellable: false }, () =>
+      services.secrets.set(key, password, engine),
+    )
     notify(state, `The password of ${name} is saved in the system keychain.`, "success")
   } catch (error) {
     notify(state, `The password was not saved. ${sentence(error)}`, "error")

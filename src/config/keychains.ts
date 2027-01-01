@@ -11,11 +11,14 @@ export type SecretFailure = "unavailable" | "invalid"
 /** A keychain failure. The message is a plain sentence that never contains the secret. */
 export class SecretStoreError extends Error {
   failure: SecretFailure
+  /** Whether a password in another place would do: who knows the engine then says which one. */
+  hasOtherPlace: boolean
 
-  constructor(failure: SecretFailure, message: string) {
+  constructor(failure: SecretFailure, message: string, hasOtherPlace = false) {
     super(message)
     this.name = "SecretStoreError"
     this.failure = failure
+    this.hasOtherPlace = hasOtherPlace
   }
 }
 
@@ -27,10 +30,8 @@ export type Keychain = {
   delete(service: string, account: string): Promise<void>
 }
 
-const otherSources = "You can use PGPASSWORD or a pgpass file instead."
-
 function unavailable(message: string): SecretStoreError {
-  return new SecretStoreError("unavailable", `${message} ${otherSources}`)
+  return new SecretStoreError("unavailable", message, true)
 }
 
 /** Runs a tool and turns "not installed" and "no answer" into an unavailable keychain. */
@@ -123,7 +124,8 @@ export function macKeychain(run: ToolRunner): Keychain {
       if (Buffer.byteLength(command, "utf8") > macLineLimit) {
         throw new SecretStoreError(
           "invalid",
-          `This password is too long for the macOS keychain. ${otherSources}`,
+          "This password is too long for the macOS keychain.",
+          true,
         )
       }
       const { status, stderr } = await security(["-i"], command)
@@ -317,7 +319,8 @@ export function windowsKeychain(run: ToolRunner, systemRoot: string | undefined)
       if (secret.length > windowsSecretLimit) {
         throw new SecretStoreError(
           "invalid",
-          `This password is too long for Windows Credential Manager. ${otherSources}`,
+          "This password is too long for Windows Credential Manager.",
+          true,
         )
       }
       await call("set", service, account, secret)

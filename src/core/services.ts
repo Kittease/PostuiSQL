@@ -157,14 +157,17 @@ export interface FoundPassword {
 /** Where a driver can find a password. Its engine says what each place is called. */
 export type EnginePasswordSource = "environment" | "pgpass"
 
-/** Passwords of saved profiles, kept in the keychain of the system. */
+/**
+ * Passwords of saved profiles, kept in the keychain of the system. It serves every engine: `engine`,
+ * absent for PostgreSQL as in a target, only tells where else a password can be when it fails.
+ */
 export interface SecretService {
-  status(): Promise<SecretStatus>
+  status(engine?: string): Promise<SecretStatus>
   /** Null when the profile has no saved password. */
-  get(profile: ScopedRef): Promise<string | null>
-  set(profile: ScopedRef, password: string): Promise<void>
+  get(profile: ScopedRef, engine?: string): Promise<string | null>
+  set(profile: ScopedRef, password: string, engine?: string): Promise<void>
   /** Does nothing when there is no saved password. */
-  remove(profile: ScopedRef): Promise<void>
+  remove(profile: ScopedRef, engine?: string): Promise<void>
   /**
    * Looks for a password in the keychain, then where the programs of the engine of the target do:
    * for PostgreSQL, in `PGPASSWORD`, then in the pgpass file. Null means the user has to be asked.

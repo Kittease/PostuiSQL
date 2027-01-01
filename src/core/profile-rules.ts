@@ -6,9 +6,11 @@ import type { EnginePasswordSource } from "./services.ts"
 /**
  * What a profile can say about its server, as the form asks it. `sslMode` goes with the certificate
  * authorities, and `password` is never in a file. `path` is for an engine whose databases are files:
- * it is then the `database` of the target.
+ * it is then the `database` of the target. `allowCleartextPassword` is for an engine whose servers can
+ * ask for the password itself.
  */
-export type ProfileField = "host" | "port" | "database" | "user" | "password" | "sslMode" | "path"
+export type ProfileField =
+  "host" | "port" | "database" | "user" | "password" | "sslMode" | "allowCleartextPassword" | "path"
 
 /** The facts about the machine that a connection depends on, so that tests can replace them. */
 export interface System {
@@ -40,6 +42,8 @@ export interface UrlFields {
   readonly sslMode: SslMode
   /** As the URL has it, also when it is a relative path. Null when it has none. */
   readonly sslRootCert: string | null
+  /** As in `ConnectionTarget`. Absent when not. */
+  readonly allowCleartextPassword?: boolean
   /** The names of the options of the URL that a profile cannot keep. */
   readonly left: readonly string[]
   /** What the user should know about the way it was given, as sentences. */
@@ -91,6 +95,8 @@ export interface ProfileRules {
   readonly readUrlFields: (url: string, user: string) => UrlFields
   /** Where a password was looked for in vain and how to give one, as sentences. */
   readonly passwordHelp: string
+  /** Where to put a password on a computer without a usable keychain, as a sentence. */
+  readonly passwordElsewhere: string
   /**
    * What a place where the driver found a password is called in a sentence, such as `PGPASSWORD`. It
    * is only asked about a source that `EngineDriver.findPassword` gave.

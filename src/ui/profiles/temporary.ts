@@ -2,10 +2,11 @@
 import { isAbsolute } from "node:path"
 import {
   fileProfile,
-  type Profile,
   profileNameRule,
+  profileOf,
   type Scope,
   type ScopedRef,
+  serverTarget,
   visible,
 } from "../../core/index.ts"
 import { isFile } from "../../engines/index.ts"
@@ -120,12 +121,13 @@ export function draftOfTemporary(
     notes.push(`A profile cannot keep ${left.join(", ")}.`)
   }
   const sslRootCert = isKept ? certificate : null
-  const profile: Profile =
-    engine === undefined
-      ? { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly }
-      : { scope, name, host, port, database, user, sslMode, sslRootCert, readOnly, engine }
+  const kept = serverTarget(
+    { host, port, database, user, sslMode, sslRootCert, readOnly },
+    engine ?? null,
+    target.allowCleartextPassword === true,
+  )
   return {
-    draft: draftOf(profile),
+    draft: draftOf(profileOf({ scope, name }, kept)),
     note: notes.length === 0 ? null : { level: "warning", text: notes.join(" ") },
   }
 }

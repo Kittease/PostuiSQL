@@ -67,8 +67,14 @@ export function engineOfUrl(text: string): Engine | null {
 
 /** What the URL of a server must start with, as a sentence. */
 export function urlRule(): string {
-  const starts = engines
+  const starts = [defaultEngine(), ...otherEngines()]
     .filter(({ profile }) => profile.files === null)
     .flatMap(({ profile }) => profile.urlSchemes.map((name) => `${name}://`))
-  return `A connection URL must start with ${starts.join(" or ")}.`
+  return `A connection URL must start with ${listOf(starts)}.`
+}
+
+/** Names in a sentence: `a, b or c`. */
+export function listOf(names: readonly string[]): string {
+  const last = names.at(-1) ?? ""
+  return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} or ${last}`
 }

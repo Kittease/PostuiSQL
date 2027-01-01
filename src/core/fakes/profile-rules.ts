@@ -50,5 +50,6 @@ export const inventedProfile: ProfileRules = {
     }
   },
   passwordHelp: "Write it on a stone.",
+  passwordElsewhere: "You can use a stone instead.",
   passwordPlace: (source) => `the invented ${source}`,
 }

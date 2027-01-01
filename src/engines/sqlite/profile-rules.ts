@@ -83,5 +83,6 @@ export const sqliteProfile: ProfileRules = {
   readUrlFields: (url) => readUrlFields(url),
   // Nobody asks for one: `fields` has no password.
   passwordHelp: "A SQLite file has no password.",
+  passwordElsewhere: "A SQLite file has no password.",
   passwordPlace: (source) => source,
 }

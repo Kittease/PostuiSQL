@@ -33,6 +33,11 @@ export interface ConnectionTarget {
   readonly readOnly: boolean
   /** The id of its engine. Absent for PostgreSQL. `engineOf` of `src/engines` finds the engine. */
   readonly engine?: string
+  /**
+   * Whether the user accepts that the password is sent as it is to a server that proves nothing.
+   * Absent when not, and for an engine whose `ProfileRules.fields` do not have it.
+   */
+  readonly allowCleartextPassword?: boolean
 }
 
 /** What the server told us when the connection opened. */
