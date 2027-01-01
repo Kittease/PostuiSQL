@@ -75,6 +75,7 @@ function targetWith(target: ConnectionTarget, readOnly: boolean): ConnectionTarg
     { host, port, database, user, sslMode, sslRootCert, readOnly },
     engine ?? null,
     target.allowCleartextPassword === true,
+    target.channelBinding ?? null,
   )
 }
 

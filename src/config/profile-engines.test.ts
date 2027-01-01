@@ -238,6 +238,53 @@ test("the consent has to be true or false, and is no key of PostgreSQL", async (
   }
 })
 
+test("channel_binding stays with its profile, and is only written where it was chosen", async (t) => {
+  const text = `${shop}channel_binding = "require" # ours\n`
+  const { store, read } = open(t, text)
+  const [profile] = (await store.list()).value
+  assert.equal(profile?.channelBinding, "require")
+  assert.ok(profile !== undefined)
+  await store.save(profile)
+  assert.equal(read(), text)
+  await store.rename({ scope: "repo", name: "shop" }, "crm")
+  assert.equal((await store.list()).value[0]?.channelBinding, "require")
+  // Taken back: the line stays, and says so.
+  const { channelBinding: _, ...without } = profile
+  await store.save({ ...without, name: "crm" })
+  assert.match(read(), /channel_binding = "prefer" # ours/)
+
+  const other = open(t, shop)
+  const [plain] = (await other.store.list()).value
+  assert.ok(plain !== undefined && !("channelBinding" in plain))
+  await other.store.save(plain)
+  assert.equal(other.read(), shop)
+  await other.store.save({ ...plain, channelBinding: "disable" })
+  assert.match(other.read(), /^channel_binding = "disable"$/m)
+})
+
+test("channel_binding has to be a mode, and is a key of PostgreSQL only", async (t) => {
+  for (const [text, message] of [
+    [`${shop}channel_binding = "on"\n`, /channel_binding must be one of prefer, require, disable/],
+    [`${shop}channel_binding = true\n`, /channel_binding must be one of prefer, require, disable/],
+    [
+      `${shop}engine = "mysql"\nchannel_binding = "require"\n`,
+      /channel_binding is not a key of a profile/,
+    ],
+    [
+      `${shop}engine = "mariadb"\nchannel_binding = "require"\n`,
+      /channel_binding is not a key of a profile/,
+    ],
+    [
+      '[profiles.notes]\nengine = "sqlite"\npath = "a.db"\nchannel_binding = "require"\n',
+      /channel_binding is not a key of a profile/,
+    ],
+  ] as const) {
+    const { value, problems } = await open(t, text).store.list()
+    assert.match(problems.map((problem) => problem.message).join(), message)
+    assert.deepEqual(value, [])
+  }
+})
+
 test("a profile of an engine that this version does not know is not written", async (t) => {
   const { store, read } = open(t, shop)
   const [profile] = (await store.list()).value

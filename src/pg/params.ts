@@ -1,6 +1,9 @@
 import { homedir, userInfo } from "node:os"
 import {
+  type ChannelBinding,
   type ConnectionTarget,
+  channelBindings,
+  isChannelBinding,
   isSslMode,
   ParamsError,
   readPort,
@@ -36,6 +39,8 @@ export interface ConnectionOptions extends PartialTarget {
  * the password is a `Secret`.
  */
 export interface ConnectionParams extends ConnectionTarget {
+  /** `undefined` when nobody chose, which means `prefer`. */
+  readonly channelBinding: ChannelBinding | undefined
   readonly password: Secret | undefined
   readonly applicationName: string
   /** Seconds to wait for the server. 0 means no limit, `undefined` that nobody chose. */
@@ -108,6 +113,7 @@ export function resolveParams(
     sslMode: merged.sslMode ?? (systemAuthorities ? "verify-full" : "prefer"),
     sslRootCert: merged.sslRootCert ?? null,
     readOnly: merged.readOnly ?? false,
+    channelBinding: merged.channelBinding,
     applicationName: merged.applicationName ?? "postuisql",
     connectTimeout: merged.connectTimeout,
     options: merged.options,
@@ -123,6 +129,7 @@ const fields = {
   password: "password",
   sslmode: "sslMode",
   sslrootcert: "sslRootCert",
+  channel_binding: "channelBinding",
   application_name: "applicationName",
   connect_timeout: "connectTimeout",
   options: "options",
@@ -138,6 +145,7 @@ const environmentVariables: [variable: string, keyword: Keyword][] = [
   ["PGPASSWORD", "password"],
   ["PGSSLMODE", "sslmode"],
   ["PGSSLROOTCERT", "sslrootcert"],
+  ["PGCHANNELBINDING", "channel_binding"],
   ["PGAPPNAME", "application_name"],
   ["PGCONNECT_TIMEOUT", "connect_timeout"],
   ["PGOPTIONS", "options"],
@@ -149,7 +157,6 @@ const environmentVariables: [variable: string, keyword: Keyword][] = [
  * that a typo in `sslmode` cannot silently weaken a connection.
  */
 const ignoredKeywords = new Set([
-  "channel_binding",
   "client_encoding",
   "connection_limit",
   "fallback_application_name",
@@ -189,6 +196,7 @@ function merge(first: ConnectionOptions, second: ConnectionOptions): ConnectionO
     sslMode: first.sslMode ?? second.sslMode,
     sslRootCert: first.sslRootCert || second.sslRootCert || undefined,
     readOnly: first.readOnly || second.readOnly,
+    channelBinding: first.channelBinding ?? second.channelBinding,
     applicationName: first.applicationName || second.applicationName || undefined,
     connectTimeout: first.connectTimeout ?? second.connectTimeout,
     options: first.options || second.options || undefined,
@@ -226,6 +234,14 @@ function assign(options: ConnectionOptions, keyword: Keyword, value: string, lab
         throw new ParamsError(`${label} must be one of ${sslModes.join(", ")}, not "${value}".`)
       }
       options.sslMode = value
+      return
+    case "channel_binding":
+      if (!isChannelBinding(value)) {
+        throw new ParamsError(
+          `${label} must be one of ${channelBindings.join(", ")}, not "${value}".`,
+        )
+      }
+      options.channelBinding = value
       return
     case "connect_timeout":
       if (!/^-?\d{1,9}$/.test(value)) {

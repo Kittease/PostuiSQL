@@ -174,8 +174,42 @@ describe("a new profile", () => {
       profiles.items = profiles.items.filter((item) => scope === "repo" || item.scope === "user")
       const ui = await open({ services })
       await press(ui, "n")
-      assert.ok(ui.screen().includes(`Save in    ‹ ${label} ›`), ui.screen())
+      assert.ok(ui.screen().includes(`Save in      ‹ ${label} ›`), ui.screen())
     }
+  })
+
+  test("has the channel binding that was chosen, and none while it is the default", async () => {
+    for (const [choice, expected] of [
+      ["require", "require"],
+      ["disable", "disable"],
+      ["prefer", undefined],
+    ] as const) {
+      const ui = await open()
+      await press(ui, "n")
+      fill(ui, { name: "sales", database: "sales", user: "ada" })
+      choose(ui, "channelBinding", choice)
+      await press(ui, "enter")
+      const profile = find(ui, "repo", "sales")
+      assert.equal(profile.channelBinding, expected)
+      assert.equal("channelBinding" in profile, expected !== undefined)
+    }
+  })
+
+  test("takes the channel binding of a pasted URL, which an edit keeps", async () => {
+    const ui = await open()
+    await press(ui, "n")
+    paste(ui, `${url}&channel_binding=require`)
+    assert.match(ui.screen(), /SSL binding +‹ require ›/)
+    await press(ui, "enter")
+    // The question about the password.
+    await press(ui, "escape")
+    assert.equal(find(ui, "repo", "sales").channelBinding, "require")
+    await press(ui, "e")
+    assert.match(ui.screen(), /SSL binding +‹ require ›/)
+    fill(ui, { host: "other.example.com" })
+    await press(ui, "enter")
+    const { host, channelBinding } = find(ui, "repo", "sales")
+    assert.deepEqual([host, channelBinding], ["other.example.com", "require"])
   })
 
   test("can only go to the user scope in the home directory", async () => {

@@ -56,6 +56,24 @@ Yes. `postuisql --demo` opens the interface on sample data in memory, with your 
 
 In the keychain of your system, if you accepted to save them there. Otherwise PostuiSQL reads `PGPASSWORD` or your pgpass file, or `MYSQL_PWD` for MySQL and MariaDB, or asks. They are never written in the files of `.postuisql/`. See [Passwords](files.md#passwords).
 
+## What does channel_binding protect?
+
+A connection can be encrypted and still go to the wrong computer: with `sslmode = "require"`, any certificate is accepted. Someone between you and the server can then decrypt what you send, and pass your login on. With channel binding, the login is only good for the certificate that PostuiSQL received, so the real server refuses it when that is not its own.
+
+It needs PostgreSQL 11 or later, an encrypted connection, and a password that the server stores for SCRAM, which is the usual way since PostgreSQL 14. `channel_binding` is a key of [a profile](files.md#profiles), an option of a URL (`?channel_binding=require`), and "SSL binding" in the form:
+
+- `prefer`, the default, uses it when the server offers it.
+- `require` refuses to log in without it, and then no password is sent.
+- `disable` never uses it.
+
+It is no replacement for `sslmode = "verify-full"`, which refuses the wrong computer before the login.
+
+## PostuiSQL says that something decrypts what I send. What can I do?
+
+The encrypted connection ends somewhere before the server. On a network that you do not know, do not connect: someone may be listening. It can also be a proxy or a load balancer of your company or of your hosting provider, with a certificate of its own. If you trust it, write `channel_binding = "disable"` in the profile, or `?channel_binding=disable` at the end of the URL.
+
+Another message says that the login is not bound to the certificate of the server. You are connected, but the certificate is signed in a way that does not allow it, such as Ed25519. Use one signed with RSA or ECDSA on the server, or `channel_binding = "disable"` to no longer see the message. You only see it where PostuiSQL runs on Node. The executables cannot encrypt a connection to a server with an Ed25519 certificate: they refuse it, or with `sslmode = "prefer"` go on without encryption.
+
 ## Does it read DATABASE_URL and `.env`?
 
 Yes, when you start it without a profile or a URL. The connection of `DATABASE_URL`, or else of the nearest `.env` file up to the root of the repository, is the last row of the Profiles panel, marked `temp`. Press <kbd>Enter</kbd> to connect. Nothing about it is saved unless you press <kbd>y</kbd> to make a profile of it, and its password is never written. The options that Prisma adds to the URL, such as `schema`, are ignored with a warning. Commands such as `postuisql query` take a saved profile only.

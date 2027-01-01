@@ -125,6 +125,7 @@ export function draftOfTemporary(
     { host, port, database, user, sslMode, sslRootCert, readOnly },
     engine ?? null,
     target.allowCleartextPassword === true,
+    target.channelBinding ?? null,
   )
   return {
     draft: draftOf(profileOf({ scope, name }, kept)),

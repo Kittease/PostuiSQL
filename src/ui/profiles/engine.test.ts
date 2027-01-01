@@ -68,7 +68,8 @@ test("the form has the fields of the engine of the profile", async () => {
   await press(ui, "escape")
   // A new profile is one of PostgreSQL, wherever its engine is in the list.
   await press(ui, "n")
-  assert.deepEqual(fieldsOf(ui), [...own.slice(0, 6), "sslMode", "readOnly", "scope"])
+  const added = ["sslMode", "channelBinding"]
+  assert.deepEqual(fieldsOf(ui), [...own.slice(0, 6), ...added, "readOnly", "scope"])
   assert.match(ui.screen(), /Paste a postgres:\/\/ URL/)
 })
 

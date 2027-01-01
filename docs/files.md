@@ -56,6 +56,7 @@ path = "../data/notes.db"
 | `user` | required | The role that logs in |
 | `sslmode` | `"prefer"` | `disable`, `prefer`, `require`, `verify-ca` or `verify-full`, with the meaning they have in `psql` |
 | `sslrootcert` | not set | The certificate authorities to trust: `"system"`, or a path that starts from the `.postuisql/` directory. `"system"` needs `verify-full`, which is then the default |
+| `channel_binding` | `"prefer"` | `prefer`, `require` or `disable`: whether the login is [bound to the certificate of the server](faq.md#what-does-channel_binding-protect). Without it, the `PGCHANNELBINDING` variable chooses |
 | `read_only` | `false` | Whether every write is refused |
 
 In the interface, the Profiles panel lists the profiles of both places:
@@ -70,13 +71,13 @@ In the interface, the Profiles panel lists the profiles of both places:
 | `y` | Create another one from it |
 | `dd` | Delete it, after a question |
 
-In the form, `Ctrl+t` tries the connection. `sslrootcert` has no field: write it in the file, or paste a URL that has it.
+In the form, `Ctrl+t` tries the connection. `sslrootcert` has no field: write it in the file, or paste a URL that has it. `channel_binding` is "SSL binding" there, and `postuisql profiles show` does not print it.
 
 A name cannot contain a slash. A profile with an unknown key is refused as a whole, so that a typo in `read_only` does not open a connection that can write.
 
 ### MySQL and MariaDB profiles
 
-They have the keys above, and these:
+They have the keys above except `channel_binding`, and these:
 
 | Key | Default | What it is |
 | --- | --- | --- |

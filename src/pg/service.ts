@@ -1,5 +1,5 @@
 // Opens connections for the rest of the program, with what the `PG*` variables add to a profile.
-import type { ConnectionService } from "../core/index.ts"
+import { type ConnectionService, serverTarget } from "../core/index.ts"
 import { currentSystem, resolveParams, type System } from "./params.ts"
 import { openConnection } from "./reconnect.ts"
 
@@ -7,8 +7,9 @@ import { openConnection } from "./reconnect.ts"
  * Creates the service that connects to real servers.
  *
  * The target decides where to connect and as whom. `PGSSLROOTCERT` applies when the target names
- * no authorities, and `PGCONNECT_TIMEOUT`, `PGAPPNAME` and `PGOPTIONS` when the options of the call
- * do not say. A variable that cannot be used rejects the connection with a sentence that names it.
+ * no authorities, `PGCHANNELBINDING` when it does not choose, and `PGCONNECT_TIMEOUT`, `PGAPPNAME`
+ * and `PGOPTIONS` when the options of the call do not say. A variable that cannot be used rejects the
+ * connection with a sentence that names it.
  */
 export function createConnectionService(system: System = currentSystem()): ConnectionService {
   return {
@@ -25,6 +26,7 @@ export function createConnectionService(system: System = currentSystem()): Conne
             sslMode,
             sslRootCert,
             readOnly,
+            channelBinding: target.channelBinding,
             applicationName,
             options: serverOptions,
           },
@@ -34,15 +36,20 @@ export function createConnectionService(system: System = currentSystem()): Conne
       const { connectTimeout } = params
       const fromEnvironment = connectTimeout === undefined ? undefined : connectTimeout * 1000
       return openConnection(
-        {
-          host: params.host,
-          port: params.port,
-          database: params.database,
-          user: params.user,
-          sslMode: params.sslMode,
-          sslRootCert: params.sslRootCert,
-          readOnly: params.readOnly,
-        },
+        serverTarget(
+          {
+            host: params.host,
+            port: params.port,
+            database: params.database,
+            user: params.user,
+            sslMode: params.sslMode,
+            sslRootCert: params.sslRootCert,
+            readOnly: params.readOnly,
+          },
+          null,
+          false,
+          params.channelBinding ?? null,
+        ),
         password,
         {
           signal: options.signal,

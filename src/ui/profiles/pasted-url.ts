@@ -1,6 +1,6 @@
 // Fills the form of a profile from a connection URL.
 import { isAbsolute } from "node:path"
-import { profileNameRule, type UrlFields } from "../../core/index.ts"
+import { channelBindings, profileNameRule, type UrlFields } from "../../core/index.ts"
 import { engineOfUrl } from "../../engines/index.ts"
 import type { FormNote, FormValues, PastedFields } from "../components/dialog.ts"
 import { nameForFile } from "../file-path.ts"
@@ -53,6 +53,9 @@ export function readPastedUrl(text: string, current: FormValues): PastedUrl | nu
     values.user = read.user
     values.password = read.password?.reveal() ?? ""
     values.sslMode = read.sslMode
+    if (engine.profile.fields.includes("channelBinding")) {
+      values.channelBinding = read.channelBinding ?? channelBindings[0]
+    }
     if (engine.profile.fields.includes("allowCleartextPassword")) {
       values.allowCleartextPassword = String(read.allowCleartextPassword === true)
     }

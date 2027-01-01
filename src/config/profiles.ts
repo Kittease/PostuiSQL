@@ -3,11 +3,13 @@ import { readFileSync, statSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
 import {
   type ConfigProblem,
+  channelBindings,
   defaultEngineId,
   type Engine,
   endWithLineBreak,
   fileProfile,
   hasControlCharacter,
+  isChannelBinding,
   isProfileHost,
   isSslMode,
   type Loaded,
@@ -116,6 +118,7 @@ const keysOfField: Readonly<Record<ProfileField, readonly string[]>> = {
   user: ["user"],
   password: [],
   sslMode: ["sslmode", "sslrootcert"],
+  channelBinding: ["channel_binding"],
   allowCleartextPassword: ["allow_cleartext_password"],
   path: ["path"],
 }
@@ -410,6 +413,12 @@ function readProfile(
   } else if (certificate === "system" && sslMode !== "verify-full") {
     refuse([...path, "sslmode"], 'must be "verify-full" when sslrootcert is "system".')
   }
+  const binding = value.channel_binding
+  const channelBinding = typeof binding === "string" && isChannelBinding(binding) ? binding : null
+  // The key of an engine that does not have it is refused above.
+  if (binding !== undefined && channelBinding === null) {
+    refuse([...path, "channel_binding"], `must be one of ${channelBindings.join(", ")}, in quotes.`)
+  }
 
   if (
     faults.length > count ||
@@ -426,6 +435,7 @@ function readProfile(
     { host, port, database, user, sslMode, sslRootCert, readOnly },
     engine.id === defaultEngineId ? null : engine.id,
     allowCleartextPassword,
+    channelBinding,
   )
   return profileOf({ scope, name }, target)
 }
@@ -468,7 +478,11 @@ function toTable(
   if (certificate !== null) {
     add("sslrootcert", certificate, null)
   }
-  // Only written where it was chosen: nobody should find it in a profile that does not need it.
+  // These two are only written where they were chosen: nobody should find them in a profile that does
+  // not need them.
+  if (profile.channelBinding !== undefined || current?.channel_binding !== undefined) {
+    add("channel_binding", profile.channelBinding ?? channelBindings[0], null)
+  }
   if (profile.allowCleartextPassword === true || current?.allow_cleartext_password !== undefined) {
     add("allow_cleartext_password", profile.allowCleartextPassword === true, null)
   }

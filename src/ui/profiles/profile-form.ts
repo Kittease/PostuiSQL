@@ -1,10 +1,12 @@
 // The form of a profile: its fields, what is wrong in them, and the profile they make.
 import {
   type ConfigDirectories,
+  channelBindings,
   defaultEngineId,
   type Engine,
   fileProfile,
   hasControlCharacter,
+  isChannelBinding,
   isProfileHost,
   isSslMode,
   type Profile,
@@ -63,6 +65,7 @@ export function draftOf(profile: Profile, name: string = profile.name): ProfileD
   values.user = profile.user
   values.password = ""
   values.sslMode = profile.sslMode
+  values.channelBinding = profile.channelBinding ?? channelBindings[0]
   values.allowCleartextPassword = String(profile.allowCleartextPassword === true)
   values.readOnly = String(profile.readOnly)
   values.scope = profile.scope
@@ -78,6 +81,7 @@ export function profileOfDraft({ values, certificate, engine }: ProfileDraft): P
   const text = (name: string) => (values[name] ?? "").trim()
   const mode = text("sslMode")
   const sslMode = isSslMode(mode) ? mode : "prefer"
+  const binding = text("channelBinding")
   const scope: Scope = text("scope") === "repo" ? "repo" : "user"
   const [name, host, database, user] = [text("name"), text("host"), text("database"), text("user")]
   const readOnly = text("readOnly") === "true"
@@ -92,6 +96,8 @@ export function profileOfDraft({ values, certificate, engine }: ProfileDraft): P
     { host, port, database, user, sslMode, sslRootCert, readOnly },
     engine === defaultEngineId ? null : engine,
     text("allowCleartextPassword") === "true",
+    // The default is the same as no choice, and then it is not written in a file that does without.
+    isChannelBinding(binding) && binding !== channelBindings[0] ? binding : null,
   )
   return profileOf({ scope, name }, target)
 }
@@ -189,6 +195,14 @@ function fieldsOf(
       kind: "choice",
       value: values.sslMode ?? "",
       options: sslModes.map((mode) => ({ value: mode, label: mode })),
+    },
+    {
+      name: "channelBinding",
+      // Short, because the longest label is the width that all the values lose at 80 columns.
+      label: "SSL binding",
+      kind: "choice",
+      value: values.channelBinding ?? "",
+      options: channelBindings.map((mode) => ({ value: mode, label: mode })),
     },
     {
       name: "allowCleartextPassword",

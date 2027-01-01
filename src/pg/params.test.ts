@@ -120,6 +120,10 @@ describe("connection strings", () => {
     ["postgres://db?sslmod=require", /option "sslmod" is not supported. Use one of host, port/],
     ["postgres://db?toString=1", /option "toString" is not supported/],
     ["postgres://db?sslmode=allow", /"sslmode" must be one of disable, .*verify-full, not "allow"/],
+    [
+      "postgres://db?channel_binding=yes",
+      /"channel_binding" must be one of prefer, require, disable, not "yes"/,
+    ],
     ["postgres://db?port=5432x", /"port" must be a whole number from 1 to 65535/],
     ["host=a,b", /"host" lists several hosts/],
     ["connect_timeout=soon", /"connect_timeout" must be a whole number of seconds/],
@@ -156,13 +160,18 @@ describe("connection strings", () => {
     })
   }
 
-  test("ignores options of hosting providers with a warning", () => {
-    const parsed = parseConnectionString("postgres://db?sslmode=require&channel_binding=require")
-    assert.deepEqual(plain(parsed.options), { host: "db", sslMode: "require" })
-    assert.deepEqual(parsed.warnings, [
-      'The connection option "channel_binding" is not supported and was ignored.',
-    ])
-  })
+  for (const mode of ["prefer", "require", "disable"]) {
+    test(`reads channel_binding ${mode} in both forms`, () => {
+      for (const text of [
+        `postgres://db?sslmode=require&channel_binding=${mode}`,
+        `host=db sslmode=require channel_binding=${mode}`,
+      ]) {
+        const { options, warnings } = parseConnectionString(text)
+        assert.deepEqual(plain(options), { host: "db", sslMode: "require", channelBinding: mode })
+        assert.deepEqual(warnings, [])
+      }
+    })
+  }
 
   test("ignores the options of Prisma with a warning, but not those about encryption", () => {
     const parsed = parseConnectionString("postgres://db/shop?schema=public&pgbouncer=true")
@@ -309,6 +318,20 @@ describe("resolved parameters", () => {
     assert.equal(readOnly({}, {}), false)
     assert.equal(readOnly({ readOnly: true }, { ...saved, readOnly: false }), true)
     assert.equal(readOnly({ readOnly: false }, saved), true)
+  })
+
+  test("read PGCHANNELBINDING when neither the URL nor the profile chooses", () => {
+    const withEnv = { ...system, env: { PGCHANNELBINDING: "require" } }
+    assert.equal(resolveParams({}, system).channelBinding, undefined)
+    assert.equal(resolveParams({ profile: saved }, withEnv).channelBinding, "require")
+    const profile: Profile = { ...saved, channelBinding: "prefer" }
+    assert.equal(resolveParams({ profile }, withEnv).channelBinding, "prefer")
+    const explicit: ConnectionOptions = { channelBinding: "disable" }
+    assert.equal(resolveParams({ explicit, profile }, withEnv).channelBinding, "disable")
+    assert.throws(
+      () => resolveParams({}, { ...system, env: { PGCHANNELBINDING: "on" } }),
+      /^ParamsError: PGCHANNELBINDING must be one of prefer, require, disable, not "on"\./,
+    )
   })
 
   test("read PGSSLROOTCERT when the profile names no file", () => {

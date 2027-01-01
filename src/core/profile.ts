@@ -1,4 +1,4 @@
-import type { ConnectionTarget, SslMode } from "./connection.ts"
+import type { ChannelBinding, ConnectionTarget, SslMode } from "./connection.ts"
 import type { Scope, ScopedRef } from "./scope.ts"
 
 /** A saved connection. It never holds a password. */
@@ -28,6 +28,21 @@ export function activeProfileOf(
   scope: Scope | null,
 ): ActiveProfile {
   const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = target
+  const { channelBinding } = target
+  if (engine === undefined && channelBinding !== undefined) {
+    return {
+      scope,
+      name,
+      host,
+      port,
+      database,
+      user,
+      sslMode,
+      sslRootCert,
+      readOnly,
+      channelBinding,
+    }
+  }
   if (engine !== undefined && target.allowCleartextPassword === true) {
     return {
       scope,
@@ -56,6 +71,21 @@ export function activeProfile(profile: Profile): ActiveProfile {
 /** The profile of a target. */
 export function profileOf({ scope, name }: ScopedRef, target: ConnectionTarget): Profile {
   const { host, port, database, user, sslMode, sslRootCert, readOnly, engine } = target
+  const { channelBinding } = target
+  if (engine === undefined && channelBinding !== undefined) {
+    return {
+      scope,
+      name,
+      host,
+      port,
+      database,
+      user,
+      sslMode,
+      sslRootCert,
+      readOnly,
+      channelBinding,
+    }
+  }
   if (engine !== undefined && target.allowCleartextPassword === true) {
     return {
       scope,
@@ -130,6 +160,7 @@ export function targetOnDatabase(target: ConnectionTarget, database: string): Co
     { host, port, database, user, sslMode, sslRootCert, readOnly },
     engine ?? null,
     allowCleartextPassword,
+    target.channelBinding ?? null,
   )
 }
 
@@ -148,14 +179,19 @@ export interface ServerPlace {
  * The target of a server. What is the default of a target is left out of it.
  *
  * @param engine null for PostgreSQL.
+ * @param channelBinding null when nobody chose. Only PostgreSQL has it: it is left out with another
+ * engine.
  */
 export function serverTarget(
   { host, port, database, user, sslMode, sslRootCert, readOnly }: ServerPlace,
   engine: string | null,
   allowCleartextPassword: boolean,
+  channelBinding: ChannelBinding | null,
 ): ConnectionTarget {
   if (engine === null) {
-    return { host, port, database, user, sslMode, sslRootCert, readOnly }
+    return channelBinding === null
+      ? { host, port, database, user, sslMode, sslRootCert, readOnly }
+      : { host, port, database, user, sslMode, sslRootCert, readOnly, channelBinding }
   }
   return allowCleartextPassword
     ? {
@@ -214,5 +250,6 @@ export function targetOf(profile: Profile): ConnectionTarget {
     { host, port, database, user, sslMode, sslRootCert, readOnly },
     engine ?? null,
     profile.allowCleartextPassword === true,
+    profile.channelBinding ?? null,
   )
 }

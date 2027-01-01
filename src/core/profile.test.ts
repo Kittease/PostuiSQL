@@ -16,6 +16,15 @@ test("every copy of a profile or of a target keeps its engine", () => {
   assert.equal(targetOnDatabase(targetOf(other), "crm").engine, "other")
 })
 
+test("every copy of a profile or of a target keeps its channel binding", () => {
+  const bound: Profile = { ...own, channelBinding: "require" }
+  const { scope, name, ...target } = bound
+  assert.deepEqual(activeProfile(bound), { scope, name, ...target })
+  assert.deepEqual(profileWithName(bound, "new"), { ...bound, name: "new" })
+  assert.deepEqual(targetOf(bound), target)
+  assert.deepEqual(targetOnDatabase(targetOf(bound), "crm"), { ...target, database: "crm" })
+})
+
 test("a copy of a profile without an engine has no such key", () => {
   const { scope, name, ...target } = own
   assert.deepEqual(activeProfile(own), { scope, name, ...target })

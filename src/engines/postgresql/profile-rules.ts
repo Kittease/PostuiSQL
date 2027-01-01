@@ -1,5 +1,11 @@
 // How a server of PostgreSQL is described in a profile, in its form and in a URL.
-import type { ProfileRules, System, UnsavedServer, UrlFields } from "../../core/index.ts"
+import {
+  type ProfileRules,
+  type System,
+  serverTarget,
+  type UnsavedServer,
+  type UrlFields,
+} from "../../core/index.ts"
 import { parseConnectionString, resolveParams } from "../../pg/params.ts"
 
 const defaultPort = 5432
@@ -11,7 +17,12 @@ function readUrl(url: string, system?: System): UnsavedServer {
   const { host, port, database, user, sslMode, sslRootCert, readOnly } = params
   const { connectTimeout, applicationName, options: serverOptions } = params
   return {
-    target: { host, port, database, user, sslMode, sslRootCert, readOnly },
+    target: serverTarget(
+      { host, port, database, user, sslMode, sslRootCert, readOnly },
+      null,
+      false,
+      params.channelBinding ?? null,
+    ),
     password: options.password ?? null,
     options: {
       timeoutMs: connectTimeout === undefined ? undefined : connectTimeout * 1000,
@@ -34,6 +45,7 @@ function readUrlFields(url: string, userByDefault: string): UrlFields {
     password: options.password ?? null,
     sslMode: options.sslMode ?? (options.sslRootCert === "system" ? "verify-full" : "prefer"),
     sslRootCert: options.sslRootCert ?? null,
+    channelBinding: options.channelBinding,
     left: [
       options.applicationName === undefined ? "" : "application_name",
       options.connectTimeout === undefined ? "" : "connect_timeout",
@@ -45,7 +57,7 @@ function readUrlFields(url: string, userByDefault: string): UrlFields {
 
 /** The rules of `postgresqlEngine`. */
 export const postgresqlProfile: ProfileRules = {
-  fields: ["host", "port", "database", "user", "password", "sslMode"],
+  fields: ["host", "port", "database", "user", "password", "sslMode", "channelBinding"],
   defaultPort,
   urlSchemes: ["postgres", "postgresql"],
   files: null,

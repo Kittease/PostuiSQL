@@ -308,6 +308,7 @@ function renamed(profile: ActiveProfile, { scope, name }: ScopedRef): ActiveProf
     { host, port, database, user, sslMode, sslRootCert, readOnly },
     engine ?? null,
     profile.allowCleartextPassword === true,
+    profile.channelBinding ?? null,
   )
   return activeProfileOf(target, name, scope)
 }

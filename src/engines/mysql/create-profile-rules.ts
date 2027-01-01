@@ -199,7 +199,7 @@ export function createProfileRules(id: string): ProfileRules {
     }
     const place = { host, port, database, user, sslMode, sslRootCert, readOnly: false }
     return {
-      target: serverTarget(place, id, found.allowCleartextPassword),
+      target: serverTarget(place, id, found.allowCleartextPassword, null),
       password: passwordOf(found.url),
       options: { timeoutMs: connectTimeout === null ? undefined : connectTimeout * 1000 },
       warnings,

@@ -33,6 +33,7 @@ test("a whole URL fills every field it speaks of, the password decoded", () => {
       user: "ada",
       password: "p@ss/word",
       sslMode: "require",
+      channelBinding: "prefer",
     },
     note: { level: "info", text: "Filled from the URL." },
     focus: "name",
@@ -49,6 +50,7 @@ test("what a URL leaves out has the default of libpq, not the value of the form"
     user: "ada",
     password: "",
     sslMode: "prefer",
+    channelBinding: "prefer",
   })
 })
 
@@ -84,11 +86,19 @@ describe("sslrootcert", () => {
 })
 
 test("the options that a profile cannot keep are named", () => {
-  const url = "postgres://ada@db/shop?connect_timeout=5&application_name=x&channel_binding=require"
+  const url = "postgres://ada@db/shop?connect_timeout=5&application_name=x&keepalives=1"
   const { note } = read(url).fields
   assert.equal(note?.level, "warning")
   assert.match(note?.text ?? "", /A profile cannot keep application_name, connect_timeout\./)
-  assert.match(note?.text ?? "", /"channel_binding" is not supported and was ignored\./)
+  assert.match(note?.text ?? "", /"keepalives" is not supported and was ignored\./)
+})
+
+test("channel_binding fills its field, which goes back to the default without it", () => {
+  const { note, values } = read("postgres://ada@db/shop?channel_binding=require").fields
+  assert.equal(values.channelBinding, "require")
+  assert.equal(note?.text, "Filled from the URL.")
+  assert.equal(read("postgres://ada@db/shop").fields.values.channelBinding, "prefer")
+  assert.equal("channelBinding" in read("mysql://ada@db/shop").fields.values, false)
 })
 
 test("a URL with a mistake changes nothing, and its password is not in the message", () => {

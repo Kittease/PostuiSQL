@@ -1,5 +1,5 @@
 // What differs from one engine to another in a profile, a connection URL and a password.
-import type { ConnectionTarget, SessionOptions, SslMode } from "./connection.ts"
+import type { ChannelBinding, ConnectionTarget, SessionOptions, SslMode } from "./connection.ts"
 import type { Secret } from "./secret.ts"
 import type { EnginePasswordSource } from "./services.ts"
 
@@ -7,10 +7,19 @@ import type { EnginePasswordSource } from "./services.ts"
  * What a profile can say about its server, as the form asks it. `sslMode` goes with the certificate
  * authorities, and `password` is never in a file. `path` is for an engine whose databases are files:
  * it is then the `database` of the target. `allowCleartextPassword` is for an engine whose servers can
- * ask for the password itself.
+ * ask for the password itself, and `channelBinding` for one whose logins can be bound to the
+ * certificate of the server.
  */
 export type ProfileField =
-  "host" | "port" | "database" | "user" | "password" | "sslMode" | "allowCleartextPassword" | "path"
+  | "host"
+  | "port"
+  | "database"
+  | "user"
+  | "password"
+  | "sslMode"
+  | "channelBinding"
+  | "allowCleartextPassword"
+  | "path"
 
 /** The facts about the machine that a connection depends on, so that tests can replace them. */
 export interface System {
@@ -42,6 +51,8 @@ export interface UrlFields {
   readonly sslMode: SslMode
   /** As the URL has it, also when it is a relative path. Null when it has none. */
   readonly sslRootCert: string | null
+  /** Absent when the URL has none. */
+  readonly channelBinding?: ChannelBinding | undefined
   /** As in `ConnectionTarget`. Absent when not. */
   readonly allowCleartextPassword?: boolean
   /** The names of the options of the URL that a profile cannot keep. */
