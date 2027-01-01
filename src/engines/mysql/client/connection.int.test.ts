@@ -97,12 +97,12 @@ async function assertUsable(connection: Connection): Promise<void> {
   assert.equal(await readValue(connection, "SELECT 'usable'"), "usable")
 }
 
-/** Checks that `run` is far from the 30 seconds of the statement that it stops. */
+/** Checks that `run` takes less than a second. What it stops would take 30. */
 async function isQuick(run: () => Promise<void>): Promise<void> {
   const started = Date.now()
   await run()
   const elapsed = Date.now() - started
-  assert.ok(elapsed < timeLimit(2000), `${elapsed} ms`)
+  assert.ok(elapsed < timeLimit(1000), `${elapsed} ms`)
 }
 
 /** A way to a server that tells when a client has seen that the server left. */

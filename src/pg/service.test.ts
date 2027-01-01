@@ -87,7 +87,8 @@ test("PGCONNECT_TIMEOUT limits the wait, unless the caller does", async () => {
     }),
     timesOut,
   )
-  assert.ok(performance.now() - started < timeLimit(5000))
+  // Far below the 60 seconds of the variable, on a busy machine too.
+  assert.ok(performance.now() - started < timeLimit(2000))
 })
 
 test("PGSSLROOTCERT applies when the target names no authorities", async () => {

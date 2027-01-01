@@ -71,10 +71,13 @@ for (const [name, command, args] of [
           `${process.platform}, ${name}: a statement of ${took} ms, longest pause ${pause} ms; 100,000 rows, longest pause ${rows.pause} ms; stopped in ${cancel} ms, the next one in ${next} ms`,
         )
         assert.equal(left, 0)
-        if (triesLeft > 0 && (pause >= timeLimit(50) || cancel >= timeLimit(100))) {
+        // A program that waits for the statement pauses as long as it: the limit of a busy machine
+        // would allow that.
+        const longestPause = Math.min(timeLimit(50), took / 2)
+        if (triesLeft > 0 && (pause >= longestPause || cancel >= timeLimit(100))) {
           continue
         }
-        assert.ok(pause < timeLimit(50), `a pause of ${pause} ms`)
+        assert.ok(pause < longestPause, `a pause of ${pause} ms`)
         assert.ok(cancel < timeLimit(100), `stopped after ${cancel} ms`)
         return
       }

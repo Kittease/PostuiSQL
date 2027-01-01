@@ -171,6 +171,11 @@
       "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
     },
     {
+      "name": "src/pg/service.test.ts › PGCONNECT_TIMEOUT limits the wait, unless the caller does",
+      "now": "bfd71778abb1",
+      "reason": "TSQL-230: the limit is 2 s instead of 5 on a calm machine. Made 20 times longer on a runner of CI, 5 s were above the 60 s of the variable, and the test could not fail."
+    },
+    {
       "name": "src/ui/database.test.ts › from a URL, keeps its password and options, and is named after the new database",
       "now": "30cd83bce4c9",
       "reason": "TSQL-141 keeps the password of a URL as a secret that no log can print. The tests give and read it as one, and check the same behaviour."

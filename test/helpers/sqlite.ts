@@ -80,9 +80,9 @@ export function same(actual: unknown, expected: unknown, message?: string): void
   assert.equal(JSON.stringify(actual), JSON.stringify(expected), message)
 }
 
-/** A query of one row that takes long enough to be stopped: about 20 s. */
+/** A query of one row that takes long enough to be stopped: more than a minute. */
 export const slowQuery =
-  "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n LIMIT 200000000) SELECT count(*), sum(i % 7) FROM n"
+  "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n LIMIT 1000000000) SELECT count(*), sum(i % 7) FROM n"
 
 /** A query that gives the numbers from 1. */
 export function numbersTo(count: number): string {

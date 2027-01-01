@@ -292,7 +292,7 @@ describe("windows", () => {
 })
 
 describe("giving up", () => {
-  /** Its first window is ready at once, and the next ones take about 20 s. */
+  /** Its first window is ready at once, and the next ones take more than a minute. */
   const slow = `SELECT 1 AS n UNION ALL SELECT 2 UNION ALL SELECT i FROM (${slowQuery.replace("count(*), sum(i % 7)", "count(*) AS i")})`
 
   test("a window or a count stops it, and the next one works", async () => {
@@ -341,7 +341,7 @@ describe("giving up", () => {
 
   test("a window never costs what the session holds", async () => {
     await withFile(eventsTo(10), async (connection) => {
-      const about1s = slow.replace("200000000", "5000000")
+      const about1s = slow.replace("1000000000", "5000000")
       for (const [prepare, check] of [
         ["CREATE TEMP TABLE mine AS SELECT 7 AS n", "SELECT n FROM mine"],
         ["BEGIN; INSERT INTO events (id) VALUES (77)", "SELECT id FROM events WHERE id = 77"],
@@ -515,7 +515,7 @@ describe("a portal", () => {
       assert.equal((await portal.fetch(100)).done, false)
       const last = await portal.fetch(100)
       same([last.rows, last.done], [[["101", "row 101"]], true])
-      assert.ok(performance.now() - start < timeLimit(1000))
+      assert.ok(performance.now() - start < timeLimit(500))
       const write = "INSERT INTO events (id) VALUES (11), (12), (13) RETURNING id"
       const written = await connection.openPortal(write, [], { maxRows: 1 })
       assert.equal((await written.fetch(10)).rows.length, 3)
