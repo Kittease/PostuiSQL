@@ -2,27 +2,14 @@
 import { notify } from "../actions.ts"
 import type { Command } from "../command-line/registry.ts"
 import { select } from "../components/dialog.ts"
-import type { ConnectionMark, OpenConnection } from "../connections.state.ts"
+import { describeMark } from "../connection-name.ts"
+import type { OpenConnection } from "../connections.state.ts"
 import type { App } from "../panel.ts"
 import { profileRow } from "../profile-name.ts"
 import { openBeside } from "./open.ts"
 
 /** After `:db`. */
 export const order = 101
-
-/** What a connection is up to, in words. */
-function describeMark(mark: ConnectionMark, queued: number): string {
-  switch (mark) {
-    case "question":
-      return "waits for an answer"
-    case "running":
-      return "running"
-    case "transaction":
-      return "transaction open"
-    case "queued":
-      return `${queued} queued`
-  }
-}
 
 /** A connection in the list: `2  shop-prod RO · running · audit.events`. */
 function describe(connection: OpenConnection, at: number): string {

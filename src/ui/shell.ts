@@ -6,6 +6,7 @@ import { busyLine, spinnerInterval } from "./busy.ts"
 import { editLine } from "./command-line/line.ts"
 import { parseCommand, textsOf } from "./command-line/registry.ts"
 import { drawDialog } from "./components/dialog-view.ts"
+import { borderTexts } from "./connection-name.ts"
 import type { OpenConnection } from "./connections.state.ts"
 import {
   describeWorkspace,
@@ -191,15 +192,10 @@ function drawApp(
       continue
     }
     const focused = state.focus === panel.id
+    const { title, tabs, footer } = borderTexts(panel, state, placed.rect.columns)
     const rect = drawPanelFrame(
       { frame, theme, rect: placed.rect },
-      {
-        number: index + 1,
-        title: panel.title?.(state) ?? panel.name,
-        tabs: panel.tabs?.(state) ?? null,
-        footer: panel.footer?.(state) ?? "",
-        focused,
-      },
+      { number: index + 1, title, tabs, footer, focused },
     )
     const area: PanelArea = { frame, theme, rect, state, focused }
     panel.draw(area)

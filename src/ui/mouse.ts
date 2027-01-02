@@ -2,6 +2,7 @@
 import type { Key, KeyName, Mouse } from "tui"
 import { focusPanel } from "./actions.ts"
 import { goToLine, scrollList } from "./components/list.ts"
+import { borderTexts } from "./connection-name.ts"
 import { featureInFront, focusOf } from "./focus.ts"
 import { contentOf, type Layout, panelAt, tabAt } from "./layout.ts"
 import { endSearch } from "./list.actions.ts"
@@ -127,7 +128,7 @@ export function createPointer({ app, features, layout, takeKey }: PointerHost): 
     keymap.reset()
     focusPanel(state, panel.id)
     if (y === rect.y) {
-      const tabs = panel.tabs?.(state) ?? null
+      const { tabs } = borderTexts(panel, state, rect.columns)
       const tab = tabs === null ? null : tabAt(tabs, rect.columns, x - rect.x)
       if (tab !== null) {
         panel.openTab?.(state, tab)

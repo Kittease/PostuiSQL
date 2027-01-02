@@ -33,6 +33,7 @@ function draw(area: PanelArea): void {
 export const changesPanel: Panel = {
   id: "changes",
   name: "Changes",
+  names: "title",
   title: ({ queue }) =>
     queue.changes.length === 0 ? "Changes" : `Changes (${queue.changes.length})`,
   list: changesList,

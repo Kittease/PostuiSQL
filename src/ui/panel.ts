@@ -240,8 +240,13 @@ export interface Panel {
   tabs?: (state: AppState) => TabStrip | null
   /** Shows one of these tabs, by its index, when it is clicked. */
   openTab?: (state: AppState, index: number) => void
-  /** Written in the bottom border. */
-  footer?: (state: AppState) => string
+  /** Written in the bottom border, which has room for that many columns. */
+  footer?: (state: AppState, columns: number) => string
+  /**
+   * Where the border names the connection once several are open, for a panel that is about it: before
+   * the footer, or in the title or the label of the tabs, before what follows the first ` · `.
+   */
+  readonly names?: "title" | "footer"
   /**
    * The component of the panel that has the focus with it, or null: its bindings, in the context
    * `component:<name>`, win over those of the panel.

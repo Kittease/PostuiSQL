@@ -79,6 +79,7 @@ function draw({ frame, theme, rect, state, focused }: PanelArea): void {
 export const sqlPanel: Panel = {
   id: "sql",
   name: "SQL",
+  names: "title",
   title,
   tabs,
   footer: ({ editor }) => recordingText(editor.vim),

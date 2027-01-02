@@ -27,6 +27,7 @@ function tabs(state: AppState): TabStrip | null {
 export const resultsPanel: Panel = {
   id: "results",
   name: "Results",
+  names: "footer",
   title: ({ report }) => (report.opened === null ? "Results" : dashboardTitle(report.opened)),
   tabs,
   openTab: (state, index) => {

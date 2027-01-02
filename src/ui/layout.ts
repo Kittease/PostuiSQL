@@ -127,6 +127,7 @@ export function drawTooSmall(area: Area): void {
 /** What is written in the border of a panel. */
 export interface PanelFrame {
   readonly number: number
+  /** No longer than `titleRoom`. */
   readonly title: string
   /** Replaces the title. */
   readonly tabs: TabStrip | null
@@ -139,6 +140,16 @@ const titleColumn = 5
 
 /** The columns of the border after a title or a footer: a line and the corner. */
 const borderEnd = 2
+
+/** The columns of a title in a panel of that many columns, when only a space is left before the corner. */
+export function titleRoom(columns: number): number {
+  return columns - titleColumn - borderEnd
+}
+
+/** The columns of a footer in a panel of that many columns. */
+export function footerRoom(columns: number): number {
+  return columns - 2 * borderEnd - 2
+}
 
 /**
  * Picks the tabs to show when they do not all fit: the active one, and as many as possible of
@@ -252,14 +263,13 @@ export function drawPanelFrame(area: Area, panel: PanelFrame): Rect {
   if (panel.tabs !== null) {
     drawTabs(area, panel.tabs, focused)
   } else {
-    const title = truncate(panel.title, rect.columns - titleColumn - borderEnd - 1)
-    put(area, titleColumn, 0, `${title} `, {
+    put(area, titleColumn, 0, `${panel.title} `, {
       fg: focused ? theme.text : theme.muted,
       bold: focused,
     })
   }
   if (panel.footer !== "") {
-    const footer = ` ${truncate(panel.footer, rect.columns - 2 * borderEnd - 2)} `
+    const footer = ` ${truncate(panel.footer, footerRoom(rect.columns))} `
     const column = rect.columns - borderEnd - widthOf(footer)
     put(area, column, rect.rows - 1, footer, { fg: theme.muted })
   }

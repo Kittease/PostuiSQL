@@ -79,6 +79,7 @@ function open(app: App, { id }: ListItem): void {
 export const schemaPanel: Panel = {
   id: "schema",
   name: "Schema",
+  names: "title",
   footer,
   list: ({ schema }) => schema.list,
   openItem: open,

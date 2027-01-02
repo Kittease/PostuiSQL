@@ -1,6 +1,7 @@
 // Closing one connection among several. The last one is only disconnected: its panels stay.
 import { addNotification, notify } from "../actions.ts"
 import { currentItem } from "../components/list.ts"
+import { connectionOfRow } from "../connection-name.ts"
 import type { App } from "../panel.ts"
 import { askBeforeLeaving, hasUnsaved, type Leaving, unsavedOf } from "../quit/quit.ts"
 import { disconnect, isFree } from "../session.ts"
@@ -61,7 +62,7 @@ export function closeCurrent(app: App): void {
   const row = currentItem(state.profiles.list)
   const isIdle = state.profile === null && state.session.opening === null
   const wanted =
-    items.find((one) => row !== undefined && (one.row ?? one.next) === row.id) ??
+    (row === undefined ? undefined : connectionOfRow(state, row.id)) ??
     // No row stands for what is on the screen: it could not open, and was kept for its text.
     (isIdle ? items.find(({ isShown }) => isShown) : undefined)
   const closed = wanted === undefined ? null : appOf(app, wanted.id)
