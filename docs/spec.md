@@ -1584,7 +1584,7 @@ It fails when a test, a snapshot, or a line of `docs/keys.md` or `docs/cli.md` o
 
 ## Changing tables
 
-Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Built**: the types, and what runs a plan (TSQL-244), and the review (TSQL-249). No engine writes a plan yet, and no key opens a form.
+Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Built**: the types, what runs a plan (TSQL-244), the review (TSQL-249), and the plans of SQLite for what it changes in place (TSQL-256). The other engines write no plan yet, and no key opens a form.
 
 - **One form is one change.** A form leads to the review of its SQL, and the review runs it. Changes of structure do not wait in a queue.
 - **The review is its own**, not the one of the change queue. That one promises a single transaction, conflicts found row by row, and `u`. No engine can undo a change of structure once it is committed, and MySQL and MariaDB have no transaction for it.
@@ -1781,7 +1781,17 @@ When something is lost, `Enter` asks once more, in a `danger` question whose `En
 - Before 8.0.16, MySQL reads a check and ignores it, and only 8.0.19 has `DROP CONSTRAINT`. The form of a check is refused before 8.0.19, rather than making a check that checks nothing or that cannot be dropped.
 - `SET DEFAULT` is accepted by both servers for a foreign key, and then refuses the delete: the form does not have it.
 
-**SQLite** changes little in place: a name, a new column without a key, a column that nothing uses. For anything else, **the table is created again** with its rows, in one transaction:
+**SQLite** changes little in place: a name, a new column without a key, a column that nothing uses. Tables and indexes are created and dropped as they are elsewhere. This is in `src/engines/sqlite/structure.ts`, and what is written for a column, a constraint or an index in `structure-sql.ts`.
+
+- A new name is followed by the foreign keys, the views, the triggers and the indexes that use the old one. With `legacy_alter_table`, they would keep the old one without an error, so a session that has it on loses it for the change.
+- A table whose rows reference each other is dropped with `foreign_keys` off: SQLite deletes the rows first, and `RESTRICT` would refuse it.
+- SQLite does not refuse to drop a table that a view or a trigger of another table names. The review says which ones can stop working.
+- A default that is not a single value is written between parentheses, as SQLite wants it: the catalog gives `datetime('now')` for `DEFAULT (datetime('now'))`.
+- A column is only numbered when it is the whole primary key and its type is `INTEGER`. Anything else is refused by us, since SQLite would say nothing and not number it.
+- SQLite accepts a foreign key to columns that are no key, and then refuses each new row. So a new table with a foreign key ends with `PRAGMA main.foreign_key_check`, which refuses it at once.
+- A column in a key or in an index is refused by us, with the name of the index. SQLite itself finds the checks, the computed columns, the views and the triggers that use it, and its message names them.
+
+For anything else, **the table is created again** with its rows, in one transaction. **Not built yet** (TSQL-257): until then, these changes are refused with a sentence.
 
 ```sql
 PRAGMA foreign_keys = OFF;
@@ -1806,6 +1816,7 @@ PRAGMA foreign_keys = ON;
 - We always create again what `ALTER TABLE` of SQLite 3.53 would do in place (`NOT NULL`, a check): Node 24 can have an older SQLite, and one way is easier to prove than two.
 - **Dropping a table that others reference is refused by us**, with the name of the foreign key. With `ON DELETE CASCADE`, SQLite would delete their rows without a word. With `foreign_keys` off, it would leave them without the rows they point to.
 - Only the tables of `main` are changed. A virtual table, one with a temporary trigger and one of an attached file are refused, with the reason.
+- A transaction that may write starts with `BEGIN IMMEDIATE`, as the review shows it. With a plain `BEGIN`, another program could write after our first read, and SQLite would then refuse the change without waiting for it.
 
 Both of the last two read the definition again just before they run, SQLite inside its transaction. When another program changed the table since the form was opened, nothing runs and the message says to start again. PostgreSQL does not need it, since its statements only name what changes.
 
