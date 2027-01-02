@@ -61,7 +61,7 @@ export function refusalLines(message: string, error: ServerError | null, end = "
 }
 
 /** Cuts paragraphs to a width, and to a number of rows. */
-function layOut(lines: readonly ReviewLine[], columns: number, rows: number): ReviewLine[] {
+export function layOut(lines: readonly ReviewLine[], columns: number, rows: number): ReviewLine[] {
   const laid = lines.flatMap(({ text, tone }) =>
     wrap(text, columns).map((part): ReviewLine => ({ text: part, tone })),
   )

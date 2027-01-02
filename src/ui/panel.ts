@@ -134,6 +134,10 @@ export interface Feature {
   mouse?: FeatureMouse
   /** What takes the keys in place of the focused panel, or null when the feature does not. */
   focus?: (state: AppState) => Focus | null
+  /** The list that the keys of lists work on, when they are among those of `focus`. */
+  list?: (state: AppState) => ListState | null
+  /** Opens an item of that list, as for a panel. */
+  openItem?: (app: App, item: ListItem) => void
   /**
    * The mode its keys are read in, while it takes them. Without it, normal mode when it takes all of
    * them, and otherwise that of the app.

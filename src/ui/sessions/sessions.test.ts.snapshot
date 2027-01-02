@@ -1,0 +1,197 @@
+exports[`on the screen > the sessions, their details and a search at 160x50 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local      ╭─ Sessions of shop-local ─────────────────────────────────────────────────────────────────────────────────────────────╮                   │
+│ ○ shop-staging    │ What the sessions of other roles do is hidden. The role pg_read_all_stats shows it.                                  │                   │
+│ ○ shop-prod       │   id     user     database   application       state              for  statement                                     │                   │
+╰───────────────────│ › 8165   app_rw   shop       checkout-api      waits for 8151    12 s  UPDATE orders SET status = 'paid' WHERE id =… │                   │
+╭─ 2 Schema ────────│   8170   app_rw   shop       checkout-api      waits for 8165     9 s  UPDATE orders SET status = 'void' WHERE id =… │                   │
+│ ▾ public          │   8203   etl      shop       nightly-export    running          6 min  SELECT * FROM audit.events ORDER BY happened… │                   │
+│   t customers     │   8151   ada      shop       psql              in transaction  14 min  UPDATE orders SET total = total WHERE id = 1… │───────────────────╯
+│   t order_items   │   8122   app_rw   shop       checkout-api      idle              40 s  COMMIT                                        │───────────────────╮
+│   t orders        │   1      ada      shop       PostuiSQL (you)   idle               3 s  SELECT * FROM public.orders                   │                   │
+│   t products      │   8077   admin    postgres                     hidden                                                                │                   │
+│   v v_monthly_reve│                                                                                                                      │                   │
+│ ▾ audit           │                                                                                                                      │                   │
+│   t events        │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+╰───────────────────│                                                                                                                      │                   │
+╭─ 3 Changes ───────│                                                                                                                      │                   │
+│ Nothing queued    │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │                   │
+│                   │ checkout-api from 10.0.4.17 · connected 3 h ago · transaction open for 12 s · waits for a lock that 8151 holds       │                   │
+╰───────────────────│                                                                                                                      │                   │
+╭─ 4 Queries & repor│ UPDATE orders                                                                                                        │                   │
+│ repo  …/shop/.post│ SET status = 'paid'                                                                                                  │                   │
+│ ◇ pending-orders  │ WHERE id = 1042                                                                                                      │                   │
+│ ◇ revenue-by-month│                                                                                                                      │                   │
+│ ▦ sales-dashboard │                                                                                                                      │                   │
+│ user  ~/.postuisql│                                                                                                                      │                   │
+│ ◇ scratch         │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   ╰───────────────────────────────────────────────────────────────────────────────────── 7 sessions · 2 wait · 12:00:00 ─╯                   │
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter use · y copy · R refresh · . server · / search · Esc close
+`;
+
+exports[`on the screen > the sessions, their details and a search at 160x50 2`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local      ╭─ Sessions of shop-local ─────────────────────────────────────────────────────────────────────────────────────────────╮                   │
+│ ○ shop-staging    │ What the sessions of other roles do is hidden. The role pg_read_all_stats shows it.                                  │                   │
+│ ○ shop-prod       │   id     user     database   application       state              for  statement                                     │                   │
+╰───────────────────│   8165   app_rw   shop       checkout-api      waits for 8151    12 s  UPDATE orders SET status = 'paid' WHERE id =… │                   │
+╭─ 2 Schema ────────│   8170   app_rw   shop       checkout-api      waits for 8165     9 s  UPDATE orders SET status = 'void' WHERE id =… │                   │
+│ ▾ public          │   8203   etl      shop       nightly-export    running          6 min  SELECT * FROM audit.events ORDER BY happened… │                   │
+│   t customers     │ › 8151   ada      shop       psql              in transaction  14 min  UPDATE orders SET total = total WHERE id = 1… │───────────────────╯
+│   t order_items   │   8122   app_rw   shop       checkout-api      idle              40 s  COMMIT                                        │───────────────────╮
+│   t orders        │   1      ada      shop       PostuiSQL (you)   idle               3 s  SELECT * FROM public.orders                   │                   │
+│   t products      │   8077   admin    postgres                     hidden                                                                │                   │
+│   v v_monthly_reve│                                                                                                                      │                   │
+│ ▾ audit           │                                                                                                                      │                   │
+│   t events        │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+╰───────────────────│                                                                                                                      │                   │
+╭─ 3 Changes ───────│                                                                                                                      │                   │
+│ Nothing queued    │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │                   │
+│                   │ psql from 10.0.4.31 · connected 3 h ago · transaction open for 14 min · runs nothing, and ran this last              │                   │
+╰───────────────────│                                                                                                                      │                   │
+╭─ 4 Queries & repor│ UPDATE orders SET total = total WHERE id = 1042                                                                      │                   │
+│ repo  …/shop/.post│                                                                                                                      │                   │
+│ ◇ pending-orders  │                                                                                                                      │                   │
+│ ◇ revenue-by-month│                                                                                                                      │                   │
+│ ▦ sales-dashboard │                                                                                                                      │                   │
+│ user  ~/.postuisql│                                                                                                                      │                   │
+│ ◇ scratch         │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   │                                                                                                                      │                   │
+│                   ╰───────────────────────────────────────────────────────────────────────────────────── 7 sessions · 2 wait · 12:00:00 ─╯                   │
+╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter use · y copy · R refresh · . server · / search · Esc close
+`;
+
+exports[`on the screen > the sessions, their details and a search at 60x16 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────╮
+│╭─ Sessions of shop-local ───────────────────────────────╮│
+││ What the sessions of other roles do is hidden. The     ││
+││ role pg_read_all_stats shows it.                       ││
+╰│   id    user    state             for  statement       │╯
+╭│ › 8165  app_rw  waits for 8151   12 s  UPDATE orders … │╮
+││   8170  app_rw  waits for 8165    9 s  UPDATE orders … ││
+╰│   8203  etl     running         6 min  SELECT * FROM … ││
+╭│ ────────────────────────────────────────────────────── ││
+││ checkout-api from 10.0.4.17 · connected 3 h ago        ││
+╰│ transaction for 12 s                                   ││
+╭│ UPDATE orders …                                        ││
+│╰─────────────────────── 7 sessions · 2 wait · 12:00:00 ─╯│
+╰────────────── snippet ─╯╰────────────────────────────────╯
+  NORMAL  shop-local  postgres@localhost:5432/shop
+ Enter use · y copy · R refresh · . server · Esc close
+`;
+
+exports[`on the screen > the sessions, their details and a search at 60x16 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────╮
+│╭─ Sessions of shop-local ───────────────────────────────╮│
+││ What the sessions of other roles do is hidden. The     ││
+││ role pg_read_all_stats shows it.                       ││
+╰│   id    user    state             for  statement       │╯
+╭│   8170  app_rw  waits for 8165    9 s  UPDATE orders … │╮
+││   8203  etl     running         6 min  SELECT * FROM … ││
+╰│ › 8151  ada     in transaction 14 min  UPDATE orders … ││
+╭│ ────────────────────────────────────────────────────── ││
+││ psql from 10.0.4.31 · connected 3 h ago                ││
+╰│ transaction for 14 min                                 ││
+╭│ UPDATE orders SET total = total WHERE id = 1042        ││
+│╰─────────────────────── 7 sessions · 2 wait · 12:00:00 ─╯│
+╰────────────── snippet ─╯╰────────────────────────────────╯
+  NORMAL  shop-local  postgres@localhost:5432/shop
+ Enter use · y copy · R refresh · . server · Esc close
+`;
+
+exports[`on the screen > the sessions, their details and a search at 80x24 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
+│╭─ Sessions of shop-local ───────────────────────────────────────────────────╮│
+││ What the sessions of other roles do is hidden. The role pg_read_all_stats  ││
+││ shows it.                                                                  ││
+││   id    user    database state             for  statement                  ││
+││ › 8165  app_rw  shop     waits for 8151   12 s  UPDATE orders SET status … ││
+││   8170  app_rw  shop     waits for 8165    9 s  UPDATE orders SET status … ││
+││   8203  etl     shop     running         6 min  SELECT * FROM audit.event… │╯
+││   8151  ada     shop     in transaction 14 min  UPDATE orders SET total =… │╮
+││   8122  app_rw  shop     idle             40 s  COMMIT                     ││
+││   1     ada     shop     idle              3 s  SELECT * FROM public.orde… ││
+││   8077  admin   postgres hidden                                            ││
+╰│                                                                            ││
+╭│ ────────────────────────────────────────────────────────────────────────── ││
+││ checkout-api from 10.0.4.17 · connected 3 h ago · transaction for 12 s     ││
+╰│ waits for a lock that 8151 holds                                           ││
+╭│ UPDATE orders                                                              ││
+││ SET status = 'paid'                                                        ││
+╰│ WHERE id = 1042                                                            ││
+╭│                                                                            ││
+│╰─────────────────────────────────────────── 7 sessions · 2 wait · 12:00:00 ─╯│
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
+  NORMAL  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter use · y copy · R refresh · . server · / search · Esc close
+`;
+
+exports[`on the screen > the sessions, their details and a search at 80x24 2`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL ────────────────────────────────────────────╮
+│╭─ Sessions of shop-local ───────────────────────────────────────────────────╮│
+││ What the sessions of other roles do is hidden. The role pg_read_all_stats  ││
+││ shows it.                                                                  ││
+││   id    user    database state             for  statement                  ││
+││   8165  app_rw  shop     waits for 8151   12 s  UPDATE orders SET status … ││
+││   8170  app_rw  shop     waits for 8165    9 s  UPDATE orders SET status … ││
+││   8203  etl     shop     running         6 min  SELECT * FROM audit.event… │╯
+││ › 8151  ada     shop     in transaction 14 min  UPDATE orders SET total =… │╮
+││   8122  app_rw  shop     idle             40 s  COMMIT                     ││
+││   1     ada     shop     idle              3 s  SELECT * FROM public.orde… ││
+││   8077  admin   postgres hidden                                            ││
+╰│                                                                            ││
+╭│ ────────────────────────────────────────────────────────────────────────── ││
+││ psql from 10.0.4.31 · connected 3 h ago · transaction for 14 min           ││
+╰│ runs nothing, and ran this last                                            ││
+╭│ UPDATE orders SET total = total WHERE id = 1042                            ││
+││                                                                            ││
+╰│                                                                            ││
+╭│                                                                            ││
+│╰─────────────────────────────────────────── 7 sessions · 2 wait · 12:00:00 ─╯│
+╰────────────── snippet ─╯╰────────────────────────────────────────────────────╯
+  NORMAL  shop-local  postgres@localhost:5432/shop · PostgreSQL 18.1
+ Enter use · y copy · R refresh · . server · / search · Esc close
+`;

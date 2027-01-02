@@ -1,5 +1,6 @@
 // The keys of every list: those that work on the list with the focus, and those that work while
 // a search is typed after `/`, in a list or elsewhere.
+import { features } from "../generated/features.ts"
 import { notify } from "./actions.ts"
 import { answerSelect, openedDialog } from "./components/dialog.ts"
 import {
@@ -19,6 +20,7 @@ import {
   typePattern,
 } from "./components/list.ts"
 import { clustersOf } from "./editor/graphemes.ts"
+import { featureInFront } from "./focus.ts"
 import type { Action, Binding, Mode } from "./keymap/keymap.ts"
 import type { App } from "./panel.ts"
 import { panels } from "./panels/index.ts"
@@ -256,10 +258,14 @@ export function actionsOnList(state: AppState, target: ListTarget): readonly Act
   ]
 }
 
-/** The actions of the lists, on the one of the dialog that is open or else of the focused panel. */
+/**
+ * The actions of the lists, on the one of the dialog that is open, or else of the feature that has the
+ * keys, or else of the focused panel.
+ */
 export function listActions(app: App): readonly Action[] {
   const { state } = app
-  const focused = () => panels.find((panel) => panel.id === state.focus)
+  const focused = () =>
+    featureInFront(state, features) ?? panels.find((panel) => panel.id === state.focus)
   return actionsOnList(state, {
     list: () => {
       const dialog = openedDialog(state)
