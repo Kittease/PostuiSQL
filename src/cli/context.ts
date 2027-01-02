@@ -2,8 +2,8 @@ import type {
   CatalogService,
   Clock,
   ConfigService,
-  ConnectionService,
   SecretService,
+  SessionService,
   TextFiles,
 } from "../core/index.ts"
 import type { Column } from "../io/rows.ts"
@@ -15,7 +15,7 @@ import type { Format, RowPrinter } from "./rows.ts"
 export interface CliServices {
   readonly config: ConfigService
   readonly secrets: SecretService
-  readonly connections: ConnectionService
+  readonly connections: SessionService
   readonly catalog: CatalogService
   readonly clock: Clock
   readonly files: TextFiles

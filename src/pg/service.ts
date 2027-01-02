@@ -1,5 +1,5 @@
 // Opens connections for the rest of the program, with what the `PG*` variables add to a profile.
-import { type ConnectionService, serverTarget } from "../core/index.ts"
+import { type SessionService, serverTarget } from "../core/index.ts"
 import { currentSystem, resolveParams, type System } from "./params.ts"
 import { openConnection } from "./reconnect.ts"
 
@@ -11,7 +11,7 @@ import { openConnection } from "./reconnect.ts"
  * and `PGOPTIONS` when the options of the call do not say. A variable that cannot be used rejects the
  * connection with a sentence that names it.
  */
-export function createConnectionService(system: System = currentSystem()): ConnectionService {
+export function createConnectionService(system: System = currentSystem()): SessionService {
   return {
     connect: async (target, password, options = {}) => {
       const { host, port, database, user, sslMode, sslRootCert, readOnly } = target

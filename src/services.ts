@@ -10,6 +10,7 @@ import { type Clipboard, type Services, systemClock } from "./core/index.ts"
 import { createServerServices } from "./engines/drivers.ts"
 import { engines, engineWithId } from "./engines/index.ts"
 import { driverFactories } from "./generated/drivers.ts"
+import { createTunnelOpener } from "./ssh/opener.ts"
 
 /** Settings of `createServices`. */
 export interface ServicesOptions {
@@ -40,6 +41,7 @@ export function createServices({ projectDir, warn }: ServicesOptions): Services 
   const locations = configLocations(environment, projectDir)
   const { connections, catalog, data, backups, findPassword } = createServerServices(
     driverFactories.map((create) => create({ warn })),
+    createTunnelOpener(),
   )
   return {
     config: createConfigService(locations, engines),

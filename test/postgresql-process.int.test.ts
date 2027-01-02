@@ -20,7 +20,9 @@ test("a session of PostgreSQL starts no process, and one of SQLite does", async 
     id: "sqlite",
     connections: createConnectionService(),
   }
-  const { connections, catalog } = createServerServices([sqlite, postgresql])
+  const { connections, catalog } = createServerServices([sqlite, postgresql], () =>
+    assert.fail("None of them has an SSH server."),
+  )
   const target = targetWith()
   const connection = await connections.connect(target, target.user, patient)
   try {

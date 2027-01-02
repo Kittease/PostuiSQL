@@ -1,6 +1,7 @@
 // The tunnels of the program. Connections to the same database through the same SSH server share one,
 // which ends with the last of them.
 import { ConnectionError, cancelledError } from "../core/errors.ts"
+import type { HeldTunnel, TunnelOptions } from "../core/services.ts"
 import { orAborted } from "../core/turns.ts"
 import {
   openTunnel,
@@ -9,30 +10,6 @@ import {
   type TunnelSettings,
   type TunnelTarget,
 } from "./tunnel.ts"
-
-/** A tunnel that someone uses. It stays until `close`, or until `ssh` ends by itself. */
-export interface HeldTunnel {
-  /**
-   * The port of 127.0.0.1 that leads to the database now. Ask it before each connection: when the
-   * tunnel has ended, it is opened again, on another port and without a question. Rejects with the
-   * reason of `ssh`, or as cancelled when `signal` aborts first.
-   */
-  port(signal?: AbortSignal): Promise<number>
-  /**
-   * Why the SSH server refused the last connection to the database, or null when `ssh` says nothing of
-   * it in half a second.
-   */
-  refusal(): Promise<ConnectionError | null>
-  /** Gives the tunnel back. Resolves when `ssh` is gone, or at once when another one uses it. */
-  close(): Promise<void>
-}
-
-/** How to open a tunnel. */
-export interface TunnelOptions {
-  /** Whether `ssh` can ask its questions in the terminal, which must be lent to it. No by default. */
-  readonly asks?: boolean
-  readonly signal?: AbortSignal | undefined
-}
 
 /** A tunnel that opens. A class, as scriptc can copy the objects of an interface, and one is compared. */
 class Opening {

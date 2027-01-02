@@ -77,6 +77,15 @@ unreachable: The ssh program was not found. Install OpenSSH, or remove the SSH s
 cancelled
 timeout: bastion did not open the tunnel in 1.5 seconds. Check its address, its port and your network.
 left: 0
+postgresql: connected to db.internal, 1 ssh
+left: 0
+mysql: client 1, 2 ssh
+after the end of ssh: client 2, 3 ssh
+left: 0
+postgresql: unreachable: bastion cannot reach db.internal:1. The host and the port are those that the SSH server sees.
+mysql: unreachable: bastion cannot reach db.internal:1. The host and the port are those that the SSH server sees.
+left: 0
+ssh is told the password: false
 `,
     stderr: "",
   })

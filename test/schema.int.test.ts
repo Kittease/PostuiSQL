@@ -28,7 +28,7 @@ async function openSeed() {
   fakes.secrets.fallback = { password: decodeURIComponent(url.password), source: "environment" }
   const services: Services = {
     ...fakes,
-    connections: createConnectionService(),
+    connections: { ...createConnectionService(), openTunnel: async () => null },
     catalog: createCatalogService(),
   }
   const app = createApp(services, "dark", await services.config.settings())

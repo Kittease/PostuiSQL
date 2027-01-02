@@ -1,18 +1,25 @@
 // Opens SSH tunnels with another program in the place of `ssh`, for test/tunnels-native.test.ts:
 //
-//   tunnels.ts compare <folder> <command>...   prints what a tunnel does from its start to its end
+//   tunnels.ts compare <folder> <command>...   prints what a tunnel does from its start to its end, then
+//                                              what connections through one do
 //   tunnels.ts hold <folder> <command>...      holds three tunnels, and waits until it is stopped
 //
 // The command is the one of the other program: the arguments of `test/helpers/fake-ssh.ts` follow.
 import "../helpers/whole-runtime.ts"
 import { spawn } from "node:child_process"
 import { readFileSync } from "node:fs"
-import { connect, createServer } from "node:net"
+import { connect, createServer, type Server } from "node:net"
 import { join } from "node:path"
 import { makeFolder } from "../../src/config/disk.ts"
+import type { ConnectionTarget } from "../../src/core/connection.ts"
 import { ConnectionError, isCancelled } from "../../src/core/errors.ts"
+import { createServerServices } from "../../src/engines/drivers.ts"
+import { createMysqlDriver } from "../../src/engines/mysql/mysql.driver.ts"
+import { createPostgresqlDriver } from "../../src/engines/postgresql/postgresql.driver.ts"
+import { createTunnelOpener } from "../../src/ssh/opener.ts"
 import { systemSsh, type TunnelSettings, type TunnelTarget } from "../../src/ssh/tunnel.ts"
 import { Tunnels } from "../../src/ssh/tunnels.ts"
+import { type FakeMysql, okPacket, startFakeMysql, textAnswer } from "../helpers/fake-mysql.ts"
 import { timeLimit } from "../helpers/speed.ts"
 
 const [, , what = "", folder = "", ...command] = process.argv
@@ -186,6 +193,107 @@ async function compare(): Promise<void> {
   console.log(`left: ${(await leftOf("silent")) + (await leftOf("silent,silent"))}`)
 }
 
+/** A server of PostgreSQL that lets everybody in, and ends each request without a result. */
+function startPostgresql(): Promise<Server> {
+  const message = (type: string, body: string) => {
+    const header = Buffer.alloc(5)
+    header.write(type, 0, "latin1")
+    header.writeUInt32BE(body.length + 4, 1)
+    return Buffer.concat([header, Buffer.from(body, "latin1")])
+  }
+  const ready = message("Z", "I")
+  const welcome = Buffer.concat([message("R", "\0\0\0\0"), message("K", "\0\0\0\x07KEY!"), ready])
+  const server = createServer((socket) => {
+    let isFirst = true
+    socket.on("error", () => {})
+    socket.on("data", () => {
+      socket.write(isFirst ? welcome : ready)
+      isFirst = false
+    })
+  })
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)))
+}
+
+/** A server of MySQL that lets everybody in, and answers a statement with the number of its client. */
+function startMysql(): Promise<FakeMysql> {
+  return startFakeMysql({
+    respond: async (message, client) => {
+      const sql = message.subarray(1).toString("utf8")
+      if (message[0] !== 3) {
+        return message[0] === 0x0e ? [okPacket] : []
+      }
+      if (sql === "SELECT @@SESSION.sql_mode") {
+        return textAnswer(["mode"], [["STRICT_TRANS_TABLES"]])
+      }
+      if (sql.startsWith("SELECT CONCAT_WS")) {
+        return textAnswer(["identity"], [["one server"]])
+      }
+      return sql.startsWith("SET NAMES") ? [okPacket] : textAnswer(["client"], [[`${client}`]])
+    },
+  })
+}
+
+/** What connections of two engines do through a tunnel that leads to servers of this machine. */
+async function sessions(): Promise<void> {
+  const postgresql = await startPostgresql()
+  const address = postgresql.address()
+  const postgresqlPort = address === null || typeof address === "string" ? 0 : address.port
+  const mysql = await startMysql()
+  const drivers = [createPostgresqlDriver({ warn: () => {} }), createMysqlDriver()]
+  const { connections } = createServerServices(drivers, createTunnelOpener(settingsOf("relay")))
+  const password = "s3cret"
+  const behind = (engine: string, port: number): ConnectionTarget => ({
+    engine,
+    host: "db.internal",
+    port,
+    database: "shop",
+    user: "ada",
+    sslMode: "disable",
+    sslRootCert: null,
+    readOnly: false,
+    ssh: "bastion",
+  })
+
+  const first = await connections.connect(behind("postgresql", postgresqlPort), password)
+  console.log(`postgresql: connected to ${first.target.host}, ${pidsOf("relay").length} ssh`)
+  await first.close()
+  console.log(`left: ${await leftOf("relay")}`)
+
+  const second = await connections.connect(behind("mysql", mysql.port), password)
+  const answer = async () => (await second.query("SELECT 1"))[0]?.rows[0]?.[0]
+  console.log(`mysql: client ${await answer()}, ${pidsOf("relay").length} ssh`)
+  const last = pidsOf("relay").at(-1) ?? 0
+  process.kill(last)
+  await untilGone(last)
+  // The end of `ssh` and of the session can be known a moment later.
+  let after = "1"
+  const end = performance.now() + 60_000
+  while (after === "1" && performance.now() < end) {
+    try {
+      after = String(await answer())
+    } catch {
+      await wait(10)
+    }
+  }
+  console.log(`after the end of ssh: client ${after}, ${pidsOf("relay").length} ssh`)
+  await second.close()
+  console.log(`left: ${await leftOf("relay")}`)
+
+  for (const engine of ["postgresql", "mysql"]) {
+    try {
+      await connections.connect(behind(engine, 1), password)
+      console.log("it connected")
+    } catch (error) {
+      console.log(`${engine}: ${describe(error)}`)
+    }
+  }
+  console.log(`left: ${await leftOf("relay")}`)
+  const starts = readFileSync(join(folderOf("relay"), "starts"), "utf8")
+  console.log(`ssh is told the password: ${starts.includes(password)}`)
+  postgresql.close()
+  mysql.stop()
+}
+
 /** Holds two tunnels that ask nothing, and one that can. */
 async function hold(): Promise<void> {
   process.on("SIGINT", () => {})
@@ -205,4 +313,9 @@ async function hold(): Promise<void> {
   }
 }
 
-await (what === "hold" ? hold() : compare())
+if (what === "hold") {
+  await hold()
+} else {
+  await compare()
+  await sessions()
+}

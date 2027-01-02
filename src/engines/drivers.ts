@@ -2,14 +2,15 @@
 import {
   type BackupService,
   type CatalogService,
-  ConnectionError,
   type ConnectionService,
   type ConnectionTarget,
   type DataService,
   type EngineDriver,
   type FoundPassword,
   findDriver,
+  type HeldTunnel,
   RefusedError,
+  type TunnelOptions,
 } from "../core/index.ts"
 import { engineWithId } from "./index.ts"
 
@@ -24,10 +25,19 @@ export interface ServerServices {
 }
 
 /**
+ * Opens the tunnel of a target that has an SSH server. Rejects with a `ConnectionError`, or as cancelled
+ * when its signal is aborted.
+ */
+export type TunnelOpener = (target: ConnectionTarget, options: TunnelOptions) => Promise<HeldTunnel>
+
+/**
  * Creates the services of several engines from their drivers. A call for an engine that has no
  * driver rejects with a `RefusedError` that names it, and reaches no server.
  */
-export function createServerServices(drivers: readonly EngineDriver[]): ServerServices {
+export function createServerServices(
+  drivers: readonly EngineDriver[],
+  openTunnel: TunnelOpener,
+): ServerServices {
   const driverOf = (target: ConnectionTarget) => findDriver(drivers, target)
   const backupsOf = (target: ConnectionTarget): BackupService => {
     const { id, backups } = driverOf(target)
@@ -44,17 +54,35 @@ export function createServerServices(drivers: readonly EngineDriver[]): ServerSe
   }
   return {
     connections: {
-      connect: async (target, password, options) => {
+      connect: async (target, password, options = {}) => {
         const { connections } = driverOf(target)
-        // Without its tunnel, the password would go to another server that has this name or address here.
-        if (target.ssh !== undefined) {
-          throw new ConnectionError(
-            "unreachable",
-            `This version of PostuiSQL cannot open the SSH tunnel through ${target.ssh} that the profile asks for. Open one with ssh -L, and give its local port to a profile without ssh.`,
-          )
+        // A route that is given leads there already.
+        if (target.ssh === undefined || options.route !== undefined) {
+          return connections.connect(target, password, options)
         }
-        return connections.connect(target, password, options)
+        // Without its tunnel, the password would go to another server that has this name or address here.
+        const { signal, timeoutMs, applicationName, serverOptions } = options
+        const tunnel = await openTunnel(target, { signal })
+        try {
+          return await connections.connect(target, password, {
+            signal,
+            timeoutMs,
+            applicationName,
+            serverOptions,
+            // A route of its own, as scriptc would copy a tunnel that is given as one.
+            route: {
+              port: (signal) => tunnel.port(signal),
+              refusal: () => tunnel.refusal(),
+              close: () => tunnel.close(),
+            },
+          })
+        } catch (error) {
+          await tunnel.close()
+          throw error
+        }
       },
+      openTunnel: async (target, options = {}) =>
+        target.ssh === undefined ? null : openTunnel(target, options),
     },
     catalog: {
       databases: async (connection) => driverOf(connection.target).catalog.databases(connection),

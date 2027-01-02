@@ -4,6 +4,8 @@
 //
 // - `open`: takes the port, then answers each client with its process id. A database on port 1 is one
 //   that the SSH server cannot reach.
+// - `relay`: as `open`, but leads each client to the port of the database on this machine, whatever the
+//   name of its host.
 // - `slow`: writes what a jump writes, then the line that comes before the port is taken. It goes on once
 //   the file `go` is in the folder.
 // - `silent`: never opens anything.
@@ -13,7 +15,7 @@
 // It adds a line to the file `starts` of the folder: its process id, then its arguments. Once it does
 // what its mode says, it adds its process id to the file `reached`.
 import { appendFileSync, existsSync, readFileSync, writeSync } from "node:fs"
-import { createServer } from "node:net"
+import { connect, createServer } from "node:net"
 import { join } from "node:path"
 
 const [modes = "", folder = "", ...args] = process.argv.slice(2)
@@ -43,6 +45,13 @@ function open(): void {
     if (hostPort === "1") {
       write(`channel ${channel}: open failed: connect failed: Connection refused`)
       client.destroy()
+    } else if (mode === "relay") {
+      const database = connect(Number(hostPort), "127.0.0.1")
+      database.on("error", () => {})
+      database.on("close", () => client.destroy())
+      client.on("close", () => database.destroy())
+      client.pipe(database)
+      database.pipe(client)
     } else {
       client.end(String(process.pid))
     }

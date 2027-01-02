@@ -1,8 +1,9 @@
 import type { BackupService } from "./backup.ts"
 import type { CatalogSnapshot, RelationDetail, RelationRef } from "./catalog.ts"
 import type { ApplyOptions, ApplyResult, Change } from "./change.ts"
-import type { Connection, ConnectionTarget, SessionOptions } from "./connection.ts"
+import type { Connection, ConnectionTarget, Route, SessionOptions } from "./connection.ts"
 import type { DataSource, OpenOptions } from "./datasource.ts"
+import type { ConnectionError } from "./errors.ts"
 import type { ImportOptions, ImportResult, RowImport } from "./import.ts"
 import type { Profile } from "./profile.ts"
 import type { Report } from "./report.ts"
@@ -12,8 +13,8 @@ import type { Settings } from "./settings.ts"
 import type { Snippet } from "./snippet.ts"
 import type { StructureOptions, StructurePlan, StructureResult } from "./structure.ts"
 
-/** Opens connections. */
-export interface ConnectionService {
+/** Opens sessions. */
+export interface SessionService {
   /**
    * Opens a session. Rejects with a `ConnectionError` when the server cannot be reached and with
    * a `ServerError` when it refuses the login (`wrong-password` for a wrong password).
@@ -25,6 +26,46 @@ export interface ConnectionService {
     password: string | null,
     options?: SessionOptions,
   ): Promise<Connection>
+}
+
+/** How to open a tunnel. */
+export interface TunnelOptions {
+  /** Whether `ssh` can ask its questions in the terminal, which must be lent to it. No by default. */
+  readonly asks?: boolean
+  readonly signal?: AbortSignal | undefined
+}
+
+/** A tunnel that someone uses. It stays until `close`, or until `ssh` ends by itself. */
+export interface HeldTunnel extends Route {
+  /**
+   * The port of 127.0.0.1 that leads to the database now. Ask it before each connection: when the
+   * tunnel has ended, it is opened again, on another port and without a question. Rejects with the
+   * reason of `ssh`, or as cancelled when `signal` aborts first.
+   */
+  port(signal?: AbortSignal): Promise<number>
+  /**
+   * Why the SSH server refused the last connection to the database, or null when `ssh` says nothing of
+   * it in half a second.
+   */
+  refusal(): Promise<ConnectionError | null>
+  /** Gives the tunnel back. Resolves when `ssh` is gone, or at once when another one uses it. */
+  close(): Promise<void>
+}
+
+/**
+ * Opens connections. `connect` opens the tunnel of a target that has an SSH server by itself, without a
+ * question, and the connection gives it back when it closes.
+ */
+export interface ConnectionService extends SessionService {
+  /**
+   * Opens the tunnel that leads to a target, and holds it until `close`: the connections opened meanwhile
+   * share it, so `ssh` asks nothing again. Another program that we run can also use its port. Null for a
+   * target without an SSH server.
+   *
+   * Rejects with a `ConnectionError`, whose problem is `ssh-login` or `ssh-host-key` when `ssh` needs an
+   * answer and `asks` is not true, or as cancelled when the signal is aborted.
+   */
+  openTunnel(target: ConnectionTarget, options?: TunnelOptions): Promise<HeldTunnel | null>
 }
 
 /** Describes the content of the database a connection is on. */

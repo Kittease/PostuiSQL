@@ -1,5 +1,5 @@
 // Opens SQLite files for the rest of the program.
-import type { Connection, ConnectionService } from "../../core/index.ts"
+import type { Connection, SessionService } from "../../core/index.ts"
 import { openConnection, SqliteConnection } from "./connection.ts"
 
 /** How long to wait for the file to be open, as for the server of another engine. */
@@ -19,7 +19,7 @@ export interface SqliteServiceOptions {
  */
 export function createConnectionService({
   lockTimeoutMs = defaultLockTimeoutMs,
-}: SqliteServiceOptions = {}): ConnectionService {
+}: SqliteServiceOptions = {}): SessionService {
   return {
     connect: (target, _password, options = {}) =>
       openConnection(target, lockTimeoutMs, {

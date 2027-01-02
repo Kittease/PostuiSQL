@@ -4,7 +4,7 @@ export { type FakeBackup, FakeBackups } from "./backups.ts"
 export { FakeCatalog } from "./catalog.ts"
 export { FakeConfig, FakeStore, sampleProfiles, sampleReports, sampleSnippets } from "./config.ts"
 export { FakeConnection } from "./connection.ts"
-export { FakeConnections } from "./connections.ts"
+export { FakeConnections, FakeTunnel } from "./connections.ts"
 export { FakeData } from "./data.ts"
 export {
   columnField,

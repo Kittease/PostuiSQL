@@ -86,6 +86,30 @@ describe("connections", () => {
     await assert.rejects(attempt, isCancelled)
     assert.equal(connections.current, null)
   })
+
+  test("need a tunnel that is held when ssh cannot open one without a question", async () => {
+    const { connections } = createFakeServices()
+    const behind: Profile = { ...local, ssh: "bastion" }
+    assert.equal(await connections.openTunnel(local), null)
+    await connections.connect(behind, null)
+    connections.tunnelProblem = new ConnectionError("ssh-login", "bastion refused the login.")
+    await connections.connect(local, null)
+    await assert.rejects(connections.connect(behind, null), { problem: "ssh-login" })
+    await assert.rejects(connections.openTunnel(behind), { problem: "ssh-login" })
+    const tunnel = await connections.openTunnel(behind, { asks: true })
+    await connections.connect(behind, null)
+    await assert.rejects(connections.connect({ ...behind, port: 1 }, null), {
+      problem: "ssh-login",
+    })
+    await tunnel?.close()
+    await assert.rejects(connections.connect(behind, null), { problem: "ssh-login" })
+    assert.deepEqual(
+      connections.tunnels.map(({ asks, closed }) => [asks, closed]),
+      [[true, true]],
+    )
+    const signal = AbortSignal.abort()
+    await assert.rejects(connections.openTunnel(behind, { asks: true, signal }), isCancelled)
+  })
 })
 
 describe("catalog", () => {

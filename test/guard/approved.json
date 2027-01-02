@@ -766,6 +766,11 @@
       "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
     },
     {
+      "name": "test/schema.int.test.ts › function openSeed",
+      "now": "b9da9bb39360",
+      "reason": "TSQL-294 adds openTunnel to ConnectionService. This test makes its own services, whose profiles have no SSH server, so it says so. What it checks is the same."
+    },
+    {
       "name": "test/snippet-files.test.ts › function openProject",
       "now": "2af3da4ecc0f",
       "reason": "TSQL-277 adds backups to the services. These tests build services from the fakes, and the first one lists them: they have one more, and everything that they check is the same."

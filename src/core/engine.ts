@@ -13,7 +13,7 @@ import type { Dialect } from "./dialect.ts"
 import { RefusedError } from "./errors.ts"
 import type { ReadPlan, ReadPlanOptions } from "./plan.ts"
 import type { ProfileRules } from "./profile-rules.ts"
-import type { CatalogService, ConnectionService, DataService, FoundPassword } from "./services.ts"
+import type { CatalogService, DataService, FoundPassword, SessionService } from "./services.ts"
 import type { StructureRules } from "./structure.ts"
 import type { TypeDefinition } from "./type-definition.ts"
 import type { TypeRegistry } from "./type-registry.ts"
@@ -108,7 +108,7 @@ export interface Engine {
 export interface EngineDriver {
   /** That of its `Engine`. */
   readonly id: string
-  readonly connections: ConnectionService
+  readonly connections: SessionService
   readonly catalog: CatalogService
   readonly data: DataService
   /**
