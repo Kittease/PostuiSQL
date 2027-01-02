@@ -293,7 +293,7 @@ Settings, colours, keys and layouts are in `config.toml`, in `~/.postuisql/` for
 - The executables are not signed, so macOS or Windows can [warn about them](docs/faq.md#macos-or-windows-warns-about-the-executable).
 - At most nine connections are open at the same time, and a profile is open once. Duplicate it to open two of its databases.
 - Tables, columns and roles are created and changed in SQL: there is no form for them.
-- `:sessions` only shows the sessions. Cancel or end one in SQL, with `pg_cancel_backend` or `pg_terminate_backend`.
+- `:sessions` only shows the sessions. Cancel or end one in SQL, with `pg_cancel_backend` or `pg_terminate_backend`, or with `KILL` on MySQL and MariaDB.
 - `:grants` lists what was given, and not what follows from it: a superuser, the owner of a table or the member of a role can do more. With PostgreSQL, it leaves out the privileges on functions, on types and on a single column.
 - There is no SSH tunnel. Open one with `ssh -L`, and give its local port to the profile.
 - Several panels cannot share one place as tabs, and the mouse does not move or resize them: [the keys](docs/layout.md#the-keys) do.
@@ -306,6 +306,7 @@ With MySQL and MariaDB:
 - Changes, and an import, are not all or nothing in [tables that are not transactional](docs/faq.md#which-mysql-and-mariadb-tables-cannot-undo-a-change), such as those of MyISAM.
 - `:sizes` gives the sizes that the server estimates. `:sizes indexes` only has those of InnoDB, and needs the right to read `mysql.innodb_index_stats`.
 - In `:roles` and `:grants`, an account that cannot read the `mysql` database only sees its own rights.
+- `:sessions` has neither the last statement of a session that runs nothing, nor when it connected. An account without `PROCESS` only sees its own sessions.
 - There is no `RETURNING` in MySQL. MariaDB has it for `INSERT` and `DELETE`, not for `UPDATE`.
 - `:explain analyze` only measures what reads, and nothing is explained by MySQL before 8.0.21. A read-only profile does not explain a write.
 - `:db` is refused: the databases of the server are all in the Schema panel.

@@ -2082,8 +2082,8 @@ At 160x50 the box has 120 columns, as the history, and the list also has the app
 ```
 
 - The states are `waits for <id>`, `running`, `in transaction` (open, and nothing runs), `failed transaction`, `idle` and `hidden`. They are words, so nothing depends on a colour. The list is in that order, and the longest time first in each state. Several that hold a lock are written `waits for 8151 +2`, and below the line in full. Without any, as for a transaction that was prepared, it is `waits for a lock`.
-- The columns are as wide as what is in them, up to a limit for the names. The application is only there from 100 columns in the box, and the database from 65: at 60x16, both are below the line.
-- The third of the rows below the line is about the session under the cursor, with the start of its statement. For a session that runs nothing, it is the last statement, and the line above says so: `runs nothing, and ran this last`.
+- The columns are as wide as what is in them, up to a limit for the names. The application is only there from 100 columns in the box, and is always below the line. The database is only there from 65, so not at 60x16.
+- The third of the rows below the line is about the session under the cursor, with the start of its statement. For a session that runs nothing, it is the last statement, and the line above says so: `runs nothing, and ran this last`. MySQL and MariaDB do not tell the last one, and it is `runs nothing`.
 - A statement that seems to hold a password, by the rule of the history, is not shown, copied or opened: `(hidden: it seems to hold a password)` takes its place. A search does not find what it has.
 - The processes of the server itself, such as the autovacuum of PostgreSQL, are hidden until `.` shows them, as the system schemas are.
 
