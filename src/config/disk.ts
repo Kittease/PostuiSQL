@@ -74,13 +74,26 @@ export function removeFolder(path: string): void {
 /** Reads the first bytes of a file, however large it is. Those after its end are 0. */
 export function readStart(path: string, length: number): Uint8Array {
   const bytes = new Uint8Array(length)
-  const file = openSync(path, flagsOf("read"))
+  const file = openToRead(path)
   try {
     readSync(file, bytes, 0, length, 0)
   } finally {
     closeSync(file)
   }
   return bytes
+}
+
+/** Opens a file to read it. */
+export function openToRead(path: string): number {
+  return openSync(path, flagsOf("read"))
+}
+
+/**
+ * Reads an open file from a position, into `bytes` after the first `from` ones. Returns how many
+ * bytes were read: 0 at the end of the file.
+ */
+export function readInto(file: number, bytes: Uint8Array, from: number, position: number): number {
+  return readSync(file, bytes, from, bytes.length - from, position)
 }
 
 /** Creates a file and opens it to write. Throws `EEXIST` when there is one already. */

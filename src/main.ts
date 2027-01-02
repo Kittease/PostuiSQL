@@ -46,6 +46,7 @@ function demoServices(projectDir: string | undefined): Services {
       // What the user names is on the disk, so that `:import` and `:export` can be tried. The state of
       // the app is not.
       readText: (path) => disk.readText(path),
+      openReader: (path) => disk.openReader(path),
       openWriter: (path, options) => disk.openWriter(path, options),
       kindOf: (path) => disk.kindOf(path),
       writeText: (path, text) => files.writeText(path, text),

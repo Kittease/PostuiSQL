@@ -6,6 +6,7 @@ import type {
   EditedText,
   ExternalEditor,
   FileEntry,
+  FileReader,
   FileService,
   FileWriter,
   FoundPassword,
@@ -151,6 +152,9 @@ function pathFrom(folder: string, file: string): string | null {
   return isInside ? file.slice(folder.length + 1) : null
 }
 
+/** How many characters a fake file gives at a time. */
+const readTogether = 1000
+
 /** Files in memory, with `/` between folders, or `\` as on Windows. */
 export class FakeFiles extends Gate implements FileService {
   /** The content of each file by path. */
@@ -161,6 +165,27 @@ export class FakeFiles extends Gate implements FileService {
   async readText(path: string): Promise<string | null> {
     await this.pass()
     return this.contents.get(path) ?? null
+  }
+
+  /** Gives a few characters at a time. `pause` and `failNext` also work on each part that is read. */
+  async openReader(path: string): Promise<FileReader | null> {
+    await this.pass()
+    const text = this.contents.get(path)
+    if (text === undefined) {
+      return null
+    }
+    let at = 0
+    return {
+      read: async () => {
+        await this.pass()
+        const part = text.slice(at, at + readTogether)
+        at += part.length
+        return part === "" ? null : part
+      },
+      close: async () => {
+        at = text.length
+      },
+    }
   }
 
   async writeText(path: string, text: string): Promise<void> {

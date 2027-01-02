@@ -250,6 +250,14 @@ export interface WriteOptions {
   readonly private?: boolean
 }
 
+/** A file that is being read in parts, from its start. */
+export interface FileReader {
+  /** The next part, or null after the last one. Rejects when it is not UTF-8 text. */
+  read(): Promise<string | null>
+  /** Ends the reading, after which there is no part left. Safe to call twice. */
+  close(): Promise<void>
+}
+
 /** A file that is being written in parts. Nobody sees it at its path before `finish`. */
 export interface FileWriter {
   /** Adds to the end. */
@@ -267,6 +275,11 @@ export interface FileWriter {
 export interface FileService {
   /** Null when the file does not exist. Rejects when it is not UTF-8 text. */
   readText(path: string): Promise<string | null>
+  /**
+   * Opens a file that is too long to be in memory at once, or gives null when it does not exist.
+   * Call `close` in the end, also when `read` fails.
+   */
+  openReader(path: string): Promise<FileReader | null>
   /** Replaces the file in one step and creates the folders it needs. */
   writeText(path: string, text: string, options?: WriteOptions): Promise<void>
   /** Adds to the end of the file, creating it and its folders when needed. */

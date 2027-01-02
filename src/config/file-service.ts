@@ -6,7 +6,7 @@ import { removeFile } from "./disk.ts"
 import { lockFile } from "./file-lock.ts"
 import { addToFile, directoryMode, FileReplacement, notSaved, replaceFile } from "./files.ts"
 import { expandHome, type PathEnvironment } from "./paths.ts"
-import { createTextFiles, readTextFile } from "./text-files.ts"
+import { createTextFiles, openTextReader, readTextFile } from "./text-files.ts"
 
 /** Creates the files of this computer. `environment` tells where the home directory is. */
 export function createFileService(environment: PathEnvironment): FileService {
@@ -15,6 +15,7 @@ export function createFileService(environment: PathEnvironment): FileService {
 
   return {
     readText: (path) => texts.readText(place(path)),
+    openReader: async (path) => openTextReader(place(path)),
     writeText: async (path, text, options) => {
       replaceFile(place(path), text, options?.private === true)
     },
