@@ -134,6 +134,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The backups need the programs of the version of the server, and the runner has older ones. The
+      # script comes with postgresql-common, and adds the packages of PostgreSQL itself.
+      - name: Install pg_dump 18
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-18
       # Postgres 18 comes from docker-compose.yml, because the tests run psql in its container.
       - run: npm run db:up
       - run: npm run test:int
