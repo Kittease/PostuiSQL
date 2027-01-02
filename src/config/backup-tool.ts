@@ -15,6 +15,8 @@ export interface WantedTool {
    * that are not there are passed over. Of the folders that a `*` gives, the latest version is first.
    */
   readonly folders: readonly string[]
+  /** What it receives when it is asked for its version, besides `PATH`. Nothing when absent. */
+  readonly variables?: Readonly<Record<string, string>>
   /** The version in what `--version` prints. Null when it is another program of the same name. */
   readonly readVersion: (printed: string) => string | null
   /** Whether this version can back up the database. */
@@ -85,7 +87,7 @@ export async function findTool(
   for (const path of candidates(wanted, given)) {
     let version: string | null
     try {
-      version = readVersion(await versionOf(path, signal))
+      version = readVersion(await versionOf(path, wanted.variables ?? {}, signal))
     } catch (error) {
       if (isCancelled(error) || !(error instanceof Error)) {
         throw error
@@ -113,12 +115,16 @@ function candidates({ name, folders }: WantedTool, given: string | null): readon
 }
 
 /** What a program prints for `--version`. */
-async function versionOf(program: string, signal: AbortSignal | undefined): Promise<string> {
+async function versionOf(
+  program: string,
+  variables: Readonly<Record<string, string>>,
+  signal: AbortSignal | undefined,
+): Promise<string> {
   const printed: Buffer[] = []
   await runBackupTool({
     program,
     args: ["--version"],
-    variables: {},
+    variables,
     password: null,
     folder: dirname(program),
     signal,
