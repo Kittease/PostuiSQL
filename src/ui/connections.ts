@@ -4,6 +4,7 @@ import { nameOf as nameOfObject } from "./buffers/buffers.ts"
 import { closeLine } from "./command-line/line.ts"
 import { openedDialog } from "./components/dialog.ts"
 import type { ConnectionMark, OpenConnection } from "./connections.state.ts"
+import { stopPlaying } from "./editor/play.ts"
 import { dialectOf } from "./engine.ts"
 import type { App } from "./panel.ts"
 import { keysOf, leaveHiddenPanel } from "./panel-sizes/panel-sizes.ts"
@@ -137,12 +138,17 @@ export function tellTransaction({ state }: App, to: AppState): void {
 
 /**
  * Leaves a workspace behind. The keys typed so far are dropped, so that no sequence started on one
- * connection is completed on another. Its rows are no longer counted, as when a buffer is left.
+ * connection is completed on another. A macro that is played stops, as when the editor is left. Its rows
+ * are no longer counted, as when a buffer is left.
  */
 export function leaveScreen({ state, keymap }: App): void {
   keymap.reset()
-  state.editor.vim.reset()
-  state.valueEditor?.editor.vim.reset()
+  for (const vim of [state.editor.vim, state.valueEditor?.editor.vim]) {
+    if (vim !== undefined) {
+      stopPlaying(vim)
+      vim.reset()
+    }
+  }
   // Every connection has the same line, and its commands are those of the one on the screen.
   closeLine(state.commandLine)
   state.grid?.stopCounting()
