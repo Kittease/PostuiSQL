@@ -783,7 +783,7 @@ Rules that keep parallel work from colliding:
 - A feature exports its actions as a function of the app. An action with a `hint` is in the hint line wherever its keys work. Its `short` label is used when there is no room for every hint. The help lists every action, starting with the contexts of the focus. Those that change the layout have a `group` of their own, after the others that work everywhere. The help answers every key: one that does nothing there, or a click, is named in its border with the key that closes it.
   - Its search (`src/ui/help-search.ts`) leaves only the lines that have every word typed, in their keys, description, id or section. A key is found from its start, as it is shown or as the configuration names it: `gd` does not find `PgDn`, and `pagedown` does.
 - A panel says which of its components has the focus (`component`), so that `component:<name>` bindings apply.
-- Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list.actions.ts` then work on it, and `openItem` receives the item to open.
+- Lists and trees are one component. `src/ui/components/list.ts` holds the items, the cursor, the folds and the search; `list-view.ts` draws the rows in view and nothing else. A panel fills its list with `setItems`, draws it with `drawList`, and names it in `list`: the keys of `src/ui/list.actions.ts` then work on it, and `openItem` receives the item to open. A feature that takes the keys of the panels does the same, with `list` among the components of its `focus`.
   - A tree is a flat list in reading order, where each item has a depth. A search also looks in folded branches, and unfolds the one of the match.
   - `drawList` keeps the size of the view and its first row in the list. What else writes to the state while drawing keeps the same kind of thing: `drawEditor` (`editor.scroll` and `editor.rows`), `drawDialog` (the size of its body), `drawGrid`, `drawDashboard` (its width and its first line), and `drawDetail` and the other texts that scroll with a `RowScroll`.
   - A row is drawn with the theme it receives, whose colours suit its background, the cursor included.
@@ -1961,7 +1961,7 @@ Throwaway programs, on macOS arm64 only: PostgreSQL 18.7, MySQL 8.4.13 and Maria
 
 ## Admin screens
 
-Designed in TSQL-107. **Built**: `:sizes`, `:roles`, `:grants` and `postuisql schema sizes`, for the four engines, and the sessions of PostgreSQL, MySQL and MariaDB in `AdminRules.sessions`, which nothing shows yet. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
+Designed in TSQL-107. **Built**: `:sizes`, `:roles`, `:grants` and `postuisql schema sizes`, for the four engines, and `:sessions` for PostgreSQL, MySQL and MariaDB, which stops nothing yet: `x` and `dd` are still to come. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
 
 They are two kinds of screen, not one:
 
@@ -2042,8 +2042,8 @@ By engine:
  │   8170  app_rw  shop     waits for 8165    9 s  UPDATE orders SET status … │
  │   8203  etl     shop     running         6 min  SELECT * FROM audit.event… │
  │   8151  ada     shop     in transaction 14 min  UPDATE orders SET total =… │
- │   8149  ada     shop     idle              3 s  SELECT * FROM public.orde… │
  │   8122  app_rw  shop     idle             40 s  COMMIT                     │
+ │   8149  ada     shop     idle              3 s  SELECT * FROM public.orde… │
  │   8077  admin   postgres hidden                                            │
  │                                                                            │
  │                                                                            │
@@ -2064,14 +2064,14 @@ At 160x50 the box has 120 columns, as the history, and the list also has the app
 
 ```
 ╭─ Sessions of shop-local ─────────────────────────────────────────────────────────────────────────────────────────────╮
-│   id     user      database   application      state              for  statement                                     │
-│ › 8165   app_rw    shop       checkout-api     waits for 8151    12 s  UPDATE orders SET status = 'paid' WHERE id =… │
-│   8170   app_rw    shop       checkout-api     waits for 8165     9 s  UPDATE orders SET status = 'void' WHERE id =… │
-│   8203   etl       shop       nightly-export   running          6 min  SELECT * FROM audit.events ORDER BY happened… │
-│   8151   ada       shop       psql             in transaction  14 min  UPDATE orders SET total = total WHERE id = 1… │
-│   8149   ada       shop       PostuiSQL (you)  idle               3 s  SELECT * FROM public.orders                   │
-│   8122   app_rw    shop       checkout-api     idle              40 s  COMMIT                                        │
-│   8077   admin     postgres                    hidden                                                                │
+│   id     user     database   application       state              for  statement                                     │
+│ › 8165   app_rw   shop       checkout-api      waits for 8151    12 s  UPDATE orders SET status = 'paid' WHERE id =… │
+│   8170   app_rw   shop       checkout-api      waits for 8165     9 s  UPDATE orders SET status = 'void' WHERE id =… │
+│   8203   etl      shop       nightly-export    running          6 min  SELECT * FROM audit.events ORDER BY happened… │
+│   8151   ada      shop       psql              in transaction  14 min  UPDATE orders SET total = total WHERE id = 1… │
+│   8122   app_rw   shop       checkout-api      idle              40 s  COMMIT                                        │
+│   8149   ada      shop       PostuiSQL (you)   idle               3 s  SELECT * FROM public.orders                   │
+│   8077   admin    postgres                     hidden                                                                │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
 │ checkout-api from 10.0.4.17 · connected 3 h ago · transaction open for 12 s · waits for a lock that 8151 holds       │
 │                                                                                                                      │
@@ -2081,9 +2081,10 @@ At 160x50 the box has 120 columns, as the history, and the list also has the app
 ╰───────────────────────────────────────────────────────────────────────────────────── 7 sessions · 2 wait · 15:04:12 ─╯
 ```
 
-- The states are `waits for <id>`, `running`, `in transaction` (open, and nothing runs), `failed transaction`, `idle` and `hidden`. They are words, so nothing depends on a colour. The list is in that order, and the longest time first in each state.
-- The third of the rows below the line is about the session under the cursor, with the start of its statement. For a session that runs nothing, it is the last statement, and the line above says so.
-- A statement that seems to hold a password, by the rule of the history, is not shown, copied or opened: `(hidden: it seems to hold a password)` takes its place.
+- The states are `waits for <id>`, `running`, `in transaction` (open, and nothing runs), `failed transaction`, `idle` and `hidden`. They are words, so nothing depends on a colour. The list is in that order, and the longest time first in each state. Several that hold a lock are written `waits for 8151 +2`, and below the line in full. Without any, as for a transaction that was prepared, it is `waits for a lock`.
+- The columns are as wide as what is in them, up to a limit for the names. The application is only there from 100 columns in the box, and the database from 65: at 60x16, both are below the line.
+- The third of the rows below the line is about the session under the cursor, with the start of its statement. For a session that runs nothing, it is the last statement, and the line above says so: `runs nothing, and ran this last`.
+- A statement that seems to hold a password, by the rule of the history, is not shown, copied or opened: `(hidden: it seems to hold a password)` takes its place. A search does not find what it has.
 - The processes of the server itself, such as the autovacuum of PostgreSQL, are hidden until `.` shows them, as the system schemas are.
 
 | Keys | What they do |
@@ -2102,9 +2103,9 @@ At 160x50 the box has 120 columns, as the history, and the list also has the app
 - The connection of the user answers one statement at a time, and a statement that hangs is the first reason to open this view.
 - In a transaction, PostgreSQL gives the list of its first reading again and again, which a test on PostgreSQL 18 confirmed.
 - It costs one more session on the server while the view is open, and nothing otherwise. It is left out of the list.
-- When it cannot be opened, as on a server that has no connection left, the one of the user is used if nothing runs in it and no transaction is open. The view says so. That is when sessions have to be ended.
+- When it cannot be opened, as on a server that has no connection left, the one of the user is used if nothing runs in it and no transaction is open. The view says so. That is when sessions have to be ended. This is checked before each reading. Only `R` tries to open a second one again: the server has no room.
 
-**It reads again every 2 seconds** after the last answer, never twice at once, with a limit of 10 s. The cursor stays on its session, and goes to the next one when it is gone. It waits while a question is open, so that what is confirmed is what was read. A failure leaves the list as it was and is written in the border, with the time of the last one that worked.
+**It reads again every 2 seconds** after the last answer, never twice at once, with a limit of 10 s. The cursor stays on its session, and goes to the next one when it is gone. It waits while a question is open, so that what is confirmed is what was read, and while another connection is on the screen. A failure leaves the list as it was and is written in the border, with the time of the last one that worked.
 
 It belongs to the connection, so it closes when another one takes its place (`followConnection`). It can be opened while a statement of the user runs.
 
@@ -2197,7 +2198,8 @@ interface SessionRules {
   - A transaction that has read and written nothing yet is not known, and the session is `idle`. So is one in a transaction, for an account without `PROCESS`: the question then says "a transaction that is open".
   - `blockedBy` is empty for a lock that is not of InnoDB, such as the one that `ALTER TABLE` waits for, for any lock on MySQL 8 without `performance_schema` or the right to read it, and on MariaDB when several transactions that only read could be the one: it gives them all the number 0.
   - The transactions are those of the last reading by anybody while it is less than 0.1 s old.
-- The feature of the interface is `src/ui/sessions/`, and the three commands that open a query are in `src/ui/admin/`. Neither adds a field to `AppState` beside its state file.
+- The feature of the interface is `src/ui/sessions/`, and the three commands that open a query are in `src/ui/admin/`. Neither adds a field to `AppState` beside its state file. `state.sessions` is null while the view is closed: nothing of it exists before.
+- The box, with the list above a line and the item under the cursor below it, is `drawListBox` of `src/ui/components/list-box.ts`, which the history draws too.
 
 ### On the command line
 

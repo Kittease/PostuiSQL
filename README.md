@@ -96,7 +96,7 @@ curl -fsSL https://raw.githubusercontent.com/Kittease/PostuiSQL/main/install.sh 
 
 ### Browse a database
 
-Press <kbd>Enter</kbd> on a profile to connect, then <kbd>g2</kbd> to go to the schema, where <kbd>/</kbd> finds a table by its name and <kbd>Enter</kbd> opens it. Rows are read as you scroll, so a table of a million rows opens like a small one, and <kbd>G</kbd> goes to the real last row. <kbd>]</kbd> shows the next tab, such as the structure of the table, and <kbd>K</kbd> shows a long value in full. For the whole server, `:sizes` lists the largest tables, indexes or databases, `:roles` the roles, and `:grants` what each one was given: each command writes a query that you can read, filter and change.
+Press <kbd>Enter</kbd> on a profile to connect, then <kbd>g2</kbd> to go to the schema, where <kbd>/</kbd> finds a table by its name and <kbd>Enter</kbd> opens it. Rows are read as you scroll, so a table of a million rows opens like a small one, and <kbd>G</kbd> goes to the real last row. <kbd>]</kbd> shows the next tab, such as the structure of the table, and <kbd>K</kbd> shows a long value in full. For the whole server, `:sizes` lists the largest tables, indexes or databases, `:roles` the roles, and `:grants` what each one was given: each command writes a query that you can read, filter and change. `:sessions` shows who is connected, what they run and who waits for whom, also while your own statement hangs.
 
 https://github.com/user-attachments/assets/1de47c58-772b-4257-b106-1776fca38791
 
@@ -293,6 +293,7 @@ Settings, colours, keys and layouts are in `config.toml`, in `~/.postuisql/` for
 - The executables are not signed, so macOS or Windows can [warn about them](docs/faq.md#macos-or-windows-warns-about-the-executable).
 - At most nine connections are open at the same time, and a profile is open once. Duplicate it to open two of its databases.
 - Tables, columns and roles are created and changed in SQL: there is no form for them.
+- `:sessions` only shows the sessions. Cancel or end one in SQL, with `pg_cancel_backend` or `pg_terminate_backend`.
 - `:grants` lists what was given, and not what follows from it: a superuser, the owner of a table or the member of a role can do more. With PostgreSQL, it leaves out the privileges on functions, on types and on a single column.
 - There is no SSH tunnel. Open one with `ssh -L`, and give its local port to the profile.
 - Several panels cannot share one place as tabs, and the mouse does not move or resize them: [the keys](docs/layout.md#the-keys) do.
@@ -321,7 +322,7 @@ With a SQLite file:
 
 - `:explain` shows the steps of a statement, without a cost. `:explain analyze` is refused: SQLite does not tell how long a step takes.
 - PostuiSQL opens a file that exists, and never creates one. An encrypted file cannot be opened.
-- `:roles` and `:grants` are refused: SQLite has no roles.
+- `:roles` and `:grants` are refused: SQLite has no roles. So is `:sessions`: SQLite does not know which programs have the file open.
 - A file is one database, so `:db` is refused. Open another profile, or run `ATTACH`, which a read-only profile refuses.
 - [Cancelling a statement](docs/faq.md#what-do-i-lose-when-i-cancel-a-statement-on-a-sqlite-file) opens the file again: an open transaction, temporary tables, attached files and `PRAGMA` settings are lost.
 - While another program writes to the file, a write waits for 5 seconds, then fails.
