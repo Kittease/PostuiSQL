@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { findProgram, type ProgramPlaces, systemProgram } from "./programs.ts"
+import { findProgram, findPrograms, type ProgramPlaces, systemProgram } from "./programs.ts"
 
 /** A Windows with these files, whatever the case of their names. */
 function windows(path: string | undefined, ...files: string[]): ProgramPlaces {
@@ -69,6 +69,45 @@ describe("a program of Windows", () => {
     for (const path of ["C:\\a\\ssh.exe", "C:/a/ssh.exe", ".\\ssh.exe", "bin/ssh"]) {
       assert.equal(findProgram(path, windows("C:\\a", "C:\\a\\ssh.exe")), path)
     }
+  })
+})
+
+describe("every program of a name", () => {
+  const posix = (path: string | undefined, ...files: string[]): ProgramPlaces => ({
+    platform: "linux",
+    path,
+    systemRoot: undefined,
+    isFile: (file) => files.includes(file),
+  })
+
+  test("comes from PATH, then from the other folders, once each", () => {
+    const places = posix("/a:/b/:/c:/a", "/a/pg_dump", "/b/pg_dump", "/usr/lib/pg/pg_dump")
+    assert.deepEqual(findPrograms("pg_dump", ["/usr/lib/pg", "/b", "/none"], places), [
+      "/a/pg_dump",
+      "/b/pg_dump",
+      "/usr/lib/pg/pg_dump",
+    ])
+    assert.deepEqual(findPrograms("pg_dump", [], posix(undefined, "/a/pg_dump")), [])
+  })
+
+  test("is never one that the current folder decides", () => {
+    const everywhere: ProgramPlaces = {
+      platform: "linux",
+      path: ":.:bin:../bin:/a",
+      systemRoot: undefined,
+      isFile: () => true,
+    }
+    assert.deepEqual(findPrograms("pg_dump", ["tools", "C:\\tools"], everywhere), ["/a/pg_dump"])
+    const onWindows: ProgramPlaces = {
+      platform: "win32",
+      path: ";.;bin;\\bin;C:\\a",
+      systemRoot: "C:\\Windows",
+      isFile: (file) => file.endsWith(".exe"),
+    }
+    assert.deepEqual(findPrograms("pg_dump", ["/usr/bin", "tools", "D:\\b"], onWindows), [
+      "C:\\a\\pg_dump.exe",
+      "D:\\b\\pg_dump.exe",
+    ])
   })
 })
 

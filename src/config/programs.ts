@@ -62,22 +62,63 @@ export function findProgram(name: string, places: ProgramPlaces = systemPlaces()
   if (platform !== "win32" || /[\\/:]/.test(name)) {
     return name
   }
-  // Those that Windows starts without a shell. A name that has an extension is also tried as it is.
-  const whole = name.includes(".")
-  const names = [...(whole ? [name] : []), `${name}.com`, `${name}.exe`]
   for (const entry of path.split(";")) {
-    const folder = entry.trim().replace(/^"(.*)"$/, "$1")
-    if (!isFixed(folder)) {
-      continue
-    }
-    for (const file of names) {
-      const found = `${folder.replace(/[\\/]+$/, "")}\\${file}`
-      if (isFile(found)) {
-        return found
-      }
+    const found = programOfWindows(entry, name, isFile)
+    if (found !== null) {
+      return found
     }
   }
-  return systemProgram(whole ? name : `${name}.exe`, systemRoot)
+  return systemProgram(name.includes(".") ? name : `${name}.exe`, systemRoot)
+}
+
+/** The program of a folder of Windows, or null when there is none or when the current folder decides. */
+function programOfWindows(
+  entry: string,
+  name: string,
+  isFile: (path: string) => boolean,
+): string | null {
+  const folder = entry.trim().replace(/^"(.*)"$/, "$1")
+  if (!isFixed(folder)) {
+    return null
+  }
+  // Those that Windows starts without a shell. A name that has an extension is also tried as it is.
+  const names = [...(name.includes(".") ? [name] : []), `${name}.com`, `${name}.exe`]
+  for (const file of names) {
+    const found = `${folder.replace(/[\\/]+$/, "")}\\${file}`
+    if (isFile(found)) {
+      return found
+    }
+  }
+  return null
+}
+
+/**
+ * The whole paths of every program that has a name: those of `PATH`, then those of other folders, in
+ * their order. On every system, a folder that depends on the current one is passed over.
+ *
+ * @param name without a separator.
+ */
+export function findPrograms(
+  name: string,
+  folders: readonly string[],
+  places: ProgramPlaces = systemPlaces(),
+): readonly string[] {
+  const { platform, path = "", isFile } = places
+  const isWindows = platform === "win32"
+  const found: string[] = []
+  for (const folder of [...path.split(isWindows ? ";" : ":"), ...folders]) {
+    let program: string | null = null
+    if (isWindows) {
+      program = programOfWindows(folder, name, isFile)
+    } else if (folder.startsWith("/")) {
+      const file = `${folder.replace(/\/+$/, "")}/${name}`
+      program = isFile(file) ? file : null
+    }
+    if (program !== null && !found.includes(program)) {
+      found.push(program)
+    }
+  }
+  return found
 }
 
 /**
@@ -119,6 +160,27 @@ export function startListened(
   return spawn(program, args, {
     stdio: [asks ? "inherit" : "ignore", "ignore", "pipe"],
     windowsHide: !asks,
+  })
+}
+
+/**
+ * Starts a program without a shell, in a folder, with these variables and none of ours. What it writes
+ * is read, and it has no input. On Windows, Node and scriptc add what the system itself needs, such as
+ * `SystemRoot` and `TEMP`.
+ *
+ * @param program a whole path.
+ */
+export function startApart(
+  program: string,
+  args: string[],
+  variables: Record<string, string>,
+  folder: string,
+): ChildProcess {
+  return spawn(program, args, {
+    cwd: folder,
+    env: variables,
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
   })
 }
 
