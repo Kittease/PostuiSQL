@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process"
 import { basename } from "node:path"
 import { describe, test } from "node:test"
 import { errorOf, sent } from "../../../test/helpers/connection.ts"
+import { usedMemory } from "../../../test/helpers/memory.ts"
 import { timeLimit } from "../../../test/helpers/speed.ts"
 import {
   numbersTo,
@@ -126,7 +127,7 @@ describe("a million rows", () => {
           read += rows.length
           largest = Math.max(largest, rows.length)
           if (pages % 20 === 0) {
-            ours = Math.max(ours, process.memoryUsage().rss / 1024 / 1024)
+            ours = Math.max(ours, usedMemory())
             theirs = Math.max(theirs, memoryOf(owner))
           }
           pages++
@@ -135,10 +136,11 @@ describe("a million rows", () => {
           `${process.platform}: ${sql} whole in ${(performance.now() - start).toFixed(0)} ms, ${ours.toFixed(0)} MB here and ${theirs.toFixed(0)} MB in the process of SQLite`,
         )
         same([read, largest, agreeing], [eventCount, 5000, 3 * size], sql)
-        // Node frees memory when it likes: there, this only shows that the rows are not all kept.
+        // Nothing can make the other process free its memory first, and Node does it when it likes:
+        // there, this only shows that the rows are not all kept.
         const limit = basename(process.execPath).startsWith("node") ? 400 : 150
         assert.ok(theirs > 0 && theirs < limit, `${theirs} MB in the process of SQLite`)
-        assert.ok(ours < limit, `${ours} MB here`)
+        assert.ok(ours < 150, `${ours} MB here`)
         assert.equal(await readOne(connection, "SELECT count(*) FROM sqlite_temp_schema"), "0")
       }
     })

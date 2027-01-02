@@ -1,7 +1,6 @@
 // A table of a million rows and an import of a hundred thousand, which must be fast and keep little in
 // memory on MySQL and on MariaDB.
 import assert from "node:assert/strict"
-import { basename } from "node:path"
 import { describe, test } from "node:test"
 import { auditOf } from "../../../scripts/mysql.ts"
 import type { DevelopmentServer } from "../../../scripts/servers.ts"
@@ -16,6 +15,7 @@ import { createMariadbDriver } from "../../../src/engines/mariadb/mariadb.driver
 import { createMysqlDriver } from "../../../src/engines/mysql/mysql.driver.ts"
 import { errorOf, readValue, same, sent } from "../../helpers/connection.ts"
 import { createDatabaseOn } from "../../helpers/db.ts"
+import { usedMemory } from "../../helpers/memory.ts"
 import { timeLimit } from "../../helpers/speed.ts"
 import { engineFor } from "./subject.ts"
 
@@ -28,10 +28,8 @@ const lastRowMs = 200
 /** How often a time is measured: the best one tells what the server can do, whatever else runs. */
 const tries = 10
 
-/** Node frees memory when it likes: there, this only shows that the rows are not all kept. */
-const memoryLimit = basename(process.execPath).startsWith("node") ? 450 : 200
-
-const memoryNow = () => process.memoryUsage().rss / 1024 / 1024
+/** In MB. A million rows take more. */
+const memoryLimit = 200
 
 /** Declares the tests of a development server. Call it once, at the top of a file. */
 export function checkRows(server: DevelopmentServer): void {
@@ -109,6 +107,7 @@ export function checkRows(server: DevelopmentServer): void {
           let agreeing = 0
           let read = 0
           let most = 0
+          let pages = 0
           const start = performance.now()
           await source.readAll(async (rows) => {
             for (const [index, row] of rows.entries()) {
@@ -117,8 +116,12 @@ export function checkRows(server: DevelopmentServer): void {
               }
             }
             read += rows.length
-            most = Math.max(most, memoryNow())
+            if (pages % 20 === 0) {
+              most = Math.max(most, usedMemory())
+            }
+            pages++
           })
+          most = Math.max(most, usedMemory())
           const took = (performance.now() - start).toFixed(0)
           console.log(`${engine.name}: ${sql} whole in ${took} ms, ${most.toFixed(0)} MB`)
           same([read, agreeing], [eventCount, 3 * size])
@@ -155,7 +158,7 @@ export function checkRows(server: DevelopmentServer): void {
           const id = String(index + 1)
           return [id, `label of the row ${id}`, `${id}.25`]
         })
-        const before = memoryNow()
+        const before = usedMemory()
         let most = 0
         let steps = 0
         const start = performance.now()
@@ -164,8 +167,10 @@ export function checkRows(server: DevelopmentServer): void {
           { relation, columns: relation.columns, rows },
           {
             onProgress: () => {
+              if (steps % 20 === 0) {
+                most = Math.max(most, usedMemory() - before)
+              }
               steps++
-              most = Math.max(most, memoryNow() - before)
             },
           },
         )
