@@ -77,7 +77,7 @@ const ofWindows = [
 ]
 
 /** Whether a variable comes from the system and not from us, with the value that it has here. */
-function isOfSystem(name: string, value: string): boolean {
+export function isOfSystem(name: string, value: string): boolean {
   if (process.platform === "darwin") {
     // The system gives it to each program that it starts.
     return name === "__CF_USER_TEXT_ENCODING"
