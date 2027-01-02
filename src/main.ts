@@ -25,7 +25,7 @@ const io = processIo()
  * clipboard of the user.
  */
 function demoServices(projectDir: string | undefined): Services {
-  const { connections, catalog, data, config, secrets, files } = createFakeServices()
+  const { connections, catalog, data, backups, config, secrets, files } = createFakeServices()
   const environment = systemEnvironment()
   config.loadedSettings = loadSettings(configLocations(environment, projectDir))
   const disk = createFileService(environment)
@@ -36,6 +36,7 @@ function demoServices(projectDir: string | undefined): Services {
     connections,
     catalog,
     data,
+    backups,
     config,
     secrets,
     clipboard,

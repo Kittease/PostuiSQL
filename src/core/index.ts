@@ -1,5 +1,6 @@
 // The contracts every module shares. It imports nothing of ours outside this folder.
 export * from "./admin.ts"
+export * from "./backup.ts"
 export * from "./catalog.ts"
 export * from "./change.ts"
 export * from "./chart.ts"

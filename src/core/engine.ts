@@ -1,4 +1,5 @@
 import type { AdminRules } from "./admin.ts"
+import type { BackupService } from "./backup.ts"
 import type { Policy, RelationRef, RowSecurity } from "./catalog.ts"
 import type {
   Change,
@@ -115,6 +116,8 @@ export interface EngineDriver {
    * none. Null when there is none. It only ever receives the targets of its engine.
    */
   readonly findPassword: (target: ConnectionTarget) => Promise<FoundPassword | null>
+  /** How its databases are backed up. Absent when PostuiSQL cannot do it yet. */
+  readonly backups?: BackupService
 }
 
 /** What a driver receives from the program. */

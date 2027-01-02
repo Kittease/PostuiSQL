@@ -39,18 +39,7 @@ async function openProject(t: TestContext, columns: number, rows: number, profil
     configLocations({ ...systemEnvironment(), cwd: project, env, home }),
   )
   const fakes = createFakeServices()
-  const { connections, catalog, data, secrets, clipboard, externalEditor, clock, files } = fakes
-  const services: Services = {
-    connections,
-    catalog,
-    data,
-    config,
-    secrets,
-    clipboard,
-    externalEditor,
-    clock,
-    files,
-  }
+  const services: Services = { ...fakes, config }
   const app = createApp(services, "dark", await config.settings())
   const terminal = createTestApp({ columns, rows, view: app.view, keys: app.keys })
   app.start({ redraw: () => terminal.frame.redraw(), stop: () => {}, lend: (work) => work() })
@@ -80,7 +69,7 @@ async function openProject(t: TestContext, columns: number, rows: number, profil
     },
     /** Lets the app look at the files that other programs changed. */
     look: async () => {
-      clock.advance(followDelayMs)
+      fakes.clock.advance(followDelayMs)
       await new Promise<void>((resolve) => setImmediate(resolve))
       await settle()
     },

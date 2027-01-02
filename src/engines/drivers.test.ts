@@ -1,6 +1,6 @@
 // Each call of the services goes to the driver of the engine of its connection, and to no other.
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { describe, test } from "node:test"
 import { createFakeServices, type FakeServices } from "../core/fakes/index.ts"
 import {
   ConnectionError,
@@ -106,6 +106,60 @@ test("a target behind an SSH server is refused, and reaches no server without it
       "This version of PostuiSQL cannot open the SSH tunnel through ada@bastion that the profile asks for. Open one with ssh -L, and give its local port to a profile without ssh.",
   })
   assert.equal(fakes.connections.current, null)
+})
+
+describe("backups", () => {
+  const request = { kind: "complete", schemas: [], tool: null } as const
+
+  test("go to the engine of the target only", async () => {
+    const [postgresql, sqlite] = [createFakeServices(), createFakeServices()]
+    const { backups } = createServerServices([
+      { ...driver("sqlite", sqlite), backups: sqlite.backups },
+      { ...driver("postgresql", postgresql), backups: postgresql.backups },
+    ])
+    const connection = await postgresql.connections.connect(target, null)
+    const plan = await backups.prepare(connection, request)
+    const sizes: number[] = []
+    await backups.write(plan, "hunter2", "/b/shop.dump", { onProgress: (size) => sizes.push(size) })
+    assert.deepEqual(postgresql.backups.written, [
+      { plan, password: "hunter2", path: "/b/shop.dump" },
+    ])
+    assert.equal(sizes.at(-1), postgresql.backups.bytes)
+    assert.deepEqual([sqlite.backups.requests, sqlite.backups.written], [[], []])
+  })
+
+  test("are refused in a sentence by an engine without them", async () => {
+    const fakes = createFakeServices()
+    for (const { id, name } of engines) {
+      const { backups } = createServerServices([driver(id, fakes)])
+      const connection = await fakes.connections.connect({ ...target, engine: id }, null)
+      const refused = {
+        name: "RefusedError",
+        message: `PostuiSQL cannot back up a ${name} database yet.`,
+      }
+      await assert.rejects(backups.prepare(connection, request), refused)
+      const plan = await fakes.backups.prepare(connection, request)
+      await assert.rejects(backups.write(plan, "hunter2", "/b/shop.dump"), refused)
+    }
+    assert.deepEqual(fakes.backups.written, [])
+  })
+
+  test("never give the password to what has the name of a server behind an SSH server", async () => {
+    const fakes = createFakeServices()
+    const { backups } = createServerServices([
+      { ...driver("postgresql", fakes), backups: fakes.backups },
+    ])
+    const connection = await fakes.connections.connect({ ...target, ssh: "ada@bastion" }, null)
+    const refused = {
+      name: "RefusedError",
+      message:
+        "PostuiSQL cannot back up a database behind an SSH server yet, and this one is behind ada@bastion.",
+    }
+    await assert.rejects(backups.prepare(connection, request), refused)
+    const plan = await fakes.backups.prepare(connection, request)
+    await assert.rejects(backups.write(plan, "hunter2", "/b/shop.dump"), refused)
+    assert.deepEqual(fakes.backups.written, [])
+  })
 })
 
 test("PGPASSWORD and the pgpass file are never offered to a target of another engine", async () => {

@@ -37,6 +37,7 @@ async function start(profile = local) {
 test("the fakes can be used wherever services are expected, and share nothing", async () => {
   const services: Services = createFakeServices()
   assert.deepEqual(Object.keys(services).sort(), [
+    "backups",
     "catalog",
     "clipboard",
     "clock",
@@ -563,6 +564,44 @@ describe("config", () => {
         }
       }
     }
+  })
+})
+
+describe("backups", () => {
+  const request = { kind: "complete", schemas: ["sales"], tool: null } as const
+
+  test("are files that never replace another one", async () => {
+    const { services, connection } = await start()
+    const { backups, files } = services
+    backups.said = "a circular foreign key"
+    const plan = await backups.prepare(connection, request)
+    assert.equal(plan.target, local)
+    assert.deepEqual([plan.madeBy, plan.schemas], ["pg_dump 18.6", ["sales"]])
+    const said: string[] = []
+    const onWarning = (message: string) => said.push(message)
+    await backups.write(plan, null, "/b/shop.dump", { onWarning })
+    assert.deepEqual(said, ["a circular foreign key"])
+    assert.equal(await files.readText("/b/shop.dump"), "backup of shop")
+    await assert.rejects(backups.write(plan, null, "/b/shop.dump"), /already there/)
+    assert.equal(backups.written.length, 1)
+  })
+
+  test("can fail, and be cancelled while they show their size", async () => {
+    const { services, connection } = await start()
+    const { backups, files } = services
+    backups.failNext(new Error("pg_dump was not found."))
+    await assert.rejects(backups.prepare(connection, request), /not found/)
+    const plan = await backups.prepare(connection, request)
+    backups.pause()
+    const controller = new AbortController()
+    const sizes: number[] = []
+    const onProgress = (bytes: number) => sizes.push(bytes)
+    const { signal } = controller
+    const writing = backups.write(plan, null, "/b/shop.dump", { signal, onProgress })
+    controller.abort()
+    await assert.rejects(writing, isCancelled)
+    assert.deepEqual(sizes, [6_500_000])
+    assert.deepEqual(await files.list("/b"), [])
   })
 })
 

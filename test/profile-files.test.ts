@@ -23,21 +23,10 @@ async function openProject(t: TestContext) {
   mkdirSync(project, { recursive: true })
   const env = { HOME: home, USERPROFILE: home }
   const fakes = createFakeServices()
-  const { connections, catalog, data, secrets, clipboard, externalEditor, clock, files } = fakes
   const config = createConfigService(
     configLocations({ ...systemEnvironment(), cwd: project, env, home }),
   )
-  const services: Services = {
-    connections,
-    catalog,
-    data,
-    config,
-    secrets,
-    clipboard,
-    externalEditor,
-    clock,
-    files,
-  }
+  const services: Services = { ...fakes, config }
   const app = createApp(services, "dark", await config.settings())
   const terminal = createTestApp({ columns: 80, rows: 24, view: app.view, keys: app.keys })
   app.start({ redraw: () => terminal.frame.redraw(), stop: () => {}, lend: (work) => work() })
@@ -51,7 +40,7 @@ async function openProject(t: TestContext) {
   await press()
   return {
     app,
-    secrets,
+    secrets: fakes.secrets,
     press,
     paste: (text: string) => terminal.input(`\x1b[200~${text}\x1b[201~`),
     screen: () => terminal.screen().join("\n"),

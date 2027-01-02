@@ -38,7 +38,7 @@ export function createSystemClipboard(): Clipboard {
 export function createServices({ projectDir, warn }: ServicesOptions): Services {
   const environment = systemEnvironment()
   const locations = configLocations(environment, projectDir)
-  const { connections, catalog, data, findPassword } = createServerServices(
+  const { connections, catalog, data, backups, findPassword } = createServerServices(
     driverFactories.map((create) => create({ warn })),
   )
   return {
@@ -51,6 +51,7 @@ export function createServices({ projectDir, warn }: ServicesOptions): Services 
     connections,
     catalog,
     data,
+    backups,
     clipboard: createSystemClipboard(),
     externalEditor: createExternalEditor({ platform: process.platform, env: process.env }),
     clock: systemClock,

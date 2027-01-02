@@ -60,22 +60,11 @@ function createProject(t: TestContext) {
     for (const n of ["1", "2", "3"]) {
       fakes.shop.respond(`select ${n} as n`, { fields: [computedField("n", 23)], rows: [[n]] })
     }
-    const { connections, catalog, data, secrets, clipboard, externalEditor, clock, files } = fakes
     const env = { HOME: home, USERPROFILE: home }
     const config = createConfigService(
       configLocations({ ...systemEnvironment(), cwd: project, env, home }),
     )
-    const services: Services = {
-      connections,
-      catalog,
-      data,
-      config,
-      secrets,
-      clipboard,
-      externalEditor,
-      clock,
-      files,
-    }
+    const services: Services = { ...fakes, config }
     const app = createApp(services, "dark", await config.settings())
     const terminal = createTestApp({ ...size, view: app.view, keys: app.keys })
     app.start({ redraw: () => terminal.frame.redraw(), stop: () => {}, lend: (work) => work() })

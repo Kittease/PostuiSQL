@@ -1,5 +1,6 @@
 // The services that talk to a server: each call goes to the driver of the engine of its connection.
 import {
+  type BackupService,
   type CatalogService,
   ConnectionError,
   type ConnectionService,
@@ -8,13 +9,16 @@ import {
   type EngineDriver,
   type FoundPassword,
   findDriver,
+  RefusedError,
 } from "../core/index.ts"
+import { engineWithId } from "./index.ts"
 
 /** The part of `Services` that talks to a server. */
 export interface ServerServices {
   readonly connections: ConnectionService
   readonly catalog: CatalogService
   readonly data: DataService
+  readonly backups: BackupService
   /** `EngineDriver.findPassword` of the engine of the target, and of no other. */
   readonly findPassword: (target: ConnectionTarget) => Promise<FoundPassword | null>
 }
@@ -25,6 +29,19 @@ export interface ServerServices {
  */
 export function createServerServices(drivers: readonly EngineDriver[]): ServerServices {
   const driverOf = (target: ConnectionTarget) => findDriver(drivers, target)
+  const backupsOf = (target: ConnectionTarget): BackupService => {
+    const { id, backups } = driverOf(target)
+    if (backups === undefined) {
+      throw new RefusedError(`PostuiSQL cannot back up a ${engineWithId(id).name} database yet.`)
+    }
+    // As for `connect`: a program without the tunnel would give the password to another server.
+    if (target.ssh !== undefined) {
+      throw new RefusedError(
+        `PostuiSQL cannot back up a database behind an SSH server yet, and this one is behind ${target.ssh}.`,
+      )
+    }
+    return backups
+  }
   return {
     connections: {
       connect: async (target, password, options) => {
@@ -57,6 +74,12 @@ export function createServerServices(drivers: readonly EngineDriver[]): ServerSe
         driverOf(connection.target).data.importRows(connection, rows, options),
       changeStructure: async (connection, plan, options) =>
         driverOf(connection.target).data.changeStructure(connection, plan, options),
+    },
+    backups: {
+      prepare: async (connection, request, options) =>
+        backupsOf(connection.target).prepare(connection, request, options),
+      write: async (plan, password, path, options) =>
+        backupsOf(plan.target).write(plan, password, path, options),
     },
     findPassword: async (target) => driverOf(target).findPassword(target),
   }

@@ -1,3 +1,4 @@
+import type { BackupService } from "./backup.ts"
 import type { CatalogSnapshot, RelationDetail, RelationRef } from "./catalog.ts"
 import type { ApplyOptions, ApplyResult, Change } from "./change.ts"
 import type { Connection, ConnectionTarget, SessionOptions } from "./connection.ts"
@@ -299,6 +300,7 @@ export interface Services {
   readonly connections: ConnectionService
   readonly catalog: CatalogService
   readonly data: DataService
+  readonly backups: BackupService
   readonly config: ConfigService
   readonly secrets: SecretService
   readonly clipboard: Clipboard

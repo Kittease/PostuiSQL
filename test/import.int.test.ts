@@ -22,8 +22,7 @@ after(() => rmSync(directory, { recursive: true, force: true }))
 function services(): Services {
   const real = createServices({ projectDir: directory, warn: assert.fail })
   const { config, secrets } = createFakeServices()
-  const { connections, catalog, data, clipboard, externalEditor, clock, files } = real
-  return { connections, catalog, data, config, secrets, clipboard, externalEditor, clock, files }
+  return { ...real, config, secrets }
 }
 
 /** Opens `public.orders` and types `:import` with that file, up to the preview. */

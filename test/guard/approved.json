@@ -141,6 +141,11 @@
       "reason": "TSQL-213 adds the section [layout], the layouts with a name, after the settings of before: it is in the list of the sections and in the values of the settings. Nothing is removed."
     },
     {
+      "name": "src/core/fakes/services.test.ts › the fakes can be used wherever services are expected, and share nothing",
+      "now": "d1d60fb7be2e",
+      "reason": "TSQL-277 adds backups to the services. These tests build services from the fakes, and the first one lists them: they have one more, and everything that they check is the same."
+    },
+    {
       "name": "src/db/apply.int.test.ts › a read-only session refuses before anything is sent",
       "now": "0c76570eac98",
       "reason": "TSQL-164 reads only the session under test: an autovacuum of the server made this test fail. What is checked is the same."
@@ -581,9 +586,19 @@
       "reason": "TSQL-242 exports through COPY, which can need no more memory than there was before: the test waited for ever for a sample above 0. It now waits for one sample. Every check and limit is as it was."
     },
     {
+      "name": "test/import.int.test.ts › function services",
+      "now": "51566cd97916",
+      "reason": "TSQL-277 adds backups to the services. These tests build services from the fakes, and the first one lists them: they have one more, and everything that they check is the same."
+    },
+    {
       "name": "test/npm.test.ts › function run",
       "now": "2b67c29c9db1",
       "reason": "TSQL-153 keeps the installs of the tests away from the npm cache of the user. What is checked is the same."
+    },
+    {
+      "name": "test/profile-files.test.ts › function openProject",
+      "now": "95009e986426",
+      "reason": "TSQL-277 adds backups to the services. These tests build services from the fakes, and the first one lists them: they have one more, and everything that they check is the same."
     },
     {
       "name": "test/programs/config/file-service.ts › const expected",
@@ -671,6 +686,11 @@
       "reason": "TSQL-153 keeps the installs of the tests away from the npm cache of the user. What is checked is the same."
     },
     {
+      "name": "test/report-files.test.ts › function createProject",
+      "now": "3466cf523371",
+      "reason": "TSQL-277 adds backups to the services. These tests build services from the fakes, and the first one lists them: they have one more, and everything that they check is the same."
+    },
+    {
       "name": "test/report.int.test.ts › const sleeping",
       "now": "acc569ab291e",
       "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
@@ -684,6 +704,11 @@
       "name": "test/run.int.test.ts › const sleeping",
       "now": "acc569ab291e",
       "reason": "TSQL-164 counts only the sessions of clients, never the workers of the server. What is checked is the same."
+    },
+    {
+      "name": "test/snippet-files.test.ts › function openProject",
+      "now": "2af3da4ecc0f",
+      "reason": "TSQL-277 adds backups to the services. These tests build services from the fakes, and the first one lists them: they have one more, and everything that they check is the same."
     },
     {
       "name": "test/user-docs.test.ts › const written",
