@@ -5,6 +5,7 @@ import { mysqlChanges } from "./changes.ts"
 import { createProfileRules } from "./create-profile-rules.ts"
 import { mysqlDialect } from "./dialect.ts"
 import { readPlan } from "./explain.ts"
+import { mysqlStructure } from "./structure.ts"
 import { mysqlTypes } from "./types.ts"
 
 /** The engine of the targets named `mysql`. */
@@ -28,5 +29,5 @@ export const mysqlEngine: Engine = {
   buildComparison: (statement, catalog) => mysqlChanges.buildComparison(statement, catalog),
   readPlan: (connection, sql, options) => readPlan(connection, sql, options),
   admin: mysqlAdmin,
-  structure: null,
+  structure: mysqlStructure,
 }

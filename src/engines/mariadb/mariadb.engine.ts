@@ -5,6 +5,7 @@ import { createProfileRules } from "../mysql/create-profile-rules.ts"
 import { mariadbChanges } from "./changes.ts"
 import { mariadbDialect } from "./dialect.ts"
 import { readPlan } from "./explain.ts"
+import { mariadbStructure } from "./structure.ts"
 import { mariadbTypes } from "./types.ts"
 
 /** The engine of the targets named `mariadb`. */
@@ -29,5 +30,5 @@ export const mariadbEngine: Engine = {
   buildComparison: (statement, catalog) => mariadbChanges.buildComparison(statement, catalog),
   readPlan: (connection, sql, options) => readPlan(connection, sql, options),
   admin: mariadbAdmin,
-  structure: null,
+  structure: mariadbStructure,
 }
