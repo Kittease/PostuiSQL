@@ -103,17 +103,6 @@ async function assertUsable(connection: Connection): Promise<void> {
   assert.equal(await readValue(connection, "SELECT 'usable'"), "usable")
 }
 
-/** Waits until a query of the test database gives `true`. */
-async function until(sql: string): Promise<void> {
-  const limit = Date.now() + 60_000
-  while (db.psql(sql) !== "t") {
-    assert.ok(Date.now() < limit, `It never came: ${sql}`)
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 20)
-    })
-  }
-}
-
 db.psql(`
   CREATE TABLE hard (id int, t text, b bytea, words text[], j jsonb);
   INSERT INTO hard VALUES
@@ -171,9 +160,10 @@ test("the data is what the server wrote, whole rows in each piece", async () => 
 test("a copy tells the columns of a query, which nobody changes before its end", async () => {
   db.psql("CREATE TABLE described AS SELECT i AS id, 'é' AS name FROM generate_series(1, 50000) i")
   await connected(async (connection, other) => {
-    const describe = "SELECT id, name, repeat('x', 1000) AS wide FROM described"
+    // 300 MB, more than the sockets on the way hold: the copy lasts as long as nobody reads it.
+    const describe = "SELECT id, name, repeat('x', 6000) AS wide FROM described"
     const copy = await copyOut(connection, `COPY (${describe}) TO STDOUT`, { describe })
-    const [described] = await other.query(describe)
+    const [described] = await other.query(`${describe} LIMIT 0`)
     same(copy.fields, described?.fields ?? [])
     assert.equal(copy.fields.map(({ name }) => name).join(), "id,name,wide")
     assert.equal(connection.transactionState, "idle")
@@ -220,29 +210,57 @@ test("a million rows go out and in again in bounded memory", async () => {
   assert.ok(grown < 40, `${grown} MB more for ${size} MB of data`)
 })
 
+/**
+ * Waits until a server that copies stops sending because nobody reads, and returns how many bytes it
+ * has sent then.
+ *
+ * The number depends on the buffers of the system, so it proves nothing. What proves that the server
+ * waits is that the number stays the same while this program is free to read. Seen once,
+ * `ClientWrite` does not: the server also waits for a moment for a client that reads slowly, or while
+ * `psql` keeps this program busy.
+ */
+async function stoppedAt(pid: string): Promise<number> {
+  const sql = `SELECT wait_event = 'ClientWrite', bytes_processed
+    FROM pg_stat_progress_copy JOIN pg_stat_activity USING (pid) WHERE pid = ${pid}`
+  const limit = Date.now() + 60_000
+  let last = ""
+  for (let unchanged = 0; unchanged < 5; ) {
+    const now = db.psql(sql)
+    assert.notEqual(now, "", `The server sent everything to a client that does not read: ${last}`)
+    assert.ok(Date.now() < limit, `The server never stopped: ${now}`)
+    unchanged = now === last && now.startsWith("t|") ? unchanged + 1 : 0
+    last = now
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 50)
+    })
+  }
+  return Number(last.slice(2))
+}
+
 test("a server whose data nobody reads waits, and goes on afterwards, with TLS too", async () => {
+  // 1 GB in numbered rows of 200 bytes. The server can only send it whole to a client that reads: the
+  // sockets on the way, at most six, hold some MB each, and 32 MB where Linux gives the most.
+  const sql = "COPY (SELECT lpad(generate_series(1, 5000000)::text, 199, '0')) TO STDOUT"
   const port = await listenWithTls(targetWith().port)
   for (const target of [targetWith(), targetWith({ port, sslMode: "require" })]) {
     await connected(async (connection) => {
       assert.equal(connection.server.encrypted, target.sslMode === "require")
       const pid = await readValue(connection, "SELECT pg_backend_pid()")
-      const rows = 500_000
-      const sql = `COPY (SELECT repeat('x', 199) FROM generate_series(1, ${rows}) i) TO STDOUT`
-      const copy = await copyOut(connection, sql)
+      let sent = 0
       let bytes = 0
-      for await (const piece of copy) {
+      for await (const piece of await copyOut(connection, sql)) {
         if (bytes === 0) {
-          // It waits for us to read, far from the end of its 100 MB.
-          const waiting = `SELECT wait_event = 'ClientWrite' FROM pg_stat_activity WHERE pid = ${pid}`
-          await until(waiting)
-          const sent = Number(
-            db.psql(`SELECT bytes_processed FROM pg_stat_progress_copy WHERE pid = ${pid}`),
-          )
-          assert.ok(sent > 0 && sent < 20_000_000, `${sent} bytes`)
+          sent = await stoppedAt(pid ?? "")
+          console.log(`# the server stopped after ${(sent / 1_000_000).toFixed(1)} MB`)
         }
+        assert.equal(Number(piece.toString("latin1", 0, 199)), bytes / 200 + 1)
         bytes += piece.length
+        // What comes after the bytes sent so far was not sent yet: the server went on.
+        if (bytes > sent * 2) {
+          break
+        }
       }
-      assert.equal(bytes, rows * 200)
+      assert.ok(bytes > sent * 2, `${bytes} bytes read, ${sent} sent before`)
       await assertUsable(connection)
     }, target)
   }
