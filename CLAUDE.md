@@ -104,6 +104,7 @@ In `docs/spec.md`, a new section goes at the end, under a `## ` heading of its o
   SCRIPTC_TARGET=x86_64-windows-gnu node scripts/build.ts test/programs/clipboard.ts dist/clipboard.exe
   ```
 
+- `pipe` between two sockets does not wait natively with scriptc 0.6.0: when the second one is full, it still reads the first one and keeps all of it in memory. Where a sender must wait, use `write`, `pause` and `drain`, as `passOn` of `test/helpers/servers.ts` does.
 - Give an async generator to an optional method, such as `transaction.copyIn?.(…)`, through a variable typed `AsyncIterable<…>`. With scriptc 0.6.0, the value of the generator's own type compiles and then throws when it runs: "expected AsyncGenerator at $[1], got undefined". Only running the program natively shows it.
 - The check loads each module except `src/main.ts` in Node to list its exports, so a module must not start work when it is imported.
 - `eval` compiles and then throws when it runs. The linter refuses it, not this check.
@@ -147,6 +148,7 @@ In `docs/spec.md`, a new section goes at the end, under a `## ` heading of its o
 - The machine is shared: a test that compares a time uses `timeLimit` of `test/helpers/speed.ts`, never a bare number. Windows does not tell its load, and a runner of CI does not see who shares its machine, so their limits are always the long ones, 20 times the number: only a calm developer machine checks the short ones. What a test stops must last longer than that. Wait for the event itself rather than for a number of milliseconds, and give a limit that only catches a hang at least a minute.
 - A test that limits memory reads it with `usedMemory` of `test/helpers/memory.ts`, never `rss`, which also counts what Node did not free yet. Check that the test fails when the rows are kept.
 - A hook that ends processes uses `endProcess` of `test/helpers/processes.ts`, which accepts one that is already gone: the end of one can end the next between a look and the signal.
+- The system decides other things that a test does not control: how many bytes a peer sent before it waited, whether a process that ended is gone, which of two of its events comes first. Never compare them with what one machine showed. Assert the event itself (the peer stopped sending, the process told its exit), or a bound that the test sets, such as the size of the data that it asks for. Accept both orders of the events.
 - A command needs an example with its answer in its definition: `npm run test:int` runs those of the guide on the seed. The guide has at most 400 lines.
 - Do not write a test or a snapshot that lists every action, panel or command: give the app fixed ones, as `src/ui/help.test.ts` does.
 - Key bindings are registered actions with an id and a description. Never read raw keys in a panel.
