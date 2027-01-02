@@ -817,7 +817,7 @@ Rules that keep parallel work from colliding:
   - A macro cannot run a statement, nor leave the editor, and no setting changes that: what writes to a database is run by someone who sees it. At a key that the editor does not use, it stops and says which one.
   - As in vim, a command that cannot be done ends the macro and its count, such as `j` on the last line, and nothing that is typed in insert mode does. A motion says it with `undefined` or `fails`, and a command with `#fail` of `Vim`.
   - One undo takes back a whole `@a`, with its count. `.` repeats its last change, not the macro.
-  - A long one is played by turns of about 12 ms (`src/ui/editor/play.ts`), between which the screen is drawn. Meanwhile the keys and the mouse do nothing in the editor, except `Ctrl+c`, which stops it. So does leaving the editor. One that plays itself without end stops after 100,000 times.
+  - A long one is played by turns of about 12 ms (`src/ui/editor/play.ts`), between which the screen is drawn. Meanwhile the keys and the mouse do nothing in the editor, except `Ctrl+c`, which stops it. So does leaving the editor, or another connection that comes on the screen. One that plays itself without end stops after 100,000 times.
   - The buffers of a connection and the editor of a value share the macro being recorded and what `@@` plays. A cell being edited has no macros.
 - `src/ui/editor/pairs.ts` says when a bracket or a quote that is typed in SQL is closed (`editor.auto_pairs`), from the tokens of the text.
   - `(`, `[`, `'` and `"` are closed at the end of a line or before a space, and never in a string or a comment. Typing the closing one goes past the one that is there, unless a bracket before it in the statement still needs one. Backspace in an empty pair deletes both sides.
@@ -2230,7 +2230,7 @@ postuisql sessions list <profile> [--database <name>]
 
 ## Several connections
 
-**Partly built.** This is the design of TSQL-112, and the tickets that build it are on its board. The keys and the commands are there: "What the user does". The names, the marks and the numbers of "What is on the screen" are not built yet, nor is all of "What happens behind".
+**Partly built.** This is the design of TSQL-112, and the tickets that build it are on its board. The keys and the commands are there: "What the user does". So is "What happens behind". The names, the marks and the numbers of "What is on the screen" are not built yet.
 
 Several profiles can be open at the same time. One of them is *on the screen*: the six panels are about it, and every key acts on it alone. The others stay connected *behind*, with all that they had: their tables, rows, text, queued changes, open report and focus. Going from one to the other sends nothing to a server and reads nothing again.
 
@@ -2348,16 +2348,20 @@ Considered, and dropped:
 
 ### What happens behind
 
-- **Nothing new is sent.** A connection behind ends what was started on it, and begins nothing. A report that refreshes by itself waits until it is on the screen again. Counts of rows are given up, as when a buffer is left.
+- **Nothing new is sent.** A connection behind ends what was started on it, and begins nothing. A report that refreshes by itself waits until it is on the screen again, and then refreshes at once if its time has come. Counts of rows are given up, as when a buffer is left.
 - **A statement goes on**, and so do an export, an import and the queue that is being applied. The result is in its buffer when the user comes back. Its message has the name of the connection: `shop-prod: UPDATE 3 in 5 ms`. An error stays until `Esc`, as any other.
-- **`Ctrl+c` only cancels what runs on the screen.** To cancel the other one, go to it.
-- **A question waits.** When an export behind has to ask something, Profiles shows `?`, and a message says it once: `shop-prod asks a question. 2gs goes to it.` The question is never drawn over another connection: a `y` typed for one could answer the other.
+- **`Ctrl+c` only cancels what runs on the screen.** To cancel the other one, go to it. When nothing runs here, `Ctrl+c` says so: `Nothing is running here. Go to shop-prod to cancel what runs there.` It then says how to quit, as with one connection.
+- **A macro** that is played stops when its connection goes behind, as when the editor is left. One that is being recorded goes on when the connection is shown again.
+- **A question waits.** When an export behind has to ask something, Profiles shows `?`, and a message says it once: `shop-prod asks a question. 2gs goes to it.` The message goes away once the question is on the screen. The question is never drawn over another connection: a `y` typed for one could answer the other.
 - **Queued changes stay queued**, with their undo.
-- **An open transaction stays open**, and can make others wait. Going away from it says so, once for each transaction: `shop-local still has a transaction open. Run COMMIT or ROLLBACK there, since others can wait for it.`
+- **An open transaction stays open**, and can make others wait. Going away from it says so, once for each transaction: `shop-local still has a transaction open. Run COMMIT or ROLLBACK there, since others can wait for it.` Nothing is said of the transaction of an import or of changes being applied, which ends with them.
 - **A connection that is lost** closes nothing, and the others do not notice. As with one connection, its next statement connects again, and a message says what the session lost: the transaction, the temporary tables, the settings. The rows, the text and the queue stay. When connecting again fails, the error is that of this connection alone.
 - **Closing one** asks what quitting asks, for it alone: the text, the snippets, the changes and the transaction that would be lost. It is refused while a statement runs. The one that was on the screen before is then shown. When only one is left, `x` does what it does today: the panels stay, not connected, with the text.
-- **Quitting** asks one question for all, where each line starts with the name of its connection. To review the changes goes to the first connection that has some. Until that is built, each connection that would lose something comes on the screen in turn with its own question. Nothing is rolled back nor dropped before all of them have agreed.
-- **The same snippet** can be open in two connections. Each has its own text, and saving one follows the rules of a file that another program changed.
+- **Quitting** asks one question for all, over the connection on the screen, where each connection that would lose something has a line: `shop-prod: 1 unsaved snippet (pending), 2 queued changes, an open transaction.` With more than three of them, the names of the texts are left out, so that nine fit at 80x24. Nothing is rolled back nor dropped before the answer.
+  - To save writes the snippets of each connection, which comes on the screen for that: when a file was changed by another program, the question is over its own text.
+  - To review the changes goes to the first connection that has some.
+  - With one connection, the question is the one of `v0.1.0`.
+- **The same snippet** can be open in two connections. Each has its own text, and saving one follows the rules of a file that another program changed. When it is renamed or deleted in one, the other follows: it has the new name, or its text is a scratch query. A report that is open in another connection is not renamed nor deleted, and the message says where it is.
 - `state/session.json` remembers the connection that was on the screen last. The others are not opened again.
 
 ### By engine
@@ -2405,7 +2409,7 @@ What writes still shows its SQL first, in the review of its own connection, whos
 - **A feature** reaches its connection by the `App` it is given, `app.state.session.connection`, as today. What it may ask about the rest:
   - `state.connections.items`: for each open connection its number, its name, its row in Profiles, whether it is read-only, its mark, and what `:connect` says of it. No state, no connection.
   - `app.workspaces`: `open()`, `show(id)` and `close(id)`. `open()` gives the `App` of the new one, to connect it.
-  - `app.isShown()`, for a timer that must wait behind.
+  - `app.isShown()`, for a timer that must wait behind. `Feature.show` is called when a workspace comes back on the screen, to do what waited.
   - `app.everyWorkspace(visit)`, for what really is about all of them: quitting, a snippet whose file changed, a profile that is renamed. `test/boundary.test.ts` lists the folders that may call it.
 - `Feature.start` and `stop` are called once. `Feature.open` and `close` are called for each workspace: what follows a connection (`followConnection`) moves there.
 - A message of a workspace behind goes to its own `state.notifications`. Before each frame the shell moves it to the one on the screen, with the name before it. So no feature has to know where it is. `:messages` has those of the connection on the screen, and those that were moved there.
