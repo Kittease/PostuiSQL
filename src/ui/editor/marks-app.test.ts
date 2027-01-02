@@ -222,6 +222,25 @@ test("the connections do not share their capital marks", async () => {
   assert.equal(first.state.notifications.at(-1)?.message, 'The mark "A" is not set.')
 })
 
+test("a macro that went to another buffer stops when its connection goes behind", async () => {
+  const { ui, first, second } = await openTwoConnections()
+  showText(second.state, "one")
+  const start = second.state.editor.vim
+  second.redraw()
+  ui.press("m", "A")
+  showText(second.state, "two", "second")
+  second.state.editor.vim.register.record("b", "`Aix\x1bu@b")
+  second.redraw()
+  ui.press("@", "b")
+  assert.equal(second.state.editor.vim, start)
+  assert.equal(start.playing, "b")
+  first.workspaces.show(first.id)
+  assert.equal(start.playing, undefined)
+  await ui.settle()
+  assert.deepEqual(second.state.busy, [])
+  assert.equal(second.state.mode, "normal")
+})
+
 describe("with keys changed by the user", () => {
   test("they take other keys", (t) => {
     const ui = openWith(
