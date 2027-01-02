@@ -38,7 +38,7 @@ export function structureReviewActions(app: App): readonly Action[] {
     },
     {
       id: "structure-review.edit",
-      description: "put the SQL in the SQL panel, to change it by hand",
+      description: "put the SQL in the SQL panel",
       hint: { label: "edit in the SQL panel", when: isWritten },
       bindings: [{ context, keys: "e" }],
       run: withReview(editStructureReview),
