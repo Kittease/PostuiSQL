@@ -526,6 +526,11 @@
       "reason": "TSQL-157 adds a key that shows a block of a report full screen, and its hint. The hint of Enter is shorter to make room, and its key is the same."
     },
     {
+      "name": "src/ui/run/report.test.ts › const failure",
+      "now": "cb4acffa4359",
+      "reason": "TSQL-250 adds a field to the failure of a run, which this test writes by hand: whether its rows were taken away because their table changed. What the test expects is the same."
+    },
+    {
       "name": "src/ui/run/run.test.ts.snapshot › at 160x50 > the results, a question, an error and what is running 2",
       "now": "57b8f59f4855",
       "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
