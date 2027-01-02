@@ -48,9 +48,11 @@ test("the problem of a PgError comes from its SQLSTATE", () => {
     ["23502", "constraint"],
     ["22001", "value"],
     ["22P02", "value"],
+    ["55P03", "locked"],
     // Neighbours of the codes above, which mean something else.
     ["25001", "other"],
     ["25P02", "other"],
+    ["55006", "other"],
     ["57P01", "other"],
     ["42601", "other"],
     ["42P01", "other"],

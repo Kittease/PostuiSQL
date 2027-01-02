@@ -212,6 +212,43 @@ describe("what stays after a failure", () => {
   })
 })
 
+describe("a table that another session uses", () => {
+  const waited = new PgError({
+    severity: "ERROR",
+    code: "55P03",
+    message: "canceling statement due to lock timeout",
+  })
+  const inUse = "public.orders is used by another session."
+
+  test("is named by the plan, which says to try again", async () => {
+    connection.database.failOn(first, waited)
+    assert.deepEqual(await failureOf(planWith({ inUse })), {
+      ok: false,
+      message: `${inUse} Nothing was changed: try again later.`,
+      statement: 1,
+      kept: 0,
+      error: waited,
+    })
+  })
+
+  test("does not hide what stays without a transaction", async () => {
+    connection.database.failOn(second, waited)
+    const { message } = await failureOf(planWith({ transaction: false, inUse }))
+    assert.equal(message, `${inUse} 1 statement of 2 had run, and what it changed stays.`)
+  })
+
+  test("is what the server says when the plan has no sentence, and for no other error", async () => {
+    connection.database.failOn(first, waited)
+    const { message } = await failureOf(planWith({ inUse: null }))
+    assert.equal(message, "canceling statement due to lock timeout. Nothing was changed.")
+
+    connection = connectTo(target)
+    connection.database.failOn(first, refusal)
+    const other = await failureOf(planWith({ inUse }))
+    assert.equal(other.message, 'column "b" already exists. Nothing was changed.')
+  })
+})
+
 describe("a cancel", () => {
   const cancelAt = (sql: string): AbortSignal => {
     const controller = new AbortController()

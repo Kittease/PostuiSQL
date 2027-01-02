@@ -8,6 +8,7 @@
  * - `permission`: the user has no right to do it.
  * - `constraint`: a constraint refuses the row.
  * - `value`: the type of the column or of the parameter does not take the value.
+ * - `locked`: another session held what the statement needs, for longer than it could wait.
  * - `other`: anything else.
  */
 export type ServerProblem =
@@ -18,6 +19,7 @@ export type ServerProblem =
   | "permission"
   | "constraint"
   | "value"
+  | "locked"
   | "other"
 
 /** What every engine says about an error of its server. */
@@ -113,6 +115,8 @@ function problemOf(code: string): ServerProblem {
       return "cancelled"
     case "42501":
       return "permission"
+    case "55P03":
+      return "locked"
   }
   switch (code.slice(0, 2)) {
     case "22":

@@ -172,6 +172,11 @@ export interface StructurePlan {
   readonly losses: readonly string[]
   /** What others notice while it runs, and what can change without an error, as sentences. */
   readonly warnings: readonly string[]
+  /**
+   * What to say when the wait for a lock ended, as a sentence that names the tables: `public.orders is
+   * used by another session.` What stays is added to it. Null or absent to say what the server said.
+   */
+  readonly inUse?: string | null
 }
 
 /** The forms that can have less on one engine than on another. */

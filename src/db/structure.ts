@@ -155,10 +155,12 @@ function isEnded({ problem }: ConnectionError): boolean {
   return problem === "lost" || problem === "closed" || problem === "protocol"
 }
 
+const untouched = "Nothing was changed."
+
 /** What stays of a plan that stopped. */
 function stays({ statements, transaction }: StructurePlan, { done }: Progress): string {
   if (transaction || done === 0) {
-    return "Nothing was changed."
+    return untouched
   }
   const total = statements.filter(({ changes }) => changes).length
   return done === 1
@@ -196,8 +198,7 @@ function failureOf(
   if ((isStopped || !isExpected) && kept === 0 && warning === null) {
     throw error
   }
-  const reason = isStopped ? "Cancelled." : sentence(error)
-  const message = `${reason} ${stays(plan, progress)}`
+  const message = messageOf(error, plan, progress, isStopped)
   return {
     ok: false,
     message: warning === null ? message : `${message} ${warning}`,
@@ -205,6 +206,24 @@ function failureOf(
     kept,
     error: error instanceof ServerError && !isStopped ? error : null,
   }
+}
+
+/** Why a plan stopped, and what stays of it. */
+function messageOf(
+  error: unknown,
+  plan: StructurePlan,
+  progress: Progress,
+  isStopped: boolean,
+): string {
+  const stay = stays(plan, progress)
+  if (isStopped) {
+    return `Cancelled. ${stay}`
+  }
+  const inUse = plan.inUse ?? null
+  if (inUse === null || !(error instanceof ServerError && error.problem === "locked")) {
+    return `${sentence(error)} ${stay}`
+  }
+  return stay === untouched ? `${inUse} Nothing was changed: try again later.` : `${inUse} ${stay}`
 }
 
 /** The message of an error, with a period when it has no end of its own. */
