@@ -133,6 +133,7 @@ In `docs/spec.md`, a new section goes at the end, under a `## ` heading of its o
 - Do not add a field to `AppState` or a call to `createApp` for one feature: use a state and a feature file.
 - A native comparison is a file of its own in `test/programs/ui/` or `test/programs/config/`, which exports `run` and `expected`. Every integration test of `src/pg`, `src/db` and `src/engines/postgresql` also runs natively, unless a line `// Not run natively: <reason>` excludes it.
 - The machine is shared: a test that compares a time uses `timeLimit` of `test/helpers/speed.ts`, never a bare number. Windows does not tell its load, and a runner of CI does not see who shares its machine, so their limits are always the long ones, 20 times the number: only a calm developer machine checks the short ones. What a test stops must last longer than that. Wait for the event itself rather than for a number of milliseconds, and give a limit that only catches a hang at least a minute.
+- A test that limits memory reads it with `usedMemory` of `test/helpers/memory.ts`, never `rss`, which also counts what Node did not free yet. Check that the test fails when the rows are kept.
 - A command needs an example with its answer in its definition: `npm run test:int` runs those of the guide on the seed. The guide has at most 400 lines.
 - Do not write a test or a snapshot that lists every action, panel or command: give the app fixed ones, as `src/ui/help.test.ts` does.
 - Key bindings are registered actions with an id and a description. Never read raw keys in a panel.
