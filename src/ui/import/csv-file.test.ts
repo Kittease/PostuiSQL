@@ -97,10 +97,11 @@ test("a file that changes after the preview is not imported", async () => {
   assert.ok(current !== null)
   const before = shop.records("customers").length
   const text = "id,email,name,country\n9001,a@b.c,Ada,FR"
-  const file = resolve("people.csv")
+  // The message has the whole path. That of the current folder would cut its lines elsewhere on each machine.
+  const file = resolve(path)
   files.contents.set(file, text)
   const customers = { schema: "public", name: "customers" }
-  ui.app.run(() => importCsv(ui.app, current, customers, "people.csv"))
+  ui.app.run(() => importCsv(ui.app, current, customers, path))
   await ui.settle()
   assert.match(ui.screen(), /1 row of people\.csv will be added/)
   files.contents.set(file, `${text}\n9002,b@b.c,Bob,FR`)
