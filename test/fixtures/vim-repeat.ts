@@ -1,0 +1,185 @@
+// What vim 9.1 does with `.`, with counts before the keys that insert, and with `~` and `J`. As in
+// vim-objects.ts, every expected text was given by vim itself, patches 1 to 1752, and
+// `node scripts/vim-cases.ts` asks the vim of the machine again. Keys without a character are the
+// bytes that a terminal sends.
+import type { VimCase } from "./vim-objects.ts"
+
+const esc = "\x1b"
+const enter = "\r"
+const backspace = "\x7f"
+const del = "\x1b[3~"
+const left = "\x1b[D"
+
+/** An operator with its motion, its object or its lines. */
+export const operatorCases: readonly VimCase[] = [
+  ["dw .", "|a b c d e", "|c d e", "b ", "a motion"],
+  ["dw 3.", "|a b c d e f", "|e f", "b c d ", "a new count"],
+  ["dw 2. .", "|a b c d e f g", "|f g", "d e ", "which stays for the next time"],
+  ["2dw .", "|a b c d e f", "|e f", "c d ", "its own count"],
+  ["2d2w 1.", "|a b c d e f g", "|f g", "e ", "a count takes the place of both"],
+  ["dw j .", "|a b\nc d", "b\n|d", "c ", "on another line"],
+  ["dw u w .", "|a b c", "a |c", "b ", "after an undo"],
+  ["dw . u", "|a b c", "|b c", "b ", "undone in one step"],
+  ["dd .", "|a\nb\nc", "|c", "b\n", "lines"],
+  ["dd j 2.", "|a\nb\nc\nd\ne", "b\n|e", "c\nd\n", "lines with a count, on another line"],
+  ["3dd .", "|a\nb\nc\nd\ne\nf\ng", "|g", "d\ne\nf\n", "lines with their count"],
+  ["df, .", "|a,b,c", "|c", "b,", "a character that is looked for"],
+  ["df, 2.", "|a,b,c,d", "|d", "b,c,", "with a count"],
+  ["df, fd 0 .", "|a,b,c,d", "|c,d", "b,", "the same character, whatever was looked for since"],
+  ["dt, .", "|a,b,c", "|,c", ",b", "the next one, and not the one under the cursor"],
+  [`d/b${enter} .`, "|a b c b d", "|b d", "b c ", "a search"],
+  [
+    `d/b${enter} /c${enter} 0 .`,
+    "|a b c b c",
+    "|b c",
+    "b c ",
+    "the same text, whatever was searched",
+  ],
+  [`d/b${enter} /c${enter} 0 . n`, "|a b c b c b c", "b c |b c", "b c ", "then the last search"],
+  [`/b${enter} 0 dn /c${enter} 0 .`, "|a b c b c", "|c b c", "b ", "dn looks for the last search"],
+  ["di( j .", "f(|a)\ng(b)", "f()\ng(|)", "b", "a text object"],
+  ["daw 2.", "|a b c d", "|d", "b c ", "a text object with a count"],
+  [`ciwX${esc} w .`, "|one two three", "X |X three", "two", "ciw with what was typed"],
+  [`ciwX${esc} j 0 .`, "|one\ntwo", "X\n|X", "two", "on another line"],
+  [`ciwX${esc} u w .`, "|one two", "one |X", "two", "after an undo"],
+  [`ciwX${esc} w . u`, "|one two", "X |two", "two", "undone in one step"],
+  [`cwX${esc} w 2.`, "|a b c d", "X |X d", "b c", "a count is for the motion, not for the text"],
+  [`2cwX${esc} w .`, "|a b c d e", "X |X e", "c d", "its own count"],
+  [`ccX${esc} j .`, "|a\nb\nc", "X\n|X\nc", "b\n", "a line"],
+  [`ccX${esc} j 2.`, "|a\nb\nc\nd", "X\n|X\nd", "b\nc\n", "two lines become one"],
+  [`ci(1,${enter}2${esc} j .`, "f(|a)\ng(b)", "f(1,\n2)\ng(1,\n|2)", "b", "several lines typed"],
+  [`c$X${esc} j 0 .`, "a|b\ncd", "aX\n|X", "cd", "to the end of the line"],
+]
+
+/** What is typed in insert mode. */
+export const insertCases: readonly VimCase[] = [
+  [`3ix${esc}`, "a|b", "axx|xb", "", "a count types it as many times"],
+  [`3ix${esc} .`, "a|b", "axxxx|xxb", "", "and so does the repetition"],
+  [`ix${esc} 3.`, "a|b", "axx|xxb", "", "a new count"],
+  [`ix${esc} 3. .`, "a|b", "axxxx|xxxb", "", "which stays"],
+  [`3ix${esc} 1.`, "a|b", "axx|xxb", "", "one instead of three"],
+  [`ix${esc} j 0 .`, "a|b\ncd", "axb\n|xcd", "", "i on another line"],
+  [`ax${esc} .`, "|ab", "ax|xb", "", "a"],
+  [`ax${esc} 2.`, "|ab", "axx|xb", "", "a with a count"],
+  [`I-${esc} j .`, "  a|b\n  cd", "  -ab\n  |-cd", "", "I at the start of another line"],
+  [`I-${esc} j 2.`, "  a|b\n  cd", "  -ab\n  -|-cd", "", "I with a count"],
+  [`A;${esc} j .`, "|ab\ncd", "ab;\ncd|;", "", "A at the end of another line"],
+  [`2A;${esc} j .`, "|ab\ncd", "ab;;\ncd;|;", "", "A with its count"],
+  [`ox${esc} .`, "|a\nb", "a\nx\n|x\nb", "", "o"],
+  [`ox${esc} 2.`, "|a\nb", "a\nx\nx\n|x\nb", "", "o with a count, a line each"],
+  [`2ox${esc}`, "|a\nb", "a\nx\n|x\nb", "", "o with its own count"],
+  [`3o${esc}`, "|a\nb", "a\n\n\n|\nb", "", "empty lines"],
+  [`Ox${esc} .`, "a\n|b", "a\n|x\nx\nb", "", "O"],
+  [`Ox${esc} 2.`, "a\n|b", "a\nx\n|x\nx\nb", "", "O with a count"],
+  [`2Ox${esc}`, "a\n|b", "a\nx\n|x\nb", "", "O with its own count"],
+  [`ox${enter}y${esc} j .`, "|a\nb", "a\nx\ny\nb\nx\n|y", "", "several lines typed"],
+  [`ox${esc} u .`, "|a\nb", "a\n|x\nb", "", "o after an undo"],
+  [`ix${esc} 3. u`, "a|b", "a|xb", "", "undone in one step"],
+  [`2ox${esc} 2. u`, "|a\nb", "a\nx\n|x\nb", "", "all its lines too"],
+  [`3ix${esc} u`, "a|b", "a|b", "", "a count is one step"],
+  [`iabc${backspace}d${esc} j 0 .`, "|x\ny", "abdx\nab|dy", "", "without what was erased"],
+  [`a${backspace}${backspace}x${esc} $ .`, "ab|cdefgh", "axdef|x", "", "erased before the cursor"],
+  [`a${del}x${esc} 0 .`, "ab|cdefgh", "a|xcxefgh", "", "erased after the cursor"],
+  [`2a${del}x${esc}`, "ab|cdefgh", "abcx|xfgh", "", "erased as many times as the count"],
+  [`i${backspace}${esc} j .`, "a\n|b\nc\nd", "a|bc\nd", "", "a line break that is erased"],
+  [`iab${left}c${esc} 0 .`, "|xy", "|cacbxy", "", "after an arrow, only what was typed since"],
+  [`3iab${left}c${esc}`, "|xy", "a|cbxy", "", "and the count is lost"],
+  [`iab${left}${esc} 0 .`, "|xy", "a|babxy", "", "an arrow at the end changes nothing"],
+  [`cwab${left}c${esc} w .`, "|one two", "acb |ctwo", "one", "it is then no longer the c"],
+  [`x i${esc} .`, "ab|cdef", "|abdef", "c", "nothing typed is a change too"],
+]
+
+/** `x`, `p`, `P`, `r`, `~` and `J`. */
+export const characterCases: readonly VimCase[] = [
+  ["x .", "|abcdef", "|cdef", "b", "x"],
+  ["x 3.", "|abcdef", "|ef", "bcd", "x with a count"],
+  ["2x .", "|abcdef", "|ef", "cd", "x with its own count"],
+  ["x j .", "|ab\ncd", "b\n|d", "c", "x on another line"],
+  ["x u l .", "|abc", "a|c", "b", "x after an undo"],
+  ["x 3. u", "|abcdef", "|bcdef", "bcd", "undone in one step"],
+  ["x p .", "|abc", "ba|ac", "a", "p"],
+  ["x p 3.", "|abc", "baaa|ac", "a", "p with a count"],
+  ["yw P .", "|ab cd", "abab|  ab cd", "ab ", "P"],
+  ["yy p j .", "|a\nb", "a\na\nb\n|a", "a\n", "p of a line, below another one"],
+  ["yy p . u", "|a\nb", "a\n|a\nb", "a\n", "undone in one step"],
+  ["x p dw .", "|abc de fg", "b|fg", "de ", "p is no longer the last change"],
+  ["yy p j yw .", "|ab\ncd", "ab\nab\ncc|dd", "cd", "p puts what the register has now"],
+  ["rX l .", "|abcd", "X|Xcd", "", "r"],
+  ["rX l 2.", "|abcd", "XX|Xd", "", "r with a count"],
+  ["2rX l .", "|abcdef", "XXX|Xef", "", "r with its own count"],
+  ["rX l 9. .", "|abcd", "X|Xcd", "", "a count that is too big changes nothing, and is forgotten"],
+  ["rX j .", "|ab\ncd", "Xb\n|Xd", "", "r on another line"],
+  ["rX l . u", "|abcd", "X|bcd", "", "undone in one step"],
+  [`r${enter} l .`, "|abcd", "\nb\n|d", "", "r with a line break"],
+  ["~", "a|bC", "aB|C", "", "~ goes to the next character"],
+  ["~ .", "|abcd", "AB|cd", "", "~"],
+  ["~ 2.", "|abcd", "ABC|d", "", "~ with a count"],
+  ["2~ .", "|abcdef", "ABCD|ef", "", "~ with its own count"],
+  ["9~", "a|bc\nd", "aB|C\nd", "", "~ stops at the end of the line"],
+  ["~ ~", "a|b", "a|b", "", "~ on the last character"],
+  ["5~", "|éÀß1漢", "Éàẞ1|漢", "", "~ on any letter"],
+  ["~ j 0 .", "|ab\ncd", "Ab\nC|d", "", "~ on another line"],
+  ["~ 2. u", "|abcd", "A|bcd", "", "undone in one step"],
+  ["J", "|ab\n  cd\nef", "ab| cd\nef", "", "J"],
+  ["J .", "|a\nb\nc\nd", "a b| c\nd", "", "J again"],
+  ["J 3.", "|a\nb\nc\nd\ne", "a b c| d\ne", "", "J with a count"],
+  ["3J .", "|a\nb\nc\nd\ne\nf", "a b c d| e\nf", "", "J with its own count"],
+  ["J j .", "|a\nb\nc\nd", "a b\nc| d", "", "J on another line"],
+  ["J u j .", "|a\nb\nc", "a\nb| c", "", "J after an undo"],
+  ["J . u", "|a\nb\nc", "a| b\nc", "", "undone in one step"],
+  ["9J", "a\n|b\nc", "a\nb| c", "", "J takes the lines there are"],
+  ["J", "a\n|b", "a\n|b", "", "J on the last line"],
+  ["J", "|a \n  b", "a |b", "", "no second blank"],
+  ["J", "|f(a\n  )", "f(a|)", "", "no blank before a bracket that closes"],
+  ["J", "|\n  b", "|b", "", "no blank after an empty line"],
+  ["J", "|a\n  \nb", "|a\nb", "", "nothing of a blank line"],
+  ["3J", "|a\n  \nb", "a| b", "", "nor between the two others"],
+]
+
+/** What was done to a selection. */
+export const selectionCases: readonly VimCase[] = [
+  ["v 2l d .", "|abcdefgh", "|gh", "def", "as many characters"],
+  ["v 2l d j 0 .", "|abcdef\nghijkl", "def\n|jkl", "ghi", "on another line"],
+  ["v 2l d 3.", "|abcdefghij", "|ghij", "def", "a count changes nothing to it"],
+  ["v 2l d u l .", "|abcdefgh", "a|efgh", "bcd", "after an undo"],
+  ["v 2l d . u", "|abcdefgh", "|defgh", "def", "undone in one step"],
+  ["v b d .", "ab cd e|f gh ij", "ab cd |h ij", " g", "forward, even when selected backwards"],
+  ["v iw d w .", "|abc d efghi", " |fghi", "d e", "as much as an object took"],
+  ["v j d .", "a|bcd\nefgh\nijkl\nmn", "a|kl\nmn", "gh\nij", "as many lines, to the same column"],
+  ["v $ d j 0 l .", "a|bc\nd\nefghi\nj", "ad\ne|j", "fghi\n", "to the end of the line"],
+  ["V j d .", "|a\nb\nc\nd\ne", "|e", "c\nd\n", "as many lines"],
+  ["V j d G .", "|a\nb\nc\nd", "|c", "d\n", "or those there are"],
+  [`v l cX${esc} l .`, "|abcdef", "X|Xef", "cd", "c with what was typed"],
+  [`V cX${esc} j .`, "|ab\ncd\ne", "X\n|X\ne", "cd\n", "c on a line"],
+  ["v l x .", "|abcdef", "|ef", "cd", "x"],
+  ["v l rX 2l .", "|abcdef", "XX|XXef", "", "r"],
+  ["V rX j .", "|ab\ncde", "XX\n|XXX", "", "r on a line"],
+  ["v l ~ 3l .", "|abcdef", "ABc|DEf", "", "~"],
+  ["V ~", "a|b\nc", "|AB\nc", "", "~ on a line"],
+  ["V ~ j .", "a|b\ncd", "AB\n|CD", "", "~ on another line"],
+  ["V j ~", "|ab\ncd\nef", "|AB\nCD\nef", "", "~ on lines"],
+  ["V 2j J .", "|a\nb\nc\nd\ne\nf", "a b c d| e\nf", "", "J"],
+  ["V J", "|a\nb\nc", "a| b\nc", "", "J on one line takes the next one"],
+  ["v . d", "a|bc", "a|c", "b", ". does nothing while something is selected"],
+]
+
+/** What is no change, and leaves the last one to be repeated. */
+export const otherCases: readonly VimCase[] = [
+  ["x w .", "|abc def", "bc |ef", "d", "a motion"],
+  ["x yw .", "|abcd", "|cd", "b", "a yank"],
+  ["x yy .", "|abcd", "|cd", "b", "a yank of a line"],
+  ["x v l y .", "|abcde", "|cde", "b", "a yank of a selection"],
+  [`x /c${enter} .`, "|abcde", "b|de", "c", "a search"],
+  ["x dfz .", "|abcd", "|cd", "b", "an operator whose motion is not possible"],
+  ["x di( .", "|abcd", "|cd", "b", "or whose object is not there"],
+  ["x d. x", "|abcd", "|cd", "b", "after an operator, . only cancels it"],
+]
+
+/** Every case. */
+export const repeatCases: readonly VimCase[] = [
+  ...operatorCases,
+  ...insertCases,
+  ...characterCases,
+  ...selectionCases,
+  ...otherCases,
+]

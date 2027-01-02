@@ -451,6 +451,21 @@ describe("$EDITOR", () => {
   })
 })
 
+test(". repeats in a value, and the last change is that of the SQL editor too", async () => {
+  const ui = await openNotes()
+  on(ui, "small", "E", "d", "G", "i")
+  ui.terminal.type("a b c d")
+  ui.press("escape", "0", "d", "w", ".", "~", "J")
+  assert.equal(bufferOf(ui).text, "C d")
+  ui.press("x", "ctrl+c")
+  ui.update((state) => {
+    openObject(state, { kind: "query", title: "scratch" }, "xyz")
+    focusPanel(state, "sql")
+  })
+  ui.press("2", ".")
+  assert.equal(ui.app.state.editor.vim.buffer.text, "z")
+})
+
 test("the text objects of the SQL editor work in a value, apart from statements", async () => {
   const ui = await openNotes()
   on(ui, "data", "enter", "j", "d", "i", '"')

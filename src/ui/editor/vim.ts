@@ -45,10 +45,13 @@ import {
   coveredBySelection,
   coveredLines,
   deleteCovered,
+  joined,
   put,
   Register,
+  swapCase,
 } from "./operators.ts"
 import { backtick, isInEmptyPair, pairedTyping } from "./pairs.ts"
+import { type Change, extentOf, LastChange, selectExtent, TypedText } from "./repeat.ts"
 import {
   findCharacter,
   matchesInLine,
@@ -112,6 +115,8 @@ export interface VimOptions {
   onClipboardError?: (error: unknown) => void
   /** Give the same one to several editors to yank in one and put in another. */
   register?: Register
+  /** Give the same one to several editors to change one and repeat that in another. */
+  lastChange?: LastChange
   /**
    * What the `=` operator does: formats the whole lines of `lines`, by editing the buffer. The
    * edits are one undo step, and the cursor then goes to the first of the lines. Without it, `=`
@@ -236,6 +241,11 @@ export const objectCommands: readonly VimCommand[] = [
   object("a-backticks", "the backticks with their blanks", "a`", quoteObject("`", true)),
 ]
 
+/** Inserts at the cursor, as what is typed after an arrow in insert mode does. */
+const insertHere = action("insert", "insert before the cursor", "i", ["normal"], (vim, count) =>
+  vim.startInsert(vim.buffer.cursor, count),
+)
+
 /** The other commands of the editor with their default keys, in the order the help shows them. */
 export const vimCommands: readonly VimCommand[] = [
   motion("left", "move left", "h", left, "left"),
@@ -275,6 +285,13 @@ export const vimCommands: readonly VimCommand[] = [
     bindings: [{ keys: "r", modes: moving }],
     run: (vim, character, count) => vim.replaceCharacters(character, count),
   },
+  action("toggle-case", "swap small and capital letters", "~", moving, (vim, count) =>
+    vim.toggleCase(count),
+  ),
+  action("join-lines", "join the line with the next one", "J", moving, (vim, count) =>
+    vim.joinLines(count),
+  ),
+  action("repeat", "repeat the last change", ".", ["normal"], (vim, count) => vim.repeat(count)),
   action("put-after", "paste after the cursor", "p", ["normal"], (vim, count) =>
     vim.put("after", count),
   ),
@@ -283,27 +300,29 @@ export const vimCommands: readonly VimCommand[] = [
   ),
   action("undo", "undo", "u", ["normal"], (vim, count) => vim.undo(count)),
   action("redo", "redo", "ctrl+r", ["normal"], (vim, count) => vim.redo(count)),
-  action("insert", "insert before the cursor", "i", ["normal"], (vim) => vim.startInsert()),
-  action("append", "insert after the cursor", "a", ["normal"], (vim) => {
+  insertHere,
+  action("append", "insert after the cursor", "a", ["normal"], (vim, count) => {
     const { line, column } = vim.buffer.cursor
-    vim.startInsert({ line, column: column + 1 })
+    vim.startInsert({ line, column: column + 1 }, count)
   }),
-  action("insert-line-start", "insert at the start of the line", "I", ["normal"], (vim) => {
+  action("insert-line-start", "insert at the start of the line", "I", ["normal"], (vim, count) => {
     const { line } = vim.buffer.cursor
-    vim.startInsert({ line, column: indentOf(vim.buffer.lines[line] ?? "") })
+    vim.startInsert({ line, column: indentOf(vim.buffer.lines[line] ?? "") }, count)
   }),
-  action("append-line-end", "insert at the end of the line", "A", ["normal"], (vim) => {
+  action("append-line-end", "insert at the end of the line", "A", ["normal"], (vim, count) => {
     const { line } = vim.buffer.cursor
-    vim.startInsert({ line, column: vim.buffer.lineLength(line) })
+    vim.startInsert({ line, column: vim.buffer.lineLength(line) }, count)
   }),
-  action("open-below", "insert on a new line below", "o", ["normal"], (vim) => {
-    const { line } = vim.buffer.cursor
-    vim.startInsert()
+  action("open-below", "insert on a new line below", "o", ["normal"], (vim, count) => {
+    const { cursor } = vim.buffer
+    const { line } = cursor
+    vim.startInsert(cursor, count, "\n")
     vim.buffer.insert({ line, column: vim.buffer.lineLength(line) }, "\n")
   }),
-  action("open-above", "insert on a new line above", "O", ["normal"], (vim) => {
-    const { line } = vim.buffer.cursor
-    vim.startInsert()
+  action("open-above", "insert on a new line above", "O", ["normal"], (vim, count) => {
+    const { cursor } = vim.buffer
+    const { line } = cursor
+    vim.startInsert(cursor, count, "\n")
     vim.buffer.insert({ line, column: 0 }, "\n")
     vim.buffer.moveTo({ line, column: 0 })
   }),
@@ -324,14 +343,9 @@ export const vimCommands: readonly VimCommand[] = [
   action("delete-before", "delete the character before", "backspace", ["insert"], (vim) =>
     vim.deleteBefore(),
   ),
-  action("delete-after", "delete the character after", "delete", ["insert"], ({ buffer }) => {
-    const { line, column } = buffer.cursor
-    const end =
-      column < buffer.lineLength(line)
-        ? { line, column: column + 1 }
-        : { line: line + 1, column: 0 }
-    buffer.delete({ start: buffer.cursor, end })
-  }),
+  action("delete-after", "delete the character after", "delete", ["insert"], (vim) =>
+    vim.deleteAfter(),
+  ),
 ]
 
 /** Enough for any text, and far from where numbers lose precision. */
@@ -402,6 +416,18 @@ export class Vim {
   #message: string | undefined
   /** The goal of vertical motions, and where the cursor must still be for it to hold. */
   #goal: { readonly cell: number; readonly line: number; readonly column: number } | undefined
+  #lastChange: LastChange
+  /** The command that runs, which becomes the last change once it changes something. */
+  #running: Change | undefined
+  /** Where the cursor was when a change of a selection is repeated: in lines, it keeps its column. */
+  #repeatedFrom: Position | undefined
+  /** What was typed since insert mode was entered, or since the cursor last moved in it. */
+  #typed = new TypedText()
+  /** How many times it is there once insert mode is left, each after the first one on `#opening`. */
+  #copies = 1
+  #opening = ""
+  /** Whether the cursor moved after what was typed, so that what comes next is another change. */
+  #movedAway = false
 
   constructor(
     buffer: TextBuffer,
@@ -410,6 +436,7 @@ export class Vim {
   ) {
     this.buffer = buffer
     this.register = options.register ?? new Register()
+    this.#lastChange = options.lastChange ?? new LastChange()
     this.#options = options
     this.#commands = new Map(commands.map((command) => [command.id, command]))
     this.#defaults = commands.flatMap((command) =>
@@ -523,6 +550,7 @@ export class Vim {
       this.moveTo(position)
       return
     }
+    this.#leaveTyped()
     this.buffer.endGroup()
     this.moveTo(position)
     this.buffer.beginGroup()
@@ -549,8 +577,16 @@ export class Vim {
   /**
    * Enters insert mode at `position`, or at the cursor. Undo brings the cursor back to where it
    * was before.
+   *
+   * @param copies how many times what is typed is there once insert mode is left.
+   * @param opening what comes before each of them but the first: a line break to have lines.
    */
-  startInsert(position: Position = this.buffer.cursor): void {
+  startInsert(position: Position = this.buffer.cursor, copies = 1, opening = ""): void {
+    this.#remember()
+    this.#typed = this.#running?.typed ?? new TypedText()
+    this.#copies = copies
+    this.#opening = opening
+    this.#movedAway = false
     this.buffer.clearSelection()
     this.buffer.beginGroup()
     this.#mode = "insert"
@@ -562,15 +598,56 @@ export class Vim {
     if (this.#mode !== "insert") {
       return
     }
+    if (this.#copies > 1) {
+      this.#typed.repeat(this.buffer, this.#copies - 1, this.#opening)
+    }
     this.#mode = "normal"
     const { line, column } = this.buffer.cursor
     this.moveTo({ line, column: column - 1 })
     this.buffer.endGroup()
   }
 
-  /** Puts text at the cursor. */
+  /** Types a text at the cursor, in insert mode. */
   insertText(text: string): void {
+    this.#typing().type(text)
     this.buffer.insert(this.buffer.cursor, text)
+  }
+
+  /** Puts a suggestion in place of `range`, which is around the cursor, in insert mode. */
+  complete({ start, end }: Range, text: string): void {
+    const { buffer } = this
+    const { cursor } = buffer
+    const before = buffer.textIn({ start, end: cursor })
+    this.#typing().complete(before, buffer.textIn({ start: cursor, end }), text)
+    buffer.replace({ start, end }, text)
+  }
+
+  /**
+   * Where what is typed is kept for `.`. As in vim, what is typed after the cursor has moved is a
+   * change of its own, as if `i` was typed there.
+   */
+  #typing(): TypedText {
+    if (this.#movedAway) {
+      this.#movedAway = false
+      this.#typed = new TypedText()
+      this.#lastChange.change = {
+        command: insertHere,
+        operator: undefined,
+        count: undefined,
+        character: undefined,
+        find: undefined,
+        pattern: undefined,
+        extent: undefined,
+        typed: this.#typed,
+      }
+    }
+    return this.#typed
+  }
+
+  /** The cursor moves in insert mode: as in vim, what was typed before is there only once. */
+  #leaveTyped(): void {
+    this.#movedAway = true
+    this.#copies = 1
   }
 
   /** Puts a character that was typed at the cursor, with the rules of the pairs. */
@@ -582,7 +659,10 @@ export class Vim {
       return
     }
     if (typing.kind === "close") {
-      this.insertText(character + typing.closing)
+      this.#typing().type(character, typing.closing)
+      this.buffer.insert(cursor, character + typing.closing)
+    } else {
+      this.#typing().pass(character)
     }
     this.buffer.moveTo({ line: cursor.line, column: cursor.column + 1 })
   }
@@ -599,17 +679,25 @@ export class Vim {
   /** Deletes the character before the cursor, or the line break, or both sides of an empty pair. */
   deleteBefore(): void {
     const { buffer } = this
-    const { line, column } = buffer.cursor
-    if (column === 0) {
-      const start = { line: line - 1, column: line > 0 ? buffer.lineLength(line - 1) : 0 }
-      buffer.delete({ start, end: buffer.cursor })
+    const { cursor } = buffer
+    const isPair =
+      cursor.column > 0 && isInEmptyPair(buffer, (opening) => this.#pairTokens(opening))
+    const end = isPair ? buffer.after(cursor) : cursor
+    if (buffer.delete({ start: buffer.before(cursor), end }) === "") {
       return
     }
-    const isPair = isInEmptyPair(buffer, (opening) => this.#pairTokens(opening))
-    buffer.delete({
-      start: { line, column: column - 1 },
-      end: { line, column: isPair ? column + 1 : column },
-    })
+    this.#typing().eraseBefore()
+    if (isPair) {
+      this.#typing().eraseAfter()
+    }
+  }
+
+  /** Deletes the character after the cursor, or the line break. */
+  deleteAfter(): void {
+    const { cursor } = this.buffer
+    this.buffer.delete({ start: cursor, end: this.buffer.after(cursor) })
+    // As in vim, also when there was nothing to delete here.
+    this.#typing().eraseAfter()
   }
 
   /** Selects from the cursor, or changes what is selected. Leaves visual mode if it is the same. */
@@ -649,19 +737,12 @@ export class Vim {
   replaceCharacters(character: string, count = 1): void {
     const { buffer } = this
     if (this.#mode === "visual") {
-      const covered = coveredBySelection(buffer)
-      this.leaveVisual()
-      if (covered === undefined || character === "\n") {
-        return
+      const covered = this.#takeSelection()
+      if (covered !== undefined && character !== "\n") {
+        const lines = buffer.textIn(covered).split("\n")
+        const text = lines.map((line) => character.repeat(clusterCount(line))).join("\n")
+        this.#rewrite(covered, text, covered.start)
       }
-      const { start, end, from } = covered
-      const lines = buffer.textIn({ start, end }).split("\n")
-      const text = lines.map((line) => character.repeat(clusterCount(line))).join("\n")
-      this.moveTo(from)
-      this.#asOneStep(() => {
-        buffer.replace({ start, end }, text)
-        return start
-      })
       return
     }
     const { line, column } = buffer.cursor
@@ -670,6 +751,7 @@ export class Vim {
       return
     }
     const isBreak = character === "\n"
+    this.#remember()
     this.#asOneStep(() => {
       const range = { start: { line, column }, end: { line, column: last } }
       buffer.replace(range, isBreak ? character : character.repeat(count))
@@ -677,8 +759,112 @@ export class Vim {
     })
   }
 
+  /**
+   * Swaps the small and the capital letters of the selection, or of `count` characters from the
+   * cursor, which goes past them. They are all in its line.
+   */
+  toggleCase(count = 1): void {
+    const { buffer } = this
+    if (this.#mode === "visual") {
+      const covered = this.#takeSelection()
+      if (covered !== undefined) {
+        this.#rewrite(covered, swapCase(buffer.textIn(covered)), covered.from)
+      }
+      return
+    }
+    const { line, column } = buffer.cursor
+    const end = buffer.clamp({ line, column: column + count })
+    if (end.column > column) {
+      const covered: Covered = {
+        mode: "character",
+        start: { line, column },
+        end,
+        from: { line, column },
+      }
+      this.#rewrite(covered, swapCase(buffer.textIn(covered)), end)
+    }
+  }
+
+  /**
+   * Makes one line of those of the selection, or of `count` lines from the cursor: of two at least.
+   * The cursor goes to where the last one was added. A count that is too big takes the lines there are.
+   */
+  joinLines(count = 2): void {
+    const { buffer } = this
+    const { cursor, anchor } = buffer
+    const selected = this.#takeSelection()
+    const first = Math.min(cursor.line, anchor?.line ?? cursor.line)
+    const wanted = anchor === undefined ? count : Math.abs(anchor.line - cursor.line) + 1
+    const last = Math.min(first + Math.max(2, wanted) - 1, buffer.lines.length - 1)
+    if (this.#running !== undefined && count > 2) {
+      // As in vim, the count to repeat is that of the lines there were.
+      this.#running.count = Math.min(count, last - first + 1)
+    }
+    if (last > first) {
+      const covered = coveredLines(buffer, first, last, { line: first, column: cursor.column })
+      const { text, column } = joined(buffer.lines.slice(first, last + 1))
+      this.#rewrite(covered, text, { line: first, column })
+    } else if (selected !== undefined || count > 2) {
+      // As in vim, without a line below, it changes nothing but is the last change all the same.
+      this.#remember()
+      this.moveTo(selected?.from ?? { line: first, column: 0 })
+    }
+  }
+
+  /** Puts another text in place of what is covered, as one undo step, then goes to `position`. */
+  #rewrite({ start, end, from }: Covered, text: string, position: Position): void {
+    this.#remember()
+    this.moveTo(from)
+    this.#asOneStep(() => {
+      this.buffer.replace({ start, end }, text)
+      return position
+    })
+  }
+
+  /**
+   * Does the last change again from the cursor, with `count` in place of its own count. A change of
+   * a selection takes as much text, whatever the count. It is one undo step.
+   */
+  repeat(count: number | undefined): void {
+    const last = this.#lastChange.change
+    if (last === undefined) {
+      this.#message = "There is no change to repeat yet."
+      return
+    }
+    if (last.extent !== undefined) {
+      this.#repeatedFrom = this.buffer.cursor
+      this.#mode = "visual"
+      selectExtent(this.buffer, last.extent)
+    }
+    this.#find = last.find ?? this.#find
+    this.#pattern = last.pattern ?? this.#pattern
+    this.#perform({
+      command: last.command,
+      operator: last.operator,
+      count: count ?? last.count,
+      character: last.character,
+      find: last.find,
+      pattern: last.pattern,
+      extent: last.extent,
+      typed: last.typed,
+    })
+    this.#repeatedFrom = undefined
+    if (this.mode === "insert") {
+      last.typed.repeat(this.buffer, 1, "")
+      this.leaveInsert()
+    }
+  }
+
+  /** Makes the command that runs the last change. To call before it changes the text. */
+  #remember(): void {
+    if (this.#running !== undefined) {
+      this.#lastChange.change = this.#running
+    }
+  }
+
   /** Puts the register `count` times, after or before the cursor. */
   put(side: "after" | "before", count = 1): void {
+    this.#remember()
     this.#asOneStep(() => put(this.buffer, this.register, side, count))
   }
 
@@ -811,10 +997,7 @@ export class Vim {
   ): VimResult {
     const character = chord === "tab" ? "\t" : typedText(key)
     if (command.kind === "character" && (character !== undefined || chord === "enter")) {
-      const count = this.#count
-      this.reset()
-      command.run(this, character ?? "\n", count)
-      return { type: "handled" }
+      return this.#complete(command, character ?? "\n")
     }
     if (character === undefined || command.kind === "character" || command.find === undefined) {
       const keys = [...this.#keys, key]
@@ -852,19 +1035,40 @@ export class Vim {
   }
 
   /** Runs a command that has all it needs, with the operator and the count typed before it. */
-  #complete(command: VimCommand): VimResult {
+  #complete(command: VimCommand, character?: string): VimResult {
     const operator = this.#operator
-    const count = this.#count
+    const count = multiplied(operator?.count, this.#count)
     this.reset()
-    if (operator === undefined) {
-      this.#run(command, count)
-    } else {
-      this.#runOperator(operator, command, count)
-    }
+    const { kind } = command
+    const isSelection = this.#mode === "visual" && kind !== "motion" && kind !== "object"
+    this.#perform({
+      command,
+      operator: operator?.name,
+      count,
+      character,
+      find: kind === "motion" && command.find !== undefined ? this.#find : undefined,
+      pattern: kind === "motion" && command.search === "new" ? this.#pattern : undefined,
+      extent: isSelection
+        ? extentOf(this.buffer, this.#currentGoal() === Number.POSITIVE_INFINITY)
+        : undefined,
+      typed: new TypedText(),
+    })
     return { type: "handled" }
   }
 
-  #run(command: VimCommand, count: number | undefined): void {
+  /** Runs a command, typed or repeated. Those that change the text call `#remember`. */
+  #perform(change: Change): void {
+    const { command, operator, count, character } = change
+    this.#running = change
+    if (operator === undefined) {
+      this.#run(command, count, character)
+    } else {
+      this.#runOperator(operator, command, count)
+    }
+    this.#running = undefined
+  }
+
+  #run(command: VimCommand, count: number | undefined, character: string | undefined): void {
     if (command.kind === "action") {
       command.run(this, count)
       return
@@ -874,7 +1078,9 @@ export class Vim {
       return
     }
     if (command.kind === "character") {
-      // It runs once its character is read.
+      if (character !== undefined) {
+        command.run(this, character, count)
+      }
       return
     }
     if (command.kind === "object") {
@@ -913,6 +1119,7 @@ export class Vim {
       return
     }
     // As in vim, what is typed after the cursor has moved is another undo step.
+    this.#leaveTyped()
     this.buffer.endGroup()
     this.#follow(target)
     this.buffer.beginGroup()
@@ -948,27 +1155,26 @@ export class Vim {
    * Runs an operator on what `command` covers: a motion, a text object, or lines for the operator
    * again.
    */
-  #runOperator(operator: PendingOperator, command: VimCommand, count: number | undefined): void {
-    const total = multiplied(operator.count, count)
+  #runOperator(name: OperatorName, command: VimCommand, count: number | undefined): void {
     if (command.kind === "motion") {
-      this.#operateOnMotion(operator.name, this.#targetOf(command, total, operator.name))
+      this.#operateOnMotion(name, this.#targetOf(command, count, name))
       return
     }
     if (command.kind === "object") {
-      const target = this.#objectOf(command.object, total)
+      const target = this.#objectOf(command.object, count)
       if (target !== undefined) {
         const { start, to, span } = target
-        this.#operateOnMotion(operator.name, { to, span }, start)
+        this.#operateOnMotion(name, { to, span }, start)
       }
       return
     }
     const { cursor } = this.buffer
     const last = this.buffer.lines.length - 1
-    const wanted = cursor.line + (total ?? 1) - 1
+    const wanted = cursor.line + (count ?? 1) - 1
     // As in vim, `2dd` takes the lines there are, except on the last one, where it does nothing.
     if (cursor.line < last || wanted === last) {
       const covered = coveredLines(this.buffer, cursor.line, Math.min(wanted, last), cursor)
-      this.#operate(operator.name, operator.name === "format" ? this.#widened(covered) : covered)
+      this.#operate(name, name === "format" ? this.#widened(covered) : covered)
     }
   }
 
@@ -987,17 +1193,31 @@ export class Vim {
     if (name === "format") {
       this.buffer.select("line")
     }
-    const covered = coveredBySelection(this.buffer)
-    this.leaveVisual()
+    const covered = this.#takeSelection()
     if (covered !== undefined) {
       this.#operate(name, covered)
     }
+  }
+
+  /** Leaves visual mode and gives what was selected, for a command to act on. */
+  #takeSelection(): Covered | undefined {
+    const covered = coveredBySelection(this.buffer)
+    this.leaveVisual()
+    const from = this.#repeatedFrom
+    if (covered === undefined || covered.mode === "character" || from === undefined) {
+      return covered
+    }
+    const { mode, start, end } = covered
+    return { mode, start, end, from }
   }
 
   #operate(name: OperatorName, covered: Covered): void {
     if (name === "format") {
       this.#format(covered)
       return
+    }
+    if (name !== "yank") {
+      this.#remember()
     }
     this.moveTo(covered.from)
     const kept = this.#keep(name, covered)
@@ -1031,6 +1251,7 @@ export class Vim {
     if (format === undefined) {
       return
     }
+    this.#remember()
     this.moveTo(from)
     this.#asOneStep(() => {
       format(this.buffer, { start, end })

@@ -137,6 +137,20 @@ export class TextBuffer {
     return { line: position.line, column }
   }
 
+  /** The place one character before `position`. At the start of a line, a line break is one. */
+  before({ line, column }: Position): Position {
+    return column > 0 || line === 0
+      ? { line, column: Math.max(0, column - 1) }
+      : { line: line - 1, column: this.lineLength(line - 1) }
+  }
+
+  /** The place one character after `position`. At the end of a line, a line break is one. */
+  after({ line, column }: Position): Position {
+    return column < this.lineLength(line) || line >= this.#lines.length - 1
+      ? this.clamp({ line, column: column + 1 })
+      : { line: line + 1, column: 0 }
+  }
+
   /** Where the selection started, which may be after the cursor. Undefined without a selection. */
   get anchor(): Position | undefined {
     return this.#anchor

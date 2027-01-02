@@ -1,6 +1,7 @@
 // What the vim operators act on, the register that yanks and deletions go to, and the edits that
 // follow vim's rules for whole lines.
 import { ordered, type Position, type Selection, type TextBuffer } from "./buffer.ts"
+import { clusterCount, clustersOf } from "./graphemes.ts"
 import { indentOf, type MotionTarget, type OperatorName } from "./motions.ts"
 
 /** The text an operator acts on. In `line` mode, the break after the last line is left out. */
@@ -103,10 +104,46 @@ export function deleteCovered(buffer: TextBuffer, { mode, start, end }: Covered)
   }
 }
 
-/** The most text one put may add, so that a mistyped count cannot exhaust the memory. */
+/** `text` with its capitals as small letters, and its small letters as capitals. */
+export function swapCase(text: string): string {
+  return clustersOf(text)
+    .map((character) => {
+      // The German sharp s has a capital, where JavaScript gives two letters.
+      const upper = character === "\u00df" ? "\u1e9e" : character.toUpperCase()
+      if (upper === character) {
+        return character.toLowerCase()
+      }
+      // Some have no capital of their own, and would become several letters.
+      return clusterCount(upper) === 1 ? upper : character
+    })
+    .join("")
+}
+
+/**
+ * Makes one line of several, as `J` does: without the indents, and with a space between two lines,
+ * but not before a `)` nor after a blank. Also returns the column where the last line was added.
+ */
+export function joined(lines: readonly string[]): { text: string; column: number } {
+  let last = lines[0] ?? ""
+  const parts = [last]
+  let isEmpty = last === ""
+  for (const line of lines.slice(1)) {
+    const text = line.replace(/^[ \t]+/, "")
+    const isSpaced = text !== "" && !text.startsWith(")") && !isEmpty && !/[ \t]$/.test(last)
+    parts.push(isSpaced ? ` ${text}` : text)
+    isEmpty &&= text === ""
+    last = text
+  }
+  const added = parts.pop() ?? ""
+  const before = parts.join("")
+  return { text: before + added, column: clusterCount(before) }
+}
+
+/** The most text that one command may add, so that a mistyped count cannot exhaust the memory. */
 const maxPutLength = 10_000_000
 
-function repeated(text: string, count: number): string {
+/** `text` as many times as `count`, or as the memory has room for. */
+export function repeated(text: string, count: number): string {
   const most = Math.max(1, Math.floor(maxPutLength / Math.max(1, text.length)))
   return text.repeat(Math.min(count, most))
 }

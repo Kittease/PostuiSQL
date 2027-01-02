@@ -186,10 +186,10 @@ export function acceptCompletion(state: AppState): void {
   const chosen = popup?.suggestions[popup.highlighted]
   closeCompletion(state)
   if (popup !== null && chosen !== undefined) {
-    const { buffer } = state.editor.vim
-    const start = buffer.positionAt(popup.start)
-    const end = buffer.positionAt(popup.end)
-    buffer.replace({ start, end }, chosen.text)
+    const { vim } = state.editor
+    const start = vim.buffer.positionAt(popup.start)
+    const end = vim.buffer.positionAt(popup.end)
+    vim.complete({ start, end }, chosen.text)
   }
 }
 

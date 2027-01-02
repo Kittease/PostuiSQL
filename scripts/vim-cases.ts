@@ -1,5 +1,6 @@
-// Asks the vim of this machine what it does with the cases of test/fixtures/vim-objects.ts, and prints
-// those where it does something else than what is written there: node scripts/vim-cases.ts
+// Asks the vim of this machine what it does with the cases of test/fixtures/vim-objects.ts and
+// vim-repeat.ts, and prints those where it does something else than what is written there:
+// node scripts/vim-cases.ts
 //
 // It is not part of `npm run verify`: a machine may have no vim, or another version of it.
 import { execFileSync } from "node:child_process"
@@ -7,10 +8,23 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { doubledCases, objectCases, type VimCase } from "../test/fixtures/vim-objects.ts"
+import { repeatCases } from "../test/fixtures/vim-repeat.ts"
 
-/** Runs each case in a buffer of its own. Each part of the keys is typed once the last one ended. */
+/** The names that vim has for the keys that a terminal sends as several bytes, or as another key. */
+const keyNames: readonly (readonly [bytes: string, name: string])[] = [
+  ["\x7f", "<BS>"],
+  ["\x1b[3~", "<Del>"],
+  ["\x1b[D", "<Left>"],
+]
+
+/**
+ * Runs each case in the same buffer. Each part of the keys is typed once the last one ended, and is an
+ * undo step of its own. Backspace erases what was there before, as vim does with its default settings
+ * for users.
+ */
 const program = `
 set nocompatible encoding=utf-8 noswapfile nomodeline viminfo= belloff=all
+set backspace=indent,eol,start
 let g:results = []
 new
 for case in json_decode(join(readfile($CASES), "\\n"))
@@ -18,11 +32,16 @@ for case in json_decode(join(readfile($CASES), "\\n"))
   silent %delete _
   call setline(1, case.lines)
   call setreg('"', [], 'v')
-  call cursor(case.line, case.column)
+  call setcursorcharpos(case.line, case.column)
+  let &g:undolevels = &g:undolevels
   for keys in case.keys
+    for name in ${JSON.stringify(keyNames.map(([, name]) => name))}
+      let keys = substitute(keys, name, eval('"\\' . name . '"'), 'g')
+    endfor
     call feedkeys(keys, 'x')
+    let &g:undolevels = &g:undolevels
   endfor
-  call add(g:results, [getline(1, '$'), line('.'), col('.'), getreg('"')])
+  call add(g:results, [getline(1, '$'), line('.'), charcol('.'), getreg('"')])
 endfor
 call writefile([json_encode(g:results)], $RESULTS)
 qa!
@@ -52,7 +71,9 @@ function askVim(cases: readonly VimCase[]): (readonly [string[], number, number,
         cases.map(([keys, before]) => {
           const above = before.slice(0, before.indexOf("|")).split("\n")
           return {
-            keys: keys.split(" "),
+            keys: keyNames
+              .reduce((typed, [bytes, name]) => typed.replaceAll(bytes, name), keys)
+              .split(" "),
             lines: before.replace("|", "").split("\n"),
             line: above.length,
             column: (above.at(-1)?.length ?? 0) + 1,
@@ -77,7 +98,7 @@ function escaped([keys, before, after, register, why]: VimCase): VimCase {
   return [keys, withBackslash(before), withBackslash(after), withBackslash(register), why]
 }
 
-const cases = [...objectCases, ...doubledCases.map(escaped)]
+const cases = [...objectCases, ...doubledCases.map(escaped), ...repeatCases]
 const results = askVim(cases)
 let others = 0
 for (const [index, [keys, before, after, register, why]] of cases.entries()) {
