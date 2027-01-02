@@ -2238,7 +2238,7 @@ postuisql sessions list <profile> [--database <name>]
 
 ## Several connections
 
-**Partly built.** This is the design of TSQL-112, and the tickets that build it are on its board. The keys and the commands are there: "What the user does". So is "What happens behind". The names, the marks and the numbers of "What is on the screen" are not built yet.
+This is the design of TSQL-112, and the tickets that build it are on its board. "What the user does", "What is on the screen" and "What happens behind" are built. The checks on every engine (TSQL-275) and the documents for users (TSQL-276) are not done yet.
 
 Several profiles can be open at the same time. One of them is *on the screen*: the six panels are about it, and every key acts on it alone. The others stay connected *behind*, with all that they had: their tables, rows, text, queued changes, open report and focus. Going from one to the other sends nothing to a server and reads nothing again.
 
@@ -2271,8 +2271,8 @@ Whoever opens one connection sees no difference: same keys, same screens, same m
 
 These only appear once two connections are open:
 
-- **The name of the connection** in the border of every panel that depends on it: after the title in Schema, Changes and SQL, and before the rest at the bottom of Results. `RO` follows that of a read-only one. When there is no room, the name is cut and never `RO`. Profiles and Queries & reports are the same for every connection.
-- **The status line** has the number of the connection after its name: `shop-local 1/2`.
+- **The name of the connection** in the border of every panel that depends on it: after the title in Schema, Changes and SQL, and before the rest at the bottom of Results. `RO` follows that of a read-only one. When there is no room, the name is cut and never `RO`. It keeps at least half of what the title leaves, so a long name does not push out what is open. Profiles and Queries & reports are the same for every connection.
+- **The status line** has the number of the connection after its name: `shop-local 1/2`. It stays when the name is cut.
 - **Profiles** marks the one on the screen with `●`, those behind with `◐` (`@` in ASCII) and the closed ones with `○`. One more character, before `RO`, says what an open one is up to, the first of these that is true:
 
   | Mark | What it means | In the border, for the row of the cursor |
@@ -2282,7 +2282,9 @@ These only appear once two connections are open:
   | `T` | a transaction is open | `transaction open` |
   | `~` | changes are queued | `2 queued` |
 
-- A connection from a URL, which no row stands for, has one at the end of Profiles while several are open.
+  The border also has the place of that connection, `2 of 2 · running`, which goes away when the words have no room. In ASCII, `…` would be drawn as the `~` of the changes, so what runs is `>` there. A question of the connection on the screen gives it no mark: it is there to be read.
+
+- A connection from a URL, which no row stands for, has one at the end of Profiles while several are open. `y` saves it as a profile, as for the connection of a `.env` file.
 
 At 80x24, `shop-local` is on the screen and `shop-prod` runs a statement behind:
 
@@ -2309,7 +2311,7 @@ At 80x24, `shop-local` is on the screen and `shop-prod` runs a statement behind:
 ╭─ 4 Queries & reports ──╮│   ◻  1055             8 →  refunded   177.76  EUR  │
 │ ◇ pending-orders       ││   ◻  1054            22 →  paid        39.63  EUR  │
 ╰────────────── snippet ─╯╰────── shop-local · row 1 of 64 · id bigint · 0 ms ─╯
-  NORMAL  shop-local 1/2 › public.orders  1 queued  postgres@localhost:5432/shop
+  NORMAL  shop-local 1/2 › public.orders  1 queued
  Enter open · / search · x disconnect · o open beside · n new · e edit · ? help
 ```
 
