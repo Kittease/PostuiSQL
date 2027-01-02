@@ -9,6 +9,7 @@ import { Turns } from "../../core/turns.ts"
 import { checkWindow, closedError, runOnce } from "../../db/kept-rows.ts"
 import { SharedWindows } from "../../db/shared-windows.ts"
 import { WindowCache } from "../../db/window-cache.ts"
+import { rowsOfCopy } from "../../pg/copy-rows.ts"
 import { movedBy } from "../../pg/results.ts"
 import { type Statement, splitStatements } from "../../sql/statements.ts"
 import { postgresqlDialect } from "./dialect.ts"
@@ -63,6 +64,9 @@ type WindowOrder = "any" | "serial" | "sorted"
  */
 const serialPrefix =
   "WITH postuisql_serial AS (SELECT pg_catalog.set_config('', '', true)) SELECT * FROM (\n"
+
+/** What comes before a query whose rows are copied. */
+const copyStart = "COPY ("
 
 /** A limit too large for the server to sort less, and which keeps the plan the same everywhere. */
 const everyRow = "LIMIT 9223372036854775807"
@@ -254,17 +258,17 @@ class WindowedSource implements DataSource {
       const endTurn = await this.#turns.take(stop.signal)
       try {
         const options: RequestOptions = { signal: cancel.signal, timeoutMs }
+        if (this.#canCopy()) {
+          await this.#copyRows(take, options)
+          return
+        }
         const portal = await this.#connection.openPortal(
           this.#statement.text,
           this.#params,
           options,
         )
         try {
-          if (!haveSameColumns(portal.fields, this.#fields)) {
-            throw new RefusedError(
-              "The columns of this result have changed since it was read. Run the statement again.",
-            )
-          }
+          this.#checkColumns(portal.fields)
           let size = firstPageRows
           let done = false
           while (!done) {
@@ -287,6 +291,58 @@ class WindowedSource implements DataSource {
     } finally {
       stop.signal.removeEventListener("abort", abort)
       this.#stops.delete(stop)
+    }
+  }
+
+  /**
+   * Whether COPY can give the rows. It takes no parameters, and a result without columns has nothing
+   * to copy. In a transaction block, stopping it would break the transaction.
+   */
+  #canCopy(): boolean {
+    return (
+      this.#connection.copyOut !== undefined &&
+      this.#connection.transactionState === "idle" &&
+      this.#params.length === 0 &&
+      this.#fields.length > 0
+    )
+  }
+
+  /** Gives the rows of the statement to `take` as COPY sends them. */
+  async #copyRows(take: TakeRows, options: RequestOptions): Promise<void> {
+    const query = `${serialPrefix}${this.#statement.text}\n) AS q`
+    const { signal, timeoutMs } = options
+    try {
+      const copy = await this.#connection.copyOut?.(`${copyStart}${query}) TO STDOUT`, {
+        signal,
+        timeoutMs,
+        // At the same place as in the COPY, for the positions in errors.
+        describe: " ".repeat(copyStart.length) + query,
+      })
+      if (copy === undefined) {
+        // `#canCopy` was not asked. Going on would pass for a result without rows.
+        throw new RefusedError("This server has no COPY.")
+      }
+      try {
+        this.#checkColumns(copy.fields)
+        for await (const piece of copy) {
+          await take(rowsOfCopy(piece))
+        }
+      } finally {
+        await copy.close()
+      }
+    } catch (error) {
+      // `#readPages` takes it for an error about the statement alone.
+      throw error instanceof PgError
+        ? movedBy(error, -(copyStart.length + serialPrefix.length))
+        : error
+    }
+  }
+
+  #checkColumns(fields: readonly Field[]): void {
+    if (!haveSameColumns(fields, this.#fields)) {
+      throw new RefusedError(
+        "The columns of this result have changed since it was read. Run the statement again.",
+      )
     }
   }
 

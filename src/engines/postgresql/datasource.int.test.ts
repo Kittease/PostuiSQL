@@ -18,8 +18,9 @@ import type { ApplyResult, Change } from "../../core/change.ts"
 import type { Connection } from "../../core/connection.ts"
 import type { DataSource } from "../../core/datasource.ts"
 import { isCancelled } from "../../core/errors.ts"
-import type { Value } from "../../core/result.ts"
+import type { Row, Value } from "../../core/result.ts"
 import { defaultCacheLimits, WindowCache } from "../../db/window-cache.ts"
+import { csvWriter } from "../../io/csv.ts"
 import { openConnection } from "../../pg/reconnect.ts"
 import { createCatalogService } from "./catalog.ts"
 import { createDataService } from "./data.ts"
@@ -246,6 +247,119 @@ test("every row is refused once the columns are others", async () => {
     assert.match(String(await errorOf(source.readAll(take))), /The columns of this result have/)
     same(seen, ["1", "2"])
     assert.equal(await readValue(connection, "SELECT count(*) FROM changing"), "3")
+  })
+})
+
+/** Every row of a statement, as `readAll` gives them. */
+async function everyRow(source: DataSource): Promise<Row[]> {
+  const rows: Row[] = []
+  await source.readAll(async (page) => {
+    rows.push(...page)
+  })
+  return rows
+}
+
+test("COPY gives the same rows as a portal, for every type", async () => {
+  await connected(async (connection) => {
+    await connection.query(`
+      CREATE TABLE hard (id int, t text, b bytea, words text[]);
+      INSERT INTO hard VALUES
+        (1, NULL, NULL, NULL),
+        (2, '', '', '{}'),
+        (3, E'a\\tb\\nc\\r\\nd\\be\\ff\\x0b', '\\x00ff0a5c', ARRAY[E'x\\ny', NULL, '']),
+        (4, E'\\\\N', '\\x5c4e', ARRAY[E'\\\\N', 'NULL']),
+        (5, E'\\\\.', '\\x5c2e', ARRAY[E'\\\\']),
+        (6, E'\\ufeff日本 😀', '\\x', ARRAY['😀'])`)
+    const statements = [
+      "SELECT * FROM hard",
+      "SELECT t FROM hard -- a comment without an end",
+      "SELECT 1 AS n, 2 AS n, '' AS \"?\" ORDER BY 1;",
+      "SELECT * FROM hard WHERE id < 0",
+      // Without columns, there is nothing to copy.
+      "SELECT FROM hard",
+      "VALUES (1, NULL), (2, 'b')",
+      "WITH q AS (SELECT * FROM hard) SELECT q, t FROM q ORDER BY id DESC",
+      "TABLE type_samples",
+      'TABLE "Odd Names"',
+      "SELECT * FROM v_monthly_revenue",
+      "SELECT * FROM products ORDER BY category",
+    ]
+    for (const sql of statements) {
+      const source = await openDataSource(connection, sql, [], { windowSize: 1 })
+      const copied = await everyRow(source)
+      // A transaction that the user opened is not put at risk: its rows come from a portal.
+      await connection.query("BEGIN")
+      const paged = await everyRow(source)
+      await connection.query("ROLLBACK")
+      assert.equal(JSON.stringify(copied), JSON.stringify(paged), sql)
+    }
+  })
+})
+
+test("every row comes by COPY, unless there are parameters or an open transaction", async () => {
+  await connected(async (connection) => {
+    const pid = await readValue(connection, "SELECT pg_backend_pid()")
+    const running = async (sql: string, params: Value[]): Promise<string> => {
+      const source = await openDataSource(connection, sql, params)
+      let seen = ""
+      await source.readAll(async () => {
+        seen ||= db.psql(`SELECT left(query, 6) FROM pg_stat_activity WHERE pid = ${pid}`)
+      })
+      return seen
+    }
+    assert.equal(await running("SELECT * FROM orders", []), "COPY (")
+    assert.equal(await running("SELECT * FROM orders WHERE id > $1", ["5"]), "SELECT")
+    await connection.query("BEGIN")
+    assert.equal(await running("SELECT * FROM orders", []), "SELECT")
+    await connection.query("ROLLBACK")
+  })
+})
+
+test("a million rows are written as CSV in bounded memory", async () => {
+  await connected(async (connection) => {
+    const source = await openDataSource(connection, events)
+    const writer = csvWriter(source.fields.map(({ name }) => name))
+    const before = process.memoryUsage().rss
+    let most = before
+    let rowCount = 0
+    let bytes = 0
+    await source.readAll(async (rows) => {
+      let text = ""
+      for (const row of rows) {
+        text += writer.row(row)
+      }
+      bytes += Buffer.byteLength(text)
+      rowCount += rows.length
+      most = Math.max(most, process.memoryUsage().rss)
+    })
+    const grown = (most - before) / 1024 / 1024
+    const size = bytes / 1024 / 1024
+    console.log(`${size.toFixed(0)} MB of CSV, ${grown.toFixed(0)} MB of memory more`)
+    assert.equal(rowCount, eventCount)
+    assert.ok(grown < 100, `${grown} MB more for ${size} MB of CSV`)
+  })
+})
+
+test("an error in the middle of every row is the one of the statement", async () => {
+  await connected(async (connection) => {
+    await connection.query("CREATE TABLE divided AS SELECT n FROM generate_series(1, 50000) AS n")
+    const sql = "SELECT 1 / (40000 - n) FROM divided"
+    const source = await openDataSource(connection, sql)
+    let rows = 0
+    const error = await pgErrorOf(
+      source.readAll(async (page) => {
+        rows += page.length
+      }),
+    )
+    assert.equal(error.code, "22012")
+    assert.ok(rows < 40_000, `${rows} rows`)
+    assert.equal(await readValue(connection, "SELECT 'usable'"), "usable")
+    // The place of an error is the one in the text of the user.
+    const gone = await openDataSource(connection, "/* é😀 */ SELECT n FROM divided")
+    await connection.query("DROP TABLE divided")
+    const missing = await pgErrorOf(gone.readAll(async () => {}))
+    assert.equal(missing.code, "42P01")
+    assert.equal(missing.position, "/* é* */ SELECT n FROM d".length)
   })
 })
 
