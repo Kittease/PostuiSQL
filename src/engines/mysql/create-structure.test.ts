@@ -7,6 +7,7 @@ import {
   type Column,
   type ColumnEdits,
   cancelledError,
+  type ForeignKey,
   isCancelled,
   type NewColumn,
   type NewConstraint,
@@ -74,7 +75,12 @@ class AskedConnection extends FakeConnection {
 
   #answer(sql: string): readonly Row[] {
     if (sql.includes("@@SESSION")) {
-      return [[this.wait, this.mode]]
+      const values: Record<string, string> = {
+        sql_mode: this.mode,
+        lock_wait_timeout: this.wait,
+        innodb_lock_wait_timeout: "50",
+      }
+      return [[...sql.matchAll(/@@SESSION\.(\w+)/g)].map(([, name = ""]) => values[name] ?? null)]
     }
     if (sql.startsWith("SHOW CREATE TABLE")) {
       return [["notes", this.createTable]]
@@ -263,6 +269,31 @@ describe("the settings of a change", () => {
     assert.deepEqual(settingsOf(await planOf(drop("label"))), {
       before: ["SET SESSION lock_wait_timeout = 5"],
       after: ["SET SESSION lock_wait_timeout = 31536000"],
+    })
+  })
+
+  test("limit the wait of InnoDB too when MariaDB has tables that reference this one", async () => {
+    const key: ForeignKey = {
+      name: "pages_note_fkey",
+      from: { schema: "shop", name: "pages" },
+      columns: ["note"],
+      to: relation,
+      referencedColumns: ["id"],
+      onUpdate: "no-action",
+      onDelete: "no-action",
+    }
+    const referenced: TableParts = { ...notes, foreignKeys: [key] }
+    const itself: TableParts = { ...notes, foreignKeys: [{ ...key, from: relation }] }
+    const wait = "SET SESSION lock_wait_timeout = 5"
+    assert.deepEqual((await planOf(drop("size"), referenced)).before, [wait])
+    useMariadb()
+    assert.deepEqual((await planOf(drop("label"), itself)).before, [wait])
+    assert.deepEqual(settingsOf(await planOf(drop("label"), referenced)), {
+      before: [wait, "SET SESSION innodb_lock_wait_timeout = 5"],
+      after: [
+        "SET SESSION lock_wait_timeout = 31536000",
+        "SET SESSION innodb_lock_wait_timeout = 50",
+      ],
     })
   })
 

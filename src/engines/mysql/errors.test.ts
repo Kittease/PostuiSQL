@@ -18,6 +18,7 @@ test("an error says what it means, from its number and then from its state", () 
     [1317, "70100", "cancelled"],
     [1969, "70100", "cancelled"],
     [3024, "HY000", "cancelled"],
+    [1205, "HY000", "locked"],
     [1062, "23000", "constraint"],
     [1451, "23000", "constraint"],
     [3819, "HY000", "constraint"],

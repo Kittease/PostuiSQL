@@ -53,16 +53,18 @@ const onServers = (use: (subject: Subject) => Promise<void>) => {
         );
         INSERT INTO notes VALUES
           (1, 'abcdef', 1.6, '2026-01-02 03:04:05', 1, '{"a": 1}'), (2, 'é', 2, NULL, 2, NULL);
-        SET SESSION lock_wait_timeout = ${wait}, SESSION sql_mode = '${mode}';
+        SET SESSION lock_wait_timeout = ${wait}, SESSION innodb_lock_wait_timeout = ${wait};
+        SET SESSION sql_mode = '${mode}';
       `)
       await use(subject)
-      same(await settingsOf(subject), [wait, mode])
+      same(await settingsOf(subject), [wait, wait, mode])
     }),
   )
 }
 
 async function settingsOf({ connection }: Subject): Promise<(string | null)[]> {
-  const sql = "SELECT @@SESSION.lock_wait_timeout, @@SESSION.sql_mode"
+  const limits = "@@SESSION.lock_wait_timeout, @@SESSION.innodb_lock_wait_timeout"
+  const sql = `SELECT ${limits}, @@SESSION.sql_mode`
   return [...((await connection.execute(sql, [])).rows[0] ?? [])]
 }
 
@@ -118,7 +120,7 @@ async function failureOf(subject: Subject, change: StructureChange): Promise<Str
     throw new Error("The table was changed.")
   }
   same([result.kept, subject.connection.transactionState], [0, "idle"])
-  same(await settingsOf(subject), [wait, mode])
+  same(await settingsOf(subject), [wait, wait, mode])
   return result
 }
 
@@ -531,10 +533,60 @@ test("a table that another session reads is left after the limit", async () => {
       const plan = await planOf(subject, change("label", null, "varchar(50)"))
       same(plan.before[0], "SET SESSION lock_wait_timeout = 5")
       const failure = await failureOf(subject, change("label", null, "varchar(50)"))
-      same(failure.error?.code ?? "", "1205")
-      assert.match(failure.message, / Nothing was changed/)
+      same(
+        [failure.error?.code ?? "", failure.message],
+        ["1205", "shop.notes is used by another session. Nothing was changed: try again later."],
+      )
       await other.connection.query("ROLLBACK")
     })
     same(columnOf(await read(subject, notes), "label"), "label varchar(20) null default 'a, b'")
+  })
+})
+
+/** Makes a change that waits for one second at most in the server itself, and says how it ended. */
+async function endOf(subject: Subject, change: StructureChange): Promise<string> {
+  const { connection } = subject
+  // A limit that is already shorter than ours is kept. That of InnoDB is longer: the plan limits it.
+  await connection.query("SET SESSION lock_wait_timeout = 1")
+  const result = await dataOf(subject).changeStructure(connection, await planOf(subject, change))
+  await connection.query(`SET SESSION lock_wait_timeout = ${wait}`)
+  return result.ok ? "changed" : result.message
+}
+
+test("the tables that a foreign key links are named when one of them is used", async () => {
+  const owners: RelationRef = { schema: "shop", name: "owners" }
+  const wider: StructureChange = {
+    kind: "add-column",
+    relation: notes,
+    column: newColumn("more", "int"),
+  }
+  const wideOwners: StructureChange = {
+    kind: "add-column",
+    relation: owners,
+    column: newColumn("more", "int"),
+  }
+  const tryLater = "is used by another session. Nothing was changed: try again later."
+  await onServers(async (subject) => {
+    const { isMariaDb } = subject.server.version
+    await withSubject(subject.server, async ({ connection: other }) => {
+      const write = (table: string) =>
+        other.query(`START TRANSACTION; INSERT INTO ${table} (id) VALUES (9)`)
+      await write("owners")
+      same(await endOf(subject, constrain(toOwners)), `shop.notes or shop.owners ${tryLater}`)
+      await other.query("ROLLBACK")
+      await make(subject, constrain(toOwners))
+
+      // Only MariaDB needs the table that is referenced, and both need the one that references.
+      await write("owners")
+      same(
+        await endOf(subject, wider),
+        isMariaDb ? `shop.notes or shop.owners ${tryLater}` : "changed",
+      )
+      await other.query("ROLLBACK")
+      await write("notes")
+      same(await endOf(subject, wideOwners), `shop.owners or shop.notes ${tryLater}`)
+      await other.query("ROLLBACK")
+      same(await endOf(subject, wideOwners), "changed")
+    })
   })
 })

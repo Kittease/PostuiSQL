@@ -37,6 +37,7 @@ import {
   indexName,
   isTable,
 } from "./structure-names.ts"
+import { inUseOf, waitsInInnodb } from "./structure-waits.ts"
 
 /** The statement of a change, and what to say of it. */
 interface Draft {
@@ -497,7 +498,10 @@ export function createStructure(source: CatalogSource): StructureRules {
         table,
         ask,
       )
-      const { before, after } = await settingsFor(isStrict, ask)
+      const limits = waitsInInnodb(change, table, source)
+        ? ["lock_wait_timeout", "innodb_lock_wait_timeout"]
+        : ["lock_wait_timeout"]
+      const { before, after } = await settingsFor(limits, isStrict, ask)
       return {
         before,
         statements: [{ sql, changes: true }],
@@ -507,23 +511,32 @@ export function createStructure(source: CatalogSource): StructureRules {
         unchanged,
         losses,
         warnings,
+        inUse: inUseOf(change, table, source),
       }
     },
   }
 }
 
-/** What a session needs for a change, and what puts it back as it was. */
+/**
+ * What a session needs for a change, and what puts it back as it was. `limits` are the variables that
+ * limit a wait. That of InnoDB is only read when it is needed: a server without InnoDB does not have it.
+ */
 async function settingsFor(
+  limits: readonly string[],
   isStrict: boolean,
   ask: Ask,
 ): Promise<{ readonly before: readonly string[]; readonly after: readonly string[] }> {
-  const [row] = await ask("SELECT @@SESSION.lock_wait_timeout, @@SESSION.sql_mode")
-  const [wait, mode] = [Number(row?.[0] ?? 0), row?.[1] ?? ""]
+  const variables = ["sql_mode", ...limits].map((name) => `@@SESSION.${name}`)
+  const [row] = await ask(`SELECT ${variables.join(", ")}`)
+  const mode = row?.[0] ?? ""
   const before: string[] = []
   const after: string[] = []
-  if (wait > longestWait) {
-    before.push(`SET SESSION lock_wait_timeout = ${longestWait}`)
-    after.push(`SET SESSION lock_wait_timeout = ${wait}`)
+  for (const [index, name] of limits.entries()) {
+    const wait = Number(row?.[index + 1] ?? 0)
+    if (wait > longestWait) {
+      before.push(`SET SESSION ${name} = ${longestWait}`)
+      after.push(`SET SESSION ${name} = ${wait}`)
+    }
   }
   // For a change of table, one of the two modes is as strict as the other, whatever stores it.
   if (isStrict && !/\bSTRICT_(?:ALL|TRANS)_TABLES\b/.test(mode)) {
