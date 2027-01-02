@@ -1,9 +1,13 @@
 // Several connections with the keys: `o`, `gs`, `gS`, `:connect`, `Enter` and `x`, one that does not open,
-// a profile that is renamed while it is behind, and the questions before quitting.
+// a profile that is renamed while it is behind, and the questions before quitting. Then the row of a
+// connection from a URL, and the marks in Unicode and in ASCII.
 import { createFakeServices } from "../../../src/core/fakes/index.ts"
+import { serverTarget } from "../../../src/core/index.ts"
 import { focusPanel, openObject } from "../../../src/ui/actions.ts"
 import { goToId } from "../../../src/ui/components/list.ts"
+import { openTable } from "../../../src/ui/open-table.ts"
 import type { App } from "../../../src/ui/panel.ts"
+import { connectToServer } from "../../../src/ui/session.ts"
 import { openUiTest, type UiTest } from "../../helpers/ui.ts"
 
 /** What it must print, whatever else it does. */
@@ -23,6 +27,12 @@ export const expected: readonly string[] = [
   "renamed is open behind. Close it with x before you delete it.",
   "stops: 0, asked 1 time",
   "stops: 1",
+  "◐ db.internal… RO temp",
+  "● shop-local    ~ repo",
+  "SQL · shop-local · orders",
+  "db.internal/shop RO",
+  "@ db.internal~ RO temp",
+  "rows: 4, then 3",
 ]
 
 async function press(ui: UiTest, ...keys: string[]): Promise<void> {
@@ -56,6 +66,50 @@ async function on(ui: UiTest, row: string, key: string): Promise<void> {
   focusPanel(state, "profiles")
   goToId(state.profiles.list, row)
   await press(ui, key)
+}
+
+/** A connection from a URL with a profile beside it, which has a queued change. */
+async function showUrl(): Promise<void> {
+  const ui = openUiTest({ colors: "none" })
+  await ui.settle()
+  const target = serverTarget(
+    {
+      host: "db.internal",
+      port: 5433,
+      database: "shop",
+      user: "ada",
+      sslMode: "prefer",
+      sslRootCert: null,
+      readOnly: true,
+    },
+    null,
+    false,
+    null,
+    null,
+  )
+  ui.app.run(() => connectToServer(ui.app, { target, password: null, options: {}, warnings: [] }))
+  await ui.settle()
+  await on(ui, "repo/shop-local", "o")
+  const beside = shownApp(ui)
+  openTable(beside, { schema: "public", name: "orders" })
+  await ui.settle()
+  focusPanel(beside.state, "results")
+  await press(ui, "d", "d")
+  focusPanel(beside.state, "profiles")
+  ui.app.redraw()
+  ui.terminal.settle()
+  console.log(ui.screen())
+  await on(ui, "temporary", "enter")
+  console.log(ui.screen())
+  await press(ui, "g", "s")
+  await command(ui, "set ui.glyphs ascii")
+  console.log(ui.screen())
+  const { list } = ui.app.state.profiles
+  const before = list.items.length
+  await on(ui, "temporary", "x")
+  console.log(`rows: ${before}, then ${list.items.length}`)
+  ui.app.detach()
+  await ui.app.idle()
 }
 
 export async function run(): Promise<void> {
@@ -121,4 +175,5 @@ export async function run(): Promise<void> {
   ui.app.detach()
   await ui.app.idle()
   console.log(services.connections.opened.map(({ closed }) => closed).join())
+  await showUrl()
 }
