@@ -60,6 +60,22 @@ CI runs `npm run guard:tests`. When you change a test for a good reason, say it:
 
 The build reads `usage/`, a record of what runs most in PostuiSQL, so that only this is compiled for speed and the executable stays small. You do not need to record it again. Before a release, `npm run record:usage` does, on macOS or Linux, with the three servers below.
 
+### Tests of one system
+
+Some tests only run on one system, so a change can break them while every check passes on your machine:
+
+| System | Tests | What they look at |
+| --- | --- | --- |
+| Windows | `test/windows-console.int.test.ts` | the interface of `--demo` in the console: its keys, its focus and its hints |
+| Windows | `test/program-search.test.ts`, two cases | the PowerShell and the `cmd.exe` that PostuiSQL starts |
+| Windows | `test/install.test.ts`, the cases with Windows PowerShell or the registry | `install.ps1` |
+| Linux | `test/archive.test.ts`, one case | the refusal to pack for Windows there |
+| macOS | `src/config/secrets.int.test.ts`, one case | the keychain, read by the `security` command |
+
+`src/config/clipboard.int.test.ts` and the rest of `src/config/secrets.int.test.ts` run with the tools of the system they are on. Windows skips what needs a terminal made by the `script` command, signals, or the permissions and links of files.
+
+Only CI runs all of them: a ticket that changes what these files look at asks for a CI run before it is merged.
+
 ## Documentation
 
 | File | Where it comes from |
