@@ -683,7 +683,7 @@ src/
   pg/            our own PostgreSQL wire-protocol client
   db/            what engines share: cache of the catalog, editability, change sets, import, relations
   sql/           tokenizer, statements, formatter, rewriter, completion
-  config/        paths, TOML, profiles, secrets, settings, snippets, reports
+  config/        paths, TOML, profiles, secrets, settings, snippets, reports, what backups share
   io/            CSV, JSON and SQL serializers
   engines/       what differs from one database system to another: see "Engines"
   ssh/           tunnels to a server, through the ssh program: see "SSH tunnels"
@@ -2391,7 +2391,7 @@ The first four change nothing that a user can see, and leave both guards green.
 
 ## Backups
 
-Designed in TSQL-236, not built yet. A backup is one file with a whole database, made by a command that a scheduler can run. It only reads the database.
+Designed in TSQL-236. What finds a tool, runs it and keeps its file is built (TSQL-277). No engine uses it yet, and there is no command. A backup is one file with a whole database, made by a command that a scheduler can run. It only reads the database.
 
 ```sh
 postuisql backup run shop --to ~/postuisql-backups --keep 14
@@ -2636,9 +2636,21 @@ For those who cannot install a tool. It is built last, and only after the comple
 /** `EngineDriver.backups`, and `Services.backups`, which sends each call to the engine of the target. */
 interface BackupService {
   /** What would make the backup, or a `RefusedError` or an `Error` that says why nothing can. */
-  prepare(connection: Connection, request: BackupRequest): Promise<BackupPlan>
+  prepare(connection: Connection, request: BackupRequest, options?: RequestOptions): Promise<BackupPlan>
   /** Writes the file and reads it again. When it rejects, nothing is left at the path. */
-  write(plan: BackupPlan, password: string | null, path: string, options: BackupOptions): Promise<void>
+  write(plan: BackupPlan, password: string | null, path: string, options?: BackupOptions): Promise<void>
+}
+
+interface BackupRequest {
+  readonly kind: "complete" | "tables"
+  readonly schemas: readonly string[] // empty for all
+  readonly tool: string | null // that of `--tool`
+}
+
+interface BackupOptions {
+  readonly signal?: AbortSignal
+  readonly onProgress?: (bytes: number) => void // the last call has the whole size
+  readonly onWarning?: (message: string) => void // what the tool said of a backup that it made
 }
 
 interface BackupPlan {
@@ -2653,6 +2665,23 @@ interface BackupPlan {
 ```
 
 - What differs is in `src/engines/<name>/backup.ts`. What is shared, finding a tool, running it, compressing and the list of the files, is in `src/config/`. The UI and the CLI name no tool and no engine.
+- An engine writes a backup with two functions, one inside the other:
+
+  ```ts
+  await createWholeFile(path, async (file) => {
+    const said = await runBackupTool({ program, args, variables, password, folder: dirname(file), signal })
+    // then it reads the file again
+  }, { signal, onProgress })
+  ```
+
+  - `createWholeFile` (`src/config/backup-file.ts`) makes the hidden folder, gives a file in it whose name is in ASCII, and moves it to its name. To never replace a file, it first creates an empty one under the name, which fails when there is one, then renames over it. A hard link would take one step, but some disks have none.
+  - `runBackupTool` (`src/config/backup-tool.ts`) takes the password apart from the arguments and the other variables. It is the only one that writes it in the environment, and it replaces it with `***` in what the tool says. Nothing can see a password that an engine puts in `args`: never do it.
+  - When it is stopped, the tool has 2 seconds to end by itself. The call only rejects once it is gone.
+- `findTool` runs `--version` of each program of the name, in `PATH` then in the usual folders, until one is recent enough. The engine reads the version. In a usual folder, one `*` stands for a part of a name, and the latest version comes first.
+  - A folder of `PATH` that depends on the current one, such as `.`, is passed over on every system: this program receives a password, and PostuiSQL is started inside repositories.
+  - The name of a program after `--tool` is looked for in `PATH`. Only a path can lead to the current folder.
+- On Windows, Node and scriptc add what the system needs to the environment of every program, such as `SystemRoot` and `TEMP`.
+- A target behind an SSH server is refused by `Services.backups` until an engine can use its tunnel: without it, the tool would give the password to another server.
 - `gzipSync` compresses, one part of 1 MB after the other: gzip files put end to end are one gzip file. It adds 0.05 MB to a small program, and the streams of `node:zlib` 0.47 MB. `biome.json` should refuse those.
 - SSH tunnels: a tool can only use a tunnel that listens on `127.0.0.1`. With `verify-full`, `PGHOST` keeps the name of the server and `PGHOSTADDR` has the address of the tunnel.
 
