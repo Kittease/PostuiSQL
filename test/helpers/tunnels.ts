@@ -8,6 +8,7 @@ import type { TestContext } from "node:test"
 import { fileURLToPath } from "node:url"
 import { isRunning } from "../../scripts/slots.ts"
 import { systemSsh, type TunnelSettings } from "../../src/ssh/tunnel.ts"
+import { endProcess } from "./processes.ts"
 
 /** The command of the program that takes the place of `ssh`. Its modes and its folder follow. */
 export const fakeSsh: readonly string[] = [
@@ -94,8 +95,8 @@ export function useFakeSsh(
   const folder = mkdtempSync(join(tmpdir(), "postuisql-ssh-"))
   const ssh = new SshFolder(folder)
   t.after(async () => {
-    for (const pid of ssh.pids.filter(isRunning)) {
-      process.kill(pid, "SIGKILL")
+    for (const pid of ssh.pids) {
+      endProcess(pid)
       await untilGone(pid)
     }
     rmSync(folder, { recursive: true, force: true, maxRetries: 10 })

@@ -8,6 +8,7 @@ import { after, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { isRunning } from "../scripts/slots.ts"
 import { buildOnce, runBuild } from "./helpers/native-app.ts"
+import { endProcess } from "./helpers/processes.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const temporary = mkdtempSync(join(tmpdir(), "postuisql-native-app-"))
@@ -25,8 +26,8 @@ describe("a build", () => {
     const file = join(temporary, "pids")
     const started = (): number[] => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [])
     t.after(() => {
-      for (const pid of started().filter(isRunning)) {
-        process.kill(pid)
+      for (const pid of started()) {
+        endProcess(pid)
       }
     })
     await assert.rejects(

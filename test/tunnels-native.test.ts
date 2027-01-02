@@ -10,6 +10,7 @@ import { after, before, describe, type TestContext, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { buildLimit } from "../scripts/limits.ts"
 import { isRunning } from "../scripts/slots.ts"
+import { endProcess } from "./helpers/processes.ts"
 import { timeLimit } from "./helpers/speed.ts"
 import { fakeSsh, untilGone } from "./helpers/tunnels.ts"
 
@@ -104,9 +105,9 @@ for (const [name, command, args] of ways) {
     const tunnels = [...held.silent, ...held.asking]
     assert.deepEqual([held.silent.length, held.asking.length], [2, 1])
     t.after(() => {
-      const all = [child.pid ?? 0, ...tunnels, held.other]
-      for (const pid of all.filter((one) => one !== 0 && isRunning(one))) {
-        process.kill(pid, "SIGKILL")
+      // The end of the program also ends its tunnels, at any moment from then on.
+      for (const pid of [child.pid ?? 0, ...tunnels, held.other]) {
+        endProcess(pid)
       }
     })
     return { child, ended, held, tunnels }

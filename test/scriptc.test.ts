@@ -9,6 +9,7 @@ import { readJobs } from "../scripts/limits.ts"
 import { compileInSlot } from "../scripts/scriptc.ts"
 import { isRunning, takeSlot } from "../scripts/slots.ts"
 import { buildOnce, runBuild } from "./helpers/native-app.ts"
+import { endProcess } from "./helpers/processes.ts"
 
 const temporary = mkdtempSync(join(tmpdir(), "postuisql-scriptc-"))
 
@@ -46,8 +47,8 @@ describe("the limit of a compile, with slots", { concurrency: readJobs() ?? true
     const queue = { slots: 1, directory: join(temporary, "alone") }
     const file = join(temporary, "alone.json")
     t.after(() => {
-      for (const pid of pidsIn(file).filter(isRunning)) {
-        process.kill(pid, "SIGKILL")
+      for (const pid of pidsIn(file)) {
+        endProcess(pid)
       }
     })
     await assert.rejects(compileInSlot(queue, ["--eval", endless, file], "pipe", shortMs), {

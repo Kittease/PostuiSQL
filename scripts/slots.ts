@@ -44,7 +44,8 @@ function readTickets(directory: string): Ticket[] {
     .sort((a, b) => a.number - b.number || a.pid - b.pid)
 }
 
-function hasCode(error: unknown, code: string): boolean {
+/** Whether an error of the system has this code, such as `ESRCH`. */
+export function hasCode(error: unknown, code: string): boolean {
   return error instanceof Error && "code" in error && error.code === code
 }
 
