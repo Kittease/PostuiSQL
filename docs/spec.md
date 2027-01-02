@@ -1605,7 +1605,7 @@ It fails when a test, a snapshot, or a line of `docs/keys.md` or `docs/cli.md` o
 
 ## Changing tables
 
-Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Built**: the types, what runs a plan (TSQL-244), the review (TSQL-249), the plans of PostgreSQL (TSQL-247), those of MySQL and MariaDB (TSQL-255), and those of SQLite for what it changes in place (TSQL-256). No key opens a form yet.
+Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Built**: the types, what runs a plan (TSQL-244), the review (TSQL-249), what follows a change (TSQL-250), the plans of PostgreSQL (TSQL-247), those of MySQL and MariaDB (TSQL-255), and those of SQLite for what it changes in place (TSQL-256). No key opens a form yet.
 
 - **One form is one change.** A form leads to the review of its SQL, and the review runs it. Changes of structure do not wait in a queue.
 - **The review is its own**, not the one of the change queue. That one promises a single transaction, conflicts found row by row, and `u`. No engine can undo a change of structure once it is committed, and MySQL and MariaDB have no transaction for it.
@@ -1865,9 +1865,10 @@ After a change, and after a failure that may have changed something:
 
 - The catalog is read again. It is asked even when a read is on its way, since that one may have been sent before the change. The Schema panel, the Structure tab, the Relations tab and the completion all follow this read, as after `R`: none needs code of its own.
 - The cursor of the Structure tab goes to what was added or renamed, and stays in its place after a drop.
-- The rows of the table are dropped from every buffer that shows some: their columns may be gone. The Results tab says `public.orders has changed. R reads its rows again.` A buffer where nothing was typed reads them by itself, the next time that the Results tab is shown.
-- The buffer of a table that is dropped or renamed closes when nothing was typed in it, and stays as a scratch query otherwise. A renamed table is opened again under its new name when its buffer was on the screen. A new table is opened in the Structure tab.
-- Each statement that changes something is recorded in the history of the profile, with its outcome, so that it can be found again for a migration. The settings and the transaction around it are not.
+- The rows of the table are dropped from every buffer that shows some: their columns may be gone. The Results tab says `public.orders has changed. R reads its rows again.` The buffer of a table where nothing was typed reads them by itself, the next time that the Results tab is shown and once the catalog was read. A query or a snippet never does, since it could write, and `R` asks first when it would.
+- The buffer of a table that is dropped or renamed closes when nothing was typed in it, and stays as a scratch query otherwise. A renamed table is opened again under its new name when its buffer was on the screen. A new table is opened in the Structure tab. Both wait for the catalog, and open nothing when the user went elsewhere meanwhile.
+- When nobody knows what was changed, as after a lost connection, no buffer closes.
+- Each statement that changes something is recorded in the history of the profile, with its outcome, so that it can be found again for a migration. The settings and the transaction around it are not. When a plan stops, the history has what stays of it, then the statement that failed, and not what was undone.
 
 ### In the code
 
@@ -1927,6 +1928,7 @@ All of them are in `src/core/structure.ts`.
   - The review takes the keys as soon as the form closes, while the engine is still writing the SQL, so that a key typed meanwhile reaches no panel.
   - After a failure, `Enter` runs the SQL again, since nothing was changed. When the connection was lost or when something stays, it does not: the user goes back first.
   - Its box and its scrolling keys are those of the review of the queue: `drawScriptBox` and `Script` in `src/ui/review/`, and the context `component:review` around its own.
+  - The review calls `followChange` and `recordChange` of `after-change.ts` once the plan ended: a form has nothing to do for "What learns of the change". Rows that were taken away leave a `RunFailure` that is `outdated`, which `R` and `readOutdated` read again.
 
 ### The command line
 
