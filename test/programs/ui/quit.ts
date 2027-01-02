@@ -75,7 +75,7 @@ export async function run(): Promise<void> {
   ui.terminal.type("begin")
   await press(ui, "escape", "enter")
   ui.update(({ queue }) => queue.insert({ schema: "public", name: "orders" }))
-  await press(ui, "q")
+  await press(ui, "g", "1", "q")
   console.log(ui.screen())
   await press(ui, "k", "enter")
   report(ui, "everything")

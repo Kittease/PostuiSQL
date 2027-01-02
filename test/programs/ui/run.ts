@@ -66,7 +66,7 @@ export async function run(): Promise<void> {
   services.connections.current?.resume()
   ui.press("G", "enter")
   await ui.settle()
-  ui.press("q")
+  ui.press("g", "1", "q")
   await ui.settle()
   show("q")
   console.log(services.connections.current?.statements.join(" | "))

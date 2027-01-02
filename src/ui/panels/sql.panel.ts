@@ -2,9 +2,11 @@ import type { Key } from "tui"
 import { notify } from "../actions.ts"
 import { shortNameOf, showBuffer } from "../buffers/buffers.ts"
 import { bufferTitles, modifiedMark } from "../buffers/titles.ts"
+import { cancelAction } from "../busy.ts"
 import { followEditorKey, takeCompletionKey } from "../editor/completion.ts"
 import { isModified } from "../editor/editor.ts"
 import { editorMouse } from "../editor/mouse.ts"
+import { keysWhilePlaying, playOn, recordingText, stopPlaying } from "../editor/play.ts"
 import { drawEditor } from "../editor/view.ts"
 import type { App, Panel, PanelArea, PanelInput, TabStrip } from "../panel.ts"
 import type { AppState } from "../state.ts"
@@ -32,6 +34,9 @@ function tabs(state: AppState): TabStrip | null {
 function handle(app: App, key: Key): readonly Key[] {
   const { state } = app
   const { vim } = state.editor
+  if (vim.playing !== undefined) {
+    return keysWhilePlaying(app, vim, key, cancelAction, { panel: "sql", component: "editor" })
+  }
   if (takeCompletionKey(app, key)) {
     return []
   }
@@ -46,6 +51,11 @@ function handle(app: App, key: Key): readonly Key[] {
   if (vim.message !== undefined) {
     notify(state, vim.message, "warning")
   }
+  playOn(app, vim, () => {
+    if (state.editor.vim === vim && state.focus === "sql") {
+      state.mode = vim.mode
+    }
+  })
   return []
 }
 
@@ -68,6 +78,7 @@ export const sqlPanel: Panel = {
   name: "SQL",
   title,
   tabs,
+  footer: ({ editor }) => recordingText(editor.vim),
   openTab: (state, index) => {
     const buffer = state.buffers.list.at(index)
     if (buffer !== undefined) {
@@ -78,5 +89,6 @@ export const sqlPanel: Panel = {
   mouse: () => editorMouse,
   input,
   contentRows: ({ editor }) => editor.vim.buffer.lines.length,
+  close: ({ state }) => stopPlaying(state.editor.vim),
   draw,
 }

@@ -101,7 +101,7 @@ exports[`at 160x50 > the results, a question, an error and what is running 2`] =
 │                                ││                                                                                                                            │
 ╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-local › scratch  postgres@localhost:5432/shop · PostgreSQL 18.1                                                                 DELETE 7 in 0 ms
- Enter run · i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · q quit · ? help
+ Enter run · i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · ? help
 `;
 
 exports[`at 160x50 > the results, a question, an error and what is running 3`] = `
@@ -154,7 +154,7 @@ exports[`at 160x50 > the results, a question, an error and what is running 3`] =
 │                                ││                                                                                                                            │
 ╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-local › scratch  postgres@localhost:5432/shop · PostgreSQL 18.1                                                  relation "ordrs" does not exist
- Enter run · i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · q quit · Esc dismiss · ? help
+ Enter run · i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · Esc dismiss · ? help
 `;
 
 exports[`at 80x24 > the results, a question, an error and what is running 1`] = `

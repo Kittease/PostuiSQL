@@ -20,9 +20,16 @@ function clickEditor({ vim, scroll }: EditorState, { column, row }: PointedCell)
 /** A click places the cursor and the wheel scrolls. The editor stays in insert mode. */
 export const editorMouse: PanelMouse = {
   click: ({ state }, at) => {
-    clickEditor(state.editor, at)
-    state.mode = state.editor.vim.mode
+    // A macro that is played goes on from the cursor: as the keys, the mouse waits for its end.
+    if (state.editor.vim.playing === undefined) {
+      clickEditor(state.editor, at)
+      state.mode = state.editor.vim.mode
+    }
     return null
   },
-  scroll: ({ state }, distance, rows) => scrollEditor(state.editor, distance, rows),
+  scroll: ({ state }, distance, rows) => {
+    if (state.editor.vim.playing === undefined) {
+      scrollEditor(state.editor, distance, rows)
+    }
+  },
 }

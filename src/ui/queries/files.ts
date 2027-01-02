@@ -171,7 +171,12 @@ function readBuffersAgain(state: AppState, snippets: readonly Snippet[]): boolea
     if (isSameFile(lines, vim.buffer.lines)) {
       editor.saved = vim.buffer.lines
       changed = true
-    } else if (!isModified(editor) && vim.mode === "normal" && vim.pending === "") {
+    } else if (
+      !isModified(editor) &&
+      vim.mode === "normal" &&
+      vim.pending === "" &&
+      vim.playing === undefined
+    ) {
       readAgain(editor, file)
       notify(state, `${visible(name)}.sql changed on the disk, and was read again.`)
       changed = true

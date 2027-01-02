@@ -52,6 +52,17 @@ export function columnAtCell(line: string, cell: number): number {
   return column
 }
 
+/** How many clusters two texts start with in common. */
+export function sharedStart(one: string, other: string): number {
+  const clusters = clustersOf(one)
+  const others = clustersOf(other)
+  let same = 0
+  while (same < clusters.length && same < others.length && clusters[same] === others[same]) {
+    same++
+  }
+  return same
+}
+
 /** The grapheme clusters of `line`, in order. */
 export function clustersOf(line: string): string[] {
   const clusters: string[] = []

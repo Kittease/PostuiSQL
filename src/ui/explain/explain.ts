@@ -167,7 +167,7 @@ async function explain(
   } catch (error) {
     if (error instanceof ServerError && error.position !== null) {
       // Unless the user went on with the text meanwhile.
-      if (vim.mode === "normal" && vim.buffer.text === before) {
+      if (vim.mode === "normal" && vim.playing === undefined && vim.buffer.text === before) {
         // The server counts characters, from 1.
         const original = positionBeforeBinding(text, error.position, dialect)
         const offset = [...text].slice(0, original - 1).join("").length

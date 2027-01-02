@@ -48,7 +48,7 @@ exports[`at 160x50 > the strip and the list of the buffers 1`] = `
 │                                ││                                                                                                                            │
 ╰────────────────────── snippet ─╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   NORMAL  shop-local › scratch  postgres@localhost:5432/shop · PostgreSQL 18.1
- Enter run · i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · q quit · gt gT buffers · ? help
+ Enter run · i insert · v select · Ctrl+e $EDITOR · Tab next panel · + zoom · gt gT buffers · ? help
 `;
 
 exports[`at 160x50 > the strip and the list of the buffers 2`] = `

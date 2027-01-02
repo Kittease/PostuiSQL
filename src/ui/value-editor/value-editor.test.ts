@@ -415,6 +415,43 @@ describe("the keys", () => {
     assert.match(bufferOf(ui).text, /\nA $/)
   })
 
+  test("a macro is recorded and played there, and the SQL panel has the same ones", async () => {
+    const ui = await openNotes()
+    on(ui, "body", "enter", "g", "g", "0")
+    const { text } = bufferOf(ui)
+    ui.press("q", "a")
+    assert.match(ui.screen(), /╭─ body · text · recording @a ─/)
+    ui.press("x", "q", "@", "a")
+    assert.doesNotMatch(ui.screen(), /recording/)
+    assert.equal(bufferOf(ui).text, text.slice(2))
+    ui.press("ctrl+c")
+    ui.update((state) => {
+      openObject(state, { kind: "query", title: "other" }, "abc")
+      focusPanel(state, "sql")
+    })
+    ui.press("@", "@")
+    assert.equal(ui.app.state.editor.vim.buffer.text, "bc")
+  })
+
+  test("Ctrl+c stops a macro that is played, and leaves the value open", async () => {
+    const ui = await openNotes()
+    on(ui, "body", "enter")
+    const { text } = bufferOf(ui)
+    ui.update((state) => state.editor.vim.register.record("a", "ix\x1bu@a"))
+    ui.press("@", "a", "x", ":")
+    assert.equal(editorOf(ui).editor.vim.playing, "a")
+    assert.match(ui.terminal.screen().at(-1) ?? "", /Playing the macro "a/)
+    ui.press("ctrl+c")
+    await ui.settle()
+    assert.equal(isOpen(ui), true)
+    assert.equal(editorOf(ui).editor.vim.playing, undefined)
+    // It can stop after any of its keys: one undo takes back what it did.
+    ui.press("u")
+    assert.equal(bufferOf(ui).text, text)
+    ui.press("ctrl+c")
+    assert.equal(isOpen(ui), false)
+  })
+
   test("the commands of the app do not work there, and are not completed", async () => {
     const ui = await openNotes()
     on(ui, "body", "enter")

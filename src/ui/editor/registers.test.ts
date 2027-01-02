@@ -218,9 +218,10 @@ describe("what the user is told", () => {
 
 test("a key that means nothing after a name is not given to the app", () => {
   const vim = editorAt("ab")
-  assert.deepEqual(unhandledText(press(vim, `"aq`)), [])
+  assert.deepEqual(unhandledText(press(vim, `"a!`)), [])
   assert.deepEqual(unhandledText(press(vim, `"\r`)), [])
-  assert.deepEqual(unhandledText(press(vim, "q")), ["q"])
+  assert.equal(vim.pending, "")
+  assert.deepEqual(unhandledText(press(vim, "!")), ["!"])
 })
 
 test("a paste while a name is waited for is the text that was pasted", () => {

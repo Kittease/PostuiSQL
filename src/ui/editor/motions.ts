@@ -47,6 +47,8 @@ export interface MotionTarget {
   span: MotionSpan
   /** The goal of the vertical motions that follow. Without it, they aim for where this one ends. */
   goal?: number
+  /** Whether it went less far than asked, without an operator: as in vim, that stops a macro. */
+  fails?: boolean
 }
 
 /** Finds where to go from the buffer's cursor. Undefined when the motion is not possible. */
@@ -74,14 +76,18 @@ function firstNonBlank(line: string): number {
 export const left: Motion = ({ cursor }, { count = 1 }) => ({
   to: { line: cursor.line, column: Math.max(0, cursor.column - count) },
   span: "exclusive",
+  fails: cursor.column === 0,
 })
 
 /** `l`: characters to the right, inside the line. */
 export const right: Motion = (buffer, { count = 1 }) => {
   const { line, column } = buffer.cursor
+  const length = buffer.lineLength(line)
   return {
-    to: { line, column: Math.min(buffer.lineLength(line), column + count) },
+    to: { line, column: Math.min(length, column + count) },
     span: "exclusive",
+    // Only a selection goes past the last character.
+    fails: column >= (buffer.anchor === undefined ? length - 1 : length),
   }
 }
 
@@ -116,6 +122,10 @@ export const lineText: Motion = (buffer) => {
 
 /** `$`: the end of the line; with a count, of the line that many lines down, less one. */
 export const lineEnd: Motion = (buffer, { count = 1 }) => {
+  if (count > 1 && buffer.cursor.line === lastLine(buffer)) {
+    // As in vim, which goes nowhere without a line below.
+    return undefined
+  }
   const line = Math.min(buffer.cursor.line + count - 1, lastLine(buffer))
   return {
     to: { line, column: buffer.lineLength(line) },
@@ -291,12 +301,34 @@ const endOfThisWord: WordStep = ({ line, column }, kindsAt) => {
 }
 
 /**
+ * Whether one of `count` times `w` has nowhere to go. As in vim, that is when it starts on the last
+ * character of the text, and not when the last word is the one that it goes past.
+ */
+function failsForward(buffer: TextBuffer, count: number): boolean {
+  const last = lastLine(buffer)
+  const length = buffer.lineLength(last)
+  const kindsAt = kindReader(buffer)
+  let position = buffer.cursor
+  for (let done = 0; done < count; done++) {
+    const { line, column } = position
+    if (line === last && column >= length - 1) {
+      return done === 0 || column === length - 1 || length === 0
+    }
+    position = nextWord(position, kindsAt, last)
+  }
+  return false
+}
+
+/**
  * `w`: the start of the next word. An empty line is a word. As in vim, an operator leaves the
  * line break after the last word, and `cw` on a word leaves the blanks after it too.
  */
 export const wordForward: Motion = (buffer, { count = 1, operator }) => {
   if (operator === undefined) {
-    return { to: repeat(buffer, count, nextWord), span: "exclusive" }
+    const to = repeat(buffer, count, nextWord)
+    // Only in the last line can it have gone less far than asked.
+    const fails = to.line === lastLine(buffer) && failsForward(buffer, count)
+    return { to, span: "exclusive", fails }
   }
   const { line, column } = buffer.cursor
   const kind = kindReader(buffer)(line)[column]
@@ -321,10 +353,12 @@ export const wordBackward: Motion = (buffer, { count = 1 }) => {
 }
 
 /** `e`: the end of the word, or of the next one. */
-export const wordEnd: Motion = (buffer, { count = 1 }) => ({
-  to: repeat(buffer, count, endOfWord),
-  span: "inclusive",
-})
+export const wordEnd: Motion = (buffer, { count = 1 }) => {
+  const to = repeat(buffer, count, endOfWord)
+  const last = lastLine(buffer)
+  const fails = to.line === last && to.column === buffer.lineLength(last)
+  return { to, span: "inclusive", fails }
+}
 
 /**
  * The empty line that ends the block around `line`, going by `step`, or the first or last line of

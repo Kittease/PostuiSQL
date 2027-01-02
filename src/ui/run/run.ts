@@ -624,7 +624,7 @@ function offsetOf(text: string, position: number): number {
 
 /** Moves the cursor to an error, unless the user went on with the text since `text` was run. */
 function goToError({ vim }: EditorState, text: string, offset: number): void {
-  if (vim.mode === "normal" && vim.buffer.text === text) {
+  if (vim.mode === "normal" && vim.playing === undefined && vim.buffer.text === text) {
     vim.moveTo(vim.buffer.positionAt(offset))
   }
 }

@@ -3,6 +3,7 @@ import type { Dialect, Services } from "../../core/index.ts"
 import { splitStatements } from "../../sql/statements.ts"
 import type { Action, Binding, Context, Focus, Hint, Keymap } from "../keymap/keymap.ts"
 import { formatInBuffer, statementLines } from "./format.ts"
+import { Macros } from "./macros.ts"
 import type { Registers } from "./registers.ts"
 import { LastChange } from "./repeat.ts"
 import { objectCommands, type VimCommand, type VimOptions, vimCommands } from "./vim.ts"
@@ -48,8 +49,8 @@ export function editorActions(): readonly Action[] {
 }
 
 /**
- * What every editor of a connection is made with. They share the last change, and follow the keys of
- * the keymap.
+ * What every editor of a connection is made with. They share the last change and the macro
+ * that is recorded, and follow the keys of the keymap.
  *
  * @param register the registers, which the editors of every connection share.
  * @param autoPairs whether to close the brackets and the quotes that are typed in SQL.
@@ -69,6 +70,7 @@ export function editorOptions(
     readClipboard: () => services.clipboard.read(),
     register,
     lastChange: new LastChange(),
+    macros: new Macros(),
     format: (buffer, lines) => formatInBuffer(buffer, lines, dialect()),
     linesToFormat: (buffer, lines) => statementLines(buffer, lines, dialect()),
     statements: (buffer) => splitStatements(buffer.text, dialect()),

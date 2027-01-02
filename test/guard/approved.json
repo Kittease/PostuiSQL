@@ -241,6 +241,11 @@
       "reason": "TSQL-230: the limit is 2 s instead of 5 on a calm machine. Made 20 times longer on a runner of CI, 5 s were above the 60 s of the variable, and the test could not fail."
     },
     {
+      "name": "src/ui/buffers/buffers.test.ts.snapshot › at 160x50 > the strip and the list of the buffers 1",
+      "now": "8875b5bce98e",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
+    },
+    {
       "name": "src/ui/database.test.ts › from a URL, keeps its password and options, and is named after the new database",
       "now": "30cd83bce4c9",
       "reason": "TSQL-141 keeps the password of a URL as a secret that no log can print. The tests give and read it as one, and check the same behaviour."
@@ -261,9 +266,29 @@
       "reason": "TSQL-143: with editor.auto_pairs, a bracket typed in insert mode also writes the one that closes it. The setting turns it off."
     },
     {
+      "name": "src/ui/editor/view.test.ts › keys › those the editor does not use go to the app, with their count",
+      "now": "714f21598683",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
+    },
+    {
       "name": "src/ui/editor/view.test.ts › typing in 1,000 lines draws a frame quickly",
       "now": "removed",
       "reason": "TSQL-143 runs the same test on 1,000 and 5,000 lines, under new titles."
+    },
+    {
+      "name": "src/ui/editor/view.test.ts.snapshot › at 160x50 > a line wider than the panel scrolls with the cursor 1",
+      "now": "c27570b42b06",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
+    },
+    {
+      "name": "src/ui/editor/view.test.ts.snapshot › at 160x50 > the numbers are relative to the line of the cursor, and follow it 1",
+      "now": "1dfaa4a98209",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
+    },
+    {
+      "name": "src/ui/editor/view.test.ts.snapshot › at 160x50 > the numbers are relative to the line of the cursor, and follow it 2",
+      "now": "7627d9fc1f25",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
     },
     {
       "name": "src/ui/editor/vim.test.ts › visual mode › the insert keys are not visual commands",
@@ -446,6 +471,21 @@
       "reason": "TSQL-145 adds a key that copies a snippet, and its hint. At 80 columns the hints of n and R share the label new to make room."
     },
     {
+      "name": "src/ui/quit/quit.test.ts › a text without a file › is found behind another buffer, and in a table",
+      "now": "0b62777703ab",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
+    },
+    {
+      "name": "src/ui/quit/quit.test.ts › function type",
+      "now": "d346f5bd87f4",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
+    },
+    {
+      "name": "src/ui/quit/quit.test.ts › without a question › a change that was undone, a blank query and the filters of a table are not lost work",
+      "now": "4e19bf49c9d6",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
+    },
+    {
       "name": "src/ui/remap.test.ts › `at ${columns}x${rows}` › the help and the hints of the shell show the keys in force",
       "now": "8d8d439be66d",
       "reason": "TSQL-155 adds the search to the help: a hint, and rows at its end for the new keys. The earlier keys of the help are the same."
@@ -484,6 +524,16 @@
       "name": "src/ui/report/report.test.ts.snapshot › the sample report > at 80x24 1",
       "now": "84df2466921b",
       "reason": "TSQL-157 adds a key that shows a block of a report full screen, and its hint. The hint of Enter is shorter to make room, and its key is the same."
+    },
+    {
+      "name": "src/ui/run/run.test.ts.snapshot › at 160x50 > the results, a question, an error and what is running 2",
+      "now": "57b8f59f4855",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
+    },
+    {
+      "name": "src/ui/run/run.test.ts.snapshot › at 160x50 > the results, a question, an error and what is running 3",
+      "now": "4c6b708c1d18",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
     },
     {
       "name": "src/ui/settings.test.ts › :set › changes a setting until the app closes, and says so",
@@ -641,9 +691,19 @@
       "reason": "TSQL-145: the question before a snippet is deleted names its file, and the program also copies a snippet."
     },
     {
+      "name": "test/programs/ui/quit.ts › function run",
+      "now": "9d14123d8967",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
+    },
+    {
       "name": "test/programs/ui/remap.ts › function run",
       "now": "c2bc41ac4075",
       "reason": "TSQL-213 adds the section [layout], the layouts with a name, after the settings of before: it is in the list of the sections and in the values of the settings. Nothing is removed."
+    },
+    {
+      "name": "test/programs/ui/run.ts › function run",
+      "now": "fd88c09d93f9",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
     },
     {
       "name": "test/programs/ui/settings.ts › function run",

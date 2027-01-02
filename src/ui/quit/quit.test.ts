@@ -42,10 +42,11 @@ async function command(ui: UiTest, line: string): Promise<void> {
   await press(ui, "enter")
 }
 
+/** Types in the SQL panel, then leaves it: in the editor, `q` records a macro. */
 async function type(ui: UiTest, text: string): Promise<void> {
   await press(ui, "g", "5", "i")
   ui.terminal.type(text)
-  await press(ui, "escape")
+  await press(ui, "escape", "g", "1")
 }
 
 /** Opens snippets, and types at the start of each. */
@@ -194,7 +195,7 @@ describe("without a question", () => {
   test("a change that was undone, a blank query and the filters of a table are not lost work", async () => {
     const ui = await open()
     await change(ui, "pending")
-    await press(ui, "u")
+    await press(ui, "g", "5", "u")
     await command(ui, "new")
     await type(ui, "  ")
     await press(ui, "g", "1", "enter")
@@ -294,7 +295,7 @@ describe("a text without a file", () => {
     await type(ui, "-- mine ")
     await typeQuery(ui)
     await command(ui, "new")
-    await press(ui, "q")
+    await press(ui, "g", "1", "q")
     assert.match(prose(ui), /What you typed in public\.orders, scratch is not in a file/)
   })
 

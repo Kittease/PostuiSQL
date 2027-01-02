@@ -1,6 +1,6 @@
 import { notify } from "./actions.ts"
 import { cancelAction, cancelBusy } from "./busy.ts"
-import type { Action, Mode } from "./keymap/keymap.ts"
+import type { Action, Focus, Mode } from "./keymap/keymap.ts"
 import { displayKeys } from "./keymap/keys.ts"
 import type { App } from "./panel.ts"
 
@@ -25,8 +25,14 @@ export function busyActions(app: App): readonly Action[] {
         if (cancelBusy(state)) {
           return
         }
-        const quit = keymap.bindings().find(({ action }) => action === "app.quit")
-        const how = quit === undefined ? "" : ` Press ${displayKeys(quit.chords)} to quit.`
+        // In the editor, the key that quits records a macro.
+        const isKept = state.focus === "sql" && state.help === null
+        const focus: Focus = isKept ? { panel: "sql", component: "editor" } : {}
+        const quit = keymap.reachable("normal", focus).find(({ action }) => action === "app.quit")
+        const how =
+          quit === undefined
+            ? " Type :q in normal mode to quit."
+            : ` Press ${displayKeys(quit.chords)} to quit.`
         notify(
           state,
           state.busy.length > 0

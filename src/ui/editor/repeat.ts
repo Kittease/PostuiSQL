@@ -1,7 +1,7 @@
 // What `.` needs to do the last change again: its command, how much was selected, and what was typed.
 import { widthOf } from "tui"
 import { isBefore, type SelectionMode, type TextBuffer } from "./buffer.ts"
-import { cellAt, clusterCount, clustersOf, columnAtCell } from "./graphemes.ts"
+import { cellAt, clusterCount, clustersOf, columnAtCell, sharedStart } from "./graphemes.ts"
 import type { CharacterFind, OperatorName } from "./motions.ts"
 import { repeated } from "./operators.ts"
 import type { VimCommand } from "./vim.ts"
@@ -162,19 +162,14 @@ export class TypedText {
    * the cursor. What it starts with was already there, and is not a part of what was typed.
    */
   complete(before: string, after: string, text: string): void {
-    const there = clustersOf(before)
-    const wanted = clustersOf(text)
-    let same = 0
-    while (same < there.length && there[same] === wanted[same]) {
-      same++
-    }
-    for (let left = there.length; left > same; left--) {
+    const same = sharedStart(before, text)
+    for (let left = clusterCount(before); left > same; left--) {
       this.eraseBefore()
     }
     for (let left = clusterCount(after); left > 0; left--) {
       this.eraseAfter()
     }
-    this.type(wanted.slice(same).join(""))
+    this.type(clustersOf(text).slice(same).join(""))
   }
 
   /** Types it all `count` times at the cursor, each time after `opening`. */

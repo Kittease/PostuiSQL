@@ -2,6 +2,7 @@
 import { center, type Rect, truncate, wrap } from "tui"
 import { visible } from "../../core/index.ts"
 import { type Area, drawOverlay, put } from "../draw.ts"
+import { recordingText } from "../editor/play.ts"
 import { drawEditor } from "../editor/view.ts"
 import { isTypingCommand } from "../focus.ts"
 import type { AppState } from "../state.ts"
@@ -18,7 +19,9 @@ const maxProblemRows = 3
 function titleOf(value: ValueEditor): string {
   const { column, codec } = value.target
   const special = value.special === null ? "" : ` · ${value.special}`
-  return `${visible(column.name)} · ${codec.typeName}${special}${value.modified ? " [+]" : ""}`
+  const recorded = recordingText(value.editor.vim)
+  const end = `${value.modified ? " [+]" : ""}${recorded === "" ? "" : ` · ${recorded}`}`
+  return `${visible(column.name)} · ${codec.typeName}${special}${end}`
 }
 
 /** Writes why the value was refused at the bottom of the area. Returns how many rows that takes. */

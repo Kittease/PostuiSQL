@@ -487,7 +487,7 @@ describe("keys", () => {
     assert.equal(state.focus, "profiles")
     ui.press("g", "5", "?")
     assert.notEqual(state.help, null)
-    ui.press("j", "escape", "q")
+    ui.press("j", "escape", "g", "1", "q")
     assert.equal(ui.stops(), 1)
     assert.deepEqual(state.editor.vim.buffer.cursor, { line: 0, column: 0 })
   })

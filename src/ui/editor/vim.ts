@@ -5,9 +5,10 @@ import type { Clipboard } from "../../core/index.ts"
 import type { Statement } from "../../sql/statements.ts"
 import type { Token } from "../../sql/tokenizer.ts"
 import type { ActiveBinding, Mode } from "../keymap/keymap.ts"
-import { chordOf, formatKeys, parseKeys } from "../keymap/keys.ts"
+import { chordOf, displayKeys, formatKeys, parseKeys } from "../keymap/keys.ts"
 import type { Position, Range, SelectionMode, TextBuffer } from "./buffer.ts"
 import { cellAt, clusterCount, clustersOf } from "./graphemes.ts"
+import { completedKeys, Macros, Playing, Recording, textOfKey } from "./macros.ts"
 import {
   blockBackward,
   blockForward,
@@ -107,6 +108,8 @@ export interface VimRegisterCommand extends VimCommandBase {
 export interface VimCharacterCommand extends VimCommandBase {
   kind: "character"
   run: (vim: Vim, character: string, count: number | undefined) => void
+  /** Called before the character is read. Returns whether the keys alone did something: `q`, twice. */
+  runAlone?: (vim: Vim) => boolean
 }
 
 /**
@@ -138,6 +141,8 @@ export interface VimOptions {
   register?: Registers
   /** Give the same one to several editors to change one and repeat that in another. */
   lastChange?: LastChange
+  /** Give the same ones to several editors to go on recording a macro in another. */
+  macros?: Macros
   /**
    * What the `=` operator does: formats the whole lines of `lines`, by editing the buffer. The
    * edits are one undo step, and the cursor then goes to the first of the lines. Without it, `=`
@@ -332,6 +337,21 @@ export const vimCommands: readonly VimCommand[] = [
   action("put-before", "paste before the cursor", "P", ["normal"], (vim, count) =>
     vim.put("before", count),
   ),
+  {
+    kind: "character",
+    id: "editor.record",
+    description: "record a macro in a register, or end it",
+    bindings: [{ keys: "q", modes: moving }],
+    run: (vim, name) => vim.record(name),
+    runAlone: (vim) => vim.endRecording(),
+  },
+  {
+    kind: "character",
+    id: "editor.play",
+    description: "play the macro of a register (@: again)",
+    bindings: [{ keys: "@", modes: moving }],
+    run: (vim, name, count) => vim.play(name, count),
+  },
   action("undo", "undo", "u", ["normal"], (vim, count) => vim.undo(count)),
   action("redo", "redo", "ctrl+r", ["normal"], (vim, count) => vim.redo(count)),
   insertHere,
@@ -410,6 +430,15 @@ interface ChosenRegister {
 /** What is said about a name that no register has. */
 const noRegister = 'There is no such register. Its name is a letter, a digit, or one of " - _ + *.'
 
+/** How long the keys of a macro are played before the screen is drawn again, in milliseconds. */
+const turnTime = 12
+
+/** A macro of fewer keys is played at once, even on a slow machine, unless it takes `longTurn`. */
+const turnKeys = 50
+
+/** How long a turn can be when its keys are slow, as on a very long text, in milliseconds. */
+const longTurn = 250
+
 /**
  * Whether a motion leads far, as a search does: as in vim, what is deleted up to there goes to `"1`,
  * even a part of a line.
@@ -486,6 +515,13 @@ export class Vim {
   #opening = ""
   /** Whether the cursor moved after what was typed, so that what comes next is another change. */
   #movedAway = false
+  #macros: Macros
+  /** What is left of the macro that is played. Its changes are one undo step. */
+  #playing: Playing | undefined
+  /** The keys in force in each mode, which cannot change while a macro is played. */
+  #playedEntries: Map<VimMode, readonly Entry[]> | undefined
+  /** Whether the last command could not be done, which stops a macro. */
+  #failed = false
 
   constructor(
     buffer: TextBuffer,
@@ -495,6 +531,7 @@ export class Vim {
     this.buffer = buffer
     this.register = options.register ?? new Registers()
     this.#lastChange = options.lastChange ?? new LastChange()
+    this.#macros = options.macros ?? new Macros()
     this.#options = options
     this.#commands = new Map(commands.map((command) => [command.id, command]))
     this.#defaults = commands.flatMap((command) =>
@@ -534,8 +571,146 @@ export class Vim {
     return pattern === undefined ? [] : matchesInLine(this.buffer, line, pattern)
   }
 
-  /** Takes a key. */
+  /** The name of the register that a macro is recorded in, or undefined when none is. */
+  get recording(): string | undefined {
+    return this.#macros.recording?.name
+  }
+
+  /** The name of the register that is played, or undefined when none is: `playTurn` then goes on. */
+  get playing(): string | undefined {
+    return this.#playing?.name
+  }
+
+  /**
+   * Takes a key. One that starts a long macro only plays the start of it: call `playTurn` until
+   * `playing` is undefined. What is typed meanwhile does nothing.
+   */
   handle(key: Key): VimResult {
+    if (this.playing !== undefined) {
+      return { type: "handled" }
+    }
+    const { recording } = this.#macros
+    recording?.before(this.#mode, this.#keys.length === 0)
+    const result = this.#take(key)
+    if (recording !== undefined) {
+      const isComplete = this.#keys.length === 0
+      if (result.type !== "unhandled") {
+        recording.add(textOfKey(key), this.#mode, isComplete)
+      } else if (isComplete) {
+        recording.drop()
+      }
+    }
+    if (this.playing !== undefined) {
+      this.playTurn()
+    }
+    return result
+  }
+
+  /** Starts to record the keys in a register. */
+  record(name: string): void {
+    if (/^[a-z0-9"]$/i.test(name)) {
+      this.#macros.recording = new Recording(name, this.#mode)
+    } else {
+      this.#message = "A macro is recorded in a register from a to z, or from 0 to 9. :q quits."
+    }
+  }
+
+  /** Puts what was recorded in its register. Returns false when there is nothing to end. */
+  endRecording(): boolean {
+    if (this.#playing !== undefined) {
+      // As in vim, a macro neither starts nor ends a recording.
+      return true
+    }
+    const { recording } = this.#macros
+    if (recording === undefined) {
+      return false
+    }
+    this.register.record(recording.name, recording.text)
+    this.#macros.recording = undefined
+    return true
+  }
+
+  /** Plays the keys of a register, or of the last one played for `@`. A macro can play another. */
+  play(name: string, count = 1): void {
+    const wanted = name === "@" ? this.#macros.last : name
+    if (wanted === undefined || !isRegister(wanted)) {
+      this.#message = wanted === undefined ? "No macro was played yet." : noRegister
+      this.#fail()
+      return
+    }
+    this.#macros.last = wanted
+    const taken = this.#read(wanted)
+    if (taken === undefined) {
+      return
+    }
+    if (this.#playing === undefined) {
+      this.#playing = new Playing(wanted)
+      this.#playedEntries = new Map()
+      this.buffer.beginGroup()
+    }
+    this.#playing.start(plainTextOf(taken), count)
+  }
+
+  /** Plays the next keys of a macro, for a few milliseconds. `playing` tells whether some are left. */
+  playTurn(): void {
+    const since = performance.now()
+    let played = 0
+    while (this.#playNext()) {
+      played++
+      const time = performance.now() - since
+      if (time >= longTurn || (time >= turnTime && played >= turnKeys)) {
+        return
+      }
+    }
+  }
+
+  /** Plays a key. Returns false once the macro has ended, or when that key could not do its work. */
+  #playNext(): boolean {
+    const playing = this.#playing
+    if (playing === undefined) {
+      return false
+    }
+    // As in vim, the line breaks of lines that were yanked go down a line, or are typed.
+    const isMoving = this.#mode !== "insert" && this.#reading === undefined
+    const key = playing.next(isMoving ? "down" : "enter")
+    this.#failed = false
+    if (key !== undefined) {
+      const result = this.#take(key)
+      // As in vim, Escape is never too much.
+      if (result.type === "unhandled" && chordOf(key) !== "escape") {
+        const name = displayKeys([chordOf(key) ?? key.name])
+        this.#message = `The macro stopped at the key "${name}": it can only use those of the editor.`
+        this.#failed = true
+      }
+    }
+    if (playing.isTooLong) {
+      this.#message = "The macro stopped after 100,000 times."
+      this.#failed = true
+    }
+    if (key !== undefined && !this.#failed) {
+      return true
+    }
+    this.#endPlaying()
+    return false
+  }
+
+  #endPlaying(): void {
+    if (this.#playing !== undefined) {
+      this.#playing = undefined
+      this.#playedEntries = undefined
+      this.buffer.endGroup()
+    }
+  }
+
+  /** The command could not be done. As in vim, nothing that is typed in insert mode fails. */
+  #fail(): void {
+    if (this.#mode !== "insert") {
+      this.#failed = true
+    }
+  }
+
+  /** Takes a key, typed or played. */
+  #take(key: Key): VimResult {
     if (this.#mode === "insert" && key.name === "paste") {
       this.reset()
       this.insertText(key.text)
@@ -583,11 +758,15 @@ export class Vim {
     this.#keys = []
   }
 
-  /** Goes back to normal mode with nothing pending, as when the focus goes elsewhere. */
+  /**
+   * Goes back to normal mode with nothing pending, as when the focus goes elsewhere. A macro that is
+   * played stops there.
+   */
   settle(): void {
     this.reset()
     this.leaveInsert()
     this.leaveVisual()
+    this.#endPlaying()
   }
 
   /**
@@ -678,7 +857,10 @@ export class Vim {
     const { buffer } = this
     const { cursor } = buffer
     const before = buffer.textIn({ start, end: cursor })
-    this.#typing().complete(before, buffer.textIn({ start: cursor, end }), text)
+    const after = buffer.textIn({ start: cursor, end })
+    this.#typing().complete(before, after, text)
+    // A macro is played without the list: it has the keys that do the same.
+    this.#macros.recording?.add(completedKeys(before, after, text), this.#mode, true)
     buffer.replace({ start, end }, text)
   }
 
@@ -809,6 +991,7 @@ export class Vim {
     const { line, column } = buffer.cursor
     const last = column + count
     if (last > buffer.lineLength(line)) {
+      this.#fail()
       return
     }
     const isBreak = character === "\n"
@@ -843,6 +1026,8 @@ export class Vim {
         from: { line, column },
       }
       this.#rewrite(covered, swapCase(buffer.textIn(covered)), end)
+    } else {
+      this.#fail()
     }
   }
 
@@ -865,7 +1050,12 @@ export class Vim {
       const covered = coveredLines(buffer, first, last, { line: first, column: cursor.column })
       const { text, column } = joined(buffer.lines.slice(first, last + 1))
       this.#rewrite(covered, text, { line: first, column })
-    } else if (selected !== undefined || count > 2) {
+      return
+    }
+    if (count === 2 || selected !== undefined) {
+      this.#fail()
+    }
+    if (selected !== undefined || count > 2) {
       // As in vim, without a line below, it changes nothing but is the last change all the same.
       this.#remember()
       this.moveTo(selected?.from ?? { line: first, column: 0 })
@@ -894,6 +1084,7 @@ export class Vim {
     const named = this.#running?.register
     if (last === undefined) {
       this.#message = "There is no change to repeat yet."
+      this.#fail()
       return
     }
     if (last.extent !== undefined) {
@@ -958,12 +1149,12 @@ export class Vim {
 
   /** What a register holds. Says so when one that was named is empty. */
   #read(name: string | undefined): RegisterText | undefined {
-    if (name === undefined) {
-      return this.register.get(name)
-    }
-    const taken = this.registerText(name)
-    if (taken === undefined) {
+    const taken = name === undefined ? this.register.get(name) : this.registerText(name)
+    if (taken === undefined && name !== undefined) {
       this.#message ??= `The register "${name} is empty.`
+    }
+    if (taken === undefined && name !== blackHole) {
+      this.#fail()
     }
     return taken
   }
@@ -1006,14 +1197,27 @@ export class Vim {
 
   /** Reverses the last `count` steps, as far as there are. */
   undo(count = 1): void {
-    for (let done = 0; done < count && this.buffer.undo(); done++) {}
-    this.moveTo(this.buffer.cursor)
+    this.#reverse(count, () => this.buffer.undo())
   }
 
   /** Applies the last `count` undone steps again, as far as there are. */
   redo(count = 1): void {
-    for (let done = 0; done < count && this.buffer.redo(); done++) {}
+    this.#reverse(count, () => this.buffer.redo())
+  }
+
+  #reverse(count: number, step: () => boolean): void {
+    let done = 0
+    while (done < count && step()) {
+      done++
+    }
+    if (done < count) {
+      this.#fail()
+    }
     this.moveTo(this.buffer.cursor)
+    if (this.#playing !== undefined) {
+      // It ended the step of the macro. What the macro still changes is another one.
+      this.buffer.beginGroup()
+    }
   }
 
   /** Adds a digit to the count. Returns false for any other key, and for a `0` that is a motion. */
@@ -1030,8 +1234,12 @@ export class Vim {
 
   /** The keys in force in a mode and what they run. */
   #entries(mode: VimMode): readonly Entry[] {
+    const played = this.#playedEntries?.get(mode)
+    if (played !== undefined) {
+      return played
+    }
     const bindings = this.#options.bindings?.(mode)
-    const entries =
+    const all =
       bindings === undefined
         ? this.#defaults
         : bindings.flatMap(({ action, chords, modes }) => {
@@ -1040,7 +1248,9 @@ export class Vim {
               ? []
               : [{ chords, modes: modes.filter(isVimMode), command }]
           })
-    return entries.filter(({ modes }) => modes.includes(mode))
+    const entries = all.filter(({ modes }) => modes.includes(mode))
+    this.#playedEntries?.set(mode, entries)
+    return entries
   }
 
   /** The keys that do something now: those of the mode, or what an operator can act on. */
@@ -1066,6 +1276,10 @@ export class Vim {
     const match = candidates.find((entry) => entry.chords.length === chords.length)
     if (match !== undefined) {
       const { command } = match
+      if (command.kind === "character" && command.runAlone?.(this) === true) {
+        this.reset()
+        return { type: "handled" }
+      }
       if (
         command.kind === "character" ||
         command.kind === "register" ||
@@ -1100,7 +1314,8 @@ export class Vim {
     this.reset()
     if (operator !== undefined || isObject || isNamed) {
       // As in vim, the key only cancels the operator: the `q` of `dq` must not quit the app. Nor must
-      // that of `viq`, where the selection stays, or of `"aq`.
+      // that of `viq`, where the selection stays, or of `"az`.
+      this.#fail()
       return { type: "handled" }
     }
     const text = this.#mode === "insert" ? typedText(key) : undefined
@@ -1133,6 +1348,7 @@ export class Vim {
         command.kind === "register" ||
         chord === "enter"
       this.reset()
+      this.#fail()
       return isUsed ? { type: "handled" } : { type: "unhandled", keys }
     }
     const { backward, till } = command.find
@@ -1145,6 +1361,7 @@ export class Vim {
     if (!isRegister(name)) {
       this.reset()
       this.#message = noRegister
+      this.#fail()
       return { type: "handled" }
     }
     const before = this.#register
@@ -1242,10 +1459,12 @@ export class Vim {
       return
     }
     const target = this.#targetOf(command, count)
-    if (target === undefined) {
-      return
+    if (target === undefined || target.fails === true) {
+      this.#fail()
     }
-    this.#go(target)
+    if (target !== undefined) {
+      this.#go(target)
+    }
   }
 
   #objectOf(object: TextObject, count: number | undefined): ObjectTarget | undefined {
@@ -1263,6 +1482,8 @@ export class Vim {
     if (target !== undefined) {
       this.buffer.select(target.span === "line" ? "line" : "character", target.start)
       this.moveTo(target.to)
+    } else {
+      this.#fail()
     }
   }
 
@@ -1319,6 +1540,8 @@ export class Vim {
       if (target !== undefined) {
         const { start, to, span } = target
         this.#operateOnMotion(name, { to, span }, start)
+      } else {
+        this.#fail()
       }
       return
     }
@@ -1329,6 +1552,8 @@ export class Vim {
     if (cursor.line < last || wanted === last) {
       const covered = coveredLines(this.buffer, cursor.line, Math.min(wanted, last), cursor)
       this.#operate(name, name === "format" ? this.#widened(covered) : covered)
+    } else {
+      this.#fail()
     }
   }
 
@@ -1340,6 +1565,8 @@ export class Vim {
   ): void {
     if (target !== undefined) {
       this.#operate(name, coveredBetween(this.buffer, from, target, name))
+    } else {
+      this.#fail()
     }
   }
 

@@ -156,7 +156,8 @@ describe("the other operators and keys", () => {
     assert.deepEqual(unhandledText(press(vim, "vliqa\r")), [])
     assert.equal(vim.mode, "visual")
     assert.deepEqual(vim.buffer.selection, { mode: "character", start: at(0, 0), end: at(0, 2) })
-    assert.deepEqual(unhandledText(press(vim, "q")), ["q"])
+    assert.equal(vim.recording, undefined)
+    assert.deepEqual(unhandledText(press(vim, "!")), ["!"])
   })
 
   test("5,000 lines are read in no time", () => {

@@ -46,6 +46,16 @@ export function nextRegister(name: string): string {
   return /^[1-8]$/.test(name) ? String(Number(name) + 1) : name
 }
 
+/** The name that what is written to a register is kept under. */
+function keptName(name: string): string {
+  return name === '"' ? "0" : registerName(name)
+}
+
+/** Whether what is written to a register is added to it. */
+function isAdded(name: string): boolean {
+  return /^[A-Z]$/.test(name)
+}
+
 /** `taken` after what the register has. When one of them is lines, both are. */
 function added(before: RegisterText, taken: RegisterText): RegisterText {
   return before.mode === "line" || taken.mode === "line"
@@ -55,9 +65,16 @@ function added(before: RegisterText, taken: RegisterText): RegisterText {
 
 /** What was yanked and deleted. Editors that share one put what was taken in the others. */
 export class Registers {
-  /** The unnamed register: what was yanked or deleted last, unless it was thrown away. */
-  #last: RegisterText | undefined
+  /**
+   * The register that the unnamed one stands for: that of what was yanked or deleted last, unless it
+   * was thrown away. As in vim, a macro that is recorded there is then what it holds.
+   */
+  #lastName = "0"
   #named: Map<string, RegisterText> | undefined
+
+  get #last(): RegisterText | undefined {
+    return this.#named?.get(this.#lastName)
+  }
 
   /** The text of the unnamed register. */
   get text(): string {
@@ -81,7 +98,20 @@ export class Registers {
 
   /** Keeps what was yanked in a register: in `"0` without a name. */
   yank(name: string | undefined, taken: RegisterText): void {
-    this.#last = this.#write(name ?? "0", taken)
+    this.#lastName = this.#write(name ?? "0", taken)
+  }
+
+  /** Keeps the keys of a macro, or adds them when the name is a capital. Without any, it is empty. */
+  record(name: string, keys: string): void {
+    const kept = keptName(name)
+    const before = isAdded(name) ? this.#named?.get(kept) : undefined
+    if (before !== undefined) {
+      this.#set(kept, { text: before.text + keys, mode: before.mode })
+    } else if (keys === "") {
+      this.#named?.delete(kept)
+    } else {
+      this.#set(kept, { text: keys, mode: "character" })
+    }
   }
 
   /**
@@ -110,7 +140,7 @@ export class Registers {
     if (isPart) {
       this.#set("-", taken)
     }
-    this.#last = taken
+    this.#lastName = isPart ? "-" : "1"
   }
 
   /** Remembers what was copied to the clipboard, which does not say whether it was whole lines. */
@@ -118,13 +148,12 @@ export class Registers {
     this.#set(clipboardRegister, taken)
   }
 
-  /** Writes to a register, or adds to it when its name is a capital. Returns what it then holds. */
-  #write(name: string, taken: RegisterText): RegisterText {
-    const kept = name === '"' ? "0" : registerName(name)
-    const before = /^[A-Z]$/.test(name) ? this.#named?.get(kept) : undefined
-    const text = before === undefined ? taken : added(before, taken)
-    this.#set(kept, text)
-    return text
+  /** Writes to a register, or adds to it when its name is a capital. Returns the name it is kept under. */
+  #write(name: string, taken: RegisterText): string {
+    const kept = keptName(name)
+    const before = isAdded(name) ? this.#named?.get(kept) : undefined
+    this.#set(kept, before === undefined ? taken : added(before, taken))
+    return kept
   }
 
   #set(name: string, text: RegisterText): void {

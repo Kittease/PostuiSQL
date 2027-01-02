@@ -113,7 +113,7 @@ export function valueEditorActions(app: App): readonly Action[] {
       { label: "cancel", pinned: true },
       () => {
         const vim = state.valueEditor?.editor.vim
-        if (vim === undefined || vim.mode === "normal") {
+        if (vim === undefined || (vim.mode === "normal" && vim.playing === undefined)) {
           leaveValue(state)
         } else {
           vim.settle()
