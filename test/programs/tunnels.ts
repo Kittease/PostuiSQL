@@ -13,6 +13,7 @@ import { makeFolder } from "../../src/config/disk.ts"
 import { ConnectionError, isCancelled } from "../../src/core/errors.ts"
 import { systemSsh, type TunnelSettings, type TunnelTarget } from "../../src/ssh/tunnel.ts"
 import { Tunnels } from "../../src/ssh/tunnels.ts"
+import { timeLimit } from "../helpers/speed.ts"
 
 const [, , what = "", folder = "", ...command] = process.argv
 const server = { user: null, host: "bastion", port: null }
@@ -56,6 +57,11 @@ async function untilReached(modes: string): Promise<void> {
   }
 }
 
+/**
+ * Whether the system still knows a process. Natively on Windows, that is also true for one that ended, as
+ * long as another program has a handle on it: scriptc 0.6.0 only opens the process, where Node also reads
+ * whether it ended. So a true answer just after the end proves nothing: wait with `untilGone`.
+ */
 function isRunning(pid: number): boolean {
   try {
     process.kill(pid, 0)
@@ -65,10 +71,21 @@ function isRunning(pid: number): boolean {
   }
 }
 
+/** Waits for a process to be gone, and gives up after a time that only a process that stays can take. */
 async function untilGone(pid: number): Promise<void> {
-  while (isRunning(pid)) {
+  const end = performance.now() + timeLimit(5000)
+  while (isRunning(pid) && performance.now() < end) {
     await wait(10)
   }
+}
+
+/** How many of these `ssh` stay. */
+async function leftOf(modes: string): Promise<number> {
+  const pids = pidsOf(modes)
+  for (const pid of pids) {
+    await untilGone(pid)
+  }
+  return pids.filter(isRunning).length
 }
 
 /** Connects, and says which start of `ssh` answers, counted from 1. */
@@ -118,9 +135,16 @@ async function compare(): Promise<void> {
     await wait(10)
     await two.port()
   }
-  console.log(`after its end: ${await answerOf(await two.port(), "open")}`)
+  const reopened = await two.port()
+  console.log(`after its end: ${await answerOf(reopened, "open")}`)
   await two.close()
-  console.log(`left: ${pidsOf("open").filter(isRunning).length}`)
+  if (process.platform !== "win32") {
+    // At once, as `close` waits for the end.
+    console.log(`left: ${pidsOf("open").filter(isRunning).length}`)
+  } else {
+    console.log(`left: ${await leftOf("open")}`)
+  }
+  console.log(`after the last close: ${await answerOf(reopened, "open")}`)
 
   // The same mode several times gives each case a folder of its own.
   const refusing = new Tunnels(settingsOf("open,open"))
@@ -159,12 +183,7 @@ async function compare(): Promise<void> {
   console.log(await silent)
   const slow = settingsOf("silent,silent")
   console.log(await failureOf({ command: slow.command, limitMs: 1500, findPort }))
-  for (const modes of ["silent", "silent,silent"]) {
-    for (const pid of pidsOf(modes)) {
-      await untilGone(pid)
-    }
-  }
-  console.log("no ssh is left")
+  console.log(`left: ${(await leftOf("silent")) + (await leftOf("silent,silent"))}`)
 }
 
 /** Holds two tunnels that ask nothing, and one that can. */

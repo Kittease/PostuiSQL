@@ -67,6 +67,7 @@ test("tunnels do the same natively as with Node", () => {
 after the first close: ssh 1
 after its end: ssh 2
 left: 0
+after the last close: closed
 a closed port: closed
 unreachable: bastion cannot reach db.internal:1. The host and the port are those that the SSH server sees.
 taken twice: ssh 3
@@ -74,7 +75,7 @@ ssh-login: bastion refused the login. Run \`ssh bastion\` once in a terminal to 
 unreachable: The ssh program was not found. Install OpenSSH, or remove the SSH server of the profile.
 cancelled
 timeout: bastion did not open the tunnel in 1.5 seconds. Check its address, its port and your network.
-no ssh is left
+left: 0
 `,
     stderr: "",
   })
