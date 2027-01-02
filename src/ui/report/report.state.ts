@@ -69,6 +69,8 @@ export class OpenedReport {
   stop: (() => void) | null = null
   /** Gives up the next automatic refresh, or null when none is due. */
   unschedule: (() => void) | null = null
+  /** Whether the time of an automatic refresh came while its connection was behind. */
+  isDue = false
   /** Whether it was closed: nothing it still waits for matters any more. */
   ended = false
   /** The columns it was last drawn in. Only `drawDashboard` writes it. */

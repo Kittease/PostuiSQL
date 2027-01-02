@@ -279,6 +279,7 @@ function startRefresh(
 ): void {
   opened.unschedule?.()
   opened.unschedule = null
+  opened.isDue = false
   const { report, grid } = app.state
   const stopped = new AbortController()
   // The rows that the report hides must not keep the connection busy.
@@ -394,17 +395,28 @@ function schedule(app: App, opened: OpenedReport): void {
   }
   opened.unschedule = services.clock.after(opened.refreshSeconds * 1000, () => {
     opened.unschedule = null
-    const { connection } = state.session
-    if (connection === null || state.report.refreshing > 0 || opened.blocks.length === 0) {
-      return
-    }
-    // The user did not ask for this one: nothing is said when it has to wait for the next time.
-    if (connection.transactionState === "idle") {
-      startRefresh(app, opened, connection, null)
-    } else {
-      schedule(app, opened)
-    }
+    refreshDue(app, opened)
   })
+}
+
+/**
+ * Makes the automatic refresh whose time has come. Behind another connection it waits until the report
+ * is on the screen again: nothing is sent for what nobody sees.
+ */
+export function refreshDue(app: App, opened: OpenedReport): void {
+  const { state } = app
+  opened.isDue = !app.isShown()
+  const { connection } = state.session
+  const { length } = opened.blocks
+  if (opened.isDue || connection === null || state.report.refreshing > 0 || length === 0) {
+    return
+  }
+  // The user did not ask for this one: nothing is said when it has to wait for the next time.
+  if (connection.transactionState === "idle") {
+    startRefresh(app, opened, connection, null)
+  } else {
+    schedule(app, opened)
+  }
 }
 
 /** Starts the report again on the connection that replaces the one it ran on, if there is one. */

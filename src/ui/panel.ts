@@ -109,6 +109,8 @@ export interface Feature {
    * connection, or guard `quit`.
    */
   open?: (app: App) => void
+  /** Called for a workspace each time it replaces another one on the screen: to do what waited for it. */
+  show?: (app: App) => void
   /** Called for each workspace when it closes, with the interface or before: to end its work. */
   close?: (app: App) => void
   /**

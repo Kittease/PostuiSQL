@@ -369,6 +369,9 @@ export function createShell(
       // Otherwise it is closing, and its transaction with it.
       tellTransaction(from.workspace.app, app.state)
     }
+    for (const feature of features) {
+      feature.show?.(app)
+    }
     followWorkspaces()
     redraw()
   }
