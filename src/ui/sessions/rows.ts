@@ -166,8 +166,9 @@ export function describeSession(
     parts.push(`waits for a lock${blockedBy.length === 0 ? "" : ` that ${holders}`}`)
   } else if (state === "hidden") {
     parts.push("what it does is hidden")
-  } else if (state !== "running" && statement !== null) {
-    parts.push("runs nothing, and ran this last")
+  } else if (state !== "running" && (isProgram || statement !== null)) {
+    // MySQL and MariaDB do not tell what it ran last.
+    parts.push(`runs nothing${statement === null ? "" : ", and ran this last"}`)
   }
   return parts
 }

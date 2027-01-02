@@ -2,13 +2,19 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { openUiTest, type UiTest } from "../../../test/helpers/ui.ts"
 import { createFakeServices, type FakeServices } from "../../core/fakes/index.ts"
-import { ConnectionError, PgError, type Profile, Secret } from "../../core/index.ts"
+import {
+  ConnectionError,
+  PgError,
+  type Profile,
+  Secret,
+  type ServerSession,
+} from "../../core/index.ts"
 import { addNotification } from "../actions.ts"
 import { bufferTitles } from "../buffers/titles.ts"
 import { confirm } from "../components/dialog.ts"
 import { currentItem } from "../components/list.ts"
 import { disconnect } from "../session.ts"
-import { writeSeconds } from "./rows.ts"
+import { describeSession, layRows, writeSeconds } from "./rows.ts"
 import { sessionsDelayMs } from "./sessions.ts"
 import { answerSessions, type FakeSession, sampleSessions } from "./testing.ts"
 
@@ -171,6 +177,32 @@ describe("on the screen", () => {
     assert.match(ui.screen(), /waits for a lock that 11, 12, 13 hold/)
     await press(ui, "j")
     assert.match(ui.screen(), /› 14 .*waits for a lock/)
+  })
+
+  test("what MySQL and MariaDB do not tell is left out", () => {
+    const session: ServerSession = {
+      id: 9,
+      startedAt: null,
+      origin: "client",
+      user: "app",
+      database: null,
+      application: null,
+      client: "10.0.4.17",
+      state: "in-transaction",
+      stateSeconds: 5,
+      transactionSeconds: 70,
+      blockedBy: [],
+      statement: null,
+      statementId: null,
+    }
+    assert.deepEqual(describeSession(session, 0, null, true), [
+      "a program from 10.0.4.17",
+      "transaction open for 1 min",
+      "runs nothing",
+    ])
+    const { header, labels } = layRows([{ id: "9 ", session, sql: null }], 116, 9)
+    assert.match(header, /^id +user +database +application +state +for +statement$/)
+    assert.match(labels[0] ?? "", /^9 +app +\(you\) +in transaction +5 s$/)
   })
 
   test("control characters of another program are not sent to the terminal", async () => {
