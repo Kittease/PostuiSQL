@@ -2,6 +2,7 @@
 import { type Color, clusterAt, clusterEnd, truncate, widthOf, wrap } from "tui"
 import { nameOf } from "./buffers/buffers.ts"
 import { isReadOnly } from "./capability.ts"
+import { connectionNumber } from "./connection-name.ts"
 import { type Area, put } from "./draw.ts"
 import type { Mode } from "./keymap/keymap.ts"
 import { describeProfile } from "./profile-name.ts"
@@ -27,6 +28,8 @@ interface StatusTexts {
   /** The column after the mode. */
   readonly from: number
   readonly profile: string
+  /** Which connection it is among several, or an empty string. */
+  readonly number: string
   readonly open: string
   readonly badge: string
   readonly queued: string
@@ -38,6 +41,7 @@ interface StatusTexts {
 
 function textsOf(state: AppState, mode: Mode): StatusTexts {
   const profile = describeProfile(state) ?? "not connected"
+  const number = connectionNumber(state)
   const name = openName(state)
   const open = name === null ? "" : ` › ${name}`
   const badge = isReadOnly(state) ? " READ-ONLY " : ""
@@ -45,7 +49,8 @@ function textsOf(state: AppState, mode: Mode): StatusTexts {
   const queued = length === 0 ? "" : `${length} queued`
   const kept = [badge, queued].reduce((sum, part) => sum + (part === "" ? 0 : 2 + widthOf(part)), 0)
   const from = widthOf(mode) + 3
-  return { from, profile, open, badge, queued, kept, wanted: widthOf(profile + open) + kept }
+  const wanted = widthOf(profile + number + open) + kept
+  return { from, profile, number, open, badge, queued, kept, wanted }
 }
 
 /** What follows a message: how many others wait behind it. */
@@ -129,9 +134,9 @@ function drawDescription(area: Area, column: number, parts: readonly string[], e
 }
 
 /**
- * Draws the status line: the mode, the profile and its database when it is another, what is open,
- * how many changes are queued, the keys typed so far, and the first notification. Where the profile
- * is connected to is only there when there is room left.
+ * Draws the status line: the mode, the profile and its database when it is another, which connection
+ * it is when several are open, what is open, how many changes are queued, the keys typed so far, and
+ * the first notification. Where the profile is connected to is only there when there is room left.
  *
  * @param isApart whether the notification has rows of its own, which `drawMessage` draws.
  */
@@ -149,7 +154,7 @@ export function drawStatus(
     bold: true,
   })
   const texts = textsOf(state, mode)
-  const { from, profile, open, badge, queued, kept } = texts
+  const { from, profile, number, open, badge, queued, kept } = texts
   const pendingWidth = pending === "" ? 0 : 2 + widthOf(pending)
   const notification = state.notifications.at(0)
   let right = rect.columns
@@ -173,8 +178,9 @@ export function drawStatus(
   }
 
   const names = end - from - kept
-  const shownProfile = truncate(profile, Math.max(0, names))
-  let column = put(area, from, 0, shownProfile, {
+  // The number stays when the name is cut.
+  const shownProfile = truncate(profile, Math.max(0, names - widthOf(number)))
+  let column = put(area, from, 0, truncate(shownProfile + number, Math.max(0, names)), {
     fg: state.profile === null ? theme.muted : theme.text,
     bold: state.profile !== null,
   })
