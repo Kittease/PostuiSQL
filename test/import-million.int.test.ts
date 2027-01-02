@@ -14,11 +14,10 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, test } from "node:test"
-import { setFlagsFromString } from "node:v8"
-import { runInNewContext } from "node:vm"
 import { openTable } from "../src/ui/open-table.ts"
 import { createTestDatabase } from "./helpers/db.ts"
 import { createTestProject, type TestInterface } from "./helpers/interface.ts"
+import { usedMemory as usedMegabytes } from "./helpers/memory.ts"
 
 const db = createTestDatabase()
 const { hostname, port } = new URL(db.url())
@@ -74,11 +73,7 @@ async function startImport(ui: TestInterface, file: string): Promise<void> {
 
 /** The bytes in use once what nothing holds is freed. */
 function usedMemory(): number {
-  setFlagsFromString("--expose-gc")
-  const collect: () => void = runInNewContext("gc")
-  collect()
-  const { heapUsed, external } = process.memoryUsage()
-  return heapUsed + external
+  return usedMegabytes() * 1024 * 1024
 }
 
 const lastMessage = (ui: TestInterface) => ui.app.state.notifications.at(-1)?.message
