@@ -15,7 +15,7 @@ export async function openConnection(
 ): Promise<Connection> {
   const secret = password === null ? null : new Secret(password)
   const session = await connect(target, password, options)
-  const { timeoutMs, applicationName, statementTimeoutMs, serverOptions } = options
+  const { timeoutMs, applicationName, statementTimeoutMs, serverOptions, route } = options
   return new LastingConnection(session, (signal) =>
     connect(target, secret === null ? null : secret.reveal(), {
       signal,
@@ -23,6 +23,7 @@ export async function openConnection(
       applicationName,
       statementTimeoutMs,
       serverOptions,
+      route,
     }),
   )
 }

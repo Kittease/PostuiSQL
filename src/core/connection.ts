@@ -94,12 +94,30 @@ export interface RequestOptions {
   readonly timeoutMs?: number
 }
 
+/**
+ * A way to the server of a target other than its address: a port of this machine that leads to it,
+ * such as that of a tunnel. The target keeps the name of the server, for the messages and for the
+ * check of its certificate. A target whose host is a Unix socket has no use for one.
+ */
+export interface Route {
+  /**
+   * Gives the port of 127.0.0.1 to connect to, once the way is open. It is asked again for each
+   * session and each cancel, since a way that closed can open again on another port.
+   *
+   * It has its own limit of time. Rejects with a `ConnectionError`, or as cancelled when `signal` is
+   * aborted.
+   */
+  open(signal: AbortSignal | undefined): Promise<number>
+}
+
 /** What a new session can be opened with, besides where it goes. */
 export interface SessionOptions extends RequestOptions {
   /** What the server calls the program, in its list of sessions for example. */
   readonly applicationName?: string | undefined
   /** Command-line options for the server session, such as `-c search_path=sales`. */
   readonly serverOptions?: string | undefined
+  /** How to reach the server when it is not by its address. The connection keeps it, to open again. */
+  readonly route?: Route | undefined
 }
 
 /** Options of `openPortal`. */

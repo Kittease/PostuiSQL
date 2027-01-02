@@ -6,6 +6,7 @@ import type {
   Portal,
   PortalOptions,
   RequestOptions,
+  Route,
   ServerInfo,
   SslMode,
   Transaction,
@@ -48,6 +49,8 @@ export interface ConnectOptions extends RequestOptions {
   readonly statementTimeoutMs?: number
   /** Command-line options for the server session, such as `-c search_path=sales`. */
   readonly serverOptions?: string
+  /** As in `SessionOptions`. `timeoutMs` only starts once it is open. */
+  readonly route?: Route | undefined
 }
 
 /**
@@ -62,9 +65,16 @@ export async function connect(
   password: string | null,
   options: ConnectOptions = {},
 ): Promise<SessionConnection> {
-  const { signal, timeoutMs = defaultTimeoutMs } = options
+  const { signal, timeoutMs = defaultTimeoutMs, route } = options
   if (signal?.aborted) {
     throw cancelledError()
+  }
+  let routePort: number | undefined
+  if (route !== undefined) {
+    routePort = await route.open(signal)
+    if (signal?.aborted) {
+      throw cancelledError()
+    }
   }
   const secret = password === null ? undefined : new Secret(password)
   const sockets = new SocketList()
@@ -82,7 +92,7 @@ export async function connect(
         clearTimeout(timer)
         signal?.removeEventListener("abort", abort)
       }
-      open(target, secret, options, sockets).then(resolve, reject)
+      open(target, secret, options, sockets, routePort).then(resolve, reject)
     })
   } catch (error) {
     sockets.destroy()
@@ -98,13 +108,14 @@ async function open(
   password: Secret | undefined,
   options: ConnectOptions,
   sockets: SocketList,
+  routePort: number | undefined,
 ): Promise<SessionConnection> {
   // Without encryption there is nothing to bind the login to.
   if (target.sslMode !== "prefer" || target.channelBinding === "require") {
-    return openWith(target.sslMode, target, password, options, sockets, [])
+    return openWith(target.sslMode, target, password, options, sockets, routePort, [])
   }
   try {
-    return await openWith("prefer", target, password, options, sockets, [])
+    return await openWith("prefer", target, password, options, sockets, routePort, [])
   } catch (error) {
     if (sockets.destroyed || !(error instanceof Error) || !blamesEncryption(error)) {
       throw error
@@ -116,7 +127,7 @@ async function open(
         ? error.message
         : `${addressOf(target)} refused the encrypted connection: ${error.message}.`
     try {
-      return await openWith("disable", target, password, options, sockets, [
+      return await openWith("disable", target, password, options, sockets, routePort, [
         unencryptedWarning(reason),
       ])
     } catch (second) {
@@ -142,10 +153,14 @@ async function openWith(
   password: Secret | undefined,
   options: ConnectOptions,
   sockets: SocketList,
+  routePort: number | undefined,
   known: readonly string[],
 ): Promise<SessionConnection> {
-  const { socket, encrypted, certificate } = await openSocket(target, sslMode, (opened) =>
-    sockets.add(opened),
+  const { socket, encrypted, certificate } = await openSocket(
+    target,
+    sslMode,
+    (opened) => sockets.add(opened),
+    routePort,
   )
   const mode = target.channelBinding ?? "prefer"
   if (mode === "require" && !encrypted) {
@@ -166,7 +181,8 @@ async function openWith(
     const warnings = await logIn(channel, target, authenticator, options, encrypted)
     const setup = await setUpSession((sql) => runQuery(channel, sql), serverLimit(options))
     const server = describeServer(channel, encrypted)
-    return new ServerSession(channel, target, server, setup, [...known, ...warnings])
+    const told = [...known, ...warnings]
+    return new ServerSession(channel, target, server, setup, told, options.route)
   } catch (error) {
     throw error instanceof AuthenticationError ? toConnectionError(error) : error
   }
@@ -312,6 +328,7 @@ class ServerSession implements SessionConnection {
   readonly #parameterTypes: CodecRegistry
   readonly #requests = new Requests(() => this.#sendCancel())
   readonly #runner: Runner
+  readonly #route: Route | undefined
   /** Whether the transaction is one of `transaction`, which tells its caller about a drop. */
   #ownTransaction = false
 
@@ -321,8 +338,10 @@ class ServerSession implements SessionConnection {
     server: ServerInfo,
     setup: SessionSetup,
     warnings: readonly string[],
+    route: Route | undefined,
   ) {
     this.#channel = channel
+    this.#route = route
     this.target = target
     this.server = server
     this.warnings = [...warnings, ...setup.warnings]
@@ -450,7 +469,8 @@ class ServerSession implements SessionConnection {
         "This server does not let a statement be cancelled. Wait for its end, or close the connection.",
       )
     }
-    return sendCancelRequest(this.target, this.server.encrypted, key, this.#channel.gone)
+    const { encrypted } = this.server
+    return sendCancelRequest(this.target, encrypted, key, this.#channel.gone, this.#route)
   }
 }
 

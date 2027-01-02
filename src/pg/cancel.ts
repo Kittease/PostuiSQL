@@ -1,4 +1,4 @@
-import type { ConnectionTarget } from "../core/connection.ts"
+import type { ConnectionTarget, Route } from "../core/connection.ts"
 import { ConnectionError } from "../core/errors.ts"
 import type { CancelRequest } from "../core/requests.ts"
 import type { BackendKey } from "./channel.ts"
@@ -14,14 +14,18 @@ const deliveryMs = 5000
  *
  * @param encrypted whether that session is encrypted: the key is then never sent in clear text.
  * @param sessionGone settles when that session is over, and has nothing left to cancel.
+ * @param route how that session reaches the server, when it is not by its address.
  */
 export function sendCancelRequest(
   target: ConnectionTarget,
   encrypted: boolean,
   key: BackendKey,
   sessionGone: Promise<void>,
+  route: Route | undefined,
 ): CancelRequest {
   const sockets = new SocketList()
+  // For a route that is opening: nobody needs it for this request any more.
+  const abort = new AbortController()
   let sent = false
   let settle = () => {}
   const settled = new Promise<void>((resolve) => {
@@ -31,6 +35,7 @@ export function sendCancelRequest(
     const end = () => {
       clearTimeout(timer)
       sockets.destroy()
+      abort.abort()
       settle()
     }
     const timer = setTimeout(() => {
@@ -43,7 +48,7 @@ export function sendCancelRequest(
     const beforeSending = () => {
       sent = true
     }
-    deliver(target, encrypted, key, sockets, beforeSending).then(
+    deliver(target, encrypted, key, sockets, beforeSending, route, abort.signal).then(
       () => {
         resolve()
         end()
@@ -78,9 +83,18 @@ async function deliver(
   key: BackendKey,
   sockets: SocketList,
   beforeSending: () => void,
+  route: Route | undefined,
+  signal: AbortSignal,
 ): Promise<void> {
-  const opened = await openSocket(target, encrypted ? target.sslMode : "disable", (socket) =>
-    sockets.add(socket),
+  const routePort = route === undefined ? undefined : await route.open(signal)
+  if (sockets.destroyed) {
+    return
+  }
+  const opened = await openSocket(
+    target,
+    encrypted ? target.sslMode : "disable",
+    (socket) => sockets.add(socket),
+    routePort,
   )
   if (encrypted && !opened.encrypted) {
     throw new ConnectionError(

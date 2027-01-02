@@ -75,17 +75,19 @@ export function addressOf(target: ConnectionTarget): string {
  * or to give up earlier.
  *
  * @param sslMode replaces the mode of the target.
+ * @param routePort the port that a `Route` gave, to connect to in place of the address of the target.
  */
 export async function openSocket(
   target: ConnectionTarget,
   sslMode: SslMode,
   track: (socket: net.Socket) => void,
+  routePort?: number,
 ): Promise<OpenSocket> {
   const encrypts = sslMode !== "disable" && !isLocalSocket(target)
   // Read first, so that a wrong path is reported before anything is sent.
   const authorities =
     encrypts && checksCertificate(target, sslMode) ? readAuthorities(target) : null
-  const socket = await dial(target, track)
+  const socket = await dial(target, track, routePort)
   if (!encrypts) {
     return { socket, encrypted: false, certificate: null }
   }
@@ -133,14 +135,24 @@ function readAuthorities(target: ConnectionTarget): string[] {
   return [text]
 }
 
-function dial(target: ConnectionTarget, track: (socket: net.Socket) => void): Promise<net.Socket> {
+function dial(
+  target: ConnectionTarget,
+  track: (socket: net.Socket) => void,
+  routePort: number | undefined,
+): Promise<net.Socket> {
   return new Promise((resolve, reject) => {
     const local = isLocalSocket(target)
+    const routed = routePort !== undefined && !local
     const socket = local
       ? net.connect({ path: addressOf(target) })
-      : net.connect({ host: target.host, port: target.port })
+      : net.connect({
+          host: routed ? "127.0.0.1" : target.host,
+          port: routePort ?? target.port,
+        })
     // Both stay for the life of the socket: an error without a listener would stop the program.
-    socket.on("error", (error: Error) => reject(dialError(error, target)))
+    socket.on("error", (error: Error) =>
+      reject(routed ? routeError(target) : dialError(error, target)),
+    )
     socket.on("close", () => reject(droppedError(target)))
     socket.once("connect", () => {
       if (!local) {
@@ -248,6 +260,14 @@ function dialError(error: Error, target: ConnectionTarget): ConnectionError {
         `${address} cannot be reached: ${error.message}. Check the host, the port and your network.`,
       )
   }
+}
+
+/** The error of a route that closed since it gave its port: the server itself was not reached. */
+function routeError(target: ConnectionTarget): ConnectionError {
+  return new ConnectionError(
+    "unreachable",
+    `The tunnel to ${addressOf(target)} closed before it was used. Try again.`,
+  )
 }
 
 /** The error of a server that did not answer in time. */

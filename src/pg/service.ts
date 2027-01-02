@@ -57,6 +57,7 @@ export function createConnectionService(system: System = currentSystem()): Conne
           timeoutMs: options.timeoutMs ?? fromEnvironment,
           applicationName: params.applicationName,
           serverOptions: params.options,
+          route: options.route,
         },
       )
     },
