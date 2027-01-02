@@ -1,6 +1,7 @@
 // What an engine tells about the sessions of its server, and how it stops one of them.
 import type { Connection, RequestOptions } from "./connection.ts"
 import { RefusedError } from "./errors.ts"
+import type { Value } from "./result.ts"
 
 /**
  * What a session is doing:
@@ -28,7 +29,10 @@ export type SessionStop = "cancel" | "end"
 export interface ServerSession {
   /** Its number on the server, as `Connection.sessionId`. */
   readonly id: number
-  /** When it started, in UTC and to the last digit that the server keeps. Null when hidden. */
+  /**
+   * When it started, in UTC and to the last digit that the server keeps. Null when hidden, and when
+   * the server does not keep it.
+   */
   readonly startedAt: string | null
   readonly origin: SessionOrigin
   readonly user: string | null
@@ -40,16 +44,19 @@ export interface ServerSession {
   readonly state: SessionState
   /** For how long it has been in that state. One that waits counts from the start of its statement. */
   readonly stateSeconds: number | null
-  /** For how long its transaction has been open, that of a single statement included. */
+  /**
+   * For how long its transaction has been open, that of a single statement included. Null without
+   * one, and when the server does not tell.
+   */
   readonly transactionSeconds: number | null
   /**
    * The sessions that hold what it waits for. It can be empty while the session waits: a transaction
-   * that was prepared holds locks without a session.
+   * that was prepared holds locks without a session, and a server does not tell of every lock.
    */
   readonly blockedBy: readonly number[]
   /**
-   * What it runs, or the last one that it ran. The server can cut it. Ask `hasPassword` of `src/sql`
-   * before you show it.
+   * What it runs, or the last one that it ran when the server keeps it. The server can cut it. Ask
+   * `hasPassword` of `src/sql` before you show it.
    */
   readonly statement: string | null
   /** Tells this statement from the next one of the session. Only the engine understands it. */
@@ -110,6 +117,27 @@ export function checkStop({ target }: Connection, session: ServerSession, how: S
   if (reason !== null) {
     throw new RefusedError(reason)
   }
+}
+
+/** A duration of a server, such as `12.9`, for the fields of a session. */
+export function wholeSeconds(seconds: Value | undefined): number | null {
+  // The clock of the server can be set back.
+  return seconds ? Math.max(0, Math.floor(Number(seconds))) : null
+}
+
+/**
+ * The sessions of a text such as `8151,8170`, for `blockedBy`. A server can repeat one, and gives 0
+ * for a transaction that was prepared.
+ */
+export function idsIn(lockers: Value | undefined): number[] {
+  const ids: number[] = []
+  for (const text of (lockers ?? "").split(",")) {
+    const id = Number(text)
+    if (id !== 0 && !ids.includes(id)) {
+      ids.push(id)
+    }
+  }
+  return ids
 }
 
 /** Those to look at first come first. */

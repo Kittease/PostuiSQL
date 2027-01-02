@@ -2,6 +2,7 @@
 import {
   type Connection,
   checkStop,
+  idsIn,
   inSessionOrder,
   type RequestOptions,
   type ServerSession,
@@ -11,6 +12,7 @@ import {
   type SessionState,
   type SessionStop,
   type Value,
+  wholeSeconds,
 } from "../../core/index.ts"
 
 /** A time as `stopSql` compares it: to the microsecond, whatever the settings of the session. */
@@ -100,23 +102,6 @@ function originOf(type: Value | undefined, database: Value | undefined): Session
     return "client"
   }
   return type === "autovacuum worker" ? "server-task" : "server"
-}
-
-function wholeSeconds(seconds: Value | undefined): number | null {
-  // The clock of the server can be set back.
-  return seconds ? Math.max(0, Math.floor(Number(seconds))) : null
-}
-
-/** The server can repeat an id, and gives 0 for a transaction that was prepared. */
-function idsIn(lockers: Value | undefined): number[] {
-  const ids: number[] = []
-  for (const text of (lockers ?? "").split(",")) {
-    const id = Number(text)
-    if (id !== 0 && !ids.includes(id)) {
-      ids.push(id)
-    }
-  }
-  return ids
 }
 
 /**
