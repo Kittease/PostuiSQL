@@ -2433,7 +2433,7 @@ The first four change nothing that a user can see, and leave both guards green.
 
 ## Backups
 
-Designed in TSQL-236. What finds a tool, runs it and keeps its file is built (TSQL-277). No engine uses it yet, and there is no command. A backup is one file with a whole database, made by a command that a scheduler can run. It only reads the database.
+Designed in TSQL-236. What finds a tool, runs it and keeps its file is built (TSQL-277), and PostgreSQL uses it (TSQL-278). There is no command yet. A backup is one file with a whole database, made by a command that a scheduler can run. It only reads the database.
 
 ```sh
 postuisql backup run shop --to ~/postuisql-backups --keep 14
@@ -2525,7 +2525,9 @@ postuisql backup run shop --to ~/postuisql-backups --keep 14
 | Restored with | `pg_restore` | `gunzip -c ... \| mysql` | `gunzip -c ... \| mariadb` | a copy of the file |
 | Not in it | roles, tablespaces, other databases | accounts, other databases | the same | nothing |
 
-- **PostgreSQL.** The custom format leaves the choices to the restore: one schema, one table, without the owners, several at a time. `pg_restore -f -` gives its SQL. `pg_restore --list` is no check: it accepts a file that was cut. Reading it all refuses one that was cut, and one with a single wrong bit.
+- **PostgreSQL.** The custom format leaves the choices to the restore: one schema, one table, without the owners, several at a time. `pg_restore -f -` gives its SQL. `pg_restore --list` is no check: it accepts a file that was cut. Reading it all refuses one that was cut, and one with a single wrong bit in the rows, which have a sum. The definitions, at the start of the file, have none: of 150 wrong bits there, `pg_restore` took 127.
+  - `pg_restore` is the one beside `pg_dump`. It is looked for before the backup starts.
+  - `--schema` takes a pattern, so each name is in quotes. With `--strict-names`, a schema that is missing makes the backup fail; otherwise it would only be left out when another one is there.
   - `pg_dump` must be of the major version of the server or a later one: it refuses a newer server. An older one in `PATH` is passed over for a later one elsewhere.
   - It takes `--lock-wait-timeout`, of a minute. Without it, a backup would wait for ever behind a table that somebody locked.
   - While it runs, it holds `ACCESS SHARE` on every table. Reading and writing go on, but an `ALTER TABLE` waits for its end, and what comes after that one on the same table waits too. So a backup is for a quiet hour.
@@ -2544,6 +2546,10 @@ postuisql backup run shop --to ~/postuisql-backups --keep 14
 - **The password** is in a variable of this one program, `PGPASSWORD` or `MYSQL_PWD`. It is not in its arguments, which everybody can list, nor in a file. The same user and the administrator can read it while the tool runs, on most systems. MySQL says that `MYSQL_PWD` will be removed one day: `mysqldump` 8.4 and 9 accept it. On macOS and Linux, `--defaults-file=/dev/stdin` works too and can take its place. Windows has no such file.
 - **Encryption** is that of the profile, or nothing: a mode that the tool does not have is refused (`4`), never weakened.
   - `verify-full` without authorities means those of the system for us, and the file `~/.postgresql/root.crt` for libpq: it receives `sslrootcert=system`, which needs `pg_dump` 16. libpq refuses this value with `verify-ca`, so that mode needs the `sslrootcert` of the profile.
+  - libpq also reads files of the home directory by itself: `~/.postgresql/root.crt`, with which `require` refuses a certificate that we accept and `prefer` goes on without encryption, a client certificate, and the pgpass file. It is given the name of a file that is not there in place of each.
+  - `PGGSSENCMODE=disable`: with a ticket of Kerberos, libpq would use that encryption, and check no certificate.
+  - A `channel_binding` of the profile needs `pg_dump` 13, since an older one ignores it.
+  - A `pg_dump` that is too old for one of these is passed over, as for a server that is newer. When there is no other, it is an error (`1`) that says which version to install.
   - The tools of MySQL and MariaDB check a certificate against a file only.
 
 ### Passwords when nobody is there
@@ -2722,6 +2728,7 @@ interface BackupPlan {
 - `findTool` runs `--version` of each program of the name, in `PATH` then in the usual folders, until one is recent enough. The engine reads the version. In a usual folder, one `*` stands for a part of a name, and the latest version comes first.
   - A folder of `PATH` that depends on the current one, such as `.`, is passed over on every system: this program receives a password, and PostuiSQL is started inside repositories.
   - The name of a program after `--tool` is looked for in `PATH`. Only a path can lead to the current folder.
+  - `WantedTool.variables` are given to it with `--version`. The `pg_dump` of Debian is a program that starts the one of a version: the newest when `PGHOST` is set, and that of the local server otherwise.
 - On Windows, Node and scriptc add what the system needs to the environment of every program, such as `SystemRoot` and `TEMP`.
 - A target behind an SSH server is refused by `Services.backups` until an engine can use its tunnel: without it, the tool would give the password to another server.
 - `gzipSync` compresses, one part of 1 MB after the other: gzip files put end to end are one gzip file. It adds 0.05 MB to a small program, and the streams of `node:zlib` 0.47 MB. `biome.json` should refuse those.
