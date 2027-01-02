@@ -140,9 +140,10 @@ async function useInterface(program: ConsoleProgram, form: "windows" | "plain"):
   const lines = screen.text().split("\n")
   const y = lines.findIndex((line) => line.includes(" 1050 "))
   await step("a click", click((lines[y] ?? "").indexOf("1050"), y), /row 15 of 64/)
-  await step("Shift+Tab", keys.shiftTab, /q quit/)
+  // The hints of the SQL editor, then those of the rows.
+  await step("Shift+Tab", keys.shiftTab, /Enter run · i insert/)
   await step("Tab", keys.tab, /dd delete/)
-  await step("Ctrl+k", keys.controlK, /q quit/)
+  await step("Ctrl+k", keys.controlK, /Enter run · i insert/)
   await step("Ctrl+j", keys.controlJ, /dd delete/)
   await step("?", keys.question, /1-\d+ of \d+/)
   show("the help")
@@ -153,8 +154,9 @@ async function useInterface(program: ConsoleProgram, form: "windows" | "plain"):
   await step("Esc again", keys.escape, /NORMAL/)
 
   program.resize(120, 40)
-  // The last line is the hints, now at the right place and as wide as the rest.
-  const resized = await program.shows(/^(?:.*\n){39}.*\? help$/, 10_000)
+  // The last line is the hints, now at the right place and as wide as the rest. They are those of the
+  // rows, where q quits: in the SQL editor, it records a macro.
+  const resized = await program.shows(/^(?:.*\n){39}.*dd delete.*\? help$/, 10_000)
   show("the screen at 120x40")
   if (!resized) {
     failures.push("FAILED the change of size")

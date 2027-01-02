@@ -816,6 +816,11 @@
       "reason": "TSQL-140 and TSQL-135 replaced the generated picture of the README with clips. It concerns the documentation only."
     },
     {
+      "name": "test/windows-console.int.test.ts › function useInterface",
+      "now": "703cecdcdcb5",
+      "reason": "TSQL-240 gives q of vim to the editor: it records a macro there, as its users expect. q still quits from every other panel, :q quits from the editor too, and editor.record = [] in [keys] gives q back. The hint of the editor no longer offers q."
+    },
+    {
       "name": "test/windows-console.int.test.ts › the interface in the console of Windows › `it takes ${title}, draws, and gives the console back`",
       "now": "81d302aa51bd",
       "reason": "TSQL-153 runs the program away from the profiles of the user. What is checked is the same."
