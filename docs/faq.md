@@ -72,7 +72,13 @@ It is no replacement for `sslmode = "verify-full"`, which refuses the wrong comp
 
 The encrypted connection ends somewhere before the server. On a network that you do not know, do not connect: someone may be listening. It can also be a proxy or a load balancer of your company or of your hosting provider, with a certificate of its own. If you trust it, write `channel_binding = "disable"` in the profile, or `?channel_binding=disable` at the end of the URL.
 
-Another message says that the login is not bound to the certificate of the server. You are connected, but the certificate is signed in a way that does not allow it, such as Ed25519. Use one signed with RSA or ECDSA on the server, or `channel_binding = "disable"` to no longer see the message. You only see it where PostuiSQL runs on Node. The executables cannot encrypt a connection to a server with an Ed25519 certificate: they refuse it, or with `sslmode = "prefer"` go on without encryption.
+Another message says that the login is not bound to the certificate of the server. You are connected, but the certificate is signed in a way that does not allow it, such as Ed25519. Use one signed with RSA or ECDSA on the server, or `channel_binding = "disable"` to no longer see the message. You only see it where PostuiSQL runs on Node. The executables cannot encrypt a connection to a server with an Ed25519 certificate: they refuse it, or with `sslmode = "prefer"` go on without encryption and say so.
+
+## PostuiSQL says that it connected without encryption. What can I do?
+
+With `sslmode = "prefer"`, the default, PostuiSQL encrypts the connection when it can, and goes on without when it cannot, as `psql` does. What you send and receive can then be read on the network. The message appears when the server offered encryption but it failed, or when the rules of a PostgreSQL server refused the encrypted connection. It gives the reason. Commands such as `postuisql query` write it on stderr, and their output and exit code stay the same. Nothing is said about a server that offers no encryption.
+
+To never connect this way, write `sslmode = "require"` in the profile, or `?sslmode=require` at the end of the URL: the connection is then refused. `verify-full` also checks that it is the right server. To get the encryption back, look at the reason: often it is the certificate of the server, such as one signed with Ed25519, which the executables cannot use.
 
 ## Does it read DATABASE_URL and `.env`?
 

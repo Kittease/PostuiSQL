@@ -261,6 +261,11 @@ describe("sslmode prefer", () => {
       const port = await halfEncrypted(handshake, welcome)
       const connection = await connect(target(port, { sslMode: "prefer" }), password)
       assert.equal(connection.server.encrypted, false)
+      assert.equal(connection.warnings.length, 1)
+      assert.match(
+        connection.warnings[0] ?? "",
+        /^PostuiSQL connected without encryption, which sslmode=require would refuse\. The connection to 127\.0\.0\.1:\d+ could not be encrypted: [^\n]+\. Check the TLS settings of the server\.$/,
+      )
       await connection.close()
       await assert.rejects(
         connect(target(port, { sslMode: "require" }), password),
@@ -268,6 +273,16 @@ describe("sslmode prefer", () => {
       )
     })
   }
+
+  test("says nothing when the server has no encryption to offer", async () => {
+    const connection = await connect(
+      target(await script("N", welcome, ready), { sslMode: "prefer" }),
+      password,
+    )
+    assert.equal(connection.server.encrypted, false)
+    assert.deepEqual(connection.warnings, [])
+    await connection.close()
+  })
 
   test("reports the TLS error when the server also refuses to go without", async () => {
     const refusal = serverError("FATAL", "28000", "no pg_hba.conf entry, no encryption")
@@ -303,6 +318,9 @@ describe("sslmode prefer", () => {
       if (code === "28000") {
         const connection = await attempt
         assert.equal(connection.server.encrypted, false)
+        assert.deepEqual(connection.warnings, [
+          `PostuiSQL connected without encryption, which sslmode=require would refuse. 127.0.0.1:${port} refused the encrypted connection: refused.`,
+        ])
         await connection.close()
         assert.equal(plainAttempts, 1)
       } else {

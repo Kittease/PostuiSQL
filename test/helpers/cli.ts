@@ -1,5 +1,5 @@
 // Runs the command line as its users do: in a process of its own, with profiles in files.
-import { spawnSync } from "node:child_process"
+import { execFile, spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -33,6 +33,11 @@ export interface CliProject {
   run(args: readonly string[], env?: Env, input?: string): CliResult
   /** Runs another executable the same way. */
   runWith(command: string, args: readonly string[], env?: Env, input?: string): CliResult
+  /**
+   * The same without blocking this process, for a command that connects to a server of the test. It
+   * runs with Node unless `executable` is given.
+   */
+  runBeside(args: readonly string[], env?: Env, executable?: string): Promise<CliResult>
 }
 
 /** Creates a project with the content of its `profiles.toml`. */
@@ -77,6 +82,18 @@ export function createCliProject(profiles: string): CliProject {
     return { status, stdout, stderr }
   }
 
+  function runBeside(args: readonly string[], env?: Env, executable?: string): Promise<CliResult> {
+    const [command, all] =
+      executable === undefined ? [process.execPath, [main, ...args]] : [executable, args]
+    const options = { cwd, env: environment(env), timeout: 180_000 }
+    return new Promise((resolve) => {
+      const child = execFile(command, all, options, (_error, stdout, stderr) =>
+        resolve({ status: child.exitCode, stdout, stderr }),
+      )
+      child.stdin?.end()
+    })
+  }
+
   return {
     directory,
     project,
@@ -85,6 +102,7 @@ export function createCliProject(profiles: string): CliProject {
     environment,
     run: (args, env, input) => runWith(process.execPath, [main, ...args], env, input),
     runWith,
+    runBeside,
   }
 }
 

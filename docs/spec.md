@@ -19,7 +19,7 @@ This document records the decisions taken before the backlog was written. A tick
   - An entry is filed under `PostuiSQL` and `user/<profile>`, or `repo:<directory>/<profile>` so that a cloned repository cannot receive the password of another one.
   - Resolution order: keychain, `PGPASSWORD`, pgpass, prompt. An unavailable keychain is reported and skipped.
 - **SSL** modes `disable`, `prefer` (default), `require`, `verify-ca`, `verify-full`, with the meaning libpq gives them.
-  - `prefer` tries again without encryption when the server fails to set it up, or when its rules refuse an encrypted connection. It does not after a wrong password.
+  - `prefer` tries again without encryption when the server fails to set it up, or when its rules refuse an encrypted connection. It does not after a wrong password. `Connection.warnings` then says why, and that `sslmode=require` would refuse it: on stderr for a command, as a message in the UI. A server that offers no encryption gives no warning. The client of MySQL and MariaDB does the same when the encryption fails.
   - `require` accepts any certificate, unless `sslrootcert` names authorities to check it against. A Unix socket is never encrypted.
   - **Channel binding** (`channel_binding`: `prefer` by default, `require`, `disable`, as libpq) is `SCRAM-SHA-256-PLUS` with `tls-server-end-point`. `require` sends nothing about the user without encryption, and no password unless the server offers it. Our own rules, where libpq differs:
     - When the server refuses what the client said about channel binding, someone is in between: `sslmode=prefer` then does not try again without encryption, and the message says it.

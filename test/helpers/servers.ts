@@ -9,6 +9,9 @@ import { fileURLToPath } from "node:url"
 /** What a request to cancel has in place of the version of the protocol. */
 const cancelRequestCode = 80877102
 
+/** What a request for encryption has there. */
+const sslRequestCode = 80877103
+
 /** A certificate of `test/fixtures/tls/` whose key is there too. */
 export type CertificateName = "server" | "self-signed" | "sha384" | "ed25519"
 
@@ -74,6 +77,60 @@ export function listenWithTls(
       server.pipe(secure)
     })
   })
+}
+
+/** The end of a TLS handshake that a server refuses (`handshake_failure`), before any encryption. */
+const handshakeFailure = Buffer.from([0x15, 3, 3, 0, 2, 2, 40])
+
+/**
+ * Listens in front of a server, and accepts to encrypt but fails each TLS handshake. The clients that
+ * ask for no encryption are passed on.
+ *
+ * @param protocol `requestLength` gives how many bytes of the first message ask for encryption, or 0
+ * when it does not, and `accepted` is what the server answers.
+ */
+export function listenWithBrokenTls(
+  serverPort: number,
+  protocol: { readonly requestLength: (first: Buffer) => number; readonly accepted: string },
+): Promise<number> {
+  return listen((client) => {
+    const server = connect(serverPort, "127.0.0.1")
+    server.on("error", () => {})
+    client.on("close", () => server.destroy())
+    server.pipe(client)
+    client.once("data", (first: Buffer) => {
+      const length = protocol.requestLength(first)
+      if (length === 0) {
+        server.on("close", () => client.destroy())
+        server.write(first)
+        client.pipe(server)
+        return
+      }
+      server.destroy()
+      client.write(protocol.accepted)
+      const fail = () => client.end(handshakeFailure)
+      // The handshake can come in the same bytes as the request.
+      if (first.length > length) {
+        fail()
+      } else {
+        client.once("data", fail)
+      }
+    })
+  })
+}
+
+/** How a client of PostgreSQL asks for encryption, for `listenWithBrokenTls`. */
+export const postgresqlTls = {
+  requestLength: (first: Buffer): number =>
+    first.length >= 8 && first.readInt32BE(4) === sslRequestCode ? 8 : 0,
+  accepted: "S",
+}
+
+/** How a client of MySQL or MariaDB asks for encryption. The server does not answer it. */
+export const mysqlTls = {
+  requestLength: (first: Buffer): number =>
+    first.length >= 36 && (first.readUInt32LE(4) & 0x800) !== 0 ? 36 : 0,
+  accepted: "",
 }
 
 /** Someone between the client and a server that has TLS, who reads all that they say. */

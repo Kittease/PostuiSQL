@@ -11,6 +11,7 @@ import {
   type Value,
 } from "../../../core/index.ts"
 import { maxTimeoutMs } from "../../../core/requests.ts"
+import { unencryptedWarning } from "../../../core/unencrypted.ts"
 import { AnswerReader, type TextResult } from "./answers.ts"
 import { int4, PacketReader, ProtocolViolation } from "./bytes.ts"
 import { Channel } from "./channel.ts"
@@ -90,7 +91,7 @@ export interface FetchedRows {
  * Opens a session on a server.
  *
  * With `sslMode` `prefer`, a server that offers encryption but fails to set it up is tried again
- * without encryption.
+ * without encryption, and `warnings` says why.
  *
  * Nothing here keeps the session of a read-only target from writing: see `openConnection`.
  *
@@ -140,26 +141,30 @@ async function open(
 ): Promise<Session> {
   if (settings.encrypted !== undefined) {
     const sslMode = settings.encrypted ? target.sslMode : "disable"
-    return openWith(sslMode, target, password, settings, sockets)
+    return openWith(sslMode, target, password, settings, sockets, [])
   }
   try {
-    return await openWith(target.sslMode, target, password, settings, sockets)
+    return await openWith(target.sslMode, target, password, settings, sockets, [])
   } catch (error) {
     const isTls = error instanceof ConnectionError && error.problem === "tls"
     if (target.sslMode !== "prefer" || !isTls || sockets.destroyed) {
       throw error
     }
     sockets.clear()
-    return openWith("disable", target, password, settings, sockets)
+    return openWith("disable", target, password, settings, sockets, [
+      unencryptedWarning(error.message),
+    ])
   }
 }
 
+/** @param known what the user should know already, whatever this try gives. */
 async function openWith(
   sslMode: SslMode,
   target: ConnectionTarget,
   password: Secret | null,
   settings: SessionSettings,
   sockets: SocketList,
+  known: readonly string[],
 ): Promise<Session> {
   try {
     const opened = await openSocket(
@@ -176,7 +181,7 @@ async function openWith(
     }
     const channel = new Channel(opened.socket, opened.sequence)
     const warnings = await logIn(channel, opened, target, password, settings)
-    const session = new Session(channel, target, opened, warnings)
+    const session = new Session(channel, target, opened, [...known, ...warnings])
     await settings.setUp?.(session)
     return session
   } catch (error) {

@@ -196,6 +196,16 @@
       "reason": "The fake server answers the second statement once it has received it, not after 50 ms. What the tests check is the same."
     },
     {
+      "name": "src/pg/connection.test.ts › sslmode prefer › `connects without encryption when the server ${name}`",
+      "now": "5ec4280d5102",
+      "reason": "The fall back of sslmode=prefer stays as it was, and is now also told with its reason"
+    },
+    {
+      "name": "src/pg/connection.test.ts › sslmode prefer › tries without encryption when the rules refuse it, but not on a wrong password",
+      "now": "9d19efb423b8",
+      "reason": "The fall back of sslmode=prefer stays as it was, and is now also told with its reason"
+    },
+    {
       "name": "src/pg/params.test.ts › connection strings › const refused",
       "now": "e1b701c465bc",
       "reason": "TSQL-116 gives PostgreSQL users channel_binding, as libpq has it: a URL with this option is now followed, where it was ignored with a warning. A wrong value is refused, as that of sslmode."

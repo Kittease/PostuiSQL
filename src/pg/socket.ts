@@ -4,6 +4,7 @@ import * as net from "node:net"
 import * as tls from "node:tls"
 import type { ConnectionTarget, SslMode } from "../core/connection.ts"
 import { ConnectionError } from "../core/errors.ts"
+import { tlsFailure } from "../core/unencrypted.ts"
 import { encodeSslRequest } from "./protocol/encode.ts"
 
 /** Time without traffic after which the system checks that the server is still there. */
@@ -289,7 +290,7 @@ function tlsError(error: Error, target: ConnectionTarget): ConnectionError {
     default:
       return new ConnectionError(
         "tls",
-        `The connection to ${address} could not be encrypted: ${error.message}. Check the TLS settings of the server.`,
+        `The connection to ${address} could not be encrypted: ${tlsFailure(error)}. Check the TLS settings of the server.`,
       )
   }
 }

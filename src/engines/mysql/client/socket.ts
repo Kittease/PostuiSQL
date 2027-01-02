@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import * as net from "node:net"
 import * as tls from "node:tls"
 import { ConnectionError, type ConnectionTarget, type SslMode } from "../../../core/index.ts"
+import { tlsFailure } from "../../../core/unencrypted.ts"
 import { packetHeader } from "./channel.ts"
 import type { Exposure } from "./login.ts"
 import { encodeSettings, type Greeting, offersEncryption, readGreeting } from "./packets.ts"
@@ -318,7 +319,7 @@ function tlsError(error: Error, target: ConnectionTarget): ConnectionError {
     default:
       return new ConnectionError(
         "tls",
-        `The connection to ${address} could not be encrypted: ${error.message}. Check the TLS settings of the server.`,
+        `The connection to ${address} could not be encrypted: ${tlsFailure(error)}. Check the TLS settings of the server.`,
       )
   }
 }

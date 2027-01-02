@@ -18,6 +18,7 @@ import type { SessionConnection } from "../core/lasting.ts"
 import { type CancelRequest, maxTimeoutMs, Requests } from "../core/requests.ts"
 import type { ResultSet, Value } from "../core/result.ts"
 import type { TypeDefinition } from "../core/type-definition.ts"
+import { unencryptedWarning } from "../core/unencrypted.ts"
 import { Authenticator, type BindingRules } from "./auth/authenticator.ts"
 import { certificateHash } from "./auth/certificate.ts"
 import { AuthenticationError } from "./auth/errors.ts"
@@ -53,8 +54,8 @@ export interface ConnectOptions extends RequestOptions {
  * Opens a session on a server. `openConnection` gives one that connects again when it drops.
  *
  * With `sslMode` `prefer`, a server that offers encryption but fails to set it up, or that refuses
- * this user when encrypted, is tried again without encryption. It is not with `channelBinding`
- * `require`, nor when someone between us and the server was found out.
+ * this user when encrypted, is tried again without encryption, and `warnings` says why. It is not with
+ * `channelBinding` `require`, nor when someone between us and the server was found out.
  */
 export async function connect(
   target: ConnectionTarget,
@@ -100,17 +101,24 @@ async function open(
 ): Promise<SessionConnection> {
   // Without encryption there is nothing to bind the login to.
   if (target.sslMode !== "prefer" || target.channelBinding === "require") {
-    return openWith(target.sslMode, target, password, options, sockets)
+    return openWith(target.sslMode, target, password, options, sockets, [])
   }
   try {
-    return await openWith("prefer", target, password, options, sockets)
+    return await openWith("prefer", target, password, options, sockets, [])
   } catch (error) {
-    if (sockets.destroyed || !blamesEncryption(error)) {
+    if (sockets.destroyed || !(error instanceof Error) || !blamesEncryption(error)) {
       throw error
     }
     sockets.clear()
+    // A server without TLS gives the same answer twice: when the second try works, it had offered TLS.
+    const reason =
+      error instanceof ConnectionError
+        ? error.message
+        : `${addressOf(target)} refused the encrypted connection: ${error.message}.`
     try {
-      return await openWith("disable", target, password, options, sockets)
+      return await openWith("disable", target, password, options, sockets, [
+        unencryptedWarning(reason),
+      ])
     } catch (second) {
       // Refused both ways: the first answer is about the connection the user would rather have.
       throw refusesConnection(second) ? error : second
@@ -127,12 +135,14 @@ function refusesConnection(error: unknown): boolean {
   return error instanceof PgError && error.code === "28000"
 }
 
+/** @param known what the user should know already, whatever this try gives. */
 async function openWith(
   sslMode: SslMode,
   target: ConnectionTarget,
   password: Secret | undefined,
   options: ConnectOptions,
   sockets: SocketList,
+  known: readonly string[],
 ): Promise<SessionConnection> {
   const { socket, encrypted, certificate } = await openSocket(target, sslMode, (opened) =>
     sockets.add(opened),
@@ -156,7 +166,7 @@ async function openWith(
     const warnings = await logIn(channel, target, authenticator, options, encrypted)
     const setup = await setUpSession((sql) => runQuery(channel, sql), serverLimit(options))
     const server = describeServer(channel, encrypted)
-    return new ServerSession(channel, target, server, setup, warnings)
+    return new ServerSession(channel, target, server, setup, [...known, ...warnings])
   } catch (error) {
     throw error instanceof AuthenticationError ? toConnectionError(error) : error
   }

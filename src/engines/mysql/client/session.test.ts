@@ -201,6 +201,7 @@ describe("encryption", () => {
     const session = await open(without.port, { sslMode: "prefer" })
     assert.equal(session.server.encrypted, false)
     assert.equal(without.clients(), 1)
+    assert.deepEqual(session.warnings, [])
     await session.close()
 
     // It offers encryption, then leaves the client that asks for it.
@@ -220,6 +221,11 @@ describe("encryption", () => {
     const second = await open(port, { sslMode: "prefer" })
     assert.equal(second.server.encrypted, false)
     assert.equal(clients, 2)
+    assert.equal(second.warnings.length, 1)
+    assert.match(
+      second.warnings[0] ?? "",
+      /^PostuiSQL connected without encryption, which sslmode=require would refuse\. The connection to localhost:\d+ could not be encrypted: [^\n]+\. Check the TLS settings of the server\.$/,
+    )
     await second.close()
   })
 
