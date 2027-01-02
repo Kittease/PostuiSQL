@@ -29,7 +29,8 @@ export function currentProfile(state: AppState): Profile | null {
   return item === undefined ? null : profileOf(state, item)
 }
 
-function showProfiles(
+/** Lists the saved profiles, then the temporary one. */
+export function showProfiles(
   { profiles }: AppState,
   status: ProfilesState["status"],
   items: readonly Profile[],
