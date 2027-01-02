@@ -291,7 +291,7 @@ Settings, colours, keys and layouts are in `config.toml`, in `~/.postuisql/` for
 
 - PostuiSQL only works with PostgreSQL 14 and later, MySQL 5.7 and later, MariaDB 10.2 and later, and SQLite files.
 - The executables are not signed, so macOS or Windows can [warn about them](docs/faq.md#macos-or-windows-warns-about-the-executable).
-- One connection is open at a time. `:db` goes to another database of the same server.
+- At most nine connections are open at the same time, and a profile is open once. Duplicate it to open two of its databases.
 - Tables, columns and roles are created and changed in SQL: there is no form for them.
 - `:grants` lists what was given, and not what follows from it: a superuser, the owner of a table or the member of a role can do more. With PostgreSQL, it leaves out the privileges on functions, on types and on a single column.
 - There is no SSH tunnel. Open one with `ssh -L`, and give its local port to the profile.

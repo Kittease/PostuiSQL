@@ -13,7 +13,7 @@ This document records the decisions taken before the backlog was written. A tick
 - **Conflicts.** Each queued statement matches the row's key and the original values of the touched columns. If a row changed elsewhere, the whole apply is rolled back and the report names the row.
 - **Results are editable** unless the profile is read-only. A cell is editable when Postgres reports its source table and column and that table's primary key is in the result. Other cells are locked and say why.
 - **Read-only profiles** disable editing entirely and are enforced on the server session too. There is no "production" tag: a profile is read-only or it is not.
-- **One active connection** at a time. Several saved profiles.
+- **Several connections**, nine at most, one of them on the screen: every key acts on that one alone. See "Several connections".
 - **Passwords** live only in the OS keychain (macOS Keychain, Linux Secret Service, Windows Credential Manager). Fallbacks: `PGPASSWORD`, pgpass, a prompt. PostuiSQL never writes a password to a file.
   - The keychain is reached through the tool of each system (`security`, `secret-tool`, Windows PowerShell), with passwords on standard input and output only, never in process arguments.
   - An entry is filed under `PostuiSQL` and `user/<profile>`, or `repo:<directory>/<profile>` so that a cloned repository cannot receive the password of another one.
@@ -33,7 +33,7 @@ This document records the decisions taken before the backlog was written. A tick
 - **Server versions:** PostgreSQL 14 and later, tested on 18.
 - **Other engines.** PostuiSQL is for PostgreSQL. It opens MySQL, MariaDB and SQLite files too, the servers with a client of our own, and only as long as nothing gets worse for PostgreSQL users: see "Engines".
 
-Out of v1 (tickets exist in the Backlog lane): UI-driven DDL, admin screens, SSH tunnels, advanced vim (repeat, registers, macros), MCP server, package managers, several connections at once, COPY protocol.
+Out of v1 (tickets exist in the Backlog lane): UI-driven DDL, admin screens, SSH tunnels, advanced vim (repeat, registers, macros), MCP server, package managers, several connections at once (built since, see its section), COPY protocol.
 
 ## Layout
 
@@ -318,7 +318,7 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. A
 
 | Context | Keys |
 | --- | --- |
-| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel, and show it · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `c` hide the panel, `s` hide / show the lists, `Space` next named layout, `H` `J` `K` `L` put the panel at the far left / at the bottom / at the top / at the far right, or on that side of the panel of the count, `x` exchange it with the next one or with the panel of the count, `r` `R` rotate its row or column forward / back · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `g<` last messages · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
+| Global | `Tab` / `Shift+Tab` cycle panels · `Ctrl+h/j/k/l` move between panels · `g1`…`g6` jump to a panel, and show it · `Ctrl+w` then `w/W/h/j/k/l` · `+` zoom · `Ctrl+w` then `+` `-` larger / smaller panel, `>` `<` wider / narrower, `=` reset the sizes, `c` hide the panel, `s` hide / show the lists, `Space` next named layout, `H` `J` `K` `L` put the panel at the far left / at the bottom / at the top / at the far right, or on that side of the panel of the count, `x` exchange it with the next one or with the panel of the count, `r` `R` rotate its row or column forward / back · `[` `]` results tabs · `gt` `gT` next / previous buffer, `3gt` the third one · `gs` `gS` next / previous connection, `2gs` the second one · `Ctrl+o` / `Ctrl+i` or `gi` back to the buffer or the rows shown before / forward again · `g<` last messages · `:` command line · `?` help · `q` quit · `Ctrl+c` cancel the running query · `Esc` dismiss an error |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice · select: the keys of lists |
 | Command line | text, edited as in a shell · `Enter` run · `Tab` / `Shift+Tab` complete the name, then the next / previous one · `Up` / `Down` or `Ctrl+p` / `Ctrl+n` earlier / later commands · `Esc`, `Ctrl+c` or `Backspace` on an empty line leave |
 | Dialogs | `Enter` accept · `Esc` or `Ctrl+c` cancel · confirm: `y` `n`, `Tab` other button, `j k` scroll · form: `Tab` / `Shift+Tab` fields, `h l` or `Space` change a choice, `Enter` starts a line in a text of several lines · select: the keys of lists |
@@ -349,11 +349,11 @@ Digits are vim counts everywhere, so panels are not selected with bare digits. A
 | Relations | `h j k l` go to the table on that side, with counts · `Enter` put it in the centre · `gd` open it · `]d` / `[d` raise / lower the depth · `[[` `]]` results tabs, since `[` and `]` start other keys here |
 | Chart tab | `c` choose the type and the columns of the chart |
 | Explain | the keys of lists · `Enter` all of the node · `y` copy the plan as JSON |
-| Profiles | `Enter` connect · `x` disconnect · `n` new · `e` edit · `y` duplicate · `dd` delete · in the form, `Ctrl+t` test the connection. While the list has a search, `n` goes to the next match: `/` then `Esc` forgets the search |
+| Profiles | `Enter` connect, or go to the profile when it is open · `o` the same, and keep the connections that are open · `x` disconnect, or close that of the row once several are open · `n` new · `e` edit · `y` duplicate · `dd` delete · in the form, `Ctrl+t` test the connection. While the list has a search, `n` goes to the next match: `/` then `Esc` forgets the search |
 | Schema | `Enter` open the table · `R` read the schemas and tables again · `.` show or hide the system schemas · the other keys of lists |
 | Changes | `Enter` go to row · `a` review and apply · `x` drop one · `D` discard all |
 | Theme picker | `j k` with counts, `gg` `G`, `Ctrl+d/u`: show the app in another theme · `Enter` keep it · `Esc`, `q` or `Ctrl+c` go back to the theme before |
-| Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:report [name]` (without a name, choose one) `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:sizes [kind]` `:roles` `:grants` `:ls` `:bd` `:new` `:theme [name]` (without a name, choose one) `:set <key> <value>` `:copy <format>` (`csv`, `json`, `sql` or `tsv`) `:help` |
+| Commands | `:q` `:q!` `:w` (apply queue, or save snippet in a snippet buffer) `:run` `:format` `:report [name]` (without a name, choose one) `:where <cond>` `:explain [analyze]` `:export <fmt> [path]` `:import <path>` `:saveas <name>` `:history` `:params` `:db [name]` `:connect [name]` (without a name, choose an open one) `:sizes [kind]` `:roles` `:grants` `:ls` `:bd` `:new` `:theme [name]` (without a name, choose one) `:set <key> <value>` `:copy <format>` (`csv`, `json`, `sql` or `tsv`) `:help` |
 
 Each table, snippet or scratch query that is opened is a buffer, with its own text, cursor, rows and results tab. Going back to one shows it as it was left.
 
@@ -2189,7 +2189,7 @@ postuisql sessions list <profile> [--database <name>]
 
 ## Several connections
 
-**Not built yet.** This is the design of TSQL-112, and the tickets that build it are on its board. Until they are merged, "One active connection at a time" in "Product decisions" is what the program does. The ticket that lifts it changes that line, and the one of "Known limits" in the README.
+**Partly built.** This is the design of TSQL-112, and the tickets that build it are on its board. The keys and the commands are there: "What the user does". The names, the marks and the numbers of "What is on the screen" are not built yet, nor is all of "What happens behind".
 
 Several profiles can be open at the same time. One of them is *on the screen*: the six panels are about it, and every key acts on it alone. The others stay connected *behind*, with all that they had: their tables, rows, text, queued changes, open report and focus. Going from one to the other sends nothing to a server and reads nothing again.
 
@@ -2208,10 +2208,13 @@ Whoever opens one connection sees no difference: same keys, same screens, same m
 
 - **`Enter` still replaces.** Whoever goes through ten profiles in a day must not end with ten connections on ten servers, and each one costs memory. It is also what the hands know since `v0.1.0`.
 - **`gs`, not `gc`.** `gs` does nothing useful in vim, and "s" is the session. `gc` is what vim uses for comments, which the editor may want. `gt` already goes through the buffers, and a digit alone is a count.
-- `o` on a profile that is open goes to it: a profile is open once at most. With no connection at all, `o` does what `Enter` does.
-- A connection opened with `o` is on the screen at once, while it connects, with the focus on Schema as when PostuiSQL starts on a profile. Going elsewhere meanwhile does not stop it. When it fails or is given up, it goes away and the one before is back.
+- `o` on a profile that is open goes to it: a profile is open once at most, and one that is connecting counts as open. With no connection at all, `o` does what `Enter` does, and so waits for the first connection while it opens.
+- A connection opened with `o` is on the screen at once, while it connects, with the focus on Schema as when PostuiSQL starts on a profile. Going elsewhere meanwhile does not stop it. When it fails or is given up, it goes away and the one before is back. If something was typed there meanwhile, a question comes first. Whoever stays keeps the text in a place that is `not connected`: `gs` goes through it, `Enter` connects it, and `x` on a profile that is closed closes it.
 - What was going on is where it was left: the focus, the zoom and the tab belong to the connection. The layout, the theme and the settings are those of the app, and do not change.
 - `:db` replaces the database of the connection on the screen, as with one connection.
+- `x` on a connection behind closes it from there. When it has something to lose, it comes on the screen first, so that the question is over what it is about.
+- A profile that is open behind cannot be deleted. When it is renamed, its connection gets the new name.
+- `:connect` first looks for an open connection of that name, then for a profile, that of the repository before that of the user.
 - Nine connections can be open. A tenth is refused: `9 connections are open, which is the most. Close one with x in Profiles.`
 - `o` has no hint until several are open, so that the hint line stays as it is. The help has all these keys.
 
@@ -2258,7 +2261,7 @@ At 80x24, `shop-local` is on the screen and `shop-prod` runs a statement behind:
 │ ◇ pending-orders       ││   ◻  1054            22 →  paid        39.63  EUR  │
 ╰────────────── snippet ─╯╰────── shop-local · row 1 of 64 · id bigint · 0 ms ─╯
   NORMAL  shop-local 1/2 › public.orders  1 queued  postgres@localhost:5432/shop
- Enter open · / search · x disconnect · n new · e edit · y duplicate · ? help
+ Enter open · / search · x disconnect · o open beside · n new · e edit · ? help
 ```
 
 At 160x50, after `gs`. The rows in the middle are left out:
@@ -2283,7 +2286,7 @@ At 160x50, after `gs`. The rows in the middle are left out:
 │ ◇ pending-orders               ││                                                                                                                            │
 ╰────────────────────── snippet ─╯╰───────────────────────────────────────────────────────────────────── shop-prod RO · row 1 of ~48000000 · id bigint · 3 ms ─╯
   NORMAL  shop-prod 2/2 › audit.events   READ-ONLY   reader@db.example.com:5432/shop · PostgreSQL 18.1 · TLS
- Enter open · o open beside · / search · x disconnect · n new · e edit · y duplicate · dd delete · Tab next panel · + zoom · q quit · ? help
+ Enter open · / search · x disconnect · o open beside · n new · e edit · y duplicate · dd delete · Tab next panel · + zoom · q quit · ? help
 ```
 
 `:connect` opens this list:
@@ -2312,7 +2315,7 @@ Considered, and dropped:
 - **An open transaction stays open**, and can make others wait. Going away from it says so, once for each transaction: `shop-local still has a transaction open. Run COMMIT or ROLLBACK there, since others can wait for it.`
 - **A connection that is lost** closes nothing, and the others do not notice. As with one connection, its next statement connects again, and a message says what the session lost: the transaction, the temporary tables, the settings. The rows, the text and the queue stay. When connecting again fails, the error is that of this connection alone.
 - **Closing one** asks what quitting asks, for it alone: the text, the snippets, the changes and the transaction that would be lost. It is refused while a statement runs. The one that was on the screen before is then shown. When only one is left, `x` does what it does today: the panels stay, not connected, with the text.
-- **Quitting** asks one question for all, where each line starts with the name of its connection. To review the changes goes to the first connection that has some.
+- **Quitting** asks one question for all, where each line starts with the name of its connection. To review the changes goes to the first connection that has some. Until that is built, each connection that would lose something comes on the screen in turn with its own question. Nothing is rolled back nor dropped before all of them have agreed.
 - **The same snippet** can be open in two connections. Each has its own text, and saving one follows the rules of a file that another program changed.
 - `state/session.json` remembers the connection that was on the screen last. The others are not opened again.
 
@@ -2359,7 +2362,7 @@ What writes still shows its SQL first, in the review of its own connection, whos
 - `settings` and `theme` are in each workspace. The shell gives those in force to the workspace that comes on the screen: they can only change there, and no other is drawn.
 - **No getter that reads a shared object.** It was tried: with accessors in the literal of the state, scriptc copies objects all over the interface (101 warnings, which `check:native` refuses) and the program weighs 4 MB more. Shared objects that are only passed by reference give no warning.
 - **A feature** reaches its connection by the `App` it is given, `app.state.session.connection`, as today. What it may ask about the rest:
-  - `state.connections.items`: for each open connection its number, its name, whether it is read-only, and its mark. No state, no connection.
+  - `state.connections.items`: for each open connection its number, its name, its row in Profiles, whether it is read-only, its mark, and what `:connect` says of it. No state, no connection.
   - `app.workspaces`: `open()`, `show(id)` and `close(id)`. `open()` gives the `App` of the new one, to connect it.
   - `app.isShown()`, for a timer that must wait behind.
   - `app.everyWorkspace(visit)`, for what really is about all of them: quitting, a snippet whose file changed, a profile that is renamed. `test/boundary.test.ts` lists the folders that may call it.
