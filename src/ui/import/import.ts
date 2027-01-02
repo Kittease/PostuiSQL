@@ -14,14 +14,14 @@ import {
   type RelationRef,
   type Row,
 } from "../../core/index.ts"
-import { cellChecks, findUnevenRow, matchHeader } from "../../db/import-check.ts"
+import { cellChecks, matchHeader } from "../../db/import-check.ts"
 import { engineOf, typesOf } from "../../engines/index.ts"
-import { CsvParser } from "../../io/csv.ts"
 import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { formatNumber } from "../charts/numbers.ts"
 import { confirm, inform } from "../components/dialog.ts"
 import type { App } from "../panel.ts"
+import { examineCsv, rowsOfCsv } from "./csv-file.ts"
 import { pathOf } from "./path.ts"
 import { type CellProblem, previewBody, previewedRows, problemsIn } from "./preview.ts"
 
@@ -61,9 +61,10 @@ async function runImport(
   }
   const path = pathOf(typed)
   const file = basename(path)
-  const [header, rows] = await busy(app, { label: `Reading ${file}`, cancellable: false }, () =>
-    readCsv(app, path),
+  const csv = await busy(app, { label: `Reading ${file}`, cancellable: false }, () =>
+    examineCsv(services.files, path, previewedRows),
   )
+  const { header, first, total, uneven } = csv
   // Read again: the checks must not refuse a column or a label that was added since.
   const catalog = await busy(app, { label: "Reading the table", cancellable: false }, () =>
     services.catalog.refresh(connection),
@@ -72,10 +73,9 @@ async function runImport(
   const relation = tableIn(catalog, ref, engine)
   const table = `${relation.schema}.${relation.name}`
   const { matched, unknown, computed, missing } = matchHeader(header, relation)
-  const uneven = findUnevenRow(header, rows)
-  if (uneven >= 0) {
+  if (uneven !== null) {
     throw new RefusedError(
-      `Row ${count(uneven + 1)} of ${file} has ${plural(rows[uneven]?.length ?? 0, "value")} and the header has ${count(header.length)}. Check its commas and its quotes. Nothing was imported.`,
+      `Row ${count(uneven.row)} of ${file} has ${plural(uneven.values, "value")} and the header has ${count(header.length)}. Check its commas and its quotes. Nothing was imported.`,
     )
   }
   if (unknown.length > 0 && !(await confirmSkipped(app, file, table, unknown))) {
@@ -83,7 +83,8 @@ async function runImport(
   }
 
   const columns = matched.map(({ column }) => column)
-  const values = rows.map((row): Row => matched.map(({ position }) => row[position] ?? null))
+  const positions = matched.map(({ position }) => position)
+  const values = first.map((row): Row => positions.map((position) => row[position] ?? null))
   const checks = cellChecks(columns, connection.types, engine, catalog.enums)
   const problems = problemsIn(values, columns, checks)
   const title = `Import into ${table}`
@@ -95,8 +96,8 @@ async function runImport(
     return
   }
   const message = [
-    `${plural(rows.length, "row")} of ${file} will be added to ${table}. Nothing is written yet.`,
-    ...(rows.length > previewedRows ? ["These are the first ones."] : []),
+    `${plural(total, "row")} of ${file} will be added to ${table}. Nothing is written yet.`,
+    ...(total > previewedRows ? ["These are the first ones."] : []),
     ...withoutRollback(relation),
     ...otherColumns(relation, columns, [...unknown, ...computed], missing),
   ].join(" ")
@@ -104,11 +105,11 @@ async function runImport(
     return
   }
 
-  const total = rows.length
+  const source = rowsOfCsv(services.files, path, csv, positions)
   const result = await busy(app, { label: progressLabel(0, total) }, (signal, relabel) =>
-    services.data.importRows(
+    services.data.importSource(
       connection,
-      { relation, columns, rows: values },
+      { relation, columns, source },
       {
         signal,
         onProgress: ({ phase, rows: done }: ImportProgress) =>
@@ -132,23 +133,6 @@ async function runImport(
   } else {
     notify(state, `${plural(result.count, "row")} imported into ${table}.`, "success")
   }
-}
-
-/** Reads the header and the rows of a file. */
-async function readCsv({ services }: App, path: string): Promise<readonly [Row, readonly Row[]]> {
-  const text = await services.files.readText(path)
-  if (text === null) {
-    throw new RefusedError(`There is no file ${path}. Check the path, then try again.`)
-  }
-  const parser = new CsvParser()
-  const lines = [...parser.push(text), ...parser.end()]
-  const header = lines.at(0)
-  if (header === undefined || lines.length === 1) {
-    throw new RefusedError(
-      `${path} has no rows to import. It needs a line with the names of the columns, then the rows.`,
-    )
-  }
-  return [header, lines.slice(1)]
 }
 
 /** Finds the table to write to, and refuses what is not one. */
