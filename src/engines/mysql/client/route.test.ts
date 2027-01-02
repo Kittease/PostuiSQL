@@ -2,8 +2,8 @@
 import assert from "node:assert/strict"
 import { after, test } from "node:test"
 import { okPacket, startFakeMysql } from "../../../../test/helpers/fake-mysql.ts"
-import { hiddenHost } from "../../../../test/helpers/relay.ts"
-import { closedPort } from "../../../../test/helpers/servers.ts"
+import { hiddenHost, relayTo } from "../../../../test/helpers/relay.ts"
+import { closedPort, listenWithBrokenTls, mysqlTls } from "../../../../test/helpers/servers.ts"
 import {
   ConnectionError,
   type ConnectionTarget,
@@ -63,6 +63,26 @@ test("a route that closed meanwhile is told, rather than a server that refuses",
     problem: "unreachable",
     message: `The tunnel to ${hiddenHost}:3306 closed before it was used. Try again.`,
   })
+})
+
+test("losing the encryption of prefer is told through a route, with the name of the target", async (t) => {
+  const offering = await startFakeMysql({ tls: "server", answers: [[okPacket]] })
+  t.after(() => offering.stop())
+  const relay = await relayTo(await listenWithBrokenTls(offering.port, mysqlTls))
+  const session = await openSession({ ...target, sslMode: "prefer" }, "s3cret", {
+    allowCleartextPassword: false,
+    route: relay.route,
+  })
+  assert.equal(session.server.encrypted, false)
+  // Both tries went through the route.
+  assert.equal(relay.clients(), 2)
+  assert.equal(session.warnings.length, 1)
+  assert.ok(
+    session.warnings[0]?.startsWith(
+      `PostuiSQL connected without encryption, which sslmode=require would refuse. The connection to ${hiddenHost}:3306 could not be encrypted: `,
+    ),
+  )
+  await session.close()
 })
 
 test("the limit of time of the session starts once the route is open", async (t) => {

@@ -2,8 +2,15 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { sent } from "../../test/helpers/connection.ts"
-import { hiddenHost } from "../../test/helpers/relay.ts"
-import { closedPort, listen, ready, welcomeWithKey } from "../../test/helpers/servers.ts"
+import { hiddenHost, relayTo } from "../../test/helpers/relay.ts"
+import {
+  closedPort,
+  listen,
+  listenWithBrokenTls,
+  postgresqlTls,
+  ready,
+  welcomeWithKey,
+} from "../../test/helpers/servers.ts"
 import type { ConnectionTarget, Route } from "../core/connection.ts"
 import { ConnectionError, cancelledError, isCancelled } from "../core/errors.ts"
 import { connect } from "./connection.ts"
@@ -90,6 +97,22 @@ test("a route that closed meanwhile is told, rather than a server that refuses",
     problem: "unreachable",
     message: `The tunnel to ${hiddenHost}:5432 closed before it was used. Try again.`,
   })
+})
+
+test("losing the encryption of prefer is told through a route, with the name of the target", async () => {
+  const relay = await relayTo(await listenWithBrokenTls(await welcoming(), postgresqlTls))
+  const prefer: ConnectionTarget = { ...target, sslMode: "prefer" }
+  const connection = await connect(prefer, null, { route: relay.route })
+  assert.equal(connection.server.encrypted, false)
+  // Both tries went through the route.
+  assert.equal(relay.clients(), 2)
+  assert.equal(connection.warnings.length, 1)
+  assert.ok(
+    connection.warnings[0]?.startsWith(
+      `PostuiSQL connected without encryption, which sslmode=require would refuse. The connection to ${hiddenHost}:5432 could not be encrypted: `,
+    ),
+  )
+  await connection.close()
 })
 
 test("a cancel gives up its route when the session ends", async () => {
