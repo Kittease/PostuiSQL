@@ -1909,7 +1909,7 @@ Throwaway programs, on macOS arm64 only: PostgreSQL 18.7, MySQL 8.4.13 and Maria
 
 ## Admin screens
 
-Designed in TSQL-107. **Built**: `:sizes`, `:roles`, `:grants` and `postuisql schema sizes`, for the four engines. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
+Designed in TSQL-107. **Built**: `:sizes`, `:roles`, `:grants` and `postuisql schema sizes`, for the four engines, and the sessions of PostgreSQL in `AdminRules.sessions`, which nothing shows yet. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
 
 They are two kinds of screen, not one:
 
@@ -2072,11 +2072,12 @@ When something is missing, a line above the list says what and which right gives
 ```
 ╭─ End session 8151 ─────────────────────────────────────────────────────────╮
 │ Close session 8151 of ada on shop (psql from 10.0.4.31)? It has been in a  │
-│ transaction for 14 min, which is rolled back. What it committed before     │
-│ stays. Its program can connect again. This cannot be undone.               │
+│ transaction for 14 min. Its open transaction is rolled back and its locks  │
+│ are released. What it committed before stays. Its program can connect      │
+│ again. This cannot be undone.                                              │
 │                                                                            │
 │ SELECT pg_terminate_backend(pid) FROM pg_stat_activity                     │
-│ WHERE pid = 8151 AND backend_start = '2027-01-01 12:50:07.412+00';         │
+│ WHERE pid = 8151 AND backend_start = '2027-01-01 12:50:07.412000+00'       │
 │                                                                            │
 │                                      End the session   [ Leave it alone ]  │
 ╰────────────────────────────────────────────────────────────────────────────╯
@@ -2084,7 +2085,7 @@ When something is missing, a line above the list says what and which right gives
 
 - The question names the session, says what is lost, and shows the SQL exactly as it is sent.
 - **It never stops something else than what was shown.** A number can be given to another session, and a session can go on to its next statement while the user reads.
-  - PostgreSQL: the statement also compares `backend_start`, and `query_start` to cancel. It then finds nothing, and the message says that the session, or its statement, is over.
+  - PostgreSQL: the statement also compares `backend_start`, and to cancel, `query_start` and whether the statement still runs. It then finds nothing, and the message says that the session, or its statement, is over.
   - MariaDB: `KILL QUERY ID <number of the statement>` cancels that statement only.
   - MySQL has no such thing. The list is read once more just before `KILL QUERY <id>`, and nothing is sent when the statement is no longer the same. A statement that ends in the milliseconds between the two can still be followed by another one, which is then stopped.
   - MySQL and MariaDB never give the number of a session again before they restart. `KILL CONNECTION <id>` also comes after a reading.
@@ -2113,7 +2114,7 @@ interface AdminRules {
   readonly sizes: SizeQueries // tables, indexes, databases
   readonly roles: AdminQuery
   readonly grants: AdminQuery
-  readonly sessions: SessionRules | null // always null until an engine has them
+  readonly sessions: SessionRules | null // null for MySQL and MariaDB until they have them, and for SQLite
   readonly withoutSessions: string // the sentence, when `sessions` is null
 }
 
@@ -2131,7 +2132,10 @@ interface SessionRules {
 ```
 
 - It is `Engine.admin`, in a file `admin.ts` of each engine, with the sessions in `sessions.ts`. It is in the `Engine` and not in the driver, as `readPlan` is: it only needs a `Connection`, and the fakes need no new service. MySQL and MariaDB share theirs.
-- `src/ui` and `src/cli` name no engine and hold no SQL of a server. `ServerSession` has the same fields for all of them: id, start, user, database, application, client, state, seconds in that state and in the transaction, what blocks it, its statement, and what tells this statement from the next one.
+- `src/ui` and `src/cli` name no engine and hold no SQL of a server. `ServerSession` has the same fields for all of them: id, start, user, database, application, client, state, seconds in that state and in the transaction, what blocks it, its statement, and what tells this statement from the next one. Its `origin` tells a program (`client`) from the server itself (`server`) and from a task of the server that can be cancelled (`server-task`): `.` shows the last two, whose `application` is what they do.
+- `src/core/sessions.ts` has what every engine does the same way: `inSessionOrder` sorts a list, `whyNotStopped` gives the sentence of what nobody can stop, which the interface asks for before its question, and `checkStop` refuses it, and a read-only target, in `stop`.
+- `SessionList.missing` is the line above the list, or null. The engine does not look for passwords in the statements: whoever shows one asks `hasPassword` of `src/sql/password.ts` first, as the history does.
+- On PostgreSQL, a session whose `track_activities` is off is `hidden` too, and the line says so. One that waits for a prepared transaction has nothing in `blockedBy`, since no session holds the lock.
 - `pg_blocking_pids` is only asked for sessions that wait for a lock, because it stops the lock manager of the server for a moment.
 - `performance_schema.processlist` is read from MySQL 8.0.22 on, where the one of `information_schema` gives a warning.
 - The feature of the interface is `src/ui/sessions/`, and the three commands that open a query are in `src/ui/admin/`. Neither adds a field to `AppState` beside its state file.
