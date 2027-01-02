@@ -65,14 +65,8 @@ export function openTextReader(path: string): FileReader | null {
   }
 
   return {
-    read: async () => {
-      // A long file would otherwise stop the whole program until its end.
-      await new Promise<void>((resolve) => {
-        setImmediate(resolve)
-      })
-      return isOpen ? readPart() : null
-    },
-    close: async () => {
+    read: () => (isOpen ? readPart() : null),
+    close: () => {
       if (isOpen) {
         isOpen = false
         closeSync(file)

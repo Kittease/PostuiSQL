@@ -4,13 +4,7 @@ import type { Connection } from "../core/connection.ts"
 import type { DataSource, OpenOptions } from "../core/datasource.ts"
 import type { Engine } from "../core/engine.ts"
 import { RefusedError } from "../core/errors.ts"
-import {
-  type ImportOptions,
-  type ImportResult,
-  type RowImport,
-  type SourceImport,
-  sourceOfRows,
-} from "../core/import.ts"
+import type { ImportOptions, ImportResult, RowImport } from "../core/import.ts"
 import type { Value } from "../core/result.ts"
 import type { CatalogService, DataService } from "../core/services.ts"
 import type { StructureOptions, StructurePlan, StructureResult } from "../core/structure.ts"
@@ -25,10 +19,10 @@ export type OpenStatement = (
   options: OpenOptions,
 ) => Promise<DataSource>
 
-/** Adds the rows of a source to a table, as `DataService.importSource` describes. */
-export type ImportSource = (
+/** Adds rows to a table, as `DataService.importRows` describes. */
+export type ImportRows = (
   connection: Connection,
-  rows: SourceImport,
+  rows: RowImport,
   options: ImportOptions,
 ) => Promise<ImportResult>
 
@@ -38,33 +32,33 @@ export type ImportSource = (
  * @param catalog tells the columns and foreign keys of the tables that change.
  * @param engine that of the server.
  * @param open how it runs a statement and reads its rows.
- * @param importSource how it takes the rows of an import.
+ * @param importRows how it takes the rows of an import.
  */
 export function createDataService(
   catalog: CatalogService,
   engine: Engine,
   open: OpenStatement,
-  importSource: ImportSource,
+  importRows: ImportRows,
 ): DataService {
-  return new ServerData(catalog, engine, open, importSource)
+  return new ServerData(catalog, engine, open, importRows)
 }
 
 class ServerData implements DataService {
   readonly #catalog: CatalogService
   readonly #engine: Engine
   readonly #open: OpenStatement
-  readonly #import: ImportSource
+  readonly #import: ImportRows
 
   constructor(
     catalog: CatalogService,
     engine: Engine,
     open: OpenStatement,
-    importSource: ImportSource,
+    importRows: ImportRows,
   ) {
     this.#catalog = catalog
     this.#engine = engine
     this.#open = open
-    this.#import = importSource
+    this.#import = importRows
   }
 
   async open(
@@ -98,15 +92,7 @@ class ServerData implements DataService {
 
   async importRows(
     connection: Connection,
-    { relation, columns, rows }: RowImport,
-    options: ImportOptions = {},
-  ): Promise<ImportResult> {
-    return this.#import(connection, { relation, columns, source: sourceOfRows(rows) }, options)
-  }
-
-  async importSource(
-    connection: Connection,
-    rows: SourceImport,
+    rows: RowImport,
     options: ImportOptions = {},
   ): Promise<ImportResult> {
     return this.#import(connection, rows, options)

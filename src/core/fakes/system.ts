@@ -167,22 +167,20 @@ export class FakeFiles extends Gate implements FileService {
     return this.contents.get(path) ?? null
   }
 
-  /** Gives a few characters at a time. `pause` and `failNext` also work on each part that is read. */
-  async openReader(path: string): Promise<FileReader | null> {
-    await this.pass()
+  /** Gives a few characters at a time. It does not wait, so `pause` and `failNext` do not change it. */
+  openReader(path: string): FileReader | null {
     const text = this.contents.get(path)
     if (text === undefined) {
       return null
     }
     let at = 0
     return {
-      read: async () => {
-        await this.pass()
+      read: () => {
         const part = text.slice(at, at + readTogether)
         at += part.length
         return part === "" ? null : part
       },
-      close: async () => {
+      close: () => {
         at = text.length
       },
     }

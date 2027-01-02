@@ -12,13 +12,7 @@ import {
 import type { Connection, RequestOptions } from "../connection.ts"
 import type { DataSource, RowWindow } from "../datasource.ts"
 import { ConnectionError, PgError, RefusedError } from "../errors.ts"
-import {
-  type ImportOptions,
-  type ImportResult,
-  type RowImport,
-  rowsOfSource,
-  type SourceImport,
-} from "../import.ts"
+import { allRows, type ImportOptions, type ImportResult, type RowImport } from "../import.ts"
 import type { Field, Notice, ResultSet, Row, Value } from "../result.ts"
 import type { Clock, DataService } from "../services.ts"
 import {
@@ -109,7 +103,7 @@ export class FakeData extends Gate implements DataService {
    */
   async importRows(
     connection: Connection,
-    { relation, columns, rows }: RowImport,
+    { relation, columns, rows: given }: RowImport,
     { signal, onProgress }: ImportOptions = {},
   ): Promise<ImportResult> {
     const fake = fakeOf(connection)
@@ -122,6 +116,7 @@ export class FakeData extends Gate implements DataService {
       const message = `relation "${name}" does not exist`
       throw new PgError({ severity: "ERROR", code: "42P01", message })
     }
+    const rows = allRows(given)
     const written = [...table.rows]
     for (const [index, row] of rows.entries()) {
       if (index % importedTogether === 0) {
@@ -179,16 +174,6 @@ export class FakeData extends Gate implements DataService {
     const failure = this.structureFailure
     this.structureFailure = null
     return failure ?? { ok: true, warning: this.structureWarning }
-  }
-
-  /** Gives every row of the source to `importRows`. */
-  async importSource(
-    connection: Connection,
-    { relation, columns, source }: SourceImport,
-    options: ImportOptions = {},
-  ): Promise<ImportResult> {
-    const rows = await rowsOfSource(source)
-    return this.importRows(connection, { relation, columns, rows }, options)
   }
 
   private write(database: FakeDatabase, changes: readonly Change[]): ApplyResult {

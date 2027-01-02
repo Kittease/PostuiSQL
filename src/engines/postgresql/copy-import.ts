@@ -1,5 +1,8 @@
 // Writes the rows of an import with `COPY ... FROM STDIN`, which reads them as they are sent: a file
 // of any length takes no more memory than a short one.
+//
+// scriptc makes a function that waits weigh several times as much as another: only what talks to the
+// server does, or what reads a whole file.
 import {
   type Column,
   type Connection,
@@ -8,21 +11,22 @@ import {
   type ImportProgress,
   type ImportResult,
   InvalidValueError,
-  RefusedError,
+  nextTurn,
   type Relation,
   type Row,
+  type RowImport,
   type RowReader,
   type RowSource,
-  rowsOfSource,
   ServerError,
-  type SourceImport,
-  type Transaction,
+  sourceOf,
 } from "../../core/index.ts"
-import { checkImport, importRows, lostWhileSaved } from "../../db/import.ts"
+import { checkImport, lostWhileSaved, importRows as sendInserts } from "../../db/import.ts"
 import { type CellEncoder, cellEncoders } from "../../db/import-check.ts"
+import type { CopyPieces } from "../../pg/copy-in.ts"
 import { lineOfCopy } from "../../pg/copy-rows.ts"
+import { runnerOf } from "../../pg/runner.ts"
 import { postgresqlDialect } from "./dialect.ts"
-import { type CopyPlace, copyPlaceOf, importRules, missingKeyOf } from "./import-rules.ts"
+import { copyPlaceOf, importRules, type MissingKey, missingKeyOf } from "./import-rules.ts"
 import { postgresqlEngine } from "./postgresql.engine.ts"
 
 /**
@@ -40,6 +44,10 @@ const reportedRows = 500
 /** How much text is sent at a time. Smaller pieces are slower. */
 const pieceCharacters = 64 * 1024
 
+/** Whether COPY does for a table all that INSERT would. No row when the table is gone. */
+const suitsCopy =
+  "SELECT relkind IN ('r', 'p') AND NOT relhasrules AND NOT pg_catalog.row_security_active(oid) FROM pg_catalog.pg_class WHERE oid = $1"
+
 /** Rows sent in one COPY, from the index `from` to the one before `to`, and what was refused. */
 interface Refusal {
   readonly from: number
@@ -47,304 +55,264 @@ interface Refusal {
   readonly error: ServerError
 }
 
-/** Undoes the transaction it is thrown in. */
-class Undo extends Error {}
-
-/** A value that is not sent, because its column cannot take it. */
-class WrongValue extends Error {
-  readonly failure: ImportFailure
-
-  constructor(failure: ImportFailure) {
-    super(failure.message)
-    this.failure = failure
-  }
-}
-
 /**
- * Adds rows to a table in one transaction, as `DataService.importSource` describes.
+ * Adds rows to a table in one transaction, as `DataService.importRows` describes.
  *
  * COPY does not do all that an INSERT does: it goes past the rules of a table, and refuses a table
  * whose policies apply to the user. Such a table receives its rows as INSERT statements, for which
  * they are all read first.
  */
-export async function importSource(
+export async function importRows(
   connection: Connection,
-  { relation, columns, source }: SourceImport,
+  rowImport: RowImport,
   options: ImportOptions = {},
 ): Promise<ImportResult> {
+  const { relation, columns } = rowImport
   checkImport(connection, columns)
-  const importer = new CopyImport(connection, relation, columns, source, options)
-  const result = await importer.run()
-  if (result !== null) {
-    return result
+  const source = sourceOf(rowImport.rows)
+  const copy = new CopyImport(connection, relation, columns, source, options)
+  await copy.send(null)
+  if (!copy.suits) {
+    return sendInserts(connection, rowImport, postgresqlEngine, importRules, options)
   }
-  const rows = await rowsOfSource(source)
-  return importRows(connection, { relation, columns, rows }, postgresqlEngine, importRules, options)
+  if (copy.failure !== null) {
+    return copy.failure
+  }
+  let refusal = copy.refusal
+  if (refusal === null) {
+    return { ok: true, count: copy.count }
+  }
+
+  options.onProgress?.({ phase: "locating", rows: refusal.from })
+  let failure = failureOf(refusal, relation, columns)
+  if (failure.firstRow < failure.lastRow) {
+    refusal = await copy.findKey(refusal)
+    failure = failureOf(refusal, relation, columns)
+  }
+  while (failure.firstRow < failure.lastRow) {
+    await copy.send(refusal)
+    const narrower = copy.refusal
+    // In smaller groups, a row can also miss the one it refers to, further in the file.
+    if (narrower === null || !isSame(narrower.error, refusal.error)) {
+      break
+    }
+    refusal = narrower
+    failure = failureOf(refusal, relation, columns)
+  }
+  return failure
 }
 
-/** Whether COPY does for a table all that INSERT would. */
-async function takesCopy(
-  transaction: Transaction,
-  { oid }: Relation,
-  signal: AbortSignal | undefined,
-): Promise<boolean> {
-  if (transaction.copyIn === undefined) {
-    return false
+/**
+ * Tells what the server refused. It names the line, except for what it checks at the end: any of the
+ * rows can then be at fault.
+ */
+function failureOf(
+  { from, to, error }: Refusal,
+  relation: Relation,
+  columns: readonly Column[],
+): ImportFailure {
+  const names: string[] = []
+  for (const { name } of columns) {
+    names.push(name)
   }
-  const { rows } = await transaction.execute(
-    "SELECT relkind IN ('r', 'p') AND NOT relhasrules AND NOT pg_catalog.row_security_active(oid) FROM pg_catalog.pg_class WHERE oid = $1",
-    [String(oid)],
-    { signal },
-  )
-  // Without an answer the table is gone, which the COPY says.
-  return rows[0]?.[0] !== "f"
+  const place = copyPlaceOf(error, relation.name, names, to - from)
+  return {
+    ok: false,
+    firstRow: place === null ? from + 1 : from + place.row,
+    lastRow: place === null ? to : from + place.row,
+    column: place?.column ?? importRules.columnsOf(error, relation, columns),
+    message: importRules.sentenceOf(error),
+  }
 }
 
 /** Sends the rows of one import. */
 class CopyImport {
+  /** Whether the rows can go through COPY. */
+  suits = true
+  /** How many rows the table received. */
+  count = 0
+  /** A value that was not sent, because its column cannot take it. */
+  failure: ImportFailure | null = null
+  /** What the server refused because of its rows, the last time they were sent. */
+  refusal: Refusal | null = null
   readonly #connection: Connection
   readonly #relation: Relation
   readonly #columns: readonly Column[]
   readonly #source: RowSource
   readonly #encoders: readonly CellEncoder[]
   readonly #signal: AbortSignal | undefined
-  readonly #onProgress: (progress: ImportProgress) => void
-  readonly #table: string
-  readonly #sql: string
-  #refusal: Refusal | null = null
+  readonly #onProgress: ((progress: ImportProgress) => void) | undefined
 
   constructor(
     connection: Connection,
     relation: Relation,
     columns: readonly Column[],
     source: RowSource,
-    options: ImportOptions,
+    { signal, onProgress }: ImportOptions,
   ) {
     this.#connection = connection
     this.#relation = relation
     this.#columns = columns
     this.#source = source
     this.#encoders = cellEncoders(columns, connection.types, postgresqlEngine)
-    this.#signal = options.signal
-    this.#onProgress = options.onProgress ?? (() => {})
-    const { schema, name } = relation
-    this.#table = postgresqlDialect.relationName({ schema, name })
-    const names = columns.map((column) => postgresqlDialect.quoteIdentifier(column.name))
-    this.#sql = `COPY ${this.#table} (${names.join(", ")}) FROM STDIN`
-  }
-
-  /** Writes the rows and commits them, unless one is refused. Null when COPY is not for this table. */
-  async run(): Promise<ImportResult | null> {
-    let count: number | null
-    try {
-      count = await this.#write()
-    } catch (error) {
-      if (error instanceof WrongValue) {
-        return error.failure
-      }
-      if (this.#refusal === null) {
-        throw error
-      }
-      return this.#explain(this.#refusal)
-    }
-    return count === null ? null : { ok: true, count }
-  }
-
-  /** Returns how many rows the table received, or null when COPY is not for it. */
-  async #write(): Promise<number | null> {
-    const feed = new Feed(this.#source)
-    let count = 0
-    let sent = false
-    let suits = true
-    try {
-      await this.#connection.transaction(
-        async (transaction) => {
-          suits = await takesCopy(transaction, this.#relation, this.#signal)
-          while (suits && (await feed.hasMore())) {
-            count += await this.#copy(transaction, feed, copiedRows, "writing")
-          }
-          sent = true
-        },
-        { signal: this.#signal },
-      )
-    } catch (error) {
-      throw sent ? lostWhileSaved(error, this.#table) : error
-    } finally {
-      await feed.close()
-    }
-    return suits ? count : null
-  }
-
-  /** Says which row was refused. The server names its line, except for what it checks at the end. */
-  async #explain(first: Refusal): Promise<ImportFailure> {
-    let refusal = first
-    let place = this.#placeOf(refusal)
-    this.#onProgress({ phase: "locating", rows: first.from })
-    if (place === null) {
-      const index = await this.#findKey(refusal)
-      if (index !== null) {
-        refusal = { from: index, to: index + 1, error: refusal.error }
-      }
-    }
-    while (place === null && refusal.to - refusal.from > 1) {
-      const narrower = await this.#narrow(refusal)
-      // In smaller groups, a row can also miss the one it refers to, further in the file.
-      if (narrower === null || !isSame(narrower.error, refusal.error)) {
-        break
-      }
-      refusal = narrower
-      place = this.#placeOf(refusal)
-    }
-    const { from, to, error } = refusal
-    return {
-      ok: false,
-      firstRow: place === null ? from + 1 : from + place.row,
-      lastRow: place === null ? to : from + place.row,
-      column: place?.column ?? importRules.columnsOf(error, this.#relation, this.#columns),
-      message: importRules.sentenceOf(error),
-    }
-  }
-
-  #placeOf({ from, to, error }: Refusal): CopyPlace | null {
-    const names = this.#columns.map(({ name }) => name)
-    return copyPlaceOf(error, this.#relation.name, names, to - from)
+    this.#signal = signal
+    this.#onProgress = onProgress
   }
 
   /**
-   * Looks in the rows for the key that another table does not have, and returns the index of the
-   * first one with it. Null when the error is not about that, or when the server writes the key in
-   * another way than the file.
+   * Sends the rows and commits them, unless one is refused.
+   *
+   * After a refusal, sends them again up to those that were refused, which go in smaller groups, and
+   * undoes them. `refusal` is then null when the row is not known: the server accepted them this time,
+   * or the user cancelled. What was refused before stays true.
    */
-  async #findKey({ from, to, error }: Refusal): Promise<number | null> {
-    const key = missingKeyOf(error)
-    const positions = (key?.columns ?? []).map((name) =>
-      this.#columns.findIndex((column) => column.name === name),
-    )
-    if (key === null || positions.includes(-1)) {
-      return null
-    }
+  async send(refused: Refusal | null): Promise<void> {
+    const signal = this.#signal
+    const phase = refused === null ? "writing" : "locating"
+    const from = refused?.from ?? 0
+    const to = refused?.to ?? Number.POSITIVE_INFINITY
+    const step = refused === null ? copiedRows : Math.ceil((to - from) / splitInto)
+    const { oid, schema, name } = this.#relation
+    const table = postgresqlDialect.relationName({ schema, name })
+    const names = this.#columns.map((column) => postgresqlDialect.quoteIdentifier(column.name))
+    const sql = `COPY ${table} (${names.join(", ")}) FROM STDIN`
     const feed = new Feed(this.#source)
+    let sent = false
+    this.refusal = null
     try {
-      let index = 0
-      while (index < to && (await feed.hasMore())) {
-        for (const row of await feed.take(index < from ? from - index : to - index)) {
-          if (index >= from) {
-            const values = positions.map((at) => this.#encoders[at]?.(row[at] ?? null) ?? null)
-            if (!values.includes(null) && key.isOf(values.join(", "))) {
-              return index
+      await this.#connection.transaction(
+        async (transaction) => {
+          const runner = runnerOf(transaction)
+          const { rows } = await runner.execute(suitsCopy, [String(oid)], { signal })
+          this.suits = rows[0]?.[0] !== "f"
+          while (this.suits && feed.taken < to && feed.hasMore()) {
+            const first = feed.taken
+            const end = first < from ? Math.min(first + copiedRows, from) : first + step
+            const pieces = this.#piecesOf(feed, Math.min(end, to), phase)
+            try {
+              this.count += await runner.copyPieces(sql, pieces, { signal })
+            } catch (error) {
+              this.#refuse(error, first, feed.taken)
+              throw error
             }
           }
-          index++
+          if (refused !== null) {
+            throw new Error("The rows were only sent to find the one at fault.")
+          }
+          sent = true
+        },
+        { signal },
+      )
+    } catch (error) {
+      if (refused === null && this.failure === null && this.refusal === null) {
+        throw sent ? lostWhileSaved(error, table) : error
+      }
+    } finally {
+      feed.close()
+    }
+  }
+
+  /**
+   * Looks in the rows for the key that another table does not have, and returns the refusal of the
+   * first one with it. Returns the same refusal when it is not about that, or when the server writes
+   * the key in another way than the file.
+   */
+  async findKey(refusal: Refusal): Promise<Refusal> {
+    const { from, to, error } = refusal
+    const key = missingKeyOf(error)
+    if (key === null) {
+      return refusal
+    }
+    const feed = new Feed(this.#source)
+    let pause = copiedRows
+    try {
+      while (feed.taken < to && feed.hasMore()) {
+        const first = feed.taken
+        const rows = feed.take(first < from ? from - first : to - first)
+        const index = first < from ? -1 : this.#indexOf(key, rows)
+        if (index >= 0) {
+          return { from: first + index, to: first + index + 1, error }
+        }
+        if (feed.taken >= pause) {
+          pause = feed.taken + copiedRows
+          await nextTurn()
         }
       }
     } catch {
       // What was refused is known: that the file cannot be read again must not hide it.
     } finally {
-      await feed.close()
+      feed.close()
     }
-    return null
+    return refusal
   }
 
-  /**
-   * Sends the rows again, up to those that were refused, which go in smaller groups, and undoes them.
-   * Returns what the server refused, or null when that is not known: it accepted them this time, or
-   * the user cancelled. What was refused before stays true.
-   */
-  async #narrow({ from, to }: Refusal): Promise<Refusal | null> {
-    this.#refusal = null
-    const step = Math.ceil((to - from) / splitInto)
-    const feed = new Feed(this.#source)
-    try {
-      await this.#connection.transaction(
-        async (transaction) => {
-          while (feed.taken < to && (await feed.hasMore())) {
-            const size =
-              feed.taken < from
-                ? Math.min(copiedRows, from - feed.taken)
-                : Math.min(step, to - feed.taken)
-            await this.#copy(transaction, feed, size, "locating")
-          }
-          throw new Undo()
-        },
-        { signal: this.#signal },
-      )
-    } catch {
-      // Always, since nothing may be written.
-    } finally {
-      await feed.close()
-    }
-    return this.#refusal
-  }
-
-  /** Sends one COPY, of that many rows or those that are left. Returns how many the table received. */
-  async #copy(
-    transaction: Transaction,
-    feed: Feed,
-    size: number,
-    phase: ImportProgress["phase"],
-  ): Promise<number> {
-    const from = feed.taken
-    try {
-      // With the type of the generator, scriptc 0.6.0 gives `undefined` to a method that is optional.
-      const pieces: AsyncIterable<Buffer> = this.#pieces(feed, size, phase)
-      const count = await transaction.copyIn?.(this.#sql, pieces, { signal: this.#signal })
-      if (count === undefined) {
-        // `takesCopy` was not asked. Going on would pass for an import.
-        throw new RefusedError("This server has no COPY.")
+  /** The index of the first of some rows that has a key, or -1. */
+  #indexOf(key: MissingKey, rows: readonly Row[]): number {
+    for (const [index, row] of rows.entries()) {
+      const values: string[] = []
+      for (const name of key.columns) {
+        const at = this.#columns.findIndex((column) => column.name === name)
+        const value = this.#encoders[at]?.(row[at] ?? null) ?? null
+        if (value !== null) {
+          values.push(value)
+        }
       }
-      return count
-    } catch (error) {
-      if (error instanceof ServerError && importRules.isAboutRows(error)) {
-        this.#refusal = { from, to: feed.taken, error }
+      if (values.length === key.columns.length && key.isOf(values.join(", "))) {
+        return index
       }
-      throw error
+    }
+    return -1
+  }
+
+  /** Keeps what ended the COPY of the rows from `from` to the one before `to`, when it is about them. */
+  #refuse(error: unknown, from: number, to: number): void {
+    if (error instanceof ServerError && importRules.isAboutRows(error)) {
+      this.refusal = { from, to, error }
     }
   }
 
-  /** The text of that many rows, in pieces. */
-  async *#pieces(
-    feed: Feed,
-    size: number,
-    phase: ImportProgress["phase"],
-  ): AsyncGenerator<Buffer, void, undefined> {
-    const end = feed.taken + size
+  /** The data of one COPY: the next rows, before the one at the index `end`. */
+  #piecesOf(feed: Feed, end: number, phase: ImportProgress["phase"]): CopyPieces {
+    return {
+      next: () => Promise.resolve(this.#nextPiece(feed, end, phase)),
+      close: () => {},
+    }
+  }
+
+  /** The lines of the next rows, before the one at the index `end`, or null after the last one. */
+  #nextPiece(feed: Feed, end: number, phase: ImportProgress["phase"]): Buffer | null {
     let text = ""
-    while (feed.taken < end && (await feed.hasMore())) {
+    while (text.length < pieceCharacters && feed.taken < end && feed.hasMore()) {
       const first = feed.taken
       const untilReport = reportedRows - (first % reportedRows)
-      const rows = await feed.take(Math.min(untilReport, end - first))
+      const rows = feed.take(Math.min(untilReport, end - first))
       for (const [index, row] of rows.entries()) {
         text += this.#lineOf(row, first + index)
       }
-      if (text.length >= pieceCharacters) {
-        yield Buffer.from(text, "utf8")
-        text = ""
-      }
-      if (rows.length === untilReport || feed.taken === end || !(await feed.hasMore())) {
-        this.#onProgress({ phase, rows: feed.taken })
+      if (rows.length === untilReport || feed.taken === end || !feed.hasMore()) {
+        this.#onProgress?.({ phase, rows: feed.taken })
       }
     }
-    if (text !== "") {
-      yield Buffer.from(text, "utf8")
-    }
+    return text === "" ? null : Buffer.from(text, "utf8")
   }
 
-  /** The line of a row in the data, unless one of its values cannot be imported. */
+  /** The line of a row in the data. Throws when one of its values cannot be imported. */
   #lineOf(row: Row, index: number): string {
-    const values = this.#encoders.map((encode, position) => {
-      try {
-        return encode(row[position] ?? null)
-      } catch (error) {
-        if (error instanceof InvalidValueError) {
-          const column = this.#columns[position]?.name ?? null
-          const place = index + 1
-          const { message } = error
-          throw new WrongValue({ ok: false, firstRow: place, lastRow: place, column, message })
-        }
-        throw error
+    let position = 0
+    try {
+      const values: Row = this.#encoders.map((encode, at) => {
+        position = at
+        return encode(row[at] ?? null)
+      })
+      return lineOfCopy(values)
+    } catch (error) {
+      if (error instanceof InvalidValueError) {
+        const column = this.#columns[position]?.name ?? null
+        const { message } = error
+        this.failure = { ok: false, firstRow: index + 1, lastRow: index + 1, column, message }
       }
-    })
-    return lineOfCopy(values)
+      throw error
+    }
   }
 }
 
@@ -371,10 +339,10 @@ class Feed {
   }
 
   /** Whether a row is left. Reads the next ones when it has to. */
-  async hasMore(): Promise<boolean> {
+  hasMore(): boolean {
     while (this.#used >= this.#page.length && !this.#ended) {
-      this.#reader ??= await this.#source.open()
-      const page = await this.#reader.next()
+      this.#reader ??= this.#source.open()
+      const page = this.#reader.next()
       this.#page = page ?? []
       this.#used = 0
       this.#ended = page === null
@@ -382,11 +350,8 @@ class Feed {
     return this.#used < this.#page.length
   }
 
-  /** The next rows: one at least when `hasMore`, and `limit` at most. */
-  async take(limit: number): Promise<readonly Row[]> {
-    if (!(await this.hasMore())) {
-      return []
-    }
+  /** The next rows, `limit` at most. Call it when `hasMore`. */
+  take(limit: number): readonly Row[] {
     const rows = this.#page.slice(this.#used, this.#used + limit)
     this.#used += rows.length
     this.taken += rows.length
@@ -394,10 +359,10 @@ class Feed {
   }
 
   /** A COPY that was refused can still ask for rows: there are none any more. */
-  async close(): Promise<void> {
+  close(): void {
     this.#ended = true
     this.#page = []
     this.#used = 0
-    await this.#reader?.close()
+    this.#reader?.close()
   }
 }

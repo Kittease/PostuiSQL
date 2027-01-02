@@ -5,6 +5,7 @@ import type {
   Portal,
   PortalOptions,
   RequestOptions,
+  Transaction,
 } from "../core/connection.ts"
 import { isCancelled, PgError, RefusedError } from "../core/errors.ts"
 import type { Requests } from "../core/requests.ts"
@@ -14,7 +15,7 @@ import { postgresqlDialect } from "../engines/postgresql/dialect.ts"
 import { type Statement, splitStatements } from "../sql/statements.ts"
 import type { Channel } from "./channel.ts"
 import { checkRoute } from "./copy.ts"
-import { CopySender } from "./copy-in.ts"
+import { type CopyPieces, CopySender, piecesOf } from "./copy-in.ts"
 import { ServerCopyOut } from "./copy-out.ts"
 import { ServerPortal } from "./portal.ts"
 import { encodeCopyFail, encodeQuery } from "./protocol/encode.ts"
@@ -34,6 +35,17 @@ export async function runQuery(channel: Channel, sql: string): Promise<readonly 
     return message.type === "readyForQuery"
   })
   return results.finish()
+}
+
+/**
+ * The runner of a transaction, for what only PostgreSQL does. A call through `Transaction`, where
+ * `copyIn` is optional, weighs several times as much in the executable.
+ */
+export function runnerOf(transaction: Transaction): Runner {
+  if (!(transaction instanceof Runner)) {
+    throw new Error("This transaction is not one of PostgreSQL.")
+  }
+  return transaction
 }
 
 /** What a runner lets through. */
@@ -160,17 +172,30 @@ export class Runner {
   async copyIn(
     sql: string,
     data: AsyncIterable<Buffer>,
-    { signal, timeoutMs, onNotice }: CopyOptions = {},
+    options: CopyOptions = {},
+  ): Promise<number> {
+    return this.copyPieces(sql, piecesOf(data), options)
+  }
+
+  /**
+   * As `copyIn`, for data that is asked for piece by piece. An async sequence weighs several times
+   * as much in the executable.
+   */
+  async copyPieces(
+    sql: string,
+    pieces: CopyPieces,
+    { signal, timeoutMs, onNotice }: CopyOptions,
   ): Promise<number> {
     this.#checkUsable()
     checkRoute(sql, "from-client")
     const single = this.#single(sql)
-    const copy = new CopySender(this.#channel, single.sql, data, onNotice)
-    return this.#inTurn(
+    const copy = new CopySender(this.#channel, single.sql, pieces, onNotice)
+    const { rowCount } = await this.#inTurn(
       { signal, timeoutMs },
       () => this.#guard(single.guarded, () => copy.run()),
       () => copy.stop(),
     )
+    return rowCount ?? 0
   }
 
   /** Waits for the calls made before. Returns the function that lets the next one go. */

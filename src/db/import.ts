@@ -4,12 +4,13 @@ import type { Connection, Transaction } from "../core/connection.ts"
 import type { Dialect } from "../core/dialect.ts"
 import type { Engine } from "../core/engine.ts"
 import { ConnectionError, RefusedError, ServerError } from "../core/errors.ts"
-import type {
-  ImportFailure,
-  ImportOptions,
-  ImportProgress,
-  ImportResult,
-  RowImport,
+import {
+  allRows,
+  type ImportFailure,
+  type ImportOptions,
+  type ImportProgress,
+  type ImportResult,
+  type RowImport,
 } from "../core/import.ts"
 import type { Row, Value } from "../core/result.ts"
 import { type CellCheck, cellChecks } from "./import-check.ts"
@@ -77,9 +78,10 @@ export async function importRows(
   rules: ImportRules,
   options: ImportOptions = {},
 ): Promise<ImportResult> {
-  const { relation, columns, rows } = rowImport
+  const { relation, columns } = rowImport
   checkImport(connection, columns)
-  const writer = new Writer(connection, rowImport, engine, rules, options)
+  const rows = allRows(rowImport.rows)
+  const writer = new Writer(connection, rowImport, rows, engine, rules, options)
   const size = Math.max(1, Math.min(batchRows, Math.floor(rules.maxParameters / columns.length)))
   const first = await writer.write(batches(0, rows.length, size))
   if (first.failure !== null) {
@@ -161,12 +163,12 @@ class Writer {
 
   constructor(
     connection: Connection,
-    rowImport: RowImport,
+    { relation, columns }: RowImport,
+    rows: readonly Row[],
     engine: Engine,
     rules: ImportRules,
     options: ImportOptions,
   ) {
-    const { relation, columns, rows } = rowImport
     const { dialect } = engine
     this.#connection = connection
     this.#columns = columns

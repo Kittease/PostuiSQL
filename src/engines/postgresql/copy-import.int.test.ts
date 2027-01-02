@@ -19,7 +19,7 @@ import {
   type ImportProgress,
   type ImportResult,
   type RowSource,
-  sourceOfRows,
+  sourceOf,
 } from "../../core/import.ts"
 import type { Row } from "../../core/result.ts"
 import { createCatalogService } from "./catalog.ts"
@@ -44,22 +44,23 @@ async function importInto(
   const { relations } = await catalog.refresh(connection)
   const relation = relations.find(({ schema, name }) => schema === "public" && name === table)
   assert.ok(relation !== undefined, table)
-  return data.importSource(connection, { relation, columns: relation.columns, source }, options)
+  const { columns } = relation
+  return data.importRows(connection, { relation, columns, rows: source }, options)
 }
 
 /** That many rows, given 700 at a time, as a file does not end its parts where a COPY ends. */
 function generated(count: number, rowAt: (row: number) => Row): RowSource {
   return {
-    open: async () => {
+    open: () => {
       let given = 0
       return {
-        next: async () => {
+        next: () => {
           const size = Math.min(700, count - given)
           const rows = Array.from({ length: size }, (_, index) => rowAt(given + index + 1))
           given += size
           return size === 0 ? null : rows
         },
-        close: async () => {
+        close: () => {
           given = count
         },
       }
@@ -113,7 +114,7 @@ test("a source without rows writes nothing", async () => {
   await connected(async (connection) => {
     db.psql("CREATE TABLE untouched (id int)")
     watch("untouched")
-    same(await importInto(connection, "untouched", sourceOfRows([])), { ok: true, count: 0 })
+    same(await importInto(connection, "untouched", sourceOf([])), { ok: true, count: 0 })
     assert.equal(seen(), "")
   })
 })
@@ -132,11 +133,11 @@ test("every character is kept, and a line is a row whatever its values have", as
       null,
     ]
     const rows = values.map((value, index): Row => [String(index + 1), value, "end"])
-    same(await importInto(connection, "texts", sourceOfRows(rows)), { ok: true, count: 8 })
+    same(await importInto(connection, "texts", sourceOf(rows)), { ok: true, count: 8 })
     const [read] = await connection.query("SELECT * FROM texts ORDER BY id")
     same(read?.rows ?? [], rows)
     const refused = [...rows, ["9", "a\nb", "x"], ["10", null, null]]
-    const failure = await failureOf(importInto(connection, "texts", sourceOfRows(refused)))
+    const failure = await failureOf(importInto(connection, "texts", sourceOf(refused)))
     same([failure.firstRow, failure.lastRow, failure.column], [9, 9, null])
     assert.match(failure.message, /violates check constraint "texts_id_check"\.$/)
   })
@@ -220,7 +221,7 @@ test("a table with rules, or whose policies apply, receives INSERT statements", 
     try {
       await connection.query(`SET ROLE ${member}`)
       same(await importInto(connection, "guarded", rows), { ok: true, count: 1200 })
-      const error = await pgErrorOf(importInto(connection, "guarded", sourceOfRows([["5000"]])))
+      const error = await pgErrorOf(importInto(connection, "guarded", sourceOf([["5000"]])))
       assert.match(error.message, /row-level security/)
     } finally {
       await connection.query("RESET ROLE")
@@ -228,7 +229,7 @@ test("a table with rules, or whose policies apply, receives INSERT statements", 
     assert.equal(db.psql("SELECT count(*) FROM guarded"), "1200")
     // The policies do not apply to the owner.
     assert.equal(seen(), "INSE|3")
-    same(await importInto(connection, "guarded", sourceOfRows([["5000"]])), { ok: true, count: 1 })
+    same(await importInto(connection, "guarded", sourceOf([["5000"]])), { ok: true, count: 1 })
     assert.match(seen(), /COPY\|1/)
   })
 })
@@ -238,17 +239,17 @@ test("a source that fails in the middle writes nothing", async () => {
     db.psql("CREATE TABLE broken (id int)")
     let closed = 0
     const source: RowSource = {
-      open: async () => {
+      open: () => {
         let page = 0
         return {
-          next: async () => {
+          next: () => {
             page++
             if (page === 15) {
               throw new Error("The file has changed.")
             }
             return Array.from({ length: 1000 }, (_, index): Row => [String(index)])
           },
-          close: async () => {
+          close: () => {
             closed++
           },
         }

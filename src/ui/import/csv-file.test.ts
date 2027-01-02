@@ -3,7 +3,7 @@ import { resolve } from "node:path"
 import { describe, test } from "node:test"
 import { openUiTest } from "../../../test/helpers/ui.ts"
 import { FakeFiles } from "../../core/fakes/index.ts"
-import { type Row, rowsOfSource } from "../../core/index.ts"
+import { allRows, type Row } from "../../core/index.ts"
 import { CsvError } from "../../io/csv.ts"
 import { openSample } from "../demo.ts"
 import { examineCsv, rowsOfCsv } from "./csv-file.ts"
@@ -62,8 +62,8 @@ describe("rowsOfCsv", () => {
     const expected = Array.from({ length: 700 }, (_, index): Row => {
       return [`n\n${index + 1}`, `${index + 1}`]
     })
-    assert.deepEqual(await rowsOfSource(source), expected)
-    assert.deepEqual(await rowsOfSource(source), expected)
+    assert.deepEqual(allRows(source), expected)
+    assert.deepEqual(allRows(source), expected)
   })
 
   test("refuses a file that is no longer the same", async () => {
@@ -82,7 +82,7 @@ describe("rowsOfCsv", () => {
       } else {
         files.contents.set(path, text)
       }
-      await assert.rejects(rowsOfSource(source), /people\.csv has changed since/, String(text))
+      assert.throws(() => allRows(source), /people\.csv has changed since/, String(text))
     }
   })
 })

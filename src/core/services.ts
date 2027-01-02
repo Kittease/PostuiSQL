@@ -3,7 +3,7 @@ import type { CatalogSnapshot, RelationDetail, RelationRef } from "./catalog.ts"
 import type { ApplyOptions, ApplyResult, Change } from "./change.ts"
 import type { Connection, ConnectionTarget, SessionOptions } from "./connection.ts"
 import type { DataSource, OpenOptions } from "./datasource.ts"
-import type { ImportOptions, ImportResult, RowImport, SourceImport } from "./import.ts"
+import type { ImportOptions, ImportResult, RowImport } from "./import.ts"
 import type { Profile } from "./profile.ts"
 import type { Report } from "./report.ts"
 import type { Value } from "./result.ts"
@@ -73,6 +73,10 @@ export interface DataService {
    * named in the result, and nothing is written. Rejects with a `RefusedError` on a read-only
    * connection, and when it is cancelled.
    *
+   * An engine that can send the rows of a source as they are read does not keep them in memory, and
+   * the others read all of them first. It can read them several times. Rejects with the error of the
+   * source when it fails, and nothing is written.
+   *
    * In a table that cannot undo a change (`Relation.withoutRollback`), the rows before the one that
    * is refused stay: `ImportFailure.written` counts them, also when the import is cancelled.
    */
@@ -95,16 +99,6 @@ export interface DataService {
     plan: StructurePlan,
     options?: StructureOptions,
   ): Promise<StructureResult>
-  /**
-   * As `importRows`, for the rows of a source such as a file. An engine that can send them as they
-   * are read does not keep them in memory, and the others read all of them first. The source can be
-   * read several times. Rejects with its error when it fails, and nothing is written.
-   */
-  importSource(
-    connection: Connection,
-    rows: SourceImport,
-    options?: ImportOptions,
-  ): Promise<ImportResult>
 }
 
 /** Something wrong in a file that did not prevent reading the rest. */
@@ -260,12 +254,15 @@ export interface WriteOptions {
   readonly private?: boolean
 }
 
-/** A file that is being read in parts, from its start. */
+/**
+ * A file that is being read in parts, from its start. A part is read at once: whoever reads many of
+ * them lets the program do something else with `nextTurn`.
+ */
 export interface FileReader {
-  /** The next part, or null after the last one. Rejects when it is not UTF-8 text. */
-  read(): Promise<string | null>
+  /** The next part, or null after the last one. Throws when it is not UTF-8 text. */
+  read(): string | null
   /** Ends the reading, after which there is no part left. Safe to call twice. */
-  close(): Promise<void>
+  close(): void
 }
 
 /** A file that is being written in parts. Nobody sees it at its path before `finish`. */
@@ -287,9 +284,10 @@ export interface FileService {
   readText(path: string): Promise<string | null>
   /**
    * Opens a file that is too long to be in memory at once, or gives null when it does not exist.
-   * Call `close` in the end, also when `read` fails.
+   * Unlike the others, this call does not wait: it throws when it fails. Call `close` in the end, also
+   * when `read` fails.
    */
-  openReader(path: string): Promise<FileReader | null>
+  openReader(path: string): FileReader | null
   /** Replaces the file in one step and creates the folders it needs. */
   writeText(path: string, text: string, options?: WriteOptions): Promise<void>
   /** Adds to the end of the file, creating it and its folders when needed. */

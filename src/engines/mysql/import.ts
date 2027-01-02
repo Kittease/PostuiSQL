@@ -2,6 +2,7 @@
 // file as it is, which these servers would read as another value for bytes, bits and booleans, and it
 // counts on a server that undoes everything.
 import {
+  allRows,
   type Codec,
   type Column,
   type Connection,
@@ -75,7 +76,7 @@ class Undo extends Error {}
  */
 export function createImport(dialect: Dialect, types: () => TypeRegistry): ImportRows {
   return async (connection, rowImport, options = {}) => {
-    const { columns, rows, relation } = rowImport
+    const { columns, relation } = rowImport
     if (connection.target.readOnly) {
       throw new RefusedError("This profile is read-only. Nothing was imported.")
     }
@@ -84,11 +85,12 @@ export function createImport(dialect: Dialect, types: () => TypeRegistry): Impor
     }
     const registry = types()
     const codecs = columns.map(({ typeOid }) => registry.codec(typeOid))
+    const rows = allRows(rowImport.rows)
     const wrong = await checkRows(rows, columns, codecs, options.signal)
     if (wrong !== null) {
       return wrong
     }
-    const writer = new Writer(connection, rowImport, codecs, dialect, options)
+    const writer = new Writer(connection, rowImport, rows, codecs, dialect, options)
     return (relation.withoutRollback ?? null) === null ? writer.writeAll() : writer.writeEach()
   }
 }
@@ -156,7 +158,8 @@ class Writer {
 
   constructor(
     connection: Connection,
-    { relation, columns, rows }: RowImport,
+    { relation, columns }: RowImport,
+    rows: readonly Row[],
     codecs: readonly Codec[],
     dialect: Dialect,
     options: ImportOptions,

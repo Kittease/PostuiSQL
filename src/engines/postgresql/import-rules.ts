@@ -91,19 +91,21 @@ export function copyPlaceOf(
     return null
   }
   const rest = found?.[2] ?? ""
-  const named = columns.filter((name) => {
+  // A word such as `column` comes before the name, and the value or a comment after it. Of `size` and
+  // `size: new`, the longest one is the name.
+  let column = ""
+  for (const name of columns) {
     const at = rest.indexOf(` ${name}`)
-    // A word such as `column` comes before the name, and the value or a comment after it.
-    return at > 0 && /^,\s*[^\s":]+$/.test(rest.slice(0, at)) && isEnd(rest.slice(at + 1), name)
-  })
-  // Of `size` and `size: new`, the longest one is the name.
-  const longest = named.reduce((best, name) => (name.length > best.length ? name : best), "")
-  return { row, column: longest === "" ? null : longest }
-}
-
-/** Whether a name is over where the text that starts with it goes on. */
-function isEnd(text: string, name: string): boolean {
-  return /^\s*[:,]/.test(text.slice(name.length))
+    if (
+      name.length > column.length &&
+      at > 0 &&
+      /^,\s*[^\s":]+$/.test(rest.slice(0, at)) &&
+      /^\s*[:,]/.test(rest.slice(at + 1 + name.length))
+    ) {
+      column = name
+    }
+  }
+  return { row, column: column === "" ? null : column }
 }
 
 /** A key that another table does not have. */

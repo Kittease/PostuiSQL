@@ -12,7 +12,6 @@ import {
   RefusedError,
   type Relation,
   type RelationRef,
-  type Row,
 } from "../../core/index.ts"
 import { cellChecks, matchHeader } from "../../db/import-check.ts"
 import { engineOf, typesOf } from "../../engines/index.ts"
@@ -21,7 +20,7 @@ import { busy } from "../busy.ts"
 import { formatNumber } from "../charts/numbers.ts"
 import { confirm, inform } from "../components/dialog.ts"
 import type { App } from "../panel.ts"
-import { examineCsv, rowsOfCsv } from "./csv-file.ts"
+import { examineCsv, rowsOfCsv, valuesAt } from "./csv-file.ts"
 import { pathOf } from "./path.ts"
 import { type CellProblem, previewBody, previewedRows, problemsIn } from "./preview.ts"
 
@@ -84,7 +83,7 @@ async function runImport(
 
   const columns = matched.map(({ column }) => column)
   const positions = matched.map(({ position }) => position)
-  const values = first.map((row): Row => positions.map((position) => row[position] ?? null))
+  const values = valuesAt(first, positions)
   const checks = cellChecks(columns, connection.types, engine, catalog.enums)
   const problems = problemsIn(values, columns, checks)
   const title = `Import into ${table}`
@@ -105,11 +104,11 @@ async function runImport(
     return
   }
 
-  const source = rowsOfCsv(services.files, path, csv, positions)
+  const rows = rowsOfCsv(services.files, path, csv, positions)
   const result = await busy(app, { label: progressLabel(0, total) }, (signal, relabel) =>
-    services.data.importSource(
+    services.data.importRows(
       connection,
-      { relation, columns, source },
+      { relation, columns, rows },
       {
         signal,
         onProgress: ({ phase, rows: done }: ImportProgress) =>

@@ -1,11 +1,13 @@
 // Reads a CSV file in pieces: once to know what is in it, then again to import its rows, so that they
 // are never all in memory.
 import {
-  type FileReader,
   type FileService,
+  nextTurn,
   RefusedError,
   type Row,
+  type RowReader,
   type RowSource,
+  type Value,
 } from "../../core/index.ts"
 import { findUnevenRow } from "../../db/import-check.ts"
 import { CsvParser } from "../../io/csv.ts"
@@ -36,43 +38,42 @@ export interface UnevenRow {
  * @param kept how many of the first rows to keep.
  */
 export async function examineCsv(files: FileService, path: string, kept: number): Promise<CsvFile> {
-  const reader = await files.openReader(path)
-  if (reader === null) {
+  const lines = openLines(files, path)
+  if (lines === null) {
     throw new RefusedError(`There is no file ${path}. Check the path, then try again.`)
   }
-  const lines = new CsvLines(reader)
+  let header: Row | null = null
+  const first: Row[] = []
+  let total = 0
+  let uneven: UnevenRow | null = null
   try {
-    const first: Row[] = []
-    let total = 0
-    let uneven: UnevenRow | null = null
-    const header = await lines.header()
-    for (let rows = await lines.next(); rows !== null; rows = await lines.next()) {
-      for (const row of rows.slice(0, kept - first.length)) {
-        first.push(row)
+    for (let some = lines.next(); some !== null; some = lines.next()) {
+      const rows = header === null ? some.slice(1) : some
+      header ??= some[0] ?? []
+      const index: number = uneven === null ? findUnevenRow(header, rows) : -1
+      if (index >= 0) {
+        uneven = { row: total + index + 1, values: rows[index]?.length ?? 0 }
       }
-      if (uneven === null) {
-        const index = findUnevenRow(header, rows)
-        if (index >= 0) {
-          uneven = { row: total + index + 1, values: rows[index]?.length ?? 0 }
-        }
-      }
+      first.push(...rows.slice(0, kept - first.length))
       total += rows.length
+      // A long file would otherwise stop the whole program until its end.
+      await nextTurn()
     }
-    if (total === 0) {
-      throw new RefusedError(
-        `${path} has no rows to import. It needs a line with the names of the columns, then the rows.`,
-      )
-    }
-    return { header, first, total, uneven }
   } finally {
-    await reader.close()
+    lines.close()
   }
+  if (header === null || total === 0) {
+    throw new RefusedError(
+      `${path} has no rows to import. It needs a line with the names of the columns, then the rows.`,
+    )
+  }
+  return { header, first, total, uneven }
 }
 
 /**
- * The rows of a file that was examined, with the values at `positions` only. Reading them rejects
- * when the file is no longer the same, as far as its header, its number of rows and their length
- * tell: what the user agreed to is not what would be written.
+ * The rows of a file that was examined, with the values at `positions` only. Reading them throws when
+ * the file is no longer the same, as far as its header, its number of rows and their length tell:
+ * what the user agreed to is not what would be written.
  */
 export function rowsOfCsv(
   files: FileService,
@@ -81,73 +82,68 @@ export function rowsOfCsv(
   positions: readonly number[],
 ): RowSource {
   return {
-    open: async () => {
-      const reader = await files.openReader(path)
-      if (reader === null) {
-        throw changed(path)
-      }
-      const lines = new CsvLines(reader)
-      let started = false
+    open: () => {
+      const lines = openLines(files, path)
+      /** How many lines were read, the header included. */
       let count = 0
       return {
-        next: async () => {
-          if (!started) {
-            started = true
-            if (!isSameRow(await lines.header(), header)) {
-              throw changed(path)
-            }
+        next: () => {
+          const some = lines?.next() ?? null
+          const isStart = count === 0
+          count += some?.length ?? 0
+          const isSame =
+            some === null
+              ? count === total + 1
+              : findUnevenRow(header, some) < 0 && !(isStart && differs(header, some[0]))
+          if (!isSame) {
+            throw new RefusedError(
+              `${path} has changed since its first rows were shown. Nothing was written. Import it again.`,
+            )
           }
-          const rows = await lines.next()
-          count += rows?.length ?? 0
-          if (rows === null ? count !== total : findUnevenRow(header, rows) >= 0) {
-            throw changed(path)
-          }
-          return rows?.map((row): Row => positions.map((position) => row[position] ?? null)) ?? null
+          return some === null ? null : valuesAt(isStart ? some.slice(1) : some, positions)
         },
-        close: () => reader.close(),
+        close: () => lines?.close(),
       }
     },
   }
 }
 
-function changed(path: string): RefusedError {
-  return new RefusedError(
-    `${path} has changed since its first rows were shown. Nothing was written. Import it again.`,
-  )
-}
-
-function isSameRow(row: Row, other: Row): boolean {
-  return row.length === other.length && row.every((value, index) => value === other[index])
-}
-
-/** The lines of a CSV file, as they are read. */
-class CsvLines {
-  readonly #reader: FileReader
-  readonly #parser = new CsvParser()
-  /** What was read with the header. */
-  #rest: readonly Row[] = []
-  #ended = false
-
-  constructor(reader: FileReader) {
-    this.#reader = reader
-  }
-
-  /** The first line, or an empty one when there is none. Call it once, before `next`. */
-  async header(): Promise<Row> {
-    const [header = [], ...rest] = (await this.next()) ?? []
-    this.#rest = rest
-    return header
-  }
-
-  /** The next lines, one at least, or null after the last one. */
-  async next(): Promise<readonly Row[] | null> {
-    let lines = this.#rest
-    this.#rest = []
-    while (lines.length === 0 && !this.#ended) {
-      const text = await this.#reader.read()
-      this.#ended = text === null
-      lines = text === null ? this.#parser.end() : this.#parser.push(text)
+/** The values of some rows at some positions, in that order. */
+export function valuesAt(rows: readonly Row[], positions: readonly number[]): Row[] {
+  // Loops, as scriptc copies the code of a `map` inside another one several times.
+  const picked: Row[] = []
+  for (const row of rows) {
+    const values: Value[] = []
+    for (const position of positions) {
+      values.push(row[position] ?? null)
     }
-    return lines.length === 0 ? null : lines
+    picked.push(values)
+  }
+  return picked
+}
+
+function differs(header: Row, other: Row | undefined): boolean {
+  return header.some((name, index) => name !== other?.[index])
+}
+
+/** Opens a file to read its lines, the header included, or gives null when it does not exist. */
+function openLines(files: FileService, path: string): RowReader | null {
+  const reader = files.openReader(path)
+  if (reader === null) {
+    return null
+  }
+  const parser = new CsvParser()
+  let isOver = false
+  return {
+    next: () => {
+      let lines: readonly Row[] = []
+      while (lines.length === 0 && !isOver) {
+        const text = reader.read()
+        isOver = text === null
+        lines = text === null ? parser.end() : parser.push(text)
+      }
+      return lines.length === 0 ? null : lines
+    },
+    close: () => reader.close(),
   }
 }

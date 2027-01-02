@@ -430,10 +430,10 @@ export function checkEngine(subject: EngineUnderTest): void {
       const columns = relation.columns
       /** Gives 1,200 rows, 400 at a time. The one numbered `bad` has an id that is taken. */
       const sourceWith = (bad: number): RowSource => ({
-        open: async () => {
+        open: () => {
           let given = 0
           return {
-            next: async () => {
+            next: () => {
               const rows = Array.from({ length: given < 1200 ? 400 : 0 }, (_, index): Row => {
                 const row = given + index + 1
                 return [row === bad ? "1" : String(100 + row), `n${row}`, "1"]
@@ -441,19 +441,19 @@ export function checkEngine(subject: EngineUnderTest): void {
               given += rows.length
               return rows.length === 0 ? null : rows
             },
-            close: async () => {
+            close: () => {
               given = 1200
             },
           }
         },
       })
-      const source = sourceWith(1100)
-      const failed = await driver.data.importSource(connection, { relation, columns, source })
+      const rows = sourceWith(1100)
+      const failed = await driver.data.importRows(connection, { relation, columns, rows })
       assert.ok(!failed.ok, "It was accepted.")
       assert.deepEqual([failed.firstRow, failed.lastRow], [1100, 1100])
       assert.equal(database.run("SELECT count(*) FROM notes"), "3")
-      const good = { relation, columns, source: sourceWith(0) }
-      same(await driver.data.importSource(connection, good), { ok: true, count: 1200 })
+      const good = { relation, columns, rows: sourceWith(0) }
+      same(await driver.data.importRows(connection, good), { ok: true, count: 1200 })
       assert.equal(database.run("SELECT count(*) FROM notes"), "1203")
     })
   })

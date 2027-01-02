@@ -1,5 +1,6 @@
 import { cancelledError } from "../core/errors.ts"
-import type { Notice } from "../core/result.ts"
+import { nextTurn } from "../core/import.ts"
+import type { Notice, ResultSet } from "../core/result.ts"
 import type { Channel } from "./channel.ts"
 import { binaryError, encodeCopy } from "./copy.ts"
 import {
@@ -21,6 +22,37 @@ const largestMessage = 256 * 1024
  */
 const mostUnheard = 64 * 1024
 
+/** The data of a copy. */
+export interface CopyPieces {
+  /** The next piece, or null after the last one. */
+  next(): Promise<Buffer | null>
+  /** The copy is over before its data. */
+  close(): void
+}
+
+/** The pieces of a sequence, which is ended when the copy is over first. */
+export function piecesOf(data: AsyncIterable<Buffer>): CopyPieces {
+  let iterator: AsyncIterator<Buffer> | null = null
+  /** Whether a piece can be left. */
+  let isOpen = false
+  return {
+    next: async () => {
+      iterator ??= data[Symbol.asyncIterator]()
+      isOpen = false
+      const step = await iterator.next()
+      isOpen = step.done !== true
+      return step.done === true ? null : step.value
+    },
+    close: () => {
+      if (isOpen) {
+        isOpen = false
+        // Nobody waits for it: the copy is over, and has its own outcome.
+        iterator?.return?.().catch(() => {})
+      }
+    },
+  }
+}
+
 /**
  * A `COPY ... FROM STDIN` and the data it sends.
  *
@@ -30,14 +62,15 @@ const mostUnheard = 64 * 1024
 export class CopySender {
   readonly #channel: Channel
   readonly #request: Buffer
-  readonly #data: AsyncIterable<Buffer>
+  readonly #pieces: CopyPieces
   readonly #onNotice: ((notice: Notice) => void) | undefined
   /** Whether the server takes data. */
   #taking = false
   #stopped = false
   /** Whether the Sync was sent, after which nothing may follow. */
   #ended = false
-  #rowCount = 0
+  /** What the server says at the end, such as `COPY 3`. */
+  #command = ""
   /** What the server refused. */
   #refusal: Error | null = null
   /** What stopped us from sending, which says more than the error of the server about it. */
@@ -47,17 +80,17 @@ export class CopySender {
   constructor(
     channel: Channel,
     sql: string,
-    data: AsyncIterable<Buffer>,
+    pieces: CopyPieces,
     onNotice: ((notice: Notice) => void) | undefined,
   ) {
     this.#channel = channel
-    this.#data = data
+    this.#pieces = pieces
     this.#onNotice = onNotice
     this.#request = Buffer.concat([encodeCopy(sql), encodeFlush()])
   }
 
-  /** Runs the statement to its end, and returns how many rows it added. */
-  async run(): Promise<number> {
+  /** Runs the statement to its end. Its result has no rows, and tells how many were added. */
+  async run(): Promise<ResultSet> {
     if (this.#stopped) {
       throw cancelledError()
     }
@@ -70,7 +103,13 @@ export class CopySender {
     if (failure !== null) {
       throw failure
     }
-    return this.#rowCount
+    return {
+      fields: [],
+      rows: [],
+      command: this.#command,
+      rowCount: countOf(this.#command),
+      notices: [],
+    }
   }
 
   /**
@@ -100,7 +139,7 @@ export class CopySender {
         }
         break
       case "commandComplete":
-        this.#rowCount = countOf(message.command) ?? 0
+        this.#command = message.command
         this.#end(null)
         break
       case "errorResponse":
@@ -123,7 +162,8 @@ export class CopySender {
     /** The bytes sent since the program last read its sockets. */
     let unheard = 0
     try {
-      for await (const piece of this.#data) {
+      let piece = await this.#pieces.next()
+      while (piece !== null && !this.#ended) {
         for (let at = 0; at < piece.length && !this.#ended; at += largestMessage) {
           const part = piece.subarray(at, at + largestMessage)
           await this.#channel.send(encodeCopyData(part))
@@ -133,14 +173,13 @@ export class CopySender {
             await nextTurn()
           }
         }
-        if (this.#ended) {
-          return
-        }
+        piece = this.#ended ? null : await this.#pieces.next()
       }
       this.#end(encodeCopyDone())
     } catch (error) {
       this.#fail(error instanceof Error ? error : new Error(String(error)))
     }
+    this.#pieces.close()
   }
 
   /** Gives up because of an error of ours, unless the copy is over. The server is not told which. */
@@ -158,11 +197,4 @@ export class CopySender {
       this.#channel.write(last === null ? encodeSync() : Buffer.concat([last, encodeSync()]))
     }
   }
-}
-
-/** Lets the program read its sockets and run its timers. */
-function nextTurn(): Promise<void> {
-  return new Promise((resolve) => {
-    setImmediate(resolve)
-  })
 }

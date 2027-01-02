@@ -15,7 +15,7 @@ export function createFileService(environment: PathEnvironment): FileService {
 
   return {
     readText: (path) => texts.readText(place(path)),
-    openReader: async (path) => openTextReader(place(path)),
+    openReader: (path) => openTextReader(place(path)),
     writeText: async (path, text, options) => {
       replaceFile(place(path), text, options?.private === true)
     },

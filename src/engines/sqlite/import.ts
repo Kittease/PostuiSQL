@@ -2,6 +2,7 @@
 // costs nothing here: it says by itself which one it refuses.
 import type { Column, Connection, Row, RowImport, Value } from "../../core/index.ts"
 import {
+  allRows,
   type ImportFailure,
   type ImportOptions,
   type ImportResult,
@@ -22,7 +23,7 @@ import { createTypeRegistry } from "./types.ts"
  */
 export async function importRows(
   connection: Connection,
-  { relation, columns, rows }: RowImport,
+  { relation, columns, rows: given }: RowImport,
   { signal, onProgress }: ImportOptions = {},
 ): Promise<ImportResult> {
   if (connection.target.readOnly) {
@@ -31,6 +32,7 @@ export async function importRows(
   if (columns.length === 0) {
     throw new RefusedError("No column of the table would receive a value. Nothing was imported.")
   }
+  const rows = allRows(given)
   const encoded: Row[] = []
   const failure = encodeRows(connection, columns, rows, encoded)
   if (failure !== null) {

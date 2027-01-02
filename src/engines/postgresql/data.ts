@@ -14,7 +14,7 @@ import type {
 import * as apply from "../../db/apply.ts"
 import * as shared from "../../db/data.ts"
 import * as check from "../../db/import-check.ts"
-import { importSource } from "./copy-import.ts"
+import { importRows } from "./copy-import.ts"
 import { openDataSource } from "./datasource.ts"
 import { postgresqlEngine } from "./postgresql.engine.ts"
 
@@ -24,7 +24,7 @@ export function createDataService(catalog: CatalogService): DataService {
     catalog,
     postgresqlEngine,
     (connection, sql, params, options) => openDataSource(connection, sql, params, options),
-    (connection, rows, options) => importSource(connection, rows, options),
+    (connection, rows, options) => importRows(connection, rows, options),
   )
 }
 

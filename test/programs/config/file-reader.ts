@@ -14,15 +14,15 @@ export const expected: readonly string[] = [
 export async function run(): Promise<void> {
   const files = createFileService(systemEnvironment())
 
-  const partsOf = async (path: string): Promise<string[]> => {
-    const reader = await files.openReader(path)
+  const partsOf = (path: string): string[] => {
+    const reader = files.openReader(path)
     const parts: string[] = []
     try {
-      for (let text = await reader?.read(); typeof text === "string"; text = await reader?.read()) {
+      for (let text = reader?.read(); typeof text === "string"; text = reader?.read()) {
         parts.push(text)
       }
     } finally {
-      await reader?.close()
+      reader?.close()
     }
     return parts
   }
@@ -30,20 +30,20 @@ export async function run(): Promise<void> {
   // Its characters have 4 bytes and 1 more comes first, so each part would cut one.
   const long = `a${"🐘".repeat(200_000)}`
   await files.writeText("~/long.csv", long)
-  const parts = await partsOf("~/long.csv")
+  const parts = partsOf("~/long.csv")
   console.log("parts", parts.length, parts.join("") === long)
   await files.writeText("~/marked.csv", "\uFEFFa,b")
-  console.log("marked", ...(await partsOf("~/marked.csv")))
-  console.log("missing", (await files.openReader("~/missing.csv")) === null)
+  console.log("marked", ...partsOf("~/marked.csv"))
+  console.log("missing", files.openReader("~/missing.csv") === null)
 
   try {
     // The services only write text, so the file that is not text is a program.
-    await partsOf(process.execPath)
+    partsOf(process.execPath)
   } catch (error) {
     console.log(error instanceof Error ? error.message.replace(process.execPath, "a program") : "")
   }
 
-  const reader = await files.openReader("~/marked.csv")
-  await reader?.close()
-  console.log("closed", await reader?.read())
+  const reader = files.openReader("~/marked.csv")
+  reader?.close()
+  console.log("closed", reader?.read())
 }

@@ -7,66 +7,80 @@ export interface RowImport {
   /** The columns that receive the values. The others take their default. */
   readonly columns: readonly Column[]
   /** The values of each row, as text, in the order of `columns`. */
-  readonly rows: readonly Row[]
+  readonly rows: readonly Row[] | RowSource
 }
 
-/** Rows that can be read several times from the first one, such as those of a file. */
+/**
+ * Rows that can be read several times from the first one, such as those of a file that is too long
+ * to be in memory at once.
+ */
 export interface RowSource {
   /** Starts from the first row. Several readers can be open at the same time. */
-  open(): Promise<RowReader>
+  open(): RowReader
 }
 
-/** Gives the rows of a source, in order. */
+/**
+ * Gives the rows of a source, in order. It does not wait, since its rows are in memory or on a disk:
+ * whoever reads many of them lets the program do something else with `nextTurn`.
+ */
 export interface RowReader {
   /**
-   * The next rows, in any number above 0, or null after the last one. When it rejects, no row of the
+   * The next rows, in any number, or null after the last one. When it throws, no row of the
    * source must be written, those given before included.
    */
-  next(): Promise<readonly Row[] | null>
+  next(): readonly Row[] | null
   /** Ends the reading. Safe to call twice. */
-  close(): Promise<void>
+  close(): void
 }
 
-/** Rows to add to a table, which are too many to be in memory at once. */
-export interface SourceImport {
-  readonly relation: Relation
-  /** The columns that receive the values. The others take their default. */
-  readonly columns: readonly Column[]
-  /** Gives the values of each row, as text, in the order of `columns`. */
-  readonly source: RowSource
+function isSource(rows: readonly Row[] | RowSource): rows is RowSource {
+  return !Array.isArray(rows)
 }
 
-/** Reads every row of a source, for an import that needs all of them. */
-export async function rowsOfSource(source: RowSource): Promise<readonly Row[]> {
-  const reader = await source.open()
+/** Every row, for an import that needs all of them in memory. Throws the error of the source. */
+export function allRows(rows: readonly Row[] | RowSource): readonly Row[] {
+  if (!isSource(rows)) {
+    return rows
+  }
+  const all: Row[] = []
+  const reader = rows.open()
   try {
-    const all: Row[] = []
-    for (let rows = await reader.next(); rows !== null; rows = await reader.next()) {
-      for (const row of rows) {
+    for (let some = reader.next(); some !== null; some = reader.next()) {
+      for (const row of some) {
         all.push(row)
       }
     }
-    return all
   } finally {
-    await reader.close()
+    reader.close()
   }
+  return all
 }
 
-/** A source of rows that are in memory. */
-export function sourceOfRows(rows: readonly Row[]): RowSource {
+/** The same rows as a source, when they are in memory. */
+export function sourceOf(rows: readonly Row[] | RowSource): RowSource {
+  if (isSource(rows)) {
+    return rows
+  }
   return {
-    open: async () => {
+    open: () => {
       let left = rows.length > 0
       return {
-        next: async () => {
+        next: () => {
           const isFirst = left
           left = false
           return isFirst ? rows : null
         },
-        close: async () => {},
+        close: () => {},
       }
     },
   }
+}
+
+/** Lets the program read its sockets, its keys and run its timers, in the middle of long work. */
+export function nextTurn(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve)
+  })
 }
 
 /** How far an import is. */
@@ -80,7 +94,7 @@ export interface ImportProgress {
   readonly rows: number
 }
 
-/** Options of `DataService.importRows` and `DataService.importSource`. */
+/** Options of `DataService.importRows`. */
 export interface ImportOptions {
   /** Cancels the import, which then writes nothing. */
   readonly signal?: AbortSignal
