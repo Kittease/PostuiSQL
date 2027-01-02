@@ -137,7 +137,9 @@ describe("with keys changed by the user", () => {
   })
 
   test("a changed command is repeated as it was typed", (t) => {
-    const ui = openWith(t, '[keys]\neditor.delete = "s"\neditor.word-forward = "m"\n', "a b c")
+    const keys = '[keys]\neditor.mark = []\neditor.delete = "s"\neditor.word-forward = "m"\n'
+    const ui = openWith(t, keys, "a b c")
+    assert.deepEqual(ui.app.problems, [])
     ui.press("s", "m", ".")
     assert.equal(textOf(ui), "c")
   })

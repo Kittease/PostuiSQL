@@ -78,6 +78,8 @@ export class ValueEditor {
         linesToFormat: (buffer): Range => ({ start: { line: 0, column: 0 }, end: buffer.end }),
         // A value is no SQL.
         statements: () => [],
+        // Its marks are its own: it is over the buffers, and goes away with them.
+        withMark: () => undefined,
       },
       kind === "json" ? jsonHighlighter : plainHighlighter,
     )

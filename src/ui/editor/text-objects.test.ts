@@ -114,7 +114,7 @@ for (const size of [
 
 describe("with keys changed by the user", () => {
   test("an object takes other keys, after an operator and in visual mode", (t) => {
-    const ui = openWith(t, '[keys]\neditor.inner-word = "m"\n', "one two")
+    const ui = openWith(t, '[keys]\neditor.mark = []\neditor.inner-word = "m"\n', "one two")
     assert.deepEqual(ui.app.problems, [])
     ui.press("d", "m")
     assert.equal(textOf(ui), " two")

@@ -9,6 +9,7 @@ import { chordOf, displayKeys, formatKeys, parseKeys } from "../keymap/keys.ts"
 import type { Position, Range, SelectionMode, TextBuffer } from "./buffer.ts"
 import { cellAt, clusterCount, clustersOf } from "./graphemes.ts"
 import { completedKeys, Macros, Playing, Recording, textOfKey } from "./macros.ts"
+import { earlierMark, isCapitalMark, isMark, jumpMark } from "./marks.ts"
 import {
   blockBackward,
   blockForward,
@@ -23,6 +24,8 @@ import {
   lineText,
   type Motion,
   type MotionTarget,
+  markLine,
+  markPlace,
   type OperatorName,
   right,
   top,
@@ -97,6 +100,8 @@ export interface VimMotionCommand extends VimCommandBase {
   find?: FindStyle
   /** `new` when a pattern is typed first, up to Enter; `repeat` when the last one is used. */
   search?: "new" | "repeat"
+  /** Set when the next key is the name of a mark, which the motion gets as `mark`. */
+  toMark?: true
 }
 
 /** The command that is given the name of the register that the next one uses. */
@@ -143,6 +148,11 @@ export interface VimOptions {
   lastChange?: LastChange
   /** Give the same ones to several editors to go on recording a macro in another. */
   macros?: Macros
+  /**
+   * Finds the editor that has a capital mark, this one or another. When `show` is true, it is another
+   * one, which takes the place of this one on the screen. Without it, a capital mark is as a small one.
+   */
+  withMark?: (name: string, show: boolean) => Vim | undefined
   /**
    * What the `=` operator does: formats the whole lines of `lines`, by editing the buffer. The
    * edits are one undo step, and the cursor then goes to the first of the lines. Without it, `=`
@@ -215,6 +225,11 @@ function search(
 ): VimCommand {
   const bindings = [{ keys, modes: moving }]
   return { kind: "motion", id: `editor.${id}`, description, bindings, motion, search: pattern }
+}
+
+function toMark(id: string, description: string, keys: string, motion: Motion): VimCommand {
+  const bindings = [{ keys, modes: moving }]
+  return { kind: "motion", id: `editor.${id}`, description, bindings, motion, toMark: true }
 }
 
 function action(
@@ -297,6 +312,15 @@ export const vimCommands: readonly VimCommand[] = [
   search("search", "search for text", "/", searchForward, "new"),
   search("search-next", "go to the next match in the text", "n", searchForward, "repeat"),
   search("search-previous", "go to the previous match in the text", "N", searchBackward, "repeat"),
+  {
+    kind: "character",
+    id: "editor.mark",
+    description: "mark this place with a letter",
+    bindings: [{ keys: "m", modes: moving }],
+    run: (vim, name) => vim.mark(name),
+  },
+  toMark("go-to-mark-line", "go to the line of a mark ('': go back)", "'", markLine),
+  toMark("go-to-mark", "go to the exact place of a mark", "`", markPlace),
   operator("delete", "delete what a motion covers (twice: lines)", "d"),
   operator("change", "replace what a motion covers (twice: lines)", "c"),
   operator("yank", "copy what a motion covers (twice: lines)", "y"),
@@ -371,13 +395,13 @@ export const vimCommands: readonly VimCommand[] = [
     const { cursor } = vim.buffer
     const { line } = cursor
     vim.startInsert(cursor, count, "\n")
-    vim.buffer.insert({ line, column: vim.buffer.lineLength(line) }, "\n")
+    vim.buffer.insert({ line, column: vim.buffer.lineLength(line) }, "\n", line + 1)
   }),
   action("open-above", "insert on a new line above", "O", ["normal"], (vim, count) => {
     const { cursor } = vim.buffer
     const { line } = cursor
     vim.startInsert(cursor, count, "\n")
-    vim.buffer.insert({ line, column: 0 }, "\n")
+    vim.buffer.insert({ line, column: 0 }, "\n", line)
     vim.buffer.moveTo({ line, column: 0 })
   }),
   // Vim scrolls down with Ctrl+e, which opens $EDITOR here, or with Ctrl+x Ctrl+e while typing.
@@ -430,6 +454,9 @@ interface ChosenRegister {
 /** What is said about a name that no register has. */
 const noRegister = 'There is no such register. Its name is a letter, a digit, or one of " - _ + *.'
 
+/** What is said about a name that no mark has. */
+const noMark = "A mark is a letter: a to z for this buffer, or A to Z for one of any buffer."
+
 /** How long the keys of a macro are played before the screen is drawn again, in milliseconds. */
 const turnTime = 12
 
@@ -447,8 +474,19 @@ function isFar(command: VimCommand): boolean {
   return (
     command.kind === "motion" &&
     (command.search !== undefined ||
+      command.id === "editor.go-to-mark" ||
       command.id === "editor.block-backward" ||
       command.id === "editor.block-forward")
+  )
+}
+
+/** Whether `''` goes back to where the cursor was before a command, as in vim. */
+function isJump(command: VimCommand): boolean {
+  return (
+    isFar(command) ||
+    command.id === "editor.go-to-mark-line" ||
+    command.id === "editor.top" ||
+    command.id === "editor.bottom"
   )
 }
 
@@ -643,12 +681,72 @@ export class Vim {
     if (taken === undefined) {
       return
     }
-    if (this.#playing === undefined) {
-      this.#playing = new Playing(wanted)
-      this.#playedEntries = new Map()
-      this.buffer.beginGroup()
+    const playing = this.#playing ?? this.#startPlaying(new Playing(wanted))
+    playing.start(plainTextOf(taken), count)
+  }
+
+  #startPlaying(playing: Playing): Playing {
+    this.#playing = playing
+    this.#playedEntries = new Map()
+    this.buffer.beginGroup()
+    return playing
+  }
+
+  /** Puts a mark at the cursor. A capital letter is taken from the editor that had it. */
+  mark(name: string): void {
+    if (!isMark(name)) {
+      this.#message = noMark
+      this.#fail()
+      return
     }
-    this.#playing.start(plainTextOf(taken), count)
+    if (isCapitalMark(name)) {
+      this.#options.withMark?.(name, false)?.buffer.setMark(name, undefined)
+    }
+    this.buffer.setMark(name === earlierMark ? jumpMark : name, this.buffer.cursor)
+  }
+
+  /**
+   * Goes to the capital mark of another editor, which takes the place of this one. As in vim, the macro
+   * that is played goes on there. Returns false when no other one has it.
+   */
+  #leaveFor(command: VimMotionCommand, name: string): boolean {
+    const playing = this.#playing
+    const other = isCapitalMark(name) ? this.#options.withMark?.(name, true) : undefined
+    if (other === undefined || other === this) {
+      return false
+    }
+    this.settle()
+    this.#message = undefined
+    other.#arrive(command, name, playing)
+    return true
+  }
+
+  #arrive(command: VimMotionCommand, name: string, playing: Playing | undefined): void {
+    this.#message = undefined
+    if (playing !== undefined) {
+      this.#startPlaying(playing)
+    }
+    this.#complete(command, name)
+  }
+
+  /**
+   * Does what makes `''` go back to where the cursor is now. As in vim, that is only when the cursor
+   * then is elsewhere, and when that place is still there.
+   */
+  #jump(run: () => void): void {
+    const { buffer } = this
+    buffer.renameMark(jumpMark, earlierMark)
+    buffer.setMark(jumpMark, buffer.cursor)
+    this.#failed = false
+    run()
+    const from = buffer.mark(jumpMark)
+    const { line, column } = buffer.cursor
+    const isElsewhere = from !== undefined && (from.line !== line || from.column !== column)
+    if (!isElsewhere && (this.#failed || buffer.mark(earlierMark) !== undefined)) {
+      buffer.renameMark(earlierMark, jumpMark)
+    } else {
+      buffer.setMark(earlierMark, undefined)
+    }
   }
 
   /** Plays the next keys of a macro, for a few milliseconds. `playing` tells whether some are left. */
@@ -1048,8 +1146,14 @@ export class Vim {
     }
     if (last > first) {
       const covered = coveredLines(buffer, first, last, { line: first, column: cursor.column })
-      const { text, column } = joined(buffer.lines.slice(first, last + 1))
+      const { text, column, columnOf } = joined(buffer.lines.slice(first, last + 1))
+      const { marks } = buffer
       this.#rewrite(covered, text, { line: first, column })
+      for (const { name, line, column: before } of marks) {
+        if (line > first && line <= last) {
+          buffer.setMark(name, { line: first, column: columnOf(line - first, before) })
+        }
+      }
       return
     }
     if (count === 2 || selected !== undefined) {
@@ -1197,12 +1301,12 @@ export class Vim {
 
   /** Reverses the last `count` steps, as far as there are. */
   undo(count = 1): void {
-    this.#reverse(count, () => this.buffer.undo())
+    this.#jump(() => this.#reverse(count, () => this.buffer.undo()))
   }
 
   /** Applies the last `count` undone steps again, as far as there are. */
   redo(count = 1): void {
-    this.#reverse(count, () => this.buffer.redo())
+    this.#jump(() => this.#reverse(count, () => this.buffer.redo()))
   }
 
   #reverse(count: number, step: () => boolean): void {
@@ -1283,7 +1387,7 @@ export class Vim {
       if (
         command.kind === "character" ||
         command.kind === "register" ||
-        (command.kind === "motion" && (command.find || command.search === "new"))
+        (command.kind === "motion" && (command.find || command.toMark || command.search === "new"))
       ) {
         this.#chords = chords
         this.#keys = keys
@@ -1326,7 +1430,7 @@ export class Vim {
     return { type: "unhandled", keys }
   }
 
-  /** Takes the key after `f`, `F`, `t`, `T`, `r`, `"`, or `Ctrl+r` in insert mode. */
+  /** Takes the key after `f`, `F`, `t`, `T`, `r`, `m`, `"`, and the like, or `Ctrl+r` in insert mode. */
   #readCharacter(
     command: VimMotionCommand | VimCharacterCommand | VimRegisterCommand,
     chord: string,
@@ -1338,6 +1442,9 @@ export class Vim {
     }
     if (command.kind === "character" && (character !== undefined || chord === "enter")) {
       return this.#complete(command, character ?? "\n")
+    }
+    if (command.kind === "motion" && command.toMark && character !== undefined) {
+      return this.#complete(command, character)
     }
     if (character === undefined || command.kind !== "motion" || command.find === undefined) {
       const keys = [...this.#keys, key]
@@ -1426,6 +1533,14 @@ export class Vim {
 
   /** Runs a command, typed or repeated. Those that change the text call `#remember`. */
   #perform(change: Change): void {
+    if (isJump(change.command)) {
+      this.#jump(() => this.#performHere(change))
+    } else {
+      this.#performHere(change)
+    }
+  }
+
+  #performHere(change: Change): void {
     const { command, operator, count, character } = change
     this.#running = change
     if (operator === undefined) {
@@ -1459,6 +1574,9 @@ export class Vim {
       return
     }
     const target = this.#targetOf(command, count)
+    if (target === undefined && command.toMark && this.#leaveFor(command, character ?? "")) {
+      return
+    }
     if (target === undefined || target.fails === true) {
       this.#fail()
     }
@@ -1500,24 +1618,39 @@ export class Vim {
     this.buffer.beginGroup()
   }
 
-  /** Where a motion leads. A search also sets the matches to show and the message. */
+  /** Where a motion leads. A search also sets the matches to show, and a mark or a search the message. */
   #targetOf(
     command: VimMotionCommand,
     count: number | undefined,
     operator?: OperatorName,
   ): MotionTarget | undefined {
+    const mark = this.#running?.character
     const target = command.motion(this.buffer, {
       count,
       goal: this.#currentGoal(),
       find: this.#find,
       pattern: this.#pattern,
+      mark,
       operator,
     })
+    if (command.toMark && target === undefined) {
+      this.#message = this.#withoutPlace(mark ?? "", operator !== undefined)
+    }
     if (command.search !== undefined) {
       this.#matchesShown = target !== undefined
       this.#message = target === undefined ? this.#notFound() : undefined
     }
     return target
+  }
+
+  /** Why there is no mark to go to. An operator only looks for one in this buffer. */
+  #withoutPlace(mark: string, isHere: boolean): string {
+    if (!isMark(mark)) {
+      return noMark
+    }
+    return this.buffer.mark(mark) === undefined
+      ? `The mark "${mark}" is not set${isHere ? " in this buffer" : ""}.`
+      : `The line of the mark "${mark}" is gone.`
   }
 
   #notFound(): string {
@@ -1604,7 +1737,8 @@ export class Vim {
     this.#keep(name, covered)
     if (name === "change") {
       this.startInsert()
-      this.buffer.delete(covered)
+      // Of whole lines, the first one is emptied and the others are removed.
+      this.buffer.delete(covered, covered.mode === "line" ? covered.start.line + 1 : undefined)
     } else if (name === "delete") {
       this.#asOneStep(() => {
         deleteCovered(this.buffer, covered)

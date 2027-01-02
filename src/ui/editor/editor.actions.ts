@@ -6,7 +6,7 @@ import { formatInBuffer, statementLines } from "./format.ts"
 import { Macros } from "./macros.ts"
 import type { Registers } from "./registers.ts"
 import { LastChange } from "./repeat.ts"
-import { objectCommands, type VimCommand, type VimOptions, vimCommands } from "./vim.ts"
+import { objectCommands, type Vim, type VimCommand, type VimOptions, vimCommands } from "./vim.ts"
 
 export const order = 30
 
@@ -55,6 +55,7 @@ export function editorActions(): readonly Action[] {
  * @param register the registers, which the editors of every connection share.
  * @param autoPairs whether to close the brackets and the quotes that are typed in SQL.
  * @param dialect gives that of the SQL panel, which changes with the connection.
+ * @param withMark finds the editor that has a capital mark, and shows it when it is asked to.
  */
 export function editorOptions(
   services: Services,
@@ -63,6 +64,7 @@ export function editorOptions(
   onClipboardError: (error: unknown) => void,
   autoPairs: () => boolean,
   dialect: () => Dialect,
+  withMark: (name: string, show: boolean) => Vim | undefined,
 ): VimOptions {
   return {
     clipboard: { write: (text) => services.clipboard.write(text) },
@@ -71,6 +73,7 @@ export function editorOptions(
     register,
     lastChange: new LastChange(),
     macros: new Macros(),
+    withMark,
     format: (buffer, lines) => formatInBuffer(buffer, lines, dialect()),
     linesToFormat: (buffer, lines) => statementLines(buffer, lines, dialect()),
     statements: (buffer) => splitStatements(buffer.text, dialect()),

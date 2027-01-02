@@ -4,6 +4,7 @@ import { type Scope, visible } from "../../core/index.ts"
 import { dropCellEditor } from "../cell-editor/cell-editor.ts"
 import { createEditor, type EditorState, isModified } from "../editor/editor.ts"
 import { Highlighter } from "../editor/highlight.ts"
+import type { Vim } from "../editor/vim.ts"
 import { dialectOf, engineOfSession } from "../engine.ts"
 import { createExplainState } from "../explain/explain.state.ts"
 import { createFilterState } from "../filter/filter.state.ts"
@@ -327,6 +328,20 @@ export function showBuffer(state: AppState, id: number): void {
     state.buffers.back = [...back, jumpTo(active)].slice(-maxJumps)
     state.buffers.forward = []
   }
+}
+
+/** The editor of the buffer that has a capital mark, which `show` puts on the screen. */
+export function editorWithMark(state: AppState, name: string, show: boolean): Vim | undefined {
+  for (const buffer of state.buffers.list) {
+    const { vim } = contentOf(state, buffer).editor
+    if (vim.buffer.mark(name) !== undefined) {
+      if (show) {
+        showBuffer(state, buffer.id)
+      }
+      return vim
+    }
+  }
+  return undefined
 }
 
 /** Shows the buffer that many places further in the strip, around both ends. */

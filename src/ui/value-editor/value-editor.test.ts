@@ -452,6 +452,25 @@ describe("the keys", () => {
     assert.equal(isOpen(ui), false)
   })
 
+  test("its marks are its own", async () => {
+    const ui = await openNotes()
+    ui.update((state) => {
+      openObject(state, { kind: "query", title: "other" }, "abc")
+      focusPanel(state, "sql")
+    })
+    ui.press("m", "A")
+    ui.update((state) => focusPanel(state, "results"))
+    ui.press("g", "T")
+    on(ui, "body", "enter", "g", "g", "0")
+    ui.press("'", "A")
+    assert.deepEqual(messages(ui), ['The mark "A" is not set.'])
+    assert.equal(isOpen(ui), true)
+    ui.press("l", "m", "A", "G", "`", "A")
+    assert.deepEqual(bufferOf(ui).cursor, { line: 0, column: 1 })
+    ui.press("ctrl+c")
+    assert.equal(isOpen(ui), false)
+  })
+
   test("the commands of the app do not work there, and are not completed", async () => {
     const ui = await openNotes()
     on(ui, "body", "enter")

@@ -82,12 +82,12 @@ export function deleteCovered(buffer: TextBuffer, { mode, start, end }: Covered)
   if (mode === "character") {
     buffer.delete({ start, end })
   } else if (end.line + 1 < buffer.lines.length) {
-    buffer.delete({ start, end: { line: end.line + 1, column: 0 } })
+    buffer.delete({ start, end: { line: end.line + 1, column: 0 } }, start.line)
   } else if (start.line > 0) {
     const line = start.line - 1
-    buffer.delete({ start: { line, column: buffer.lineLength(line) }, end })
+    buffer.delete({ start: { line, column: buffer.lineLength(line) }, end }, start.line)
   } else {
-    buffer.delete({ start, end })
+    buffer.delete({ start, end }, 0, 1)
   }
 }
 
@@ -106,11 +106,20 @@ export function swapCase(text: string): string {
     .join("")
 }
 
+/** Lines that were made one. */
+interface JoinedLines {
+  readonly text: string
+  /** The column where the last one was added. */
+  readonly column: number
+  /** Where a column of one of the lines is now, for the marks. */
+  readonly columnOf: (line: number, column: number) => number
+}
+
 /**
  * Makes one line of several, as `J` does: without the indents, and with a space between two lines,
- * but not before a `)` nor after a blank. Also returns the column where the last line was added.
+ * but not before a `)` nor after a blank.
  */
-export function joined(lines: readonly string[]): { text: string; column: number } {
+export function joined(lines: readonly string[]): JoinedLines {
   let last = lines[0] ?? ""
   const parts = [last]
   let isEmpty = last === ""
@@ -121,9 +130,16 @@ export function joined(lines: readonly string[]): { text: string; column: number
     isEmpty &&= text === ""
     last = text
   }
-  const added = parts.pop() ?? ""
-  const before = parts.join("")
-  return { text: before + added, column: clusterCount(before) }
+  const startOf = (index: number) => clusterCount(parts.slice(0, index).join(""))
+  return {
+    text: parts.join(""),
+    column: startOf(parts.length - 1),
+    columnOf: (line, column) => {
+      // What the line lost of its indent, or less than nothing when it only got a space.
+      const cut = clusterCount(lines[line] ?? "") - clusterCount(parts[line] ?? "")
+      return startOf(line) + Math.max(0, column - cut)
+    },
+  }
 }
 
 /** The most text that one command may add, so that a mistyped count cannot exhaust the memory. */
@@ -149,9 +165,9 @@ export function put(
   if (mode === "line") {
     const first = side === "after" ? line + 1 : line
     if (side === "after") {
-      buffer.insert({ line, column: buffer.lineLength(line) }, repeated(`\n${text}`, count))
+      buffer.insert({ line, column: buffer.lineLength(line) }, repeated(`\n${text}`, count), first)
     } else {
-      buffer.insert({ line, column: 0 }, repeated(`${text}\n`, count))
+      buffer.insert({ line, column: 0 }, repeated(`${text}\n`, count), first)
     }
     return { line: first, column: indentOf(buffer.lines[first] ?? "") }
   }

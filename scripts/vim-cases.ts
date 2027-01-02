@@ -1,6 +1,6 @@
 // Asks the vim of this machine what it does with the cases of test/fixtures/vim-objects.ts,
-// vim-repeat.ts, vim-registers.ts and vim-macros.ts, and prints those where it does something else than
-// is written: node scripts/vim-cases.ts
+// vim-repeat.ts, vim-registers.ts, vim-macros.ts and vim-marks.ts, and prints those where it does
+// something else than is written: node scripts/vim-cases.ts
 //
 // It is not part of `npm run verify`: a machine may have no vim, or another version of it.
 import { spawnSync } from "node:child_process"
@@ -8,6 +8,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type MacroCase, macroCases } from "../test/fixtures/vim-macros.ts"
+import {
+  buffersCases,
+  firstBuffer,
+  markCases,
+  macroCases as markMacroCases,
+  secondBuffer,
+} from "../test/fixtures/vim-marks.ts"
 import { doubledCases, objectCases, type VimCase } from "../test/fixtures/vim-objects.ts"
 import { type RegisterCase, registerCases } from "../test/fixtures/vim-registers.ts"
 import { repeatCases } from "../test/fixtures/vim-repeat.ts"
@@ -77,6 +84,56 @@ call writefile([json_encode(g:results)], $RESULTS)
 qa!
 `
 
+/**
+ * Runs each case of marks in new buffers, one or two, as if their text was just read: without an undo step
+ * nor a jump. The errors are only hidden when no macro is played, since vim waits after each of them.
+ */
+const marksProgram = `
+set nocompatible encoding=utf-8 noswapfile nomodeline viminfo= belloff=all hidden
+set backspace=indent,eol,start
+let g:results = []
+func! AskAll()
+  for case in json_decode(join(readfile($CASES), "\\n"))
+    silent! %bwipeout!
+    delmarks A-Z
+    for given in case.given
+      call setreg(given[0], given[1:], 'v')
+    endfor
+    let numbers = []
+    for buffer in case.buffers
+      enew
+      call add(numbers, bufnr())
+      setlocal undolevels=-1
+      call setline(1, buffer.lines)
+      setlocal undolevels=1000
+      call setpos("''", [0, 1, 1, 0])
+      call setcursorcharpos(buffer.line, buffer.column)
+      for keys in buffer.keys
+        let typed = substitute(keys, '<BS>', "\\<BS>", 'g')
+        if keys =~ '@'
+          call feedkeys(typed, 'xt')
+        else
+          silent! call feedkeys(typed, 'xt')
+        endif
+        let &g:undolevels = &g:undolevels
+      endfor
+    endfor
+    let marks = []
+    for name in ['a', 'b', 'A', "'"]
+      let at = getpos("'" . name)
+      if at[1] > 0
+        call add(marks, name . at[1] . ':' . at[2])
+      endif
+    endfor
+    let texts = map(copy(numbers), 'getbufline(v:val, 1, "$")')
+    call add(g:results, [texts, index(numbers, bufnr()), line('.'), charcol('.'), join(marks)])
+  endfor
+endfunc
+call AskAll()
+call writefile([json_encode(g:results)], $RESULTS)
+qa!
+`
+
 /** A text with \`|\` at a place of vim, whose lines and columns start at 1. */
 function marked(lines: readonly string[], line: number, column: number): string {
   return lines
@@ -99,7 +156,30 @@ function named(text: string, from: 0 | 2): string {
   return keyNames.reduce((all, names) => all.replaceAll(names[from], names[1]), text)
 }
 
+/** A text whose cursor is at \`|\`, as the programs read it, with the keys to type there. */
+function typedOn(text: string, keys: string) {
+  const above = text.slice(0, text.indexOf("|")).split("\n")
+  return {
+    keys: named(keys, 0).split(" "),
+    lines: text.replace("|", "").split("\n"),
+    line: above.length,
+    column: (above.at(-1)?.length ?? 0) + 1,
+  }
+}
+
 function askVim(cases: readonly (VimCase | RegisterCase | MacroCase)[]): VimResult[] {
+  return runVim(
+    program,
+    cases.map((one) => ({
+      ...typedOn(isMacro(one) ? one[2] : one[1], one[0]),
+      given: isMacro(one) ? one[1].map((register) => named(register, 2)) : [],
+      isMacro: isMacro(one),
+    })),
+  )
+}
+
+/** Runs a program of vim, which reads the cases in a file and writes what it found in another one. */
+function runVim<Result>(program: string, cases: readonly unknown[]): Result[] {
   const folder = mkdtempSync(join(tmpdir(), "vim-cases-"))
   const paths = {
     CASES: join(folder, "cases.json"),
@@ -109,25 +189,7 @@ function askVim(cases: readonly (VimCase | RegisterCase | MacroCase)[]): VimResu
   const script = join(folder, "run.vim")
   try {
     writeFileSync(script, program)
-    writeFileSync(
-      paths.CASES,
-      JSON.stringify(
-        cases.map((one) => {
-          const keys = one[0]
-          const before = isMacro(one) ? one[2] : one[1]
-          const given = isMacro(one) ? one[1] : []
-          const above = before.slice(0, before.indexOf("|")).split("\n")
-          return {
-            keys: named(keys, 0).split(" "),
-            given: given.map((register) => named(register, 2)),
-            isMacro: isMacro(one),
-            lines: before.replace("|", "").split("\n"),
-            line: above.length,
-            column: (above.at(-1)?.length ?? 0) + 1,
-          }
-        }),
-      ),
-    )
+    writeFileSync(paths.CASES, JSON.stringify(cases))
     // Its exit code is 1 when a macro was stopped by an error. Without results, reading them throws.
     spawnSync("vim", ["-u", "NONE", "-i", "NONE", "-N", "-n", "-es", "-S", script], {
       env: { ...process.env, ...paths },
@@ -172,6 +234,18 @@ const cases = [
 ]
 const results = askVim(cases)
 let others = 0
+
+/** Prints a case when vim does something else. */
+function compare(keys: string, where: string, why: string, expected: unknown, found: unknown) {
+  if (JSON.stringify(found) !== JSON.stringify(expected)) {
+    others++
+    console.log(
+      `${JSON.stringify(keys)} on ${JSON.stringify(where)} (${why})\n` +
+        `  written ${JSON.stringify(expected)}\n  vim     ${JSON.stringify(found)}`,
+    )
+  }
+}
+
 for (const [index, one] of cases.entries()) {
   const [keys, before, after, register, why] = isMacro(one)
     ? [one[0], one[2], one[3], one[4], one[5]]
@@ -181,14 +255,35 @@ for (const [index, one] of cases.entries()) {
     isMacro(one) && typeof register !== "string"
       ? about(texts, register)
       : written(texts, typeof register !== "string")
-  const found = [marked(lines, line, column), held]
-  if (JSON.stringify(found) !== JSON.stringify([after, register])) {
-    others++
-    console.log(
-      `${JSON.stringify(keys)} on ${JSON.stringify(before)} (${why})\n` +
-        `  written ${JSON.stringify([after, register])}\n  vim     ${JSON.stringify(found)}`,
-    )
-  }
+  compare(keys, before, why, [after, register], [marked(lines, line, column), held])
 }
-console.log(`${cases.length} cases, ${others} where vim does something else`)
+
+/** The texts of the buffers, which one is on the screen, its cursor, and the marks. */
+type MarksResult = readonly [string[][], number, number, number, string]
+
+function shownTexts([texts, shown, line, column]: MarksResult): string[] {
+  return texts.map((lines, index) =>
+    index === shown ? marked(lines, line, column) : lines.join("\n"),
+  )
+}
+
+const inTwoBuffers = [...buffersCases, ...markMacroCases]
+const marksResults = runVim<MarksResult>(marksProgram, [
+  ...markCases.map(([keys, before]) => ({ given: [], buffers: [typedOn(before, keys)] })),
+  ...inTwoBuffers.map(([first, second, given]) => ({
+    given,
+    buffers: [typedOn(firstBuffer, first), typedOn(secondBuffer, second)],
+  })),
+])
+const nothing: MarksResult = [[], 0, 0, 0, ""]
+for (const [index, [keys, before, after, marks, why]] of markCases.entries()) {
+  const result = marksResults[index] ?? nothing
+  compare(keys, before, why, [after, marks], [shownTexts(result)[0], result[4]])
+}
+for (const [index, [first, second, given, after, why]] of inTwoBuffers.entries()) {
+  const result = marksResults[markCases.length + index] ?? nothing
+  compare(`${first}, then ${second}`, given.join(" "), why, after, shownTexts(result))
+}
+const count = cases.length + marksResults.length
+console.log(`${count} cases, ${others} where vim does something else`)
 process.exitCode = others === 0 ? 0 : 1

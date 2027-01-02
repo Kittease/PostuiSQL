@@ -43,17 +43,20 @@ function handle(app: App, key: Key): readonly Key[] {
   // The `a` of `Ctrl+r a` is no letter of a name to complete.
   const inserting = vim.mode === "insert" && vim.pending === ""
   const result = vim.handle(key)
-  state.mode = vim.mode
+  // A capital mark may have shown another buffer.
+  const current = () => state.editor.vim
+  const { mode, message } = current()
+  state.mode = mode
   followEditorKey(app, key, inserting && result.type === "handled")
   if (result.type === "unhandled") {
     return result.keys
   }
-  if (vim.message !== undefined) {
-    notify(state, vim.message, "warning")
+  if (message !== undefined) {
+    notify(state, message, "warning")
   }
-  playOn(app, vim, () => {
-    if (state.editor.vim === vim && state.focus === "sql") {
-      state.mode = vim.mode
+  playOn(app, current, () => {
+    if (state.focus === "sql") {
+      state.mode = current().mode
     }
   })
   return []

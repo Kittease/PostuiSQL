@@ -1,6 +1,15 @@
 // The text of the SQL editor: lines, cursor, selection and undo. It knows nothing about keys or
 // drawing.
 import { clusterCount, columnAt, indexAt } from "./graphemes.ts"
+import {
+  firstMarks,
+  isCapitalMark,
+  type LineChange,
+  type Mark,
+  movedMarks,
+  restoredMarks,
+  withMark,
+} from "./marks.ts"
 
 /**
  * A place in the text. Both numbers start at 0, and `column` counts grapheme clusters: `é`, `漢`
@@ -31,10 +40,18 @@ type Edit = {
   readonly inserted: string
   /** Where `inserted` ends. */
   readonly end: Point
+  /** Set when it only adds or removes whole lines. */
+  readonly lines: LineChange | undefined
 }
 
 /** What one undo reverses. */
-type Step = { readonly edits: Edit[]; readonly before: Position; readonly after: Position }
+type Step = {
+  readonly edits: Edit[]
+  readonly before: Position
+  readonly after: Position
+  /** The marks there were on the other side of the step. */
+  readonly marks: readonly Mark[]
+}
 
 function comparePositions(a: Position, b: Position): number {
   return a.line - b.line || a.column - b.column
@@ -89,6 +106,8 @@ export class TextBuffer {
   #groupDepth = 0
   #groupStart: Position = { line: 0, column: 0 }
   #groupEdits: Edit[] = []
+  #groupMarks: readonly Mark[] = firstMarks
+  #marks: readonly Mark[] = firstMarks
 
   constructor(text = "") {
     this.#lines = normalize(text).split("\n")
@@ -194,39 +213,75 @@ export class TextBuffer {
     return { mode: "character", start, end: this.clamp({ line: end.line + 1, column: 0 }) }
   }
 
+  /** The marks, in no order. */
+  get marks(): readonly Mark[] {
+    return this.#marks
+  }
+
+  /** The place of a mark. Its line can be past the end when it is a capital one, and its column too. */
+  mark(name: string): Mark | undefined {
+    return this.#marks.find((mark) => mark.name === name)
+  }
+
+  /** Puts a mark at a place, or removes it without one. */
+  setMark(name: string, place: Position | undefined): void {
+    this.#marks = withMark(this.#marks, name, place)
+  }
+
+  /** Gives a mark another name, in place of the one that had it, which goes even when there is none. */
+  renameMark(from: string, to: string): void {
+    const mark = this.mark(from)
+    this.setMark(from, undefined)
+    this.setMark(to, mark === undefined ? undefined : { line: mark.line, column: mark.column })
+  }
+
   /** The text in `range`. */
   textIn(range: Range): string {
     const { start, end } = this.#points(range)
     return this.#slice(start, end)
   }
 
-  /** Inserts `text` and puts the cursor after it. */
-  insert(position: Position, text: string): void {
-    this.replace({ start: position, end: position }, text)
+  /** Inserts `text` and puts the cursor after it. `firstLine` is that of `replace`. */
+  insert(position: Position, text: string, firstLine?: number): void {
+    this.replace({ start: position, end: position }, text, firstLine)
   }
 
   /** Deletes `range`, puts the cursor where it was and returns the deleted text. */
-  delete(range: Range): string {
-    return this.replace(range, "")
+  delete(range: Range, firstLine?: number, rest?: number): string {
+    return this.replace(range, "", firstLine, rest)
   }
 
   /**
    * Puts `text` in place of `range`, with the cursor after it, and returns the text it replaced.
    * The selection is dropped. Replacing text with itself is not an edit: undo skips it.
+   *
+   * @param firstLine the first line that is added or removed, when that is all the edit does. The marks
+   *   of a line that is removed go with it, and those of a line that only loses its end do not.
+   * @param rest 1 when an empty line is left in place of the whole text.
    */
-  replace(range: Range, text: string): string {
+  replace(range: Range, text: string, firstLine?: number, rest = 0): string {
     const inserted = normalize(text)
     const { start, end } = this.#points(range)
     const removed = this.#slice(start, end)
     const before = this.#cursor
     const insertedEnd = endOf(start, inserted)
+    const lines: LineChange | undefined =
+      firstLine === undefined
+        ? undefined
+        : {
+            first: firstLine,
+            removed: end.line - start.line + rest,
+            added: insertedEnd.line - start.line + rest,
+          }
+    const marks = this.#marks
     if (removed !== inserted) {
       this.#splice(start, end, inserted)
+      this.#moveMarks(start, end.line, insertedEnd.line, lines)
     }
     this.#cursor = this.#positionAfter(insertedEnd)
     this.clearSelection()
     if (removed !== inserted) {
-      this.#record({ start, removed, inserted, end: insertedEnd }, before)
+      this.#record({ start, removed, inserted, end: insertedEnd, lines }, before, marks)
     }
     return removed
   }
@@ -250,7 +305,12 @@ export class TextBuffer {
     }
     this.#groupDepth--
     if (this.#groupDepth === 0 && this.#groupEdits.length > 0) {
-      this.#undo.push({ edits: this.#groupEdits, before: this.#groupStart, after: this.#cursor })
+      this.#undo.push({
+        edits: this.#groupEdits,
+        before: this.#groupStart,
+        after: this.#cursor,
+        marks: this.#groupMarks,
+      })
       this.#groupEdits = []
     }
   }
@@ -265,10 +325,13 @@ export class TextBuffer {
     if (step === undefined) {
       return false
     }
+    const marks = this.#marks
     for (const edit of step.edits.toReversed()) {
       this.#splice(edit.start, edit.end, edit.removed)
+      this.#reverseMarks(edit, true)
     }
-    this.#redo.push(step)
+    this.#redo.push({ edits: step.edits, before: step.before, after: step.after, marks })
+    this.#marks = restoredMarks(this.#marks, step.marks)
     this.#restoreCursor(step.before)
     return true
   }
@@ -280,10 +343,13 @@ export class TextBuffer {
     if (step === undefined) {
       return false
     }
+    const marks = this.#marks
     for (const edit of step.edits) {
       this.#splice(edit.start, endOf(edit.start, edit.removed), edit.inserted)
+      this.#reverseMarks(edit, false)
     }
-    this.#undo.push(step)
+    this.#undo.push({ edits: step.edits, before: step.before, after: step.after, marks })
+    this.#marks = restoredMarks(this.#marks, step.marks)
     this.#restoreCursor(step.after)
     return true
   }
@@ -353,25 +419,87 @@ export class TextBuffer {
       .concat((head + text + tail).split("\n"), this.#lines.slice(end.line + 1))
   }
 
-  #record(edit: Edit, before: Position): void {
+  /**
+   * Moves the marks as an edit from `start` does, which ended on the line `removedEnd` and now ends on
+   * `insertedEnd`. As in vim, those of the line where it starts stay there, and so do those after it
+   * while there are lines. Only those of a line that is joined to another one go to another column.
+   */
+  #moveMarks(
+    start: Point,
+    removedEnd: number,
+    insertedEnd: number,
+    lines: LineChange | undefined,
+  ): void {
+    if (lines !== undefined) {
+      this.#marks = movedMarks(this.#marks, lines)
+      return
+    }
+    const { line } = start
+    const kept = Math.min(removedEnd, insertedEnd)
+    if (removedEnd === insertedEnd) {
+      return
+    }
+    if (insertedEnd === line) {
+      const length = columnAt(this.#line(line), start.index)
+      this.#marks = this.#marks.map((mark) => {
+        const isInside = mark.line > line && mark.line < removedEnd && isCapitalMark(mark.name)
+        return isInside || mark.line === removedEnd
+          ? { name: mark.name, line, column: mark.column + length }
+          : mark
+      })
+    }
+    this.#marks = movedMarks(this.#marks, {
+      first: kept + 1,
+      removed: removedEnd - kept,
+      added: insertedEnd - kept,
+    })
+  }
+
+  /** Moves the marks as the undo of an edit does, or its redo: as in vim, by whole lines. */
+  #reverseMarks({ start, removed, end, lines }: Edit, isUndo: boolean): void {
+    const change = lines ?? {
+      first: start.line,
+      removed: endOf(start, removed).line - start.line + 1,
+      added: end.line - start.line + 1,
+    }
+    if (change.removed !== change.added) {
+      this.#marks = movedMarks(this.#marks, {
+        first: change.first,
+        removed: isUndo ? change.added : change.removed,
+        added: isUndo ? change.removed : change.added,
+      })
+    }
+  }
+
+  #record(edit: Edit, before: Position, marks: readonly Mark[]): void {
     this.#redo = []
     if (this.#groupDepth === 0) {
-      this.#undo.push({ edits: [edit], before, after: this.#cursor })
+      this.#undo.push({ edits: [edit], before, after: this.#cursor, marks })
       return
     }
     const last = this.#groupEdits.at(-1)
+    if (last === undefined) {
+      this.#groupMarks = marks
+    }
     // Typing is one insertion that grows, so undoing a long session stays one replacement.
     if (
       last !== undefined &&
       edit.removed === "" &&
       last.end.line === edit.start.line &&
-      last.end.index === edit.start.index
+      last.end.index === edit.start.index &&
+      (edit.lines === undefined || last.lines !== undefined)
     ) {
+      const { lines } = last
+      const added = edit.end.line - edit.start.line
       this.#groupEdits[this.#groupEdits.length - 1] = {
         start: last.start,
         removed: last.removed,
         inserted: last.inserted + edit.inserted,
         end: edit.end,
+        lines:
+          lines === undefined || added === 0
+            ? lines
+            : { first: lines.first, removed: lines.removed, added: lines.added + added },
       }
       return
     }

@@ -41,9 +41,11 @@ export function recordingText({ recording }: Vim): string {
  * Plays what is left of a macro once its first keys were. It says so on the hint line, where a key
  * cancels it. Does nothing when the macro has ended.
  *
+ * @param current gives the editor that plays it: a capital mark leads to that of another buffer.
  * @param follow called after each turn, for what shows the mode of the editor.
  */
-export function playOn(app: App, vim: Vim, follow: () => void): void {
+export function playOn(app: App, current: () => Vim, follow: () => void): void {
+  let vim = current()
   const { playing } = vim
   if (playing === undefined) {
     return
@@ -60,6 +62,7 @@ export function playOn(app: App, vim: Vim, follow: () => void): void {
         } else {
           vim.playTurn()
         }
+        vim = current()
         follow()
         app.redraw()
       }

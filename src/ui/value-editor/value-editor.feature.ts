@@ -26,7 +26,11 @@ function handle(app: App, key: Key): readonly Key[] {
     notify(state, vim.message, "warning")
   }
   // The mode on the screen is read in the editor itself.
-  playOn(app, vim, () => {})
+  playOn(
+    app,
+    () => vim,
+    () => {},
+  )
   return []
 }
 

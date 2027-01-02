@@ -2,6 +2,7 @@
 // use the same functions to know what text a motion covers.
 import type { Position, TextBuffer } from "./buffer.ts"
 import { clusterCount, clustersOf, columnAtCell } from "./graphemes.ts"
+import { earlierMark, jumpMark } from "./marks.ts"
 
 /** Which way `f`, `F`, `t` and `T` look, and whether they stop just before the character. */
 export interface FindStyle {
@@ -27,6 +28,8 @@ export interface MotionInput {
   find?: CharacterFind | undefined
   /** The last text searched for, by this motion or by one before. */
   pattern?: string | undefined
+  /** The name of the mark to go to. */
+  mark?: string | undefined
   /** The operator waiting for the motion. The word motions cover less for one. */
   operator?: OperatorName | undefined
 }
@@ -145,6 +148,33 @@ export const top: Motion = (buffer, { count = 1 }) => toLine(buffer, count - 1)
 /** `G`: the last line, or the line whose number is the count. */
 export const bottom: Motion = (buffer, { count }) =>
   toLine(buffer, count === undefined ? lastLine(buffer) : count - 1)
+
+/**
+ * The place of a mark, which is on a character unless text is selected. `'` and the backtick name that
+ * of the last jump, which the one being done has moved aside. As in vim, there is none for a capital
+ * mark whose line was at the end and is gone.
+ */
+function markedPlace(buffer: TextBuffer, name = ""): Position | undefined {
+  const mark = buffer.mark(name === jumpMark ? earlierMark : name)
+  if (mark === undefined || mark.line > lastLine(buffer)) {
+    return undefined
+  }
+  const { line, column } = mark
+  const end = buffer.lineLength(line) - (buffer.anchor === undefined ? 1 : 0)
+  return { line, column: Math.max(0, Math.min(column, end)) }
+}
+
+/** `'`: the line of a mark. */
+export const markLine: Motion = (buffer, { mark }) => {
+  const place = markedPlace(buffer, mark)
+  return place === undefined ? undefined : toLine(buffer, place.line)
+}
+
+/** The backtick: the exact place of a mark. */
+export const markPlace: Motion = (buffer, { mark }) => {
+  const to = markedPlace(buffer, mark)
+  return to === undefined ? undefined : { to, span: "exclusive" }
+}
 
 /** What a character is to the word motions. A word is a run of characters of one kind. */
 export type CharacterKind = "blank" | "word" | "symbol"

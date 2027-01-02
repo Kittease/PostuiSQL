@@ -3,6 +3,7 @@ import type { Rect } from "tui"
 import { type ConfigProblem, isCancelled, type Services, type Settings } from "../core/index.ts"
 import type { SharedStates } from "../generated/states.ts"
 import { notify } from "./actions.ts"
+import { editorWithMark } from "./buffers/buffers.ts"
 import { explainError, guardEdits } from "./capability.ts"
 import { createCommands } from "./command-line/registry.ts"
 import { editorOptions } from "./editor/editor.actions.ts"
@@ -74,6 +75,7 @@ export function createWorkspace(
       },
       () => state.settings.editor.autoPairs,
       () => dialectOf(state),
+      (name, show) => editorWithMark(state, name, show),
     ),
     shared,
   )
