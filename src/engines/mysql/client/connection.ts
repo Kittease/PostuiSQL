@@ -61,7 +61,11 @@ export async function openConnection(
 ): Promise<Connection> {
   const secret = password === null ? null : new Secret(password)
   const session = await connect(target, secret, options, options.signal)
-  return new LastingConnection(session, (signal) => connect(target, secret, options, signal))
+  return new LastingConnection(
+    session,
+    (signal) => connect(target, secret, options, signal),
+    options.route,
+  )
 }
 
 /** Opens one session, which is ready for the statements of the user. */

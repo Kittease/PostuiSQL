@@ -18,6 +18,7 @@ import { Secret } from "../core/index.ts"
 import type { SessionConnection } from "../core/lasting.ts"
 import { type CancelRequest, maxTimeoutMs, Requests } from "../core/requests.ts"
 import type { ResultSet, Value } from "../core/result.ts"
+import { reasonOf } from "../core/route.ts"
 import type { TypeDefinition } from "../core/type-definition.ts"
 import { unencryptedWarning } from "../core/unencrypted.ts"
 import { Authenticator, type BindingRules } from "./auth/authenticator.ts"
@@ -96,7 +97,7 @@ export async function connect(
     })
   } catch (error) {
     sockets.destroy()
-    throw error
+    throw await reasonOf(error, route, signal)
   } finally {
     cleanUp()
   }

@@ -3,7 +3,12 @@ import assert from "node:assert/strict"
 import { after, test } from "node:test"
 import { okPacket, startFakeMysql } from "../../../../test/helpers/fake-mysql.ts"
 import { hiddenHost, relayTo } from "../../../../test/helpers/relay.ts"
-import { closedPort, listenWithBrokenTls, mysqlTls } from "../../../../test/helpers/servers.ts"
+import {
+  closedPort,
+  listen,
+  listenWithBrokenTls,
+  mysqlTls,
+} from "../../../../test/helpers/servers.ts"
 import {
   ConnectionError,
   type ConnectionTarget,
@@ -63,6 +68,12 @@ test("a route that closed meanwhile is told, rather than a server that refuses",
     problem: "unreachable",
     message: `The tunnel to ${hiddenHost}:3306 closed before it was used. Try again.`,
   })
+})
+
+test("a route that refused the connection says why", async () => {
+  const port = await listen((socket) => socket.destroy())
+  const reason = new ConnectionError("unreachable", "bastion cannot reach the database.")
+  await assert.rejects(open({ port: async () => port, refusal: async () => reason }), reason)
 })
 
 test("losing the encryption of prefer is told through a route, with the name of the target", async (t) => {

@@ -12,6 +12,7 @@ import {
   type Value,
 } from "../../../core/index.ts"
 import { maxTimeoutMs } from "../../../core/requests.ts"
+import { reasonOf } from "../../../core/route.ts"
 import { unencryptedWarning } from "../../../core/unencrypted.ts"
 import { AnswerReader, type TextResult } from "./answers.ts"
 import { int4, PacketReader, ProtocolViolation } from "./bytes.ts"
@@ -136,7 +137,7 @@ export async function openSession(
     })
   } catch (error) {
     sockets.destroy()
-    throw error
+    throw await reasonOf(error, route, signal)
   } finally {
     cleanUp()
   }

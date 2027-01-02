@@ -14,6 +14,7 @@ import {
 import type { ConnectionTarget, Route } from "../core/connection.ts"
 import { ConnectionError, cancelledError, isCancelled } from "../core/errors.ts"
 import { connect } from "./connection.ts"
+import { openConnection } from "./reconnect.ts"
 
 const target: ConnectionTarget = {
   host: hiddenHost,
@@ -97,6 +98,41 @@ test("a route that closed meanwhile is told, rather than a server that refuses",
     problem: "unreachable",
     message: `The tunnel to ${hiddenHost}:5432 closed before it was used. Try again.`,
   })
+})
+
+test("a route that refused the connection says why", async () => {
+  const port = await listen((socket) => socket.destroy())
+  const reason = new ConnectionError("unreachable", "bastion cannot reach the database.")
+  const route: Route = { port: async () => port, refusal: async () => reason }
+  for (const sslMode of ["disable", "prefer", "require"] as const) {
+    await assert.rejects(connect({ ...target, sslMode }, null, { route }), reason)
+  }
+})
+
+test("a connection gives its route back once its session is closed", async () => {
+  const events: string[] = []
+  const port = await listen((socket) => {
+    socket.on("close", () => events.push("session closed"))
+    socket.once("data", () => {
+      socket.write(welcomeWithKey)
+      socket.once("data", () => socket.write(ready))
+    })
+  })
+  const route: Route = {
+    port: async () => port,
+    close: async () => {
+      events.push("route closed")
+    },
+  }
+  const connection = await openConnection(target, null, { route })
+  assert.deepEqual(events, [])
+  await connection.close()
+  assert.deepEqual(events.toSorted(), ["route closed", "session closed"])
+
+  // Whoever gave it does it when there is no connection.
+  const reason = new ConnectionError("unreachable", "bastion does not answer.")
+  const refusing: Route = { port: () => Promise.reject(reason), close: () => assert.fail() }
+  await assert.rejects(openConnection(target, null, { route: refusing }), reason)
 })
 
 test("losing the encryption of prefer is told through a route, with the name of the target", async () => {

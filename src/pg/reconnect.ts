@@ -16,14 +16,17 @@ export async function openConnection(
   const secret = password === null ? null : new Secret(password)
   const session = await connect(target, password, options)
   const { timeoutMs, applicationName, statementTimeoutMs, serverOptions, route } = options
-  return new LastingConnection(session, (signal) =>
-    connect(target, secret === null ? null : secret.reveal(), {
-      signal,
-      timeoutMs,
-      applicationName,
-      statementTimeoutMs,
-      serverOptions,
-      route,
-    }),
+  return new LastingConnection(
+    session,
+    (signal) =>
+      connect(target, secret === null ? null : secret.reveal(), {
+        signal,
+        timeoutMs,
+        applicationName,
+        statementTimeoutMs,
+        serverOptions,
+        route,
+      }),
+    route,
   )
 }

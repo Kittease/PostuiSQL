@@ -1,3 +1,4 @@
+import type { ConnectionError } from "./errors.ts"
 import type { Field, Notice, ResultSet, Row, Value } from "./result.ts"
 import type { TypeDefinition } from "./type-definition.ts"
 
@@ -108,6 +109,16 @@ export interface Route {
    * aborted.
    */
   port(signal?: AbortSignal): Promise<number>
+  /**
+   * Why the way did not lead to the server the last time, when it knows: a session through it only sees
+   * a connection that closes. Null when it knows nothing, which it can take a moment to say.
+   */
+  refusal?(): Promise<ConnectionError | null>
+  /**
+   * Gives the way back. A connection that was opened through it does it once it is closed. Whoever gave
+   * the route does it when no connection was opened.
+   */
+  close?(): Promise<void>
 }
 
 /** What a new session can be opened with, besides where it goes. */

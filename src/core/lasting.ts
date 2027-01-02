@@ -8,6 +8,7 @@ import type {
   Portal,
   PortalOptions,
   RequestOptions,
+  Route,
   ServerInfo,
   Transaction,
   TransactionOptions,
@@ -34,6 +35,7 @@ const noCopy = "This server has no COPY. Only PostgreSQL does."
 /** Connects again when its session has dropped, as `Connection` describes, whatever the engine. */
 export class LastingConnection implements Connection {
   readonly #open: (signal: AbortSignal) => Promise<SessionConnection>
+  readonly #route: Route | undefined
   #session: SessionConnection
   /** The attempt to connect again that is running, which every call waits for. */
   #opening: Promise<void> | null = null
@@ -43,13 +45,18 @@ export class LastingConnection implements Connection {
   /** Whether the loss of the transaction of this session was told. */
   #told = false
 
-  /** @param open opens another session, with the options of the first one. */
+  /**
+   * @param open opens another session, with the options of the first one.
+   * @param route how the sessions reach the server, to give back at the end.
+   */
   constructor(
     session: SessionConnection,
     open: (signal: AbortSignal) => Promise<SessionConnection>,
+    route: Route | undefined,
   ) {
     this.#session = session
     this.#open = open
+    this.#route = route
   }
 
   get target(): ConnectionTarget {
@@ -143,7 +150,11 @@ export class LastingConnection implements Connection {
   async close(): Promise<void> {
     this.#closed = true
     this.#abort.abort()
-    await this.#session.close()
+    try {
+      await this.#session.close()
+    } finally {
+      await this.#route?.close?.()
+    }
   }
 
   /** The session to use, opened again if it dropped. Calls get it in the order they were made. */
