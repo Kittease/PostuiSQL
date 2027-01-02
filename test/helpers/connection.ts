@@ -62,12 +62,18 @@ export async function errorOf(promise: Promise<unknown>): Promise<unknown> {
 
 /**
  * Waits until the call that was just made is on its way to the server, when no other one is before it.
- * To stop it then never comes too early, nor too late on a machine that stops for a moment, as it can
- * after a number of milliseconds.
+ * To stop it then never comes too early, nor too late on a machine that stops for a moment: no answer
+ * was read yet. A `LastingConnection` sends later, as it first looks whether its session dropped.
+ *
+ * A call leaves in microtasks, and `nextTick` waits until none is left, before the program reads
+ * anything. `setImmediate` does not promise it: natively, an answer that is there can be read first.
+ * In a loop, wait for something else: nothing is ever read between two calls of this function.
  */
-export function sent(): Promise<void> {
-  return new Promise((resolve) => {
-    setImmediate(resolve)
+export async function sent(): Promise<void> {
+  // Outside of a microtask, `nextTick` would come before them.
+  await Promise.resolve()
+  await new Promise<void>((resolve) => {
+    process.nextTick(resolve)
   })
 }
 

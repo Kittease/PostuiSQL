@@ -664,20 +664,30 @@ describe("stopping a statement", () => {
 
   test("before the turn of a call of transaction never sends it, and undoes the others", async () => {
     await withFile(table, async (connection) => {
-      const controller = new AbortController()
-      const error = await serverError(
-        connection.transaction(async (transaction) => {
-          const first = transaction.query(added)
-          const second = errorOf(transaction.query(added, { signal: controller.signal }))
-          await sent()
-          controller.abort()
-          await first
-          throw await second
-        }),
-      )
-      assert.equal(error.problem, "cancelled")
-      assert.equal(await readOne(connection, "SELECT count(*) FROM t"), "0")
-      same(connection.warnings, [])
+      const before = runningOwners()
+      // The second time, the answer to the first call is there when the program stops the other one.
+      for (const busyMs of [0, 20]) {
+        const controller = new AbortController()
+        const error = await serverError(
+          connection.transaction(async (transaction) => {
+            const first = transaction.query(added)
+            const second = errorOf(transaction.query(added, { signal: controller.signal }))
+            await sent()
+            const until = performance.now() + busyMs
+            while (performance.now() < until) {
+              // Nothing is read meanwhile.
+            }
+            controller.abort()
+            await first
+            throw await second
+          }),
+        )
+        assert.equal(error.problem, "cancelled")
+        assert.equal(await readOne(connection, "SELECT count(*) FROM t"), "0")
+        same(connection.warnings, [])
+      }
+      // To stop a call that was sent ends the process, and also says that it was cancelled.
+      same(runningOwners(), before)
     })
   })
 

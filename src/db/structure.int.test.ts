@@ -8,7 +8,6 @@ import {
   errorOf,
   readValue,
   same,
-  sent,
 } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
 import type { Connection } from "../core/connection.ts"
@@ -133,7 +132,7 @@ test("a cancel undoes the plan, and its settings are put back", async () => {
     const isSlow =
       "SELECT count(*) FROM pg_stat_activity WHERE wait_event = 'PgSleep' AND datname = current_database()"
     while (db.psql(isSlow) !== "1") {
-      await sent()
+      await new Promise((resolve) => setTimeout(resolve, 20))
     }
     controller.abort()
     assert.ok(isCancelled(await changing))
