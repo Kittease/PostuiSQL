@@ -2,6 +2,7 @@ import type {
   ConnectionTarget,
   CopyOptions,
   CopyOut,
+  CopyOutOptions,
   Portal,
   PortalOptions,
   RequestOptions,
@@ -355,7 +356,7 @@ class ServerSession implements SessionConnection {
     return this.#runner.openPortal(sql, params, options)
   }
 
-  async copyOut(sql: string, options?: CopyOptions): Promise<CopyOut> {
+  async copyOut(sql: string, options?: CopyOutOptions): Promise<CopyOut> {
     return this.#runner.copyOut(sql, options)
   }
 

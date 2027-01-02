@@ -4,6 +4,7 @@ import type {
   ConnectionTarget,
   CopyOptions,
   CopyOut,
+  CopyOutOptions,
   Portal,
   PortalOptions,
   RequestOptions,
@@ -99,7 +100,7 @@ export class LastingConnection implements Connection {
     return session.openPortal(sql, params, options)
   }
 
-  async copyOut(sql: string, options: CopyOptions = {}): Promise<CopyOut> {
+  async copyOut(sql: string, options: CopyOutOptions = {}): Promise<CopyOut> {
     const session = await this.#live(options.signal)
     if (session.copyOut === undefined) {
       throw new RefusedError(noCopy)

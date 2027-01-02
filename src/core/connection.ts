@@ -154,6 +154,15 @@ export interface CopyOptions extends RequestOptions {
   readonly onNotice?: ((notice: Notice) => void) | undefined
 }
 
+/** Options of `copyOut`. */
+export interface CopyOutOptions extends CopyOptions {
+  /**
+   * A query without parameters whose columns become `CopyOut.fields`, since COPY tells nothing of
+   * its own. It does not run. Nobody can change its tables between this and the copy.
+   */
+  readonly describe?: string | undefined
+}
+
 /**
  * The data of a `COPY ... TO STDOUT`, in pieces of about 256 kB at most, unless one row is larger.
  * They are the bytes of the server, in UTF-8, and end with a whole row.
@@ -163,6 +172,8 @@ export interface CopyOptions extends RequestOptions {
  * before is only a part of the data.
  */
 export interface CopyOut extends AsyncIterable<Buffer> {
+  /** The columns of the query to `describe`, or none when there is no such query. */
+  readonly fields: readonly Field[]
   /** How many rows the server sent. Null until the copy is over, or if it never is. */
   readonly rowCount: number | null
   /**
@@ -190,7 +201,7 @@ export interface Transaction {
   /** A portal still open at the end of the transaction is closed. */
   openPortal(sql: string, params: readonly Value[], options?: PortalOptions): Promise<Portal>
   /** As `Connection.copyOut`. A copy still open at the end of the transaction is closed. */
-  copyOut?(sql: string, options?: CopyOptions): Promise<CopyOut>
+  copyOut?(sql: string, options?: CopyOutOptions): Promise<CopyOut>
   /** As `Connection.copyIn`. */
   copyIn?(sql: string, data: AsyncIterable<Buffer>, options?: CopyOptions): Promise<number>
 }
@@ -251,7 +262,7 @@ export interface Connection {
    *
    * Only PostgreSQL has `copyOut` and `copyIn`. Any other statement is a `RefusedError`.
    */
-  copyOut?(sql: string, options?: CopyOptions): Promise<CopyOut>
+  copyOut?(sql: string, options?: CopyOutOptions): Promise<CopyOut>
   /**
    * Runs one `COPY ... FROM STDIN`, in the text or the CSV format, and returns how many rows it
    * added. All of them are added, or none when it rejects.

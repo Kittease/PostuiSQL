@@ -1,10 +1,10 @@
 import type { CopyOut, RequestOptions } from "../core/connection.ts"
 import { cancelledError } from "../core/errors.ts"
 import type { Requests } from "../core/requests.ts"
-import type { Notice } from "../core/result.ts"
+import type { Field, Notice } from "../core/result.ts"
 import type { Channel } from "./channel.ts"
 import { binaryError, encodeCopy } from "./copy.ts"
-import { encodeSync } from "./protocol/encode.ts"
+import { encodeDescribe, encodeParse, encodeSync } from "./protocol/encode.ts"
 import type { BackendMessage } from "./protocol/messages.ts"
 import { countOf, toNotice, toPgError } from "./results.ts"
 
@@ -29,6 +29,7 @@ export class ServerCopyOut implements CopyOut {
   readonly #request: Buffer
   readonly #onNotice: ((notice: Notice) => void) | undefined
   #release = () => {}
+  #fields: readonly Field[] = []
   #rowCount: number | null = null
   /** The data that the caller did not take yet. */
   #pieces: Buffer[] = []
@@ -42,20 +43,32 @@ export class ServerCopyOut implements CopyOut {
   #failure: Error | null = null
   #wake = () => {}
 
-  /** Sends nothing yet. Throws a `RefusedError` for a text that cannot be sent. */
+  /**
+   * Sends nothing yet. Throws a `RefusedError` for a text that cannot be sent.
+   *
+   * @param query is described first. With one Sync for both, the tables that it locks stay locked
+   * until the end of the copy.
+   */
   constructor(
     channel: Channel,
     requests: Requests,
     sql: string,
+    query: string | undefined,
     onNotice: ((notice: Notice) => void) | undefined,
   ) {
     this.#channel = channel
     this.#requests = requests
     this.#onNotice = onNotice
-    this.#request = Buffer.concat([encodeCopy(sql), encodeSync()])
+    const described =
+      query === undefined ? [] : [encodeParse("", query), encodeDescribe("statement", "")]
+    this.#request = Buffer.concat([...described, encodeCopy(sql), encodeSync()])
     this.released = new Promise<void>((resolve) => {
       this.#release = resolve
     })
+  }
+
+  get fields(): readonly Field[] {
+    return this.#fields
   }
 
   get rowCount(): number | null {
@@ -137,6 +150,9 @@ export class ServerCopyOut implements CopyOut {
   /** Takes the next message of the server. Returns true for the last one. */
   #handle(message: BackendMessage): boolean {
     switch (message.type) {
+      case "rowDescription":
+        this.#fields = message.fields
+        break
       case "copyOutResponse":
         if (message.formats.format === "binary") {
           this.#refusal = binaryError()

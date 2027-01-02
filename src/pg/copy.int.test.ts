@@ -13,7 +13,13 @@ import {
 } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
 import { listenWithTls } from "../../test/helpers/servers.ts"
-import type { Connection, ConnectionTarget, CopyOptions, CopyOut } from "../core/connection.ts"
+import type {
+  Connection,
+  ConnectionTarget,
+  CopyOptions,
+  CopyOut,
+  CopyOutOptions,
+} from "../core/connection.ts"
 import { isCancelled, RefusedError } from "../core/errors.ts"
 import type { Notice } from "../core/result.ts"
 import { openConnection } from "./reconnect.ts"
@@ -34,7 +40,7 @@ async function connected(
 async function copyOut(
   connection: Connection,
   sql: string,
-  options?: CopyOptions,
+  options?: CopyOutOptions,
 ): Promise<CopyOut> {
   const copy = await connection.copyOut?.(sql, options)
   assert.ok(copy !== undefined)
@@ -158,6 +164,28 @@ test("the data is what the server wrote, whole rows in each piece", async () => 
     assert.equal(many.rowCount, 50_000)
     assert.equal(await copyIn(connection, "COPY hard FROM STDIN", pieces()), 0)
     await assertUsable(connection)
+  })
+})
+
+test("a copy tells the columns of a query, which nobody changes before its end", async () => {
+  db.psql("CREATE TABLE described AS SELECT i AS id, 'é' AS name FROM generate_series(1, 50000) i")
+  await connected(async (connection, other) => {
+    const describe = "SELECT id, name, repeat('x', 1000) AS wide FROM described"
+    const copy = await copyOut(connection, `COPY (${describe}) TO STDOUT`, { describe })
+    const [described] = await other.query(describe)
+    same(copy.fields, described?.fields ?? [])
+    assert.equal(copy.fields.map(({ name }) => name).join(), "id,name,wide")
+    assert.equal(connection.transactionState, "idle")
+    const alter = "SET lock_timeout = '50ms'; ALTER TABLE described DROP COLUMN name"
+    assert.equal((await pgErrorOf(other.query(alter))).code, "55P03")
+    await drain(copy)
+    assert.equal(copy.rowCount, 50_000)
+    await other.query(alter)
+
+    // What is described is refused first, and nothing is copied.
+    const gone = await pgErrorOf(copyOut(connection, `COPY (${describe}) TO STDOUT`, { describe }))
+    assert.equal(gone.code, "42703")
+    same((await copyOut(connection, "COPY hard TO STDOUT")).fields, [])
   })
 })
 

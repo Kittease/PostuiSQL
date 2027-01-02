@@ -1,6 +1,7 @@
 import type {
   CopyOptions,
   CopyOut,
+  CopyOutOptions,
   Portal,
   PortalOptions,
   RequestOptions,
@@ -140,11 +141,14 @@ export class Runner {
   }
 
   /** As `Connection.copyOut` describes. */
-  async copyOut(sql: string, { signal, timeoutMs, onNotice }: CopyOptions = {}): Promise<CopyOut> {
+  async copyOut(
+    sql: string,
+    { signal, timeoutMs, onNotice, describe }: CopyOutOptions = {},
+  ): Promise<CopyOut> {
     this.#checkUsable()
     checkRoute(sql, "to-client")
     const single = this.#single(sql)
-    const copy = new ServerCopyOut(this.#channel, this.#requests, single.sql, onNotice)
+    const copy = new ServerCopyOut(this.#channel, this.#requests, single.sql, describe, onNotice)
     await this.#openLasting(single.guarded, { signal, timeoutMs }, copy.released, {
       open: (options) => copy.open(options),
       close: () => copy.close(),
