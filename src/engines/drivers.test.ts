@@ -138,7 +138,7 @@ for (const engine of ["postgresql", "mysql", "mariadb"]) {
     const { connections } = createServerServices(
       driverFactories.map((create) => create({ warn: assert.fail })),
     )
-    const route: Route = { open: () => Promise.reject(reason) }
+    const route: Route = { port: () => Promise.reject(reason) }
     await assert.rejects(connections.connect({ ...target, engine }, null, { route }), reason)
   })
 }

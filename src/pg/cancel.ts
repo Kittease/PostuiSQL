@@ -86,7 +86,7 @@ async function deliver(
   route: Route | undefined,
   signal: AbortSignal,
 ): Promise<void> {
-  const routePort = route === undefined ? undefined : await route.open(signal)
+  const routePort = route === undefined ? undefined : await route.port(signal)
   if (sockets.destroyed) {
     return
   }

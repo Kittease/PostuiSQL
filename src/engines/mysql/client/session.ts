@@ -111,7 +111,7 @@ export async function openSession(
   }
   let routePort: number | undefined
   if (route !== undefined) {
-    routePort = await route.open(signal)
+    routePort = await route.port(signal)
     if (signal?.aborted) {
       throw cancelledError()
     }

@@ -32,7 +32,7 @@ export async function relayTo(serverPort: number): Promise<Relay> {
   })
   after(() => way.close())
   return {
-    route: { open: async () => way.port },
+    route: { port: async () => way.port },
     clients: () => count,
     move: async () => {
       const last = way

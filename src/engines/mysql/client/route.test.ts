@@ -33,7 +33,7 @@ function open(route: Route, signal?: AbortSignal): Promise<Session> {
 test("aborting gives up a route that is opening, and one that opens too late", async () => {
   const first = new AbortController()
   const opening: Route = {
-    open: (signal) =>
+    port: (signal) =>
       new Promise((_resolve, reject) => {
         signal?.addEventListener("abort", () => reject(cancelledError()))
         first.abort()
@@ -42,7 +42,7 @@ test("aborting gives up a route that is opening, and one that opens too late", a
   await assert.rejects(open(opening, first.signal), isCancelled)
   const second = new AbortController()
   const late: Route = {
-    open: async () => {
+    port: async () => {
       second.abort()
       return server.port
     },
@@ -53,12 +53,12 @@ test("aborting gives up a route that is opening, and one that opens too late", a
 
 test("the reason of a route that does not open is the one that is told", async () => {
   const reason = new ConnectionError("unreachable", "bastion does not answer.")
-  await assert.rejects(open({ open: () => Promise.reject(reason) }), reason)
+  await assert.rejects(open({ port: () => Promise.reject(reason) }), reason)
 })
 
 test("a route that closed meanwhile is told, rather than a server that refuses", async () => {
   const port = await closedPort()
-  await assert.rejects(open({ open: async () => port }), {
+  await assert.rejects(open({ port: async () => port }), {
     name: "ConnectionError",
     problem: "unreachable",
     message: `The tunnel to ${hiddenHost}:3306 closed before it was used. Try again.`,
@@ -71,7 +71,7 @@ test("the limit of time of the session starts once the route is open", async (t)
     openRoute = () => resolve(server.port)
   })
   t.mock.timers.enable({ apis: ["setTimeout"] })
-  const connecting = open({ open: () => opened })
+  const connecting = open({ port: () => opened })
   t.mock.timers.tick(25_000)
   openRoute()
   const session = await connecting

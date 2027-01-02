@@ -21,7 +21,7 @@ const target: ConnectionTarget = {
 /** A route that stays closed, and rejects once it is aborted as a tunnel does. */
 function closedUntilAborted(onAsked: () => void): Route {
   return {
-    open: (signal) =>
+    port: (signal) =>
       new Promise((_resolve, reject) => {
         signal?.addEventListener("abort", () => reject(cancelledError()))
         onAsked()
@@ -47,7 +47,7 @@ test("the limit of time of the session starts once the route is open", async (t)
     open = () => resolve(port)
   })
   t.mock.timers.enable({ apis: ["setTimeout"] })
-  const connecting = connect(target, null, { route: { open: () => opened } })
+  const connecting = connect(target, null, { route: { port: () => opened } })
   t.mock.timers.tick(25_000)
   open()
   const connection = await connecting
@@ -68,7 +68,7 @@ test("no server is reached when the route opens too late", async () => {
   })
   const abort = new AbortController()
   const route: Route = {
-    open: async () => {
+    port: async () => {
       abort.abort()
       return port
     },
@@ -79,13 +79,13 @@ test("no server is reached when the route opens too late", async () => {
 
 test("the reason of a route that does not open is the one that is told", async () => {
   const reason = new ConnectionError("unreachable", "bastion does not answer.")
-  const route: Route = { open: () => Promise.reject(reason) }
+  const route: Route = { port: () => Promise.reject(reason) }
   await assert.rejects(connect(target, null, { route }), reason)
 })
 
 test("a route that closed meanwhile is told, rather than a server that refuses", async () => {
   const port = await closedPort()
-  await assert.rejects(connect(target, null, { route: { open: async () => port } }), {
+  await assert.rejects(connect(target, null, { route: { port: async () => port } }), {
     name: "ConnectionError",
     problem: "unreachable",
     message: `The tunnel to ${hiddenHost}:5432 closed before it was used. Try again.`,
@@ -102,13 +102,13 @@ test("a cancel gives up its route when the session ends", async () => {
   const closed = closedUntilAborted(() => asked())
   let isFirst = true
   const route: Route = {
-    open: (given) => {
+    port: (given) => {
       if (isFirst) {
         isFirst = false
         return Promise.resolve(port)
       }
       signal = given
-      return closed.open(given)
+      return closed.port(given)
     },
   }
   const connection = await connect(target, null, { route })

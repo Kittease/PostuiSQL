@@ -101,13 +101,13 @@ export interface RequestOptions {
  */
 export interface Route {
   /**
-   * Gives the port of 127.0.0.1 to connect to, once the way is open. It is asked again for each
-   * session and each cancel, since a way that closed can open again on another port.
+   * The port of 127.0.0.1 to connect to, once the way is open. It is asked again for each session and
+   * each cancel, since a way that closed can open again on another port.
    *
    * It has its own limit of time. Rejects with a `ConnectionError`, or as cancelled when `signal` is
    * aborted.
    */
-  open(signal: AbortSignal | undefined): Promise<number>
+  port(signal?: AbortSignal): Promise<number>
 }
 
 /** What a new session can be opened with, besides where it goes. */
