@@ -1605,7 +1605,7 @@ It fails when a test, a snapshot, or a line of `docs/keys.md` or `docs/cli.md` o
 
 ## Changing tables
 
-Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Built**: the types, what runs a plan (TSQL-244), the review (TSQL-249), the plans of PostgreSQL (TSQL-247), and those of SQLite for what it changes in place (TSQL-256). MySQL and MariaDB write no plan yet, and no key opens a form.
+Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Built**: the types, what runs a plan (TSQL-244), the review (TSQL-249), the plans of PostgreSQL (TSQL-247), those of MySQL and MariaDB (TSQL-255), and those of SQLite for what it changes in place (TSQL-256). No key opens a form yet.
 
 - **One form is one change.** A form leads to the review of its SQL, and the review runs it. Changes of structure do not wait in a queue.
 - **The review is its own**, not the one of the change queue. That one promises a single transaction, conflicts found row by row, and `u`. No engine can undo a change of structure once it is committed, and MySQL and MariaDB have no transaction for it.
@@ -1800,13 +1800,21 @@ When something is lost, `Enter` asks once more, in a `danger` question whose `En
 - A foreign key needs both of its tables, so the message of a wait names the two: `public.orders or public.customers is used by another session.` The limit of 5 seconds is for each table.
 - The review says what the server blocks: a type rewrites the table, `NOT NULL`, a check and a foreign key read all of it, and an index stops the writes. `CONCURRENTLY` and `NOT VALID` avoid it and are not in the forms: they are two lines to change after `e`.
 
-**MySQL and MariaDB** share their code.
+**MySQL and MariaDB** share their code, in `src/engines/mysql/create-structure.ts`. Each has a `structure.ts` with its dialect.
 
-- `MODIFY COLUMN` and `CHANGE COLUMN` take a whole definition, and forget what it does not repeat: the comment, the collation, `ON UPDATE CURRENT_TIMESTAMP`. The catalog does not have all of it. So the definition is the one of `SHOW CREATE TABLE`, where only what the form changed is replaced. The collation is left out when the new type is not a text.
-- A server that is not strict cuts a text that is too long. So `STRICT_ALL_TABLES` is added to the `sql_mode` of the session for a change of column, and the mode is put back as it was. A number is still rounded, without an error, and the review says so.
-- Dropping a column that is in an index with others is refused by us: MySQL would shorten the index, which makes a unique key stricter, and MariaDB refuses it with a message about a key. The message names the index to drop first.
+- **Each change is one statement**, whatever the form. A column that the server numbers has to be a key, so a unique constraint comes with it when no key starts with it: `ADD COLUMN n int NOT NULL AUTO_INCREMENT, ADD CONSTRAINT orders_n_key UNIQUE (n)`.
+- A column where only the name changes is renamed with `RENAME COLUMN`, from MySQL 8.0.3 and MariaDB 10.5.2 on. Views and triggers do not follow a new name, and break without an error until they run: the review says so, and for a column that is dropped too.
+- `MODIFY COLUMN` and `CHANGE COLUMN` take a whole definition, and forget what it does not repeat: the comment, the collation, `ON UPDATE CURRENT_TIMESTAMP`. The catalog does not have all of it. So the definition is the one of `SHOW CREATE TABLE`, where only what the form changed is replaced. The collation is left out when the new type is not a text, or names its own.
+  - What must not have moved since the form was opened is what `information_schema` says of this column. The whole statement would not do: it has the next number of `AUTO_INCREMENT`, which each new row changes.
+  - JSON of MariaDB is a `longtext` with a check and a collation. Both go when the type changes, and the check follows a new name.
+- A default that is an expression is written in parentheses, which the Structure tab does not show: `uuid()` becomes `(uuid())`. MySQL also needs them around any default of a `text`, a `blob` or a `json`.
+- A server that is not strict cuts a text that is too long. So `STRICT_ALL_TABLES` is added to the `sql_mode` of the session, and the mode is put back as it was. This is for all that adds or changes something, since such a server also puts 0 where a NULL was, and MySQL then shortens an index that is too long. MariaDB shortens it in any mode, unless it is unique. Nothing is set when the mode is strict already, as it is by default. A number is still rounded, without an error, and the review says so.
+- Dropping a column that is in an index with others is refused by us: both servers would shorten the index, which makes a unique key stricter. MariaDB only refuses it for a unique key. The message names the index to drop first.
+- A check that MariaDB keeps in a column has the name of the column, and no statement drops it: the column is defined again without it.
+- A foreign key is refused on a table that InnoDB does not store, such as one of MyISAM: the server answers that it is done, and forgets it.
 - Before 8.0.16, MySQL reads a check and ignores it, and only 8.0.19 has `DROP CONSTRAINT`. The form of a check is refused before 8.0.19, rather than making a check that checks nothing or that cannot be dropped.
-- `SET DEFAULT` is accepted by both servers for a foreign key, and then refuses the delete: the form does not have it.
+- `SET DEFAULT` is accepted by both servers for a foreign key. MySQL then refuses the delete, and MariaDB forgets it: the form does not have it.
+- The name of a primary key is always `PRIMARY`, so another one is refused. A computed column of MariaDB cannot be `NOT NULL`.
 
 **SQLite** changes little in place: a name, a new column without a key, a column that nothing uses. Tables and indexes are created and dropped as they are elsewhere. This is in `src/engines/sqlite/structure.ts`, and what is written for a column, a constraint or an index in `structure-sql.ts`.
 
