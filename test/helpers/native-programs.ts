@@ -49,14 +49,15 @@ function writeEntry(suite: string, names: readonly string[], file: string): void
  * Declares one test for each program of `test/programs/<suite>/`.
  *
  * @param options.where prepares the directory and the environment of a run, the same for both runs
- * of a program. By default, a program runs in the repository.
+ * of a program. It can copy the executable, when a program needs another one to run. By default, a
+ * program runs in the repository.
  * @param options.warnings whether scriptc may warn that code can behave differently from Node. The
  * programs themselves can cause it, by passing an object as another type.
  */
 export function compareNatively(
   suite: string,
   options: {
-    where?: (name: string) => { cwd: string; env?: NodeJS.ProcessEnv }
+    where?: (name: string, executable: string) => { cwd: string; env?: NodeJS.ProcessEnv }
     warnings?: boolean
   } = {},
 ): void {
@@ -99,12 +100,12 @@ export function compareNatively(
 
         const file = pathToFileURL(join(root, "test", "programs", suite, `${name}.ts`)).href
         const { expected }: { expected: readonly string[] } = await import(file)
-        const node = await runWith(where(name))(process.execPath, [entry, name])
+        const node = await runWith(where(name, executable))(process.execPath, [entry, name])
         assert.equal(node.status, 0, node.stderr)
         for (const text of expected) {
           assert.ok(node.stdout.includes(text), `${name} did not print "${text}".`)
         }
-        const native = await runWith(where(name))(executable, [name])
+        const native = await runWith(where(name, executable))(executable, [name])
         if (native.stdout !== node.stdout || native.stderr !== node.stderr) {
           // Whole, because the assertion shortens long texts, and only CI has some of the systems.
           const { platform } = process
