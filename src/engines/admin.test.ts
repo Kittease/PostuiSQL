@@ -49,9 +49,8 @@ for (const { name, admin, dialect } of engines) {
       }
     })
 
-    test("say why there are no sessions", () => {
-      assert.equal(admin.sessions, null)
-      assert.match(admin.withoutSessions, /^[A-Z].*\.$/)
+    test("have the sessions, or say why there are none", () => {
+      assert.match(admin.withoutSessions, admin.sessions === null ? /^[A-Z].*\.$/ : /^$/)
     })
   })
 }

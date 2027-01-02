@@ -2,6 +2,7 @@
 // are not qualified as those of `catalog-queries.ts`. `pg_catalog` comes first in the search path, but
 // an operator of the user still wins when it fits the types better: the casts make every type exact.
 import type { AdminRules } from "../../core/index.ts"
+import { postgresqlSessions } from "./sessions.ts"
 
 const chart = "-- @chart hbar-stacked x=name y=total_mb"
 
@@ -89,7 +90,6 @@ export const postgresqlAdmin: AdminRules = {
   },
   roles: { sql: rolesSql, missing: "" },
   grants: { sql: grantsSql, missing: "" },
-  sessions: null,
-  withoutSessions:
-    "PostuiSQL does not list the sessions of PostgreSQL yet. Read pg_stat_activity in the SQL panel.",
+  sessions: postgresqlSessions,
+  withoutSessions: "",
 }

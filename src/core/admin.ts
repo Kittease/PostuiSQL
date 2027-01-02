@@ -1,4 +1,6 @@
-// What an engine tells about a whole server: how much room things take, and who may do what.
+// What an engine tells about a whole server: how much room things take, who may do what, and who is
+// connected.
+import type { SessionRules } from "./sessions.ts"
 
 /**
  * A query that the interface writes in the SQL panel, as if the user had typed it. Columns that mean
@@ -37,8 +39,8 @@ export interface AdminRules {
    * `privilege` and `grantable`. `kind` is what `name` is, such as `table`.
    */
   readonly grants: AdminQuery
-  /** No engine lists its sessions yet. */
-  readonly sessions: null
-  /** The sentence to show when `sessions` is null. */
+  /** Who is connected and what they run. Null when the engine cannot tell. */
+  readonly sessions: SessionRules | null
+  /** The sentence to show when `sessions` is null. Empty otherwise. */
   readonly withoutSessions: string
 }
