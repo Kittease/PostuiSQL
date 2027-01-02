@@ -8,6 +8,7 @@ import {
   withThemeName,
 } from "../core/index.ts"
 import { features as registeredFeatures } from "../generated/features.ts"
+import { createSharedStates } from "../generated/states.ts"
 import { actionSets } from "./action-sets.ts"
 import { notify } from "./actions.ts"
 import { commandSets } from "./command-sets.ts"
@@ -19,8 +20,11 @@ import { themeOf } from "./theme-settings.ts"
 import { createWorkspace } from "./workspace.ts"
 
 /**
- * The app before it has a screen: the shell, and the workspace that it shows. Pass `view` and `keys`
- * to tui, then call `start`.
+ * The app before it has a screen: the shell, and the workspace that it starts with. Pass `view` and
+ * `keys` to tui, then call `start`.
+ *
+ * Its members of `App` are always those of that first workspace, also when another one is on the
+ * screen: what was started with it stays there.
  */
 export interface AppShell extends App {
   /** What was wrong in the settings and has been ignored. */
@@ -75,21 +79,23 @@ export function createApp(
 ): AppShell {
   const theme = startTheme(asked, colors)
   const inForce = theme === undefined ? settings.value : withThemeName(settings.value, theme)
+  const shared = createSharedStates()
   const shell = createShell(services, features, colors, (host) =>
-    createWorkspace(services, inForce, sets, commandsOfApp, host),
+    createWorkspace(services, inForce, sets, commandsOfApp, host, shared),
   )
-  const { workspace } = shell
-  const { app } = workspace
+  const { app } = shell.first
+  // The keys are wrong in the same way in every workspace: they are told once.
   const problems = [
     ...settings.problems,
     ...themeOf(settings.value).problems,
-    ...workspace.problems,
+    ...shell.first.problems,
   ]
   if (problems.length > 0) {
     notify(app.state, noticeOf(problems), "warning")
   }
   return {
     problems,
+    id: app.id,
     state: app.state,
     services: app.services,
     keymap: app.keymap,
@@ -102,13 +108,16 @@ export function createApp(
     quit: app.quit,
     close: app.close,
     guardQuit: app.guardQuit,
+    workspaces: app.workspaces,
+    isShown: app.isShown,
+    everyWorkspace: app.everyWorkspace,
     view: shell.view,
     keys: shell.keys,
     typing: shell.typing,
     start: shell.start,
     detach: shell.detach,
-    busy: workspace.busy,
-    idle: workspace.idle,
+    busy: shell.busy,
+    idle: shell.idle,
   }
 }
 

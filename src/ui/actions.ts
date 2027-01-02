@@ -132,17 +132,34 @@ export function notify(
   message: string,
   level: Notification["level"] = "info",
 ): void {
+  if (addNotification(state, message, level, false)) {
+    state.messages.log.add(message, level)
+  }
+}
+
+/**
+ * Puts a message in the status line as `notify` does, without keeping it for `:messages`.
+ *
+ * @param isNamed whether its text starts with the name of the connection it comes from.
+ * @returns whether it was added, and not the same as the one before.
+ */
+export function addNotification(
+  state: AppState,
+  message: string,
+  level: Notification["level"],
+  isNamed: boolean,
+): boolean {
   const errors = state.notifications.filter((other) => other.level === "error")
   const others = state.notifications.filter((other) => other.level !== "error")
   const last = (level === "error" ? errors : others).at(-1)
   if (last !== undefined && last.message === message && last.level === level) {
-    return
+    return false
   }
-  state.messages.log.add(message, level)
   state.notified++
-  const added: Notification = { id: state.notified, message, level }
+  const added: Notification = { id: state.notified, message, level, isNamed }
   state.notifications =
     level === "error" ? [...errors, added, ...others] : [...errors, ...others, added]
+  return true
 }
 
 /** Removes the message shown: the next one takes its place. */

@@ -7,8 +7,29 @@ import type { Area } from "./draw.ts"
 import type { Action, Focus, Keymap, Mode } from "./keymap/keymap.ts"
 import type { AppState, OpenObject, PanelId, TabId } from "./state.ts"
 
-/** The running app, as panels and effects see it. */
+/** The connections that are open at the same time, each in a workspace of its own. */
+export interface Workspaces {
+  /**
+   * Opens a workspace that is not connected, and shows it. Gives its app, to connect it. The one that
+   * was on the screen stays behind, as it is.
+   */
+  readonly open: () => App
+  /** Shows a workspace as it was left. Does nothing when it is closed. */
+  readonly show: (id: number) => void
+  /**
+   * Closes a workspace, with its connection and all that it runs: whoever calls it has asked what
+   * would be lost. The one that was on the screen before is shown again. The last one stays.
+   */
+  readonly close: (id: number) => void
+}
+
+/**
+ * The running app, as panels and effects see it: that of one connection. Work that waits keeps it, and
+ * so stays on that connection, whichever is on the screen by then.
+ */
 export interface App {
+  /** The number of its workspace, never used again. */
+  readonly id: number
   readonly state: AppState
   readonly services: Services
   /** The registered actions and the keys bound to them. */
@@ -46,6 +67,14 @@ export interface App {
    * says why or asks the user what to do. The guards after it are not asked until the next `quit`.
    */
   guardQuit: (mayQuit: () => boolean) => void
+  readonly workspaces: Workspaces
+  /** Whether its connection is on the screen, for a timer that must wait while it is behind. */
+  isShown: () => boolean
+  /**
+   * Calls `visit` with the app of every connection, that on the screen first. Only for what is about all
+   * of them, such as a file that changed: test/boundary.test.ts lists the folders that may call it.
+   */
+  everyWorkspace: (visit: (app: App) => void) => void
 }
 
 /**

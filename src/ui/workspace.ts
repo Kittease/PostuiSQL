@@ -1,6 +1,7 @@
 // A workspace: a connection and all that is about it. It does not know whether it is on the screen.
 import type { Rect } from "tui"
 import { type ConfigProblem, isCancelled, type Services, type Settings } from "../core/index.ts"
+import type { SharedStates } from "../generated/states.ts"
 import { notify } from "./actions.ts"
 import { explainError, guardEdits } from "./capability.ts"
 import { createCommands } from "./command-line/registry.ts"
@@ -9,18 +10,22 @@ import { dialectOf } from "./engine.ts"
 import { type Context, createKeymap } from "./keymap/keymap.ts"
 import { applyKeyOverrides } from "./keymap/remap.ts"
 import { endSearch } from "./list.actions.ts"
-import type { ActionSet, App, CommandSet } from "./panel.ts"
+import type { ActionSet, App, CommandSet, Workspaces } from "./panel.ts"
 import { panels } from "./panels/index.ts"
 import { type AppState, createState } from "./state.ts"
 
 /** What a workspace asks of the shell. Each member does what the one of `App` with its name does. */
 export interface WorkspaceHost {
+  readonly id: number
   screen: () => Rect
   redraw: () => void
   lendTerminal: (work: () => Promise<void>) => Promise<void>
   quit: () => void
   close: () => void
   guardQuit: (mayQuit: () => boolean) => void
+  readonly workspaces: Workspaces
+  isShown: () => boolean
+  everyWorkspace: (visit: (app: App) => void) => void
 }
 
 /** A connection, or the place for one, with its state, its keys, its commands and its work. */
@@ -40,6 +45,7 @@ export interface Workspace {
  *
  * @param sets its actions.
  * @param commandsOfApp the commands typed after `:`.
+ * @param shared the states that it has in common with the other workspaces.
  */
 export function createWorkspace(
   services: Services,
@@ -47,6 +53,7 @@ export function createWorkspace(
   sets: readonly ActionSet[],
   commandsOfApp: readonly CommandSet[],
   host: WorkspaceHost,
+  shared: SharedStates,
 ): Workspace {
   const keymap = createKeymap()
   const commands = createCommands()
@@ -67,6 +74,7 @@ export function createWorkspace(
       () => state.settings.editor.autoPairs,
       () => dialectOf(state),
     ),
+    shared,
   )
   const running = new Set<Promise<void>>()
   let dialogOpened = () => {}
@@ -85,6 +93,7 @@ export function createWorkspace(
   const busy = () => running.size > 0 && state.dialogs.length === 0
 
   const app: App = {
+    id: host.id,
     state,
     services,
     keymap,
@@ -110,6 +119,9 @@ export function createWorkspace(
     quit: host.quit,
     close: host.close,
     guardQuit: host.guardQuit,
+    workspaces: host.workspaces,
+    isShown: host.isShown,
+    everyWorkspace: host.everyWorkspace,
   }
   for (const actions of sets) {
     for (const action of actions(app)) {

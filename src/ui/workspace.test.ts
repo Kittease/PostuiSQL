@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { createFakeServices } from "../core/fakes/index.ts"
 import { cancelledError, defaultSettings } from "../core/index.ts"
+import { createSharedStates } from "../generated/states.ts"
 import { actionSets } from "./action-sets.ts"
 import { notify } from "./actions.ts"
 import { commandSets } from "./command-sets.ts"
@@ -17,6 +18,7 @@ function open() {
     actionSets,
     commandSets,
     {
+      id: 1,
       screen: () => ({ x: 0, y: 0, columns: 80, rows: 24 }),
       redraw: () => {
         redraws++
@@ -25,7 +27,15 @@ function open() {
       quit: () => {},
       close: () => {},
       guardQuit: () => {},
+      workspaces: {
+        open: () => assert.fail("This test opens no other workspace."),
+        show: () => {},
+        close: () => {},
+      },
+      isShown: () => false,
+      everyWorkspace: () => {},
     },
+    createSharedStates(),
   )
   return { workspace, app: workspace.app, redraws: () => redraws }
 }

@@ -1,11 +1,13 @@
-// The shell: the screen, the keys, the mouse and the timers. It alone knows which workspace is on the
-// screen, so only `app.ts` may import it: test/boundary.test.ts refuses any other.
+// The shell: the screen, the keys, the mouse, the timers and the list of the workspaces. It alone finds
+// the one on the screen, so only `app.ts` may import it: test/boundary.test.ts refuses any other.
 import { type ColorDepth, type Frame, type Key, paint, type Rect, widthOf } from "tui"
 import type { Services } from "../core/index.ts"
 import { busyLine, spinnerInterval } from "./busy.ts"
 import { editLine } from "./command-line/line.ts"
 import { parseCommand, textsOf } from "./command-line/registry.ts"
 import { drawDialog } from "./components/dialog-view.ts"
+import type { OpenConnection } from "./connections.state.ts"
+import { describeWorkspace, leaveScreen, moveMessages, takeScreen } from "./connections.ts"
 import type { Area } from "./draw.ts"
 import { featureInFront, focusOf, isTypingCommand, modeOf } from "./focus.ts"
 import { answerInHelp } from "./help.ts"
@@ -14,9 +16,9 @@ import { isTyping } from "./keymap/keymap.ts"
 import { typedText } from "./keymap/keys.ts"
 import { drawPanelFrame, drawTooSmall, type Layout, layoutOf, mostMessageRows } from "./layout.ts"
 import { typeSearch } from "./list.actions.ts"
-import { createPointer } from "./mouse.ts"
-import { createNotificationTimer } from "./notifications.ts"
-import type { App, Feature, PanelArea, PanelInput } from "./panel.ts"
+import { createPointer, type Pointer } from "./mouse.ts"
+import { createNotificationTimer, type NotificationTimer } from "./notifications.ts"
+import type { App, Feature, PanelArea, PanelInput, Workspaces } from "./panel.ts"
 import { chosenLayout, hiddenPanels } from "./panel-sizes/arrangement.ts"
 import { contentRowsOf, panels } from "./panels/index.ts"
 import { drawAscii, drawColorless } from "./plain-cells.ts"
@@ -33,10 +35,13 @@ export interface Host {
   lend: (work: () => Promise<void>) => Promise<void>
 }
 
-/** What is between the terminal and the workspace. Pass `view` and `keys` to tui, then call `start`. */
+/**
+ * What is between the terminal and the workspaces. Pass `view` and `keys` to tui, then call `start`.
+ * The workspace on the screen is drawn and gets the keys. The others keep what they run.
+ */
 export interface Shell {
-  /** The workspace on the screen. */
-  readonly workspace: Workspace
+  /** The workspace that the app starts with. */
+  readonly first: Workspace
   view: (frame: Frame) => void
   /** Takes the keys no component took. Returns whether the key did something. */
   keys: (key: Key) => boolean
@@ -46,6 +51,42 @@ export interface Shell {
   start: (host: Host) => void
   /** Disconnects the app from its screen: work that ends later no longer draws. */
   detach: () => void
+  /** Whether a workspace runs an effect, and does not wait for the user to answer a dialog. */
+  busy: () => boolean
+  /** Resolves when each workspace has run its effects, or waits for the user. */
+  idle: () => Promise<void>
+}
+
+/** A workspace, and what the shell keeps for it. */
+interface Place {
+  readonly id: number
+  readonly workspace: Workspace
+  /** What it checks before the interface closes. */
+  readonly guards: (() => boolean)[]
+  readonly pointer: Pointer
+  readonly notifications: NotificationTimer
+  /** Tells which workspace was on the screen last: the highest one. */
+  shownAt: number
+}
+
+/** Lets the panels and the features follow a workspace that opens. */
+function openIn(app: App, features: readonly Feature[]): void {
+  for (const panel of panels) {
+    panel.open?.(app)
+  }
+  for (const feature of features) {
+    feature.open?.(app)
+  }
+}
+
+/** Ends what the panels and the features do in a workspace that closes. */
+function closeIn(app: App, features: readonly Feature[]): void {
+  for (const panel of panels) {
+    panel.close?.(app)
+  }
+  for (const feature of features) {
+    feature.close?.(app)
+  }
 }
 
 /** The columns of the hint line that what is running leaves for the pinned hints. */
@@ -189,49 +230,155 @@ function drawApp(
 }
 
 /**
- * Creates the shell and the workspace that it shows. Nothing runs until `start`.
+ * Creates the shell and the first workspace, which it shows. Nothing runs until `start`.
  *
  * @param features what is added to the shell.
  * @param colors the colours of the terminal.
- * @param openWorkspace creates a workspace that draws, and leaves, through this shell.
+ * @param createWorkspace creates a workspace that draws, and leaves, through this shell.
  */
 export function createShell(
   services: Services,
   features: readonly Feature[],
   colors: ColorDepth,
-  openWorkspace: (host: WorkspaceHost) => Workspace,
+  createWorkspace: (host: WorkspaceHost) => Workspace,
 ): Shell {
-  const guards: (() => boolean)[] = []
   let screen: Rect = { x: 0, y: 0, columns: 0, rows: 0 }
   let layout: Layout | null = null
   let host: Host | null = null
+  /** How many workspaces were created, to number the next one. */
+  let created = 0
+  /** How many times another workspace came on the screen. */
+  let changes = 0
 
   const redraw = () => host?.redraw()
   const close = () => host?.stop()
 
-  const workspace = openWorkspace({
-    screen: () => screen,
-    redraw,
-    lendTerminal: (work) => (host === null ? work() : host.lend(work)),
-    quit: () => {
-      // `every` stops at the first guard that refuses.
-      if (guards.every((mayQuit) => mayQuit())) {
-        close()
-      } else {
-        redraw()
+  /** The workspaces, that on the screen first, then in the order in which they were opened. */
+  function fromScreen(): readonly Place[] {
+    return [shown, ...places.filter(({ id }) => id !== shown.id)]
+  }
+
+  function quit(): void {
+    // `every` stops at the first guard that refuses.
+    if (fromScreen().every(({ guards }) => guards.every((mayQuit) => mayQuit()))) {
+      close()
+    } else {
+      redraw()
+    }
+  }
+
+  const workspaces: Workspaces = {
+    open: () => {
+      const place = createPlace()
+      places = [...places, place]
+      if (host !== null) {
+        openIn(place.workspace.app, features)
+      }
+      show(place)
+      return place.workspace.app
+    },
+    show: (id) => {
+      const place = places.find((one) => one.id === id)
+      if (place !== undefined) {
+        show(place)
       }
     },
-    close,
-    guardQuit: (mayQuit) => {
-      guards.push(mayQuit)
+    close: (id) => {
+      const closed = places.find((one) => one.id === id)
+      const left = places.filter((one) => one.id !== id)
+      const last = left.toSorted((one, other) => other.shownAt - one.shownAt).at(0)
+      if (closed === undefined || last === undefined) {
+        return
+      }
+      places = left
+      if (shown.id === id) {
+        show(last)
+      }
+      const { app } = closed.workspace
+      closeIn(app, features)
+      moveMessages(app.state, shown.workspace.app.state)
+      followWorkspaces()
+      redraw()
     },
-  })
-  const { app } = workspace
-  const { state, keymap } = app
-  const notifications = createNotificationTimer(state, services.clock, redraw)
+  }
 
-  /** Gives a key to the keymap. Returns whether the key did something. */
-  function press(key: Key): boolean {
+  function createPlace(): Place {
+    created++
+    const id = created
+    const guards: (() => boolean)[] = []
+    const workspace = createWorkspace({
+      id,
+      screen: () => screen,
+      redraw,
+      lendTerminal: (work) => (host === null ? work() : host.lend(work)),
+      quit,
+      close,
+      guardQuit: (mayQuit) => {
+        guards.push(mayQuit)
+      },
+      workspaces,
+      isShown: () => shown.id === id,
+      everyWorkspace: (visit) => {
+        for (const place of fromScreen()) {
+          visit(place.workspace.app)
+        }
+      },
+    })
+    const { app } = workspace
+    const pointer = createPointer({
+      app,
+      features,
+      layout: () => layout,
+      takeKey: (key) => takeKey(place, key),
+    })
+    const notifications = createNotificationTimer(app.state, services.clock, redraw)
+    const place: Place = { id, workspace, guards, pointer, notifications, shownAt: 0 }
+    return place
+  }
+
+  /**
+   * Puts a workspace on the screen, as it was left. Only a key of the user may lead here, or the
+   * closing of the one that was there.
+   */
+  function show(place: Place): void {
+    if (place.id === shown.id) {
+      return
+    }
+    const from = shown
+    const { app } = place.workspace
+    leaveScreen(from.workspace.app)
+    from.pointer.forget()
+    from.notifications.stop()
+    shown = place
+    changes++
+    place.shownAt = changes
+    takeScreen(app, from.workspace.app.state)
+    // What is on the screen until the next frame is not this workspace: a click on it does nothing.
+    layout = null
+    followWorkspaces()
+    redraw()
+  }
+
+  /** Brings the messages of those behind to the screen, and tells every workspace about the others. */
+  function followWorkspaces(): void {
+    const { state } = shown.workspace.app
+    const items: OpenConnection[] = []
+    for (const { workspace } of places) {
+      const { app } = workspace
+      if (!app.isShown()) {
+        moveMessages(app.state, state)
+      }
+      const item = describeWorkspace(app)
+      if (item !== null) {
+        items.push(item)
+      }
+    }
+    state.connections.items = items
+  }
+
+  /** Gives a key to the keymap of a workspace. Returns whether the key did something. */
+  function press(app: App, key: Key): boolean {
+    const { state, keymap } = app
     const mode = modeOf(state, panels, features)
     const { type } = keymap.handle(key, mode, focusOf(state, panels, features))
     if (type === "passthrough" && state.searching !== null) {
@@ -251,8 +398,16 @@ export function createShell(
     return type === "handled" || type === "pending" || type === "cancelled"
   }
 
-  /** Gives a key to the component that has the focus, then to the keymap. */
-  function takeKey(key: Key): boolean {
+  /**
+   * Gives a key to the component of a workspace that has the focus, then to its keymap. Does nothing
+   * once that workspace has left the screen.
+   */
+  function takeKey({ id, workspace, pointer }: Place, key: Key): boolean {
+    if (shown.id !== id) {
+      return false
+    }
+    const { app } = workspace
+    const { state, keymap } = app
     pointer.forget()
     const pending = pendingKeys(app, features)
     // The keymap finishes the sequences it has started, such as Ctrl+w then a direction.
@@ -260,7 +415,8 @@ export function createShell(
     const left = input === undefined ? [key] : input.handle(app, key)
     let used = left.length === 0
     for (const unused of left) {
-      used = press(unused) || used
+      // Once a key has shown another workspace, those after it were typed for this one.
+      used = (shown.id === id && press(app, unused)) || used
     }
     if (pendingKeys(app, features) !== pending) {
       // Also when nothing took the key: the status line must not show dropped keys.
@@ -269,12 +425,14 @@ export function createShell(
     return used
   }
 
-  const pointer = createPointer({ app, features, layout: () => layout, takeKey })
+  let shown: Place = createPlace()
+  let places: readonly Place[] = [shown]
+  const first = shown.workspace
   let stopSpinner: (() => void) | null = null
 
   /** Draws again in a moment while something is running, to turn the spinner. */
-  function turnSpinner(): void {
-    if (state.busy.length > 0 && stopSpinner === null) {
+  function turnSpinner({ busy }: AppState): void {
+    if (busy.length > 0 && stopSpinner === null) {
       stopSpinner = services.clock.after(spinnerInterval, () => {
         stopSpinner = null
         redraw()
@@ -283,12 +441,16 @@ export function createShell(
   }
 
   return {
-    workspace,
+    first,
     view: (frame) => {
+      const place = shown
+      const { app } = place.workspace
+      const { state } = app
+      followWorkspaces()
       for (const feature of features) {
         feature.prepare?.(frame.rect, app)
       }
-      layout = drawApp(frame, app, features, takeKey)
+      layout = drawApp(frame, app, features, (key) => takeKey(place, key))
       screen = aboveMessage(layout, frame.rect)
       if (colors === "none") {
         drawColorless(frame, state.theme)
@@ -296,31 +458,32 @@ export function createShell(
       if (state.settings.ui.glyphs === "ascii") {
         drawAscii(frame.cells)
       }
-      notifications.follow()
-      turnSpinner()
+      place.notifications.follow()
+      turnSpinner(state)
     },
     // A dialog takes its keys as it is drawn. When there is no room to draw it, or before it is
     // drawn, a key must not answer a question that is not on the screen.
     keys: (key) => {
+      const place = shown
+      const { app } = place.workspace
+      const { state } = app
       if (state.dialogs.length > 0) {
         return false
       }
       const inHelp = state.help !== null
-      const used = key.mouse === undefined ? takeKey(key) : pointer.take(key.mouse)
+      const used = key.mouse === undefined ? takeKey(place, key) : place.pointer.take(key.mouse)
       if (inHelp && answerInHelp(app, key, used)) {
         redraw()
       }
       return used
     },
-    typing: () => isTyping(modeOf(state, panels, features)),
+    typing: () => isTyping(modeOf(shown.workspace.app.state, panels, features)),
     start: (connected) => {
       host = connected
-      for (const panel of panels) {
-        panel.open?.(app)
+      for (const { workspace } of places) {
+        openIn(workspace.app, features)
       }
-      for (const feature of features) {
-        feature.open?.(app)
-      }
+      const { app } = shown.workspace
       for (const panel of panels) {
         panel.start?.(app)
       }
@@ -330,16 +493,19 @@ export function createShell(
     },
     detach: () => {
       host = null
-      notifications.stop()
+      shown.notifications.stop()
       stopSpinner?.()
       for (const feature of features) {
-        feature.stop?.(app)
+        feature.stop?.(shown.workspace.app)
       }
-      for (const panel of panels) {
-        panel.close?.(app)
+      for (const { workspace } of places) {
+        closeIn(workspace.app, features)
       }
-      for (const feature of features) {
-        feature.close?.(app)
+    },
+    busy: () => places.some(({ workspace }) => workspace.busy()),
+    idle: async () => {
+      for (const { workspace } of places) {
+        await workspace.idle()
       }
     },
   }

@@ -49,6 +49,8 @@ export interface Notification {
   /** A plain sentence that says what happened and what to do. */
   readonly message: string
   readonly level: "info" | "success" | "warning" | "error"
+  /** Whether it comes from another connection, whose name its text starts with. */
+  readonly isNamed: boolean
 }
 
 /** Work that is running, as the hint line shows it. */

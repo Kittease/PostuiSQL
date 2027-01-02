@@ -141,6 +141,61 @@ describe("which connection is on the screen", () => {
   })
 })
 
+/** The files that give `everyWorkspace` to the others. */
+const workspaceFiles = ["panel.ts", "workspace.ts", "shell.ts", "app.ts"].map(
+  (name) => `src/ui/${name}`,
+)
+
+/**
+ * The folders that may call `App.everyWorkspace`, each for what is about all the connections. Add one
+ * only for such a thing: whoever calls it can change a connection that the user does not see.
+ */
+const everyWorkspaceFolders: readonly string[] = [
+  // The file of a snippet that changed on the disk, which several connections can have open.
+  "src/ui/queries/",
+]
+
+/** Whether a file reaches the app of every connection without being one of those that may. */
+function reachesEveryConnection(path: string, code: string): boolean {
+  return (
+    !isTestFile(path) &&
+    !workspaceFiles.includes(path) &&
+    !everyWorkspaceFolders.some((folder) => path.startsWith(folder)) &&
+    /\beveryWorkspace\b/.test(code)
+  )
+}
+
+describe("the other connections", () => {
+  test("only the folders of the list can reach them", () => {
+    const sources = globSync("src/**/*.ts", { cwd: root }).map((file) => file.split(sep).join("/"))
+    assert.deepEqual(
+      sources.filter((file) => reachesEveryConnection(file, readSource(file))),
+      [],
+    )
+  })
+
+  test("every folder of the list still does", () => {
+    for (const folder of everyWorkspaceFolders) {
+      const callers = files.filter(
+        (file) => file.startsWith(folder) && /\beveryWorkspace\(/.test(readSource(file)),
+      )
+      assert.notDeepEqual(callers, [], folder)
+    }
+  })
+
+  test("the rule refuses a call from elsewhere, and accepts those of the list", () => {
+    const call = "app.everyWorkspace(({ state }) => closeReport(state))"
+    for (const path of ["src/ui/run/run.ts", "src/ui/session.ts", "src/ui/queries.ts"]) {
+      assert.ok(reachesEveryConnection(path, call), path)
+      assert.ok(reachesEveryConnection(path, "const { everyWorkspace } = app"), path)
+      assert.ok(!reachesEveryConnection(path, "app.isShown()"), path)
+    }
+    for (const path of ["src/ui/queries/files.ts", "src/ui/shell.ts", "src/ui/run/run.test.ts"]) {
+      assert.ok(!reachesEveryConnection(path, call), path)
+    }
+  })
+})
+
 /** The problems of a line of code in a file of the interface, without where it is. */
 function problemsOf(code: string, path = "src/ui/run/run.ts"): string[] {
   return reader.read(path, code).map((problem) => problem.replace(/^\S+ /, "").replace(/: .*$/, ""))

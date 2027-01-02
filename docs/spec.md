@@ -2267,7 +2267,7 @@ Considered, and dropped:
 ### What happens behind
 
 - **Nothing new is sent.** A connection behind ends what was started on it, and begins nothing. A report that refreshes by itself waits until it is on the screen again. Counts of rows are given up, as when a buffer is left.
-- **A statement goes on**, and so do an export, an import and the queue that is being applied. The result is in its buffer when the user comes back. Its message has the name of the connection: `shop-prod: UPDATE 3 · 5 ms`. An error stays until `Esc`, as any other.
+- **A statement goes on**, and so do an export, an import and the queue that is being applied. The result is in its buffer when the user comes back. Its message has the name of the connection: `shop-prod: UPDATE 3 in 5 ms`. An error stays until `Esc`, as any other.
 - **`Ctrl+c` only cancels what runs on the screen.** To cancel the other one, go to it.
 - **A question waits.** When an export behind has to ask something, Profiles shows `?`, and a message says it once: `shop-prod asks a question. 2gs goes to it.` The question is never drawn over another connection: a `y` typed for one could answer the other.
 - **Queued changes stay queued**, with their undo.
@@ -2310,7 +2310,7 @@ What writes still shows its SQL first, in the review of its own connection, whos
 ### In the code
 
 - **A workspace** is a connection and all that is about it: an `App` with its `AppState`, its keymap, its commands, and the work that it runs. There is always one, connected or not. It keeps its state when it connects, disconnects or changes its database, as today.
-- **The shell** (`src/ui/shell.ts`) has the list of the workspaces and the one on the screen. It draws it, and gives it the keys and the mouse. `createApp` still creates both, and its `state` is that of the workspace on the screen, for the tests. `test/boundary.test.ts` refuses an import of the shell from anything but `src/ui/app.ts`.
+- **The shell** (`src/ui/shell.ts`) has the list of the workspaces and the one on the screen. It draws it, and gives it the keys and the mouse. `createApp` still creates both, and its `state` is always that of the first workspace: in the native build, a copy of an object whose `state` changes would keep the old one. `everyWorkspace` visits the one on the screen first. `test/boundary.test.ts` refuses an import of the shell from anything but `src/ui/app.ts`.
 - **A state belongs to a connection unless it says otherwise.** A `<name>.state.ts` that exports `shared = true` is one object that every workspace has. To forget it gives a feature one state for each connection, which can surprise and cannot mix two servers. `npm run generate` writes the shared ones as `readonly` fields, so none can be replaced in one workspace only.
 
   | Shared | Of a connection |

@@ -72,7 +72,11 @@ function showFiles(app: App, files: SavedFiles): boolean {
     showTree(state, services.config.directories, snippets, reports)
   }
   const told = tellUnread(app, files)
-  const reread = readBuffersAgain(state, snippets)
+  // Each connection has its own text of a snippet, and all of them follow the same file.
+  let reread = false
+  app.everyWorkspace((one) => {
+    reread = readBuffersAgain(one.state, snippets) || reread
+  })
   return !isSame || told || reread
 }
 
@@ -184,7 +188,10 @@ function isShown(state: AppState): boolean {
   )
 }
 
-/** Looks at the files from time to time, until `stopFollowing`. A failure is left for the next time. */
+/**
+ * Looks at the files from time to time, until `stopFollowing`. A failure is left for the next time. It
+ * is called once for all the connections: that of `app` can close before the others.
+ */
 export function followFiles(app: App): void {
   const { state, services } = app
   const { queries } = state
@@ -198,16 +205,23 @@ export function followFiles(app: App): void {
 }
 
 async function look(app: App): Promise<void> {
-  const { state } = app
-  const { queries } = state
-  if (!isShown(state)) {
+  const { queries } = app.state
+  const readers: App[] = []
+  app.everyWorkspace((one) => {
+    if (isShown(one.state)) {
+      readers.push(one)
+    }
+  })
+  // The one on the screen when it shows them: it is told what is wrong.
+  const reader = readers.at(0)
+  if (reader === undefined) {
     return
   }
   const read = queries.reads
   try {
-    const files = await readFiles(app)
+    const files = await readFiles(reader)
     // The files were read or written meanwhile: these are older.
-    if (read === queries.reads && showFiles(app, files)) {
+    if (read === queries.reads && showFiles(reader, files)) {
       app.redraw()
     }
   } catch {

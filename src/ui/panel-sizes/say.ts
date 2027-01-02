@@ -36,6 +36,20 @@ export function say(
   }
 }
 
+/**
+ * Removes every message about the layout, before another connection is shown: they are about the
+ * panels, not about the connection that is left. What is still true is said again there.
+ */
+export function dropSaid(state: AppState): void {
+  const { panelSizes } = state
+  const { said } = panelSizes
+  panelSizes.said = []
+  state.notifications = state.notifications.filter(({ id }) => !said.some((one) => one.id === id))
+  for (const { missed } of said) {
+    missed()
+  }
+}
+
 /** Removes the messages about the layout that are no longer true, and leaves all the others. */
 export function dropUntrue(state: AppState, screen: Rect): void {
   const { panelSizes } = state
