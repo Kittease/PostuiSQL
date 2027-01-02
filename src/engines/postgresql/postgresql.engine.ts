@@ -6,6 +6,7 @@ import { postgresqlDialect } from "./dialect.ts"
 import { readPlan } from "./explain-run.ts"
 import { describeRowSecurity, policyConditions, policyStatement } from "./policies.ts"
 import { postgresqlProfile } from "./profile-rules.ts"
+import { postgresqlStructure } from "./structure.ts"
 import { createTypeRegistry } from "./types.ts"
 
 /** The engine of every target that names none. */
@@ -32,5 +33,5 @@ export const postgresqlEngine: Engine = {
   buildComparison,
   readPlan: (connection, sql, options) => readPlan(connection, sql, options),
   admin: postgresqlAdmin,
-  structure: null,
+  structure: postgresqlStructure,
 }
