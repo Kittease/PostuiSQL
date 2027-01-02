@@ -3,7 +3,7 @@ import type { Dialect, Services } from "../../core/index.ts"
 import { splitStatements } from "../../sql/statements.ts"
 import type { Action, Binding, Context, Focus, Hint, Keymap } from "../keymap/keymap.ts"
 import { formatInBuffer, statementLines } from "./format.ts"
-import { Register } from "./operators.ts"
+import type { Registers } from "./registers.ts"
 import { LastChange } from "./repeat.ts"
 import { objectCommands, type VimCommand, type VimOptions, vimCommands } from "./vim.ts"
 
@@ -48,23 +48,26 @@ export function editorActions(): readonly Action[] {
 }
 
 /**
- * What every editor of the app is made with. They share one register and the last change, and follow
- * the keys of the keymap.
+ * What every editor of a connection is made with. They share the last change, and follow the keys of
+ * the keymap.
  *
+ * @param register the registers, which the editors of every connection share.
  * @param autoPairs whether to close the brackets and the quotes that are typed in SQL.
  * @param dialect gives that of the SQL panel, which changes with the connection.
  */
 export function editorOptions(
   services: Services,
   keymap: Keymap,
+  register: Registers,
   onClipboardError: (error: unknown) => void,
   autoPairs: () => boolean,
   dialect: () => Dialect,
 ): VimOptions {
   return {
-    clipboard: services.clipboard,
+    clipboard: { write: (text) => services.clipboard.write(text) },
     onClipboardError,
-    register: new Register(),
+    readClipboard: () => services.clipboard.read(),
+    register,
     lastChange: new LastChange(),
     format: (buffer, lines) => formatInBuffer(buffer, lines, dialect()),
     linesToFormat: (buffer, lines) => statementLines(buffer, lines, dialect()),

@@ -62,6 +62,7 @@ export function createWorkspace(
     editorOptions(
       services,
       keymap,
+      shared.registers,
       (error) => {
         const reason = error instanceof Error ? error.message : String(error)
         notify(

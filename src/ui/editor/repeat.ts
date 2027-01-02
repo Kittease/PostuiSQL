@@ -208,6 +208,8 @@ export interface Change {
   readonly command: VimCommand
   /** The operator that acted on what the command covers. */
   readonly operator: OperatorName | undefined
+  /** The name of the register that was asked for, as it was typed. */
+  readonly register: string | undefined
   /** The one that it has when it is repeated without another. `J` lowers it to the lines there are. */
   count: number | undefined
   /** The character typed after the command, such as that of `r`. */

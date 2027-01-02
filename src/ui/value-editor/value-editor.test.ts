@@ -399,6 +399,22 @@ describe("the keys", () => {
     }
   })
 
+  test("the registers are those of the SQL panel", async () => {
+    const ui = await openNotes()
+    on(ui, "body", "enter", '"', "a", "y", "w", ":", "q", "enter")
+    assert.equal(isOpen(ui), false)
+    ui.update((state) => {
+      openObject(state, { kind: "query", title: "other" }, "")
+      focusPanel(state, "sql")
+    })
+    ui.press('"', "a", "P", '"', "b", "y", "y")
+    assert.equal(ui.app.state.editor.vim.buffer.text, "A ")
+    ui.update((state) => focusPanel(state, "results"))
+    ui.press("g", "T")
+    on(ui, "body", "enter", "G", '"', "b", "p")
+    assert.match(bufferOf(ui).text, /\nA $/)
+  })
+
   test("the commands of the app do not work there, and are not completed", async () => {
     const ui = await openNotes()
     on(ui, "body", "enter")

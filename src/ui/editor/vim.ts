@@ -47,10 +47,20 @@ import {
   deleteCovered,
   joined,
   put,
-  Register,
   swapCase,
 } from "./operators.ts"
 import { backtick, isInEmptyPair, pairedTyping } from "./pairs.ts"
+import {
+  blackHole,
+  clipboardRegister,
+  fromPlainText,
+  isRegister,
+  nextRegister,
+  plainTextOf,
+  Registers,
+  type RegisterText,
+  registerName,
+} from "./registers.ts"
 import { type Change, extentOf, LastChange, selectExtent, TypedText } from "./repeat.ts"
 import {
   findCharacter,
@@ -88,6 +98,11 @@ export interface VimMotionCommand extends VimCommandBase {
   search?: "new" | "repeat"
 }
 
+/** The command that is given the name of the register that the next one uses. */
+export interface VimRegisterCommand extends VimCommandBase {
+  kind: "register"
+}
+
 /** A command that is given the character typed after its keys: a line break for Enter. */
 export interface VimCharacterCommand extends VimCommandBase {
   kind: "character"
@@ -97,12 +112,13 @@ export interface VimCharacterCommand extends VimCommandBase {
 /**
  * Something the editor does when its keys are pressed: moves the cursor (`motion`), acts on the
  * text that the next motion covers (`operator`), tells an operator or the selection what to take
- * (`object`), uses the next character (`character`), or anything else (`action`, which is given the
- * count typed before it).
+ * (`object`), uses the next character (`character`), names a register (`register`), or anything else
+ * (`action`, which is given the count typed before it).
  */
 export type VimCommand =
   | VimMotionCommand
   | VimCharacterCommand
+  | VimRegisterCommand
   | (VimCommandBase & { kind: "object"; object: TextObject })
   | (VimCommandBase & { kind: "operator"; operator: OperatorName })
   | (VimCommandBase & { kind: "action"; run: (vim: Vim, count: number | undefined) => void })
@@ -110,11 +126,16 @@ export type VimCommand =
 /** What an editor uses besides its text. */
 export interface VimOptions {
   /** Where yanked text is copied for other programs. */
-  clipboard?: Clipboard
+  clipboard?: Pick<Clipboard, "write">
   /** Told when that copy fails. The register has the text all the same. */
   onClipboardError?: (error: unknown) => void
-  /** Give the same one to several editors to yank in one and put in another. */
-  register?: Register
+  /**
+   * Gives the text of the clipboard, or throws an error that says what to do. Without it, `"+` has what
+   * the editor copied last.
+   */
+  readClipboard?: () => string
+  /** Give the same ones to several editors to yank in one and put in another. */
+  register?: Registers
   /** Give the same one to several editors to change one and repeat that in another. */
   lastChange?: LastChange
   /**
@@ -292,6 +313,19 @@ export const vimCommands: readonly VimCommand[] = [
     vim.joinLines(count),
   ),
   action("repeat", "repeat the last change", ".", ["normal"], (vim, count) => vim.repeat(count)),
+  {
+    kind: "register",
+    id: "editor.register",
+    description: "use the register a to z for the next key",
+    bindings: [{ keys: '"', modes: moving }],
+  },
+  {
+    kind: "character",
+    id: "editor.insert-register",
+    description: "put a register in the text",
+    bindings: [{ keys: "ctrl+r", modes: ["insert"] }],
+    run: (vim, name) => vim.insertRegister(name),
+  },
   action("put-after", "paste after the cursor", "p", ["normal"], (vim, count) =>
     vim.put("after", count),
   ),
@@ -366,6 +400,29 @@ interface PendingOperator {
   chords: readonly string[]
 }
 
+/** A register for the command being typed, with the count before it and how all that was typed. */
+interface ChosenRegister {
+  name: string
+  count: number | undefined
+  typed: string
+}
+
+/** What is said about a name that no register has. */
+const noRegister = 'There is no such register. Its name is a letter, a digit, or one of " - _ + *.'
+
+/**
+ * Whether a motion leads far, as a search does: as in vim, what is deleted up to there goes to `"1`,
+ * even a part of a line.
+ */
+function isFar(command: VimCommand): boolean {
+  return (
+    command.kind === "motion" &&
+    (command.search !== undefined ||
+      command.id === "editor.block-backward" ||
+      command.id === "editor.block-forward")
+  )
+}
+
 /** The count of `2d3w`: six words. */
 function multiplied(a: number | undefined, b: number | undefined): number | undefined {
   return a === undefined && b === undefined ? undefined : Math.min(maxCount, (a ?? 1) * (b ?? 1))
@@ -397,18 +454,19 @@ function typedText(key: Key): string | undefined {
  */
 export class Vim {
   readonly buffer: TextBuffer
-  /** What `p` and `P` put: the last text yanked or deleted. */
-  readonly register: Register
+  /** What was yanked and deleted. Its text is what `p` and `P` put when no register is named. */
+  readonly register: Registers
   #options: VimOptions
   #commands: ReadonlyMap<string, VimCommand>
   #defaults: readonly Entry[]
   #mode: VimMode = "normal"
+  #register: ChosenRegister | undefined
   #operator: PendingOperator | undefined
   #count: number | undefined
   #chords: readonly string[] = []
   #keys: readonly Key[] = []
   /** The command whose keys are typed but that still needs a character or a pattern. */
-  #reading: VimMotionCommand | VimCharacterCommand | undefined
+  #reading: VimMotionCommand | VimCharacterCommand | VimRegisterCommand | undefined
   #prompt: string | undefined
   #find: CharacterFind | undefined
   #pattern: string | undefined
@@ -435,7 +493,7 @@ export class Vim {
     options: VimOptions = {},
   ) {
     this.buffer = buffer
-    this.register = options.register ?? new Register()
+    this.register = options.register ?? new Registers()
     this.#lastChange = options.lastChange ?? new LastChange()
     this.#options = options
     this.#commands = new Map(commands.map((command) => [command.id, command]))
@@ -459,12 +517,12 @@ export class Vim {
     return this.#message
   }
 
-  /** The counts and keys typed so far, such as `5g` or `2d3`, or an empty string. */
+  /** The counts and keys typed so far, such as `5g`, `"ad` or `2d3`, or an empty string. */
   get pending(): string {
     const operator = this.#operator
     const start =
       operator === undefined ? "" : `${operator.count ?? ""}${formatKeys(operator.chords)}`
-    return `${start}${this.#count ?? ""}${formatKeys(this.#chords)}`
+    return `${this.#register?.typed ?? ""}${start}${this.#count ?? ""}${formatKeys(this.#chords)}`
   }
 
   /**
@@ -479,6 +537,7 @@ export class Vim {
   /** Takes a key. */
   handle(key: Key): VimResult {
     if (this.#mode === "insert" && key.name === "paste") {
+      this.reset()
       this.insertText(key.text)
       return { type: "handled" }
     }
@@ -502,7 +561,7 @@ export class Vim {
     }
     const reading = this.#reading
     if (reading !== undefined) {
-      return this.#prompt === undefined || reading.kind === "character"
+      return this.#prompt === undefined || reading.kind !== "motion"
         ? this.#readCharacter(reading, chord, key)
         : this.#readPattern(reading, this.#prompt, chord, key)
     }
@@ -513,8 +572,9 @@ export class Vim {
     return this.#handleChord(chord, key)
   }
 
-  /** Drops the pending operator, count and keys, and the search pattern being typed. */
+  /** Drops the pending register, operator, count and keys, and the search pattern being typed. */
   reset(): void {
+    this.#register = undefined
     this.#operator = undefined
     this.#reading = undefined
     this.#prompt = undefined
@@ -633,6 +693,7 @@ export class Vim {
       this.#lastChange.change = {
         command: insertHere,
         operator: undefined,
+        register: undefined,
         count: undefined,
         character: undefined,
         find: undefined,
@@ -824,9 +885,13 @@ export class Vim {
   /**
    * Does the last change again from the cursor, with `count` in place of its own count. A change of
    * a selection takes as much text, whatever the count. It is one undo step.
+   *
+   * As in vim, it uses the register of the change, or the next one from `"1` to `"9`, so that `"1p`
+   * then `.` puts older and older deletions. One that is named before `.` is for a change without one.
    */
   repeat(count: number | undefined): void {
     const last = this.#lastChange.change
+    const named = this.#running?.register
     if (last === undefined) {
       this.#message = "There is no change to repeat yet."
       return
@@ -841,6 +906,7 @@ export class Vim {
     this.#perform({
       command: last.command,
       operator: last.operator,
+      register: last.register === undefined ? named : nextRegister(last.register),
       count: count ?? last.count,
       character: last.character,
       find: last.find,
@@ -862,10 +928,64 @@ export class Vim {
     }
   }
 
-  /** Puts the register `count` times, after or before the cursor. */
+  /** Puts the register that was named, or the last one used, `count` times after or before the cursor. */
   put(side: "after" | "before", count = 1): void {
     this.#remember()
-    this.#asOneStep(() => put(this.buffer, this.register, side, count))
+    const taken = this.#read(this.#running?.register)
+    if (taken !== undefined) {
+      this.#asOneStep(() => put(this.buffer, taken, side, count))
+    }
+  }
+
+  /** Types what a register holds at the cursor, in insert mode. */
+  insertRegister(name: string): void {
+    if (!isRegister(name)) {
+      this.#message = noRegister
+      return
+    }
+    const taken = this.#read(name)
+    if (taken !== undefined) {
+      this.insertText(plainTextOf(taken))
+    }
+  }
+
+  /** What a register holds now, or undefined when it is empty. Only says why it cannot be read. */
+  registerText(name: string): RegisterText | undefined {
+    return registerName(name) === clipboardRegister
+      ? this.#readClipboard()
+      : this.register.get(name)
+  }
+
+  /** What a register holds. Says so when one that was named is empty. */
+  #read(name: string | undefined): RegisterText | undefined {
+    if (name === undefined) {
+      return this.register.get(name)
+    }
+    const taken = this.registerText(name)
+    if (taken === undefined) {
+      this.#message ??= `The register "${name} is empty.`
+    }
+    return taken
+  }
+
+  #readClipboard(): RegisterText | undefined {
+    const copied = this.register.get(clipboardRegister)
+    const { readClipboard } = this.#options
+    if (readClipboard === undefined) {
+      return copied
+    }
+    let text: string
+    try {
+      text = readClipboard().replace(/\r\n?/g, "\n")
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      this.#message = `The clipboard was not read. ${reason}`
+      return undefined
+    }
+    if (copied !== undefined && plainTextOf(copied) === text) {
+      return copied
+    }
+    return text === "" ? undefined : fromPlainText(text)
   }
 
   /** Puts another text in place of the whole one, as one undo step. The cursor stays in its place. */
@@ -948,6 +1068,7 @@ export class Vim {
       const { command } = match
       if (
         command.kind === "character" ||
+        command.kind === "register" ||
         (command.kind === "motion" && (command.find || command.search === "new"))
       ) {
         this.#chords = chords
@@ -975,10 +1096,11 @@ export class Vim {
       usable.some(
         (entry) => entry.command.kind === "object" && startsWith(entry.chords, this.#chords),
       )
+    const isNamed = this.#register !== undefined
     this.reset()
-    if (operator !== undefined || isObject) {
+    if (operator !== undefined || isObject || isNamed) {
       // As in vim, the key only cancels the operator: the `q` of `dq` must not quit the app. Nor must
-      // that of `viq`, where the selection stays.
+      // that of `viq`, where the selection stays, or of `"aq`.
       return { type: "handled" }
     }
     const text = this.#mode === "insert" ? typedText(key) : undefined
@@ -989,26 +1111,53 @@ export class Vim {
     return { type: "unhandled", keys }
   }
 
-  /** Takes the key after `f`, `F`, `t`, `T` or `r`. */
+  /** Takes the key after `f`, `F`, `t`, `T`, `r`, `"`, or `Ctrl+r` in insert mode. */
   #readCharacter(
-    command: VimMotionCommand | VimCharacterCommand,
+    command: VimMotionCommand | VimCharacterCommand | VimRegisterCommand,
     chord: string,
     key: Key,
   ): VimResult {
     const character = chord === "tab" ? "\t" : typedText(key)
+    if (command.kind === "register" && character !== undefined) {
+      return this.#chooseRegister(character, key)
+    }
     if (command.kind === "character" && (character !== undefined || chord === "enter")) {
       return this.#complete(command, character ?? "\n")
     }
-    if (character === undefined || command.kind === "character" || command.find === undefined) {
+    if (character === undefined || command.kind !== "motion" || command.find === undefined) {
       const keys = [...this.#keys, key]
       // Enter only cancels too: given back, it would run the statement.
-      const isUsed = this.#operator !== undefined || chord === "enter"
+      const isUsed =
+        this.#operator !== undefined ||
+        this.#register !== undefined ||
+        command.kind === "register" ||
+        chord === "enter"
       this.reset()
       return isUsed ? { type: "handled" } : { type: "unhandled", keys }
     }
     const { backward, till } = command.find
     this.#find = { character, backward, till }
     return this.#complete(command)
+  }
+
+  /** Takes the name of the register for the next command. A name that is typed again replaces it. */
+  #chooseRegister(name: string, key: Key): VimResult {
+    if (!isRegister(name)) {
+      this.reset()
+      this.#message = noRegister
+      return { type: "handled" }
+    }
+    const before = this.#register
+    this.#register = {
+      name,
+      count: multiplied(before?.count, this.#count),
+      typed: `${before?.typed ?? ""}${this.#count ?? ""}${formatKeys(this.#chords)}${name}`,
+    }
+    this.#reading = undefined
+    this.#count = undefined
+    this.#chords = []
+    this.#keys = [...this.#keys, key]
+    return { type: "pending" }
   }
 
   /** Takes a key while a search pattern is typed. */
@@ -1037,13 +1186,15 @@ export class Vim {
   /** Runs a command that has all it needs, with the operator and the count typed before it. */
   #complete(command: VimCommand, character?: string): VimResult {
     const operator = this.#operator
-    const count = multiplied(operator?.count, this.#count)
+    const register = this.#register
+    const count = multiplied(multiplied(register?.count, operator?.count), this.#count)
     this.reset()
     const { kind } = command
     const isSelection = this.#mode === "visual" && kind !== "motion" && kind !== "object"
     this.#perform({
       command,
       operator: operator?.name,
+      register: register?.name,
       count,
       character,
       find: kind === "motion" && command.find !== undefined ? this.#find : undefined,
@@ -1085,6 +1236,9 @@ export class Vim {
     }
     if (command.kind === "object") {
       this.#select(this.#objectOf(command.object, count))
+      return
+    }
+    if (command.kind === "register") {
       return
     }
     const target = this.#targetOf(command, count)
@@ -1220,15 +1374,11 @@ export class Vim {
       this.#remember()
     }
     this.moveTo(covered.from)
-    const kept = this.#keep(name, covered)
-    if (name === "yank") {
-      if (kept) {
-        this.#copy()
-      }
-    } else if (name === "change") {
+    this.#keep(name, covered)
+    if (name === "change") {
       this.startInsert()
       this.buffer.delete(covered)
-    } else {
+    } else if (name === "delete") {
       this.#asOneStep(() => {
         deleteCovered(this.buffer, covered)
         return covered.mode === "line" ? this.#textStart(covered.start.line) : covered.start
@@ -1260,24 +1410,35 @@ export class Vim {
   }
 
   /**
-   * Puts what is covered in the register. When that is nothing, as for `dh` at the start of a
-   * line or for `dd` on an empty text, the register stays as it is and this returns false.
+   * Puts what is covered in the registers. When that is nothing, as for `dh` at the start of a
+   * line or for `dd` on an empty text, they stay as they are. What is yanked without a name is also
+   * copied for other programs.
    */
-  #keep(name: OperatorName, covered: Covered): boolean {
-    const text = this.buffer.textIn(covered)
-    const isLine = covered.mode === "line" && (name === "yank" || this.buffer.text !== "")
-    if (text === "" && !isLine) {
-      return false
+  #keep(name: OperatorName, { mode, start, end }: Covered): void {
+    const text = this.buffer.textIn({ start, end })
+    const isLine = mode === "line" && (name === "yank" || this.buffer.text !== "")
+    const register = this.#running?.register
+    if ((text === "" && !isLine) || register === blackHole) {
+      return
     }
-    this.register.text = text
-    this.register.mode = covered.mode
-    return true
+    const taken: RegisterText = { text, mode }
+    const command = this.#running?.command
+    if (name === "yank") {
+      this.register.yank(register, taken)
+    } else {
+      this.register.delete(register, taken, command !== undefined && isFar(command))
+    }
+    const isUnnamed = register === undefined || register === '"'
+    if (isUnnamed ? name === "yank" : registerName(register) === clipboardRegister) {
+      this.#copy(taken)
+    }
   }
 
-  #copy(): void {
+  #copy(taken: RegisterText): void {
+    this.register.copied(taken)
     const { clipboard, onClipboardError } = this.#options
     if (clipboard !== undefined) {
-      clipboard.write(this.register.plainText).catch((error: unknown) => onClipboardError?.(error))
+      clipboard.write(plainTextOf(taken)).catch((error: unknown) => onClipboardError?.(error))
     }
   }
 

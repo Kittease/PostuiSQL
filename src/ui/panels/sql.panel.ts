@@ -35,7 +35,8 @@ function handle(app: App, key: Key): readonly Key[] {
   if (takeCompletionKey(app, key)) {
     return []
   }
-  const inserting = vim.mode === "insert"
+  // The `a` of `Ctrl+r a` is no letter of a name to complete.
+  const inserting = vim.mode === "insert" && vim.pending === ""
   const result = vim.handle(key)
   state.mode = vim.mode
   followEditorKey(app, key, inserting && result.type === "handled")

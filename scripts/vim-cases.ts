@@ -1,5 +1,5 @@
-// Asks the vim of this machine what it does with the cases of test/fixtures/vim-objects.ts and
-// vim-repeat.ts, and prints those where it does something else than what is written there:
+// Asks the vim of this machine what it does with the cases of test/fixtures/vim-objects.ts,
+// vim-repeat.ts and vim-registers.ts, and prints those where it does something else than is written:
 // node scripts/vim-cases.ts
 //
 // It is not part of `npm run verify`: a machine may have no vim, or another version of it.
@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { doubledCases, objectCases, type VimCase } from "../test/fixtures/vim-objects.ts"
+import { type RegisterCase, registerCases } from "../test/fixtures/vim-registers.ts"
 import { repeatCases } from "../test/fixtures/vim-repeat.ts"
 
 /** The names that vim has for the keys that a terminal sends as several bytes, or as another key. */
@@ -17,10 +18,13 @@ const keyNames: readonly (readonly [bytes: string, name: string])[] = [
   ["\x1b[D", "<Left>"],
 ]
 
+/** The registers that the cases use, in the order they are written in. */
+const registers = '"0123456789-ab'
+
 /**
- * Runs each case in the same buffer. Each part of the keys is typed once the last one ended, and is an
- * undo step of its own. Backspace erases what was there before, as vim does with its default settings
- * for users.
+ * Runs each case in the same buffer, with empty registers. Each part of the keys is typed once the last
+ * one ended, and is an undo step of its own. Backspace erases what was there before, as vim does with
+ * its default settings for users. The error about an empty register must not end the program.
  */
 const program = `
 set nocompatible encoding=utf-8 noswapfile nomodeline viminfo= belloff=all
@@ -31,17 +35,20 @@ for case in json_decode(join(readfile($CASES), "\\n"))
   exe "normal! \\<Esc>"
   silent %delete _
   call setline(1, case.lines)
-  call setreg('"', [], 'v')
+  for name in reverse(split($REGISTERS, '\\zs'))
+    call setreg(name, [], 'v')
+  endfor
   call setcursorcharpos(case.line, case.column)
   let &g:undolevels = &g:undolevels
   for keys in case.keys
     for name in ${JSON.stringify(keyNames.map(([, name]) => name))}
       let keys = substitute(keys, name, eval('"\\' . name . '"'), 'g')
     endfor
-    call feedkeys(keys, 'x')
+    silent! call feedkeys(keys, 'x')
     let &g:undolevels = &g:undolevels
   endfor
-  call add(g:results, [getline(1, '$'), line('.'), charcol('.'), getreg('"')])
+  let texts = map(split($REGISTERS, '\\zs'), 'getreg(v:val)')
+  call add(g:results, [getline(1, '$'), line('.'), charcol('.'), texts])
 endfor
 call writefile([json_encode(g:results)], $RESULTS)
 qa!
@@ -56,11 +63,15 @@ function marked(lines: readonly string[], line: number, column: number): string 
     .join("\n")
 }
 
-function askVim(cases: readonly VimCase[]): (readonly [string[], number, number, string])[] {
+/** The lines, the line and the column of the cursor, and the texts of the registers. */
+type VimResult = readonly [string[], number, number, string[]]
+
+function askVim(cases: readonly (VimCase | RegisterCase)[]): VimResult[] {
   const folder = mkdtempSync(join(tmpdir(), "vim-cases-"))
   const paths = {
     CASES: join(folder, "cases.json"),
     RESULTS: join(folder, "results.json"),
+    REGISTERS: registers,
   }
   const script = join(folder, "run.vim")
   try {
@@ -98,12 +109,22 @@ function escaped([keys, before, after, register, why]: VimCase): VimCase {
   return [keys, withBackslash(before), withBackslash(after), withBackslash(register), why]
 }
 
-const cases = [...objectCases, ...doubledCases.map(escaped), ...repeatCases]
+/** The registers as a case has them: the text of the unnamed one, or all those that are not empty. */
+function written(texts: readonly string[], isList: boolean): string | readonly string[] {
+  return isList
+    ? texts.flatMap((text, index) => (text === "" ? [] : [`${registers.charAt(index)}${text}`]))
+    : (texts[0] ?? "")
+}
+
+const cases = [...objectCases, ...doubledCases.map(escaped), ...repeatCases, ...registerCases]
 const results = askVim(cases)
 let others = 0
 for (const [index, [keys, before, after, register, why]] of cases.entries()) {
   const result = results[index]
-  const found = result === undefined ? null : [marked(result[0], result[1], result[2]), result[3]]
+  const found =
+    result === undefined
+      ? null
+      : [marked(result[0], result[1], result[2]), written(result[3], typeof register !== "string")]
   if (JSON.stringify(found) !== JSON.stringify([after, register])) {
     others++
     console.log(

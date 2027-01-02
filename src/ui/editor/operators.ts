@@ -1,26 +1,13 @@
-// What the vim operators act on, the register that yanks and deletions go to, and the edits that
-// follow vim's rules for whole lines.
+// What the vim operators act on, and the edits that follow vim's rules for whole lines.
 import { ordered, type Position, type Selection, type TextBuffer } from "./buffer.ts"
 import { clusterCount, clustersOf } from "./graphemes.ts"
 import { indentOf, type MotionTarget, type OperatorName } from "./motions.ts"
+import type { RegisterText } from "./registers.ts"
 
 /** The text an operator acts on. In `line` mode, the break after the last line is left out. */
 export type Covered = Selection & {
   /** Where the cursor goes before the operator runs, and where undo brings it back. */
   readonly from: Position
-}
-
-/** The unnamed register: the last text yanked or deleted. Editors that share one share it. */
-export class Register {
-  /** In `line` mode, the lines without the break after the last one. */
-  text = ""
-  /** `line` when whole lines were taken, which are put back as lines. Undefined when empty. */
-  mode: Selection["mode"] | undefined
-
-  /** The text for other programs: whole lines end with a line break. */
-  get plainText(): string {
-    return this.mode === "line" ? `${this.text}\n` : this.text
-  }
 }
 
 /** The lines from `first` to `last`. */
@@ -149,19 +136,15 @@ export function repeated(text: string, count: number): string {
 }
 
 /**
- * Puts the text of the register `count` times after or before the cursor: lines below or above
- * its line, characters inside it. Returns where the cursor goes, or undefined when the register
- * is empty.
+ * Puts the text of a register `count` times after or before the cursor: lines below or above
+ * its line, characters inside it. Returns where the cursor goes.
  */
 export function put(
   buffer: TextBuffer,
-  { text, mode }: Register,
+  { text, mode }: RegisterText,
   side: "after" | "before",
   count: number,
-): Position | undefined {
-  if (mode === undefined) {
-    return undefined
-  }
+): Position {
   const { line, column } = buffer.cursor
   if (mode === "line") {
     const first = side === "after" ? line + 1 : line
