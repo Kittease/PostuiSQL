@@ -4,8 +4,12 @@ import type { ConnectionTarget } from "../core/index.ts"
 import { Secret } from "../core/index.ts"
 import { currentSystem, type System } from "./params.ts"
 
-/** The parts of a connection that a pgpass line is compared with. */
-export type PgpassTarget = Pick<ConnectionTarget, "host" | "port" | "database" | "user">
+/** The parts of a connection that a pgpass line is compared with, and the SSH server that leads to it. */
+export type PgpassTarget = Pick<ConnectionTarget, "host" | "port" | "database" | "user" | "ssh">
+
+/** The names and the addresses that a machine has for itself. */
+const loopback =
+  /^(?:(?:.+\.)?localhost\.?|localhost\..+|ip6-(?:localhost|loopback)|(?:::ffff:)?127\.[\d.]+|[0:]+:0*1)$/i
 
 /** What the password file gave: a password, a warning to show, or neither. */
 export interface PgpassResult {
@@ -29,12 +33,16 @@ export function pgpassPath(system: System = currentSystem()): string {
 /**
  * Finds the password of the first line of a pgpass file that matches, as libpq does. An empty
  * password counts as no password.
+ *
+ * Behind an SSH server, `localhost` is that server, and a line for `localhost` has the password of a
+ * server of this machine: only a line for any host can then match.
  */
 export function matchPgpass(content: string, target: PgpassTarget): Secret | undefined {
   const host = defaultSocketDirectories.includes(target.host) ? "localhost" : target.host
+  const isElsewhere = target.ssh !== undefined && loopback.test(host)
   const wanted = [host, String(target.port), target.database, target.user]
   for (const line of content.split(/\r?\n/)) {
-    if (line === "" || line.startsWith("#")) {
+    if (line === "" || line.startsWith("#") || (isElsewhere && !line.startsWith("*:"))) {
       continue
     }
     let rest: string | undefined = line

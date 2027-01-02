@@ -33,8 +33,8 @@ export function systemPasswordPlaces(warn: (message: string) => void): PasswordP
   const system = currentSystem()
   return {
     env: system.env,
-    pgpass: async ({ host, port, database, user }) => {
-      const { password, warning } = readPgpass({ host, port, database, user }, system)
+    pgpass: async ({ host, port, database, user, ssh }) => {
+      const { password, warning } = readPgpass({ host, port, database, user, ssh }, system)
       if (warning !== undefined) {
         warn(warning)
       }

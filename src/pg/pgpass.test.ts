@@ -41,6 +41,28 @@ describe("pgpass lines", () => {
   }
 })
 
+describe("pgpass lines behind an SSH server", () => {
+  const through = (host: string): PgpassTarget => ({ ...target, host, ssh: "bastion" })
+
+  const names = ["localhost", "LOCALHOST", "localhost.", "localhost.localdomain", "db.localhost"]
+  const addresses = ["127.0.0.1", "127.1", "::1", "0:0:0:0:0:0:0:1", "::ffff:127.0.0.1"]
+  for (const host of [...names, ...addresses, "ip6-localhost", "ip6-loopback"]) {
+    test(`those for ${host} are of this machine, and are not used`, () => {
+      const line = `${host.replaceAll(":", "\\:")}:5432:shop:ada:of this machine`
+      assert.equal(matchPgpass(line, { ...target, host })?.reveal(), "of this machine")
+      assert.equal(matchPgpass(line, through(host)), undefined)
+      assert.equal(matchPgpass(`${line}\n*:*:*:ada:any`, through(host))?.reveal(), "any")
+    })
+  }
+
+  test("those for another host are used", () => {
+    for (const host of ["db", "db.internal", "10.0.0.1", "localhost-2", "mylocalhost", "::12"]) {
+      const line = `${host.replaceAll(":", "\\:")}:5432:shop:ada:pw`
+      assert.equal(matchPgpass(line, through(host))?.reveal(), "pw")
+    }
+  })
+})
+
 describe("pgpass location", () => {
   const unix: System = { platform: "linux", env: {}, homeDirectory: "/home/ada" }
   const windows: System = {
