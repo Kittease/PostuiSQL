@@ -4,12 +4,11 @@ import assert from "node:assert/strict"
 import { globSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
-import type { Connection } from "../src/core/index.ts"
-import { goToId } from "../src/ui/components/list.ts"
 import { connectionsTo } from "./helpers/connection.ts"
 import { createTestDatabase } from "./helpers/db.ts"
-import { createTestProject, type TestInterface } from "./helpers/interface.ts"
+import { createTestProject } from "./helpers/interface.ts"
 import { runCommand, screenSizes } from "./helpers/scenario.ts"
+import { goTo, labelOf, rowOf, until } from "./helpers/sessions-view.ts"
 
 const db = createTestDatabase()
 const { hostname, port } = new URL(db.url())
@@ -19,32 +18,6 @@ const project = createTestProject(
 // The password of each role of the development server is its name.
 writeFileSync(project.pgpass, `${hostname}:${port}:*:postuisql:postuisql\n`, { mode: 0o600 })
 const { targetWith, withConnection } = connectionsTo(db)
-
-/** Waits until something is true: the view reads again by itself. */
-async function until(ui: TestInterface, what: string, isTrue: () => boolean): Promise<void> {
-  const end = Date.now() + 60_000
-  while (!isTrue()) {
-    assert.ok(Date.now() < end, `${what}\n${ui.screen()}`)
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 20)
-    })
-    ui.terminal.settle()
-  }
-}
-
-/** The row of a session in the view, or undefined. */
-const rowOf = (ui: TestInterface, { sessionId }: Connection) =>
-  ui.app.state.sessions?.list.items.find(({ id }) => id.startsWith(`${sessionId} `))
-
-/** Puts the cursor on a session. A search could find its number in another one of the server. */
-function goTo(ui: TestInterface, connection: Connection): void {
-  const list = ui.app.state.sessions?.list
-  const row = rowOf(ui, connection)
-  assert.ok(list !== undefined && row !== undefined)
-  goToId(list, row.id)
-  ui.app.redraw()
-  ui.terminal.settle()
-}
 
 for (const size of screenSizes) {
   const name = `${size.columns}x${size.rows}`
@@ -65,9 +38,9 @@ for (const size of screenSizes) {
         ui.terminal.type("sessions")
         ui.terminal.press("enter")
         await until(ui, "the waiting session is not shown", () =>
-          (rowOf(ui, waiter)?.label ?? "").includes(`waits for ${holder.sessionId}`),
+          labelOf(ui, waiter).includes(`waits for ${holder.sessionId}`),
         )
-        assert.match(rowOf(ui, connection)?.label ?? "", /running .*pg_sleep/)
+        assert.match(labelOf(ui, connection), /running .*pg_sleep/)
         const own = ui.app.state.sessions?.own ?? null
         assert.ok(own !== null)
         assert.equal(rowOf(ui, own), undefined)
@@ -76,9 +49,7 @@ for (const size of screenSizes) {
         await holder.query("ROLLBACK")
         await waiting
         // Nobody presses a key: the list is read again.
-        await until(ui, "the session still waits", () =>
-          (rowOf(ui, waiter)?.label ?? "").includes(" idle "),
-        )
+        await until(ui, "the session still waits", () => labelOf(ui, waiter).includes(" idle "))
         await connection.cancel()
         await sleeping
         await ui.press("q")
