@@ -31,6 +31,23 @@ export async function busy<T>(
   options: BusyOptions,
   work: (signal: AbortSignal, relabel: (label: string) => void) => Promise<T>,
 ): Promise<T> {
+  const { signal, relabel, end } = show(app, options)
+  try {
+    return await work(signal, relabel)
+  } finally {
+    end()
+  }
+}
+
+/** Work that is on the screen, until `end`. */
+interface Shown {
+  readonly signal: AbortSignal
+  readonly relabel: (label: string) => void
+  readonly end: () => void
+}
+
+/** What `busy` does whatever the work gives: scriptc compiles `busy` once for each type of result. */
+function show(app: App, options: BusyOptions): Shown {
   const { state, services } = app
   const { label, cancellable = true } = options
   const controller = new AbortController()
@@ -40,15 +57,16 @@ export async function busy<T>(
   const task: BusyTask = { id, label, since: services.clock.now(), cancel, cancelling: false }
   state.busy = [...state.busy, task]
   app.redraw()
-  const relabel = (text: string) => {
-    state.busy = state.busy.map((other) => (other.id === id ? withLabel(other, text) : other))
-    app.redraw()
-  }
-  try {
-    return await work(controller.signal, relabel)
-  } finally {
-    state.busy = state.busy.filter((other) => other.id !== id)
-    app.redraw()
+  return {
+    signal: controller.signal,
+    relabel: (text) => {
+      state.busy = state.busy.map((other) => (other.id === id ? withLabel(other, text) : other))
+      app.redraw()
+    },
+    end: () => {
+      state.busy = state.busy.filter((other) => other.id !== id)
+      app.redraw()
+    },
   }
 }
 
