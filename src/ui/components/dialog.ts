@@ -286,6 +286,8 @@ export interface FormOptions {
   readonly title: string
   readonly message?: string
   readonly fields: readonly FormField[]
+  /** The values to start with, in place of those of the fields: a form that is asked again keeps them. */
+  readonly values?: FormValues
   /** The name of the field to start on: the first one unless set. */
   readonly focus?: string
   /** What the form says from the start below its fields, such as why it is there again. */
@@ -312,8 +314,10 @@ const toggleOptions: readonly Option[] = [
   { value: "true", label: "yes" },
 ]
 
-function openField(field: FormField): FieldState {
-  const { name, label, kind = "text", value = "", placeholder = "", required = false } = field
+/** @param given the value to start with, in place of the one of the field. */
+function openField(field: FormField, given?: string): FieldState {
+  const { name, label, kind = "text", placeholder = "", required = false } = field
+  const value = given ?? field.value ?? ""
   const options = kind === "toggle" ? toggleOptions : kind === "choice" ? (field.options ?? []) : []
   const known = options.length === 0 || options.some((option) => option.value === value)
   return {
@@ -336,7 +340,7 @@ function openField(field: FormField): FieldState {
  * null when the user cancels. Without fields, there is nothing to ask and no dialog opens.
  */
 export function form(app: App, options: FormOptions): Promise<FormValues | null> {
-  const { title, message = "", fields, focus, note = null, component = "" } = options
+  const { title, message = "", fields, values = {}, focus, note = null, component = "" } = options
   const { onPaste = () => null, onTyped = () => null, check = null } = options
   if (fields.length === 0) {
     return Promise.resolve({})
@@ -347,7 +351,7 @@ export function form(app: App, options: FormOptions): Promise<FormValues | null>
       serial: nextSerial(),
       title,
       message,
-      fields: fields.map(openField),
+      fields: fields.map((field) => openField(field, values[field.name])),
       component,
       paste: onPaste,
       typed: onTyped,
@@ -484,7 +488,7 @@ function fillForm(dialog: FormDialog, pasted: PastedFields): void {
   const { replacement } = pasted
   if (replacement !== undefined) {
     dialog.message = replacement.message
-    dialog.fields = replacement.fields.map(openField)
+    dialog.fields = replacement.fields.map((field) => openField(field))
     dialog.focused = Math.min(dialog.focused, dialog.fields.length - 1)
   }
   for (const field of dialog.fields) {
