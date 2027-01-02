@@ -22,6 +22,14 @@ const benches: ReadonlySet<string> = new Set([
   "test/programs/bench-added.ts",
 ])
 
+const slashed = (entry: string) => posix.normalize(entry.split(sep).join("/"))
+
+/** Whether an entry is the app, or a program that measures it. */
+export function isApp(entry: string): boolean {
+  const file = slashed(entry)
+  return file === app || benches.has(file)
+}
+
 /**
  * Copies what a bench is made of to `dist/`, with the bench in the place of the app.
  *
@@ -49,8 +57,8 @@ function entryInPlaceOfApp(bench: string, root: string): string {
  * @param root the directory of the project, where scriptc runs.
  */
 export function withUsage(entry: string, root = "."): { entry: string; options: string[] } {
-  const file = posix.normalize(entry.split(sep).join("/"))
-  if (!existsSync(join(root, usagePath)) || (file !== app && !benches.has(file))) {
+  const file = slashed(entry)
+  if (!existsSync(join(root, usagePath)) || !isApp(entry)) {
     return { entry, options: [] }
   }
   return {

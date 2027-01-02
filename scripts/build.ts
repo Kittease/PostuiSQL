@@ -8,7 +8,8 @@ import { nativeCallOptions } from "./native-calls.ts"
 import { describeCrash } from "./native-findings.ts"
 import { binaryPath } from "./paths.ts"
 import { runScriptc } from "./scriptc.ts"
-import { withUsage } from "./usage.ts"
+import { buildWithShortNames } from "./source-names.ts"
+import { isApp, withUsage } from "./usage.ts"
 
 const [entry = "src/main.ts", output = binaryPath] = process.argv.slice(2)
 
@@ -19,10 +20,17 @@ mkdirSync(dirname(output), { recursive: true })
 let status: number | null = null
 try {
   // The entry of what measures the app is another file: see usage.ts.
-  const { entry: compiled, options } = withUsage(entry)
-  const args = ["build", compiled, "-o", output, "--node-islands=off", "--strip", "--no-keep-llvm"]
-  args.push(...options, ...nativeCallOptions(entry))
-  status = (await runScriptc(args, "inherit")).status
+  const { entry: compiled, options: usage } = withUsage(entry)
+  const options = ["--node-islands=off", ...nativeCallOptions(entry)]
+  const executableOptions = ["--strip", "--no-keep-llvm", ...usage]
+  // Only what is given to users, or measured for them, is worth a build in two halves.
+  const end = isApp(entry)
+    ? await buildWithShortNames(compiled, output, options, executableOptions)
+    : await runScriptc(
+        ["build", compiled, "-o", output, ...options, ...executableOptions],
+        "inherit",
+      )
+  status = end.status
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)
 }

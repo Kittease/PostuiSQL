@@ -7,6 +7,7 @@ import { resolve } from "node:path"
 import manifest from "../package.json" with { type: "json" }
 import { rfcExchange } from "../src/pg/auth/testing.ts"
 import { authBinaryPath, binaryPath, connectionBinaryPath, tuiBinaryPath } from "./paths.ts"
+import { foldersIn } from "./source-names.ts"
 
 /**
  * A home directory with profiles, so that the ones of the user are never read. The programs also run
@@ -75,6 +76,10 @@ for (const [status, ...args] of scenarios) {
     assert.equal(native.stdout, `${manifest.version}\n`)
   }
 }
+
+// Nobody must learn from the executable who built it, nor may its size depend on where: an
+// `import.meta` in the app, other than in the `new URL` that `fork` takes, would bring a path back.
+assert.deepEqual(foldersIn(binaryPath, resolve(".")), [], "folders that the executable names")
 
 // This one also reports a mistake of the file, on stderr.
 const profiles = run(resolve(binaryPath), ["profiles", "list", "--format", "json"])

@@ -1029,6 +1029,17 @@ Saving must keep the comments and the order of a hand-written file. The npm pack
 - The session on the large table counts a thousand times. LLVM takes as hot the blocks that make 99.9999 % of all the runs, so without this weight a block that ran a few times is compiled for speed.
 - `test/programs/bench.ts` and `bench-added.ts` are compiled from a copy in `dist/entries/`, in the place of `src/main.ts`: scriptc names a function after the path of its module from the entry, so anywhere else they would match nothing in the profile, and the guard would measure other code than that of the app. Any other program is compiled without it.
 
+### The names of the sources
+
+An executable names the source file of each function, for the stacks of errors. In the app these names start from the folder of the project: `at connect (src/pg/connection.ts:12:3)`. So the executable does not tell who built it, and has the same size in any folder.
+
+- scriptc 0.6.0 writes absolute paths, and has no option to change them in an executable. Before TSQL-303 they were 0.33 MB of the 21.75 MB of a build in a worktree, and told the home folder of who built it.
+- So `scripts/source-names.ts` builds in two halves, with `--emit-lowered` and `--from-lowered`. The first one writes what scriptc has understood of the sources. Each name is there once, and is made short. The second one makes the executable from it. This takes as long as one build.
+- Only the app and the programs that measure it are built so (`isApp` of `scripts/usage.ts`). The executables of the tests keep the absolute paths.
+- **These two options are for the development of scriptc, and the format of the file can change.** With a format that it does not know, the build fails and says so. The day scriptc has an option for the names, as its libraries have with `file_prefix_map`, use it and delete that module.
+- `import.meta.url`, `filename` and `dirname` keep the real path, so the app does not use them. `new URL("./owner.ts", import.meta.url)`, given to `fork`, leaves none.
+- `npm run smoke` and `npm run package` refuse an executable that names the folder of the project or the home folder.
+
 ### Distributed archives
 
 `npm run package [target]` writes `dist/release/postuisql-<version>-<os>-<arch>` with the extension `.tar.gz`, or `.zip` for Windows, and its checksum in `<archive>.sha256`. The targets are `macos-arm64`, `macos-x64`, `linux-x64`, `linux-arm64` and `windows-x64`; the list is in `scripts/archive.ts`.

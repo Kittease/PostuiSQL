@@ -20,6 +20,7 @@ import {
   targets,
 } from "./archive.ts"
 import { checkPackages, createMainPackage, createTargetPackage } from "./npm-packages.ts"
+import { foldersIn } from "./source-names.ts"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const release = join("dist", "release")
@@ -67,6 +68,12 @@ const build = spawnSync(process.execPath, ["scripts/build.ts", "src/main.ts", ex
 })
 if (build.status !== 0) {
   fail(`PostuiSQL does not build for ${target.name}. See the errors above.`)
+}
+const folders = foldersIn(executable, process.cwd())
+if (folders.length > 0) {
+  fail(
+    `${executable} names folders of this machine, which its users must not see: ${folders.join(", ")}. See scripts/source-names.ts.`,
+  )
 }
 
 mkdirSync(release, { recursive: true })
