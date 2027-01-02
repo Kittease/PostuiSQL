@@ -104,6 +104,7 @@ In `docs/spec.md`, a new section goes at the end, under a `## ` heading of its o
   SCRIPTC_TARGET=x86_64-windows-gnu node scripts/build.ts test/programs/clipboard.ts dist/clipboard.exe
   ```
 
+- Give an async generator to an optional method, such as `transaction.copyIn?.(…)`, through a variable typed `AsyncIterable<…>`. With scriptc 0.6.0, the value of the generator's own type compiles and then throws when it runs: "expected AsyncGenerator at $[1], got undefined". Only running the program natively shows it.
 - The check loads each module except `src/main.ts` in Node to list its exports, so a module must not start work when it is imported.
 - `eval` compiles and then throws when it runs. The linter refuses it, not this check.
 
