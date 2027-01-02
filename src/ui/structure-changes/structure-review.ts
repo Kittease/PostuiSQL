@@ -229,7 +229,7 @@ export function runStructureReview(app: App, review: StructureReview): void {
   app.run(async () => {
     const agreed = await confirm(app, {
       title: `${review.words.title}?`,
-      message: [...losses, "This cannot be undone."].join("\n"),
+      message: [...losses.map(visible), "This cannot be undone."].join("\n"),
       yes: "Run",
       danger: true,
     })

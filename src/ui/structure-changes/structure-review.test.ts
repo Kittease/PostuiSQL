@@ -286,6 +286,9 @@ describe("what is said above the SQL", () => {
     await review(ui, drop)
     assert.match(ui.screen(), /DROP TABLE "a\\x1b\[2Jb"/)
     assert.match(ui.screen(), /a\\x07/)
+    await go(ui, "enter")
+    const dialog = stateOf(ui).dialogs.at(0)
+    assert.equal(dialog?.kind === "confirm" ? dialog.message : "", "a\\x07\nThis cannot be undone.")
   })
 
   for (const [change, title, done] of [
