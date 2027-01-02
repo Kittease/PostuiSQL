@@ -6,6 +6,7 @@ import { buildChangeSet, buildComparison } from "./changes.ts"
 import { sqliteDialect } from "./dialect.ts"
 import { readPlan } from "./explain.ts"
 import { sqliteId, sqliteProfile } from "./profile-rules.ts"
+import { sqliteStructure } from "./structure.ts"
 import { createTypeRegistry } from "./types.ts"
 
 /** The engine of the targets that `fileTarget` makes for it. */
@@ -28,5 +29,5 @@ export const sqliteEngine: Engine = {
   buildComparison,
   readPlan: (connection, sql, options) => readPlan(connection, sql, options),
   admin: sqliteAdmin,
-  structure: null,
+  structure: sqliteStructure,
 }

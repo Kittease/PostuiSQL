@@ -5,6 +5,7 @@ import type { CheckConstraint } from "../../core/catalog.ts"
 import { unquote } from "../../sql/completion-scope.ts"
 import { type Token, tokenize } from "../../sql/tokenizer.ts"
 import { sqliteDialect } from "./dialect.ts"
+import { folded } from "./numbers.ts"
 
 /** A `UNIQUE` constraint, as it is written. */
 export interface UniqueConstraint {
@@ -38,7 +39,7 @@ const tableWords: ReadonlySet<string> = new Set([
 ])
 
 /** The tokens without the blanks and the comments. */
-function meaningful(sql: string): readonly Token[] {
+export function meaningful(sql: string): readonly Token[] {
   return tokenize(sql, sqliteDialect).filter(
     ({ kind }) => kind !== "whitespace" && kind !== "line-comment" && kind !== "block-comment",
   )
@@ -59,8 +60,19 @@ function nameOf(token: Token | undefined): string {
     : unquote(token.text, sqliteDialect)
 }
 
+/** Everything that a piece of SQL names, without the case of the letters from A to Z. */
+export function namesIn(sql: string): ReadonlySet<string> {
+  const names = new Set<string>()
+  for (const token of meaningful(sql)) {
+    if (token.kind === "identifier" || token.kind === "quoted-identifier") {
+      names.add(folded(nameOf(token)))
+    }
+  }
+  return names
+}
+
 /** The index of the parenthesis that closes the one at `open`. */
-function closeOf(tokens: readonly Token[], open: number): number {
+export function closeOf(tokens: readonly Token[], open: number): number {
   let depth = 0
   for (let at = open; at < tokens.length; at++) {
     const text = tokens[at]?.text
