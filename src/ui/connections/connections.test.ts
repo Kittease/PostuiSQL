@@ -585,20 +585,17 @@ describe("quitting", () => {
     return ui
   }
 
-  test("asks in each connection, then closes them all", async () => {
+  test("asks once, then closes them all", async () => {
     const ui = await openTyped()
     await press(ui, "q")
     assert.equal(names(ui), "shop-local,[shop-staging]")
     await press(ui, "k", "enter")
-    assert.equal(names(ui), "[shop-local],shop-staging")
-    assert.equal(ui.stops(), 0)
-    await press(ui, "k", "enter")
     assert.equal(ui.stops(), 1)
   })
 
-  test("staying in the last one loses nothing in the first", async () => {
+  test("staying loses nothing in any of them", async () => {
     const ui = await openTyped()
-    await press(ui, "q", "k", "enter", "escape")
+    await press(ui, "q", "escape")
     assert.equal(ui.stops(), 0)
     const left: number[] = []
     ui.app.everyWorkspace(({ state }) => left.push(state.queue.changes.length))

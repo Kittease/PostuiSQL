@@ -115,7 +115,7 @@ export async function run(): Promise<void> {
   state.editor.vim.replaceText("select 1")
   await press(ui, "g", "s", "q")
   console.log(ui.screen())
-  console.log(`stops: ${ui.stops()}, asked ${state.dialogs.length} time`)
+  console.log(`stops: ${ui.stops()}, asked ${shownApp(ui).state.dialogs.length} time`)
   await press(ui, "y")
   console.log(`stops: ${ui.stops()}`)
   ui.app.detach()

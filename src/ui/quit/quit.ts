@@ -74,12 +74,12 @@ export function unsavedOf(state: AppState): Unsaved {
 const nameWidth = 40
 const namesWidth = 110
 
-/** Lists names as far as they fit, then says how many others there are. */
-export function listNames(names: readonly string[]): string {
+/** Lists names as far as they fit in `width` columns, then says how many others there are. */
+export function listNames(names: readonly string[], width = namesWidth): string {
   let listed = ""
   for (const [index, name] of names.entries()) {
     const next = `${index === 0 ? "" : ", "}${truncate(name, nameWidth)}`
-    if (widthOf(listed + next) > namesWidth) {
+    if (widthOf(listed + next) > width) {
       return `${listed} and ${names.length - index} more`
     }
     listed += next
@@ -87,8 +87,11 @@ export function listNames(names: readonly string[]): string {
   return listed
 }
 
-const namesOf = (contents: readonly BufferContent[]) =>
-  listNames(contents.map(({ open }) => nameOf(open)))
+const namesOf = (contents: readonly BufferContent[], width = namesWidth) =>
+  listNames(
+    contents.map(({ open }) => nameOf(open)),
+    width,
+  )
 
 /** Says what quitting would lose, each kind on lines of its own. */
 function describe(
@@ -117,6 +120,47 @@ function describe(
   return sentences.join("\n")
 }
 
+/** A connection, and what quitting would make it lose. */
+interface Losing {
+  readonly app: App
+  readonly unsaved: Unsaved
+}
+
+/** How many connections can also have the names of what they lose: with more, only numbers fit. */
+const mostNamed = 3
+
+/** Says what one connection among several would lose, after its name: `shop-prod: 2 queued changes.` */
+function describeLosing({ app, unsaved }: Losing, hasNames: boolean): string {
+  const { snippets, texts, changes, transaction } = unsaved
+  const parts: string[] = []
+  const add = (count: number, what: string, contents: readonly BufferContent[]) => {
+    if (count > 0) {
+      const names = hasNames && contents.length > 0 ? ` (${namesOf(contents, nameWidth + 5)})` : ""
+      parts.push(`${count} ${what}${count === 1 ? "" : "s"}${names}`)
+    }
+  }
+  add(snippets.length, "unsaved snippet", snippets)
+  add(texts.length, "unsaved text", texts)
+  add(changes, "queued change", [])
+  if (transaction) {
+    parts.push("an open transaction")
+  }
+  const name = app.state.connections.items.find(({ id }) => id === app.id)?.name ?? ""
+  return `${truncate(name, nameWidth)}: ${parts.join(", ")}.`
+}
+
+/** Says what quitting would lose in several connections, with a line for each of them. */
+function describeAll(losing: readonly Losing[], { texts, transaction }: Unsaved): string {
+  const lines = losing.map((one) => describeLosing(one, losing.length <= mostNamed))
+  if (texts.length > 0) {
+    lines.push("Keep a text with :saveas <name>.")
+  }
+  if (transaction) {
+    lines.push("Quitting rolls back what is not committed.")
+  }
+  return lines.join("\n")
+}
+
 /** What the first answer does: it saves what can be, and quits unless changes are to be reviewed. */
 function saveLabel({ snippets, texts, changes }: Unsaved, { verb }: Leaving): string {
   if (snippets.length === 0) {
@@ -132,14 +176,14 @@ function saveLabel({ snippets, texts, changes }: Unsaved, { verb }: Leaving): st
 type Answer = "save" | "lose" | "stay"
 
 /** The question, when something can be saved or applied. */
-function choicesFor(unsaved: Unsaved, words: TransactionWords, leaving: Leaving): SelectOptions {
+function choicesFor(unsaved: Unsaved, message: string, leaving: Leaving): SelectOptions {
   const { snippets, texts } = unsaved
   const { title, verb, capital } = leaving
   const isQueueOnly = snippets.length === 0 && texts.length === 0
   const lose = isQueueOnly ? `Discard them and ${verb}` : `${capital} without saving`
   return {
     title,
-    message: describe(unsaved, words, leaving),
+    message,
     options: [
       { value: "save", label: saveLabel(unsaved, leaving) },
       { value: "lose", label: lose },
@@ -150,17 +194,17 @@ function choicesFor(unsaved: Unsaved, words: TransactionWords, leaving: Leaving)
   }
 }
 
-async function ask(app: App, unsaved: Unsaved, leaving: Leaving): Promise<Answer> {
+/** @param message what would be lost: all of `unsaved`. */
+async function ask(app: App, unsaved: Unsaved, message: string, leaving: Leaving): Promise<Answer> {
   const { snippets, texts, changes } = unsaved
   const { title, verb, capital } = leaving
-  const words = dialectOf(app.state).transaction
   if (snippets.length > 0 || changes > 0) {
-    const answer = await select(app, choicesFor(unsaved, words, leaving))
+    const answer = await select(app, choicesFor(unsaved, message, leaving))
     return answer === "save" || answer === "lose" ? answer : "stay"
   }
   const agreed = await confirm(app, {
     title,
-    message: describe(unsaved, words, leaving),
+    message,
     yes: texts.length > 0 ? `${capital} without saving` : `Roll back and ${verb}`,
     no: "Stay",
     danger: true,
@@ -179,69 +223,117 @@ async function saveAll(app: App, snippets: readonly BufferContent[]): Promise<bo
   return !snippets.some(({ editor }) => isModified(editor))
 }
 
+/** Shows the queued changes of a connection, to apply them. */
+function reviewChanges(app: App): void {
+  const { state } = app
+  if (isShown(state, "changes")) {
+    focusPanel(state, "changes")
+  }
+  openReview(app)
+}
+
 /**
- * Asks what to do with what quitting, or closing a connection, would lose. Saves what has to be.
- * Gives true when the user gives up what is left, which is still there.
+ * Asks what to do with what closing a connection would lose. Saves what has to be. Gives true when the
+ * user gives up what is left, which is still there.
  */
 export async function askBeforeLeaving(
   app: App,
   unsaved: Unsaved,
   leaving: Leaving,
 ): Promise<boolean> {
-  const { state } = app
-  const answer = await ask(app, unsaved, leaving)
+  const message = describe(unsaved, dialectOf(app.state).transaction, leaving)
+  const answer = await ask(app, unsaved, message, leaving)
   if (answer === "stay" || (answer === "save" && !(await saveAll(app, unsaved.snippets)))) {
     return false
   }
   if (answer === "save" && unsaved.changes > 0) {
-    if (isShown(state, "changes")) {
-      focusPanel(state, "changes")
-    }
-    openReview(app)
+    reviewChanges(app)
     return false
   }
   return true
 }
 
-/** Undoes the open transaction and drops the queue, once the user has agreed. */
-async function giveUp({ state }: App): Promise<void> {
-  const { connection } = state.session
-  if (connection !== null && hasOpenTransaction(state)) {
-    await connection.cancel()
-    await connection.query(dialectOf(state).transaction.rollback)
+/** The app of every connection, that on the screen first. */
+function everyApp(app: App): App[] {
+  const apps: App[] = []
+  app.everyWorkspace((one) => {
+    apps.push(one)
+  })
+  return apps
+}
+
+/** Undoes every open transaction, drops every queue, and quits. The user has agreed. */
+async function giveUpAndQuit(app: App): Promise<void> {
+  const apps = everyApp(app)
+  for (const { state } of apps) {
+    const { connection } = state.session
+    if (connection !== null && hasOpenTransaction(state)) {
+      await connection.cancel()
+      await connection.query(dialectOf(state).transaction.rollback)
+    }
   }
-  state.queue.discardAll()
+  for (const { state } of apps) {
+    state.queue.discardAll()
+  }
+  // Not `close`: the other guards have not been asked. They answer before `quit` returns.
+  const { quit } = app.state
+  quit.isAgreed = true
+  app.quit()
+  quit.isAgreed = false
 }
 
 /**
- * Asks in each of these connections, one after the other, each question over its own. Nothing is given
- * up before all of them have agreed: to stay in one loses nothing in another.
+ * Saves the snippets of each connection, which comes on the screen: a file that changed brings a
+ * question over it. Then goes to the first changes to review, or else quits from where the user was.
  *
- * @param index the one to ask now.
+ * @param index the connection to save now.
  */
-function askEach(apps: readonly App[], index: number): void {
-  const app = apps.at(index)
-  if (app === undefined) {
+function saveEach(app: App, losing: readonly Losing[], index: number): void {
+  const { workspaces } = app
+  const next = losing.at(index)
+  if (next === undefined) {
+    const changed = losing.find(({ unsaved }) => unsaved.changes > 0)?.app
+    workspaces.show((changed ?? app).id)
+    if (changed === undefined) {
+      app.run(() => giveUpAndQuit(app))
+    } else {
+      reviewChanges(changed)
+    }
     return
   }
-  const { state, workspaces } = app
-  workspaces.show(app.id)
-  app.run(async () => {
-    if (!(await askBeforeLeaving(app, unsavedOf(state), quitting))) {
-      return
+  const { app: own, unsaved } = next
+  const { snippets } = unsaved
+  if (snippets.length === 0) {
+    saveEach(app, losing, index + 1)
+    return
+  }
+  workspaces.show(own.id)
+  // By its own app, which says what goes wrong with its own name.
+  own.run(async () => {
+    if (await saveAll(own, snippets)) {
+      saveEach(app, losing, index + 1)
     }
-    if (index + 1 < apps.length) {
-      askEach(apps, index + 1)
-      return
-    }
-    for (const one of apps) {
-      await giveUp(one)
-    }
-    // Not `close`: the other guards have not been asked. They answer before `quit` returns.
-    state.quit.isAgreed = true
-    app.quit()
-    state.quit.isAgreed = false
   })
+}
+
+/** Asks one question about all that quitting would lose, over the connection on the screen. */
+async function askToQuit(app: App, losing: readonly Losing[]): Promise<void> {
+  const all: Unsaved = {
+    snippets: losing.flatMap(({ unsaved }) => unsaved.snippets),
+    texts: losing.flatMap(({ unsaved }) => unsaved.texts),
+    changes: losing.reduce((sum, { unsaved }) => sum + unsaved.changes, 0),
+    transaction: losing.some(({ unsaved }) => unsaved.transaction),
+  }
+  const isAlone = app.state.connections.items.length <= 1
+  const message = isAlone
+    ? describe(all, dialectOf(app.state).transaction, quitting)
+    : describeAll(losing, all)
+  const answer = await ask(app, all, message, quitting)
+  if (answer === "save") {
+    saveEach(app, losing, 0)
+  } else if (answer === "lose") {
+    await giveUpAndQuit(app)
+  }
 }
 
 /** Whether quitting loses nothing, or only what the user gave up. Otherwise asks, then quits. */
@@ -249,12 +341,11 @@ export function mayQuit(app: App): boolean {
   if (app.state.quit.isAgreed || !hasUnsaved(unsavedOf(app.state))) {
     return true
   }
-  const asked: App[] = []
-  app.everyWorkspace((one) => {
-    if (hasUnsaved(unsavedOf(one.state))) {
-      asked.push(one)
-    }
-  })
-  askEach(asked, 0)
+  const apps = everyApp(app)
+  const losing = apps
+    .map((one): Losing => ({ app: one, unsaved: unsavedOf(one.state) }))
+    .filter(({ unsaved }) => hasUnsaved(unsaved))
+  const shown = apps.at(0) ?? app
+  shown.run(() => askToQuit(shown, losing))
   return false
 }

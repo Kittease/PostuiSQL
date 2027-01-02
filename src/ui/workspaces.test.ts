@@ -300,7 +300,9 @@ describe("closing one", () => {
     second.quit()
     await ui.settle()
     assert.equal(ui.stops(), 0)
-    assert.equal(first.state.dialogs.length, 1)
+    // Over the one on the screen, though the other one has the text.
+    assert.equal(second.state.dialogs.length, 1)
+    ui.press("escape")
     first.workspaces.close(first.id)
     second.quit()
     assert.equal(ui.stops(), 1)
