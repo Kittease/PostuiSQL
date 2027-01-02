@@ -493,6 +493,10 @@ async function runAll(
   let failure: RunFailure | null = null
   let cancelledAt = 0
   for (const [index, statement] of statements.entries()) {
+    if (connection.transactionState === "idle") {
+      // The next transaction is another one, also when the same run ends one and begins one.
+      state.session.toldTransaction = false
+    }
     const number = index + 1
     const label = count === 1 ? "Running the statement" : `Running statement ${number} of ${count}`
     const asked = new Cancellation()

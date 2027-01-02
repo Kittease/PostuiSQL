@@ -20,6 +20,8 @@ export interface SessionState {
    * meanwhile. It is there from the key that asked for it until the connection is the one of the app.
    */
   opening: ActiveProfile | null
+  /** Whether the user was told that they left the transaction that is open. */
+  toldTransaction: boolean
   /** Whether the interface is closed: a connection that opens later is not kept. */
   ended: boolean
   /** Called each time the connection is replaced or closed. Add to them with `followConnection`. */
@@ -35,6 +37,7 @@ export function createSessionState(): SessionState {
     options: {},
     connecting: null,
     opening: null,
+    toldTransaction: false,
     ended: false,
     followers: [],
   }

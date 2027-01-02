@@ -7,7 +7,15 @@ import { editLine } from "./command-line/line.ts"
 import { parseCommand, textsOf } from "./command-line/registry.ts"
 import { drawDialog } from "./components/dialog-view.ts"
 import type { OpenConnection } from "./connections.state.ts"
-import { describeWorkspace, leaveScreen, moveMessages, takeScreen } from "./connections.ts"
+import {
+  describeWorkspace,
+  leaveScreen,
+  moveMessages,
+  type ToldQuestion,
+  takeScreen,
+  tellQuestion,
+  tellTransaction,
+} from "./connections.ts"
 import type { Area } from "./draw.ts"
 import { featureInFront, focusOf, isTypingCommand, modeOf } from "./focus.ts"
 import { answerInHelp } from "./help.ts"
@@ -67,6 +75,7 @@ interface Place {
   readonly notifications: NotificationTimer
   /** Tells which workspace was on the screen last: the highest one. */
   shownAt: number
+  readonly told: ToldQuestion
 }
 
 /** Lets the panels and the features follow a workspace that opens. */
@@ -332,7 +341,8 @@ export function createShell(
       takeKey: (key) => takeKey(place, key),
     })
     const notifications = createNotificationTimer(app.state, services.clock, redraw)
-    const place: Place = { id, workspace, guards, pointer, notifications, shownAt: 0 }
+    const told: ToldQuestion = { serial: 0, message: "" }
+    const place: Place = { id, workspace, guards, pointer, notifications, shownAt: 0, told }
     return place
   }
 
@@ -352,9 +362,13 @@ export function createShell(
     shown = place
     changes++
     place.shownAt = changes
-    takeScreen(app, from.workspace.app.state)
+    takeScreen(app, from.workspace.app.state, place.told)
     // What is on the screen until the next frame is not this workspace: a click on it does nothing.
     layout = null
+    if (places.some(({ id }) => id === from.id)) {
+      // Otherwise it is closing, and its transaction with it.
+      tellTransaction(from.workspace.app, app.state)
+    }
     followWorkspaces()
     redraw()
   }
@@ -363,14 +377,17 @@ export function createShell(
   function followWorkspaces(): void {
     const { state } = shown.workspace.app
     const items: OpenConnection[] = []
-    for (const { workspace } of places) {
+    for (const { workspace, told } of places) {
       const { app } = workspace
-      if (!app.isShown()) {
-        moveMessages(app.state, state)
-      }
       const item = describeWorkspace(app, places.length === 1)
       if (item !== null) {
         items.push(item)
+      }
+      if (!app.isShown()) {
+        moveMessages(app.state, state)
+        if (item !== null) {
+          tellQuestion(app, item, items.length, told, state)
+        }
       }
     }
     state.connections.items = items

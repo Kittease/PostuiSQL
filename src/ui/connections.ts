@@ -2,13 +2,15 @@
 import { addNotification } from "./actions.ts"
 import { nameOf as nameOfObject } from "./buffers/buffers.ts"
 import { closeLine } from "./command-line/line.ts"
+import { openedDialog } from "./components/dialog.ts"
 import type { ConnectionMark, OpenConnection } from "./connections.state.ts"
+import { dialectOf } from "./engine.ts"
 import type { App } from "./panel.ts"
-import { leaveHiddenPanel } from "./panel-sizes/panel-sizes.ts"
+import { keysOf, leaveHiddenPanel } from "./panel-sizes/panel-sizes.ts"
 import { dropSaid } from "./panel-sizes/say.ts"
 import { describeProfile, profileRow } from "./profile-name.ts"
 import { hasOpenTransaction } from "./session.ts"
-import type { AppState } from "./state.ts"
+import type { AppState, Notification } from "./state.ts"
 
 /** What a connection is up to, the most urgent first. */
 function markOf(state: AppState): ConnectionMark | null {
@@ -74,11 +76,63 @@ export function moveMessages(from: AppState, to: AppState): void {
       addNotification(to, message, level, isNamed)
       continue
     }
-    const named = `${name}: ${message}`
-    if (addNotification(to, named, level, true)) {
-      to.messages.log.add(named, level)
-    }
+    tell(to, `${name}: ${message}`, level)
   }
+}
+
+/** Says something about a connection behind, with its name in it, on the one that is on the screen. */
+function tell(to: AppState, message: string, level: Notification["level"]): void {
+  if (addNotification(to, message, level, true)) {
+    to.messages.log.add(message, level)
+  }
+}
+
+/** What was last told of the questions of a connection behind. */
+export interface ToldQuestion {
+  /** The serial of its dialog, or 0. */
+  serial: number
+  message: string
+}
+
+/**
+ * Says once that a connection behind has a question, which waits there: drawn over another one, a key
+ * typed for that one could answer it.
+ *
+ * @param number the one of the connection, for the key that goes to it.
+ */
+export function tellQuestion(
+  app: App,
+  { name }: OpenConnection,
+  number: number,
+  told: ToldQuestion,
+  to: AppState,
+): void {
+  const serial = openedDialog(app.state)?.serial ?? 0
+  if (serial === 0 || serial === told.serial) {
+    return
+  }
+  const keys = keysOf(app, "connection.next")
+  const how = keys === null ? ":connect" : `${number}${keys}`
+  told.serial = serial
+  told.message = `${name} asks a question. ${how} goes to it.`
+  tell(to, told.message, "warning")
+}
+
+/** Says, once for each transaction, that the connection that is left keeps one open. */
+export function tellTransaction({ state }: App, to: AppState): void {
+  const { session, run, busy } = state
+  // An import or the changes being applied have a transaction of their own, which ends with them.
+  const isOfWork = busy.length > 0 && !run.running
+  if (session.toldTransaction || isOfWork || !hasOpenTransaction(state)) {
+    return
+  }
+  session.toldTransaction = true
+  const { commit, rollback } = dialectOf(state).transaction
+  tell(
+    to,
+    `${nameOf(state)} still has a transaction open. Run ${commit} or ${rollback} there, since others can wait for it.`,
+    "warning",
+  )
 }
 
 /**
@@ -95,11 +149,16 @@ export function leaveScreen({ state, keymap }: App): void {
   dropSaid(state)
 }
 
-/** Gives a workspace that comes on the screen what the app has in force, from the one it replaces. */
-export function takeScreen(app: App, { settings, theme }: AppState): void {
+/**
+ * Gives a workspace that comes on the screen what the app has in force, from the one it replaces.
+ *
+ * @param told what was said of its question, which is now there to be read.
+ */
+export function takeScreen(app: App, from: AppState, told: ToldQuestion): void {
   const { state } = app
-  state.settings = settings
-  state.theme = theme
+  state.settings = from.settings
+  state.theme = from.theme
+  from.notifications = from.notifications.filter(({ message }) => message !== told.message)
   // The layout is the same for all: it can have hidden this panel meanwhile.
   leaveHiddenPanel(app)
 }
