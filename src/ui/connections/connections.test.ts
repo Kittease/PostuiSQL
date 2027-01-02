@@ -454,6 +454,21 @@ describe("x", () => {
     assert.deepEqual(closed(ui), [false, true])
   })
 
+  test("asks before an open transaction is rolled back with its connection", async () => {
+    const ui = await openRows([local, staging])
+    typeText(ui, "begin")
+    focusPanel(shownApp(ui).state, "sql")
+    await press(ui, "enter")
+    // Only the transaction is left to lose.
+    shownApp(ui).state.editor.vim.replaceText("")
+    await on(ui, staging, "x")
+    assert.match(prose(ui), /A transaction is open\. Closing it rolls it back: run COMMIT/)
+    assert.match(prose(ui), /Roll back and close/)
+    await press(ui, "y")
+    assert.equal(names(ui), "[shop-local]")
+    assert.deepEqual(closed(ui), [false, true])
+  })
+
   test("is refused while a statement runs", async () => {
     const ui = await openRows([local, staging])
     typeText(ui, "select 1")
