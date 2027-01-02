@@ -25,6 +25,17 @@ export function busyActions(app: App): readonly Action[] {
         if (cancelBusy(state)) {
           return
         }
+        if (state.busy.length > 0) {
+          notify(state, "This cannot be cancelled. Wait for it to end.")
+          return
+        }
+        const behind = state.connections.items.find(
+          ({ isShown, mark }) => !isShown && mark === "running",
+        )
+        const nothing =
+          behind === undefined
+            ? "Nothing is running."
+            : `Nothing is running here. Go to ${behind.name} to cancel what runs there.`
         // In the editor, the key that quits records a macro.
         const isKept = state.focus === "sql" && state.help === null
         const focus: Focus = isKept ? { panel: "sql", component: "editor" } : {}
@@ -33,12 +44,7 @@ export function busyActions(app: App): readonly Action[] {
           quit === undefined
             ? " Type :q in normal mode to quit."
             : ` Press ${displayKeys(quit.chords)} to quit.`
-        notify(
-          state,
-          state.busy.length > 0
-            ? "This cannot be cancelled. Wait for it to end."
-            : `Nothing is running.${how}`,
-        )
+        notify(state, `${nothing}${how}`)
       },
     },
   ]
