@@ -153,6 +153,8 @@ const workspaceFiles = ["panel.ts", "workspace.ts", "shell.ts", "app.ts"].map(
 const everyWorkspaceFolders: readonly string[] = [
   // The file of a snippet that changed on the disk, which several connections can have open.
   "src/ui/queries/",
+  // Quitting, which asks in each connection that would lose something.
+  "src/ui/quit/",
 ]
 
 /** Whether a file reaches the app of every connection without being one of those that may. */

@@ -27,6 +27,30 @@ export interface Unsaved {
   readonly transaction: boolean
 }
 
+/** Whether something would be lost. */
+export function hasUnsaved({ snippets, texts, changes, transaction }: Unsaved): boolean {
+  return snippets.length + texts.length + changes > 0 || transaction
+}
+
+/** What is about to lose it, in the words of the question. */
+export interface Leaving {
+  readonly title: string
+  /** As in `Roll back and quit`. */
+  readonly verb: string
+  /** As in `Quit without saving`. */
+  readonly capital: string
+  /** As in `Quitting rolls it back`. */
+  readonly doing: string
+}
+
+/** Closing PostuiSQL. */
+export const quitting: Leaving = {
+  title: "Quit",
+  verb: "quit",
+  capital: "Quit",
+  doing: "Quitting",
+}
+
 /** Finds what quitting would lose, in the buffers that are not on the screen too. */
 export function unsavedOf(state: AppState): Unsaved {
   const snippets: BufferContent[] = []
@@ -70,6 +94,7 @@ const namesOf = (contents: readonly BufferContent[]) =>
 function describe(
   { snippets, texts, changes, transaction }: Unsaved,
   { commit }: TransactionWords,
+  { doing }: Leaving,
 ): string {
   const sentences: string[] = []
   if (snippets.length > 0) {
@@ -86,14 +111,14 @@ function describe(
   }
   if (transaction) {
     sentences.push(
-      `A transaction is open. Quitting rolls it back: run ${commit} first to keep its changes.`,
+      `A transaction is open. ${doing} rolls it back: run ${commit} first to keep its changes.`,
     )
   }
   return sentences.join("\n")
 }
 
 /** What the first answer does: it saves what can be, and quits unless changes are to be reviewed. */
-function saveLabel({ snippets, texts, changes }: Unsaved): string {
+function saveLabel({ snippets, texts, changes }: Unsaved, { verb }: Leaving): string {
   if (snippets.length === 0) {
     return "Review and apply them"
   }
@@ -101,21 +126,23 @@ function saveLabel({ snippets, texts, changes }: Unsaved): string {
   if (changes > 0) {
     return `Save ${what}, then review the changes`
   }
-  return texts.length > 0 ? `Save only ${what} and quit` : `Save ${what} and quit`
+  return texts.length > 0 ? `Save only ${what} and ${verb}` : `Save ${what} and ${verb}`
 }
 
 type Answer = "save" | "lose" | "stay"
 
 /** The question, when something can be saved or applied. */
-function choicesFor(unsaved: Unsaved, words: TransactionWords): SelectOptions {
+function choicesFor(unsaved: Unsaved, words: TransactionWords, leaving: Leaving): SelectOptions {
   const { snippets, texts } = unsaved
+  const { title, verb, capital } = leaving
   const isQueueOnly = snippets.length === 0 && texts.length === 0
+  const lose = isQueueOnly ? `Discard them and ${verb}` : `${capital} without saving`
   return {
-    title: "Quit",
-    message: describe(unsaved, words),
+    title,
+    message: describe(unsaved, words, leaving),
     options: [
-      { value: "save", label: saveLabel(unsaved) },
-      { value: "lose", label: isQueueOnly ? "Discard them and quit" : "Quit without saving" },
+      { value: "save", label: saveLabel(unsaved, leaving) },
+      { value: "lose", label: lose },
       { value: "stay", label: "Stay" },
     ],
     // Reviewing the changes loses nothing. Any other answer than to stay can.
@@ -123,17 +150,18 @@ function choicesFor(unsaved: Unsaved, words: TransactionWords): SelectOptions {
   }
 }
 
-async function ask(app: App, unsaved: Unsaved): Promise<Answer> {
+async function ask(app: App, unsaved: Unsaved, leaving: Leaving): Promise<Answer> {
   const { snippets, texts, changes } = unsaved
+  const { title, verb, capital } = leaving
   const words = dialectOf(app.state).transaction
   if (snippets.length > 0 || changes > 0) {
-    const answer = await select(app, choicesFor(unsaved, words))
+    const answer = await select(app, choicesFor(unsaved, words, leaving))
     return answer === "save" || answer === "lose" ? answer : "stay"
   }
   const agreed = await confirm(app, {
-    title: "Quit",
-    message: describe(unsaved, words),
-    yes: texts.length > 0 ? "Quit without saving" : "Roll back and quit",
+    title,
+    message: describe(unsaved, words, leaving),
+    yes: texts.length > 0 ? `${capital} without saving` : `Roll back and ${verb}`,
     no: "Stay",
     danger: true,
   })
@@ -152,12 +180,16 @@ async function saveAll(app: App, snippets: readonly BufferContent[]): Promise<bo
 }
 
 /**
- * Asks what to do with what quitting would lose, and does it. Gives true when the interface can
- * close: what is left has been given up.
+ * Asks what to do with what quitting, or closing a connection, would lose. Saves what has to be.
+ * Gives true when the user gives up what is left, which is still there.
  */
-export async function askBeforeQuitting(app: App, unsaved: Unsaved): Promise<boolean> {
+export async function askBeforeLeaving(
+  app: App,
+  unsaved: Unsaved,
+  leaving: Leaving,
+): Promise<boolean> {
   const { state } = app
-  const answer = await ask(app, unsaved)
+  const answer = await ask(app, unsaved, leaving)
   if (answer === "stay" || (answer === "save" && !(await saveAll(app, unsaved.snippets)))) {
     return false
   }
@@ -168,11 +200,61 @@ export async function askBeforeQuitting(app: App, unsaved: Unsaved): Promise<boo
     openReview(app)
     return false
   }
+  return true
+}
+
+/** Undoes the open transaction and drops the queue, once the user has agreed. */
+async function giveUp({ state }: App): Promise<void> {
   const { connection } = state.session
   if (connection !== null && hasOpenTransaction(state)) {
     await connection.cancel()
     await connection.query(dialectOf(state).transaction.rollback)
   }
   state.queue.discardAll()
-  return true
+}
+
+/**
+ * Asks in each of these connections, one after the other, each question over its own. Nothing is given
+ * up before all of them have agreed: to stay in one loses nothing in another.
+ *
+ * @param index the one to ask now.
+ */
+function askEach(apps: readonly App[], index: number): void {
+  const app = apps.at(index)
+  if (app === undefined) {
+    return
+  }
+  const { state, workspaces } = app
+  workspaces.show(app.id)
+  app.run(async () => {
+    if (!(await askBeforeLeaving(app, unsavedOf(state), quitting))) {
+      return
+    }
+    if (index + 1 < apps.length) {
+      askEach(apps, index + 1)
+      return
+    }
+    for (const one of apps) {
+      await giveUp(one)
+    }
+    // Not `close`: the other guards have not been asked. They answer before `quit` returns.
+    state.quit.isAgreed = true
+    app.quit()
+    state.quit.isAgreed = false
+  })
+}
+
+/** Whether quitting loses nothing, or only what the user gave up. Otherwise asks, then quits. */
+export function mayQuit(app: App): boolean {
+  if (app.state.quit.isAgreed || !hasUnsaved(unsavedOf(app.state))) {
+    return true
+  }
+  const asked: App[] = []
+  app.everyWorkspace((one) => {
+    if (hasUnsaved(unsavedOf(one.state))) {
+      asked.push(one)
+    }
+  })
+  askEach(asked, 0)
+  return false
 }
