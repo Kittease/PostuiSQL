@@ -122,7 +122,7 @@ function writeFiles(home: string, files: Readonly<Record<string, string>>): void
   }
 }
 
-/** The `.postuisql/` directory of a home, with the profile `shop`. */
+/** The `.postuisql/` directory of a home, with two profiles of the same database. */
 function writeHome(home: string, engine: string, url: string): void {
   const { hostname, port, pathname, searchParams } = new URL(url)
   const lines =
@@ -135,10 +135,13 @@ function writeHome(home: string, engine: string, url: string): void {
           'user = "postuisql"',
           ...[...searchParams].map(([name, value]) => `${name} = ${value}`),
         ]
-  writeFiles(home, {
-    ...usageFiles,
-    "profiles.toml": ["[profiles.shop]", `engine = "${engine}"`, ...lines, ""].join("\n"),
-  })
+  const profiles = ["shop", "spare"].flatMap((name) => [
+    `[profiles.${name}]`,
+    `engine = "${engine}"`,
+    ...lines,
+    "",
+  ])
+  writeFiles(home, { ...usageFiles, "profiles.toml": profiles.join("\n") })
 }
 
 /** Works with one engine on a copy of its seed: in the interface, then with the commands. */

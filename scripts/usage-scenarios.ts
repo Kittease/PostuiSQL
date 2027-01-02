@@ -238,6 +238,15 @@ export async function workInShop(ui: Terminal, schema: string, directory: string
   await ui.press(esc)
   await ui.press("g1e")
   await ui.press(`${tab}${tab}${esc}`)
+
+  // A second connection beside the first one.
+  await ui.press("g1Go")
+  await ui.shows(/● spare/)
+  await ui.shows(/type_samples/)
+  await openTable(ui, schema, "customers")
+  await ui.press("gsgsgS2gs")
+  await ui.press("g1Gx")
+  await ui.shows(/○ spare/)
   await ui.press(`:q!${enter}`)
   await ui.end()
 }
@@ -289,6 +298,16 @@ export async function workWithMuch(ui: Terminal): Promise<void> {
     await ui.press("SELECT c.id, c.email FROM public.customers c WHERE c.country = 'FR' ")
     await ui.press(esc)
     await ui.press(esc)
+    // Text objects, the last change again and a register, then the whole statement.
+    for (let round = 0; round < 3; round++) {
+      await ui.press("1001G0wciwx")
+      await ui.press(esc)
+      await ui.press(esc)
+      await ui.press(`w.vis${esc}`)
+      await ui.press(`1002G0f(lvi(${esc}viw${esc}~`)
+      await ui.press('"ayy"apJu')
+      await ui.press("dasu")
+    }
   }
   // Each block alone on the screen, then the rows of the last one.
   await ui.press(`:report large${enter}`)
