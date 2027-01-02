@@ -6,7 +6,7 @@ import { notify } from "../actions.ts"
 import { bufferOf, contentOf, forgetSnippet, setOpen } from "../buffers/buffers.ts"
 import { confirm, type FormNote, type FormValues, form } from "../components/dialog.ts"
 import { copyText } from "../copy/text.ts"
-import { isModified } from "../editor/editor.ts"
+import { type EditorState, isModified } from "../editor/editor.ts"
 import { openSnippet } from "../open-snippet.ts"
 import type { App } from "../panel.ts"
 import { describeScope } from "../profiles/profile-form.ts"
@@ -136,8 +136,41 @@ function brokenReports(state: AppState, name: string): string {
     : ` ${reports.join(", ")} still ${reports.length === 1 ? "uses" : "use"} ${visible(name)}: edit the blocks.`
 }
 
+/** Says that a report is open, here or in another connection, or gives null. */
+function openMessage(app: App, { scope, name }: ScopedRef): string | null {
+  const ids: number[] = []
+  app.everyWorkspace(({ id, state }) => {
+    const { opened } = state.report
+    if (opened?.scope === scope && opened.name === name) {
+      ids.push(id)
+    }
+  })
+  const [called, first] = [visible(name), ids.at(0)]
+  if (first === undefined) {
+    return null
+  }
+  if (first === app.id) {
+    return `${called} is open. Close the report first.`
+  }
+  const behind = app.state.connections.items.find(({ id }) => id === first)
+  return `${called} is open on ${behind?.name ?? "another connection"}. Close the report there first.`
+}
+
+/** The texts of a snippet that are open: each connection can have one. */
+function openTexts(app: App, { scope, name }: ScopedRef): EditorState[] {
+  const texts: EditorState[] = []
+  app.everyWorkspace(({ state }) => {
+    const buffer = bufferOf(state, { kind: "snippet", scope, name })
+    if (buffer !== null) {
+      texts.push(contentOf(state, buffer).editor)
+    }
+  })
+  return texts
+}
+
 /** The snippet or the report under the cursor, unless something prevents changing its file. */
-function changeable(state: AppState): QueryEntry | null {
+function changeable(app: App): QueryEntry | null {
+  const { state } = app
   const entry = currentEntry(state)
   if (entry === null) {
     return null
@@ -147,9 +180,9 @@ function changeable(state: AppState): QueryEntry | null {
     notify(state, "A folder is only the path of its snippets. Rename or delete them one by one.")
     return null
   }
-  const { opened } = state.report
-  if (kind === "report" && opened?.scope === scope && opened.name === name) {
-    notify(state, `${visible(name)} is open. Close the report first.`, "warning")
+  const message = kind === "report" ? openMessage(app, { scope, name }) : null
+  if (message !== null) {
+    notify(state, message, "warning")
     return null
   }
   return entry
@@ -158,7 +191,7 @@ function changeable(state: AppState): QueryEntry | null {
 /** Asks for another name for the snippet or the report under the cursor, and gives it. */
 export async function renameEntry(app: App): Promise<void> {
   const { state, services } = app
-  const entry = changeable(state)
+  const entry = changeable(app)
   if (entry === null) {
     return
   }
@@ -207,10 +240,13 @@ export async function renameEntry(app: App): Promise<void> {
       continue
     }
     if (kind === "snippet") {
-      const buffer = bufferOf(state, { kind: "snippet", scope, name })
-      if (buffer !== null) {
-        setOpen(state, buffer.id, { kind: "snippet", scope, name: typed })
-      }
+      const renamed = typed
+      app.everyWorkspace(({ state: own }) => {
+        const buffer = bufferOf(own, { kind: "snippet", scope, name })
+        if (buffer !== null) {
+          setOpen(own, buffer.id, { kind: "snippet", scope, name: renamed })
+        }
+      })
     }
     await loadQueries(app, idOf(kind, scope, typed))
     const broken = kind === "snippet" ? brokenReports(state, name) : ""
@@ -224,13 +260,13 @@ export async function renameEntry(app: App): Promise<void> {
 export async function deleteEntry(app: App): Promise<void> {
   const { state, services } = app
   const { config } = services
-  const entry = changeable(state)
+  const entry = changeable(app)
   if (entry === null) {
     return
   }
   const { scope, name, hidesOther } = entry
   const kind = entry.kind === "report" ? "report" : "snippet"
-  const buffer = kind === "snippet" ? bufferOf(state, { kind: "snippet", scope, name }) : null
+  const texts = kind === "snippet" ? openTexts(app, { scope, name }) : []
   const place = describeScope(config.directories, scope)
   const { folder, extension } = kind === "report" ? reportFiles : snippetFiles
   const file = `${folder}/${visible(name)}${extension}`
@@ -243,8 +279,8 @@ export async function deleteEntry(app: App): Promise<void> {
       sentences.push(`It is used by ${reports.join(", ")}.`)
     }
   }
-  if (buffer !== null) {
-    const typed = isModified(contentOf(state, buffer).editor) ? ", with what you typed" : ""
+  if (texts.length > 0) {
+    const typed = texts.some(isModified) ? ", with what you typed" : ""
     sentences.push(`Its text stays open as a scratch query${typed}.`)
   }
   const accepted = await confirm(app, {
@@ -259,7 +295,7 @@ export async function deleteEntry(app: App): Promise<void> {
   const ref: ScopedRef = { scope, name }
   if (kind === "snippet") {
     await config.snippets.remove(ref)
-    forgetSnippet(state, scope, name)
+    app.everyWorkspace(({ state: own }) => forgetSnippet(own, scope, name))
   } else {
     await config.reports.remove(ref)
   }
