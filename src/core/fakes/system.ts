@@ -59,10 +59,23 @@ export class FakeSecrets extends Gate implements SecretService {
 export class FakeClipboard extends Gate implements Clipboard {
   /** The last text copied. */
   text = ""
+  /** Why it cannot be read, as a sentence, or null. */
+  unreadable: string | null = null
+  /** The text that is not copied yet, or that could not be. */
+  private kept: string | null = null
 
   async write(text: string): Promise<void> {
+    this.kept = text
     await this.pass()
     this.text = text
+    this.kept = null
+  }
+
+  read(): string {
+    if (this.unreadable !== null) {
+      throw new Error(this.unreadable)
+    }
+    return this.kept ?? this.text
   }
 }
 

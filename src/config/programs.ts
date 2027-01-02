@@ -5,7 +5,9 @@
 // Node, scriptc and `cmd.exe`. PostuiSQL is started inside repositories, and a cloned one can hold an
 // `ssh.exe` or a `notepad.exe`. So on Windows, this module looks for the program itself.
 // biome-ignore lint/style/noRestrictedImports: this module is the one that starts programs.
-import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from "node:child_process"
+import type { ChildProcessWithoutNullStreams } from "node:child_process"
+// biome-ignore lint/style/noRestrictedImports: the same. The comment is only for the line below it.
+import { type ChildProcess, spawn, spawnSync } from "node:child_process"
 import { statSync } from "node:fs"
 
 /** Where programs are looked for. Tests inject it to act as another system. */
@@ -139,6 +141,38 @@ export function startTool(command: string, args: string[]): ChildProcessWithoutN
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
   })
+}
+
+/** What a program that was waited for has written. */
+export interface ProgramOutput {
+  /** Null when it could not be started, or was stopped. */
+  readonly status: number | null
+  readonly text: string
+  /** Whether it was stopped because it did not end in time. */
+  readonly late: boolean
+}
+
+/** The longest output that is read, in bytes: far more than a person copies. */
+const maxOutput = 100_000_000
+
+/**
+ * Runs a program without a shell and without an input, and waits until it ends. Nothing else runs in
+ * between: only for a program that answers at once, when what comes next needs its answer.
+ */
+export function readProgram(command: string, args: string[], timeout: number): ProgramOutput {
+  forgetCurrentFolder()
+  // scriptc 0.6.0 cannot take the properties of this result apart.
+  const ended = spawnSync(findProgram(command), args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout,
+    maxBuffer: maxOutput,
+    windowsHide: true,
+  })
+  if (ended.error !== undefined) {
+    return { status: null, text: "", late: ended.error.message.includes("ETIMEDOUT") }
+  }
+  return { status: ended.status, text: ended.stdout, late: false }
 }
 
 /**

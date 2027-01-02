@@ -5,7 +5,9 @@ import {
   createClipboard,
   terminalLimit,
   windowsCopyScript,
+  windowsPasteScript,
 } from "./clipboard.ts"
+import type { ProgramOutput } from "./programs.ts"
 import { ToolError, type ToolResult } from "./run-tool.ts"
 
 const sample = "Zoë\t🐘 漢\r\n\n$(x) \"q\" 'q'\n"
@@ -205,6 +207,121 @@ describe("when nothing works, a sentence says what to do", () => {
     await assert.rejects(clipboard.write(sample), {
       message: "pbcopy did not answer in time. Try again.",
     })
+  })
+})
+
+/** A clipboard whose programs give these answers to who reads it. The others are not installed. */
+function readable(
+  options: Partial<ClipboardOptions>,
+  answers: Record<string, Partial<ProgramOutput>>,
+) {
+  const calls: { command: string; args: string[] }[] = []
+  const clipboard = createClipboard({
+    platform: "linux",
+    env: {},
+    terminal: null,
+    readWith: (command, args) => {
+      calls.push({ command, args })
+      return { status: null, text: "", late: false, ...answers[command] }
+    },
+    ...options,
+  })
+  return { clipboard, calls }
+}
+
+describe("reading", () => {
+  test("macOS: pbpaste, in a locale where it writes UTF-8", () => {
+    const answers = { "/usr/bin/env": { status: 0, text: sample } }
+    const { clipboard, calls } = readable({ platform: "darwin" }, answers)
+    assert.equal(clipboard.read(), sample)
+    const args = ["LC_ALL=en_US.UTF-8", "/usr/bin/pbpaste"]
+    assert.deepEqual(calls, [{ command: "/usr/bin/env", args }])
+  })
+
+  test("Windows: PowerShell, which gives the text in base64", () => {
+    const command = "D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+    const text = Buffer.from(sample, "utf8").toString("base64")
+    const options = { platform: "win32", env: { SystemRoot: "D:\\Win" } } as const
+    const { clipboard, calls } = readable(options, { [command]: { status: 0, text } })
+    assert.equal(clipboard.read(), sample)
+    const script = Buffer.from(calls[0]?.args.at(-1) ?? "", "base64").toString("utf16le")
+    assert.equal(script, windowsPasteScript)
+  })
+
+  for (const [title, env, installed, tried] of [
+    ["Wayland: wl-paste", wayland, ["wl-paste", "xclip", "xsel"], ["wl-paste"]],
+    ["Wayland without wl-paste: xclip", wayland, ["xclip"], ["wl-paste", "xclip"]],
+    ["X11: xclip", x11, ["wl-paste", "xclip", "xsel"], ["xclip"]],
+    ["X11 without xclip: xsel", x11, ["xsel"], ["xclip", "xsel"]],
+  ] as const) {
+    test(title, () => {
+      const answers = Object.fromEntries(installed.map((name) => [name, { status: 0, text: "x" }]))
+      const { clipboard, calls } = readable({ env }, answers)
+      assert.equal(clipboard.read(), "x")
+      assert.deepEqual(
+        calls.map(({ command }) => command),
+        tried,
+      )
+    })
+  }
+
+  for (const [title, options, answer, message] of [
+    [
+      "no tool",
+      { env: x11 },
+      {},
+      "No tool can read it. Paste with the keys of your terminal, in insert mode.",
+    ],
+    [
+      "a tool that gives no text",
+      { env: x11 },
+      { status: 1 },
+      "xclip gave no text. Copy a text first, and check that DISPLAY names your screen.",
+    ],
+    [
+      "a tool that does not answer",
+      { env: x11 },
+      { late: true },
+      "xclip did not answer in time. Copy a text first, and check that DISPLAY names your screen.",
+    ],
+    [
+      "another computer, through SSH",
+      { env: { ...x11, SSH_TTY: "/dev/pts/0" } },
+      { status: 0, text: "of the server" },
+      "Through SSH, only what was copied in PostuiSQL can be read. Paste with the keys of your terminal, in insert mode.",
+    ],
+  ] as const) {
+    test(`${title}: a sentence says what to do`, () => {
+      const { clipboard } = readable(options, { xclip: answer })
+      assert.throws(() => clipboard.read(), { message })
+    })
+  }
+
+  test("what went to the terminal, which gives nothing back, is given from here", async () => {
+    for (const env of [{}, { ...x11, SSH_TTY: "/dev/pts/0" }]) {
+      const { clipboard, calls } = readable({ env, terminal: () => {} }, {})
+      await clipboard.write(sample)
+      assert.equal(clipboard.read(), sample)
+      assert.deepEqual(calls, [])
+    }
+  })
+
+  test("what is being copied is given from here, then by the system", async () => {
+    const answers = { xclip: { status: 0, text: "of the system" } }
+    const run = async () => ({ status: 0, stdout: "", stderr: "" })
+    const { clipboard } = readable({ env: x11, run }, answers)
+    const first = clipboard.write("a")
+    const second = clipboard.write("b")
+    assert.equal(clipboard.read(), "b")
+    await Promise.all([first, second])
+    assert.equal(clipboard.read(), "of the system")
+  })
+
+  test("what could not be copied is given from here", async () => {
+    const run = async () => ({ status: 1, stdout: "", stderr: "" })
+    const { clipboard } = readable({ env: x11, run }, { xclip: { status: 0, text: "older" } })
+    await assert.rejects(clipboard.write("a"))
+    assert.equal(clipboard.read(), "a")
   })
 })
 

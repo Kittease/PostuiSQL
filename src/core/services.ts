@@ -196,6 +196,13 @@ export interface SecretService {
 /** The clipboard of the system. */
 export interface Clipboard {
   write(text: string): Promise<void>
+  /**
+   * The text it holds, or an empty one. A text that is still being copied, or that could not be, is
+   * given too. Throws an error that says what to do when it cannot be read.
+   *
+   * It waits for the answer: the keys typed after the one that pastes are for the text with it.
+   */
+  read(): string
 }
 
 /** What became of a text given to the external editor. */

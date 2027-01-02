@@ -631,6 +631,20 @@ describe("system", () => {
     assert.equal(clipboard.text, "1042")
   })
 
+  test("the clipboard is read, also while a text is being copied, or says why not", async () => {
+    const { clipboard } = createFakeServices()
+    clipboard.text = "of another program"
+    assert.equal(clipboard.read(), "of another program")
+    clipboard.pause()
+    const written = clipboard.write("1042")
+    assert.equal(clipboard.read(), "1042")
+    clipboard.resume()
+    await written
+    assert.equal(clipboard.read(), "1042")
+    clipboard.unreadable = "No tool can read it."
+    assert.throws(() => clipboard.read(), /No tool can read it/)
+  })
+
   test("the external editor gives the text back, or what the test says", async () => {
     const { externalEditor } = createFakeServices()
     assert.deepEqual(await externalEditor.edit("select 1", null), { saved: true, text: "select 1" })

@@ -1,9 +1,10 @@
 // The clipboard of the system, reached through the tool of each system, or through the terminal.
 //
-// The text only travels on standard input: process arguments are visible to every user of the
-// machine and limited in size. It is never copied into an error.
+// The text only travels on standard input and output: process arguments are visible to every user of
+// the machine and limited in size. It is never copied into an error.
 import type { Clipboard } from "../core/index.ts"
 import { powershell } from "./powershell.ts"
+import { type ProgramOutput, readProgram } from "./programs.ts"
 import { runTool, ToolError, type ToolRunner } from "./run-tool.ts"
 
 /** What the clipboard depends on. */
@@ -14,6 +15,8 @@ export interface ClipboardOptions {
   terminal: ((sequence: string) => void) | null
   /** Tests replace it to see what is run. */
   run?: ToolRunner
+  /** The same for the programs that read. */
+  readWith?: (command: string, args: string[]) => ProgramOutput
 }
 
 /** A program that copies what it reads. */
@@ -32,6 +35,12 @@ const toolTimeout = 20_000
 
 const defaultRunner: ToolRunner = (command, args, input) =>
   runTool(command, args, input, toolTimeout)
+
+/** The same for a program that reads. Nothing answers the user meanwhile, so it is shorter. */
+const readTimeout = 5000
+
+const defaultReader = (command: string, args: string[]): ProgramOutput =>
+  readProgram(command, args, readTimeout)
 
 /** The status of a program that was not found by `env` or by a shell. */
 const notFound = 127
@@ -107,6 +116,61 @@ function toolsOf({ platform, env }: Pick<ClipboardOptions, "platform" | "env">):
   return tools
 }
 
+/** A program that writes what the clipboard holds. */
+interface PasteTool {
+  readonly name: string
+  readonly command: string
+  readonly args: string[]
+  /** Whether it writes the base64 of the text. */
+  readonly base64: boolean
+  /** What to do when it gives no text, as a sentence. */
+  readonly advice: string
+}
+
+/** Writes the text in base64, as the other script reads it. It is empty when there is none. */
+export const windowsPasteScript = `$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+try {
+Add-Type -AssemblyName System.Windows.Forms
+$text = [Windows.Forms.Clipboard]::GetText('UnicodeText')
+[Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text)))
+exit 0
+} catch { exit 1 }
+`
+
+/** A tool of Linux, which also fails when the clipboard holds no text. */
+function linuxPasteTool(name: string, args: string[], variable: string): PasteTool {
+  const advice = `Copy a text first, and check that ${variable} names your screen.`
+  return { name, command: name, args, base64: false, advice }
+}
+
+/** The tools that can read the clipboard here, the best first. */
+function pasteToolsOf({
+  platform,
+  env,
+}: Pick<ClipboardOptions, "platform" | "env">): readonly PasteTool[] {
+  if (platform === "darwin") {
+    const args = ["LC_ALL=en_US.UTF-8", "/usr/bin/pbpaste"]
+    const advice = "Try again."
+    return [{ name: "pbpaste", command: "/usr/bin/env", args, base64: false, advice }]
+  }
+  if (platform === "win32") {
+    const { command, args } = powershell(windowsPasteScript, env.SystemRoot)
+    const advice = "Another program may be using the clipboard: try again."
+    return [{ name: "PowerShell", command, args, base64: true, advice }]
+  }
+  const tools: PasteTool[] = []
+  if (isSet(env.WAYLAND_DISPLAY)) {
+    const args = ["--no-newline", "--type", "text/plain"]
+    tools.push(linuxPasteTool("wl-paste", args, "WAYLAND_DISPLAY"))
+  }
+  if (isSet(env.DISPLAY)) {
+    tools.push(linuxPasteTool("xclip", ["-selection", "clipboard", "-o"], "DISPLAY"))
+    tools.push(linuxPasteTool("xsel", ["--clipboard", "--output"], "DISPLAY"))
+  }
+  return tools
+}
+
 /** What to do when no tool was found, as a sentence. */
 function missingAdvice(platform: NodeJS.Platform): string {
   switch (platform) {
@@ -158,8 +222,13 @@ function copySequence(encoded: string, inTmux: boolean): string {
 
 /** Creates the clipboard of the system. Nothing is run until a text is written. */
 export function createClipboard(options: ClipboardOptions): Clipboard {
-  const { platform, env, terminal, run = defaultRunner } = options
+  const { platform, env, terminal, run = defaultRunner, readWith = defaultReader } = options
   const remote = isSet(env.SSH_TTY) || isSet(env.SSH_CONNECTION)
+  /**
+   * The last text written, unless the clipboard of this computer has it: it is not there yet, could
+   * not be copied, or went to the terminal, which gives nothing back.
+   */
+  let kept: string | null = null
 
   /**
    * @param missing why there is no other way, for when there is no terminal either.
@@ -176,20 +245,45 @@ export function createClipboard(options: ClipboardOptions): Clipboard {
     terminal(copySequence(encoded, isSet(env.TMUX)))
   }
 
-  async function copy(text: string): Promise<void> {
+  /** Returns whether the clipboard of this computer has the text. */
+  async function copy(text: string): Promise<boolean> {
     if (remote) {
       // The tools of this computer would copy to a clipboard the user is not in front of.
       const missing = "Through SSH, only a terminal can copy. Run PostuiSQL in one."
       copyThroughTerminal(text, missing, "Copy a smaller part.")
-      return
+      return false
     }
     for (const tool of toolsOf({ platform, env })) {
       if (await copyWith(run, tool, text)) {
-        return
+        return true
       }
     }
     const advice = missingAdvice(platform)
     copyThroughTerminal(text, `No clipboard tool was found. ${advice}`, advice)
+    return false
+  }
+
+  function read(): string {
+    if (kept !== null) {
+      return kept
+    }
+    const advice = "Paste with the keys of your terminal, in insert mode."
+    if (remote) {
+      throw new Error(`Through SSH, only what was copied in PostuiSQL can be read. ${advice}`)
+    }
+    for (const tool of pasteToolsOf({ platform, env })) {
+      const { status, text, late } = readWith(tool.command, tool.args)
+      if (late) {
+        throw new Error(`${tool.name} did not answer in time. ${tool.advice}`)
+      }
+      if (status === 0) {
+        return tool.base64 ? Buffer.from(text, "base64").toString("utf8") : text
+      }
+      if (status !== null && status !== notFound) {
+        throw new Error(`${tool.name} gave no text. ${tool.advice}`)
+      }
+    }
+    throw new Error(`No tool can read it. ${advice}`)
   }
 
   // One text at a time, or the last one copied might not be the one that stays.
@@ -199,15 +293,17 @@ export function createClipboard(options: ClipboardOptions): Clipboard {
   return {
     write: (text) => {
       last++
+      kept = text
       const number = last
       const written = previous.then(async () => {
         // A newer text would replace this one at once, as when `x` is held down in the editor.
-        if (number === last) {
-          await copy(text)
+        if (number === last && (await copy(text)) && number === last) {
+          kept = null
         }
       })
       previous = written.catch(() => {})
       return written
     },
+    read,
   }
 }
