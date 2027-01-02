@@ -122,6 +122,12 @@ npm run dev -- mariadb://postuisql:postuisql@127.0.0.1:54331/shop
 
 The server of MySQL has a certificate that proves nothing, and asks for the password itself: [the option of the URL](faq.md#mysql-asks-for-the-password-itself-what-does-it-mean) lets it be sent.
 
+The integration tests also start SSH servers of their own in front of these databases, and need the `ssh` program. To try one yourself, give it your public key, and write `ssh = "tunnel@127.0.0.1:54332"` in a profile whose host and port are `postgres` and `5432`:
+
+```sh
+SSH_KEY="$(cat ~/.ssh/id_ed25519.pub)" docker compose --profile ssh up --detach --no-deps ssh
+```
+
 `db:reset` discards everything you changed in `shop` and closes the sessions that use it. To delete the data of the server as well, run `npm run db:down -- --volumes`.
 
 | | |

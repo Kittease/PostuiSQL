@@ -2786,7 +2786,7 @@ On macOS arm64, with the seed (1,077,347 rows, most of them in `audit.events`), 
 
 ## SSH tunnels
 
-Decided in TSQL-108, and not built yet: its tickets do it. A profile can name the SSH server that leads to its database. PostuiSQL then runs the `ssh` program of the system, which forwards a port of this machine, and its own clients connect to that port.
+Decided in TSQL-108. Connections go through the tunnel since TSQL-294; the field of the form, the dialog of `ssh` and the rest of Windows are in the tickets after it. A profile can name the SSH server that leads to its database. PostuiSQL then runs the `ssh` program of the system, which forwards a port of this machine, and its own clients connect to that port.
 
 ```toml
 [profiles.shop-prod]
@@ -2901,9 +2901,9 @@ Considered and dropped:
 - The value is checked when the file is read, and refused with the file, the line and the key like any other. The user and the host take letters, digits, `.`, `_` and `-`, and `+` and `@` for the user, and never start with `-`; an IPv6 address is in brackets. A cloned repository can bring a profile, and `ssh` and the commands of `~/.ssh/config` must never take its text for an option or for a command. With `ssh`, `host` follows the same rule.
 - `ssh` with a `host` that is a path is refused: a Unix socket is on this machine.
 - In memory it is `ConnectionTarget.ssh`, a text, absent without a tunnel. Whatever copies or compares a target keeps it, as for `engine`.
-- Until the tunnel is built, `connect` of `createServerServices` refuses a target that has it, before anything is sent: without its tunnel, the password would go to what this machine calls by the name of the host.
+- `connect` of `createServerServices` opens the tunnel of a target that has it, and refuses when it does not open, before anything is sent: without its tunnel, the password would go to what this machine calls by the name of the host.
 - There is no key for a password or a passphrase, and a profile that has one is refused as today.
-- A pgpass entry for `localhost` or a loopback address is not used through a tunnel: it has the password of a server of this machine. `PGPASSWORD`, the keychain and the other entries are.
+- A pgpass entry for `localhost` or a loopback address is not used through a tunnel: it has the password of a server of this machine. `PGPASSWORD`, the keychain and the other entries are, such as one for any host (`*`).
 - Older versions refuse a profile with `ssh`, as any key they do not know, and load the others.
 
 ### By engine
@@ -2930,8 +2930,9 @@ ssh -v -N -T -a -x -S none -o BatchMode=yes -o ExitOnForwardFailure=yes \
 - **Ready** is the line `Entering interactive session.` once `Local forwarding listening on 127.0.0.1 port <free port>` was there. `ssh` writes the second one before it takes the port, also when it then fails to: a quick client is refused. The first one alone is not enough either: with `ProxyJump`, the `ssh` of the jump writes it too, before the tunnel has its port. No client connects before the tunnel is ready, so another program that took the port gets nothing. When the port is taken, another one is tried, 3 times at most.
 - `-S none` leaves the shared connections of the user alone (`ControlMaster`): a forward would stay in them after PostuiSQL. `-a` and `-x` forward neither the agent nor X11. `StrictHostKeyChecking` is never set: the choice of the user stands.
 - **The client is given a route, not another target.** `SessionOptions.route`, which the clients of PostgreSQL and MySQL take, is a `Route`: its `port(signal)` gives the local port, and opens the tunnel again when it has ended, as that of a `HeldTunnel` does. A client asks it once for each session and each cancel, before its own limit of time starts, so that a cancel and a reconnection find the tunnel of the moment. The target keeps the name that the messages say and that TLS checks. When nothing answers on the port that a route just gave, the message is "The tunnel to db.internal:5432 closed before it was used. Try again."
-- `src/ssh/` has the code, which only imports `src/core`, Node, and `src/config/programs.ts` to start `ssh`. `src/services.ts` creates it and gives it to `createServerServices`. Engines know of a route, and nothing of `ssh`.
-- `ConnectionService.openTunnel(target, { asks, signal })` opens a tunnel and holds it until `close()`. The interface holds it from the first try to the end of the login, so that a prompt for the password of the database does not make `ssh` ask twice. The command line does not need it: `connect` opens the tunnel by itself.
+- **A route is given back by the connection that was opened through it**, once its session is closed: `Route.close`. When no connection opens, whoever opened the route does it. `Route.refusal` says why the way did not lead to the server: a client asks it when its connection closes before the login, at the first try and at each reconnection, and tells that reason rather than its own. Both are optional: a route that has nothing to say or to end leaves them out.
+- `src/ssh/` has the code, which only imports `src/core`, Node, and `src/config/programs.ts` to start `ssh`. `src/services.ts` gives `createTunnelOpener` to `createServerServices`, and nothing of it is created before the first tunnel. Engines know of a route, and nothing of `ssh`: their `connections` are a `SessionService`, which only connects.
+- `ConnectionService.openTunnel(target, { asks, signal })` opens a tunnel and holds it until `close()`. It gives null for a target without `ssh`. The interface holds it from the first try to the end of the login, so that a prompt for the password of the database does not make `ssh` ask twice. The command line does not need it: `connect` opens the tunnel by itself.
 - **For another program that we run**, such as `pg_dump`, `openTunnel` also gives the `port` of 127.0.0.1, which listens until `close()`. `pg_dump` takes `PGHOSTADDR=127.0.0.1` and that `PGPORT`, and keeps the real name in `PGHOST` for TLS. `mysqldump` and `mariadb-dump` have no such pair: with `verify-full`, they would check the name `127.0.0.1`, so that backup is refused.
 - **Several connections** can use the same tunnel, and each only gives back what it opened. So a tunnel ends with its last connection, as if it was of that connection, and a second connection to the same server, for a list of sessions for example, asks nothing again. Two databases behind one SSH server have two tunnels. The dialog of `ssh` belongs to the `App` of its connection: behind, it waits.
 - **It never stays behind.** Without care, `ssh` outlives a native program that is killed.
@@ -2982,6 +2983,12 @@ ssh -v -N -T -a -x -S none -o BatchMode=yes -o ExitOnForwardFailure=yes \
 - **Size:** 0.25 to 0.45 MB, when 0.37 MB are left under 24 MB. A prototype of 230 lines, joined to the whole program, added 0.116 MB on macOS arm64 (23.632 to 23.748 MB), which is 500 bytes for a line. The whole program has 270 for a line, and the feature takes 800 to 900. So it may not fit, and the ticket that joins it to the program waits for TSQL-235.
 - **Memory at rest:** no difference could be measured with the same prototype (8.67 MB with it, 8.72 MB without, the middle of 18 values each, which vary by 0.4 MB). The guard connects without a tunnel. `ssh`, and the small shell that watches it, are other processes: the guard does not count them.
 - **Time:** nothing without a tunnel. With one, the login on the SSH server comes first: 50 to 170 ms on the same machine on macOS and Linux, 0.1 to 1.1 s on a busy Windows runner, and several round trips on a real network. Queries were as fast in the tunnel as out of it: 1,000,000 rows in 449 to 627 ms natively, and 460 to 596 ms without.
+
+### Tests
+
+- On every system, `test/helpers/fake-ssh.ts` takes the place of `ssh`: `test/tunnels-native.test.ts` connects clients of PostgreSQL and MySQL through it, with Node and natively.
+- On macOS and Linux, the integration tests use the `ssh` of the system and a real server: the service `ssh` of `docker-compose.yml`, where `postgres` and `mysql` are names that this machine does not know. `startSshServer` of `test/helpers/ssh-server.ts` starts a container of its own for each test file, which ends with it, and after an hour if the test was killed. It makes the keys, and an `ssh` with a configuration of its own: nothing in the `~/.ssh` of whoever runs the tests is read or written. `test/helpers/ssh-checks.ts` has what every engine must do.
+- On fakes, `FakeConnections.tunnelProblem` is why `ssh` cannot go on without a question, and `tunnels` has what `openTunnel` gave.
 
 ### Out of this version
 

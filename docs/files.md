@@ -57,7 +57,7 @@ path = "../data/notes.db"
 | `sslmode` | `"prefer"` | `disable`, `prefer`, `require`, `verify-ca` or `verify-full`, with the meaning they have in `psql` |
 | `sslrootcert` | not set | The certificate authorities to trust: `"system"`, or a path that starts from the `.postuisql/` directory. `"system"` needs `verify-full`, which is then the default |
 | `channel_binding` | `"prefer"` | `prefer`, `require` or `disable`: whether the login is [bound to the certificate of the server](faq.md#what-does-channel_binding-protect). Without it, the `PGCHANNELBINDING` variable chooses |
-| `ssh` | not set | The SSH server that leads to the host: a `Host` of `~/.ssh/config`, or `[user@]host[:port]`. `host` and `port` are then those that this server sees, so `localhost` is the SSH server itself. This version keeps the key, but [cannot open the tunnel yet](../README.md#known-limits): the connection is refused |
+| `ssh` | not set | The SSH server that leads to the host: a `Host` of `~/.ssh/config`, or `[user@]host[:port]`. `host` and `port` are then those that this server sees, so `localhost` is the SSH server itself. PostuiSQL runs the `ssh` program of your system, which [cannot ask anything yet](../README.md#known-limits) |
 | `read_only` | `false` | Whether every write is refused |
 
 In the interface, the Profiles panel lists the profiles of both places:
@@ -114,7 +114,7 @@ A password is never in these files, and a profile that has one is refused. Postu
 
 1. The keychain of the system: Keychain on macOS, Credential Manager on Windows, and the Secret Service on Linux, which needs the `secret-tool` command.
 2. The `PGPASSWORD` variable.
-3. The pgpass file: `~/.pgpass`, `%APPDATA%\postgresql\pgpass.conf` on Windows, or the one that `PGPASSFILE` names.
+3. The pgpass file: `~/.pgpass`, `%APPDATA%\postgresql\pgpass.conf` on Windows, or the one that `PGPASSFILE` names. For a profile with `ssh`, a line for `localhost` or `127.0.0.1` is not used, because it has the password of a server of this machine.
 
 For MySQL and MariaDB, it looks in the keychain, then in the `MYSQL_PWD` variable. `PGPASSWORD` and the pgpass file are never used for them, and neither is `~/.my.cnf`.
 

@@ -295,7 +295,7 @@ Settings, colours, keys and layouts are in `config.toml`, in `~/.postuisql/` for
 - Tables, columns and roles are created and changed in SQL: there is no form for them.
 - `:sessions` only shows the sessions. Cancel or end one in SQL, with `pg_cancel_backend` or `pg_terminate_backend`, or with `KILL` on MySQL and MariaDB.
 - `:grants` lists what was given, and not what follows from it: a superuser, the owner of a table or the member of a role can do more. With PostgreSQL, it leaves out the privileges on functions, on types and on a single column.
-- There is no SSH tunnel. Open one with `ssh -L`, and give its local port to the profile.
+- A profile that goes through an [SSH server](docs/files.md#profiles) cannot answer what `ssh` asks, such as a passphrase or a new host key: add your key to the agent with `ssh-add`, and run `ssh` once in a terminal.
 - Several panels cannot share one place as tabs, and the mouse does not move or resize them: [the keys](docs/layout.md#the-keys) do.
 - A macro of the editor only has the keys of the editor: it cannot run a statement or go to another panel.
 
