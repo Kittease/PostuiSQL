@@ -1,5 +1,5 @@
-// The interface with two connections to databases that have the same tables. No key opens the second
-// one yet, so this does it as a key would.
+// The interface with two connections to databases that have the same tables, opened without any key, so
+// that a test about what they do does not depend on how they are opened.
 import { createFakeServices } from "../../src/core/fakes/index.ts"
 import { type Profile, profileWithName, type RelationRef } from "../../src/core/index.ts"
 import { openTable } from "../../src/ui/open-table.ts"
