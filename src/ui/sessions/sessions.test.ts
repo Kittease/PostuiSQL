@@ -405,6 +405,15 @@ describe("reading again", () => {
     assert.match(ui.screen(), /7 sessions · 2 wait · 12:00:04/)
   })
 
+  test("its connection is opened again when the server ended it", async () => {
+    const ui = await show()
+    own(ui)?.drop()
+    await wait(ui)
+    await wait(ui)
+    assert.match(ui.screen(), /7 sessions · 2 wait · 12:00:04/)
+    assert.doesNotMatch(prose(ui), /No second connection/)
+  })
+
   test("a server that takes too long is told in words", async () => {
     const ui = await show()
     own(ui)?.failNext(new PgError({ severity: "ERROR", code: "57014", message: "canceling" }))
