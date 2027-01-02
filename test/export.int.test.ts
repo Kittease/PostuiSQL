@@ -96,9 +96,12 @@ test("a million rows are written in bounded memory, or none when cancelled", asy
 
   const before = usedMemory()
   let most = 0
+  let samples = 0
   type(ui, `export csv ${file}`)
   const start = performance.now()
-  while (ui.app.state.busy.length > 0 || most === 0) {
+  // Not until `most` is above 0: an export can need no more memory than there was before it.
+  while (ui.app.state.busy.length > 0 || samples === 0) {
+    samples++
     most = Math.max(most, usedMemory() - before)
     await new Promise<void>((resolve) => setTimeout(resolve, 250))
   }

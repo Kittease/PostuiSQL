@@ -546,6 +546,11 @@
       "reason": "TSQL-227 takes the executable from one build that the test files of a run share, since two at the same time passed the time limit in CI. What the tests do with it and expect is the same."
     },
     {
+      "name": "test/export.int.test.ts › a million rows are written in bounded memory, or none when cancelled",
+      "now": "0a99a2cdb7d0",
+      "reason": "TSQL-242 exports through COPY, which can need no more memory than there was before: the test waited for ever for a sample above 0. It now waits for one sample. Every check and limit is as it was."
+    },
+    {
       "name": "test/npm.test.ts › function run",
       "now": "2b67c29c9db1",
       "reason": "TSQL-153 keeps the installs of the tests away from the npm cache of the user. What is checked is the same."
