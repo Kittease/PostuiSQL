@@ -17,6 +17,7 @@ import type { ResultSet, Row, Value } from "../../core/result.ts"
 import { orAborted, Turns } from "../../core/turns.ts"
 import type { TypeDefinition } from "../../core/type-definition.ts"
 import type { FileOptions, ListedOutcome, ListedStatement, Shape, Window } from "./database-file.ts"
+import { sqliteDialect } from "./dialect.ts"
 import { statementError } from "./errors.ts"
 import { Numbers } from "./numbers.ts"
 import { Runner, resultOf, type Turn } from "./runner.ts"
@@ -383,7 +384,10 @@ export class SqliteConnection implements Connection {
     const inside = new SessionTransaction(session, this.numbers, reading)
     let value: T
     try {
-      await send("BEGIN", { signal })
+      // What may write asks for the right at once. Another program could take it after the first read,
+      // and SQLite would then refuse to write without waiting.
+      const { begin } = sqliteDialect.transaction
+      await send(reading || this.target.readOnly ? "BEGIN" : begin, { signal })
       try {
         value = await run(inside)
       } finally {

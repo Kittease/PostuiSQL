@@ -493,6 +493,39 @@ describe("transactions", () => {
     })
   })
 
+  test("that may write keep the others from writing from their start, and wait for them", async () => {
+    await withFile(table, async (connection, file) => {
+      const other = await openFile(file)
+      try {
+        const locked = /^The file is locked: another program is using it/
+        await connection.transaction(async (transaction) => {
+          await transaction.query("SELECT 1")
+          const error = await serverError(other.query("INSERT INTO t (name) VALUES ('b')"))
+          assert.match(error.message, locked)
+          await transaction.execute(add, ["a"])
+        })
+        await other.query("BEGIN IMMEDIATE")
+        let isStarted = false
+        const error = await serverError(
+          connection.transaction(async () => {
+            isStarted = true
+          }),
+        )
+        assert.match(error.message, locked)
+        same([isStarted, connection.transactionState], [false, "idle"])
+        // One that only reads does not wait for the others, nor keeps them waiting.
+        const read = await connection.transaction(
+          (transaction) => transaction.execute("SELECT name FROM t", []),
+          { readOnly: true },
+        )
+        same(read.rows, [["a"]])
+        await other.query("ROLLBACK")
+      } finally {
+        await other.close()
+      }
+    })
+  })
+
   test("that only read cannot write, whatever is run", async () => {
     await withFile(`${table}; INSERT INTO t (name) VALUES ('a')`, async (connection, file) => {
       for (const sql of ["DELETE FROM t", "PRAGMA query_only = 0; DELETE FROM t"]) {
