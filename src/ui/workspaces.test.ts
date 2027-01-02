@@ -71,9 +71,10 @@ describe("two connections", () => {
         ["SELECT"],
       )
       assert.deepEqual(ui.services.connections.opened[0]?.statements.includes(update), false)
-      // Nothing but the line of the message moved.
+      // Nothing but the line of the message moved, and the mark of what ran is gone.
       const panelsOf = (screen: string) => screen.split("\n").slice(0, -2).join("\n")
-      assert.equal(panelsOf(ui.screen()), panelsOf(before))
+      assert.match(before, /◐ shop-prod +… repo/)
+      assert.equal(panelsOf(ui.screen()), panelsOf(before).replace("… repo", "  repo"))
 
       show(ui, second)
       assert.match(ui.screen(), /UPDATE 3/)

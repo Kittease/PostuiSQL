@@ -9,6 +9,7 @@ const replacements: readonly (readonly [string, string])[] = [
   ["·", "-"],
   ["•●✱", "*"],
   ["○", "o"],
+  ["◐", "@"],
   ["◼×✗", "x"],
   ["◻", "."],
   ["✓▾▼↓", "v"],

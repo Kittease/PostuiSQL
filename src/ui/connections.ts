@@ -13,9 +13,12 @@ import { describeProfile, profileRow } from "./profile-name.ts"
 import { hasOpenTransaction } from "./session.ts"
 import type { AppState, Notification } from "./state.ts"
 
-/** What a connection is up to, the most urgent first. */
-function markOf(state: AppState): ConnectionMark | null {
-  if (state.dialogs.length > 0) {
+/**
+ * What a connection is up to, the most urgent first. A question of the one on the screen is there to
+ * be read: only those behind wait.
+ */
+function markOf(state: AppState, isShown: boolean): ConnectionMark | null {
+  if (!isShown && state.dialogs.length > 0) {
     return "question"
   }
   if (state.run.running || state.busy.length > 0) {
@@ -55,7 +58,7 @@ export function describeWorkspace(
         next: opening === null ? null : profileRow(opening.scope, opening.name),
         readOnly: session.connection?.target.readOnly ?? false,
         isShown: isShown(),
-        mark: markOf(state),
+        mark: markOf(state, isShown()),
         queued: queue.changes.length,
         open: open === null ? null : nameOfObject(open),
       }
