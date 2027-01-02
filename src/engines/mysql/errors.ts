@@ -23,6 +23,9 @@ const problems: ReadonlyMap<number, ServerProblem> = new Map<number, ServerProbl
   [1317, "cancelled"],
   [3024, "cancelled"],
   [1969, "cancelled"],
+  // To stop the session of another account, and its statement by its number on MariaDB.
+  [1095, "permission"],
+  [1979, "permission"],
   [1044, "permission"],
   [1142, "permission"],
   [1143, "permission"],

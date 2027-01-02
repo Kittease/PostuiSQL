@@ -10,6 +10,8 @@ test("an error says what it means, from its number and then from its state", () 
     [3118, "HY000", "login"],
     [1044, "42000", "permission"],
     [1142, "42000", "permission"],
+    [1095, "HY000", "permission"],
+    [1979, "HY000", "permission"],
     [1792, "25006", "read-only"],
     [1399, "25006", "read-only"],
     [1399, "XAE07", "other"],
