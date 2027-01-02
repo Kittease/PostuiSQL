@@ -12,6 +12,7 @@ import {
   same,
 } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
+import { usedMemory } from "../../test/helpers/memory.ts"
 import { listenWithTls } from "../../test/helpers/servers.ts"
 import type {
   Connection,
@@ -191,15 +192,20 @@ test("a copy tells the columns of a query, which nobody changes before its end",
 
 test("a million rows go out and in again in bounded memory", async () => {
   db.psql("CREATE TABLE events_copied AS TABLE audit.events WITH NO DATA")
-  const before = process.memoryUsage().rss
+  const before = usedMemory()
   let most = before
   let bytes = 0
+  let pieces = 0
   async function* watched(data: AsyncIterable<Buffer>): AsyncGenerator<Buffer, void, undefined> {
     for await (const piece of data) {
       bytes += piece.length
-      most = Math.max(most, process.memoryUsage().rss)
+      if (pieces % 20 === 0) {
+        most = Math.max(most, usedMemory())
+      }
+      pieces++
       yield piece
     }
+    most = Math.max(most, usedMemory())
   }
   await connected(async (from, to) => {
     const copy = await copyOut(from, "COPY audit.events TO STDOUT")
@@ -208,10 +214,10 @@ test("a million rows go out and in again in bounded memory", async () => {
     assert.equal(copy.rowCount, 1_000_000)
   })
   assert.equal(checksum("events_copied"), checksum("audit.events"))
-  const grown = (most - before) / 1024 / 1024
+  const grown = most - before
   const size = bytes / 1024 / 1024
   console.log(`# ${size.toFixed(0)} MB copied out and in, ${grown.toFixed(0)} MB of memory more`)
-  assert.ok(grown < 100, `${grown} MB more for ${size} MB of data`)
+  assert.ok(grown < 40, `${grown} MB more for ${size} MB of data`)
 })
 
 test("a server whose data nobody reads waits, and goes on afterwards, with TLS too", async () => {

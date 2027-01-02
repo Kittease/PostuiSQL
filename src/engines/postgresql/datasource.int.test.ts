@@ -13,6 +13,7 @@ import {
   sent,
 } from "../../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../../test/helpers/db.ts"
+import { usedMemory } from "../../../test/helpers/memory.ts"
 import { timeLimit } from "../../../test/helpers/speed.ts"
 import type { ApplyResult, Change } from "../../core/change.ts"
 import type { Connection } from "../../core/connection.ts"
@@ -319,10 +320,11 @@ test("a million rows are written as CSV in bounded memory", async () => {
   await connected(async (connection) => {
     const source = await openDataSource(connection, events)
     const writer = csvWriter(source.fields.map(({ name }) => name))
-    const before = process.memoryUsage().rss
+    const before = usedMemory()
     let most = before
     let rowCount = 0
     let bytes = 0
+    let pages = 0
     await source.readAll(async (rows) => {
       let text = ""
       for (const row of rows) {
@@ -330,13 +332,18 @@ test("a million rows are written as CSV in bounded memory", async () => {
       }
       bytes += Buffer.byteLength(text)
       rowCount += rows.length
-      most = Math.max(most, process.memoryUsage().rss)
+      // The first page too: it would come once every row is here, if they were kept.
+      if (pages % 20 === 0) {
+        most = Math.max(most, usedMemory())
+      }
+      pages++
     })
-    const grown = (most - before) / 1024 / 1024
+    most = Math.max(most, usedMemory())
+    const grown = most - before
     const size = bytes / 1024 / 1024
     console.log(`${size.toFixed(0)} MB of CSV, ${grown.toFixed(0)} MB of memory more`)
     assert.equal(rowCount, eventCount)
-    assert.ok(grown < 100, `${grown} MB more for ${size} MB of CSV`)
+    assert.ok(grown < 40, `${grown} MB more for ${size} MB of CSV`)
   })
 })
 
