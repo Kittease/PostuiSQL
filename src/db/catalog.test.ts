@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createShopDatabase } from "../core/fakes/index.ts"
-import type { CatalogSnapshot } from "../core/index.ts"
-import { foreignKeysOf, withoutSystemSchemas } from "./catalog.ts"
+import type { CatalogSnapshot, Connection } from "../core/index.ts"
+import { createCatalogService, foreignKeysOf, withoutSystemSchemas } from "./catalog.ts"
 
 const shop = createShopDatabase().snapshot()
 
@@ -22,6 +22,28 @@ test("withoutSystemSchemas leaves out PostgreSQL's own schemas and what they hol
       { name: "public", system: false },
     ],
   })
+})
+
+test("a read that ends after a later one does not take its place", async () => {
+  const answers: ((snapshot: CatalogSnapshot) => void)[] = []
+  const none = () => Promise.reject(new Error("Not asked"))
+  const catalog = createCatalogService({
+    databases: none,
+    snapshot: () => new Promise((resolve) => answers.push(resolve)),
+    detail: none,
+    ddl: none,
+  })
+  // The service only asks it whether it is closed.
+  const connection = { closed: false } as Connection
+  const before: CatalogSnapshot = { ...shop, relations: [] }
+  const first = catalog.refresh(connection)
+  const second = catalog.refresh(connection)
+  answers[1]?.(shop)
+  assert.equal(await second, shop)
+  answers[0]?.(before)
+  assert.equal(await first, before)
+  assert.equal(await catalog.snapshot(connection), shop)
+  assert.equal(answers.length, 2)
 })
 
 test("foreignKeysOf finds the foreign keys in both directions", () => {

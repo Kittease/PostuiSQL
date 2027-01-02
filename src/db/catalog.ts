@@ -59,8 +59,11 @@ class ServerCatalog implements CatalogService {
     cached.loading = loading
     try {
       const snapshot = await loading
-      cached.snapshot = snapshot
-      cached.details = new Map()
+      // An earlier read can end after a later one, which knows more.
+      if (cached.reads === read) {
+        cached.snapshot = snapshot
+        cached.details = new Map()
+      }
       return snapshot
     } finally {
       if (cached.reads === read) {
