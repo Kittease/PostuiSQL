@@ -1815,6 +1815,10 @@ When something is lost, `Enter` asks once more, in a `danger` question whose `En
 - Before 8.0.16, MySQL reads a check and ignores it, and only 8.0.19 has `DROP CONSTRAINT`. The form of a check is refused before 8.0.19, rather than making a check that checks nothing or that cannot be dropped.
 - `SET DEFAULT` is accepted by both servers for a foreign key. MySQL then refuses the delete, and MariaDB forgets it: the form does not have it.
 - The name of a primary key is always `PRIMARY`, so another one is refused. A computed column of MariaDB cannot be `NOT NULL`.
+- A wait that ends names each table that another session could hold (`structure-waits.ts`), since the server does not tell which one it was. Foreign keys decide, and not in the same way:
+  - any change of MySQL also waits for the tables that reference the one that changes. It waits for those that it references when a foreign key is added or dropped, and when the table is renamed or dropped;
+  - any change of MariaDB waits for the tables on both sides of its foreign keys, once a session wrote in them. Those that reference it are locked by InnoDB, which waits for 50 seconds by default whatever `lock_wait_timeout` says: `innodb_lock_wait_timeout` is then limited too, and put back;
+  - more than three tables are counted rather than named: `shop.orders or one of the 4 tables that a foreign key links to it is used by another session.`
 
 **SQLite** changes little in place: a name, a new column without a key, a column that nothing uses. Tables and indexes are created and dropped as they are elsewhere. This is in `src/engines/sqlite/structure.ts`, and what is written for a column, a constraint or an index in `structure-sql.ts`.
 
