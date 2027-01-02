@@ -8,6 +8,7 @@ import {
   pgErrorOf,
   readValue,
   same,
+  sent,
 } from "../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../test/helpers/db.ts"
 import type { Portal, Transaction } from "../core/connection.ts"
@@ -179,6 +180,29 @@ test("cancelling a statement undoes the transaction", async () => {
     const early = connection.transaction(async () => {}, { signal: abort.signal })
     assert.equal((await pgErrorOf(early)).code, "57014")
     assert.equal(await readValue(connection, "SELECT 1"), "1")
+  })
+})
+
+test("a call cancelled before its turn is never sent, and undoes the others", async () => {
+  await withConnection(targetWith(), async (connection) => {
+    await connection.query("CREATE TEMP SEQUENCE skipped")
+    const abort = new AbortController()
+    const work = pgErrorOf(
+      connection.transaction(async (transaction) => {
+        const first = transaction.query("INSERT INTO notes VALUES (1); SELECT pg_sleep(0.1)")
+        const second = errorOf(
+          transaction.query("SELECT nextval('skipped')", { signal: abort.signal }),
+        )
+        await sent()
+        abort.abort()
+        await first
+        throw await second
+      }),
+    )
+    assert.equal((await work).code, "57014")
+    assert.equal(notes(), "")
+    // A rollback does not give back the number that a sequence gave.
+    assert.equal(await readValue(connection, "SELECT is_called FROM skipped"), "f")
   })
 })
 
