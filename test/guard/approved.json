@@ -146,6 +146,11 @@
       "reason": "TSQL-164 reads only the session under test: an autovacuum of the server made this test fail. What is checked is the same."
     },
     {
+      "name": "src/db/catalog.int.test.ts › class WatchedConnection implements Connection { readonly #inner: Connection requests = 0 failure: Er… (bdc940f6a338)",
+      "now": "removed",
+      "reason": "TSQL-263 adds the number of the session to Connection: the one that counts the calls also passes it on. No test changed."
+    },
+    {
       "name": "src/db/changeset.test.ts › function table",
       "now": "c0e5525ad0a5",
       "reason": "TSQL-142 adds the row level security to the details of a table, and the sample tables of the tests need it."
