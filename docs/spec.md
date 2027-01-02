@@ -1941,7 +1941,7 @@ Throwaway programs, on macOS arm64 only: PostgreSQL 18.7, MySQL 8.4.13 and Maria
 
 ## Admin screens
 
-Designed in TSQL-107. **Built**: `:sizes`, `:roles`, `:grants` and `postuisql schema sizes`, for the four engines, and the sessions of PostgreSQL in `AdminRules.sessions`, which nothing shows yet. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
+Designed in TSQL-107. **Built**: `:sizes`, `:roles`, `:grants` and `postuisql schema sizes`, for the four engines, and the sessions of PostgreSQL, MySQL and MariaDB in `AdminRules.sessions`, which nothing shows yet. Three questions about a server: who is connected and what they run, how much room things take, and who may do what.
 
 They are two kinds of screen, not one:
 
@@ -2095,7 +2095,7 @@ What an account sees of the others:
 | PostgreSQL | every session with its id, role, database and application, and nothing else: they are `hidden` | `pg_read_all_stats`, which `pg_monitor` includes |
 | MySQL, MariaDB | its own sessions only, and neither transactions nor locks | `PROCESS` |
 
-When something is missing, a line above the list says what and which right gives it, in the words of the engine: `Only the sessions of this account are shown. PROCESS shows the others.`
+When something is missing, a line above the list says what and which right gives it, in the words of the engine: `Only the sessions of this account are shown, without their transactions. PROCESS shows all.`
 
 ### Cancelling and ending
 
@@ -2118,9 +2118,9 @@ When something is missing, a line above the list says what and which right gives
 - The question names the session, says what is lost, and shows the SQL exactly as it is sent.
 - **It never stops something else than what was shown.** A number can be given to another session, and a session can go on to its next statement while the user reads.
   - PostgreSQL: the statement also compares `backend_start`, and to cancel, `query_start` and whether the statement still runs. It then finds nothing, and the message says that the session, or its statement, is over.
-  - MariaDB: `KILL QUERY ID <number of the statement>` cancels that statement only.
-  - MySQL has no such thing. The list is read once more just before `KILL QUERY <id>`, and nothing is sent when the statement is no longer the same. A statement that ends in the milliseconds between the two can still be followed by another one, which is then stopped.
-  - MySQL and MariaDB never give the number of a session again before they restart. `KILL CONNECTION <id>` also comes after a reading.
+  - MariaDB: `KILL QUERY ID <number of the statement>` cancels that statement only. The list is read just before, because the server also accepts the number of a statement that is over, and does nothing.
+  - MySQL has no such thing. The list is read once more just before `KILL QUERY <id>`, and nothing is sent when the statement is no longer the same. A statement that ends in the milliseconds between the two can still be followed by another one, which is then stopped. What is compared is the text and the second of its start, within one second, as MySQL tells no more to who only has `PROCESS`: the same text that runs again within that second passes for the same statement.
+  - MySQL and MariaDB never give the number of a session again before they restart. `KILL CONNECTION <id>` also comes after a reading, which compares the account and the address: a pool of connections can lend a session to another account.
 - A hidden session can be neither cancelled nor ended: nobody should confirm what they cannot see. So can none of the processes of the server, except what the server lets a role cancel, such as an autovacuum.
 - `x` on a session that runs nothing says so, and that `dd` ends it. The session of the user in the list is refused too: `Ctrl+c` cancels its statement and `x` in Profiles closes it. It is known by `Connection.sessionId`, the number that the server gave at the login.
 - What the server refuses for lack of a right is shown in its own words. Nothing else is tried.
@@ -2146,7 +2146,7 @@ interface AdminRules {
   readonly sizes: SizeQueries // tables, indexes, databases
   readonly roles: AdminQuery
   readonly grants: AdminQuery
-  readonly sessions: SessionRules | null // null for MySQL and MariaDB until they have them, and for SQLite
+  readonly sessions: SessionRules | null // null for SQLite
   readonly withoutSessions: string // the sentence, when `sessions` is null
 }
 
@@ -2169,7 +2169,14 @@ interface SessionRules {
 - `SessionList.missing` is the line above the list, or null. The engine does not look for passwords in the statements: whoever shows one asks `hasPassword` of `src/sql/password.ts` first, as the history does.
 - On PostgreSQL, a session whose `track_activities` is off is `hidden` too, and the line says so. One that waits for a prepared transaction has nothing in `blockedBy`, since no session holds the lock.
 - `pg_blocking_pids` is only asked for sessions that wait for a lock, because it stops the lock manager of the server for a moment.
-- `performance_schema.processlist` is read from MySQL 8.0.22 on, where the one of `information_schema` gives a warning.
+- `performance_schema.processlist` is read from MySQL 8.0.22 on, where the one of `information_schema` gives a warning. It is empty when `performance_schema` is off, and the other one is then read.
+- On MySQL and MariaDB, one statement asks for everything, and the server refuses all of it when one right is missing. It is then asked again for less: first without the names of the programs and the locks of MySQL 8 (`SELECT` on `performance_schema`, which is off by default on MariaDB), then without the transactions of InnoDB (`PROCESS`). The limit of time of `list` counts for each of them.
+- They tell less than PostgreSQL:
+  - Neither when a session started nor the last statement of one that runs nothing: `startedAt` and `statement` are null.
+  - On MySQL, the time of a session that runs nothing counts from the start of its last statement.
+  - A transaction that has read and written nothing yet is not known, and the session is `idle`. So is one in a transaction, for an account without `PROCESS`: the question then says "a transaction that is open".
+  - `blockedBy` is empty for a lock that is not of InnoDB, such as the one that `ALTER TABLE` waits for, for any lock on MySQL 8 without `performance_schema` or the right to read it, and on MariaDB when several transactions that only read could be the one: it gives them all the number 0.
+  - The transactions are those of the last reading by anybody while it is less than 0.1 s old.
 - The feature of the interface is `src/ui/sessions/`, and the three commands that open a query are in `src/ui/admin/`. Neither adds a field to `AppState` beside its state file.
 
 ### On the command line
