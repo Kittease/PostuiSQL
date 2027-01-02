@@ -59,7 +59,8 @@ export function reviewActions(app: App): readonly Action[] {
     ...scrollActions({
       component: reviewComponent,
       noun: "the review",
-      current: () => state.review?.scroll ?? null,
+      // That of a change of structure is drawn in the same box, and has the same keys.
+      current: () => state.review?.scroll ?? state.structureReview?.script.scroll ?? null,
     }),
     {
       id: "review.close",

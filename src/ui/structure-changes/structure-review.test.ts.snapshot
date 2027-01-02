@@ -1,0 +1,319 @@
+exports[`at 160x50 > Enter asks before a loss, and Enter again runs nothing 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││   ◻ id pk  customer_id fk  status      total  currency  items                    shipped_at              created_at        │
+│   t products                 8 ││   ◻  1064            19 →  paid       348.54  EUR       {"qty":4,"sku":"DK-15"}  NULL                    2026-12-28 17…+00 │
+│   v v_monthly_revenue          ││   ◻  1063            13 →  refunded   354.86  USD       {"qty":1,"sku":"CB-07"}  2026-12-30 09:35:00+00  2026-12-28 21…+00 │
+│ ▾ audit                        ││   ◻  1062            17 →  refunded   310.49  USD       {"qty":3,"sku":"CB-07"}  2026-12-29 09:58:00+00  2026-12-27 05…+00 │
+│   t events               48.0M ││   ◻  1061            20 →  cancelled  484.51  EUR       {"qty":1,"sku":"KB-01"}  NULL                    2026-12-27 03…+00 │
+│                                ││   ◻  1060             3 →  refunded   346.25  EUR       {"qty":3,"sku":"ST-03"}  2026-12-28 09:51:00+00  2026-12-26 20…+00 │
+│                                ││   ◻  1059            11 →  cancelled  396.07  USD       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-26 18…+00 │
+│                                ││   ◻  1058             4 →  paid       400.91  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-25 03…+00 │
+│                   ╭─ Change public.orders ───────────────────────────────────────────────────────────────────────────────────────────────╮ 2026-12-25 19…+00 │
+│                   │ Nothing has run yet. This runs on shop-local, in one transaction.                                                    │ 2026-12-25 10…+00 │
+│                   │ The column currency is dropped, with its value in about 64 rows.                                                     │ 2026-12-24 01…+00 │
+│                   │                           ╭─ Change public.orders? ──────────────────────────────────────╮                           │ 2026-12-24 18…+00 │
+│                   │   BEGIN;                  │ The column currency is dropped, with its value in about 64   │                           │ 2026-12-23 06…+00 │
+│                   │                           │ rows.                                                        │                           │ 2026-12-23 04…+00 │
+│                   │   SET LOCAL lock_timeout =│ This cannot be undone.                                       │                           │ 2026-12-22 01…+00 │
+│                   │                           │                                                              │                           │ 2026-12-22 06…+00 │
+╰───────────────────│   ALTER TABLE public.order│   Run   [ Cancel ]                                           │                           │ 2026-12-22 13…+00 │
+╭─ 3 Changes ───────│     ALTER COLUMN currency ╰──────────────────────────────────────────────────────────────╯                           │ 2026-12-21 03…+00 │
+│ Nothing queued    │     ALTER COLUMN currency SET DEFAULT 'EUR';                                                                         │ 2026-12-21 08…+00 │
+│                   │                                                                                                                      │ 2026-12-20 03…+00 │
+│                   │   COMMIT;                                                                                                            │ 2026-12-20 13…+00 │
+│                   ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ 2026-12-19 07…+00 │
+│                                ││   ◻  1043            10 →  pending    192.14  EUR       {"qty":3,"sku":"DK-15"}  NULL                    2026-12-19 04…+00 │
+│                                ││   ◻  1042             4 →  paid        44.11  EUR       {"qty":4,"sku":"MS-12"}  NULL                    2026-12-18 14…+00 │
+│                                ││   ◻  1041             2 →  shipped    286.95  EUR       {"qty":2,"sku":"DK-15"}  2026-12-20 09:07:00+00  2026-12-18 15…+00 │
+│                                ││   ◻  1040             6 →  shipped    464.68  EUR       {"qty":2,"sku":"HD-40"}  2026-12-20 09:47:00+00  2026-12-18 23…+00 │
+╰────────────────────────────────╯│   ◻  1039             9 →  refunded    53.16  USD       {"qty":3,"sku":"WC-09"}  2026-12-19 09:39:00+00  2026-12-17 18…+00 │
+╭─ 4 Queries & reports ──────────╮│   ◻  1038             4 →  shipped    222.23  EUR       {"qty":4,"sku":"MS-12"}  2026-12-19 09:51:00+00  2026-12-17 21…+00 │
+│ repo  …/shop/.postuisql        ││   ◻  1037            15 →  paid        69.24  USD       {"qty":1,"sku":"DK-15"}  NULL                    2026-12-16 23…+00 │
+│ ◇ pending-orders               ││   ◻  1036            10 →  cancelled  136.43  USD       {"qty":4,"sku":"HD-40"}  NULL                    2026-12-16 17…+00 │
+│ ◇ revenue-by-month             ││   ◻  1035            14 →  shipped    184.08  USD       {"qty":1,"sku":"DK-15"}  2026-12-17 09:33:00+00  2026-12-15 04…+00 │
+│ ▦ sales-dashboard              ││   ◻  1034            19 →  cancelled  140.67  EUR       {"qty":3,"sku":"MS-12"}  NULL                    2026-12-15 17…+00 │
+│ user  ~/.postuisql             ││   ◻  1033             5 →  pending    313.62  EUR       {"qty":4,"sku":"WC-09"}  NULL                    2026-12-15 16…+00 │
+│ ◇ scratch                      ││   ◻  1032            21 →  paid       443.36  EUR       {"qty":2,"sku":"ST-03"}  NULL                    2026-12-14 02…+00 │
+│                                ││   ◻  1031             9 →  refunded   237.42  EUR       {"qty":2,"sku":"CB-07"}  2026-12-16 09:45:00+00  2026-12-14 19…+00 │
+│                                ││   ◻  1030             9 →  paid       211.89  EUR       {"qty":4,"sku":"ST-03"}  NULL                    2026-12-13 20…+00 │
+│                                ││   ◻  1029            15 →  paid       208.86  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-13 12…+00 │
+│                                ││   ◻  1028            17 →  pending    447.47  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-12 23…+00 │
+╰────────────────────── snippet ─╯╰─────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · OtherDB 18.1
+ y yes · n no · Tab other button · Enter accept · Esc cancel
+`;
+
+exports[`at 160x50 > SQL longer than the screen scrolls to its end, and is sent whole 1`] = `
+╭─ 1 Profiles ──────╭─ Change public.orders ───────────────────────────────────────────────────────────────────────────────────────────────╮───────────────────╮
+│ ● shop-local      │ Nothing has run yet. This runs on shop-local, in one transaction.                                                    │                   │
+│ ○ shop-staging    │ The column currency is dropped, with its value in about 64 rows.                                                     │                   │
+│ ○ shop-prod       │ Nobody can read or write public.orders while its rows are converted.                                                 │                   │
+╰───────────────────│                                                                                                                      │                   │
+╭─ 2 Schema ────────│   BEGIN;                                                                                                             │                   │
+│ ▾ public          │                                                                                                                      │                   │
+│   t customers     │   SET LOCAL lock_timeout = '5s';                                                                                     │───────────────────╯
+│   t order_items   │                                                                                                                      │───────────────────╮
+│   t orders        │   ALTER TABLE public.orders                                                                                          │ created_at        │
+│   t products      │     DROP COLUMN column_1,                                                                                            │ 2026-12-28 17…+00 │
+│   v v_monthly_reve│     DROP COLUMN column_2,                                                                                            │ 2026-12-28 21…+00 │
+│ ▾ audit           │     DROP COLUMN column_3,                                                                                            │ 2026-12-27 05…+00 │
+│   t events        │     DROP COLUMN column_4,                                                                                            │ 2026-12-27 03…+00 │
+│                   │     DROP COLUMN column_5,                                                                                            │ 2026-12-26 20…+00 │
+│                   │     DROP COLUMN column_6,                                                                                            │ 2026-12-26 18…+00 │
+│                   │     DROP COLUMN column_7,                                                                                            │ 2026-12-25 03…+00 │
+│                   │     DROP COLUMN column_8,                                                                                            │ 2026-12-25 19…+00 │
+│                   │     DROP COLUMN column_9,                                                                                            │ 2026-12-25 10…+00 │
+│                   │     DROP COLUMN column_10,                                                                                           │ 2026-12-24 01…+00 │
+│                   │     DROP COLUMN column_11,                                                                                           │ 2026-12-24 18…+00 │
+│                   │     DROP COLUMN column_12,                                                                                           │ 2026-12-23 06…+00 │
+│                   │     DROP COLUMN column_13,                                                                                           │ 2026-12-23 04…+00 │
+│                   │     DROP COLUMN column_14,                                                                                           │ 2026-12-22 01…+00 │
+│                   │     DROP COLUMN column_15,                                                                                           │ 2026-12-22 06…+00 │
+╰───────────────────│     DROP COLUMN column_16,                                                                                           │ 2026-12-22 13…+00 │
+╭─ 3 Changes ───────│     DROP COLUMN column_17,                                                                                           │ 2026-12-21 03…+00 │
+│ Nothing queued    │     DROP COLUMN column_18,                                                                                           │ 2026-12-21 08…+00 │
+│                   │     DROP COLUMN column_19,                                                                                           │ 2026-12-20 03…+00 │
+│                   │     DROP COLUMN column_20,                                                                                           │ 2026-12-20 13…+00 │
+│                   │     DROP COLUMN column_21,                                                                                           │ 2026-12-19 07…+00 │
+│                   │     DROP COLUMN column_22,                                                                                           │ 2026-12-19 04…+00 │
+│                   │     DROP COLUMN column_23,                                                                                           │ 2026-12-18 14…+00 │
+│                   │     DROP COLUMN column_24,                                                                                           │ 2026-12-18 15…+00 │
+│                   │     DROP COLUMN column_25,                                                                                           │ 2026-12-18 23…+00 │
+╰───────────────────│     DROP COLUMN column_26,                                                                                           │ 2026-12-17 18…+00 │
+╭─ 4 Queries & repor│     DROP COLUMN column_27,                                                                                           │ 2026-12-17 21…+00 │
+│ repo  …/shop/.post│     DROP COLUMN column_28,                                                                                           │ 2026-12-16 23…+00 │
+│ ◇ pending-orders  │     DROP COLUMN column_29,                                                                                           │ 2026-12-16 17…+00 │
+│ ◇ revenue-by-month│     DROP COLUMN column_30,                                                                                           │ 2026-12-15 04…+00 │
+│ ▦ sales-dashboard │     DROP COLUMN column_31,                                                                                           │ 2026-12-15 17…+00 │
+│ user  ~/.postuisql│     DROP COLUMN column_32,                                                                                           │ 2026-12-15 16…+00 │
+│ ◇ scratch         │     DROP COLUMN column_33,                                                                                           │ 2026-12-14 02…+00 │
+│                   │     DROP COLUMN column_34,                                                                                           │ 2026-12-14 19…+00 │
+│                   │     DROP COLUMN column_35,                                                                                           │ 2026-12-13 20…+00 │
+│                   │     DROP COLUMN column_36,                                                                                           │ 2026-12-13 12…+00 │
+│                   │     DROP COLUMN column_37,                                                                                           │ 2026-12-12 23…+00 │
+╰───────────────────╰───────────────────────────────────────────────────────────────────────────────────────────────────────── 1-42 of 87 ─╯ id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · OtherDB 18.1
+ Enter run · e edit in the SQL panel · y copy · j k scroll · Esc back
+`;
+
+exports[`at 160x50 > a failure is said in the review, with the statement at fault 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││   ◻ id pk  customer_id fk  status      total  currency  items                    shipped_at              created_at        │
+│   t products                 8 ││   ◻  1064            19 →  paid       348.54  EUR       {"qty":4,"sku":"DK-15"}  NULL                    2026-12-28 17…+00 │
+│   v v_monthly_revenue          ││   ◻  1063            13 →  refunded   354.86  USD       {"qty":1,"sku":"CB-07"}  2026-12-30 09:35:00+00  2026-12-28 21…+00 │
+│ ▾ audit                        ││   ◻  1062            17 →  refunded   310.49  USD       {"qty":3,"sku":"CB-07"}  2026-12-29 09:58:00+00  2026-12-27 05…+00 │
+│   t events               48.0M ││   ◻  1061            20 →  cancelled  484.51  EUR       {"qty":1,"sku":"KB-01"}  NULL                    2026-12-27 03…+00 │
+│                                ││   ◻  1060             3 →  refunded   346.25  EUR       {"qty":3,"sku":"ST-03"}  2026-12-28 09:51:00+00  2026-12-26 20…+00 │
+│                                ││   ◻  1059            11 →  cancelled  396.07  USD       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-26 18…+00 │
+│                   ╭─ Change public.orders ───────────────────────────────────────────────────────────────────────────────────────────────╮ 2026-12-25 03…+00 │
+│                   │ cannot cast type jsonb to "money". Nothing was changed.                                                              │ 2026-12-25 19…+00 │
+│                   │ Detail: The column has 64 values.                                                                                    │ 2026-12-25 10…+00 │
+│                   │ Hint: You might need to specify "USING".                                                                             │ 2026-12-24 01…+00 │
+│                   │                                                                                                                      │ 2026-12-24 18…+00 │
+│                   │   BEGIN;                                                                                                             │ 2026-12-23 06…+00 │
+│                   │                                                                                                                      │ 2026-12-23 04…+00 │
+│                   │   SET LOCAL lock_timeout = '5s';                                                                                     │ 2026-12-22 01…+00 │
+│                   │                                                                                                                      │ 2026-12-22 06…+00 │
+╰───────────────────│ ! ALTER TABLE public.orders                                                                                          │ 2026-12-22 13…+00 │
+╭─ 3 Changes ───────│     ALTER COLUMN currency TYPE text,                                                                                 │ 2026-12-21 03…+00 │
+│ Nothing queued    │     ALTER COLUMN currency SET DEFAULT 'EUR';                                                                         │ 2026-12-21 08…+00 │
+│                   │                                                                                                                      │ 2026-12-20 03…+00 │
+│                   │   COMMIT;                                                                                                            │ 2026-12-20 13…+00 │
+│                   ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ 2026-12-19 07…+00 │
+│                                ││   ◻  1043            10 →  pending    192.14  EUR       {"qty":3,"sku":"DK-15"}  NULL                    2026-12-19 04…+00 │
+│                                ││   ◻  1042             4 →  paid        44.11  EUR       {"qty":4,"sku":"MS-12"}  NULL                    2026-12-18 14…+00 │
+│                                ││   ◻  1041             2 →  shipped    286.95  EUR       {"qty":2,"sku":"DK-15"}  2026-12-20 09:07:00+00  2026-12-18 15…+00 │
+│                                ││   ◻  1040             6 →  shipped    464.68  EUR       {"qty":2,"sku":"HD-40"}  2026-12-20 09:47:00+00  2026-12-18 23…+00 │
+╰────────────────────────────────╯│   ◻  1039             9 →  refunded    53.16  USD       {"qty":3,"sku":"WC-09"}  2026-12-19 09:39:00+00  2026-12-17 18…+00 │
+╭─ 4 Queries & reports ──────────╮│   ◻  1038             4 →  shipped    222.23  EUR       {"qty":4,"sku":"MS-12"}  2026-12-19 09:51:00+00  2026-12-17 21…+00 │
+│ repo  …/shop/.postuisql        ││   ◻  1037            15 →  paid        69.24  USD       {"qty":1,"sku":"DK-15"}  NULL                    2026-12-16 23…+00 │
+│ ◇ pending-orders               ││   ◻  1036            10 →  cancelled  136.43  USD       {"qty":4,"sku":"HD-40"}  NULL                    2026-12-16 17…+00 │
+│ ◇ revenue-by-month             ││   ◻  1035            14 →  shipped    184.08  USD       {"qty":1,"sku":"DK-15"}  2026-12-17 09:33:00+00  2026-12-15 04…+00 │
+│ ▦ sales-dashboard              ││   ◻  1034            19 →  cancelled  140.67  EUR       {"qty":3,"sku":"MS-12"}  NULL                    2026-12-15 17…+00 │
+│ user  ~/.postuisql             ││   ◻  1033             5 →  pending    313.62  EUR       {"qty":4,"sku":"WC-09"}  NULL                    2026-12-15 16…+00 │
+│ ◇ scratch                      ││   ◻  1032            21 →  paid       443.36  EUR       {"qty":2,"sku":"ST-03"}  NULL                    2026-12-14 02…+00 │
+│                                ││   ◻  1031             9 →  refunded   237.42  EUR       {"qty":2,"sku":"CB-07"}  2026-12-16 09:45:00+00  2026-12-14 19…+00 │
+│                                ││   ◻  1030             9 →  paid       211.89  EUR       {"qty":4,"sku":"ST-03"}  NULL                    2026-12-13 20…+00 │
+│                                ││   ◻  1029            15 →  paid       208.86  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-13 12…+00 │
+│                                ││   ◻  1028            17 →  pending    447.47  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-12 23…+00 │
+╰────────────────────── snippet ─╯╰─────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · OtherDB 18.1
+ Enter run · e edit in the SQL panel · y copy · j k scroll · Esc back
+`;
+
+exports[`at 160x50 > the review shows what is sent, and sends nothing 1`] = `
+╭─ 1 Profiles ───────────────────╮╭─ 5 SQL · orders ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● shop-local              repo ││ 1   SELECT * FROM public.orders;                                                                                           │
+│ ○ shop-staging            repo ││                                                                                                                            │
+│ ○ shop-prod            RO user ││                                                                                                                            │
+╰────────────────────────────────╯│                                                                                                                            │
+╭─ 2 Schema ─────────────────────╮│                                                                                                                            │
+│ ▾ public                       ││                                                                                                                            │
+│   t customers            12.4k │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   t order_items           3.2M │╭─ 6  Results  Structure  Chart  Explain  Relations ─────────────────────────────────────────────────────────────────────────╮
+│   t orders                1.0M ││   ◻ id pk  customer_id fk  status      total  currency  items                    shipped_at              created_at        │
+│   t products                 8 ││   ◻  1064            19 →  paid       348.54  EUR       {"qty":4,"sku":"DK-15"}  NULL                    2026-12-28 17…+00 │
+│   v v_monthly_revenue          ││   ◻  1063            13 →  refunded   354.86  USD       {"qty":1,"sku":"CB-07"}  2026-12-30 09:35:00+00  2026-12-28 21…+00 │
+│ ▾ audit                        ││   ◻  1062            17 →  refunded   310.49  USD       {"qty":3,"sku":"CB-07"}  2026-12-29 09:58:00+00  2026-12-27 05…+00 │
+│   t events               48.0M ││   ◻  1061            20 →  cancelled  484.51  EUR       {"qty":1,"sku":"KB-01"}  NULL                    2026-12-27 03…+00 │
+│                                ││   ◻  1060             3 →  refunded   346.25  EUR       {"qty":3,"sku":"ST-03"}  2026-12-28 09:51:00+00  2026-12-26 20…+00 │
+│                                ││   ◻  1059            11 →  cancelled  396.07  USD       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-26 18…+00 │
+│                                ││   ◻  1058             4 →  paid       400.91  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-25 03…+00 │
+│                   ╭─ Change public.orders ───────────────────────────────────────────────────────────────────────────────────────────────╮ 2026-12-25 19…+00 │
+│                   │ Nothing has run yet. This runs on shop-local, in one transaction.                                                    │ 2026-12-25 10…+00 │
+│                   │ Nobody can read or write public.orders while its rows are converted.                                                 │ 2026-12-24 01…+00 │
+│                   │                                                                                                                      │ 2026-12-24 18…+00 │
+│                   │   BEGIN;                                                                                                             │ 2026-12-23 06…+00 │
+│                   │                                                                                                                      │ 2026-12-23 04…+00 │
+│                   │   SET LOCAL lock_timeout = '5s';                                                                                     │ 2026-12-22 01…+00 │
+│                   │                                                                                                                      │ 2026-12-22 06…+00 │
+╰───────────────────│   ALTER TABLE public.orders                                                                                          │ 2026-12-22 13…+00 │
+╭─ 3 Changes ───────│     ALTER COLUMN currency TYPE text,                                                                                 │ 2026-12-21 03…+00 │
+│ Nothing queued    │     ALTER COLUMN currency SET DEFAULT 'EUR';                                                                         │ 2026-12-21 08…+00 │
+│                   │                                                                                                                      │ 2026-12-20 03…+00 │
+│                   │   COMMIT;                                                                                                            │ 2026-12-20 13…+00 │
+│                   ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ 2026-12-19 07…+00 │
+│                                ││   ◻  1043            10 →  pending    192.14  EUR       {"qty":3,"sku":"DK-15"}  NULL                    2026-12-19 04…+00 │
+│                                ││   ◻  1042             4 →  paid        44.11  EUR       {"qty":4,"sku":"MS-12"}  NULL                    2026-12-18 14…+00 │
+│                                ││   ◻  1041             2 →  shipped    286.95  EUR       {"qty":2,"sku":"DK-15"}  2026-12-20 09:07:00+00  2026-12-18 15…+00 │
+│                                ││   ◻  1040             6 →  shipped    464.68  EUR       {"qty":2,"sku":"HD-40"}  2026-12-20 09:47:00+00  2026-12-18 23…+00 │
+╰────────────────────────────────╯│   ◻  1039             9 →  refunded    53.16  USD       {"qty":3,"sku":"WC-09"}  2026-12-19 09:39:00+00  2026-12-17 18…+00 │
+╭─ 4 Queries & reports ──────────╮│   ◻  1038             4 →  shipped    222.23  EUR       {"qty":4,"sku":"MS-12"}  2026-12-19 09:51:00+00  2026-12-17 21…+00 │
+│ repo  …/shop/.postuisql        ││   ◻  1037            15 →  paid        69.24  USD       {"qty":1,"sku":"DK-15"}  NULL                    2026-12-16 23…+00 │
+│ ◇ pending-orders               ││   ◻  1036            10 →  cancelled  136.43  USD       {"qty":4,"sku":"HD-40"}  NULL                    2026-12-16 17…+00 │
+│ ◇ revenue-by-month             ││   ◻  1035            14 →  shipped    184.08  USD       {"qty":1,"sku":"DK-15"}  2026-12-17 09:33:00+00  2026-12-15 04…+00 │
+│ ▦ sales-dashboard              ││   ◻  1034            19 →  cancelled  140.67  EUR       {"qty":3,"sku":"MS-12"}  NULL                    2026-12-15 17…+00 │
+│ user  ~/.postuisql             ││   ◻  1033             5 →  pending    313.62  EUR       {"qty":4,"sku":"WC-09"}  NULL                    2026-12-15 16…+00 │
+│ ◇ scratch                      ││   ◻  1032            21 →  paid       443.36  EUR       {"qty":2,"sku":"ST-03"}  NULL                    2026-12-14 02…+00 │
+│                                ││   ◻  1031             9 →  refunded   237.42  EUR       {"qty":2,"sku":"CB-07"}  2026-12-16 09:45:00+00  2026-12-14 19…+00 │
+│                                ││   ◻  1030             9 →  paid       211.89  EUR       {"qty":4,"sku":"ST-03"}  NULL                    2026-12-13 20…+00 │
+│                                ││   ◻  1029            15 →  paid       208.86  EUR       {"qty":1,"sku":"MS-12"}  NULL                    2026-12-13 12…+00 │
+│                                ││   ◻  1028            17 →  pending    447.47  EUR       {"qty":3,"sku":"CB-07"}  NULL                    2026-12-12 23…+00 │
+╰────────────────────── snippet ─╯╰─────────────────────────────────────────────────────────────────────────────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop · OtherDB 18.1
+ Enter run · e edit in the SQL panel · y copy · j k scroll · Esc back
+`;
+
+exports[`at 80x24 > Enter asks before a loss, and Enter again runs nothing 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│╭─ Change public.orders ─────────────────────────────────────────────────────╮│
+││ Nothing has run yet. This runs on shop-local, in one transaction.          ││
+││ The column currency is dropped, with its value in about 64 rows.           ││
+││      ╭─ Change public.orders? ──────────────────────────────────────╮      │╯
+││   BEG│ The column currency is dropped, with its value in about 64   │      │╮
+││      │ rows.                                                        │      ││
+││   SET│ This cannot be undone.                                       │      ││
+││      │                                                              │      ││
+╰│   ALT│   Run   [ Cancel ]                                           │      ││
+╭│     A╰──────────────────────────────────────────────────────────────╯      ││
+││     ALTER COLUMN currency SET DEFAULT 'EUR';                               ││
+╰│                                                                            ││
+╭│   COMMIT;                                                                  ││
+│╰────────────────────────────────────────────────────────────────────────────╯│
+╰────────────────────────╯│   ◻  1056             9 →  paid       365.85  EUR  │
+╭─ 4 Queries & reports ──╮│   ◻  1055             8 →  refunded   177.76  EUR  │
+│ ◇ pending-orders       ││   ◻  1054            22 →  paid        39.63  EUR  │
+╰────────────── snippet ─╯╰─────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ y yes · n no · Tab other button · Enter accept · Esc cancel
+`;
+
+exports[`at 80x24 > SQL longer than the screen scrolls to its end, and is sent whole 1`] = `
+╭╭─ Change public.orders ─────────────────────────────────────────────────────╮╮
+││ Nothing has run yet. This runs on shop-local, in one transaction.          ││
+││ The column currency is dropped, with its value in about 64 rows.           ││
+││ Nobody can read or write public.orders while its rows are converted.       ││
+││                                                                            ││
+││   BEGIN;                                                                   ││
+││                                                                            ││
+││   SET LOCAL lock_timeout = '5s';                                           │╯
+││                                                                            │╮
+││   ALTER TABLE public.orders                                                ││
+││     DROP COLUMN column_1,                                                  ││
+││     DROP COLUMN column_2,                                                  ││
+╰│     DROP COLUMN column_3,                                                  ││
+╭│     DROP COLUMN column_4,                                                  ││
+││     DROP COLUMN column_5,                                                  ││
+╰│     DROP COLUMN column_6,                                                  ││
+╭│     DROP COLUMN column_7,                                                  ││
+││     DROP COLUMN column_8,                                                  ││
+╰│     DROP COLUMN column_9,                                                  ││
+╭│     DROP COLUMN column_10,                                                 ││
+││     DROP COLUMN column_11,                                                 ││
+╰╰─────────────────────────────────────────────────────────────── 1-16 of 87 ─╯╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ Enter run · e edit in the SQL panel · y copy · j k scroll · Esc back
+`;
+
+exports[`at 80x24 > a failure is said in the review, with the statement at fault 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│╭─ Change public.orders ─────────────────────────────────────────────────────╮│
+││ cannot cast type jsonb to "money". Nothing was changed.                    ││
+││ Detail: The column has 64 values.                                          ││
+││ Hint: You might need to specify "USING".                                   ││
+││                                                                            │╯
+││   BEGIN;                                                                   │╮
+││                                                                            ││
+││   SET LOCAL lock_timeout = '5s';                                           ││
+││                                                                            ││
+╰│ ! ALTER TABLE public.orders                                                ││
+╭│     ALTER COLUMN currency TYPE text,                                       ││
+││     ALTER COLUMN currency SET DEFAULT 'EUR';                               ││
+╰│                                                                            ││
+╭│   COMMIT;                                                                  ││
+│╰────────────────────────────────────────────────────────────────────────────╯│
+╰────────────────────────╯│   ◻  1056             9 →  paid       365.85  EUR  │
+╭─ 4 Queries & reports ──╮│   ◻  1055             8 →  refunded   177.76  EUR  │
+│ ◇ pending-orders       ││   ◻  1054            22 →  paid        39.63  EUR  │
+╰────────────── snippet ─╯╰─────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ Enter run · e edit in the SQL panel · y copy · j k scroll · Esc back
+`;
+
+exports[`at 80x24 > the review shows what is sent, and sends nothing 1`] = `
+╭─ 1 Profiles ───────────╮╭─ 5 SQL · orders ───────────────────────────────────╮
+│ ● shop-local      repo ││ 1   SELECT * FROM public.orders;                   │
+│ ○ shop-staging    repo ││                                                    │
+│ ○ shop-prod    RO user ││                                                    │
+│╭─ Change public.orders ─────────────────────────────────────────────────────╮│
+││ Nothing has run yet. This runs on shop-local, in one transaction.          ││
+││ Nobody can read or write public.orders while its rows are converted.       ││
+││                                                                            │╯
+││   BEGIN;                                                                   │╮
+││                                                                            ││
+││   SET LOCAL lock_timeout = '5s';                                           ││
+││                                                                            ││
+╰│   ALTER TABLE public.orders                                                ││
+╭│     ALTER COLUMN currency TYPE text,                                       ││
+││     ALTER COLUMN currency SET DEFAULT 'EUR';                               ││
+╰│                                                                            ││
+╭│   COMMIT;                                                                  ││
+│╰────────────────────────────────────────────────────────────────────────────╯│
+╰────────────────────────╯│   ◻  1056             9 →  paid       365.85  EUR  │
+╭─ 4 Queries & reports ──╮│   ◻  1055             8 →  refunded   177.76  EUR  │
+│ ◇ pending-orders       ││   ◻  1054            22 →  paid        39.63  EUR  │
+╰────────────── snippet ─╯╰─────────────────── row 1 of 64 · id bigint · 0 ms ─╯
+  NORMAL  shop-local › public.orders  postgres@localhost:5432/shop
+ Enter run · e edit in the SQL panel · y copy · j k scroll · Esc back
+`;
