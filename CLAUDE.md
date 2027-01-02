@@ -113,6 +113,11 @@ In `docs/spec.md`, a new section goes at the end, under a `## ` heading of its o
 - `npm run build` compiles for speed what the usage profile of `usage/` has seen run much, and the rest to be small ("The usage profile" in `docs/spec.md`). Do not record it again in a ticket: two recordings cannot be merged. New code works without it, as fast, but weighs more until the next recording.
 - Only when what you add must be fast at each key or over many rows, and no scenario of `scripts/usage-scenarios.ts` does it: add the keys there, try them with `npm run record:usage -- --try` after a first `npm run record:usage`, commit `usage/`, and say so on the ticket.
 - The executable of the app names its sources from the folder of the project, so its size does not depend on where it is built ("The names of the sources" in `docs/spec.md`). Never use `import.meta` in `src/`, except in a `new URL` given to `fork`: it would bring the path of the build back, which the smoke test refuses.
+- What weighs much more than its lines, seen in the symbols of a build without `--strip` (TSQL-243):
+  - A generic function is compiled once for each type it is called with. Keep only what needs the type in it, and put the rest in another function, as `busy` of `src/ui/busy.ts` does: its 15 copies weighed 133 kB.
+  - Calling an optional method of an interface goes through the dynamic values of scriptc, and brings that method in for every class that has it. Code of one engine calls its own class instead, as `runnerOf` of `src/pg/runner.ts` lets it.
+  - `for await` over an interface weighs about 20 kB, and an async generator 15 kB. A loop that awaits `next()` weighs 4 kB.
+  - An async function holds much of its body twice: move what does not wait to a plain function.
 - Read JSON of unknown content with `jsonObjectOf` of `src/core/json.ts`, never with `value[name]` on a `Record<string, unknown>`: scriptc would add a way to read every member of every class.
 
 ## Code rules
