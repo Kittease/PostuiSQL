@@ -74,9 +74,24 @@ export function listenWithTls(
       secure.on("close", () => server.destroy())
       server.on("close", () => secure.destroy())
       secure.pipe(server)
-      server.pipe(secure)
+      passOn(server, secure)
     })
   })
+}
+
+/**
+ * Gives to a socket what another one receives, and stops reading while it has no room, so that the
+ * sender waits too. `pipe` does it in Node, but not natively: scriptc 0.6.0 then reads without end
+ * and keeps everything in memory.
+ */
+function passOn(from: Socket, to: Socket): void {
+  from.on("data", (chunk: Buffer) => {
+    if (!to.write(chunk)) {
+      from.pause()
+    }
+  })
+  to.on("drain", () => from.resume())
+  from.on("end", () => to.end())
 }
 
 /** The end of a TLS handshake that a server refuses (`handshake_failure`), before any encryption. */
