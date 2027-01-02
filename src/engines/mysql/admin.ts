@@ -4,6 +4,7 @@
 // MariaDB compares the names of `information_schema` whatever their case, and both servers do so for
 // the accounts: a `CAST` to `BINARY` keeps `Shop` and `shop` apart in a `GROUP BY`.
 import type { AdminRules } from "../../core/index.ts"
+import { createSessions } from "./sessions.ts"
 
 const chart = "-- @chart hbar-stacked x=name y=total_mb"
 
@@ -77,16 +78,22 @@ SELECT grantee, 'column', table_schema, table_name, column_name, privilege_type,
 FROM information_schema.column_privileges
 ORDER BY grantee, kind, \`schema\`, name, \`column\`, privilege`
 
-/** What the admin screens read from MySQL and MariaDB. */
-export const mysqlAdmin: AdminRules = {
-  sizes: {
-    tables: { sql: tablesSql, missing: "" },
-    indexes: { sql: indexesSql, missing: "" },
-    databases: { sql: databasesSql, missing: "" },
-  },
-  roles: { sql: rolesSql, missing: "" },
-  grants: { sql: grantsSql, missing: "" },
-  sessions: null,
-  withoutSessions:
-    "PostuiSQL does not list the sessions of this server yet. Run SHOW PROCESSLIST in the SQL panel.",
+function createAdmin(isMariaDb: boolean): AdminRules {
+  return {
+    sizes: {
+      tables: { sql: tablesSql, missing: "" },
+      indexes: { sql: indexesSql, missing: "" },
+      databases: { sql: databasesSql, missing: "" },
+    },
+    roles: { sql: rolesSql, missing: "" },
+    grants: { sql: grantsSql, missing: "" },
+    sessions: createSessions(isMariaDb),
+    withoutSessions: "",
+  }
 }
+
+/** What the admin screens read from MySQL. */
+export const mysqlAdmin: AdminRules = createAdmin(false)
+
+/** The same for MariaDB, which only differs by its sessions. */
+export const mariadbAdmin: AdminRules = createAdmin(true)
