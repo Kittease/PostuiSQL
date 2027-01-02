@@ -1206,7 +1206,7 @@ A capability is added when the interface has something to hide or to say differe
 - `Connection` does not change: `query`, `execute`, `openPortal`, `transaction`, `cancel`. An engine without portals gives one that reads page by page in its own way.
 - The text of a value has one form for every engine, that of PostgreSQL today: `t` and `f` for a boolean, `\x` and hexadecimal digits for bytes, `2026-12-31 10:00:00` for a date and time. A driver converts what its server sends. This is why the grid, the charts and the exports need no engine.
 - `typeOid`, `tableOid`, `columnNumber`, `Relation.oid` and `Column.number` keep their names. They are numbers that only the engine understands: PostgreSQL has its own, another engine gives numbers to its types, tables and columns that do not change while the program runs, the same in the fields of a result and in the catalog. `0` means "computed", which locks the cell. A filter must not lock what was editable: MariaDB loses the table of a column under `SELECT * FROM (...) AS q`, and its driver has to find it another way.
-- Errors of a server are `ServerError`, with the message, code, detail, hint, position and `where`, the functions that were running, and the schema, table, column and constraint it is about when the server tells them. The report of a failed queue (`ApplyFailure`) reads those, whatever the engine. `PgError` extends it. `problem` says what the code means: `read-only`, `login`, `wrong-password`, `cancelled`, `permission`, `constraint`, `value` or `other`. The interface reads `problem`; the code is only shown. MySQL and MariaDB give no position. A statement that we cancelled counts as cancelled whatever the server answers, as MySQL can end it without an error. The exception is one that may write and went to its end: what it did stays done, so it is told as done, and the statements after it do not run.
+- Errors of a server are `ServerError`, with the message, code, detail, hint, position and `where`, the functions that were running, and the schema, table, column and constraint it is about when the server tells them. The report of a failed queue (`ApplyFailure`) reads those, whatever the engine. `PgError` extends it. `problem` says what the code means: `read-only`, `login`, `wrong-password`, `cancelled`, `permission`, `constraint`, `value`, `locked` or `other`. `locked` is a wait for another session that lasted too long: only PostgreSQL gives it yet. The interface reads `problem`; the code is only shown. MySQL and MariaDB give no position. A statement that we cancelled counts as cancelled whatever the server answers, as MySQL can end it without an error. The exception is one that may write and went to its end: what it did stays done, so it is told as done, and the statements after it do not run.
 - A driver that must send the password itself, readable by the server, does it only when the certificate was checked or the user accepts it. PostgreSQL keeps the rule of libpq, in "Product decisions".
 - What a client needs besides its protocol is in `src/core/`, for all of them: the turns of the calls (`turns.ts`), the signal, the limit of time and the cancelling of a request (`requests.ts`), and connecting again after a drop (`lasting.ts`).
 - MySQL and MariaDB share one client, `src/engines/mysql/client/`, which the engine of MariaDB imports. Its `openConnection` gives a `Connection` to MySQL 5.7 and MariaDB 10.2 or later. It receives the dialect, which is never guessed: with the one of another server, a comment that runs could pass for a comment. So the product is read in the first message of the server, and the other one is refused before anything is sent to it, with the `engine` to write.
@@ -1597,7 +1597,7 @@ It fails when a test, a snapshot, or a line of `docs/keys.md` or `docs/cli.md` o
 
 ## Changing tables
 
-Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Built**: the types, what runs a plan (TSQL-244), the review (TSQL-249), and the plans of SQLite for what it changes in place (TSQL-256). The other engines write no plan yet, and no key opens a form.
+Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Built**: the types, what runs a plan (TSQL-244), the review (TSQL-249), the plans of PostgreSQL (TSQL-247), and those of SQLite for what it changes in place (TSQL-256). MySQL and MariaDB write no plan yet, and no key opens a form.
 
 - **One form is one change.** A form leads to the review of its SQL, and the review runs it. Changes of structure do not wait in a queue.
 - **The review is its own**, not the one of the change queue. That one promises a single transaction, conflicts found row by row, and `u`. No engine can undo a change of structure once it is committed, and MySQL and MariaDB have no transaction for it.
@@ -1670,6 +1670,7 @@ The Structure tab at 80x24:
 │   SET LOCAL lock_timeout = '5s';                                           │
 │                                                                            │
 │   ALTER TABLE public.orders                                                │
+│     ALTER COLUMN currency DROP DEFAULT,                                    │
 │     ALTER COLUMN currency TYPE text,                                       │
 │     ALTER COLUMN currency SET DEFAULT 'EUR';                               │
 │                                                                            │
@@ -1780,10 +1781,15 @@ When something is lost, `Enter` asks once more, in a `danger` question whose `En
 
 ### Each engine
 
-**PostgreSQL** writes one `ALTER TABLE` for all that a form changed.
+**PostgreSQL** writes one `ALTER TABLE` for all that a form changed, in `src/engines/postgresql/structure.ts`. A new name of a column is the exception: the server takes no other part beside it, so it is a second statement in the same transaction. It comes last, so that what was typed names the column as the table still has it.
 
 - A type is changed without `USING` unless the field `Convert with` has an expression. We never add a cast: `USING note::varchar(3)` cuts the texts without a word, while the server alone refuses the first one that is too long. When it cannot convert, its hint says what to write in that field.
 - When the type and the default both change, the old default is dropped before the type and the new one set after it. The server would have to convert the old one otherwise.
+- A change of type gives the column the collation of its new type. So a column that had another one gets its `COLLATE` again, unless the user typed one.
+- The server is asked for what goes with a column (`pg_depend`): its indexes, checks, foreign keys, unique constraints, statistics and sequence, each with its name. It is also asked for the names that are taken in the schema, for the old and the new type, and for how many partitions a table has.
+- A change of type says when numbers or fractions of a second can be rounded, and when the time zone of the session decides. A timestamp that becomes a date loses its time of day: that is a loss, not a warning.
+- A name of more than 63 bytes is refused, since the server would cut it without an error. A chosen name is cut before its end: `..._idx`.
+- A foreign key needs both of its tables, so the message of a wait names the two: `public.orders or public.customers is used by another session.` The limit of 5 seconds is for each table.
 - The review says what the server blocks: a type rewrites the table, `NOT NULL`, a check and a foreign key read all of it, and an index stops the writes. `CONCURRENTLY` and `NOT VALID` avoid it and are not in the forms: they are two lines to change after `e`.
 
 **MySQL and MariaDB** share their code.
@@ -1869,6 +1875,7 @@ interface StructurePlan {
   readonly unchanged: { readonly sql: string; readonly text: string } | null // what must not have moved
   readonly losses: readonly string[]
   readonly warnings: readonly string[]
+  readonly inUse?: string | null // what to say when the wait for a lock ended: it names the tables
 }
 
 interface StructureRules {
@@ -1891,6 +1898,7 @@ All of them are in `src/core/structure.ts`.
   - `before` runs first, then `unchanged`, `check`, the statements and `check` again. A row counts when the first `check` did not give it.
   - `after` also runs after a failure and a cancel, each of its statements even when another one fails. It does not when the session is lost, since its settings went with it.
   - A cancel rejects when nothing was changed. When something stays, it is a failure that says how much.
+  - When the `problem` of an error is `locked`, the message is the `inUse` of the plan, then `Nothing was changed: try again later.`
 - `src/sql/fragment.ts` checks a piece of SQL that is typed, and `src/sql/table-statement.ts` finds the parts of a `CREATE TABLE`, for SQLite, MySQL and MariaDB. Both receive the dialect.
 - The interface is in `src/ui/structure-changes/`. What it holds belongs to the connection that it was made on, and goes with it (`followConnection`). The review runs on that connection, never on "the one there is now".
   - Every key that changes a table starts with `startChange(app, table, open)`, or with null for a new table. It makes the checks of "Safety", reads the table, and calls `open` with a `ChangeBase`: the connection, what the engine offers, and the table.
