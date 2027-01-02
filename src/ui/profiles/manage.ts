@@ -22,6 +22,7 @@ import { notify } from "../actions.ts"
 import { busy } from "../busy.ts"
 import { confirm, type FormNote, select } from "../components/dialog.ts"
 import type { App } from "../panel.ts"
+import { profileRow } from "../profile-name.ts"
 import { isConnectedTo, offerToSave, sentence } from "../session.ts"
 import {
   askProfile,
@@ -145,6 +146,11 @@ export async function deleteProfile(app: App): Promise<void> {
     notify(state, `${name} is connected. Disconnect before you delete it.`, "warning")
     return
   }
+  const row = profileRow(scope, name)
+  if (state.connections.items.some((other) => other.id !== app.id && other.row === row)) {
+    notify(state, `${name} is open behind. Close it with x before you delete it.`, "warning")
+    return
+  }
   const place = describeScope(services.config.directories, scope)
   const accepted = await confirm(app, {
     title: `Delete ${name}`,
@@ -165,9 +171,11 @@ export async function deleteProfile(app: App): Promise<void> {
   }
 }
 
-/** Whether the app is connecting to that profile, which must not change meanwhile. Says so. */
-function isConnecting({ state }: App, { name }: Profile): boolean {
-  if (state.session.connecting !== name) {
+/** Whether a connection to that profile is opening, which must not change meanwhile. Says so. */
+function isConnecting({ id, state }: App, { scope, name }: Profile): boolean {
+  const row = profileRow(scope, name)
+  const isBehind = state.connections.items.some((other) => other.id !== id && other.next === row)
+  if (state.session.connecting !== name && !isBehind) {
     return false
   }
   notify(state, `PostuiSQL is connecting to ${name}. Wait for it to end, or cancel it.`, "warning")
@@ -326,9 +334,15 @@ async function finish(
   const ref: ScopedRef = { scope, name }
   await loadProfiles(app, ref)
   const place = describeScope(services.config.directories, scope)
-  if (saved !== null && isConnectedTo(state, saved)) {
-    // The connection is still the one that was opened: only what it is called changes.
-    state.profile = renamed(state.profile ?? activeProfile(saved), ref)
+  let isOpen = false
+  app.everyWorkspace(({ state: other }) => {
+    if (saved !== null && isConnectedTo(other, saved)) {
+      // The connection is still the one that was opened: only what it is called changes.
+      other.profile = renamed(other.profile ?? activeProfile(saved), ref)
+      isOpen = true
+    }
+  })
+  if (isOpen) {
     notify(state, `${name} is saved. Connect again to use its new settings.`, "success")
   } else {
     notify(state, `${name} is saved in ${place}.`, "success")

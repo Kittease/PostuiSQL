@@ -88,7 +88,7 @@ export async function connectTo(app: App, profile: Profile): Promise<void> {
 }
 
 /** A server that is not saved, as what the app is connected to. */
-function unsavedProfile(target: ConnectionTarget): ActiveProfile {
+export function unsavedProfile(target: ConnectionTarget): ActiveProfile {
   const { host, database } = target
   const name = visible(isFile(target) ? shortPath(database) : `${host}/${database}`)
   return activeProfileOf(target, name, null)
@@ -156,10 +156,21 @@ function isConnecting(state: AppState): boolean {
 async function connectWith(app: App, destination: Destination): Promise<void> {
   const { state } = app
   const { session } = state
-  const { name, profile, options, from } = destination
   if (!isFree(state)) {
     return
   }
+  session.opening = destination.profile
+  try {
+    await replaceConnection(app, destination)
+  } finally {
+    session.opening = null
+  }
+}
+
+async function replaceConnection(app: App, destination: Destination): Promise<void> {
+  const { state } = app
+  const { session } = state
+  const { name, profile, options, from } = destination
   // Also for another database: the profile must not be edited meanwhile.
   session.connecting = profile.name
   let login: Login | null
@@ -220,6 +231,7 @@ export function showConnection(
   app.state.queue.startFor(lastConnectionId)
   app.state.profile = profile
   app.state.session.connection = connection
+  app.state.session.opening = null
   app.state.session.connectionId = lastConnectionId
   app.state.session.password = password
   app.state.session.options = options

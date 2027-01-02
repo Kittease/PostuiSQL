@@ -51,6 +51,12 @@ function offerText({ name, server }: TemporaryProfile): string {
   return `${name} leads to ${visible(describeTarget(server.target))}. Open it to connect.`
 }
 
+/** Takes the message of the offer away once it was followed: what comes next must not wait behind it. */
+export function forgetOffer(state: AppState, temporary: TemporaryProfile): void {
+  const offer = offerText(temporary)
+  state.notifications = state.notifications.filter(({ message }) => message !== offer)
+}
+
 /** Whether the app is connected to the temporary profile, on any database of its server. */
 export function isConnectedToTemporary({ profile, profiles }: AppState): boolean {
   // Nothing else that is not saved can be open: there is no offer with a URL on the command line.
@@ -61,9 +67,7 @@ export function isConnectedToTemporary({ profile, profiles }: AppState): boolean
 export async function connectToTemporary(app: App, temporary: TemporaryProfile): Promise<void> {
   const { state } = app
   const { server } = temporary
-  // It was followed: what comes next must not wait behind it.
-  const offer = offerText(temporary)
-  state.notifications = state.notifications.filter(({ message }) => message !== offer)
+  forgetOffer(state, temporary)
   if (!isConnectedToTemporary(state)) {
     await connectToServer(app, server)
     return

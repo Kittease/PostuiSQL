@@ -1,4 +1,4 @@
-import type { Connection, Secret, SessionOptions } from "../core/index.ts"
+import type { ActiveProfile, Connection, Secret, SessionOptions } from "../core/index.ts"
 
 /** The connection of the interface. */
 export interface SessionState {
@@ -15,6 +15,11 @@ export interface SessionState {
   options: SessionOptions
   /** The name of the profile that is being connected to, for another database too, or null. */
   connecting: string | null
+  /**
+   * What takes the place of `state.profile` if it opens, or null: no other connection may open it
+   * meanwhile. It is there from the key that asked for it until the connection is the one of the app.
+   */
+  opening: ActiveProfile | null
   /** Whether the interface is closed: a connection that opens later is not kept. */
   ended: boolean
   /** Called each time the connection is replaced or closed. Add to them with `followConnection`. */
@@ -29,6 +34,7 @@ export function createSessionState(): SessionState {
     password: null,
     options: {},
     connecting: null,
+    opening: null,
     ended: false,
     followers: [],
   }

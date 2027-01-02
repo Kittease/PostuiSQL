@@ -1,11 +1,12 @@
 // What changes when another connection comes on the screen, and what may be known of those behind.
 import { addNotification } from "./actions.ts"
+import { nameOf as nameOfObject } from "./buffers/buffers.ts"
 import { closeLine } from "./command-line/line.ts"
 import type { ConnectionMark, OpenConnection } from "./connections.state.ts"
 import type { App } from "./panel.ts"
 import { leaveHiddenPanel } from "./panel-sizes/panel-sizes.ts"
 import { dropSaid } from "./panel-sizes/say.ts"
-import { describeProfile } from "./profile-name.ts"
+import { describeProfile, profileRow } from "./profile-name.ts"
 import { hasOpenTransaction } from "./session.ts"
 import type { AppState } from "./state.ts"
 
@@ -25,22 +26,35 @@ function markOf(state: AppState): ConnectionMark | null {
 
 /** The name of the connection of a workspace, or null when it has none and opens none. */
 function nameOf(state: AppState): string | null {
-  return describeProfile(state) ?? state.session.connecting
+  return describeProfile(state) ?? state.session.opening?.name ?? null
 }
 
-/** Describes the connection of a workspace, or gives null when it has none and opens none. */
-export function describeWorkspace({ id, state, isShown }: App): OpenConnection | null {
-  const { profile, session } = state
-  const name = nameOf(state)
+/**
+ * Describes the connection of a workspace, or gives null when it has none and opens none.
+ *
+ * @param isAlone whether there is no other workspace. Otherwise each one is described, so that the user
+ * can go to all of them.
+ */
+export function describeWorkspace(
+  { id, state, isShown }: App,
+  isAlone: boolean,
+): OpenConnection | null {
+  const { profile, session, queue, open } = state
+  const { opening } = session
+  const name = nameOf(state) ?? (isAlone ? null : "not connected")
   return name === null
     ? null
     : {
         id,
         name,
         scope: profile?.scope ?? null,
+        row: profile === null ? null : profileRow(profile.scope, profile.name),
+        next: opening === null ? null : profileRow(opening.scope, opening.name),
         readOnly: session.connection?.target.readOnly ?? false,
         isShown: isShown(),
         mark: markOf(state),
+        queued: queue.changes.length,
+        open: open === null ? null : nameOfObject(open),
       }
 }
 

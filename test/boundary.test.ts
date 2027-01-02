@@ -155,6 +155,10 @@ const everyWorkspaceFolders: readonly string[] = [
   "src/ui/queries/",
   // Quitting, which asks in each connection that would lose something.
   "src/ui/quit/",
+  // Closing the connection of a row, which can be behind.
+  "src/ui/connections/",
+  // A profile that is renamed while it is open behind.
+  "src/ui/profiles/",
 ]
 
 /** Whether a file reaches the app of every connection without being one of those that may. */

@@ -1,12 +1,12 @@
 import { widthOf } from "tui"
-import type { ListItem } from "../components/list.ts"
 import { drawList, putLabel, type RowArea } from "../components/list-view.ts"
+import { openInPlace } from "../connections/open.ts"
 import { put, putMessage } from "../draw.ts"
 import { lastProfile, loadLastSession } from "../last-session.ts"
 import type { App, Panel, PanelArea } from "../panel.ts"
-import { goToProfile, loadProfiles, profileOf, temporaryOf } from "../profiles/saved.ts"
-import { connectToTemporary, isConnectedToTemporary, showTemporary } from "../profiles/temporary.ts"
-import { connectTo, isConnectedTo } from "../session.ts"
+import { goToProfile, loadProfiles } from "../profiles/saved.ts"
+import { isConnectedToTemporary, showTemporary } from "../profiles/temporary.ts"
+import { isConnectedTo } from "../session.ts"
 import type { AppState } from "../state.ts"
 
 export const place = "sidebar"
@@ -41,18 +41,6 @@ function drawProfile(row: RowArea, state: AppState): void {
   put(row, scope, 0, origin, { fg: theme.muted })
 }
 
-function open(app: App, item: ListItem): void {
-  const temporary = temporaryOf(app.state, item)
-  if (temporary !== null) {
-    app.run(() => connectToTemporary(app, temporary))
-    return
-  }
-  const profile = profileOf(app.state, item)
-  if (profile !== null) {
-    app.run(() => connectTo(app, profile))
-  }
-}
-
 function draw(area: PanelArea): void {
   const { state, theme, focused } = area
   const { status, list } = state.profiles
@@ -70,7 +58,7 @@ export const profilesPanel: Panel = {
   name: "Profiles",
   contentRows: ({ profiles }) => Math.max(1, profiles.list.items.length),
   list: ({ profiles }) => profiles.list,
-  openItem: open,
+  openItem: openInPlace,
   start: (app) => app.run(() => start(app)),
   draw,
 }

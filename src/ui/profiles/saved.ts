@@ -4,18 +4,12 @@ import { notify } from "../actions.ts"
 import { currentItem, goToItem, type ListItem, setItems } from "../components/list.ts"
 import type { App } from "../panel.ts"
 import type { ProfilesState, TemporaryProfile } from "../panels/profiles.state.ts"
+import { profileRow, temporaryRow } from "../profile-name.ts"
 import type { AppState } from "../state.ts"
-
-function idOf(scope: string, name: string): string {
-  return `${scope}/${name}`
-}
-
-/** The id of the row of the temporary profile. That of a saved one has a slash. */
-const temporaryId = "temporary"
 
 /** The temporary profile, when the item is its row, or null. */
 export function temporaryOf({ profiles }: AppState, { id }: ListItem): TemporaryProfile | null {
-  return id === temporaryId ? profiles.temporary : null
+  return id === temporaryRow ? profiles.temporary : null
 }
 
 /** The temporary profile when the cursor of the list is on it, or null. */
@@ -26,7 +20,7 @@ export function currentTemporary(state: AppState): TemporaryProfile | null {
 
 /** The profile of an item of the list, or null when it is gone or not a saved one. */
 export function profileOf({ profiles }: AppState, { id }: ListItem): Profile | null {
-  return profiles.items.find(({ scope, name }) => idOf(scope, name) === id) ?? null
+  return profiles.items.find(({ scope, name }) => profileRow(scope, name) === id) ?? null
 }
 
 /** The saved profile under the cursor of the list, or null when there is none. */
@@ -44,14 +38,14 @@ function showProfiles(
   profiles.items = items
   const rows = items.map(
     ({ scope, name }): ListItem => ({
-      id: idOf(scope, name),
+      id: profileRow(scope, name),
       label: name,
       kind: "item",
       depth: 0,
     }),
   )
   if (profiles.temporary !== null) {
-    rows.push({ id: temporaryId, label: profiles.temporary.name, kind: "item", depth: 0 })
+    rows.push({ id: temporaryRow, label: profiles.temporary.name, kind: "item", depth: 0 })
   }
   setItems(profiles.list, rows)
 }

@@ -368,7 +368,7 @@ export function createShell(
       if (!app.isShown()) {
         moveMessages(app.state, state)
       }
-      const item = describeWorkspace(app)
+      const item = describeWorkspace(app, places.length === 1)
       if (item !== null) {
         items.push(item)
       }

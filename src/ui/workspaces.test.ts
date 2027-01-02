@@ -369,6 +369,17 @@ test("with one connection, every workspace knows that there is one", async () =>
   ui.press("enter")
   await ui.settle()
   assert.deepEqual(ui.app.state.connections.items, [
-    { id: 1, name: "shop-local", scope: "repo", readOnly: false, isShown: true, mark: null },
+    {
+      id: 1,
+      name: "shop-local",
+      scope: "repo",
+      row: "repo/shop-local",
+      next: null,
+      readOnly: false,
+      isShown: true,
+      mark: null,
+      queued: 0,
+      open: null,
+    },
   ])
 })
