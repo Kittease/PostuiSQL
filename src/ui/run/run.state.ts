@@ -18,7 +18,7 @@ export interface StatementResult {
   readonly notices: readonly Notice[]
 }
 
-/** Why a run stopped before its end. */
+/** Why a run stopped before its end, or why its rows were taken away. */
 export interface RunFailure {
   readonly sql: string
   /** Which statement of the run failed, from 1. */
@@ -27,6 +27,8 @@ export interface RunFailure {
   readonly message: string
   readonly detail: string | null
   readonly hint: string | null
+  /** Whether it worked, and the table changed since: its rows are to be read again. */
+  readonly outdated: boolean
 }
 
 /**

@@ -7,7 +7,7 @@ import { relationKey } from "../../db/relations.ts"
 import { engineOf, typesOf } from "../../engines/index.ts"
 import { notify } from "../actions.ts"
 import { explainError } from "../capability.ts"
-import { createList, setItems } from "../components/list.ts"
+import { createList, goToId, setItems } from "../components/list.ts"
 import type { App } from "../panel.ts"
 import { sentence } from "../session.ts"
 import type { AppState } from "../state.ts"
@@ -79,6 +79,7 @@ function clear(state: AppState, subject: Subject | null): void {
   structure.summary = ""
   structure.list = createList()
   structure.rows = []
+  structure.seek = null
   structure.version = -1
   structure.ddl = null
   structure.ddlError = ""
@@ -90,7 +91,20 @@ function show(structure: StructureState, layout: StructureLayout, summary: strin
   structure.error = ""
   structure.summary = summary
   structure.rows = layout.rows
-  setItems(structure.list, layout.items)
+  const { list, seek } = structure
+  const before = list.items
+  setItems(list, layout.items)
+  if (seek !== null) {
+    const added = layout.items.find(
+      ({ id }) => id.startsWith(`${seek}:`) && !before.some((item) => item.id === id),
+    )
+    if (added !== undefined) {
+      structure.seek = null
+      if (before.length > 0) {
+        goToId(list, added.id)
+      }
+    }
+  }
 }
 
 function countColumns(count: number): string {

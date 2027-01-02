@@ -18,6 +18,8 @@ export interface StructureState {
   list: ListState
   /** What each row of the list has, in the same order: null for the titles of a section. */
   rows: readonly (StructureRow | null)[]
+  /** The id of the section where the cursor goes to the next row that is new, or null. */
+  seek: string | null
   /** Which read of the catalog the rows come from, as `state.schema.reads` counts them, or -1. */
   version: number
   /** Whether the user chose to see the SQL of tables. A new buffer takes the choice of the one it is opened from. */
@@ -40,6 +42,7 @@ export function createStructureState(): StructureState {
     summary: "",
     list: createList(),
     rows: [],
+    seek: null,
     version: -1,
     showsDdl: false,
     ddl: null,

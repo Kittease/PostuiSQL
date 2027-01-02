@@ -133,6 +133,14 @@ export function refreshSchema(app: App): void {
   }
 }
 
+/**
+ * Reads the catalog again after something changed in it, even while it is being read: that read may
+ * have been sent before the change. Never rejects: the user is told when it fails.
+ */
+export async function readSchemaAgain(app: App): Promise<void> {
+  await read(app, true)
+}
+
 /** Shows the schemas of the engine itself, or hides them. */
 export function toggleSystemSchemas({ schema: panel }: AppState): void {
   panel.system = !panel.system

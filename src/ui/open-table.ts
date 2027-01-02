@@ -26,7 +26,8 @@ export function openTable(app: App, { schema, name }: RelationRef): void {
   }
   state.tab = "results"
   focusPanel(state, "results")
-  if (state.grid === null) {
+  // Those of a table that changed are read by the tab, once the catalog has its columns.
+  if (state.grid === null && state.run.failure?.outdated !== true) {
     runOpened(app)
   }
 }

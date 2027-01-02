@@ -4,6 +4,7 @@ import {
   type Connection,
   ConnectionError,
   isCancelled,
+  RefusedError,
   type RelationRef,
   type ServerError,
   type StructureChange,
@@ -20,12 +21,12 @@ import { busy, cancelBusy } from "../busy.ts"
 import { explainError } from "../capability.ts"
 import { confirm, type FormNote } from "../components/dialog.ts"
 import type { App } from "../panel.ts"
-import { refreshSchema } from "../panels/schema.ts"
 import { describeProfile } from "../profile-name.ts"
 import { Script } from "../review/script.ts"
 import { type ReviewLine, refusalLines } from "../review/script-box.ts"
 import { sentence } from "../session.ts"
 import type { AppState } from "../state.ts"
+import { followChange, recordChange } from "./after-change.ts"
 
 /** The name of the overlay in the contexts of the keymap, inside that of the review of the queue. */
 export const structureReviewComponent = "structure-review"
@@ -273,6 +274,7 @@ function start(app: App, review: StructureReview, plan: StructurePlan): void {
 async function change(app: App, review: StructureReview, plan: StructurePlan): Promise<void> {
   const { state, services } = app
   const { base, words } = review
+  const at = services.clock.now()
   let result: StructureResult
   try {
     result = await busy(app, { label: words.running }, (signal) =>
@@ -281,14 +283,23 @@ async function change(app: App, review: StructureReview, plan: StructurePlan): P
   } catch (error) {
     if (isCancelled(error)) {
       notify(state, "Cancelled. Nothing was changed.")
+      const end = { at, outcome: "cancelled", reason: "", kept: 0, statement: null } as const
+      await recordChange(app, plan, end)
       return
     }
-    stop(app, review, null, explainError(state, error), null, error instanceof ConnectionError)
+    const reason = explainError(state, error)
+    stop(app, review, null, reason, null, error instanceof ConnectionError)
+    // What we refuse was not sent.
+    if (!(error instanceof RefusedError)) {
+      await recordChange(app, plan, { at, outcome: "failed", reason, kept: 0, statement: null })
+    }
     return
   }
   if (!result.ok) {
     const { statement, message, kept, error } = result
     stop(app, review, statement, message, error, kept > 0)
+    const reason = error?.message ?? message
+    await recordChange(app, plan, { at, outcome: "failed", reason, kept, statement })
     return
   }
   state.structureReview = null
@@ -297,7 +308,8 @@ async function change(app: App, review: StructureReview, plan: StructurePlan): P
   if (result.warning !== null) {
     notify(state, sentence(result.warning), "warning")
   }
-  refreshSchema(app)
+  followChange(app, review.change, base.table, true)
+  await recordChange(app, plan, { at, outcome: "done", reason: "", kept: 0, statement: null })
 }
 
 /**
@@ -316,7 +328,7 @@ function stop(
   review.fail(statement, refusalLines(message, error))
   if (uncertain) {
     review.spent = true
-    refreshSchema(app)
+    followChange(app, review.change, review.base.table, false)
   }
 }
 

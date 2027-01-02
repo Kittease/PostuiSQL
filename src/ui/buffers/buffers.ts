@@ -107,11 +107,16 @@ export function setOpen(state: AppState, id: number, open: OpenObject): void {
   }
 }
 
+/** Makes a scratch query of a buffer, when what it was about is gone. */
+export function makeScratch(state: AppState, id: number): void {
+  setOpen(state, id, withOwnTitle(state, { kind: "query", title: scratch }))
+}
+
 /** Makes a scratch query of the buffer of a snippet whose file is gone, if it has one. */
 export function forgetSnippet(state: AppState, scope: Scope, name: string): void {
   const buffer = bufferOf(state, { kind: "snippet", scope, name })
   if (buffer !== null) {
-    setOpen(state, buffer.id, withOwnTitle(state, { kind: "query", title: scratch }))
+    makeScratch(state, buffer.id)
   }
 }
 

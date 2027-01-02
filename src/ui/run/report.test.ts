@@ -23,6 +23,7 @@ const failure: RunFailure = {
   message: "It failed",
   detail: null,
   hint: "Try this",
+  outdated: false,
 }
 
 const texts = (lines: readonly { text: string }[]) => lines.map(({ text }) => text)

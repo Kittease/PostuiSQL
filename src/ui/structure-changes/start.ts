@@ -111,7 +111,10 @@ export function startChange(
   app.run(async () => {
     const label = `Reading ${tableName(relation)}`
     const table = await busy(app, { label, cancellable: false }, async () => {
-      const snapshot = await services.catalog.snapshot(connection)
+      // While it is read again, the service still gives the one from before the last change.
+      const snapshot = await (state.schema.reading
+        ? services.catalog.refresh(connection)
+        : services.catalog.snapshot(connection))
       const found = findTable(snapshot, relation)
       if (typeof found === "string") {
         return found

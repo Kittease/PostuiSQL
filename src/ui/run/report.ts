@@ -130,8 +130,8 @@ function noticeLine({ severity, message, detail, hint }: Notice): ReportLine {
 /** The most lines of notices above the rows of a statement. */
 const noticesAboveRows = 3
 
-function failureLines({ message, detail, hint }: RunFailure): ReportLine[] {
-  const lines: ReportLine[] = [{ text: message, tone: "error" }]
+function failureLines({ message, detail, hint, outdated }: RunFailure): ReportLine[] {
+  const lines: ReportLine[] = [{ text: message, tone: outdated ? "text" : "error" }]
   if (detail !== null) {
     lines.push({ text: `Detail: ${detail}`, tone: "text" })
   }

@@ -10,6 +10,7 @@ import {
 import { engines } from "../../../src/engines/index.ts"
 import type { FormValues } from "../../../src/ui/components/dialog.ts"
 import { openSample } from "../../../src/ui/demo.ts"
+import { openTable } from "../../../src/ui/open-table.ts"
 import { openChangeForm, startChange } from "../../../src/ui/structure-changes/start.ts"
 import { openStructureReview } from "../../../src/ui/structure-changes/structure-review.ts"
 import { engineWith, samplePlan, sampleRules } from "../../../src/ui/structure-changes/testing.ts"
@@ -29,6 +30,10 @@ export const expected: readonly string[] = [
   "public.orders is dropped.",
   "1 change of public.orders is queued. Apply or discard it first.",
   "sent: SET LOCAL lock_timeout = '5s' | DROP TABLE public.orders",
+  "SELECT * FROM public.sales;",
+  '"outcome":"failed","detail":"cannot be cast","sql":"ALTER TABLE public.orders',
+  '"outcome":"cancelled","detail":"","sql":"ALTER TABLE public.orders',
+  '"outcome":"done","detail":"DROP TABLE","sql":"DROP TABLE public.orders"',
 ]
 
 const orders = { schema: "public", name: "orders" }
@@ -134,6 +139,32 @@ export async function run(): Promise<void> {
   await go("y")
   const last = services.data.structurePlans.at(-1)
   console.log(`sent: ${(last?.statements ?? []).map(({ sql }) => sql).join(" | ")}`)
+  wait()
+  ui.update(() => openTable(ui.app, orders))
+  await ui.settle()
+  startChange(ui.app, orders, (base) =>
+    openStructureReview(
+      ui.app,
+      base,
+      { kind: "rename-table", relation: orders, name: "sales" },
+      null,
+    ),
+  )
+  await ui.settle()
+  const { tables } = services.shop
+  const at = tables.findIndex(({ relation }) => relation.name === "orders")
+  const table = tables[at]
+  if (table !== undefined) {
+    const { detail, viewSql, rows } = table
+    tables[at] = { relation: { ...table.relation, name: "sales" }, detail, viewSql, rows }
+  }
+  await go("enter")
+  await go("y")
+  for (const [path, text] of services.files.contents) {
+    if (path.includes("history")) {
+      console.log(text)
+    }
+  }
   wait()
   ui.update(({ queue }) => queue.insert(orders))
   ui.update(() => startChange(ui.app, orders, () => console.log("opened")))

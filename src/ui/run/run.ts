@@ -18,7 +18,7 @@ import {
 } from "../../sql/parameters.ts"
 import { type Statement, splitStatements, statementAt } from "../../sql/statements.ts"
 import { notify } from "../actions.ts"
-import type { BufferContent } from "../buffers/buffers.state.ts"
+import type { BufferContent, OpenBuffer } from "../buffers/buffers.state.ts"
 import { contentOf } from "../buffers/buffers.ts"
 import { busy } from "../busy.ts"
 import { explainError } from "../capability.ts"
@@ -26,6 +26,7 @@ import { dropCellEditor } from "../cell-editor/cell-editor.ts"
 import { confirm, type FormValues } from "../components/dialog.ts"
 import type { EditorState } from "../editor/editor.ts"
 import { dialectOf } from "../engine.ts"
+import { wasTyped } from "../filter/typed.ts"
 import type { HistoryOutcome } from "../history/entries.ts"
 import { recordStatement } from "../history/record.ts"
 import type { App } from "../panel.ts"
@@ -93,7 +94,7 @@ export function runAgain(app: App): void {
   startRun(app, splitStatements(sql, dialectOf(state)), {
     from: null,
     values,
-    repeated: failed === null,
+    repeated: failed === null || failed.outdated,
   })
 }
 
@@ -160,8 +161,10 @@ export function runFiltered(app: App, start: number, ofRows: boolean): void {
  * Runs the SQL panel after other rows of its table were chosen, and puts the cursor on a cell of them.
  *
  * @param values those of the parameters. The user is asked when one is missing.
+ * @param place the cell, or null when the user did not ask for these rows: a Results panel that is
+ * hidden then stays so.
  */
-export function runChosen(app: App, values: FormValues, place: CellPlace): void {
+export function runChosen(app: App, values: FormValues, place: CellPlace | null): void {
   const { state } = app
   leaveSelection(state)
   const dialect = dialectOf(state)
@@ -172,6 +175,7 @@ export function runChosen(app: App, values: FormValues, place: CellPlace): void 
     from: 0,
     values: isComplete ? values : undefined,
     quiet: true,
+    background: place === null,
     place,
   })
 }
@@ -227,6 +231,63 @@ export function closeAllResults(app: App): void {
   }
 }
 
+/** Keeps why a buffer has no rows, and the values to try again with. */
+function setFailure(
+  { run, parameters }: AppState,
+  { content }: OpenBuffer,
+  failure: RunFailure | null,
+  values: FormValues,
+): void {
+  if (content === null) {
+    run.failure = failure
+    parameters.failed = values
+  } else {
+    content.failure = failure
+    content.failedValues = values
+  }
+}
+
+/**
+ * Takes the rows of a buffer away, since a table that they come from has changed. The Results tab says
+ * so, and the key that runs again reads them with the same statement. See `readOutdated` too.
+ */
+export function withdrawRows(app: App, buffer: OpenBuffer, message: string): void {
+  const { state } = app
+  const { results, shownValues, editor } = contentOf(state, buffer)
+  const sql = results.at(-1)?.sql ?? editor.vim.buffer.text
+  if (buffer.content === null) {
+    closeResults(app)
+  } else {
+    closeContent(app, buffer.content)
+  }
+  const why = { sql, number: 1, message, detail: null, hint: null, outdated: true }
+  setFailure(state, buffer, why, shownValues)
+}
+
+/**
+ * Reads the rows that `withdrawRows` took from the table on the screen, once the catalog has its new
+ * columns. Call it when the Results tab is shown. What was typed is never run: it could write.
+ */
+export function readOutdated(app: App): void {
+  const { state } = app
+  const { open, run, schema, session, editor, filter, parameters } = state
+  const { connection } = session
+  if (
+    run.failure?.outdated !== true ||
+    open?.kind !== "table" ||
+    run.running ||
+    schema.reading ||
+    connection === null ||
+    connection.closed ||
+    wasTyped(editor, filter, dialectOf(state))
+  ) {
+    return
+  }
+  // Only once, whatever becomes of it.
+  run.failure = null
+  runChosen(app, parameters.failed, null)
+}
+
 /**
  * Gives the buffer that ran what its statements gave: the user may have gone to another one
  * meanwhile. A run that fails at once leaves the results of the run before.
@@ -240,7 +301,7 @@ function setOutcome(
   { keepColumn = false, place = null }: RunOptions,
 ): void {
   const { state } = app
-  const { run, parameters } = state
+  const { run } = state
   // It is there: a buffer whose statements run cannot be closed.
   const buffer = state.buffers.list.find(({ id }) => id === run.buffer)
   if (buffer === undefined) {
@@ -256,7 +317,7 @@ function setOutcome(
     if (content === null) {
       closeResults(app)
       run.results = results
-      parameters.shown = values
+      state.parameters.shown = values
     } else {
       closeContent(app, content)
       content.results = results
@@ -275,13 +336,7 @@ function setOutcome(
       })
     }
   }
-  if (content === null) {
-    run.failure = failure
-    parameters.failed = values
-  } else {
-    content.failure = failure
-    content.failedValues = values
-  }
+  setFailure(state, buffer, failure, values)
 }
 
 /** What is particular to a run. */
@@ -577,6 +632,7 @@ function failureOf(
     message: `${place}${oneLine(reason)}`,
     detail: detail === null ? null : oneLine(detail),
     hint: hint === null ? null : oneLine(hint),
+    outdated: false,
   }
 }
 
@@ -597,7 +653,7 @@ function reasonToKeep(
 }
 
 /** A text of the server on one line, without what would disturb the terminal. */
-function oneLine(text: string): string {
+export function oneLine(text: string): string {
   return visible(text.replace(/\s*\n\s*/g, " ").trim())
 }
 
