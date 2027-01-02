@@ -1,7 +1,7 @@
 // Which statements of MySQL and MariaDB hold a password, and so are not written in the history.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { hasPassword } from "../../ui/history/entries.ts"
+import { hasPassword } from "../../sql/password.ts"
 import { mariadbDialect } from "../mariadb/dialect.ts"
 import { mysqlDialect } from "./dialect.ts"
 

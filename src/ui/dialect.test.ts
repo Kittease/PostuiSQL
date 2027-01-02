@@ -11,8 +11,8 @@ import {
 import type { Change, Engine, ForeignKey } from "../core/index.ts"
 import { defaultEngine } from "../engines/index.ts"
 import { postgresqlEngine } from "../engines/postgresql/postgresql.engine.ts"
+import { hasPassword } from "../sql/password.ts"
 import { Highlighter } from "./editor/highlight.ts"
-import { hasPassword } from "./history/entries.ts"
 import { Review } from "./review/review.ts"
 import { relationLayout } from "./structure/sections.ts"
 

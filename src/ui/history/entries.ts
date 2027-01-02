@@ -1,7 +1,6 @@
 // The history of a profile as it is written: one JSON object on each line, the newest last.
 import { createHash } from "node:crypto"
-import { type Dialect, type ScopedRef, visible } from "../../core/index.ts"
-import { type Token, tokenize } from "../../sql/tokenizer.ts"
+import { type ScopedRef, visible } from "../../core/index.ts"
 
 /** How a statement ended. */
 export type HistoryOutcome = "done" | "failed" | "cancelled"
@@ -109,39 +108,4 @@ export function historyFileName({ scope, name }: ScopedRef, repository: string |
     .replace(/[^a-z0-9]+/g, "-")
     .slice(0, 40)
   return `${readable}-${hash}.jsonl`
-}
-
-/** A password in a connection string, or in the SQL of a function body. */
-const passwordInString = /passw(?:or)?d\s*[=']|:\/\/[^\s/@]*:[^\s@]*@/i
-
-function isSpace({ kind }: Token): boolean {
-  return kind === "whitespace" || kind === "line-comment" || kind === "block-comment"
-}
-
-/**
- * Whether a statement seems to hold a password, as `ALTER ROLE ada PASSWORD '...'` does. It must
- * then not be written to the disk. A password that nothing names, as in `VALUES ('...')`, is not
- * found.
- */
-export function hasPassword(sql: string, dialect: Dialect): boolean {
-  // The last two words or symbols, without operators: in `password = '...'` the name still counts.
-  let word = ""
-  let previous = ""
-  for (const token of tokenize(sql, dialect)) {
-    if (isSpace(token)) {
-      continue
-    }
-    const { kind, text } = token
-    if (kind === "string") {
-      if (dialect.words.precedesPassword(word, previous) || passwordInString.test(text)) {
-        return true
-      }
-      word = ""
-      previous = ""
-    } else if (kind !== "operator") {
-      previous = word
-      word = text
-    }
-  }
-  return false
 }

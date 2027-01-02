@@ -7,10 +7,10 @@ import { bytesType } from "../../../src/engines/mysql/type-numbers.ts"
 import { complete } from "../../../src/sql/complete.ts"
 import { EditedTokens } from "../../../src/sql/edited-tokens.ts"
 import { formatSql } from "../../../src/sql/format.ts"
+import { hasPassword } from "../../../src/sql/password.ts"
 import { addCondition, addSort } from "../../../src/sql/rewrite.ts"
 import { splitStatements } from "../../../src/sql/statements.ts"
 import { type Token, tokenize } from "../../../src/sql/tokenizer.ts"
-import { hasPassword } from "../../../src/ui/history/entries.ts"
 
 /** What it must print, whatever else it does. */
 export const expected: readonly string[] = [

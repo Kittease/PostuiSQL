@@ -1,12 +1,12 @@
 // Writes the statements that were run in the state directory of the user, one file for each profile.
 import { join } from "node:path"
 import { type ScopedRef, type Services, visible } from "../../core/index.ts"
+import { hasPassword } from "../../sql/password.ts"
 import { notify } from "../actions.ts"
 import { dialectOf } from "../engine.ts"
 import type { App } from "../panel.ts"
 import {
   type HistoryEntry,
-  hasPassword,
   historyFileName,
   historyLimits,
   lineOf,
