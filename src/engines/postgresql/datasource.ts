@@ -325,6 +325,10 @@ class WindowedSource implements DataSource {
       try {
         this.#checkColumns(copy.fields)
         for await (const piece of copy) {
+          // The last piece can wait here while nothing is left to stop on the server.
+          if (signal?.aborted) {
+            throw cancelledError()
+          }
           await take(rowsOfCopy(piece))
         }
       } finally {
