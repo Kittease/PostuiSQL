@@ -134,6 +134,40 @@ test("a request to stop that the server refuses is told, and the statement goes 
   await connection.close()
 })
 
+test("a call stopped before its turn is never sent, alone or in a transaction", async () => {
+  const started = gate()
+  const held = gate()
+  const { connection, statements } = await connectTo(async (sql) => {
+    if (sql === "DELETE FROM first") {
+      started.open()
+      await held.opened
+    }
+    return [donePacket(sql === "ROLLBACK" ? 2 : 3, 1)]
+  })
+  const controller = new AbortController()
+  const { signal } = controller
+  const transaction = connection.transaction(async (inside) => {
+    const first = inside.query("DELETE FROM first")
+    const second = inside.query("DELETE FROM second", { signal })
+    await Promise.all([first, second])
+  })
+  const alone = connection.query("DELETE FROM third", { signal })
+  const stopped = [transaction, alone].map((call) => assert.rejects(call, isCancelled))
+  await started.opened
+  controller.abort()
+  held.open()
+  await Promise.all(stopped)
+  await connection.query("DELETE FROM fourth")
+  const ran = statements.slice(1).map((statement) => statement.slice(3))
+  assert.deepEqual(ran, [
+    "START TRANSACTION",
+    "DELETE FROM first",
+    "ROLLBACK",
+    "DELETE FROM fourth",
+  ])
+  await connection.close()
+})
+
 test("a transaction whose COMMIT fails is rolled back, and the rest does not run", async () => {
   const { connection, statements } = await connectTo(async (sql) => {
     if (sql === "COMMIT") {
