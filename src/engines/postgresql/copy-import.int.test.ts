@@ -12,6 +12,7 @@ import {
   same,
 } from "../../../test/helpers/connection.ts"
 import { createTestDatabase } from "../../../test/helpers/db.ts"
+import { usedMemory } from "../../../test/helpers/memory.ts"
 import type { Connection } from "../../core/connection.ts"
 import {
   type ImportFailure,
@@ -277,24 +278,25 @@ test("a million rows are imported in bounded memory", async () => {
       }
       return values
     })
-    const before = process.memoryUsage().rss
+    const before = usedMemory()
     let most = before
     const start = performance.now()
     const result = await importInto(connection, "many", rows, {
       onProgress: ({ rows: done }) => {
         if (done % 10_000 === 0) {
-          most = Math.max(most, process.memoryUsage().rss)
+          most = Math.max(most, usedMemory())
         }
       },
     })
     const seconds = (performance.now() - start) / 1000
-    const grown = (most - before) / 1024 / 1024
+    const grown = most - before
     const size = bytes / 1024 / 1024
     console.log(
       `${size.toFixed(0)} MB of rows in ${seconds.toFixed(1)} s, ${grown.toFixed(0)} MB of memory more`,
     )
     same(result, { ok: true, count })
     assert.equal(await readValue(connection, "SELECT sum(id) FROM many"), "500000500000")
-    assert.ok(grown < 100, `${grown} MB more for ${size} MB of rows`)
+    // It may keep a page of the source and a piece of 64 kB. The text of all the rows is 58 MB.
+    assert.ok(grown < 40, `${grown} MB more for ${size} MB of rows`)
   })
 })
