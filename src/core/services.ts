@@ -3,7 +3,7 @@ import type { CatalogSnapshot, RelationDetail, RelationRef } from "./catalog.ts"
 import type { ApplyOptions, ApplyResult, Change } from "./change.ts"
 import type { Connection, ConnectionTarget, SessionOptions } from "./connection.ts"
 import type { DataSource, OpenOptions } from "./datasource.ts"
-import type { ImportOptions, ImportResult, RowImport } from "./import.ts"
+import type { ImportOptions, ImportResult, RowImport, SourceImport } from "./import.ts"
 import type { Profile } from "./profile.ts"
 import type { Report } from "./report.ts"
 import type { Value } from "./result.ts"
@@ -95,6 +95,16 @@ export interface DataService {
     plan: StructurePlan,
     options?: StructureOptions,
   ): Promise<StructureResult>
+  /**
+   * As `importRows`, for the rows of a source such as a file. An engine that can send them as they
+   * are read does not keep them in memory, and the others read all of them first. The source can be
+   * read several times. Rejects with its error when it fails, and nothing is written.
+   */
+  importSource(
+    connection: Connection,
+    rows: SourceImport,
+    options?: ImportOptions,
+  ): Promise<ImportResult>
 }
 
 /** Something wrong in a file that did not prevent reading the rest. */

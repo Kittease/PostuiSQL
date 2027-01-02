@@ -12,7 +12,13 @@ import {
 import type { Connection, RequestOptions } from "../connection.ts"
 import type { DataSource, RowWindow } from "../datasource.ts"
 import { ConnectionError, PgError, RefusedError } from "../errors.ts"
-import type { ImportOptions, ImportResult, RowImport } from "../import.ts"
+import {
+  type ImportOptions,
+  type ImportResult,
+  type RowImport,
+  rowsOfSource,
+  type SourceImport,
+} from "../import.ts"
 import type { Field, Notice, ResultSet, Row, Value } from "../result.ts"
 import type { Clock, DataService } from "../services.ts"
 import {
@@ -173,6 +179,16 @@ export class FakeData extends Gate implements DataService {
     const failure = this.structureFailure
     this.structureFailure = null
     return failure ?? { ok: true, warning: this.structureWarning }
+  }
+
+  /** Gives every row of the source to `importRows`. */
+  async importSource(
+    connection: Connection,
+    { relation, columns, source }: SourceImport,
+    options: ImportOptions = {},
+  ): Promise<ImportResult> {
+    const rows = await rowsOfSource(source)
+    return this.importRows(connection, { relation, columns, rows }, options)
   }
 
   private write(database: FakeDatabase, changes: readonly Change[]): ApplyResult {

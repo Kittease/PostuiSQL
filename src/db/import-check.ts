@@ -105,6 +105,32 @@ export function cellChecks(
   engine: Engine,
   enums: readonly EnumType[] = [],
 ): readonly CellCheck[] {
+  return cellEncoders(columns, types, engine, enums).map((encode) => (value: Value) => {
+    try {
+      encode(value)
+      return null
+    } catch (error) {
+      if (error instanceof InvalidValueError) {
+        return error.message
+      }
+      throw error
+    }
+  })
+}
+
+/**
+ * Writes a value as its column takes it. Throws an `InvalidValueError` that says what is wrong in a
+ * sentence, for what a `CellCheck` refuses.
+ */
+export type CellEncoder = (value: Value) => Value
+
+/** What writes the values of some columns, in the same order. The parameters are as `cellChecks`. */
+export function cellEncoders(
+  columns: readonly Column[],
+  types: readonly TypeDefinition[],
+  engine: Engine,
+  enums: readonly EnumType[] = [],
+): readonly CellEncoder[] {
   // The last definition of a type is the one that counts.
   const definitions: TypeDefinition[] = [...types]
   for (const { kind, oid, name, arrayOid } of types) {
@@ -120,28 +146,23 @@ export function cellChecks(
   const { enforcesSizes } = engine.capabilities
   return columns.map((column) => {
     const codec = registry.codec(column.typeOid)
-    return (value: Value) => problemOf(value, column, codec, enforcesSizes)
+    return (value: Value) => encoded(value, column, codec, enforcesSizes)
   })
 }
 
-function problemOf(
-  value: Value,
-  column: Column,
-  codec: Codec,
-  enforcesSizes: boolean,
-): string | null {
+function encoded(value: Value, column: Column, codec: Codec, enforcesSizes: boolean): Value {
   if (value === null) {
-    return column.nullable ? null : needsValue
-  }
-  try {
-    const text = codec.encode(value)
-    return enforcesSizes ? sizeProblem(text, column.typeName) : null
-  } catch (error) {
-    if (error instanceof InvalidValueError) {
-      return error.message
+    if (!column.nullable) {
+      throw new InvalidValueError(column.typeName, needsValue)
     }
-    throw error
+    return null
   }
+  const text = codec.encode(value)
+  const problem = enforcesSizes ? sizeProblem(text, column.typeName) : null
+  if (problem !== null) {
+    throw new InvalidValueError(column.typeName, problem)
+  }
+  return text
 }
 
 /** Checks what the server refuses without naming the column: a text or a number that is too long. */

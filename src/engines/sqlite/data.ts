@@ -7,6 +7,7 @@ import {
   type Connection,
   type DataService,
   RefusedError,
+  rowsOfSource,
 } from "../../core/index.ts"
 import { changeStructure } from "../../db/structure.ts"
 import { applyChanges } from "./apply.ts"
@@ -24,6 +25,10 @@ export function createDataService(catalog: CatalogService): DataService {
     apply: (connection, changes, options) => applyQueue(catalog, connection, changes, options),
     importRows: (connection, rows, options) => importRows(connection, rows, options),
     changeStructure: (connection, plan, options) => changeStructure(connection, plan, options),
+    importSource: async (connection, { relation, columns, source }, options) => {
+      const rows = await rowsOfSource(source)
+      return importRows(connection, { relation, columns, rows }, options)
+    },
   }
 }
 

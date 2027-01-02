@@ -1,4 +1,5 @@
-// Reads the text format of COPY, which the server writes faster than the rows of a query.
+// Reads and writes the text format of COPY, which the server writes faster than the rows of a query
+// and reads faster than the parameters of an INSERT.
 import type { Row, Value } from "../core/result.ts"
 
 /** What follows a backslash and does not stand for itself. */
@@ -27,6 +28,24 @@ export function rowsOfCopy(piece: Buffer): Row[] {
     }
     return values
   })
+}
+
+/** The line of a row in the data of a `COPY ... FROM STDIN` that has the same format. */
+export function lineOfCopy(row: Row): string {
+  return `${row.map(escaped).join("\t")}\n`
+}
+
+function escaped(value: Value): string {
+  if (value === null) {
+    return "\\N"
+  }
+  return /[\\\n\r\t]/.test(value)
+    ? value
+        .replaceAll("\\", "\\\\")
+        .replaceAll("\n", "\\n")
+        .replaceAll("\r", "\\r")
+        .replaceAll("\t", "\\t")
+    : value
 }
 
 function unescaped(text: string): Value {

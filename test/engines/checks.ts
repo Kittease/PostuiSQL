@@ -10,6 +10,7 @@ import type { ApplyFailure, Change } from "../../src/core/change.ts"
 import type { Connection, ConnectionTarget } from "../../src/core/connection.ts"
 import { defaultEngineId, type Engine, type EngineDriver } from "../../src/core/engine.ts"
 import { isCancelled, RefusedError, ServerError } from "../../src/core/errors.ts"
+import type { RowSource } from "../../src/core/import.ts"
 import { serverTarget } from "../../src/core/profile.ts"
 import type { Row, Value } from "../../src/core/result.ts"
 import { analyzeEditability } from "../../src/db/editability.ts"
@@ -419,6 +420,41 @@ export function checkEngine(subject: EngineUnderTest): void {
         assert.deepEqual([failed.firstRow, failed.lastRow], [bad, bad])
         assert.equal(database.run("SELECT count(*) FROM notes"), "1203")
       }
+    })
+  })
+
+  test("imports the rows of a source, or none and names the bad one", async () => {
+    resetNotes(subject)
+    await connected(subject, async (connection) => {
+      const relation = await relationOf(subject, connection, "notes")
+      const columns = relation.columns
+      /** Gives 1,200 rows, 400 at a time. The one numbered `bad` has an id that is taken. */
+      const sourceWith = (bad: number): RowSource => ({
+        open: async () => {
+          let given = 0
+          return {
+            next: async () => {
+              const rows = Array.from({ length: given < 1200 ? 400 : 0 }, (_, index): Row => {
+                const row = given + index + 1
+                return [row === bad ? "1" : String(100 + row), `n${row}`, "1"]
+              })
+              given += rows.length
+              return rows.length === 0 ? null : rows
+            },
+            close: async () => {
+              given = 1200
+            },
+          }
+        },
+      })
+      const source = sourceWith(1100)
+      const failed = await driver.data.importSource(connection, { relation, columns, source })
+      assert.ok(!failed.ok, "It was accepted.")
+      assert.deepEqual([failed.firstRow, failed.lastRow], [1100, 1100])
+      assert.equal(database.run("SELECT count(*) FROM notes"), "3")
+      const good = { relation, columns, source: sourceWith(0) }
+      same(await driver.data.importSource(connection, good), { ok: true, count: 1200 })
+      assert.equal(database.run("SELECT count(*) FROM notes"), "1203")
     })
   })
 

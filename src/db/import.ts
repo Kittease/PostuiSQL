@@ -78,12 +78,7 @@ export async function importRows(
   options: ImportOptions = {},
 ): Promise<ImportResult> {
   const { relation, columns, rows } = rowImport
-  if (connection.target.readOnly) {
-    throw new RefusedError("This profile is read-only. Nothing was imported.")
-  }
-  if (columns.length === 0) {
-    throw new RefusedError("No column of the table would receive a value. Nothing was imported.")
-  }
+  checkImport(connection, columns)
   const writer = new Writer(connection, rowImport, engine, rules, options)
   const size = Math.max(1, Math.min(batchRows, Math.floor(rules.maxParameters / columns.length)))
   const first = await writer.write(batches(0, rows.length, size))
@@ -109,6 +104,26 @@ export async function importRows(
     error = refusal.error
   }
   return failureOf({ batch, error }, relation, columns, rules)
+}
+
+/** Throws a `RefusedError` for an import that cannot start, before anything is sent. */
+export function checkImport(connection: Connection, columns: readonly Column[]): void {
+  if (connection.target.readOnly) {
+    throw new RefusedError("This profile is read-only. Nothing was imported.")
+  }
+  if (columns.length === 0) {
+    throw new RefusedError("No column of the table would receive a value. Nothing was imported.")
+  }
+}
+
+/** The error to report when an import failed while it was being committed. */
+export function lostWhileSaved(error: unknown, table: string): unknown {
+  return error instanceof ConnectionError
+    ? new ConnectionError(
+        error.problem,
+        `The connection was lost while the import was being saved, so its rows may be in ${table} or not. Look at the table before you import the file again.`,
+      )
+    : error
 }
 
 /** Cuts the rows between two indexes in groups of that size. */
@@ -187,14 +202,8 @@ class Writer {
         { signal: this.#signal },
       )
     } catch (error) {
-      if (sent && error instanceof ConnectionError) {
-        throw new ConnectionError(
-          error.problem,
-          `The connection was lost while the import was being saved, so its rows may be in ${this.#table} or not. Look at the table before you import the file again.`,
-        )
-      }
       if (this.#failure === null && this.#refusal === null) {
-        throw error
+        throw sent ? lostWhileSaved(error, this.#table) : error
       }
     }
     return { count, failure: this.#failure, refusal: this.#refusal }

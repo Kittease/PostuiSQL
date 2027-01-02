@@ -74,6 +74,8 @@ export function createServerServices(drivers: readonly EngineDriver[]): ServerSe
         driverOf(connection.target).data.importRows(connection, rows, options),
       changeStructure: async (connection, plan, options) =>
         driverOf(connection.target).data.changeStructure(connection, plan, options),
+      importSource: async (connection, rows, options) =>
+        driverOf(connection.target).data.importSource(connection, rows, options),
     },
     backups: {
       prepare: async (connection, request, options) =>
