@@ -1,6 +1,6 @@
 // The boundary of the engines, in docs/spec.md: what serves every engine asks what differs, and never
 // knows which engine it is. And that of the shell: nothing else knows which connection is on the
-// screen.
+// screen. And how a test measures memory.
 import assert from "node:assert/strict"
 import { globSync, readFileSync } from "node:fs"
 import { join, posix, sep } from "node:path"
@@ -198,6 +198,64 @@ describe("the other connections", () => {
     }
     for (const path of ["src/ui/queries/files.ts", "src/ui/shell.ts", "src/ui/run/run.test.ts"]) {
       assert.ok(!reachesEveryConnection(path, call), path)
+    }
+  })
+})
+
+/** The files that may measure memory in another way than with `usedMemory`, and why. */
+const memoryReaders: ReadonlyMap<string, string> = new Map([
+  ["test/helpers/memory.ts", "It is where `usedMemory` is."],
+  [
+    "src/engines/sqlite/datasource.test.ts",
+    "It asks the system about the process of SQLite, which a test cannot make free its memory.",
+  ],
+  [
+    "test/export.int.test.ts",
+    "It is a test of v0.1.0, which `npm run guard:tests` keeps as it was. It frees memory first too.",
+  ],
+  ["test/boundary.test.ts", "It has the examples of the rule."],
+])
+
+/** Whether code, and not only a comment, measures the memory of a process by itself. */
+function readsMemory(code: string): boolean {
+  return code
+    .split("\n")
+    .some((line) => !/^\s*(?:\/\/|\/?\*)/.test(line) && /\b(?:memoryUsage|rss)\b/.test(line))
+}
+
+describe("the memory that a test limits", () => {
+  test("is read with usedMemory, since rss also has what Node did not free yet", () => {
+    const tests = globSync(["src/**/*.ts", "test/**/*.ts"], { cwd: root })
+      .map((file) => file.split(sep).join("/"))
+      .filter((file) => file.startsWith("test/") || isTestFile(file))
+    assert.ok(tests.length > 100)
+    assert.deepEqual(
+      tests.filter((file) => readsMemory(readSource(file))).toSorted(),
+      [...memoryReaders.keys()].toSorted(),
+    )
+  })
+
+  test("the rule refuses each way to read it", () => {
+    for (const code of [
+      "const before = process.memoryUsage().rss",
+      "const before = process.memoryUsage.rss()",
+      "const { rss } = process.memoryUsage()",
+      "const { rss: before } = usage",
+      "const usage = process.memoryUsage()",
+      'import { memoryUsage } from "node:process"',
+      'spawnSync("ps", ["-o", "rss=", "-p", pid])',
+    ]) {
+      assert.ok(readsMemory(code), code)
+    }
+  })
+
+  test("the rule accepts usedMemory, and a comment about the rest", () => {
+    for (const code of [
+      "const before = usedMemory()",
+      "  // Not `rss`, which is too much.",
+      "/**\n * Unlike `process.memoryUsage()`.\n */",
+    ]) {
+      assert.ok(!readsMemory(code), code)
     }
   })
 })
