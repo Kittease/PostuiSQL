@@ -32,6 +32,14 @@ db.psql(`
   GRANT SELECT ON rights.seen TO PUBLIC;
   GRANT SELECT ON rights.parts TO ${role} WITH GRANT OPTION;
   GRANT UPDATE ON rights.parts TO ${role};
+
+  GRANT SELECT (id, label) ON rights.part_1 TO ${role};
+  GRANT SELECT (id, label) ON rights.part_1 TO ${group} WITH GRANT OPTION;
+  GRANT UPDATE (one) ON rights.seen TO PUBLIC;
+  GRANT SELECT (id) ON rights.untouched TO postuisql;
+  ALTER TABLE rights.untouched ADD COLUMN dropped int;
+  GRANT SELECT (dropped) ON rights.untouched TO ${role};
+  ALTER TABLE rights.untouched DROP COLUMN dropped;
 `)
 const { targetWith, withConnection } = connectionsTo(db)
 
@@ -51,24 +59,39 @@ async function linesOf({ sql, missing }: AdminQuery, user = "postuisql"): Promis
 test("what was given to a role and to everybody is listed, and the owner is not", async () => {
   const lines = await linesOf(postgresqlAdmin.grants)
   same(
-    lines.filter((line) => line.startsWith(`${role}|`)),
+    lines.filter((line) => line.startsWith(`${role}|`) && !line.startsWith(`${role}|column|`)),
     [
-      `${role}|database||${db.name}|CREATE|f`,
-      `${role}|schema||rights|USAGE|f`,
-      `${role}|sequence|rights|numbers|USAGE|f`,
-      `${role}|table|rights|parts|SELECT|t`,
-      `${role}|table|rights|parts|UPDATE|f`,
+      `${role}|database||${db.name}||CREATE|f`,
+      `${role}|schema||rights||USAGE|f`,
+      `${role}|sequence|rights|numbers||USAGE|f`,
+      `${role}|table|rights|parts||SELECT|t`,
+      `${role}|table|rights|parts||UPDATE|f`,
     ],
   )
   const ofAll = lines.filter((line) => line.startsWith("PUBLIC|"))
-  assert.ok(ofAll.includes("PUBLIC|view|rights|seen|SELECT|f"), ofAll.join("\n"))
+  assert.ok(ofAll.includes("PUBLIC|view|rights|seen||SELECT|f"), ofAll.join("\n"))
   // What a database gives to everybody when nobody changed it.
-  assert.ok(ofAll.includes(`PUBLIC|database||${db.name}|CONNECT|f`), ofAll.join("\n"))
+  assert.ok(ofAll.includes(`PUBLIC|database||${db.name}||CONNECT|f`), ofAll.join("\n"))
   same(
     lines.filter((line) => line.startsWith("postuisql|")),
     [],
   )
   assert.ok(!lines.some((line) => /\|(?:pg_catalog|information_schema)\|/.test(line)))
+})
+
+test("what was given on a column has a row for each column, and a dropped column has none", async () => {
+  const lines = (await linesOf(postgresqlAdmin.grants)).filter((line) => line.includes("|column|"))
+  const ofAll = "PUBLIC|column|rights|seen|one|UPDATE|f"
+  assert.ok(lines.includes(ofAll), lines.join("\n"))
+  same(
+    lines.filter((line) => line !== ofAll),
+    [
+      `${role}|column|rights|part_1|id|SELECT|f`,
+      `${role}|column|rights|part_1|label|SELECT|f`,
+      `${group}|column|rights|part_1|id|SELECT|t`,
+      `${group}|column|rights|part_1|label|SELECT|t`,
+    ],
+  )
 })
 
 test("a role has what it may do, and the roles that it is a member of", async () => {

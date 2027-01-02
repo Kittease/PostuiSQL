@@ -17,7 +17,7 @@ const asText = { serializers: [(value: string) => value] }
 const { sizes, roles, grants } = defaultEngine().admin
 
 const sizeFields = ["schema", "name", "total_mb", "data_bytes", "index_bytes", "total_bytes"]
-const grantFields = ["grantee", "kind", "schema", "name", "privilege", "grantable"]
+const grantFields = ["grantee", "kind", "schema", "name", "column", "privilege", "grantable"]
 
 interface Options {
   readonly columns?: number
@@ -68,7 +68,7 @@ async function open(options: Options = {}): Promise<UiTest> {
     ["postgres", "7.5", "7864320"],
   )
   respond(roles, ["name", "can_login"], ["ada", "t"], ["reporting", "f"])
-  respond(grants, grantFields, ["reporting", "table", "public", "orders", "SELECT", "f"])
+  respond(grants, grantFields, ["reporting", "column", "public", "orders", "total", "SELECT", "f"])
   const ui = openUiTest({ columns, rows, services })
   await ui.settle()
   if (profile !== null) {
@@ -122,7 +122,7 @@ for (const [columns, rows] of screens) {
     ["sizes indexes", "sizes", sizes.indexes, /audit +events_pkey +events/],
     ["sizes databases", "sizes", sizes.databases, /shop +136\.0/],
     ["roles", "roles", roles, /reporting +/],
-    ["grants", "grants", grants, /reporting +table +public +orders/],
+    ["grants", "grants", grants, /reporting +column +public +orders/],
   ] as const) {
     test(`:${line} opens a buffer, runs and shows its rows, at ${columns}x${rows}`, async () => {
       const ui = await open({ columns, rows })

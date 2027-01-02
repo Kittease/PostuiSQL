@@ -58,28 +58,35 @@ ORDER BY name`
 
 /**
  * An object without an `acl` has the default one. That of a database lets everybody connect, and those
- * of the others only name the owner.
+ * of the others only name the owner. Older servers keep the `acl` of a dropped column.
  */
-const grantsSql = `SELECT coalesce(r.rolname, 'PUBLIC') AS grantee, o.kind, o.schema, o.name,
+const grantsSql = `SELECT coalesce(r.rolname, 'PUBLIC') AS grantee, o.kind, o.schema, o.name, o.column,
   a.privilege_type AS privilege, a.is_grantable AS grantable
 FROM (
-  SELECT 'database' AS kind, NULL AS schema, datname AS name, datdba AS owner,
+  SELECT 'database' AS kind, NULL AS schema, datname AS name, NULL AS column, datdba AS owner,
     coalesce(datacl, acldefault('d', datdba)) AS acl
   FROM pg_database WHERE datname = current_database()
   UNION ALL
-  SELECT 'schema', NULL, nspname, nspowner, nspacl
+  SELECT 'schema', NULL, nspname, NULL, nspowner, nspacl
   FROM pg_namespace WHERE nspname NOT IN ${systemSchemas}
   UNION ALL
   SELECT CASE c.relkind WHEN 'v' THEN 'view' WHEN 'm' THEN 'materialized view'
       WHEN 'S' THEN 'sequence' WHEN 'f' THEN 'foreign table' ELSE 'table' END,
-    n.nspname, c.relname, c.relowner, c.relacl
+    n.nspname, c.relname, NULL, c.relowner, c.relacl
   FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace
   WHERE n.nspname NOT IN ${systemSchemas}
+  UNION ALL
+  SELECT 'column', n.nspname, c.relname, t.attname, c.relowner, t.attacl
+  FROM pg_attribute AS t
+    JOIN pg_class AS c ON c.oid = t.attrelid
+    JOIN pg_namespace AS n ON n.oid = c.relnamespace
+  WHERE t.attacl IS NOT NULL AND NOT t.attisdropped
+    AND n.nspname NOT IN ${systemSchemas}
 ) AS o
   CROSS JOIN aclexplode(o.acl) AS a
   LEFT JOIN pg_roles AS r ON r.oid = a.grantee
 WHERE a.grantee <> o.owner
-ORDER BY grantee, kind, schema, name, privilege`
+ORDER BY grantee, kind, schema, name, o.column, privilege`
 
 /** What the admin screens read from PostgreSQL. */
 export const postgresqlAdmin: AdminRules = {

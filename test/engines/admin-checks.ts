@@ -144,11 +144,7 @@ async function checkRights(subject: EngineUnderTest, connection: Connection): Pr
   }
   if (grants.sql !== null) {
     const answer = await answerOf(subject, connection, grants)
-    same(
-      // Only some engines tell the grants on a column.
-      answer.columns.filter((name) => name !== "column"),
-      ["grantee", "kind", "schema", "name", "privilege", "grantable"],
-    )
+    same(answer.columns, ["grantee", "kind", "schema", "name", "column", "privilege", "grantable"])
     assert.ok(answer.rows.length > 0)
   }
 }

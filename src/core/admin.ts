@@ -35,8 +35,9 @@ export interface AdminRules {
   /** The roles or the accounts, as `name`, and what they may do on the whole server. */
   readonly roles: AdminQuery
   /**
-   * What was given to whom, a row for each privilege: `grantee`, `kind`, `schema`, `name`,
-   * `privilege` and `grantable`. `kind` is what `name` is, such as `table`.
+   * What was given to whom, a row for each privilege: `grantee`, `kind`, `schema`, `name`, `column`,
+   * `privilege` and `grantable`. `kind` is what `name` is, such as `table`. It is `column` for what
+   * was given on a column, whose table is in `name`.
    */
   readonly grants: AdminQuery
   /** Who is connected and what they run. Null when the engine cannot tell. */
