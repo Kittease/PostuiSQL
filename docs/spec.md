@@ -1584,7 +1584,7 @@ It fails when a test, a snapshot, or a line of `docs/keys.md` or `docs/cli.md` o
 
 ## Changing tables
 
-Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Built**: the types, and what runs a plan (TSQL-244). No engine writes a plan yet, and nothing is on the screen.
+Tables, columns, indexes and constraints are created, changed and dropped from forms, and the SQL is shown before it runs. This is the design of TSQL-106. **Built**: the types, and what runs a plan (TSQL-244), and the review (TSQL-249). No engine writes a plan yet, and no key opens a form.
 
 - **One form is one change.** A form leads to the review of its SQL, and the review runs it. Changes of structure do not wait in a queue.
 - **The review is its own**, not the one of the change queue. That one promises a single transaction, conflicts found row by row, and `u`. No engine can undo a change of structure once it is committed, and MySQL and MariaDB have no transaction for it.
@@ -1869,6 +1869,12 @@ All of them are in `src/core/structure.ts`.
   - A cancel rejects when nothing was changed. When something stays, it is a failure that says how much.
 - `src/sql/fragment.ts` checks a piece of SQL that is typed, and `src/sql/table-statement.ts` finds the parts of a `CREATE TABLE`, for SQLite, MySQL and MariaDB. Both receive the dialect.
 - The interface is in `src/ui/structure-changes/`. What it holds belongs to the connection that it was made on, and goes with it (`followConnection`). The review runs on that connection, never on "the one there is now".
+  - Every key that changes a table starts with `startChange(app, table, open)`, or with null for a new table. It makes the checks of "Safety", reads the table, and calls `open` with a `ChangeBase`: the connection, what the engine offers, and the table.
+  - `openChangeForm(app, base, form)` opens a form and leads to the review. `changeOf` makes the change from the values, or gives null when they change nothing.
+  - `openStructureReview(app, base, change, back)` opens the review (`state.structureReview`), for what has no form such as a drop, or has a list of its own. `back` is what `Esc` does besides closing it. It receives why the engine refused the change or why it failed, and the form says it below its fields.
+  - The review takes the keys as soon as the form closes, while the engine is still writing the SQL, so that a key typed meanwhile reaches no panel.
+  - After a failure, `Enter` runs the SQL again, since nothing was changed. When the connection was lost or when something stays, it does not: the user goes back first.
+  - Its box and its scrolling keys are those of the review of the queue: `drawScriptBox` and `Script` in `src/ui/review/`, and the context `component:review` around its own.
 
 ### The command line
 
