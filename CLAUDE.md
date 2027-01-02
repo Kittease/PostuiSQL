@@ -37,7 +37,12 @@ openboard edit TSQL-12 --agent-session blocked --agent claude --claim <key> --ap
 
 If the orchestrator sends you review feedback, address it with new commits on the same branch and move the ticket back to `Review`. If asked to rebase, rebase onto `main`, resolve conflicts, and re-run the checks.
 
-In `docs/spec.md`, a new section goes at the end, under a `## ` heading of its own. When another ticket added one at the same place, the rebase stops on a conflict: keep both sides whole, one after the other, with an empty line between them. Never mix their lines. `test/documents.test.ts` refuses a section that was cut by another one.
+In `docs/spec.md`, a new section goes at the end, under a `## ` heading of its own. A rebase can stop there on two kinds of conflict:
+
+- **Both sides added a new section at the same place.** Keep both whole, one after the other, with an empty line between them. Never mix their lines.
+- **Both sides changed the same line**, such as a row of a table, a list item or a paragraph. Write one that says what both say, and never keep two versions of it. When they disagree, the code of the rebased branch decides: for a key, look at the registered actions.
+
+`test/documents.test.ts` refuses a section that was cut by another one, and a table with the same first cell in two rows. Nothing finds a paragraph or a list item that is there in two versions: read the result.
 
 ## Commits
 
