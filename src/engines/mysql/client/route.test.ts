@@ -1,0 +1,80 @@
+// What a route does before the server is reached. `route.int.test.ts` goes through one.
+import assert from "node:assert/strict"
+import { after, test } from "node:test"
+import { okPacket, startFakeMysql } from "../../../../test/helpers/fake-mysql.ts"
+import { hiddenHost } from "../../../../test/helpers/relay.ts"
+import { closedPort } from "../../../../test/helpers/servers.ts"
+import {
+  ConnectionError,
+  type ConnectionTarget,
+  cancelledError,
+  isCancelled,
+  type Route,
+} from "../../../core/index.ts"
+import { openSession, type Session } from "./session.ts"
+
+const target: ConnectionTarget = {
+  host: hiddenHost,
+  port: 3306,
+  database: "shop",
+  user: "ada",
+  sslMode: "disable",
+  sslRootCert: null,
+  readOnly: false,
+}
+
+const server = await startFakeMysql({ answers: [[okPacket]] })
+after(() => server.stop())
+
+function open(route: Route, signal?: AbortSignal): Promise<Session> {
+  return openSession(target, "s3cret", { allowCleartextPassword: false, signal, route })
+}
+
+test("aborting gives up a route that is opening, and one that opens too late", async () => {
+  const first = new AbortController()
+  const opening: Route = {
+    open: (signal) =>
+      new Promise((_resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(cancelledError()))
+        first.abort()
+      }),
+  }
+  await assert.rejects(open(opening, first.signal), isCancelled)
+  const second = new AbortController()
+  const late: Route = {
+    open: async () => {
+      second.abort()
+      return server.port
+    },
+  }
+  await assert.rejects(open(late, second.signal), isCancelled)
+  assert.equal(server.clients(), 0)
+})
+
+test("the reason of a route that does not open is the one that is told", async () => {
+  const reason = new ConnectionError("unreachable", "bastion does not answer.")
+  await assert.rejects(open({ open: () => Promise.reject(reason) }), reason)
+})
+
+test("a route that closed meanwhile is told, rather than a server that refuses", async () => {
+  const port = await closedPort()
+  await assert.rejects(open({ open: async () => port }), {
+    name: "ConnectionError",
+    problem: "unreachable",
+    message: `The tunnel to ${hiddenHost}:3306 closed before it was used. Try again.`,
+  })
+})
+
+test("the limit of time of the session starts once the route is open", async (t) => {
+  let openRoute = () => {}
+  const opened = new Promise<number>((resolve) => {
+    openRoute = () => resolve(server.port)
+  })
+  t.mock.timers.enable({ apis: ["setTimeout"] })
+  const connecting = open({ open: () => opened })
+  t.mock.timers.tick(25_000)
+  openRoute()
+  const session = await connecting
+  t.mock.timers.reset()
+  await session.close()
+})

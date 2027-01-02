@@ -8,6 +8,7 @@ import {
   RefusedError,
   type RequestOptions,
   type ResultSet,
+  type Route,
   Secret,
   type ServerInfo,
   type Transaction,
@@ -42,6 +43,8 @@ export interface ConnectOptions extends RequestOptions {
    * the queries.
    */
   readonly statementTimeoutMs?: number | undefined
+  /** As in `SessionOptions`. */
+  readonly route?: Route | undefined
 }
 
 /**
@@ -82,6 +85,7 @@ async function connect(
       timeoutMs: settings.timeoutMs,
       encrypted: settings.encrypted,
       isMariaDb,
+      route: options.route,
       setUp: settings.setUp,
     })
   let identity = ""

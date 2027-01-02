@@ -4,6 +4,7 @@ import {
   ConnectionError,
   type ConnectionTarget,
   cancelledError,
+  type Route,
   type Row,
   Secret,
   type ServerInfo,
@@ -60,6 +61,8 @@ export interface SessionSettings {
    * before it is given anything about the user. Without it, both are accepted.
    */
   readonly isMariaDb?: boolean | undefined
+  /** As in `SessionOptions`. `timeoutMs` only starts once it is open. */
+  readonly route?: Route | undefined
   /** What to do before the session is given, within the same limit of time. */
   readonly setUp?: ((session: Session) => Promise<void>) | undefined
 }
@@ -102,9 +105,16 @@ export async function openSession(
   password: string | null,
   settings: SessionSettings,
 ): Promise<Session> {
-  const { signal, timeoutMs = defaultTimeoutMs } = settings
+  const { signal, timeoutMs = defaultTimeoutMs, route } = settings
   if (signal?.aborted) {
     throw cancelledError()
+  }
+  let routePort: number | undefined
+  if (route !== undefined) {
+    routePort = await route.open(signal)
+    if (signal?.aborted) {
+      throw cancelledError()
+    }
   }
   const secret = password === null ? null : new Secret(password)
   const sockets = new SocketList()
@@ -122,7 +132,7 @@ export async function openSession(
         clearTimeout(timer)
         signal?.removeEventListener("abort", abort)
       }
-      open(target, secret, settings, sockets).then(resolve, reject)
+      open(target, secret, settings, sockets, routePort).then(resolve, reject)
     })
   } catch (error) {
     sockets.destroy()
@@ -138,20 +148,21 @@ async function open(
   password: Secret | null,
   settings: SessionSettings,
   sockets: SocketList,
+  routePort: number | undefined,
 ): Promise<Session> {
   if (settings.encrypted !== undefined) {
     const sslMode = settings.encrypted ? target.sslMode : "disable"
-    return openWith(sslMode, target, password, settings, sockets, [])
+    return openWith(sslMode, target, password, settings, sockets, routePort, [])
   }
   try {
-    return await openWith(target.sslMode, target, password, settings, sockets, [])
+    return await openWith(target.sslMode, target, password, settings, sockets, routePort, [])
   } catch (error) {
     const isTls = error instanceof ConnectionError && error.problem === "tls"
     if (target.sslMode !== "prefer" || !isTls || sockets.destroyed) {
       throw error
     }
     sockets.clear()
-    return openWith("disable", target, password, settings, sockets, [
+    return openWith("disable", target, password, settings, sockets, routePort, [
       unencryptedWarning(error.message),
     ])
   }
@@ -164,6 +175,7 @@ async function openWith(
   password: Secret | null,
   settings: SessionSettings,
   sockets: SocketList,
+  routePort: number | undefined,
   known: readonly string[],
 ): Promise<Session> {
   try {
@@ -172,6 +184,7 @@ async function openWith(
       sslMode,
       (socket) => sockets.add(socket),
       (greeting) => checkProduct(greeting, settings.isMariaDb),
+      routePort,
     )
     if (settings.encrypted === true && !opened.encrypted) {
       throw new ConnectionError(

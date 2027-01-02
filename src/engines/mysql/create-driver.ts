@@ -32,6 +32,7 @@ export function createDriver({ id, isMariaDb, dialect, catalog, data }: DriverPa
           signal: options.signal,
           timeoutMs: options.timeoutMs,
           applicationName: options.applicationName,
+          route: options.route,
         }),
     },
     catalog,

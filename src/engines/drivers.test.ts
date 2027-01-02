@@ -2,7 +2,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createFakeServices, type FakeServices } from "../core/fakes/index.ts"
-import type { ConnectionTarget, EngineDriver, FoundPassword, StructurePlan } from "../core/index.ts"
+import {
+  ConnectionError,
+  type ConnectionTarget,
+  type EngineDriver,
+  type FoundPassword,
+  type Route,
+  type StructurePlan,
+} from "../core/index.ts"
 import { driverFactories } from "../generated/drivers.ts"
 import { createServerServices } from "./drivers.ts"
 import { engines } from "./index.ts"
@@ -124,6 +131,17 @@ test("PGPASSWORD and the pgpass file are never offered to a target of another en
   await assert.rejects(findPassword({ ...target, engine: "oracle" }), /the engine "oracle"/)
   assert.deepEqual(asked, [])
 })
+
+for (const engine of ["postgresql", "mysql", "mariadb"]) {
+  test(`the route of a call reaches the client of ${engine}`, async () => {
+    const reason = new ConnectionError("unreachable", "The way is closed.")
+    const { connections } = createServerServices(
+      driverFactories.map((create) => create({ warn: assert.fail })),
+    )
+    const route: Route = { open: () => Promise.reject(reason) }
+    await assert.rejects(connections.connect({ ...target, engine }, null, { route }), reason)
+  })
+}
 
 test("every engine has a driver with its id, and no other driver is there", () => {
   const drivers = driverFactories.map((create) => create({ warn: assert.fail }).id)
