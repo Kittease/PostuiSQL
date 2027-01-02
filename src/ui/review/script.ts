@@ -3,6 +3,8 @@
 import { type Dialect, visible } from "../../core/index.ts"
 import { type TokenKind, tokenize } from "../../sql/tokenizer.ts"
 import type { Line, LineReader, Span, Tone } from "../detail/lines.ts"
+import { WrappedRows } from "../detail/rows.ts"
+import { RowScroll } from "../detail/scroll.ts"
 
 /** The empty columns before the other rows of a line that needs several. */
 const hanging = 4
@@ -72,6 +74,31 @@ export class ScriptLines implements LineReader {
     const line = this.#lines[this.#line] ?? null
     this.#line++
     return line
+  }
+}
+
+/** Statements shown one below the other, and the part of them in view. */
+export class Script {
+  readonly statements: readonly string[]
+  readonly scroll: RowScroll
+  readonly #firstLines: readonly number[]
+
+  constructor(statements: readonly string[], dialect: Dialect) {
+    const length = statements.reduce((sum, sql) => sum + sql.length, 0)
+    const rowsFor = (width: number) => new WrappedRows(new ScriptLines(statements, dialect), width)
+    this.statements = statements
+    this.scroll = new RowScroll(length, rowsFor)
+    this.#firstLines = firstLines(statements)
+  }
+
+  /** The place of the statement that starts on a line, or -1. */
+  indexAt(line: number): number {
+    return this.#firstLines.indexOf(line)
+  }
+
+  /** Puts the start of a statement at the top. */
+  goTo(index: number): void {
+    this.scroll.goToLine(this.#firstLines[index] ?? 0)
   }
 }
 

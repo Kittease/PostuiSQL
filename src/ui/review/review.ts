@@ -17,14 +17,14 @@ import { busy } from "../busy.ts"
 import { explainError, mayEdit } from "../capability.ts"
 import { changesList, countChanges, describeChange } from "../changes.ts"
 import { goToId } from "../components/list.ts"
-import { WrappedRows } from "../detail/rows.ts"
-import { RowScroll } from "../detail/scroll.ts"
+import type { RowScroll } from "../detail/scroll.ts"
 import type { App } from "../panel.ts"
 import { isShown } from "../panel-sizes/arrangement.ts"
 import { describeProfile } from "../profile-name.ts"
 import { missingColumns } from "../queue/required.ts"
 import { goToChangedRow, showApplied } from "../queued-rows.ts"
-import { firstLines, ScriptLines } from "./script.ts"
+import { Script } from "./script.ts"
+import { type ReviewLine, refusalLines } from "./script-box.ts"
 
 /** The name of the overlay in the contexts of the keymap. */
 export const reviewComponent = "review"
@@ -33,12 +33,6 @@ export const reviewComponent = "review"
 export const failedComponent = "review-failure"
 
 type Catalog = NonNullable<ApplyOptions["catalog"]>
-
-/** A paragraph above the SQL. */
-export interface ReviewLine {
-  readonly text: string
-  readonly tone: "text" | "warning" | "error"
-}
 
 /** Why the changes were not applied. */
 interface Failure {
@@ -58,8 +52,8 @@ export class Review {
   /** What is shown: the start of the transaction, each statement, then its end. */
   readonly script: readonly string[]
   readonly warnings: readonly string[]
+  readonly shown: Script
   readonly scroll: RowScroll
-  readonly #firstLines: readonly number[]
   /** Whether the statements are running. */
   applying = false
   failure: Failure | null = null
@@ -79,17 +73,15 @@ export class Review {
     this.catalog = catalog
     this.statements = statements
     this.warnings = [...warnings, ...missingWarnings(changes, catalog)]
+    this.shown = new Script(script, dialect)
     this.script = script
-    const length = script.reduce((sum, sql) => sum + sql.length, 0)
-    const rowsFor = (width: number) => new WrappedRows(new ScriptLines(script, dialect), width)
-    this.scroll = new RowScroll(length, rowsFor)
-    this.#firstLines = firstLines(script)
+    this.scroll = this.shown.scroll
   }
 
-  /** The statement that starts on a line of the script, or null. */
-  statementAt(line: number): ChangeStatement | null {
-    // The first line of the script starts the transaction.
-    const index = this.#firstLines.indexOf(line) - 1
+  /** The statement at a place of the script, or null for those around the transaction. */
+  statementAt(place: number): ChangeStatement | null {
+    // The first one starts the transaction.
+    const index = place - 1
     return index < 0 || index >= this.statements.length ? null : (this.statements[index] ?? null)
   }
 
@@ -104,7 +96,7 @@ export class Review {
     this.failure = { change, lines }
     const index = this.statements.findIndex((statement) => this.hasFailed(statement))
     if (index >= 0) {
-      this.scroll.goToLine(this.#firstLines[index + 1] ?? 0)
+      this.shown.goTo(index + 1)
     }
   }
 }
@@ -264,18 +256,7 @@ function explainFailure(failure: ApplyFailure, change: Change | null): ReviewLin
   }
   // The message already says what stays, when something does.
   const isSaid = failure.written !== undefined || message.includes("Nothing was written")
-  const end = isSaid ? "" : " Nothing was written."
-  const said = message.replace(/\s+/g, " ").trim()
-  const sentence = /[.!?]$/.test(said) ? said : `${said}.`
-  lines.push({ text: visible(sentence + end), tone: "error" })
-  for (const [name, text] of [
-    ["Detail", error?.detail ?? null],
-    ["Hint", error?.hint ?? null],
-  ] as const) {
-    if (text !== null) {
-      lines.push({ text: visible(`${name}: ${text.replace(/\s+/g, " ")}`), tone: "text" })
-    }
-  }
+  lines.push(...refusalLines(message, error, isSaid ? "" : " Nothing was written."))
   return lines
 }
 
