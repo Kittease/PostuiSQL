@@ -120,7 +120,7 @@ https://github.com/user-attachments/assets/2927ce0b-562a-4a1f-9aaf-89db6b1a14c8
 
 ### Write SQL with vim keys
 
-The SQL panel has the motions, operators, text objects, counts and visual modes of vim, with relative line numbers. <kbd>c</kbd> <kbd>i(</kbd> changes what is in the parentheses, and <kbd>d</kbd> <kbd>as</kbd> removes a statement. <kbd>.</kbd> repeats the last change. It suggests the tables and columns of your database as you type, and <kbd>Tab</kbd> accepts a suggestion. <kbd>gg</kbd> then <kbd>=</kbd> <kbd>G</kbd> formats the whole text, <kbd>Enter</kbd> runs the statement under the cursor, and <kbd>Ctrl+e</kbd> opens the text in your own editor.
+The SQL panel has the motions, operators, text objects, counts and visual modes of vim, with relative line numbers. <kbd>c</kbd> <kbd>i(</kbd> changes what is in the parentheses, and <kbd>d</kbd> <kbd>as</kbd> removes a statement. <kbd>.</kbd> repeats the last change. <kbd>"</kbd> <kbd>a</kbd> before a command names one of the registers, which `:registers` lists. It suggests the tables and columns of your database as you type, and <kbd>Tab</kbd> accepts a suggestion. <kbd>gg</kbd> then <kbd>=</kbd> <kbd>G</kbd> formats the whole text, <kbd>Enter</kbd> runs the statement under the cursor, and <kbd>Ctrl+e</kbd> opens the text in your own editor.
 
 https://github.com/user-attachments/assets/bfee85c1-b343-43bf-b153-bd881e81169a
 
@@ -296,7 +296,7 @@ Settings, colours, keys and layouts are in `config.toml`, in `~/.postuisql/` for
 - `:grants` lists what was given, and not what follows from it: a superuser, the owner of a table or the member of a role can do more. With PostgreSQL, it leaves out the privileges on functions, on types and on a single column.
 - There is no SSH tunnel. Open one with `ssh -L`, and give its local port to the profile.
 - Several panels cannot share one place as tabs, and the mouse does not move or resize them: [the keys](docs/layout.md#the-keys) do.
-- The editor does not have the named registers and the macros of vim.
+- The editor does not have the macros of vim.
 
 With MySQL and MariaDB:
 
