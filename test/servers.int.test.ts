@@ -21,7 +21,9 @@ test("only the server of PostgreSQL starts without being asked for", () => {
 
 test("each other server is behind the profile of its engine, and none is unknown", () => {
   const services = developmentServers.flatMap(({ service }) => service ?? [])
-  assert.deepEqual(servicesWith("--profile", "*"), services.toSorted())
+  // The SSH server is for tests only.
+  assert.deepEqual(servicesWith("--profile", "ssh"), ["postgres", "ssh"])
+  assert.deepEqual(servicesWith("--profile", "*"), [...services, "ssh"].sort())
   for (const { engine, service } of developmentServers) {
     if (service !== null) {
       const expected = [...new Set(["postgres", service])].sort()

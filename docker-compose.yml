@@ -3,7 +3,8 @@
 # configuration in each worktree, and recreate the container while others are using it.
 #
 # PostgreSQL has no profile, so that `docker compose up` starts it alone. The server of any other
-# engine is behind a profile with the id of the engine, and `npm run db:up -- <engine>` starts it.
+# engine is behind a profile with the id of the engine, and `npm run db:up -- <engine>` starts it. The
+# SSH server of the tests is behind the profile `ssh`.
 name: postuisql
 
 services:
@@ -82,6 +83,40 @@ services:
       timeout: 5s
       start_period: 120s
       start_interval: 1s
+
+  # An SSH server on the network of the databases, which it knows as `postgres:5432` and `mysql:3306`.
+  # Each test starts a container of its own (test/helpers/ssh-server.ts), with the keys that it makes.
+  # Without `PerSourcePenalties no`, a few logins that fail on purpose close the door to all the others.
+  ssh:
+    # Give it another number when what builds it changes: every checkout shares the image.
+    image: postuisql-ssh:1
+    profiles: [ssh]
+    build:
+      dockerfile_inline: |
+        FROM alpine:3.22
+        RUN apk add --no-cache openssh-server \
+          && adduser -D tunnel && adduser -D prohibited \
+          && sed -i -E 's/^(tunnel|prohibited):!/\1:*/' /etc/shadow \
+          && printf '%s\n' \
+            'AuthorizedKeysFile /etc/ssh/authorized_keys' \
+            'PasswordAuthentication no' \
+            'KbdInteractiveAuthentication no' \
+            'AllowTcpForwarding local' \
+            'MaxStartups 100' \
+            'PerSourcePenalties no' \
+            'Match User prohibited' \
+            '  AllowTcpForwarding no' > /etc/ssh/sshd_config
+    # Ends by itself, in case a test that was killed left it.
+    command:
+      - sh
+      - -c
+      - ssh-keygen -A && printenv SSH_KEY > /etc/ssh/authorized_keys && /usr/sbin/sshd && exec sleep "$$SSH_LIFETIME"
+    init: true
+    environment:
+      SSH_KEY: ${SSH_KEY:-}
+      SSH_LIFETIME: ${SSH_LIFETIME:-infinity}
+    ports:
+      - "127.0.0.1:54332:22"
 
 volumes:
   data:
