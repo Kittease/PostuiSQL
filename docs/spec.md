@@ -1997,7 +1997,7 @@ What was considered and dropped:
 - They only read, so a read-only profile runs them too, through its usual protection. Their cells are locked, as those of every system table.
 - The three statements of `:sizes` start with `-- @chart hbar-stacked x=name y=total_mb`, so the Chart tab shows the share of each table.
 - Every engine gives the same names to the columns that mean the same: `schema`, `name`, `total_mb`, `data_bytes`, `index_bytes`, `total_bytes`, `estimated_rows`. Megabytes are for the reader and the chart, and bytes are exact. A column that would mean nothing is left out: an index has `table` and no parts, and SQLite keeps no estimate of the rows.
-- `:grants` has a row for each privilege, with `grantee`, `kind`, `schema`, `name`, `privilege` and `grantable`, so that a filter finds who may `DELETE`. `kind` says what `name` is. A schema or a database is in `name`, and `schema` is then NULL.
+- `:grants` has a row for each privilege, with `grantee`, `kind`, `schema`, `name`, `column`, `privilege` and `grantable`, so that a filter finds who may `DELETE`. `kind` says what `name` is. A schema or a database is in `name`, and `schema` is then NULL. What was given on a column has the kind `column`, with its table in `name`: `column` is NULL for every other kind.
 - Nothing in a statement comes from what was typed: the word after `:sizes` chooses one of three texts. To see one role or one schema, filter the rows.
 
 ```
@@ -2023,7 +2023,7 @@ By engine:
 | Indexes | `pg_relation_size` | `mysql.innodb_index_stats`: InnoDB only. `PRIMARY` is listed, and holds the rows of its table. An account without the right to read that table gets the error of the server | `dbstat` |
 | Databases | `pg_database_size`. NULL for one that the role may not connect to | the sum of their tables. Those that store nothing, or nearly, are left out: `information_schema`, `performance_schema` and `sys` | the file, and the part of it that `VACUUM` would give back |
 | Roles | `pg_roles`, without those whose name starts with `pg_`, and the roles that each one is a member of | one row for each account, with the number of its privileges on the server | none |
-| Grants | the database, the schemas, the tables, the views and the sequences, from their `acl`, or from the default one of the database. The owner, who may do everything, is not listed, and everybody is `PUBLIC` | the server, the databases, the tables and the columns, from `information_schema`. An account without rights on `mysql` sees its own only | none |
+| Grants | the database, the schemas, the tables, the views, the sequences and the columns, from their `acl`, or from the default one of the database. The owner, who may do everything, is not listed, and everybody is `PUBLIC` | the server, the databases, the tables and the columns, from `information_schema`. An account without rights on `mysql` sees its own only | none |
 
 - On SQLite, `:roles` and `:grants` run nothing and say: `SQLite has no roles: who may read or write the file is decided by its permissions on the disk.` The help gives the same reason in place of the description (`Command.offered`).
 - `:grants` lists what was given, not what follows from it: a superuser, the member of a role and the owner of a table can do more.
