@@ -180,6 +180,10 @@ class ServerSession implements SessionConnection {
     return this.#session.server
   }
 
+  get sessionId(): number {
+    return this.#session.connectionId
+  }
+
   get warnings(): readonly string[] {
     return this.#session.warnings
   }

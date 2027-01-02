@@ -225,6 +225,11 @@ export interface Connection {
   readonly target: ConnectionTarget
   readonly server: ServerInfo
   /**
+   * The number that the server gave to this session at the login, as `ServerSession.id`. It changes
+   * after a reconnection. Null when the server gave none, and for an engine without sessions.
+   */
+  readonly sessionId: number | null
+  /**
    * What the user should know about the way it was opened, as sentences to show: the password was
    * sent without encryption, for example. Usually empty. After a reconnection, it also says that
    * what the user had set for the session is gone.

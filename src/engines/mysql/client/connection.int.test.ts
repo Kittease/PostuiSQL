@@ -166,6 +166,14 @@ describe("a connection to MySQL and MariaDB", () => {
       DELIMITER ;`)
   })
 
+  test("the number of the session is the one of the server", async () => {
+    await onEach(servers, async (server) => {
+      await withConnection(server, async (connection) => {
+        assert.equal(String(connection.sessionId), await idOf(connection))
+      })
+    })
+  })
+
   test("each statement of a text gives one result", async () => {
     await onEach(servers, async (server) => {
       await withConnection(server, async (connection) => {

@@ -389,6 +389,17 @@ describe("cancelling and closing", () => {
     await assert.rejects(portal.fetch(1), lost)
   })
 
+  test("each session has a number of its own, also after a drop", async () => {
+    const database = createShopDatabase()
+    const { target } = connect()
+    const first = new FakeConnection(database, target)
+    const second = new FakeConnection(database, target)
+    assert.deepEqual([first.sessionId, second.sessionId], [1, 2])
+    first.drop()
+    await first.query("select 1")
+    assert.deepEqual([first.sessionId, second.sessionId], [3, 2])
+  })
+
   test("drop in a transaction is told once before anything else runs", async () => {
     const connection = connect()
     await connection.query("begin")

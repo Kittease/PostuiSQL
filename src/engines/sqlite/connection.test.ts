@@ -73,6 +73,7 @@ describe("opening a file", () => {
       assert.match(connection.server.version, /^3\.\d+\.\d+$/)
       assert.ok(connection.server.versionNumber >= 3_035_000)
       assert.equal(connection.server.encrypted, false)
+      assert.equal(connection.sessionId, null)
       same([connection.warnings, connection.closed], [[], false])
       await connection.close()
       await connection.close()

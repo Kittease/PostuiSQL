@@ -46,6 +46,8 @@ function refuse(code: string, message: string, position: number | null = null): 
 export class FakeConnection extends Gate implements Connection {
   readonly target: ConnectionTarget
   readonly server: ServerInfo = { version: "18.1", versionNumber: 180001, encrypted: false }
+  /** Not the one of another connection to the same database. */
+  sessionId: number
   /** A test can add some before the app reads them. */
   readonly warnings: string[] = []
   readonly database: FakeDatabase
@@ -73,6 +75,7 @@ export class FakeConnection extends Gate implements Connection {
     super()
     this.database = database
     this.target = target
+    this.sessionId = database.openSession()
   }
 
   /** The enums of the database. They have no array type. */
@@ -257,6 +260,7 @@ export class FakeConnection extends Gate implements Connection {
     if (this.dropped) {
       this.dropped = false
       this.reconnections += 1
+      this.sessionId = this.database.openSession()
     }
     return endTurn
   }

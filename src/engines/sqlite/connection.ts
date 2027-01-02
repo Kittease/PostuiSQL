@@ -100,6 +100,8 @@ export async function openConnection(
 export class SqliteConnection implements Connection {
   readonly target: ConnectionTarget
   readonly server: ServerInfo
+  /** SQLite keeps no list of the programs that open a file. */
+  readonly sessionId: number | null = null
   /** The numbers of its tables, columns and types, for the catalog. */
   readonly numbers = new Numbers()
   readonly #file: FileOptions

@@ -55,6 +55,16 @@ test("pg_stat_activity shows the name of the program", async () => {
   })
 })
 
+test("the number of the session is the one of the server, also after a drop", async () => {
+  await withLasting(targetWith(), async (connection) => {
+    const first = await kill(connection)
+    assert.equal(String(connection.sessionId), first)
+    const second = await readValue(connection, "SELECT pg_backend_pid()")
+    assert.notEqual(second, first)
+    assert.equal(String(connection.sessionId), second)
+  })
+})
+
 test("the next call after a drop connects again, once, whatever the call", async () => {
   await withLasting(targetWith(), async (connection) => {
     same(connection.warnings, [])

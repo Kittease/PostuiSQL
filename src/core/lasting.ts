@@ -60,6 +60,10 @@ export class LastingConnection implements Connection {
     return this.#session.server
   }
 
+  get sessionId(): number | null {
+    return this.#session.sessionId
+  }
+
   get warnings(): readonly string[] {
     const { warnings } = this.#session
     return this.#reconnected ? [...warnings, reconnected] : warnings

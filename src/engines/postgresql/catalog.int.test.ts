@@ -92,6 +92,9 @@ class WatchedConnection implements Connection {
   get server(): ServerInfo {
     return this.#inner.server
   }
+  get sessionId(): number | null {
+    return this.#inner.sessionId
+  }
   get warnings(): readonly string[] {
     return this.#inner.warnings
   }

@@ -334,6 +334,11 @@ class ServerSession implements SessionConnection {
     })
   }
 
+  /** Null when the server does not support cancelling, since it then gives no number. */
+  get sessionId(): number | null {
+    return this.#channel.backendKey?.processId ?? null
+  }
+
   get transactionState(): TransactionState {
     return this.#channel.implicit ? "idle" : this.#channel.transactionState
   }

@@ -73,12 +73,20 @@ export class FakeDatabase {
   readonly enums: EnumType[]
   private answers = new Map<string, ResultSet>()
   private failures: { text: string; error: PgError }[] = []
+  /** How many sessions were opened on it. */
+  private sessions = 0
 
   constructor(content: FakeContent) {
     this.name = content.name
     this.tables = [...content.tables]
     this.foreignKeys = [...content.foreignKeys]
     this.enums = [...content.enums]
+  }
+
+  /** Counts a session, and gives it its number. */
+  openSession(): number {
+    this.sessions += 1
+    return this.sessions
   }
 
   /**
